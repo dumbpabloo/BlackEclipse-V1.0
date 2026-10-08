@@ -4943,3 +4943,46 @@ runtime is single-process (the lease makes that explicit and crash-safe rather t
 promising multi-process throughput). Tests: `python/tests/test_automation_*.py`.
 Docs: `docs/harness/automation-engine.md`. Front door:
 `src/lib/harness/automation-{client,browser}.ts`, `src/app/api/automations/**`.
+
+## ADR-H154 — Plugins extend Eclipse through its existing systems under a closed manifest, a closed permission vocabulary and enforced isolation
+
+**Decision.** Third-party extensions are first-class plugins, validated against a
+versioned manifest (`python/harness/plugins/manifest.py`), granted exactly their
+declared permissions and enforced at every call site
+(`permissions.py` + `runtime.PluginContext`), driven through a closed lifecycle
+state machine (`model.py`) with durable state on `agent-memory.db` (`store.py`)
+and an atomic/rollback-safe manager (`manager.py`). A plugin contributes tools,
+skills, events, hooks, commands, UI, workers, webhooks and provider descriptors
+through a small SDK (`sdk.py`). Contributed tools register on the ONE
+`ToolRegistry` (`plug_<id>_<name>`); events publish/subscribe on the ONE run bus
+that the Event System ingests; hooks run at the canonical points; effectful
+contributed tools reuse the existing effect authorizer. There is no second tool
+runtime, event bus, scheduler or agent loop.
+
+**Why.** Eclipse already has the composition surfaces (Tool Registry, Event Bus,
+hooks, Evidence engine, approvals). A plugin system that forked any of them would
+double the security and observability surface. More importantly, "declared
+permissions" are only real if enforced where the resource is touched, and a
+manifest is only trustworthy if the runtime is cross-checked against it. Closing
+both — the vocabulary and the manifest-vs-runtime agreement — is what makes
+installing third-party code a governed act rather than a leap of faith. A closed
+lifecycle with an exclusive writer avoids the class of bugs where plugin state
+and reality drift across restarts.
+
+**Consequences.** Unknown permissions, malformed SemVer and undeclared/missing
+contributions are hard rejections. Elevated permissions (`process.spawn`,
+`terminal`, `browser`, `database`, `filesystem.write`) require an operator to
+enable. Secrets are encrypted at rest (Fernet, 0600 key file), scoped and never
+excluded from logs/telemetry by construction; package integrity is
+checksum-verified on load and package file paths are traversal-checked; the only
+network path is the controlled HTTP client (timeouts/retries/rate limiting/circuit
+breaking + metadata-IP SSRF guard). State is durable, so a restart restores the
+enabled set and a plugin that fails to reload becomes FAILED rather than silently
+vanishing. Agent reach is opt-in (`allowPluginTools`) and capability-discovered
+(`plugin_capabilities`/`plugin_invoke`) so enabled plugins do not bloat every
+prompt. Untrusted code is additionally isolated in a **separate OS process**
+(JSON-RPC with a host-proxied context), so a plugin crash cannot crash Core;
+OAuth2 token lifecycle, a SHA-256-verified hosted registry, outbound webhooks, a
+WebSocket client and declarative UI view specs are host-owned seams the plugin
+never reimplements. `docs/harness/plugin-platform.md` is the operator/author entry
+point; `docs/NAVIGATION.md` and `docs/CHANGELOG.md` are updated in the same change.

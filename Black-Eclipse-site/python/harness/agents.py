@@ -353,6 +353,11 @@ ECLIPSE_AGENT = AgentConfig(
     # merely discovered. Custom agents and skills do NOT set this and keep their
     # exact allowlists.
     allowMcpTools=True,
+    # Plugin Platform: the general agent may discover and invoke capabilities
+    # contributed by ENABLED plugins (`plug_*`) and the read-only plugin
+    # discovery/invoke tools (`plugin_*`). Registration only happens for enabled
+    # plugins; the invoked tool's own permission/effect rules still apply.
+    allowPluginTools=True,
 )
 
 # The read-only repository navigator (Phase 1). A SEPARATE preset, not the

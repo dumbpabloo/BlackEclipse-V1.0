@@ -60,6 +60,7 @@ from .routers.mcp import router as mcp_router
 from .routers.market import router as market_router
 from .routers.memory import router as memory_router
 from .routers.orchestration import router as orchestration_router
+from .routers.plugins import router as plugins_router
 from .routers.portfolio import router as portfolio_router
 from .routers.quant import router as quant_router
 from .routers.research import router as research_router
@@ -104,6 +105,7 @@ app.include_router(mcp_router)
 app.include_router(market_router)
 app.include_router(memory_router)
 app.include_router(orchestration_router)
+app.include_router(plugins_router)
 app.include_router(portfolio_router)
 app.include_router(quant_router)
 app.include_router(research_router)
@@ -166,6 +168,7 @@ def health() -> dict[str, Any]:
         # MCP (Phase 5): configured/connected server counts + registered tool
         # count. Never includes secret values or full server output.
         "mcp": service.mcp.summary(),
+        "plugins": service.plugins.summary() if getattr(service, "plugins", None) is not None else {},  # noqa: E501
         # Code Intelligence & Understanding Engine (CIUE): the process-wide runtime
         # state (index size, running language tools). Content-free.
         "codeIntel": (

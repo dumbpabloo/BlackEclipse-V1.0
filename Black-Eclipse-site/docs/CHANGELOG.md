@@ -602,6 +602,14 @@ This file keeps a rolling window of the **most recent 7 dated sections** (the ac
   `src/components/screens/plugins/plugins-screen.test.ts`; sidebar/tab/nav wired.
   docs updated: `docs/harness/plugin-platform.md`, `docs/NAVIGATION.md`, this file.
 
+- **Plugin Platform code lands on the `plugin-platform` branch.** The runtime
+  package (`python/harness/plugins/**`), routes (`routers/plugins.py`), the
+  `eclipse plugin …` CLI, the SDK, the six reference plugins and the full test
+  suite described above are committed here; the general agent's plugin tooling is
+  wired through `service.py` / `boot.py` / `main.py` / `graph.py` / `agents.py`.
+  ADR-H154. docs updated: `docs/harness/plugin-platform.md`, `docs/NAVIGATION.md`,
+  `docs/harness/decisions.md`, this file.
+
 ## 2026-10-07
 
 - **Financial Data Gateway — provider registry, centralized rate limits, crypto

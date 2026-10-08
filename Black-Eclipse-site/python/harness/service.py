@@ -366,6 +366,15 @@ class AgenticService:
         from .tasks.bootstrap import install_task_layer  # noqa: PLC0415
 
         install_task_layer(self)
+        # The Plugin Platform: ONE process-wide manager owning the registry, the
+        # runtime instances, the event bridge, the hook registry, per-plugin
+        # config/secrets/storage and health. Boot wiring lives in
+        # `plugins/bootstrap.py`; it reuses the ONE agent-memory connection, the
+        # ONE tool registry and the process-wide bus. Plugins enabled before the
+        # last shutdown are reloaded by `start_plugins` in the lifespan.
+        from .plugins.bootstrap import install_plugin_layer  # noqa: PLC0415
+
+        install_plugin_layer(self)
 
     def _observe_model_event(self, event_type: str, data: dict[str, Any]) -> None:
         """Forward model-runtime observability events onto the harness bus.

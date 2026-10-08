@@ -80,6 +80,12 @@ async def _boot() -> None:
     # tasks and dispatches each through the ordinary run path. Started after jobs
     # so a task-triggering job sees a live scheduler.
     await service.start_tasks()
+    # The Plugin Platform: reload every plugin enabled before the last shutdown.
+    # Durable state means a restart restores the same active plugin set; a plugin
+    # that fails to reload is quarantined as FAILED, never silently dropped.
+    from .plugins.bootstrap import start_plugins
+
+    await start_plugins(service)
     # Parallel execution & DAG orchestration: register the tools and recover any
     # execution left mid-flight by a previous process. Best-effort, never a boot
     # blocker.
@@ -101,6 +107,9 @@ async def _boot() -> None:
 async def _shutdown() -> None:
     """Stop every subsystem on the last exit. Cancel queued work and terminate
     subprocesses cleanly so none leak across restarts. Never raises."""
+    from .plugins.bootstrap import stop_plugins
+
+    await stop_plugins(service)
     await service.stop_tasks()
     await service.stop_automation()
     orchestration = getattr(service, "orchestration", None)
