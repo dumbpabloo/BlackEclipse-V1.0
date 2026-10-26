@@ -7,6 +7,18 @@ This file keeps a rolling window of the **most recent 7 dated sections** (the ac
 > Older entries are archived under `docs/changelog/` (monthly). The most recent 7 dated sections are kept here.
 
 ## 2026-10-25
+- **fix(chat): an app-build request stays in chat instead of the code workspace.**
+  The classifier recognized the block vocabulary ("return it as one interactive
+  block") but not the same deliverable phrased as code: "one self-contained HTML
+  document … return it as a single html code fence" was still `code_change`, so
+  the code agent edited the repository (repo map, diff, "put this change into my
+  project") instead of answering. `_INLINE_APP_RE` now recognizes
+  self-contained/single-file HTML, SVG, mini-app and html/svg code-fence
+  deliverables as inline content (before the directive+software-object rule),
+  with a guard (renderer/component/codebase/desktop/install/deploy) that keeps a
+  real source change on the code profile. Tests:
+  `python/tests/test_code_request_intent.py`.
+  no doc change — classifier bug fix; ADR-052 already documents the block.
 - **perf(chat): a code-classified turn no longer stalls for minutes before its
   first model call.** A live "build me an interactive Candle Lab" turn recorded
   only `run.created` → `response.plan` and then sat silent; on the same repo the
@@ -612,6 +624,22 @@ This file keeps a rolling window of the **most recent 7 dated sections** (the ac
   re-arming it on every `configure()`. Tests: `test_intel.py`,
   `test_code_request_intent.py`, `test_search_embeddings.py`. no doc change —
   internal performance/routing fixes; contracts unchanged.
+
+- **feat(chat): the fan-out card now looks like a "best of N" panel and opens a
+  live agent view.** Each part renders a deterministic **bot face** (from the
+  agent id, never a vendor logo), the agent/model + its approach, the live
+  activity and the runtime's `step/maxSteps` bar/percent. The card shows a short
+  fan-out `title` (best_of defaults to its goal), `X of N done`, and **no cost**.
+  Clicking the card opens a portaled frosted dialog
+  (`parallel-agents-dialog.tsx`) with each agent's full sub-question, status,
+  step counter, tokens and a `recent[]` activity timeline. A
+  `tool.requested(delegate)` now paints a provisional "Agents starting" card
+  until the real `delegation.started` arrives (and it is dropped if the call is
+  refused). The same card is wired into the main chat, the floating dock, bot
+  chats and group rooms. Tests: `parallel-agents-panel.test.tsx`,
+  `delegation-reducer.test.ts`, `events.test.ts`, `test_delegation_progress.py`.
+  docs updated: `docs/harness/roadmap/phase-07-delegation.md`, `docs/NAVIGATION.md`;
+  regenerated `docs/harness/tool-registry.json`.
 
 ## 2026-10-24
 - **ui(chat): roomier chat history rows.** Increased the vertical gap between
