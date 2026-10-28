@@ -7,6 +7,14 @@ This file keeps a rolling window of the **most recent 7 dated sections** (the ac
 > Older entries are archived under `docs/changelog/` (monthly). The most recent 7 dated sections are kept here.
 
 ## 2026-10-28
+- **feat(mandates): Eclipse mandate + autopilot service.** Added
+  `services/eclipse-mandates/`, a standalone Node 22 service (zero runtime
+  dependencies, `node:sqlite`) for budgeted, risk-profiled trading mandates:
+  deterministic pre-trade checks, proposal approval modes, pause/resume/flatten,
+  kill switch, drawdown/stop-loss, quote staleness, paper + webhook + Binance
+  execution, broker-lookup reconciliation, idempotency, audit ledger, Prometheus
+  metrics and MCP tools. Includes dashboard, Dockerfile and tests. No changes to
+  the Next.js app or its package.json.
 - **feat(guardrails): money-movement guardrails + confirm gate.** Added
   `python/harness/finance_guardrails/`: a deterministic, model-free layer that
   normalizes every money-shaped tool call into a `MoneyIntent` and evaluates

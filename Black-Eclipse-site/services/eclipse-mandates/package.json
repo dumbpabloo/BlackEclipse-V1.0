@@ -1,0 +1,15 @@
+{
+  "name": "eclipse-mandates",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mandate and autopilot management for Eclipse",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "backup": "node src/backup.js",
+    "test": "node --test --test-concurrency=1"
+  }
+}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Eclipse · Mandates</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark"></span>
+        <span>Eclipse</span>
+        <span class="slash">/</span>
+        <span class="muted">Mandates &amp; Autopilot</span>
+      </div>
+      <div class="topbar-actions">
+        <span id="conn" class="conn" title="connection">connecting</span>
+        <button id="killSwitch" class="btn danger">Kill switch</button>
+        <button id="newMandate" class="btn primary">New mandate</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar">
+        <div class="sidebar-head"><span>Mandates</span><span id="count" class="pill">0</span></div>
+        <div id="mandateList" class="list"><div class="empty-mini">Loading…</div></div>
+      </aside>
+      <section id="detail" class="detail">
+        <div class="empty">Select a mandate or create one to get started.</div>
+      </section>
+    </main>
+
+    <div id="drawer" class="drawer" hidden>
+      <div class="drawer-backdrop" data-close></div>
+      <form id="createForm" class="card drawer-card">
+        <div class="card-head">
+          <h2>New mandate</h2>
+          <button type="button" class="btn ghost" data-close>Close</button>
+        </div>
+        <div class="grid2">
+          <label>Name<input name="name" required placeholder="Momentum BTC" /></label>
+          <label
+            >Automation
+            <select name="automationLevel">
+              <option value="propose_only">Propose only</option>
+              <option value="confirm_then_execute">Confirm, then execute</option>
+              <option value="autonomous">Autonomous</option>
+            </select>
+          </label>
+          <label>Risk profile<select name="riskProfileId" id="profileSelect"></select></label>
+          <label>Venue<input name="venue" value="paper" /></label>
+        </div>
+        <label>Asset allowlist<input name="assetAllowlist" placeholder="BTC, ETH" /></label>
+        <div class="grid3">
+          <label>Total budget (USD)<input name="totalNotional" type="number" min="1" step="0.01" required value="1000" /></label>
+          <label>Per trade (USD)<input name="perTradeCap" type="number" min="0.01" step="0.01" value="100" /></label>
+          <label>Max open positions<input name="maxOpenPositions" type="number" min="1" value="3" /></label>
+        </div>
+        <div class="grid2">
+          <label>Daily cap (USD)<input name="dailyCap" type="number" min="0.01" step="0.01" value="500" /></label>
+          <label>Weekly cap (USD)<input name="weeklyCap" type="number" min="0.01" step="0.01" value="1000" /></label>
+        </div>
+        <label class="check"><input type="checkbox" name="flattenOnPause" /> Flatten positions on pause</label>
+        <label class="check">
+          <input type="checkbox" name="confirmAutonomy" /> I understand autonomous mode executes without confirmation
+        </label>
+        <div class="form-foot">
+          <span class="hint">Budgets are stored in minor units. Activation requires at least one asset.</span>
+          <button class="btn primary" type="submit">Create draft</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
