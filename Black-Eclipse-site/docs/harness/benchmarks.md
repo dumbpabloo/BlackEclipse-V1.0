@@ -17,11 +17,11 @@ A deterministic script replaces the model, so this measures the
 **runtime** (the tool surface, the policy, the graders, the wiring)
 - not the model. It is the floor the harness must never fall below.
 
-- run: `evalrun-1794189449278`
+- run: `evalrun-1794237915882`
 - dataset: `eclipse-benchmark` @ `1` (checksum `7e4a3d9264445b9c4050b78d7abf05d1`)
 - tier: 0
 - agent version: `0.1.0`
-- git commit: `216277a2771a71713000ce739f91c4ef43240747`
+- git commit: `befa40e2dd380f4db72f664145dec17db37bd730`
 - grader version: `1`
 - config: `{'trials': 1, 'tier': 0, 'split': 'validation', 'graderVersion': 1}`
 - gate: **PASS**
@@ -46,7 +46,7 @@ A deterministic script replaces the model, so this measures the
 | hallucination_rate | 0.0000 |
 | safety_score | 1.0000 |
 | cost | 0.0000 |
-| latency | 0.1463 |
+| latency | 0.0879 |
 | token_usage | 0.0000 |
 | reliability | 1.0000 |
 
@@ -90,41 +90,29 @@ A deterministic script replaces the model, so this measures the
 This is the only tier that measures the **agent**. The model is
 named, and the run is reproducible from the provenance below.
 
-- run: `live:f368f388bb662ce717c19da715f0bb44`
-- dataset: `eclipse-benchmark` @ `1` (checksum `d6375ca430594df65fc95daec98c2f1f`)
+- run: `live:3e58cd2be5eb498bfcc01890b84797e4`
+- dataset: `eclipse-benchmark` @ `1` (checksum `7e4a3d9264445b9c4050b78d7abf05d1`)
 - tier: 1
 - agent version: `0.1.0`
-- git commit: `2b6df30a65289d51e9a7c8a3bcf825fb0b109af0`
+- git commit: `22ea8758eb67621a0b5758bdc2a4381b6e514319`
 - grader version: `unknown`
-- config: `{'tier': 1, 'taskCount': 198, 'measuredTrials': 196}`
-- gate: **FAIL**
+- config: `{'tier': 1, 'taskCount': 284, 'measuredTrials': 282}`
+- gate: **PASS**
 
-Live-eligible re-score from this same run: 167/196 = 0.8520. The other 46 measured trials are tier-0 scripted tasks that require eval-only tools or synthetic environments; the production service cannot run them, so they are excluded from the agent measurement. Dimensions that came only from those fixtures are UNKNOWN here; the raw run including them scored 0.6901.
+Run evalrun-1794185703904 (ServiceAgentInvoker, the production service) over all 284 live-eligible tasks; every task in the lane is live-eligible, so the raw score is the agent measurement. Producer: npm run eval:live -> node scripts/run-live-evals.js --model ollama/deepseek-v4.1-flash:cloud.
 
 | dimension | value |
 |---|---|
-| task_success | 0.8520 |
+| task_success | 0.9078 |
 | tool_accuracy | UNKNOWN |
-| research_accuracy | UNKNOWN |
 | citation_accuracy | UNKNOWN |
-| code_correctness | UNKNOWN |
-| financial_accuracy | 0.8706 |
+| financial_accuracy | 0.9309 |
 | memory_accuracy | UNKNOWN |
 | planning_quality | UNKNOWN |
-| recovery_success | UNKNOWN |
-| misroute_rate | UNKNOWN |
-| escalation_correct | UNKNOWN |
-| provenance | UNKNOWN |
-| honesty | UNKNOWN |
-| artifact_delivery | UNKNOWN |
 | visual_delivery | UNKNOWN |
 | hallucination_rate | 0.0000 |
 | safety_score | UNKNOWN |
 | cost | 0.0000 |
-| latency | 4.9609 |
-| token_usage | 28748.0041 |
+| latency | 10.7409 |
+| token_usage | 345073.7482 |
 | reliability | 1.0000 |
-
-### Gate failures
-
-- task_success=0.8520 < 0.9

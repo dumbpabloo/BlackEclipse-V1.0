@@ -66,11 +66,18 @@ async def app_api_get_handler(args: dict[str, Any], ctx: ToolContext) -> tuple[s
             "the app read surface is loopback-only; set HARNESS_CALLBACK_URL to the local app origin.",
         )
     url = base + path
+    headers = {"Accept": "application/json, text/plain;q=0.9", "User-Agent": "eclipse-app-api"}
+    # Under `HARNESS_AUTH=required` the front door is a service boundary: the
+    # runtime presents the operator secret, exactly like its data bridge. Without
+    # this every app-API read 401'd in an authenticated deployment.
+    token = (os.environ.get("CRON_SECRET") or "").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     try:
         request = Request(  # noqa: S310 - origin fixed to the local app above
             url,
             method="GET",
-            headers={"Accept": "application/json, text/plain;q=0.9", "User-Agent": "eclipse-app-api"},
+            headers=headers,
         )
         response = build_opener(_NoRedirect).open(request, timeout=TIMEOUT_S)
     except HTTPError as exc:

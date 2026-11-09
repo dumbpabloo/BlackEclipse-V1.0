@@ -21,6 +21,7 @@ from __future__ import annotations
 import os
 from typing import Any, Optional
 
+from .callback import callback_url
 from .runner import EvaluationRunner, ServiceAgentInvoker
 from .scoring import check_thresholds
 from .tasks import load_all_builtin, select_tasks
@@ -88,9 +89,7 @@ async def preflight_bridge() -> str:
     """
     from ..bridge import HttpDataBridge  # noqa: PLC0415
 
-    base = os.environ.get("HARNESS_CALLBACK_URL") or (
-        f"http://127.0.0.1:{os.environ.get('PORT', '3000')}"
-    )
+    base = callback_url()
     result = await HttpDataBridge(base, os.environ.get("CRON_SECRET")).fetch(
         PREFLIGHT_CAPABILITY, {"symbol": "AAPL"},
     )

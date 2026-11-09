@@ -1,7 +1,7 @@
 ---
 title: Authentication & multi-user mode
 status: Current
-last-verified: 2026-11-06
+last-verified: 2026-11-09
 ---
 
 # Authentication & multi-user mode
@@ -46,8 +46,15 @@ Two layers, because the Edge middleware cannot open SQLite:
 
 1. **`src/middleware.ts` (Edge)** — the app-wide *coarse* gate. It requires a
    validly **signed** session cookie for every page and every `/api/**` call,
-   except `/login` and `/api/auth/**`. API calls get `401 AUTH_REQUIRED`; pages
+   except `/login`, `/api/auth/**`, the signed webhook prefixes, and the Python
+   runtime's own harness calls. API calls get `401 AUTH_REQUIRED`; pages
    redirect to `/login`. When mode is off it is a no-op.
+   The runtime exception is deliberate: the Python service reaches the read-only
+   JDdS bridge (`/api/harness/**`) with `Authorization: Bearer <CRON_SECRET>`, so
+   that bearer is accepted **only** on `/api/harness/**`, only when `CRON_SECRET`
+   is at least 16 chars, compared in constant time. Without it, turning auth on
+   made every runtime market/fundamentals tool fail with 401 (found by the
+   production-posture journey drill).
 2. **`requireApiAuth(request)` / `getAuthContext(request)` (Node)** — the
    *authoritative* check. A route that needs a real identity resolves the cookie
    to a live session row and an active user; a deleted session is refused

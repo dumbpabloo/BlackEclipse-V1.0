@@ -29,6 +29,7 @@ from ..events import EventBus
 from ..persistence import AgentMemoryStore
 from ..schemas import AgentConfig, ModelSettings, RunInput, RunRequest
 from ..tools import DataBridge, ToolRegistry
+from .callback import callback_url
 from .config import GRADER_API_VERSION, EvaluationConfig
 from .environments import Environment, build_environment
 from .graders import GradeContext, build_graders
@@ -329,7 +330,7 @@ class ScriptedAgentInvoker:
                 provider="ollama", model=f"evaluation-{trial_id}",
                 base_url="http://localhost:11434/v1",
             ),
-            callbackBaseUrl="http://localhost:3000", liveSurface=False,
+            callbackBaseUrl=callback_url(), liveSurface=False,
         )
         bus = EventBus()
         collected: list[dict[str, Any]] = []
@@ -408,7 +409,7 @@ class ServiceAgentInvoker:
             input=RunInput(query=str(getattr(task, "input", {}).get("prompt") or task.name)),
             agentId=self.agent_id,
             modelSettings=settings,
-            callbackBaseUrl="http://localhost:3000", liveSurface=False,
+            callbackBaseUrl=callback_url(), liveSurface=False,
         )
         collected: list[dict[str, Any]] = []
         unsubscribe = self.service.bus.subscribe(

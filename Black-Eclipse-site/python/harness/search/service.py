@@ -252,7 +252,16 @@ class SearchService:
 
         async def _run() -> None:
             try:
-                summary = await self.warm_index(namespaces=namespaces)
+                # The indexer does synchronous SQLite chunk writes between its
+                # embedding calls, so running it on the server loop blocks every
+                # request for the whole cold build (measured >85 s here, longer
+                # on a big corpus). The front door's health probe times out, the
+                # supervisor decides the runtime is hung and kills it — a boot
+                # loop. Warm on a worker thread with its own loop instead; the
+                # store is opened with `check_same_thread=False`.
+                summary = await asyncio.to_thread(
+                    lambda: asyncio.run(self.warm_index(namespaces=namespaces))
+                )
                 self._emit("search.index.warmup", {"detail": summary})
             except Exception as exc:  # noqa: BLE001 - warm-up must never break boot
                 self._emit("search.index.warmup_failed", {"detail": {"error": str(exc)}})

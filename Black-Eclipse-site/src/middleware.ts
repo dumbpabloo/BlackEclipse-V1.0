@@ -39,6 +39,32 @@ function isPublic(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p));
 }
 
+// The Python runtime is a local, trusted component. It calls the front door as a
+// service: the read-only JDdS bridge and the app-API read surface authenticate
+// with `Authorization: Bearer <CRON_SECRET>` — the same operator/runtime secret
+// `api-guard.ts` already accepts for server-to-server calls. Checking only the
+// browser cookie here made every runtime data/app-API tool 401 the moment auth
+// was turned on (found by the production-posture journey drill), so a valid
+// runtime bearer is accepted for `/api/**` (never pages). The comparison is
+// length-checked and constant-time; a short/absent/placeholder secret never
+// authorizes.
+function isRuntimeBearer(request: NextRequest): boolean {
+  const pathname = request.nextUrl.pathname;
+  if (!pathname.startsWith("/api/")) return false;
+  const configured = (process.env.CRON_SECRET ?? "").trim();
+  if (configured.length < 16 || configured === "change-me-to-a-random-secret") return false;
+  const header = (request.headers.get("authorization") ?? "").trim();
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  if (!match) return false;
+  const provided = match[1].trim();
+  if (provided.length !== configured.length) return false;
+  let diff = 0;
+  for (let i = 0; i < configured.length; i += 1) {
+    diff |= configured.charCodeAt(i) ^ provided.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 // A single canonical origin keeps ONE app: the same URL, the same origin-scoped
 // storage (theme, sidebar, chat cache, …) on every visit. When `BE_CANONICAL_HOST`
 // is set (the local-host launcher sets it to the `blackeclipse` hostname), a
@@ -143,6 +169,13 @@ export async function middleware(request: NextRequest) {
       );
     }
     return new NextResponse("Authentication is required but not configured.", { status: 503 });
+  }
+
+  // The runtime's own bridge call: the operator bearer is its credential.
+  if (isRuntimeBearer(request)) {
+    const response = NextResponse.next();
+    purgeDevCacheOnce(request, response);
+    return response;
   }
 
   const token = readCookie(request.headers.get("cookie"), AUTH_COOKIE);

@@ -117,3 +117,26 @@ async def test_a_provider_failure_marks_the_trial_unmeasured():
         assert trial.passed is False
     finally:
         store.close()
+
+
+@pytest.mark.asyncio
+async def test_the_lane_says_not_measured_instead_of_crashing(monkeypatch):
+    # No provider + no --model is a legitimate "not measured", never a traceback.
+    from harness.evaluation import live_gate
+
+    monkeypatch.delenv(live_gate.PROVIDER_ENV, raising=False)
+    suite, reason = await live_gate.run_live_gate(model="")
+    assert suite is None
+    assert live_gate.PROVIDER_ENV in reason
+
+
+def test_the_callback_origin_follows_the_running_port(monkeypatch):
+    # Production lives on 3100 behind the proxy; the lane must not pin 3000.
+    from harness.evaluation.callback import callback_url
+
+    monkeypatch.delenv("HARNESS_CALLBACK_URL", raising=False)
+    monkeypatch.setenv("PORT", "3100")
+    assert callback_url() == "http://127.0.0.1:3100"
+
+    monkeypatch.setenv("HARNESS_CALLBACK_URL", "http://127.0.0.1:4100/")
+    assert callback_url() == "http://127.0.0.1:4100"

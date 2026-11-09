@@ -14,6 +14,38 @@ from search_helpers import FakeEmbeddingProvider, instrument, make_service
 
 
 @pytest.mark.asyncio
+async def test_boot_index_warm_does_not_block_the_event_loop(monkeypatch):
+    # The indexer interleaves synchronous SQLite writes with embedding calls.
+    # Run on the server loop, a cold build blocked /health for >85 s and the
+    # front door killed the runtime as unhealthy. The warm-up must run off-loop.
+    import asyncio
+    import time
+
+    service, _ = make_service(rerank_enabled=False)
+    ticks = {"n": 0}
+
+    async def slow_warm(*, namespaces=None):  # noqa: ANN001, ARG001
+        time.sleep(0.4)  # stands in for the blocking chunk writes
+        return {"documents": 0, "indexed": 0}
+
+    monkeypatch.setattr(service, "warm_index", slow_warm)
+    monkeypatch.delenv("HARNESS_SEARCH_WARM_INDEX", raising=False)
+
+    async def ticker() -> None:
+        for _ in range(12):
+            await asyncio.sleep(0.02)
+            ticks["n"] += 1
+
+    task = service.schedule_warm_index()
+    assert task is not None
+    await ticker()
+    await asyncio.wait_for(task, timeout=10)
+    # 12 ticks over ~240 ms can only happen if the loop stayed free while the
+    # warm-up was sleeping synchronously in its worker thread.
+    assert ticks["n"] == 12
+
+
+@pytest.mark.asyncio
 async def test_incremental_reindex_skips_unchanged():
     service, _ = make_service(rerank_enabled=False)
     instrument(service, FakeEmbeddingProvider())

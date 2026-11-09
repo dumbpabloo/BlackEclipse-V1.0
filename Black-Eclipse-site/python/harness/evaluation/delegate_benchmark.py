@@ -30,6 +30,7 @@ from ..persistence import AgentMemoryStore
 from ..schemas import AgentConfig, ModelSettings, RunInput, RunRequest
 from ..tools import ToolContext, ToolDefinition, ToolRegistry
 from . import runner as eval_runner
+from .callback import callback_url
 
 #: Per-model-call latency the simulator charges. Deliberately coarse: the point
 #: is ordering, not an SLO.
@@ -222,7 +223,7 @@ async def _run_variant(
             provider="ollama", model=f"benchmark-{variant}",
             base_url="http://localhost:11434/v1",
         ),
-        callbackBaseUrl="http://localhost:3000", liveSurface=False,
+        callbackBaseUrl=callback_url(), liveSurface=False,
     )
     model = _SimulatedModel(variant, task, delay_s=delay_s)
     from ..events import EventBus  # noqa: PLC0415

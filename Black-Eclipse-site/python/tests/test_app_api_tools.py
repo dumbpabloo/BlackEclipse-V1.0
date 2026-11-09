@@ -23,6 +23,14 @@ class _Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if self.path.startswith("/api/auth-echo"):
+            body = json.dumps({"auth": self.headers.get("Authorization") or ""}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path.startswith("/api/big"):
             body = b"x" * 300_000
             self.send_response(200)
@@ -69,6 +77,20 @@ def test_a_4xx_is_an_answer_not_an_unreachable_app(app_server):
     _, data = _run(app_api_get_handler({"path": "/api/missing"}, _ctx()))
     assert data["status"] == 404
     assert data["body"] == {"error": "missing"}
+
+
+def test_sends_the_operator_bearer_when_auth_is_configured(app_server, monkeypatch):
+    # With HARNESS_AUTH=required the front door is a service boundary; the
+    # runtime must present the operator secret or every app-API read 401s.
+    monkeypatch.setenv("CRON_SECRET", "runtime-secret-at-least-16")
+    _, data = _run(app_api_get_handler({"path": "/api/auth-echo"}, _ctx()))
+    assert data["body"] == {"auth": "Bearer runtime-secret-at-least-16"}
+
+
+def test_no_authorization_header_when_no_secret_is_configured(app_server, monkeypatch):
+    monkeypatch.delenv("CRON_SECRET", raising=False)
+    _, data = _run(app_api_get_handler({"path": "/api/auth-echo"}, _ctx()))
+    assert data["body"] == {"auth": ""}
 
 
 def test_response_size_is_capped(app_server):

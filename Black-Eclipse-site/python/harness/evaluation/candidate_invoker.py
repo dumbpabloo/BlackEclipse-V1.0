@@ -31,6 +31,7 @@ from ..self_improvement.security import (
     RSLTargetError,
     assert_landable_target,
 )
+from .callback import callback_url
 from .environments import Environment
 from .runner import (
     InvocationResult,
@@ -302,7 +303,7 @@ class CandidateAgentInvoker:
             input=RunInput(query=str(getattr(task, "input", {}).get("prompt") or task.name)),
             agent=agent,
             modelSettings=settings,
-            callbackBaseUrl="http://localhost:3000", liveSurface=False,
+            callbackBaseUrl=callback_url(), liveSurface=False,
         )
 
         trial_dir = tempfile.mkdtemp(prefix="be-rsl-trial-")

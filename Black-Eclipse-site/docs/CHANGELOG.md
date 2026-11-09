@@ -336,6 +336,64 @@
   463916 → 464234 for the new node adapter (deliberate; no per-file ratchet
   changed). Docs updated: `docs/graph-studio.md`,
   `docs/decision-models.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+- **fix(runtime): the harness stays answerable while it boots, and the runtime
+  bridge survives auth.** Two defects made a production-posture run look like a
+  dead runtime. (1) `SearchService.schedule_warm_index` ran the cold index build
+  on the server's event loop; the indexer's synchronous SQLite chunk writes
+  blocked every request for >85 s, so the front door's `/health` probe timed out,
+  it declared the runtime unhealthy and killed/restarted it — a boot loop. The
+  warm-up now runs on a worker thread with its own loop (`check_same_thread=False`
+  store), covered by `test_boot_index_warm_does_not_block_the_event_loop`. (2)
+  With `HARNESS_AUTH=required`, the middleware only accepted a session cookie, so
+  the runtime's documented `Authorization: Bearer <CRON_SECRET>` calls to
+  `/api/harness/data` (and the app-API reads) returned 401 and every
+  market/fundamentals tool failed; the Edge gate now accepts that bearer for
+  `/api/**` (never pages; >=16 chars, placeholder rejected, constant-time
+  compare), and `app_api_tools` presents it. Middleware tests cover the allow,
+  wrong-token, page, and short-secret cases. Size budget re-pinned deliberately
+  (+16 total to 463,970; `.` +7 to 30,649). Docs updated:
+  `docs/harness/authentication.md`, `docs/CHANGELOG.md`.
+- **test(release): the production-posture journey now passes (C6).** Against the
+  clean build with auth required: unauthenticated API 401; login 200; a frontier
+  turn 200 in 8.2 s; a tool-using turn 200 in 30 s with a live AAPL quote fetched
+  through `/api/harness/data` (200 OK); after an app restart, login 200 and both
+  run ids persisted `completed` and were listed by `/api/harness/runs`; `/health`
+  stayed 200 throughout. Remaining criterion: C4 (container), blocked because
+  this host has no Docker or WSL. Docs updated: `docs/PRODUCTION-READINESS.md`,
+  `docs/CHANGELOG.md`.
+- **test(release): re-measure the live gate and record the readiness state.**
+  With the lane fixed, a fresh production-service run over every live-eligible
+  task (`evalrun-1794185703904`, model `ollama/deepseek-v4.1-flash:cloud`)
+  scored **0.9078** (256/282 measured) — above the 0.9 bar — so R1/P3 is
+  resolved. The result is pinned in
+  `python/harness/evaluation/baselines/live_v1.json` as
+  `live:3e58cd2be5eb498bfcc01890b84797e4` and published in the generated
+  `docs/harness/benchmarks.md` (`gate: PASS`), with the published-file and
+  baseline tests updated to the new measurement. C3 (clean build) and C5
+  (non-advisory preflight: fails closed without secrets, passes with generated
+  ones and `HARNESS_AUTH=required`; unauthenticated API 401) are verified. C4
+  stays blocked (no Docker/WSL here). The real-model P2 journey is **not** green:
+  the run is handed off as 202, then `/health` and the runs route time out and
+  the front door kills/restarts the runtime in a loop — recorded as the current
+  production blocker in `docs/PRODUCTION-READINESS.md`. No secret is committed;
+  `.env` remains gitignored. Docs updated: `docs/PRODUCTION-READINESS.md`,
+  `docs/harness/benchmarks.md` (generated), `docs/CHANGELOG.md`.
+- **fix(eval): the live lane can run, and it calls the app's real port.**
+  Two independent defects kept the live tier from measuring anything honestly.
+  (1) `live_gate.py` exported and called `provider_configured()` without ever
+  defining it, so every run raised `NameError` before it could report
+  `NOT MEASURED`; the helper now reads `BLACK_ECLIPSE_PROVIDER` and a unit test
+  covers both the not-measured path and the environment read. (2) The evaluation
+  invokers hard-coded `http://localhost:3000` for `callbackBaseUrl`, so under the
+  production profile (app on `3100`) the data bridge and every app-API tool
+  pointed at a dead port and trials measured the outage; a shared
+  `evaluation/callback.py` now resolves `HARNESS_CALLBACK_URL` then `PORT`, used
+  by the runner, the candidate invoker, the delegate benchmark and the live
+  preflight. Size budget re-pinned deliberately by 38 lines (463916 → 463954
+  total, `evaluation` 12048 → 12086) with the reason recorded in
+  `scripts/size-budget.json`. Docs updated: `docs/harness/benchmarks.md`
+  (regenerated live tier), `docs/PRODUCTION-READINESS.md` (progress log),
+  `docs/CHANGELOG.md`.
 - **docs(release): add the production-readiness roadmap.** New
   `docs/PRODUCTION-READINESS.md` records the measured 2026-11-08 baseline
   (typecheck, tests, secrets, ADRs and size are green; `npx eslint .` has 3
@@ -1798,3 +1856,4 @@
   the hostname not resolving) is sticky and overrides rotation until the phase
   changes.
   Docs updated: `docs/QUICKSTART.md`, `docs/CHANGELOG.md`.
+
