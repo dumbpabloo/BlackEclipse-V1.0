@@ -354,7 +354,7 @@
   ],
   "version": 1,
   "window": {
-    "db": "C:\\Users\\demo\\AppData\\Local\\Temp\\be-w0-soak-h4fv_cgn\\agent-memory.db",
+    "db": "<tmp>\\be-w0-soak-h4fv_cgn\\agent-memory.db",
     "source": "w0-soak"
   }
 }
