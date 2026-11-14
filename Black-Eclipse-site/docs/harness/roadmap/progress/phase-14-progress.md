@@ -60,9 +60,9 @@ All commands run from `Black-Eclipse-site/`.
 
 ```
 ============================= test session starts =============================
-platform win32 -- Python 3.12.8, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\demo\Documents\Default Project\black eclipse\Black-Eclipse-site\scripts\vendor\python\python.exe
+platform win32 -- Python 3.12.8, pytest-9.1.1, pluggy-1.6.0 -- <repo>\Black-Eclipse-site\scripts\vendor\python\python.exe
 cachedir: .pytest_cache
-rootdir: C:\Users\demo\Documents\Default Project\black eclipse\Black-Eclipse-site\python
+rootdir: <repo>\Black-Eclipse-site\python
 configfile: pytest.ini
 plugins: anyio-4.15.1, langsmith-0.13.0, asyncio-1.4.0
 asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
@@ -98,9 +98,9 @@ python\tests\test_code_request_intent.py::test_directive_without_a_software_obje
 
 ```
 ============================= test session starts =============================
-platform win32 -- Python 3.12.8, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\demo\Documents\Default Project\black eclipse\Black-Eclipse-site\scripts\vendor\python\python.exe
+platform win32 -- Python 3.12.8, pytest-9.1.1, pluggy-1.6.0 -- <repo>\Black-Eclipse-site\scripts\vendor\python\python.exe
 cachedir: .pytest_cache
-rootdir: C:\Users\demo\Documents\Default Project\black eclipse\Black-Eclipse-site\python
+rootdir: <repo>\Black-Eclipse-site\python
 configfile: pytest.ini
 plugins: anyio-4.15.1, langsmith-0.13.0, asyncio-1.4.0
 asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
@@ -121,9 +121,9 @@ python\tests\test_chat_code_profile.py::test_unknown_profile_yields_nothing_the_
 
 ```
 ============================= test session starts =============================
-platform win32 -- Python 3.12.8, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\demo\Documents\Default Project\black eclipse\Black-Eclipse-site\scripts\vendor\python\python.exe
+platform win32 -- Python 3.12.8, pytest-9.1.1, pluggy-1.6.0 -- <repo>\Black-Eclipse-site\scripts\vendor\python\python.exe
 cachedir: .pytest_cache
-rootdir: C:\Users\demo\Documents\Default Project\black eclipse\Black-Eclipse-site\python
+rootdir: <repo>\Black-Eclipse-site\python
 configfile: pytest.ini
 plugins: anyio-4.15.1, langsmith-0.13.0, asyncio-1.4.0
 asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
