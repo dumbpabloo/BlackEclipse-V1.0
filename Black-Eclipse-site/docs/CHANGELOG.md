@@ -6,6 +6,30 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-11-17
 
+- **fix(trading): a blocked signal now says why, and the soak keeps recording.**
+  The runner collapsed every failed evaluation into "no actionable signal";
+  it now carries the first failed symbol's reason into the decision
+  (`no actionable signal (EURUSD: signal failed: …)`).
+  `test_a_failed_signal_explains_itself_in_the_decision`. The isolated soak
+  (:8799, copied state) reached **72 fires in 72 min**: 59
+  `BAR_ALREADY_PROCESSED` + 13 no-signal fires that coincide with the MT5
+  terminal exiting; **0 ledger rows, 0 positions, 0 duplicates**. MT5 was
+  restarted and the fires returned to `BAR_ALREADY_PROCESSED`. Supervisor now
+  runs a 25 h horizon. Tests: 21 runner/e2e + size/phase. Docs:
+  `docs/trading-bot-live-testing-plan.md`, `docs/CHANGELOG.md`.
+
+- **test(trading): isolated demo soak (running), 57 fires / 57 min, zero
+  duplicates.** The shared app was being killed every few minutes, so the soak
+  now runs isolated: a `VACUUM INTO` copy of the bot state under
+  `.black-eclipse/soak-iso/`, its own harness port **8799** and `BE_DATA_DIR`,
+  under a restarting supervisor. Measured 03:02→03:59Z: 57 unattended fires (one
+  per 60 s), 50 `BAR_ALREADY_PROCESSED`, 7 "no actionable signal" while the other
+  session's Next server briefly supplied dirty Yahoo EURUSD bars (quality gate;
+  the per-symbol reason is not copied into the decision — reporting gap), **0 new
+  ledger rows and 0 new positions**. The supervisor keeps running (~4 h max) and
+  logs to `.black-eclipse/soak-iso.log`.
+  Docs: `docs/trading-bot-live-testing-plan.md`, `docs/CHANGELOG.md`.
+
 - **docs(readme): the Pine engine is no longer advertised at the top.** It is an
   optional, AGPL-shaped compatibility bridge (`npm run setup:pine`), not a
   headline feature, and a badge for it invited TradingView comparisons the docs
@@ -101,9 +125,19 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   `ActivityItem` shape the live chat feed renders (`lib/harness/goal-activity.ts`).
   One message per goal turn is created and updated in place, then finalised by
   the verdict (`lib/harness/goal-transcript.ts`, pure builders), so steps and the
-  verdict share a bubble and a late step cannot reopen a closed turn. Tests:
-  mapping (status/ids/labels), transcript builders, size ratchet re-pinned.
-  Docs: `docs/harness/autonomy.md`.
+  verdict share a bubble and a late step cannot reopen a closed turn. Only the
+  goal's CURRENT turn is emitted, and a goal is swept once more as it leaves the
+  open set — it records its final verdict and flips status in the same instant,
+  so watching only open goals missed the `done` verdict entirely. Older history
+  is still never replayed, and the step card persists so a reload keeps it.
+  The live run id is not exposed while a turn runs (the task's `assignedRunId`
+  and execution rows appear only when it finishes), so the watcher derives the
+  `taskrun_<taskId>_<attempt>` candidates and keeps the first the runtime knows.
+  Tests: mapping (status/ids/labels), watch-target sweep, run-id candidates,
+  transcript builders, size ratchet re-pinned, plus an opt-in live check
+  (`goal-watch.live.test.ts`, skipped unless `BE_LIVE_GOAL=<goalId>`) that walks
+  goals → task → run → tool rows on the running app and renders the same
+  message. Docs: `docs/harness/autonomy.md`.
 
 - **fix(trading): the ownership magic now reaches existing connections, and the
   kill switch is proven scoped.** Connections created before the magic existed

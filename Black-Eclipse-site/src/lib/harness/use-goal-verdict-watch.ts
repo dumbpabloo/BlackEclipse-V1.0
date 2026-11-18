@@ -23,7 +23,12 @@ import {
 } from '@/lib/harness/clients/autonomy-browser';
 import { getTask } from '@/lib/harness/clients/tasks-browser';
 import type { ActivityItem } from '@/lib/agent/response-model';
-import { goalActivitiesFromToolRows, type GoalToolRow } from '@/lib/harness/goal-activity';
+import {
+  goalActivitiesFromToolRows,
+  goalTurnRunIds,
+  splitGoalWatchTargets,
+  type GoalToolRow,
+} from '@/lib/harness/goal-activity';
 
 export interface GoalVerdictLine {
   goalId: string;
@@ -48,15 +53,15 @@ export interface GoalWatchHandlers {
   onActivity: MutableRefObject<((snapshot: GoalTurnActivity) => void) | null>;
 }
 
-const OPEN_STATUSES = new Set(['active', 'paused', 'blocked']);
 const POLL_MS = 5_000;
 const HIDDEN_POLL_MS = 15_000;
 
-/** The turn's tool rows, from the runtime's persisted trace. */
-async function fetchToolRows(runId: string): Promise<GoalToolRow[]> {
+/** The turn's tool rows, from the runtime's persisted trace; null when the run is unknown. */
+async function fetchToolRows(runId: string): Promise<GoalToolRow[] | null> {
   const res = await fetch(`/api/harness/runs/${encodeURIComponent(runId)}/events`, {
     headers: { Accept: 'application/json' },
   });
+  if (res.status === 404) return null;
   if (!res.ok) return [];
   const body = (await res.json().catch(() => ({}))) as { toolExecutions?: GoalToolRow[] };
   return Array.isArray(body.toolExecutions) ? body.toolExecutions : [];
@@ -75,10 +80,13 @@ export function useGoalWatch(
 ): void {
   const seen = useRef<Set<string>>(new Set());
   const emitted = useRef<Map<string, string>>(new Map());
+  // Goals seen open this session, so their closing verdict is read exactly once.
+  const watchedOpen = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     seen.current = new Set();
     emitted.current = new Map();
+    watchedOpen.current = new Set();
     if (!chatId) return;
     let stopped = false;
     let timer: number | undefined;
@@ -95,8 +103,10 @@ export function useGoalWatch(
       }
       try {
         const goals = await listGoals({ sessionId: chatId });
-        const open = goals.filter((goal) => OPEN_STATUSES.has(goal.status));
-        for (const goal of open.slice(0, 3)) {
+        const { open, closing } = splitGoalWatchTargets(goals, watchedOpen.current);
+        for (const goal of open) watchedOpen.current.add(goal.id);
+        for (const goal of closing) watchedOpen.current.delete(goal.id);
+        for (const goal of [...open, ...closing].slice(0, 3)) {
           // The turn the goal is ON now. Older verdicts are history (they were
           // already shown when they happened), so only this turn's verdict is
           // eligible — even on the FIRST poll, because a front door that was
@@ -115,19 +125,29 @@ export function useGoalWatch(
               reason: verdict.reason,
             });
           }
+          // A closed goal gets this one verdict sweep and no activity read.
+          if (closing.includes(goal)) continue;
           if (!goal.taskId || stopped) continue;
-          // The live run id lives on the turn's TASK, not on the goal record: a
-          // goal records `currentRunId` only once a verdict exists.
+          // The live run id is not exposed while the turn runs: the task's
+          // `assignedRunId` and its execution rows are only written when the run
+          // finishes. Task runs are named `taskrun_<taskId>_<attempt>`, so the
+          // in-flight one is derivable from `executionCount`; a run that does not
+          // exist yet simply reads as an empty step list and fills in on a later
+          // poll.
           const task = await getTask(goal.taskId).catch(() => null);
-          const runId =
-            task?.assignedRunId ??
-            (task?.executions ?? [])
-              .map((execution) => execution.runId)
-              .filter(Boolean)
-              .pop() ??
-            null;
+          // The task's live run id is not exposed mid-turn; try the candidates
+          // and keep the first the runtime knows (404 means "not this one").
+          let runId: string | null = null;
+          let rows: GoalToolRow[] | null = null;
+          for (const candidate of goalTurnRunIds(goal.taskId, task)) {
+            rows = await fetchToolRows(candidate);
+            if (rows !== null) {
+              runId = candidate;
+              break;
+            }
+          }
           if (!runId) continue;
-          const activities = goalActivitiesFromToolRows(await fetchToolRows(runId));
+          const activities = goalActivitiesFromToolRows(rows);
           const snapshot: GoalTurnActivity = {
             goalId: goal.id,
             turn: Math.max(1, Number(goal.usedTurns) || 1),
