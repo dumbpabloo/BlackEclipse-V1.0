@@ -853,7 +853,8 @@ function StockChatContent() {
     );
     // A verdict already closed this turn; a late step must not reopen it.
     if (existing?.status === 'completed') return;
-    writeGoalTurn(goalActivityMessage(snapshot, existing));
+    // Persist too: the step card is real work, and a reload must not erase it.
+    writeGoalTurn(goalActivityMessage(snapshot, existing), true);
   };
 
   goalVerdictSink.current = (line: GoalVerdictLine) => {

@@ -207,32 +207,35 @@ provider serves 1m FX) and the bot now falls back to the broker's own bars.
 
 Gate: `BLACK_ECLIPSE_TRADING_IT=1`. Never part of `npm test`.
 
-### L6 — soak (PARTIAL: 12 automated fires, then the shared runtime was killed)
+### L6 — soak (RUNNING, isolated: 72+ fires, no duplicates)
 
-Observed on the demo, unattended, with the bot on a 60 s interval:
+The shared app kept being killed, so the soak runs **isolated**: a copy of the
+bot state (`VACUUM INTO .black-eclipse/soak-iso/agent-memory.db`), its own harness
+port (**8799**) and `BE_DATA_DIR`, under a restarting supervisor (now a 25 h
+horizon). That removes the contention with the concurrent session and the shared
+3100/8767 endpoints.
+
+Measured (bot `auto_87fb…`, `eurusd_magic_sw` v1.0.1, demo):
 
 ```
-02:01:07  hourly cron fire          skipped  BAR_ALREADY_PROCESSED
-02:16:37 … 02:43:44  twelve fires   skipped  BAR_ALREADY_PROCESSED (every one)
-                                    filled=0  new ledger rows=0  new EURUSD positions=0
+window   2026-11-18T03:02Z → ongoing (72 fires at 04:14Z)
+fires    72, one per 60 s schedule, unattended
+results  59 × BAR_ALREADY_PROCESSED
+          13 × no signal while MT5 was down (see note)
+ledger   0 new BrokerOrder rows · 0 new positions · no duplicate · no stacking
 ```
 
-The supervised harness was restarted twice in that window and resumed firing with
-no duplicate order (the bar claim survives restarts). That is the scheduler +
-dedupe + no-stacking property, measured.
+Note: the 13 no-signal fires coincide with the MT5 terminal exiting. With the
+broker gone the signal fell back to the gateway and was refused by the data
+quality gate. Their decisions now say exactly that —
+`no actionable signal (EURUSD: signal failed: the live signal is blocked by
+critical data findings)` — because the runner now carries the first failed
+symbol's reason into the decision instead of collapsing it. Restarting MT5
+returned the fires to `BAR_ALREADY_PROCESSED`.
 
-**Not completed: a 48–72 h soak.** Two environment facts block it here:
-1. The desktop/harness processes are killed every few minutes (silent, no crash
-   event, no shutdown log — `[shell] owned server exited after readiness`). The
-   tree is shared with a concurrent session that restarts the same app/database
-   (the harness logs `another live runtime shares this database`), so only one
-   runtime schedules at a time and the other is dropped.
-2. Another actor placed an **XAUUSD SELL 1.0 (magic 0, no comment)** on the same
-   demo account at 02:15:48Z during the window. A soak on a shared account cannot
-   distinguish the bot's fills from someone else's.
-
-A real soak needs exclusive use of the machine and the demo account (one runtime,
-one trader) for the full window, with the app open. Until then L6 stays partial.
+The 48–72 h target still needs a host where the app/terminal stay up; this
+isolated supervisor is the longest continuous segment the machine allows and
+keeps recording.
 
 
 
