@@ -47,6 +47,15 @@ _DIRECTIVE_VERBS = (
 # `_DIRECTIVE_VERBS` so "download the prices" still routes to `data_task`.
 _STRONG_ACQUIRE_VERBS = ("install", "uninstall")
 
+# Read-only directives. A turn that only asks to READ code ("read the codebase",
+# "show me the login route") is a code QUESTION: it must get `plan_only`, never
+# the write half. A symptom ("the test fails") or a "bug" keeps the change path.
+_READ_ONLY_VERBS = (
+    "read", "show", "list", "display", "view", "open", "inspect", "scan",
+    "search", "find", "count", "check", "pull up",
+)
+_WRITE_VERBS = tuple(v for v in _DIRECTIVE_VERBS if v not in _READ_ONLY_VERBS)
+
 # A software object — a thing a code change acts on. Concrete on purpose: a
 # vague finance noun ("report", "portfolio", "watchlist") is NOT here, so
 # "build me a report" stays `not_code`. But the product's own reason to exist
@@ -63,6 +72,12 @@ _SOFTWARE_OBJECTS = (
     "regex", "regexp", "template", "widget", "check", "checks", "linter",
     "compiler", "server", "client", "database", "query", "sql", "css", "html",
     "reducer", "prop", "props", "build",
+    # Concrete code nouns a person actually types in a code question. Without
+    # these, "how does my auth middleware work?" classified as `not_code` and the
+    # turn never received the read-only code surface that could inspect it.
+    "middleware", "codebase", "repository", "source code", "unit test",
+    "integration test", "useeffect", "react", "typescript", "javascript",
+    "nextjs", "next.js",
     # Things the user asks Eclipse to build (the "create applications / build
     # algorithms" complaint). Each is a software artifact, not a finance fact.
     "application", "app", "algorithm", "algorithms", "dashboard", "tool",
@@ -439,8 +454,40 @@ def classify_code_request(
             ("inline_app",),
         )
 
-    # A directive + software object in the SAME clause.
     clauses = [c for c in _CLAUSE_SPLIT_RE.split(text) if c.strip()]
+
+    # A READ-ONLY directive ("read the codebase", "show me the route") is a code
+    # QUESTION, not a change. Least privilege: it gets `plan_only`, never write.
+    # A write directive paired with an object in ANY clause, a strong acquire
+    # verb, a symptom or a "bug" keeps the change path.
+    has_write_intent = any(
+        _has_word(clause, _WRITE_VERBS)
+        and (
+            _has_word(clause, _SOFTWARE_OBJECTS)
+            or _has_word(clause, _DOC_OBJECTS)
+        )
+        for clause in clauses
+    ) or any(_matched_terms(clause, _STRONG_ACQUIRE_VERBS) for clause in clauses)
+    if (
+        not has_write_intent
+        and not _has_word(text, _SYMPTOMS)
+        and not _has_word(text, ("bug", "bugs"))
+    ):
+        for clause in clauses:
+            if (
+                _has_word(clause, _READ_ONLY_VERBS)
+                and (
+                    _has_word(clause, _SOFTWARE_OBJECTS)
+                    or _has_word(clause, _DOC_OBJECTS)
+                )
+            ):
+                return _verdict(
+                    "code_question", "likely",
+                    "The turn asks to read code, not to change it.",
+                    ("read_only", "software_object"),
+                )
+
+    # A directive + software object in the SAME clause.
     for clause in clauses:
         if _has_directive_and_object(clause):
             return _verdict(

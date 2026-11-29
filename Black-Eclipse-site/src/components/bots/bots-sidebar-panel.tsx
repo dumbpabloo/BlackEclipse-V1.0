@@ -18,8 +18,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel,
+  DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useBotsStore } from '@/lib/bots/bots-store';
 import { avatarFor, useBotAvatarStore, useHydrateBotAvatars } from '@/lib/bots/avatar-store';
@@ -409,31 +409,38 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
               <MoreHorizontal size={14} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem onClick={() => importRef.current?.click()}>
-                <Upload size={13} /> {t('bots.import')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => void downloadDiagnostics()}>
-                <Download size={13} /> {t('bots.diagnostics')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => void hydrate()}>
-                <RefreshCw size={13} /> {t('common.refresh')}
-              </DropdownMenuItem>
+              <DropdownMenuGroup>
+                <DropdownMenuItem onClick={() => importRef.current?.click()}>
+                  <Upload size={13} /> {t('bots.import')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void downloadDiagnostics()}>
+                  <Download size={13} /> {t('bots.diagnostics')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void hydrate()}>
+                  <RefreshCw size={13} /> {t('common.refresh')}
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className="flex items-center gap-1.5 text-[10px] font-normal text-muted-foreground">
-                <Type size={11} /> {t('bots.textSize')}
-              </DropdownMenuLabel>
-              {BOTS_FONT_SCALE_OPTIONS.map((option) => {
-                const active = Math.abs(option.value - fontScale) < 0.001;
-                return (
-                  <DropdownMenuItem key={option.label} onClick={() => setFontScale(option.value)}>
-                    <span className="flex-1">{option.label}</span>
-                    <span className="text-[10px] text-muted-foreground">
-                      {Math.round(option.value * 100)}%
-                    </span>
-                    <Check size={13} className={active ? 'text-primary' : 'opacity-0'} />
-                  </DropdownMenuItem>
-                );
-              })}
+              {/* Base UI's group label THROWS outside a Group. Keeping the
+                  text-size block in its own group is what makes this menu open
+                  at all instead of failing with "MenuGroupContext is missing". */}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="flex items-center gap-1.5 text-[10px] font-normal text-muted-foreground">
+                  <Type size={11} /> {t('bots.textSize')}
+                </DropdownMenuLabel>
+                {BOTS_FONT_SCALE_OPTIONS.map((option) => {
+                  const active = Math.abs(option.value - fontScale) < 0.001;
+                  return (
+                    <DropdownMenuItem key={option.label} onClick={() => setFontScale(option.value)}>
+                      <span className="flex-1">{option.label}</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {Math.round(option.value * 100)}%
+                      </span>
+                      <Check size={13} className={active ? 'text-primary' : 'opacity-0'} />
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
           <input

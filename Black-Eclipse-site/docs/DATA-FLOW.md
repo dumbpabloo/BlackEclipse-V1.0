@@ -1,7 +1,7 @@
 ---
 title: Data Flow
 status: Current
-last-verified: 2026-11-19
+last-verified: 2026-11-28
 ---
 
 # Data Flow
@@ -236,7 +236,17 @@ provider value is never overwritten. `?refresh=1` on the snapshot and calendar
 routes bypasses the in-memory SWR cache, and the snapshot header summarises how
 many metrics are LIVE, WEB, CACHED or UNAVAILABLE.
 
-When a structured snapshot metric is missing, `src/lib/economics/enrichment.ts`
+Every macro print also has a **structured World Bank fallback**
+(`worldBankLatest` in `src/lib/economics/snapshot.ts`): a failed/missing FRED
+series is filled from the official WDI indicator (CPI, real GDP growth,
+unemployment) for every covered economy, in one multi-country request per
+indicator, and labelled `World Bank · <indicator>` with its annual vintage. The
+snapshot therefore covers the US, UK, Euro area, Japan, Canada, India, Pakistan,
+China, Germany, France, Brazil, Mexico, South Korea, Australia, Turkey, South
+Africa, Indonesia, Saudi Arabia, Russia, Nigeria and Argentina without inventing
+a value; a country with no official row still renders `unavailable`.
+
+When a structured snapshot metric is still missing, `src/lib/economics/enrichment.ts`
 applies the screener's search pattern: web search → keep official statistical
 hosts only (BLS, BEA, FRED, central banks, national statistics offices) → fetch
 the page → extract a labelled, range-checked number and date. A `WEB_SPECS` map

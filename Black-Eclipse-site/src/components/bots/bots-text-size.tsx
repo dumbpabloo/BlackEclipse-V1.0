@@ -8,6 +8,7 @@ import { Check, Type } from '@/lib/icons';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -45,22 +46,25 @@ export function BotsTextSizeMenu({ className }: { className?: string }) {
         <Type size={13} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuLabel className="flex items-center justify-between gap-2">
-          <span>Bot text size</span>
-          <span className="text-[10px] font-normal text-muted-foreground">{current}%</span>
-        </DropdownMenuLabel>
-        {BOTS_FONT_SCALE_OPTIONS.map((option) => {
-          const active = Math.abs(option.value - fontScale) < 0.001;
-          return (
-            <DropdownMenuItem key={option.label} onClick={() => setFontScale(option.value)}>
-              <span className="flex-1">{option.label}</span>
-              <span className="text-[10px] text-muted-foreground">
-                {Math.round(option.value * 100)}%
-              </span>
-              <Check size={13} className={active ? 'text-primary' : 'opacity-0'} />
-            </DropdownMenuItem>
-          );
-        })}
+        {/* A GroupLabel requires a Group ancestor (Base UI throws otherwise). */}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="flex items-center justify-between gap-2">
+            <span>Bot text size</span>
+            <span className="text-[10px] font-normal text-muted-foreground">{current}%</span>
+          </DropdownMenuLabel>
+          {BOTS_FONT_SCALE_OPTIONS.map((option) => {
+            const active = Math.abs(option.value - fontScale) < 0.001;
+            return (
+              <DropdownMenuItem key={option.label} onClick={() => setFontScale(option.value)}>
+                <span className="flex-1">{option.label}</span>
+                <span className="text-[10px] text-muted-foreground">
+                  {Math.round(option.value * 100)}%
+                </span>
+                <Check size={13} className={active ? 'text-primary' : 'opacity-0'} />
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={reset}>Reset to default</DropdownMenuItem>
       </DropdownMenuContent>

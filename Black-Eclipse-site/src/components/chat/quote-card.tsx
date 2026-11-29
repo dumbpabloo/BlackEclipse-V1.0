@@ -31,18 +31,18 @@ export function QuoteCard({
   return (
     <div
       className={cn(
-        'mb-2 w-full rounded-xl border border-primary/25 bg-primary/[0.07] px-2.5 py-2 text-left',
+        'glass-card-subtle mb-2 w-full rounded-xl border border-white/10 px-2.5 py-2 text-left',
         compact ? 'text-[11px]' : 'text-[12px]',
       )}
     >
-      <div className="flex items-center gap-1.5 text-primary/90">
-        <MessageSquareText size={compact ? 11 : 12} className="shrink-0" />
+      <div className="flex items-center gap-1.5 text-foreground/80">
+        <MessageSquareText size={compact ? 11 : 12} className="shrink-0 text-muted-foreground" />
         <span className="font-semibold">Quoted · {source}</span>
         {onJump && (
           <button
             type="button"
             onClick={() => onJump(quote.messageId)}
-            className="ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium text-primary/80 transition-colors hover:bg-primary/10 hover:text-primary cursor-pointer"
+            className="ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground cursor-pointer"
             title="Jump to the source message"
           >
             Jump to
@@ -57,7 +57,7 @@ export function QuoteCard({
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="mt-1 text-[10px] font-medium text-primary/80 underline-offset-2 hover:text-primary hover:underline cursor-pointer"
+          className="mt-1 text-[10px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline cursor-pointer"
         >
           {expanded ? 'Show less' : 'Show more'}
         </button>

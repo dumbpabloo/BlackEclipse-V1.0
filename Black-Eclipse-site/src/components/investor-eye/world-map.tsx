@@ -78,6 +78,14 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
   const ref = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
   const featuresRef = useRef<GeoFeature[]>([]);
+  /**
+   * Which base projection/labels the live option was built with. A data update
+   * (hover, layer toggle, new events) must NOT push `geo`/`globe` again: doing
+   * so re-applied `zoom: 1.15` on every pointer move and snapped the map back,
+   * which is why pan/zoom felt broken. Only a real presentation change rebuilds
+   * the base component.
+   */
+  const baseKeyRef = useRef('');
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [glReady, setGlReady] = useState(false);
   /**
@@ -241,6 +249,7 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
           globeTexture: globeTextureRef.current?.url,
           width: ref.current.clientWidth, height: ref.current.clientHeight,
         }));
+        baseKeyRef.current = `${mode}|${scheme}|${showCountryLabels}`;
         setStatus('ready');
       } catch (err) {
         console.error('[investor-eye] world map init failed:', err);
@@ -285,12 +294,23 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
     // actually REMOVES its legend/colour mapping. `replaceMerge: ['series']`
     // alone left the stale visualMap mounted, which is what made the event pins
     // keep the heatmap's colouring after the layer was switched off.
+    const option = buildMapOption({
+      layers, highlightPoints, selectedEventKey, hoveredCountryIso, mode, scheme, showCountryLabels,
+      globeTexture: globeTextureRef.current?.url,
+      width: box.width, height: box.height,
+    }) as Record<string, unknown>;
+    const baseKey = `${mode}|${scheme}|${showCountryLabels}`;
+    if (baseKeyRef.current === baseKey) {
+      // Preserve the user's live camera. Re-sending `geo` (with its default
+      // zoom) or `globe` (with its default distance) on a hover/layer change
+      // reset the view mid-interaction.
+      delete option.geo;
+      delete option.globe;
+    } else {
+      baseKeyRef.current = baseKey;
+    }
     chart.setOption(
-      buildMapOption({
-        layers, highlightPoints, selectedEventKey, hoveredCountryIso, mode, scheme, showCountryLabels,
-        globeTexture: globeTextureRef.current?.url,
-        width: box.width, height: box.height,
-      }),
+      option,
       { replaceMerge: ['series', 'visualMap'] } as never,
     );
     // `chartNonce` is in the deps so this runs ONCE the chart instance exists:

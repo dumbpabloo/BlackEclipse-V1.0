@@ -32,13 +32,20 @@ function badge(mode: QuantMode): string {
   return mode === "on" ? "On" : mode === "off" ? "Off" : "Auto";
 }
 
-export function QuantModeControl({ disabled = false }: { disabled?: boolean }) {
+export function QuantModeControl({
+  disabled = false,
+  scopeKey,
+}: {
+  disabled?: boolean;
+  /** The conversation this composer belongs to, so the mode is per session. */
+  scopeKey?: string | null;
+}) {
   const [mode, setMode] = useState<QuantMode>("auto");
 
   useEffect(() => {
-    setMode(getQuantMode());
-    return subscribeQuantMode(setMode);
-  }, []);
+    setMode(getQuantMode(scopeKey));
+    return subscribeQuantMode(setMode, scopeKey);
+  }, [scopeKey]);
 
   return (
     <DropdownMenuSub>
@@ -52,7 +59,7 @@ export function QuantModeControl({ disabled = false }: { disabled?: boolean }) {
       <DropdownMenuSubContent className="w-52">
         <DropdownMenuRadioGroup
           value={mode}
-          onValueChange={(value) => setQuantMode(value as QuantMode)}
+          onValueChange={(value) => setQuantMode(value as QuantMode, scopeKey)}
           disabled={disabled}
         >
           {/* GroupLabel must live inside a Group/RadioGroup or Base UI throws

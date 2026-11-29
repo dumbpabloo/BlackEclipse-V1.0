@@ -5,61 +5,48 @@
 // (one question, 2–4 clickable options) before it starts an ambiguous turn. "off"
 // suppresses that nudge. "auto" leaves the base act-don't-ask guidance in charge.
 // Nothing here widens the tool surface or authorizes an effect.
+//
+// The value is PER SESSION: changing it in one chat/tab never changes another.
+
+import { createScopedMode, type ScopedModePreference } from './scoped-mode';
 
 export type ChoicesMode = 'auto' | 'on' | 'off';
 
-const STORAGE_KEY = 'eclipse.choices-mode';
-const CHANGE_EVENT = 'eclipse.choices-mode-change';
-
 const MODES: readonly ChoicesMode[] = ['auto', 'on', 'off'];
 
-function normalize(value: unknown): ChoicesMode {
-  return value === 'on' || value === 'off' ? value : 'auto';
+const preference: ScopedModePreference<ChoicesMode> = createScopedMode<ChoicesMode>({
+  storageKey: 'eclipse.choices-mode',
+  scopesKey: 'eclipse.choices-mode.byChat',
+  changeEvent: 'eclipse.choices-mode-change',
+  modes: MODES,
+  fallback: 'auto',
+});
+
+/** The saved mode for `scope` (a conversation id); global default when omitted. */
+export function getChoicesMode(scope?: string | null): ChoicesMode {
+  return preference.get(scope);
 }
 
-/** The saved mode. SSR-safe: returns "auto" when there is no window. */
-export function getChoicesMode(): ChoicesMode {
-  if (typeof window === 'undefined') return 'auto';
-  try {
-    return normalize(window.localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return 'auto';
-  }
+/** Persist the mode for `scope` and notify every mounted control in it. */
+export function setChoicesMode(mode: ChoicesMode, scope?: string | null): void {
+  preference.set(mode, scope);
 }
 
-/** Persist the mode and notify every mounted control. */
-export function setChoicesMode(mode: ChoicesMode): void {
-  if (typeof window === 'undefined') return;
-  const next = normalize(mode);
-  try {
-    window.localStorage.setItem(STORAGE_KEY, next);
-  } catch {
-    // A blocked localStorage must not break the composer; the in-memory state
-    // still updates for this session.
-  }
-  window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: next }));
-}
-
-/** Subscribe to changes made by another control or another tab. */
-export function subscribeChoicesMode(listener: (mode: ChoicesMode) => void): () => void {
-  if (typeof window === 'undefined') return () => {};
-  const onLocal = (event: Event) => {
-    listener(normalize((event as CustomEvent<unknown>).detail));
-  };
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY) listener(normalize(event.newValue));
-  };
-  window.addEventListener(CHANGE_EVENT, onLocal);
-  window.addEventListener('storage', onStorage);
-  return () => {
-    window.removeEventListener(CHANGE_EVENT, onLocal);
-    window.removeEventListener('storage', onStorage);
-  };
+/** Subscribe to changes in `scope` (or the global default when omitted). */
+export function subscribeChoicesMode(
+  listener: (mode: ChoicesMode) => void,
+  scope?: string | null,
+): () => void {
+  return preference.subscribe(listener, scope);
 }
 
 export function nextChoicesMode(mode: ChoicesMode): ChoicesMode {
-  const index = MODES.indexOf(normalize(mode));
-  return MODES[(index + 1) % MODES.length];
+  return preference.next(mode);
+}
+
+/** Copy the landing composer's choice onto a conversation that just started. */
+export function adoptChoicesMode(scope: string): void {
+  preference.adopt(scope);
 }
 
 export function choicesModeLabel(mode: ChoicesMode): string {

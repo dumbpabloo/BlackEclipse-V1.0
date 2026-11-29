@@ -3,12 +3,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { en } from '@/lib/i18n/dictionaries/en';
 
-// The Agent Workspace is a real docked RIGHT SIDEBAR, mounted in the app shell
-// (`stock-chat.tsx`) as a sibling column of the main panel — so the main panel
-// shrinks rather than being overlapped. Like the code surface, its reachability
-// is not observable from a unit test that imports the panel directly, so this
-// asserts on the SHELL SOURCES: if someone removes the shell mount or the
-// top-bar toggle, the sidebar goes dark and this fails.
+// The desktop Agent Workspace right rail was removed on 2026-11-28. The same
+// component is still the PHONE bottom sheet, so these guards assert the current
+// mount points instead of the retired desktop column.
 
 function readShell(): string {
   const here = fileURLToPath(new URL('../screens/stock-chat.tsx', import.meta.url));
@@ -20,13 +17,18 @@ function readTopBar(): string {
 }
 
 describe('Agent Workspace reachability', () => {
-  it('is mounted once in the app shell row', () => {
-    const shell = readShell();
-    expect(shell).toContain('components/agent-workspace/workspace');
-    expect(shell).toContain('<AgentWorkspace');
+  it('is not mounted as a desktop rail', () => {
+    expect(readShell()).not.toContain('<AgentWorkspace');
   });
 
-  it('has a header toggle so it is reachable from every screen', () => {
+  it('is still mounted in the phone bottom sheet', () => {
+    const here = fileURLToPath(new URL('../layout/mobile-dock-host.tsx', import.meta.url));
+    const mobile = readFileSync(here, 'utf8');
+    expect(mobile).toContain('components/agent-workspace/workspace');
+    expect(mobile).toContain('<AgentWorkspace');
+  });
+
+  it('keeps a phone toggle (hidden on desktop)', () => {
     expect(readTopBar()).toContain('AgentWorkspaceToggle');
   });
 

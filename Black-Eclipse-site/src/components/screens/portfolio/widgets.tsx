@@ -998,17 +998,18 @@ export function defaultFundLayout(): WorkspaceLayout {
     return { id: `sec-${Math.random().toString(36).slice(2, 6)}`, zone: 'main', columns };
   };
 
+  // Default to the decision-critical cards only. The advanced analytics
+  // (correlation, risk matrix, Monte Carlo, tax lots, ledger, rebalancing,
+  // heatmap, health) remain in the widget library for anyone who wants them,
+  // but a new fund no longer mounts 14 chart engines at once — that is what made
+  // the page slow and read as "so many pages".
   const layout: WorkspaceLayout = {
     version: 2,
     sections: [
       board(['kpi-board'], 1),
       board(['performance', 'allocation']),
-      board(['portfolio-heatmap', 'correlation-matrix'], 2),
-      board(['risk-matrix', 'risk-metrics', 'health']),
       board(['holdings', 'ai-insights']),
-      board(['tax-lots', 'ledger']),
-      board(['monte-carlo'], 1),
-      board(['rebalance'], 1),
+      board(['risk-metrics'], 1),
     ],
   };
   const normalized = normalizeLayout(layout, new Set(FUND_WIDGET_IDS));

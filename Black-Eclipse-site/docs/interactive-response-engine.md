@@ -70,6 +70,12 @@ Structured output is **optional and conditional**: the prompt instructs the agen
 to use it only when it materially improves comprehension, and to keep every
 number identical to its prose and grounded in real tool results.
 
+**Answer first, then the block.** Every mode directive carries `ANSWER_FIRST`
+(`python/harness/response_mode.py`): the first sentence of the reply is the
+answer itself, in prose, outside any block, and a block carries detail beside
+it. A block is never a substitute for the verdict — that separation is what
+keeps a rich presentation from turning a direct answer into a survey.
+
 ## 3. The contract (`src/lib/response/contract.ts`)
 
 A versioned zod schema. Current version: **1.0** (`RESPONSE_SCHEMA_VERSION`).

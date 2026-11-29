@@ -102,6 +102,12 @@ interface ChatInputProps {
    * level is sent with the next run only (Auto sends no override).
    */
   effortState?: ReasoningEffortState;
+  /**
+   * The conversation this composer belongs to. Plan / Quant / Choices modes are
+   * stored per session under this key, so changing one chat's mode never
+   * changes another chat or desktop tab.
+   */
+  scopeKey?: string | null;
   /** The assistant is working: submit becomes a pause (cancel) button. */
   busy?: boolean;
   /** Called when the user clicks pause. */
@@ -177,6 +183,7 @@ export function ChatInput({
   showProvider = true,
   modelState,
   effortState,
+  scopeKey,
   busy = false,
   onCancel,
   onAttach,
@@ -654,11 +661,11 @@ export function ChatInput({
         />
       )}
       {quote && (
-        <div className="mb-2 flex items-start gap-2 rounded-2xl border border-primary/30 bg-primary/10 px-2.5 py-2 text-[11px]">
-          <MessageSquareText size={13} className="mt-0.5 shrink-0 text-primary" />
+        <div className="glass-card-subtle mb-2 flex items-start gap-2 rounded-2xl border border-white/10 px-2.5 py-2 text-[11px]">
+          <MessageSquareText size={13} className="mt-0.5 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-primary">Quoted · {quoteSourceLabel(quote)}</span>
+              <span className="font-semibold text-foreground/80">Quoted · {quoteSourceLabel(quote)}</span>
               {quote.truncated && <span className="text-[10px] text-muted-foreground/70">shortened</span>}
             </div>
             <p className="mt-0.5 max-h-16 overflow-hidden whitespace-pre-wrap break-words text-foreground/80">
@@ -689,14 +696,14 @@ export function ChatInput({
             return (
               <span
                 key={file.name}
-                className="group inline-flex max-w-[78vw] sm:max-w-[300px] flex-col gap-0 rounded-xl border border-primary/30 bg-primary/10 px-2 py-1 text-[11px] text-foreground/90"
+                className="glass-card-subtle group inline-flex max-w-[78vw] sm:max-w-[300px] flex-col gap-0 rounded-xl border border-white/10 px-2 py-1 text-[11px] text-foreground/90"
                 title={`${file.name} — ${source}`}
               >
                 <span className="flex min-w-0 items-center gap-1.5">
                   {file.uploading ? (
-                    <Loader2 size={12} className="shrink-0 animate-spin text-primary" />
+                    <Loader2 size={12} className="shrink-0 animate-spin text-muted-foreground" />
                   ) : (
-                    <FileText size={12} className="shrink-0 text-primary" />
+                    <FileText size={12} className="shrink-0 text-muted-foreground" />
                   )}
                   {onOpenAttachment ? (
                     <button
@@ -903,9 +910,9 @@ export function ChatInput({
               <DropdownMenuSeparator />
               {/* Per-turn preferences. Auto is the default and sends nothing;
                   picking On makes the choice stick for every later run. */}
-              <QuantModeControl disabled={busy} />
-              <ChoicesModeControl disabled={busy} />
-              <PlanModeControl disabled={busy} />
+              <QuantModeControl disabled={busy} scopeKey={scopeKey} />
+              <ChoicesModeControl disabled={busy} scopeKey={scopeKey} />
+              <PlanModeControl disabled={busy} scopeKey={scopeKey} />
             </DropdownMenuContent>
           </DropdownMenu>
           )}

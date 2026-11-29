@@ -33,13 +33,20 @@ function badge(mode: ChoicesMode): string {
   return mode === "on" ? "On" : mode === "off" ? "Off" : "Auto";
 }
 
-export function ChoicesModeControl({ disabled = false }: { disabled?: boolean }) {
+export function ChoicesModeControl({
+  disabled = false,
+  scopeKey,
+}: {
+  disabled?: boolean;
+  /** The conversation this composer belongs to, so the mode is per session. */
+  scopeKey?: string | null;
+}) {
   const [mode, setMode] = useState<ChoicesMode>("auto");
 
   useEffect(() => {
-    setMode(getChoicesMode());
-    return subscribeChoicesMode(setMode);
-  }, []);
+    setMode(getChoicesMode(scopeKey));
+    return subscribeChoicesMode(setMode, scopeKey);
+  }, [scopeKey]);
 
   return (
     <DropdownMenuSub>
@@ -53,7 +60,7 @@ export function ChoicesModeControl({ disabled = false }: { disabled?: boolean })
       <DropdownMenuSubContent className="w-52">
         <DropdownMenuRadioGroup
           value={mode}
-          onValueChange={(value) => setChoicesMode(value as ChoicesMode)}
+          onValueChange={(value) => setChoicesMode(value as ChoicesMode, scopeKey)}
           disabled={disabled}
         >
           {/* GroupLabel must live inside a Group/RadioGroup or Base UI throws
