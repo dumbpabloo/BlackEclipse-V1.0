@@ -24,6 +24,18 @@ FAMILIES = ("anthropic", "gpt", "kimi", "trinity", "meta", "google", "generic")
 
 _BANNER = "## Model-specific coding guidance"
 
+#: A CHAT turn that carries an autonomy gets the code tools, but its base prompt
+#: is the finance prompt, not `CODE_AGENT_SYSTEM_PROMPT`. These boundaries are
+#: therefore stated here, only for that turn, so the model is told the limits the
+#: runtime already enforces structurally.
+CODING_BOUNDARIES = """## Coding turn boundaries
+This turn is a coding turn. The bound code tools operate only inside this run's workspace: paths outside it, protected paths (databases, .env, migrations, .git, the policy modules) and ignored directories are refused before you see them.
+- Write and edit tools change a review copy unless the run is bound directly to the folder. Never say a file is in the user's project when it is only in the copy: say where the change landed.
+- `command_run` runs a fixed check from a closed list. `terminal_run`/`shell_run` may pause for a one-time approval. Destructive or shell-chained commands are refused, and there is no network by default.
+- Commit, push, open a pull request, deploy, or install outside the workspace needs the operator's explicit, single-use approval. Never claim it happened without a tool result.
+- A check passes only when a tool ran it and the exit code was zero. Report the check you actually ran and name every limitation you hit.
+"""
+
 #: Short, operational blocks. Each changes HOW the model should use the same
 #: tools; none grants a capability and none weakens a safety rule.
 GUIDANCE: dict[str, str] = {
@@ -110,9 +122,11 @@ def apply_coding_variant(
     block = (
         f"{_BANNER} ({family})\n"
         "The safety and honesty rules above always win. This section only adjusts "
-        "how you use the same tools for this model family.\n\n"
-        f"{guidance_for(provider, model)}"
+        "how you use the same tools for this model family.\n"
     )
+    if agent_id == "eclipse-agent" and autonomy:
+        block += "\n" + CODING_BOUNDARIES
+    block += "\n" + guidance_for(provider, model)
     return prompt.rstrip() + "\n\n" + block
 
 

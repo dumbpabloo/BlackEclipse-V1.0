@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { usePageShortcuts, useKeyboardShortcutsStore } from '@/hooks/use-page-shortcuts';
 import dynamic from 'next/dynamic';
 import { Sidebar, AppTab, Conversation } from '@/components/layout/sidebar';
-import { AgentWorkspace } from '@/components/agent-workspace/workspace';
 import { useTerminalShell } from '@/hooks/use-terminal-shell';
 import { useTerminalStore } from '@/lib/terminal/store';
 import { TerminalDock, BotSchedulerDock, ChatDock, DeferredAurora } from './lazy-chrome';
@@ -119,7 +118,6 @@ const ArtifactsScreen = dynamic(
   () => import('@/components/screens/artifacts/artifacts-screen').then((m) => m.ArtifactsScreen),
   { ssr: false, loading: () => <ScreenSkeleton /> }
 );
-const SourcesScreen = dynamic(() => import('@/components/screens/sources/sources-screen').then((m) => m.SourcesScreen), { ssr: false, loading: () => <ScreenSkeleton /> });
 const CanvasPane = dynamic(
   () => import('@/components/screens/canvas/canvas-dock').then((m) => m.CanvasDock),
   { ssr: false, loading: () => <ScreenSkeleton /> }
@@ -178,6 +176,10 @@ import { runManager } from '@/lib/agent/run-manager';
 import { useChatQueueDrain } from '@/lib/chat/use-chat-queue-drain';
 import { useChatModel } from '@/lib/agent/use-chat-model';
 import { useReasoningEffort } from '@/lib/agent/use-reasoning-effort';
+import { NEW_CHAT_SCOPE } from '@/lib/agent/scoped-mode';
+import { adoptPlanMode, getPlanMode } from '@/lib/agent/plan-mode';
+import { adoptQuantMode, getQuantMode } from '@/lib/agent/quant-mode';
+import { adoptChoicesMode, getChoicesMode } from '@/lib/agent/choices-mode';
 import { clientIsOperator } from '@/lib/harness/clients/skills-browser';
 import { turnText, type AssistantTurn } from '@/lib/agent/response-model';
 import { MarketViewsProvider } from '@/lib/dashboard/market-views';
@@ -711,6 +713,9 @@ function StockChatContent() {
 
     if (!currentId) {
       currentId = 'chat_' + Date.now();
+      adoptPlanMode(currentId);
+      adoptQuantMode(currentId);
+      adoptChoicesMode(currentId);
       const firstLine = userMsg.content;
       const title = firstLine.slice(0, 24) + (firstLine.length > 24 ? '...' : '');
       const newChat: Conversation = {
@@ -739,6 +744,9 @@ function StockChatContent() {
         // Keep the prompt, but give it its own chat instead of dropping it.
         const wasActive = activeConversationIdRef.current === currentId;
         currentId = 'chat_' + Date.now();
+        adoptPlanMode(currentId);
+        adoptQuantMode(currentId);
+        adoptChoicesMode(currentId);
         const newChat: Conversation = {
           id: currentId,
           title: userMsg.content.slice(0, 24),
@@ -976,6 +984,9 @@ function StockChatContent() {
         chatId,
         model: chatModel.displayModel || undefined,
         reasoningEffort: reasoningEffort.effort,
+        planMode: getPlanMode(chatId),
+        quantMode: getQuantMode(chatId),
+        choicesMode: getChoicesMode(chatId),
         onTurn,
         onDone: () => drainQueueRef.current(),
       });
@@ -1378,6 +1389,7 @@ function StockChatContent() {
                       onPasteText={(text) => void sessionController.attachText(text, reservedAttachmentNames)}
                       busy={agentBusy}
                       onCancel={handleCancel}
+                      scopeKey={activeConversationId ?? NEW_CHAT_SCOPE}
                       modelState={chatModel}
                       effortState={reasoningEffort}
                       mentionTargets={mentionTargets}
@@ -1425,6 +1437,7 @@ function StockChatContent() {
                         effortState={reasoningEffort}
                         busy={agentBusy}
                         onCancel={handleCancel}
+                        scopeKey={activeConversationId ?? NEW_CHAT_SCOPE}
                         onAttach={contextPicker.open}
                         onAttachImage={contextPicker.openImages}
                         attaching={sessionController.busy}
@@ -1562,14 +1575,6 @@ function StockChatContent() {
             </div>
           )}
 
-          {visited.has('sources') && (
-            <div className={cn('w-full h-full', activeTab === 'sources' ? '' : 'hidden')}>
-              <div className="flex-1 w-full px-4 md:px-8 py-8 overflow-y-auto">
-                <SourcesScreen active={activeTab === 'sources'} />
-              </div>
-            </div>
-          )}
-
           {visited.has('tasks') && (
             <div className={cn('w-full h-full', activeTab === 'tasks' ? '' : 'hidden')}>
               <div className="flex-1 w-full px-4 md:px-8 py-8 overflow-y-auto">
@@ -1698,19 +1703,15 @@ function StockChatContent() {
         {/* Close the main column, then place the right dock as a SIBLING column
             in the row, so the main panel shrinks instead of being overlapped. */}
         </div>
-        {/* The right-docked column: the execution Agent Workspace everywhere,
-            except Bots (jobs scheduler). Hidden in focus mode for a full page. */}
+        {/* Optional right column. The always-on Agent Workspace rail was removed;
+            Bots keeps its scheduler and Canvas/phone docks stay conditional. */}
         {!focusMode && (canvasOpen
           ? <CanvasPane />
           : isMobile
             ? <MobileDockHost activeTab={activeTab} />
-            : (activeTab === 'bots'
+            : activeTab === 'bots'
               ? <BotSchedulerDock />
-                : activeTab === 'tables'
-                  ? null // Tables is a full-width data surface.
-                  : activeTab === 'overview'
-                    ? null // Overview owns the Graph Studio inspector/run rail.
-                    : <AgentWorkspace showExplain={activeTab === 'chat'} />))}
+              : null)}
         {terminalOpen && <TerminalDock slot="right" />}
       </div>
 

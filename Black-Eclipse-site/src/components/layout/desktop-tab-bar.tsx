@@ -50,6 +50,7 @@ import {
   moveTab,
   moveTabBy,
   moveTabToEdge,
+  newChatNeedsFreshTab,
   readStoredActiveId,
   readStoredTabs,
   removeTab,
@@ -364,8 +365,26 @@ export function DesktopTabBar({
   useEffect(() => {
     if (!desktop || !bootSessionRef.current || conversationId === undefined) return;
     if (activeTab !== 'chat') return;
+    // Starting a NEW session while this tab's conversation is still running
+    // must not erase the tab that is showing that run. Give the new session its
+    // own tab and leave the busy tab bound to its conversation, so switching
+    // back lands on the live task instead of a blank chat.
+    if (conversationId === null) {
+      const current = tabsRef.current.find((item) => item.id === activeIdRef.current);
+      if (newChatNeedsFreshTab(current, runningConversationIds)) {
+        const { tabs: next, tab } = appendTab(
+          tabsRef.current,
+          'chat',
+          useSidebarConfigStore.getState().mode,
+          null,
+        );
+        setTabs(next);
+        setActiveId(tab.id);
+        return;
+      }
+    }
     setTabs((prev) => setTabConversation(prev, activeId, conversationId));
-  }, [desktop, activeId, activeTab, conversationId]);
+  }, [desktop, activeId, activeTab, conversationId, runningConversationIds]);
 
   // Restore the launch tab's chat session, once. Deferred one tick so the
   // shell's own mount effects have hydrated the transcript cache first —

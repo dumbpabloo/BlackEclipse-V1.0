@@ -1,7 +1,7 @@
 ---
 title: Harness Architecture
 status: Current
-last-verified: 2026-11-16
+last-verified: 2026-11-28
 ---
 
 # Harness Architecture
@@ -55,7 +55,9 @@ Two boundaries, both deliberate:
 | Module | Owns |
 |---|---|
 | `schemas.py` | pydantic wire contracts mirroring the TS types |
-| `prompts.py` | system prompts as data (the **Eclipse Agent** prompt lives here) |
+| `prompts.py` | system prompts as data (the **Eclipse Agent** prompt lives here): identity, request triage, answer-first shapes, evidence/authority rules, and pointers to JIT surface guides |
+| `prompt_guides.py` | just-in-time specialist guidance (desktop, UI, ML, quant, MCP, browser, skills, plans, delegation, capability building, learning): a guide is appended only when a tool it names is on the run's resolved surface, so the head stays byte-stable for a fixed surface and describes only real capabilities |
+| `answer_shape.py` | the bounded answer-first recovery: detects a generic preamble ("great question", "there are several factors") in a settled reply and writes ONE deterministic rewrite directive; it never calls a tool and never widens the surface |
 | `agents.py` | agent definitions + presets (**authored in Python**) |
 | `models.py` | universal provider catalog + LangChain chat-model factory (the low-level construction primitive provider adapters delegate to) |
 | `model_runtime/` | **the provider-agnostic model layer** (`Agent → ModelRuntime → ModelRouter → ProviderAdapter → Provider`): `runtime.py` (`ModelRuntime`, the one interface; routing + retry/fallback + accounting), `registry.py` (provider/model/capability/pricing registries seeded from `PROVIDER_CATALOG`), `routing.py` (`ModelRouter` + scoring + task profiles + aliases + `RoutingDecision` trace), `capability.py` (state-based capability detection/probes), `health.py` (`HealthManager`, `CircuitBreaker`, `RateLimitManager`), `usage.py` (`UsageStore`/`CostTracker`/`LatencyTracker`/`BudgetManager`), `structured.py` (parse/validate/repair), `providers/` (isolated adapters delegating construction to `build_chat_model`), `catalog.py` (task profiles, aliases, capability/pricing/performance data), `store.py` (`ModelRequest`/`ModelHealth` tables on `agent-memory.db`), `integration.py` (run→task-profile mapping) |
@@ -135,17 +137,48 @@ did not grow). `save_checkpoint`/`latest_checkpoint`/`mark_tool_executed`/`was_t
 The default agent is **Eclipse Agent** (`id: eclipse-agent`), the platform's
 general-purpose financial intelligence identity. Its system prompt lives in
 `python/harness/prompts.py` as `ECLIPSE_AGENT_SYSTEM_PROMPT` and is composed
-into an `AgentConfig` in `agents.py`. The prompt sets finance-specific standards
-for source quality, point-in-time evidence, quantitative comparability, risk,
-and capability honesty; it also carries the **finance-harness contract**: a
-`# Market data semantics` block (session state, price/period basis, corporate
-actions, point-in-time vs restated, FX, staleness), an `# Inputs and authority`
-precedence table with the attached-document rule, an `# Answer contract` (shape,
-citation format, numeric conventions, a worked example), and a
-`## Runtime awareness` block (bounded steps/timeout, stop rule, truncation,
-no redundant retrieval). The registered tool allowlist remains the actual
-execution boundary; the run's real date/time is supplied out-of-band by the
-`runtime_context` prompt segment, never inside the stable prompt head.
+into an `AgentConfig` in `agents.py`.
+
+The prompt is deliberately an **answer brief, not a rulebook** (~2.9k words):
+
+- `# Request triage` separates a QUESTION, a TASK and a DELIVERABLE, so a lookup
+  is not turned into a research project.
+- `# Answer first` and `# Worked shapes` define the default shape per request
+  type (lookup, comparison, recommendation, mechanism, portfolio, deliverable),
+  require the first sentence to BE the answer, and state when to stop.
+- `# Evidence`, `# Inputs and authority`, `# Market data semantics` and
+  `# Fiduciary advice` keep the finance-harness contract: source and as-of on
+  every figure, the attached-document precedence table, comparability bases,
+  deterministic finance tools, and the two operator-gated order paths.
+- `# Retrieval discipline` bounds a run to the minimum evidence set (at most two
+  alternative routes after a failure) so the budget reaches the answer.
+
+**Specialist how-to is just-in-time.** `prompt_guides.py` holds the deep
+guidance for desktop, UI, ML, quant research, MCP, browser, skills, plans,
+delegation, capability building and the learning loop. `graph.execute_run`
+appends only the guides whose tools are on the run's resolved, disclosed
+surface, after the disclosure catalogue and before the persona overlay. A plain
+finance surface therefore receives the byte-identical base prompt; a surface
+that binds `computer_*` receives the desktop guide and nothing else. This is
+what keeps the answer contract from being diluted by capabilities the run does
+not have, while a fixed surface still keeps a stable prompt prefix.
+
+A settled reply that opens with a generic preamble is caught by
+`answer_shape.py` and rewritten once (bounded, skipped on a forced final turn);
+the rewrite directive names no tool and works only from evidence already held.
+
+A chat turn the front-door classifier labels a coding request carries an
+`autonomy` profile (`plan_only` / `edit_verify`). That replaces the finance tool
+set with the workspace-confined chat code surface and appends
+`## Coding turn boundaries` plus the model-family hint to the same base prompt:
+paths outside the run's workspace are refused, writes land in a review copy
+unless the run is bound directly, `command_run` is a closed check list,
+approvals are single-use, there is no network by default, and a check is only
+"passing" when a tool ran it. A finance turn receives neither block.
+
+The registered tool allowlist remains the actual execution boundary; the run's
+real date/time is supplied out-of-band by the `runtime_context` prompt segment,
+never inside the stable prompt head.
 
 The front door does **not** carry a prompt copy. It sends only `agentId`, and
 `resolve_agent()` in `graph.py` resolves the full `AgentConfig` (prompt + tool
@@ -155,7 +188,9 @@ the prompt is a one-file change in `prompts.py`. Because a prompt can silently
 drift from the allowlist it describes, guard tests (`python/tests/
 test_memory_tools.py`) assert over BOTH presets that every tool a prompt names is
 in its preset's allowlist and that a prompt never denies a capability its
-allowlist contains (ADR-H106).
+allowlist contains (ADR-H106). `python/tests/test_prompt_answer_contract.py`
+pins the prompt's size ceiling, triage/shape markers, and the rule that
+specialist how-to does not ride in the base head.
 
 ### User personas are an append-only overlay (ADR-058)
 

@@ -60,6 +60,19 @@ export function setTabMode(tabs: DesktopTab[], id: string, mode: NavGroup): Desk
   return next;
 }
 
+/**
+ * True when a "new chat" request must NOT replace the active tab's session:
+ * the tab is showing a conversation whose run is still streaming, so the new
+ * session belongs in a fresh tab and the busy tab stays bound to its run.
+ */
+export function newChatNeedsFreshTab(
+  tab: DesktopTab | undefined,
+  runningConversationIds: readonly string[],
+): boolean {
+  if (!tab || tab.page !== 'chat' || !tab.conversationId) return false;
+  return runningConversationIds.includes(tab.conversationId);
+}
+
 /** Record the chat session a tab is showing (`null` = its fresh, unsaved chat). */
 export function setTabConversation(
   tabs: DesktopTab[],

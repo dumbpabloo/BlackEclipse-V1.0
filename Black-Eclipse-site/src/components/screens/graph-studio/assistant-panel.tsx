@@ -22,7 +22,7 @@ import { CopyButton } from '@/components/chat/copy-button';
 import { ModelSelector } from '@/components/chat/chat-input';
 import { useChatModel } from '@/lib/agent/use-chat-model';
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
@@ -198,10 +198,13 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
               <History size={12} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
-              <DropdownMenuLabel>Conversations</DropdownMenuLabel>
-              <DropdownMenuItem onClick={newThread}>
-                <Plus size={11} /> New conversation
-              </DropdownMenuItem>
+              {/* GroupLabel requires a Group or Base UI throws on open. */}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Conversations</DropdownMenuLabel>
+                <DropdownMenuItem onClick={newThread}>
+                  <Plus size={11} /> New conversation
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
               <DropdownMenuSeparator />
               {threads.filter((thread) => thread.messages.length > 0).slice(0, 12).map((thread) => (
                 <DropdownMenuItem

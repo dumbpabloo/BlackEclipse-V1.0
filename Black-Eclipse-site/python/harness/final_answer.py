@@ -23,6 +23,11 @@ from .answer_guard import (
     recovery_reason,
     render_fallback_block,
 )
+from .answer_shape import (
+    build_shape_instruction,
+    shape_event,
+    should_fix,
+)
 
 
 async def maybe_recover(
@@ -185,6 +190,34 @@ async def finish_turn(
             tool_errors=int(state.get("tool_errors", 0) or 0),
         )
         return recovered_state
+
+    # Answer-shape recovery: a generic preamble ("great question", "there are
+    # several factors") is not an answer. Narrow, bounded, and skipped when a
+    # forced final turn can no longer call a tool.
+    fixes = int(state.get("answer_shape_fixes", 0) or 0)
+    if should_fix(
+        text=final_text, fixes=fixes, finalizing=finalizing,
+        step=step, max_steps=max_steps,
+    ):
+        await emitter.emit("answer.shape_fix_started", shape_event(final_text))
+        shaped: dict[str, Any] = {
+            **state,
+            **usage_state,
+            "step": step,
+            "messages": [
+                *state["messages"], response,
+                HumanMessage(content=build_shape_instruction()),
+            ],
+            "answer_shape_fixes": fixes + 1,
+            "recovery_pending": True,
+            "final": None,
+        }
+        await emit_step_completed(
+            step, status="ok",
+            tool_calls=int(state.get("tool_calls", 0) or 0),
+            tool_errors=int(state.get("tool_errors", 0) or 0),
+        )
+        return shaped
 
     # C4: record the answer's checkable claims, verify them against this step's
     # evidence, and divert through one bounded replan when a verifier rejects a

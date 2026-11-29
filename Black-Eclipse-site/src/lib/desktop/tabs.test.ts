@@ -5,6 +5,7 @@ import {
   moveTab,
   moveTabBy,
   moveTabToEdge,
+  newChatNeedsFreshTab,
   parseStoredTabs,
   removeTab,
   setTabConversation,
@@ -26,6 +27,15 @@ describe('desktop tabs', () => {
 
   it('creates a tab with a stable id when given one', () => {
     expect(createTab('home', 'boot')).toEqual({ id: 'boot', page: 'home' });
+  });
+
+  it('forks a new tab when a new chat would replace a running session', () => {
+    const busy: DesktopTab = { id: 'a', page: 'chat', conversationId: 'chat-live' };
+    expect(newChatNeedsFreshTab(busy, ['chat-live'])).toBe(true);
+    // An idle conversation may be replaced in place.
+    expect(newChatNeedsFreshTab(busy, [])).toBe(false);
+    // A fresh, unbound tab is already the new session.
+    expect(newChatNeedsFreshTab({ id: 'b', page: 'chat', conversationId: null }, ['chat-live'])).toBe(false);
   });
 
   it('closing a background tab keeps the active one', () => {

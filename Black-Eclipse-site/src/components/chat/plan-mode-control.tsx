@@ -31,13 +31,20 @@ function badge(mode: PlanMode): string {
   return mode === "on" ? "On" : mode === "off" ? "Off" : "Auto";
 }
 
-export function PlanModeControl({ disabled = false }: { disabled?: boolean }) {
+export function PlanModeControl({
+  disabled = false,
+  scopeKey,
+}: {
+  disabled?: boolean;
+  /** The conversation this composer belongs to, so the mode is per session. */
+  scopeKey?: string | null;
+}) {
   const [mode, setMode] = useState<PlanMode>("auto");
 
   useEffect(() => {
-    setMode(getPlanMode());
-    return subscribePlanMode(setMode);
-  }, []);
+    setMode(getPlanMode(scopeKey));
+    return subscribePlanMode(setMode, scopeKey);
+  }, [scopeKey]);
 
   return (
     <DropdownMenuSub>
@@ -51,7 +58,7 @@ export function PlanModeControl({ disabled = false }: { disabled?: boolean }) {
       <DropdownMenuSubContent className="w-56">
         <DropdownMenuRadioGroup
           value={mode}
-          onValueChange={(value) => setPlanMode(value as PlanMode)}
+          onValueChange={(value) => setPlanMode(value as PlanMode, scopeKey)}
           disabled={disabled}
         >
           {/* GroupLabel must live inside a Group/RadioGroup or Base UI throws

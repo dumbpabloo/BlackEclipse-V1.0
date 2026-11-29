@@ -52,6 +52,10 @@ const childEnv = {
   // service instead of racing it with their own temp path.
   AGENT_MEMORY_DB_PATH: path.join(isolatedMemoryDir, "agent-memory.db"),
   ECLIPSE_MEMORY_DB_PATH: path.join(isolatedMemoryDir, "eclipse-memory.db"),
+  // The suite binds/claims runtime ports in tests. Isolate that lock directory
+  // too: otherwise `npm test` fails whenever the desktop app is running and
+  // legitimately owns port 8765.
+  BE_RUNTIME_DIR: isolatedMemoryDir,
   // Do not open/warm the developer's real code index during the test suite: the
   // boot warm-up is an operational affordance, not part of what is under test.
   BLACK_ECLIPSE_CODE_INTEL_WARM: "0",

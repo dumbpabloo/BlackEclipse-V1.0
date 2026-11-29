@@ -57,6 +57,14 @@ FIGURE_FIRST = (
     "report a series."
 )
 
+#: The answer-first rule rides with every mode: a block carries detail, it never
+#: replaces the verdict. This is what stops a rich presentation from turning a
+#: direct answer into a survey.
+ANSWER_FIRST = (
+    "Answer first: the first sentence of the reply is the answer itself, in "
+    "prose, outside any block. A block carries the detail beside it."
+)
+
 # The discipline that overrides every mode. A forced widget is a worse failure
 # than a plain answer, so this is stated as a checklist the model can apply even
 # when a mode is suggested.
@@ -311,6 +319,7 @@ def response_mode_prompt_block(plan: ResponsePlan) -> str:
         "## Response plan (presentation guidance, chosen by the orchestrator)",
         f"Mode: {plan.mode}. {body}",
         FIGURE_FIRST,
+        ANSWER_FIRST,
     ]
     if plan.suggested_blocks:
         lines.append("Suggested blocks: " + ", ".join(plan.suggested_blocks) + ".")

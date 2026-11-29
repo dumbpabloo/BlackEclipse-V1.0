@@ -49,6 +49,23 @@ from harness.code.request_intent import CodeIntent, classify_code_request
         ("write a React component", "code_change"),
         ("add a dependency", "code_change"),
         ("fix a bug in the dashboard", "code_change"),
+        # QA 2026-11-28: a READ-ONLY directive gets the read-only profile; a
+        # write verb, a symptom or a "bug" anywhere in the turn keeps the change
+        # path. Concrete code nouns route the question without granting writes.
+        ("read the codebase and explain the login route", "code_question"),
+        ("show me the login route", "code_question"),
+        ("how does my project's auth middleware work?", "code_question"),
+        ("why is my useEffect running twice?", "code_question"),
+        ("read the file and fix the parser", "code_change"),
+        ("find the bug in my script", "code_change"),
+        ("check why the test fails", "code_change"),
+        # Reading a project DOC is also read-only; updating it is a change.
+        ("read the README", "code_question"),
+        ("read the docs", "code_question"),
+        ("update the README", "code_change"),
+        ("read the documentation and explain the setup", "code_question"),
+        # "repo rate" is macro, not a code repository.
+        ("what is the repo rate today", "not_code"),
     ],
 )
 def test_labelled_verdicts(query: str, verdict: str) -> None:

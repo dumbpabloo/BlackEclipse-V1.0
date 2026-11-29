@@ -98,7 +98,7 @@ export function EconomicsScreen() {
             <section>
               <SectionHead
                 title="Global macro · live vintages"
-                desc="Central-bank rates & key US prints, each with its “as of” vintage — pulled from the FRED public CSV feed. Nothing fabricated."
+                desc="Central-bank rates and official macro prints for every covered economy — FRED where available, otherwise the World Bank — each with its “as of” vintage. Nothing fabricated."
               />
               <SnapshotView />
             </section>

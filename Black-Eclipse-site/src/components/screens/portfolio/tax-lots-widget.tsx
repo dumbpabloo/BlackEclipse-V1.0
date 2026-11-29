@@ -6,6 +6,7 @@
 // but the UI never showed: per-disposal proceeds, basis, realized gain and
 // holding period, plus a CSV export for a tax preparer.
 
+import { useEffect } from 'react';
 import { Layers } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { EmptyNote, Tile, WidgetHeader, type WidgetProps } from './widget-primitives';
@@ -58,6 +59,9 @@ function downloadRealizedGains(
 }
 
 export function TaxLotsWidget({ fund, data }: WidgetProps) {
+  // The lot report is only fetched when this widget is actually on the board.
+  const { loadTaxLots } = data;
+  useEffect(() => { loadTaxLots(); }, [loadTaxLots]);
   const lots = data.taxLots;
   const base = fund.baseCurrency || 'USD';
   if (!lots) {

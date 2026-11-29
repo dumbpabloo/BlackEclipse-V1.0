@@ -1,7 +1,7 @@
 ---
 title: Multi-session concurrency
 status: Current
-last-verified: 2026-11-26
+last-verified: 2026-11-28
 owner: Agent runtime
 scope: parallel chat conversations, per-run transport/model, workspace projection
 ---
@@ -29,6 +29,7 @@ was active.
 | React selection | `src/lib/agent/use-agent-run.ts` | The hook selects one conversation; it does not own the stream and never aborts on unmount |
 | Active-run recovery | `src/lib/agent/registry.ts` | `eclipse.activeRuns.v2` maps `chatId → { runId, at }` (v1 is migrated on read) |
 | Queue ownership | `src/lib/chat/message-queue.ts` | Each `QueuedPrompt` carries its `chatId`; `use-chat-queue-drain.ts` drains the first prompt whose OWN chat is idle |
+| Composer modes | `src/lib/agent/scoped-mode.ts` | Plan / Quant / Choices are keyed by conversation id; the landing `__new__` value is adopted by the first conversation and never leaks to another |
 | Workspace projection | `src/lib/agent/run-focus.ts` | Only the focused conversation's run may bind/reset the single Agent Workspace |
 | Sidebar badges | `runManager.subscribeLifecycle` | Start/finish notifications only — never one re-render per token |
 
