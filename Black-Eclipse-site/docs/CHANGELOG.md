@@ -6,6 +6,16 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-11-28
 
+- **release: v0.4.32.** Version bumped in `package.json`, `package-lock.json`,
+  `pyproject.toml`, `python/harness/__init__.py` and the README's current-version
+  line; SBOM and published benchmarks regenerated. Ships the answer-first agent
+  brief with per-surface prompt guides, the coding-turn boundaries, the hardcore
+  prompt QA corpus and the intent fixes it found, and per-session composer modes
+  (Plan/Quant/Choices no longer leak across chats and desktop tabs). The `v0.4.32`
+  tag drives `desktop-release.yml`; the offline-signed `stable.json` is uploaded
+  to the draft before publishing. docs updated: `docs/CHANGELOG.md`,
+  `docs/UPDATES.md` (release state).
+
 - **fix(agent): the system prompt is now an answer brief, not a rulebook.** The
   Eclipse Agent head was 48.9k chars / ~7.4k words and put 827 words of execution
   discipline ahead of a 226-word answer contract, so replies drifted into broad
