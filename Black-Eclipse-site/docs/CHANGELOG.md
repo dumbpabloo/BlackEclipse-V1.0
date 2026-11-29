@@ -6,6 +6,16 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-11-28
 
+- **chore(ci): re-pin the harness size budget so `main` CI goes green again.**
+  The budget check has been red since the portfolio/routers work landed without a
+  pin; today's answer-first prompt split added `prompt_guides.py` and
+  `answer_shape.py` on top (while `prompts.py` itself lost ~340 lines). Re-pinned
+  `scripts/size-budget.json` to the measured tree — total 575,973, `.` 43,938,
+  code 23,880, routers 25,579, portfolio 10,130 — so the next line over any of
+  those fails. `v0.4.32` is published (draft signed, `stable.json` uploaded, then
+  released; `update.js --check` reports `latest signed release: v0.4.32`).
+  docs updated: `docs/UPDATES.md` (release state), `docs/CHANGELOG.md`.
+
 - **release: v0.4.32.** Version bumped in `package.json`, `package-lock.json`,
   `pyproject.toml`, `python/harness/__init__.py` and the README's current-version
   line; SBOM and published benchmarks regenerated. Ships the answer-first agent
