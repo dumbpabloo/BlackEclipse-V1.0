@@ -66,6 +66,10 @@ export interface StartRunArgs {
   model?: string;
   /** The composer's per-question reasoning-effort override. */
   reasoningEffort?: import('./reasoning').ReasoningLevel;
+  /** The composer's per-session presentation modes. */
+  planMode?: import('./plan-mode').PlanMode;
+  quantMode?: import('./quant-mode').QuantMode;
+  choicesMode?: import('./choices-mode').ChoicesMode;
   /**
    * Continue this existing (failed) run from its checkpoint instead of starting
    * a new run. Used by Retry so a timeout resumes the work already done.
@@ -561,6 +565,9 @@ class RunManager {
         chatId: args.chatId,
         model: args.model,
         reasoningEffort: args.reasoningEffort,
+        planMode: args.planMode,
+        quantMode: args.quantMode,
+        choicesMode: args.choicesMode,
         resumeRunId: args.resumeRunId,
         uiContext: getUiFocus(),
         signal: controller.signal,

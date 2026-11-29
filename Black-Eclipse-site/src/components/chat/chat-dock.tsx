@@ -48,6 +48,9 @@ import { takeNextFor } from '@/lib/chat/queue-store';
 import { runManager } from '@/lib/agent/run-manager';
 import { useChatModel } from '@/lib/agent/use-chat-model';
 import { useReasoningEffort } from '@/lib/agent/use-reasoning-effort';
+import { getPlanMode } from '@/lib/agent/plan-mode';
+import { getQuantMode } from '@/lib/agent/quant-mode';
+import { getChoicesMode } from '@/lib/agent/choices-mode';
 import type { AssistantTurn } from '@/lib/agent/response-model';
 import { turnText } from '@/lib/agent/response-model';
 import { uploadSessionFile } from '@/lib/chat/session-client';
@@ -542,6 +545,10 @@ export function ChatDock({
         chatId: sessionIdRef.current,
         model: chatModel.displayModel || undefined,
         reasoningEffort: reasoningEffort.effort,
+        // This dock's own session; never another chat's mode.
+        planMode: getPlanMode(sessionIdRef.current),
+        quantMode: getQuantMode(sessionIdRef.current),
+        choicesMode: getChoicesMode(sessionIdRef.current),
         resumeRunId: opts?.resumeRunId,
         onTurn,
       });

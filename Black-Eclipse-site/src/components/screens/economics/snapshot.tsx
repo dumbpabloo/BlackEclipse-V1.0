@@ -66,10 +66,29 @@ const FLAG: Record<string, string> = {
   'jp-unemp': 'JP · LABOUR',
   'ca-cpi': 'CA · CPI',
   'ca-unemp': 'CA · LABOUR',
+  'de-cpi': 'DE · CPI', 'de-gdp': 'DE · GDP', 'de-unemp': 'DE · LABOUR',
+  'fr-cpi': 'FR · CPI', 'fr-gdp': 'FR · GDP', 'fr-unemp': 'FR · LABOUR',
+  'br-cpi': 'BR · CPI', 'br-gdp': 'BR · GDP', 'br-unemp': 'BR · LABOUR',
+  'mx-cpi': 'MX · CPI', 'mx-gdp': 'MX · GDP', 'mx-unemp': 'MX · LABOUR',
+  'kr-cpi': 'KR · CPI', 'kr-gdp': 'KR · GDP', 'kr-unemp': 'KR · LABOUR',
+  'au-cpi': 'AU · CPI', 'au-gdp': 'AU · GDP', 'au-unemp': 'AU · LABOUR',
+  'tr-cpi': 'TR · CPI', 'tr-gdp': 'TR · GDP', 'tr-unemp': 'TR · LABOUR',
+  'za-cpi': 'ZA · CPI', 'za-gdp': 'ZA · GDP', 'za-unemp': 'ZA · LABOUR',
+  'id-cpi': 'ID · CPI', 'id-gdp': 'ID · GDP', 'id-unemp': 'ID · LABOUR',
+  'sa-cpi': 'SA · CPI', 'sa-gdp': 'SA · GDP', 'sa-unemp': 'SA · LABOUR',
+  'ru-cpi': 'RU · CPI', 'ru-gdp': 'RU · GDP', 'ru-unemp': 'RU · LABOUR',
+  'ng-cpi': 'NG · CPI', 'ng-gdp': 'NG · GDP', 'ng-unemp': 'NG · LABOUR',
+  'ar-cpi': 'AR · CPI', 'ar-gdp': 'AR · GDP', 'ar-unemp': 'AR · LABOUR',
 };
 
 // Order in which macro-print regions render on the Snapshot.
-const REGION_ORDER = ['North America', 'Asia-Pacific', 'Europe'];
+const REGION_ORDER = [
+  'North America',
+  'Americas',
+  'Europe',
+  'Asia-Pacific',
+  'Africa & Middle East',
+];
 
 export function SnapshotView() {
   const [data, setData] = useState<SnapshotData | null>(null);

@@ -1,0 +1,120 @@
+{
+  "datasetName": "prompt-qa-hardcore",
+  "datasetVersion": "1.0.0",
+  "schemaVersion": 1,
+  "reviewed": true,
+  "reviewer": "eclipse-prompt-qa",
+  "reviewedAt": "2026-11-28",
+  "notes": "Hardcore QA prompts for the answer-first prompt contract. Each prompt pins its deterministic routing (finance vs code profile), its response-mode verdict, and the specialist guide its bound surface may load. No production data and no model call: the assertions run the real classifier, surface resolver and prompt composition.",
+  "prompts": [
+    {
+      "id": "qa.lookup.001",
+      "category": "lookup",
+      "prompt": "What is Apple's trailing P/E?",
+      "codeVerdict": "not_code",
+      "mode": "text",
+      "guides": []
+    },
+    {
+      "id": "qa.compare.001",
+      "category": "comparison",
+      "prompt": "Compare MSFT and GOOGL for a five-year hold",
+      "codeVerdict": "not_code",
+      "mode": "visualization",
+      "guides": []
+    },
+    {
+      "id": "qa.recommend.001",
+      "category": "recommendation",
+      "prompt": "Should I trim NVDA at this weight?",
+      "codeVerdict": "not_code",
+      "mode": "text",
+      "guides": []
+    },
+    {
+      "id": "qa.mechanism.001",
+      "category": "mechanism",
+      "prompt": "Why did the 10-year yield rise this week?",
+      "codeVerdict": "not_code",
+      "mode": "text",
+      "guides": []
+    },
+    {
+      "id": "qa.portfolio.001",
+      "category": "portfolio",
+      "prompt": "How risky is my portfolio?",
+      "codeVerdict": "not_code",
+      "mode": "text",
+      "guides": []
+    },
+    {
+      "id": "qa.valuation.001",
+      "category": "deep-analysis",
+      "prompt": "Build a full DCF valuation of Costco",
+      "codeVerdict": "not_code",
+      "mode": "text",
+      "guides": []
+    },
+    {
+      "id": "qa.deliverable.001",
+      "category": "deliverable",
+      "prompt": "Make me a PDF on the semiconductor cycle",
+      "codeVerdict": "not_code",
+      "mode": "text",
+      "guides": []
+    },
+    {
+      "id": "qa.coding.fix.001",
+      "category": "coding-change",
+      "prompt": "Fix the bug in my Python script",
+      "codeVerdict": "code_change",
+      "mode": "text",
+      "guides": [],
+      "codeProfile": "edit_verify"
+    },
+    {
+      "id": "qa.coding.read.001",
+      "category": "coding-read",
+      "prompt": "Read the codebase and explain the login route",
+      "codeVerdict": "code_question",
+      "mode": "explanation",
+      "guides": [],
+      "codeProfile": "plan_only"
+    },
+    {
+      "id": "qa.coding.middleware.001",
+      "category": "coding-question",
+      "prompt": "How does my project's auth middleware work?",
+      "codeVerdict": "code_question",
+      "mode": "explanation",
+      "guides": [],
+      "codeProfile": "plan_only"
+    },
+    {
+      "id": "qa.desktop.001",
+      "category": "desktop",
+      "prompt": "Open Excel and update the forecast model",
+      "codeVerdict": "not_code",
+      "mode": "simulation",
+      "guides": ["computer"],
+      "boundTools": ["computer_use"]
+    },
+    {
+      "id": "qa.mcp.001",
+      "category": "mcp",
+      "prompt": "Use my MCP server to pull the latest filings",
+      "codeVerdict": "not_code",
+      "mode": "text",
+      "guides": ["mcp"],
+      "boundTools": ["mcp_install"]
+    },
+    {
+      "id": "qa.ambiguous.001",
+      "category": "ambiguous",
+      "prompt": "How is it doing?",
+      "codeVerdict": "not_code",
+      "mode": "text",
+      "guides": []
+    }
+  ]
+}

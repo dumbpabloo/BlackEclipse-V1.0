@@ -136,6 +136,9 @@ class GraphState(TypedDict, total=False):
     # back to the agent; `tools_used`/`unavailable_tools` keep the directive
     # from naming a route the run already exhausted.
     answer_recoveries: int
+    # Bounded answer-SHAPE recovery: a generic preamble is rewritten once so the
+    # first sentence answers the request (see `answer_shape.py`).
+    answer_shape_fixes: int
     recovery_pending: bool
     tools_used: list[str]
     unavailable_tools: list[str]
@@ -1668,6 +1671,13 @@ async def execute_run(
             allowed = disclosure_plan.allowed
     if disclosure_plan is not None and disclosure_plan.enabled:
         system_prompt = f"{system_prompt}\n\n{disclosure_plan.catalogue_block}"
+    # JIT specialist guidance: deep how-to for a surface is appended only when
+    # that surface is bound, so the answer contract is not diluted by
+    # capabilities this run cannot use (see prompt_guides.py).
+    if agent.id == DEFAULT_AGENT_ID and allowed:
+        from .prompt_guides import apply_bound_guides  # noqa: PLC0415
+
+        system_prompt = apply_bound_guides(system_prompt, allowed)
     # Settings ? Persona: a bounded user overlay appended to the authoritative
     # prompt for the ordinary chat agent. It is style/emphasis only — the tool
     # allowlist above was already resolved, so the block cannot widen it. Read

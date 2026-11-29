@@ -28,9 +28,10 @@ const COST_BASIS_METHODS: Array<NonNullable<Fund['costBasisMethod']>> = [
   'FIFO', 'LIFO', 'AVERAGE_COST', 'HIFO', 'SPECIFIC_ID',
 ];
 
-// v3 is a deliberate reset into the track-board grammar (v2 stored the retired
-// row-band arrangement, which was gappy). Old payloads are left untouched.
-const wsKeyFor = (fundId: string) => `be_ws_fund_${fundId}_v3`;
+// v4 is a deliberate reset to the trimmed decision board (v3 shipped fourteen
+// widgets across six boards, which read as "too many pages" and mounted every
+// chart engine at once). Old payloads are left untouched.
+const wsKeyFor = (fundId: string) => `be_ws_fund_${fundId}_v4`;
 
 export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }: FundWorkspaceProps) {
   const defaultLayout = useMemo(() => defaultFundLayout(), []);

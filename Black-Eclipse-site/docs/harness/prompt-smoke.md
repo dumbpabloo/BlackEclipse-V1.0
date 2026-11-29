@@ -33,6 +33,27 @@ Expected:
 The evaluation prompts assert `measured_trials == 4` and every trial passed;
 `UNMEASURED` never counts as a pass.
 
+## Hardcore prompt QA (answer contract)
+
+`python/tests/prompt_qa_v1.json` is the pinned QA corpus for the answer-first
+contract. Each entry fixes, per prompt:
+
+- the deterministic **code-profile verdict** (`not_code`, `code_question`,
+  `code_change`) — i.e. whether the turn may see code tools at all;
+- the **response-mode verdict** (`text`, `explanation`, `visualization`, …);
+- the **specialist guides** its bound surface may load;
+- for a coding turn, the exact autonomy (`plan_only`, `edit_verify`).
+
+`python/tests/test_prompt_qa_hardcore.py` runs the real classifier, surface
+resolver and prompt composition over that corpus, then two graph tests with a
+scripted model prove that a preamble is rewritten exactly once (and a second
+preamble is accepted, never looped), and that a coding graph turn receives
+`## Coding turn boundaries` while a finance turn does not. Run it with:
+
+```bash
+node scripts/test-python.js python/tests/test_prompt_qa_hardcore.py
+```
+
 ## Live-model runs
 
 The live tier is opt-in and never part of CI. It uses the same prompts and the

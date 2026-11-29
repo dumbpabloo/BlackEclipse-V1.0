@@ -1,7 +1,7 @@
 ---
 title: Architecture
 status: Current
-last-verified: 2026-11-20
+last-verified: 2026-11-28
 ---
 
 # Architecture
@@ -71,7 +71,12 @@ the live session into the tab on switch/new/close, and restoring a tab loads
 that conversation — so `+` starts a new session without replacing the old tab's
 transcript. `be_desktop_tabs_v2_active` remembers the front tab across a
 relaunch (the launch tab's own session is restored after the transcript cache
-hydrates). Order
+hydrates). The composer's **Plan / Quant / Choices** preferences are per session
+too: `src/lib/agent/scoped-mode.ts` keys them by conversation id (with a
+`__new__` landing slot adopted by the first conversation), so changing a mode in
+one chat never changes another chat or tab. Starting a new session while the
+tab's conversation is still streaming opens a fresh tab instead of replacing the
+busy one. Order
 and visibility are mirrored app-wide through `/api/sdk/app` (JDDS
 `SystemConfig` key `eclipse_app_shell_nav`); `localStorage` is the instant cache
 and the shared mode seed for newly opened shells, and SSE
@@ -83,7 +88,9 @@ hidden while collapsed, but the selected mode still filters the icons — switch
 with Alt+T / Alt+A. The Agentic mode lists **ChatBot, Skills, Eclipse Memory and
 Artifacts**; the other agentic capabilities (Code, Editor, Jobs, Tasks, Pages,
 UI Builder, Plugins, Model Control Center, Search, Research, Backtest) are not
-sidebar tabs and are reached from ChatBot through its tools. The Eclipse SDK is
+sidebar tabs and are reached from ChatBot through its tools. The former
+**Sources** page was removed from the product (runtime source tools remain
+available to the agent; there is no user-facing page or palette entry). The Eclipse SDK is
 the user-facing composition surface — declarative widgets, composed pages, the
 Command Center, typed themes, fund portfolios and passphrase locks — driven
 through ChatBot tools or the typed `eclipseSdk` client; there is no dedicated

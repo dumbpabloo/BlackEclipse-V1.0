@@ -5,7 +5,7 @@
 // (real OHLCV) + portfolio-analysis (health, brief, attribution, stress…) +
 // portfolio/matrix (correlation + risk decomposition).
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePortfolioEngine, type LiveAssetInput } from '@/hooks/use-portfolio-engine';
 import { portfolioReadToStats } from '@/lib/portfolio/engine-stats';
 import { readEngineFund, readEngineTaxLots } from '@/lib/portfolio/engine-funds';
@@ -58,6 +58,8 @@ export interface FundData {
   /** Open lots + realized matches from the engine (null until it answers). */
   taxLots: TaxLotsResult | null;
   taxLotsError: string | null;
+  /** Fetch the lot report on demand — only the Tax Lots widget needs it. */
+  loadTaxLots: () => void;
 }
 
 const BENCHMARK = 'SPY';
@@ -174,14 +176,18 @@ export function useFundData(fund: Fund, taxMethod: 'FIFO' | 'LIFO' = 'FIFO'): Fu
 
   const [taxLots, setTaxLots] = useState<TaxLotsResult | null>(null);
   const [taxLotsError, setTaxLotsError] = useState<string | null>(null);
+  const [taxLotsWanted, setTaxLotsWanted] = useState(false);
   // Boolean, not the read object: quote polling must not refetch lot reports.
   const engineReady = engine.read != null;
+  const loadTaxLots = useCallback(() => setTaxLotsWanted(true), []);
 
   useEffect(() => {
     let cancelled = false;
-    if (!engineReady) {
-      setTaxLots(null);
-      setTaxLotsError(null);
+    if (!taxLotsWanted || !engineReady) {
+      if (!engineReady) {
+        setTaxLots(null);
+        setTaxLotsError(null);
+      }
       return () => { cancelled = true; };
     }
     readEngineTaxLots(fund.id)
@@ -195,7 +201,7 @@ export function useFundData(fund: Fund, taxMethod: 'FIFO' | 'LIFO' = 'FIFO'): Fu
         }
       });
     return () => { cancelled = true; };
-  }, [fund.id, fund.costBasisMethod, fund.transactions, engineReady]);
+  }, [fund.id, fund.costBasisMethod, fund.transactions, engineReady, taxLotsWanted]);
 
   const missingSeries = useMemo(
     () => symbols.filter(s => !histories.closes[s] || histories.closes[s].length < 2),
@@ -305,5 +311,6 @@ export function useFundData(fund: Fund, taxMethod: 'FIFO' | 'LIFO' = 'FIFO'): Fu
     },
     taxLots,
     taxLotsError,
+    loadTaxLots,
   };
 }

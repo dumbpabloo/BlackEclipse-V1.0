@@ -100,7 +100,11 @@ export function TopBar({ onToggleMenu, activeTab, hidden = false }: TopBarProps)
                 K
               </kbd>
             </button>
-            <AgentWorkspaceToggle />
+            {/* The desktop Agent Workspace rail was removed. The phone bottom
+                sheet still uses the same open flag, so the toggle stays there. */}
+            <div className="md:hidden">
+              <AgentWorkspaceToggle />
+            </div>
             <NotificationCenter />
             <TerminalButton />
          </div>

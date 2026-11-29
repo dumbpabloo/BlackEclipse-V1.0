@@ -102,3 +102,19 @@ def test_the_finance_agent_prompt_is_unchanged_by_resolution():
         provider="openai", model="gpt-4o",
     )
     assert "Model-specific coding guidance" not in prompt
+
+
+def test_a_chat_coding_turn_states_the_boundaries():
+    prompt = apply_coding_variant(
+        BASE, provider="openai", model="gpt-4o",
+        agent_id="eclipse-agent", autonomy="edit_verify",
+    )
+    assert "## Coding turn boundaries" in prompt
+    assert "review copy" in prompt
+    assert "single-use approval" in prompt
+    # The finance turn (no autonomy) never carries them.
+    finance = apply_coding_variant(
+        BASE, provider="openai", model="gpt-4o",
+        agent_id="eclipse-agent", autonomy=None,
+    )
+    assert "Coding turn boundaries" not in finance

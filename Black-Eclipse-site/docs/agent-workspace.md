@@ -1,7 +1,7 @@
 ---
 title: Agent Workspace — Execution Observability
 status: Current
-last-verified: 2026-10-14
+last-verified: 2026-11-28
 ---
 
 # Agent Workspace — Execution Observability
@@ -43,18 +43,21 @@ a tool-heavy run readable.
 | Context-usage math (pure) | `src/lib/agent-workspace/context-usage.ts` |
 | Reopen a past chat → load its last run | `src/lib/agent-workspace/restore.ts` |
 | UI (docked sidebar + panels + Viewer) | `src/components/agent-workspace/**` |
-| Mount point | `src/components/screens/stock-chat.tsx` (`<AgentWorkspace />` — or, in Bots mode, `<BotSchedulerDock />` — a sibling of the main column) + top-bar toggle + `workspace-keybind.tsx` (mounted in `app/layout.tsx`) |
+| Mount point | **Phone only:** `src/components/layout/mobile-dock-host.tsx` (bottom sheet). The desktop right rail was removed on 2026-11-28; `<AgentWorkspace />` is no longer mounted as a desktop column, and the top-bar toggle is hidden at `md` and above. Bots keeps `<BotSchedulerDock />` as its desktop rail. |
 
-## It is a docked right sidebar
+## It is a phone bottom sheet now
 
-The Agent Workspace is a **real docked column** in the app shell's primary row —
-mounted as a sibling of the main panel in `stock-chat.tsx`, so the main panel
-**shrinks to make room** instead of being overlapped. This is the same pattern as
-`TerminalDock slot="right"`; the two can coexist (both are right-side columns).
+**2026-11-28:** the always-on desktop right rail was removed. It consumed a full
+column on every page and duplicated state the chat transcript already shows, so
+the product owner asked for it to go. The component and its store still exist and
+are mounted as a **phone bottom sheet** (`mobile-dock-host.tsx`, driven by the
+shared `useWorkspaceStore.open` flag); the desktop top-bar toggle is hidden above
+`md`. Bots still uses the dedicated scheduler rail on desktop.
 
-Previously it was a global, portaled, floating panel. That was replaced because a
-floating overlay "is not a sidebar" and its 13 tabs buried the useful output
-under telemetry noise (see the ADR-042 amendment in `docs/DECISIONS.md`).
+Historically it was a global, portaled, floating panel, then a real docked column
+that shrank the main panel. The floating form was replaced because a floating
+overlay "is not a sidebar" and its 13 tabs buried the useful output under
+telemetry noise (see the ADR-042 amendment in `docs/DECISIONS.md`).
 
 - **Minimal tabs:** **Context** (default/open panel), **Output**, **Changes**,
   **Approvals**, **History**. The overview/activity/tasks/telemetry/research/
@@ -81,11 +84,11 @@ under telemetry noise (see the ADR-042 amendment in `docs/DECISIONS.md`).
   `showExplain={activeTab === 'chat'}` to `<AgentWorkspace />`. It reads the
   workspace's bound run and fetches `GET /api/harness/runs/{id}/explain`; the
   History tab rebinds that run, so a past run's explanation is reachable.
-- **Toggle:** **Ctrl/Cmd + Shift + E** (the VS Code "toggle Explorer" chord). A
-  dedicated capture-phase listener (`src/components/agent-workspace/workspace-keybind.tsx`)
-  is mounted in `app/layout.tsx` beside the terminal keybind, so it works whether
-  the sidebar is open or closed; it skips while typing. Listed in the
-  keyboard-shortcuts help dialog.
+- **Toggle (phone):** **Ctrl/Cmd + Shift + E** (the VS Code "toggle Explorer"
+  chord) still sets the shared open flag; on desktop there is no rail to open,
+  so only the phone bottom sheet responds. A dedicated capture-phase listener
+  (`src/components/agent-workspace/workspace-keybind.tsx`) is mounted in
+  `app/layout.tsx` beside the terminal keybind; it skips while typing.
 - **Output feed density (Claude-Code style):** timestamps are hidden from the row
   (kept in the expanded detail), consecutive same-tool calls GROUP into one row
   with a ×N badge (expanding to the list), and a **Collapse all** control appears

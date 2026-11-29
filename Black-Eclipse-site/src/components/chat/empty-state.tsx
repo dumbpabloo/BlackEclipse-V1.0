@@ -22,6 +22,8 @@ interface EmptyStateProps {
   onRemoveAttachment?: (name: string) => void;
   /** Open an attachment so its content can be read before sending. */
   onOpenAttachment?: (name: string) => void;
+  /** The conversation this landing composer belongs to (per-session modes). */
+  scopeKey?: string | null;
   /** The assistant is working (rare here, but keeps the composer consistent). */
   busy?: boolean;
   onCancel?: () => void;
@@ -43,7 +45,7 @@ interface EmptyStateProps {
  * The chat landing surface: nothing but the composer, full width. The eclipse
  * background is painted by the chat tab container, so this stays transparent.
  */
-export function EmptyState({ query, setQuery, onSend, onRunShell, onAttach, onAttachImage, attachments, onRemoveAttachment, onOpenAttachment, busy, onCancel, modelState, effortState, mentionTargets, searchProjectFiles, onReferenceFile, onPasteText }: EmptyStateProps) {
+export function EmptyState({ query, setQuery, onSend, onRunShell, onAttach, onAttachImage, attachments, onRemoveAttachment, onOpenAttachment, scopeKey, busy, onCancel, modelState, effortState, mentionTargets, searchProjectFiles, onReferenceFile, onPasteText }: EmptyStateProps) {
   return (
     <div className="flex-1 flex flex-col items-center justify-end w-full px-4 md:px-6 pb-2 z-10 relative">
       <div
@@ -60,6 +62,7 @@ export function EmptyState({ query, setQuery, onSend, onRunShell, onAttach, onAt
           attachments={attachments}
           onRemoveAttachment={onRemoveAttachment}
           onOpenAttachment={onOpenAttachment}
+          scopeKey={scopeKey}
           busy={busy}
           onCancel={onCancel}
           modelState={modelState}
