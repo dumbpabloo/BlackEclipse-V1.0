@@ -161,6 +161,93 @@ What does **not** transfer: the cockpit/HUD/sensor-skin theatre, the 3D globe as
 the default, and 34 layers on by default. An investor needs a small, ranked
 answer surface, not a spy satellite simulator.
 
+### 1.9 Which layers matter to an investor
+
+GEV's 34 layers are not equally investable. The useful split:
+
+| GEV layer group | Economic signal | Eclipse today | Verdict |
+| --- | --- | --- | --- |
+| vessels / ports / chokepoints | freight rates, supply-chain delay | **IMF PortWatch daily chokepoints + top ports**, `maritime.ts` + `MaritimePanel`; **optional live AIS sample** via AISStream | **closed**: daily AIS-derived transit baseline, 7d vs prior 7d, status, industries; live positions are an explicit opt-in sample |
+| flights / military | airspace closure, defence activity | `conflict` / `military` events | partial: event-level is enough for now |
+| earthquakes / fires / cyclones / weather | physical supply and demand shocks | `weather`, `fires` plus event layers | copy the hazard taxonomy; add cyclone tracks later |
+| datacenters / dams / submarine cables | capex, utilities, telecom resilience | **OSM/ODbL datacenters + dams** and a **curated, non-NC cable trunk catalogue**, `infrastructure-data.ts`, `cables-data.ts` + `InfrastructurePanel` | **closed**: datacenters, dams and major cable systems added with attribution |
+| satellites / launches | space/defence capex | launch events only | low priority for portfolios |
+| CCTV / ALPR / radio | local activity, not a priced exposure | none | **do not copy** — privacy and noise |
+| awareness / nearby roster | concentration around a subject | focus radius + exposure table | **copied, improved** |
+| analyst query fields | screen entities by measured fields | exposure table sort/filter | **copied, improved** for countries |
+| world clock / coverage marks | replay and event timing | window presets + timeline ticks | partial: add a true event-time scrubber later |
+
+This table is the practical answer to “what can we copy?”: copy the **layer
+contract, query model, provenance and command surface**; add the **physical
+infrastructure layers** that connect to cash flows; skip the surveillance
+theatre.
+
+### 1.10 What the redesign deliberately keeps from Eclipse
+
+- The existing source registry, governance catalog and `NormalizedEvent`
+  contract.
+- The existing `MarketObservation` path (JDDS indices) and portfolio engine.
+- The existing ECharts 2D/3D adapter, dossiers, alerts, graph, country API and
+  research panels (the rail links into them rather than duplicating).
+- The frosted-glass design system and `TabBar` (one visual language).
+
+### 1.11 Visual and interaction system
+
+The shipped GEV screenshots (`docs/media/site/hero.webp`,
+`docs/media/site/satellites.webp`, `docs/media/site/cockpit.webp`) show a
+consistent console grammar, not a dashboard:
+
+| Element | GEV treatment | Eclipse translation |
+| --- | --- | --- |
+| Map | full-bleed globe / imagery, never a framed card | full-bleed ECharts surface, no page padding |
+| Primary chrome | vertical icon rails at both edges | `HudIconRail` left (layers/heat/surface) and right (brief/exposure/deep/sources) |
+| Panels | floating translucent panels over the map, one per side | `HudPanel` glass drawers at left/right |
+| Layer control | grouped rows with counts and toggles | `LayerStack` groups, search, solo, presets |
+| Telemetry | tiny mono caps at corners, live clock/status | brand bar + UTC clock + critical/high + coords |
+| Bottom console | command dock with locations/voice/presets | `CommandDock` with window/scope/actions |
+| HUD | reticle, corner brackets, scanlines, edge ticks | `HudOverlay` |
+| Type | 7–10px mono caps; numbers are tabular | same, with Eclipse's lime primary and cyan map |
+
+The first rebuild was still a dashboard: rounded cards, a map inset with
+padding, and a right column that squeezed the map. The screenshots in
+`docs/media/investor-eye-hud-*.jpg` are the corrected surface: the map is the
+page, chrome floats, and the only permanent card-like surfaces are the two
+side panels and the bottom dock.
+
+### 1.12 Data sources added by the workbench
+
+| Layer | Provider | Terms / attribution | Refresh |
+| --- | --- | --- | --- |
+| Maritime chokepoints + top ports | IMF PortWatch (ArcGIS Feature Services) | UN Global Platform; IMF PortWatch; IMF terms | daily provider, 30-min server cache |
+| Live vessel sample (optional) | AISStream WebSocket | AISStream terms; operator key stored in the Settings vault | 45-s cache, 12-s sample window |
+| Satellites | CelesTrak GP (TLEs) | CelesTrak public GP data; SGP4 propagation via satellite.js | 2-hour server cache; browser recomputes every 15 s |
+| Live aircraft | OpenSky Network (ADS-B) | OpenSky Network terms; sampled, not radar | 5-minute server cache |
+| Recent imagery | NASA GIBS / VIIRS true colour | NASA GIBS, public domain | 1-hour cache, ~2-day composite |
+| Datacenters | OpenStreetMap extract | © OpenStreetMap contributors, ODbL 1.0 | bundled static subset |
+| Hydro dams | OpenStreetMap / Open Infrastructure Map | © OpenStreetMap contributors, ODbL 1.0; Open Infrastructure Map | bundled static subset |
+| Submarine cables | Curated public landing records | Facts only, authored here; **no TeleGeography geometry** | bundled static subset |
+
+The PortWatch endpoint is keyless and proxied by `/api/investor-eye/maritime`.
+It is a daily AIS-derived baseline, not live vessel positions; the panel states
+that caveat and never fills missing days. The proxy fetches daily rows in small
+id chunks ordered by `ObjectId DESC`, trims to the 40-day window locally, and
+falls back to narrow per-id queries only for ids a chunk missed. Its `where`
+clause uses lowercase `date '…'`, `returnGeometry=false` and `%20` encoding
+because ArcGIS rejects `+`, uppercase `DATE` and `orderByFields=date`
+(misleadingly as `Invalid URL`). The provider still intermittently rejects valid
+queries; those ids are reported as missing and the pane falls back to labelled
+event pressure instead of estimating flow.
+
+Live AIS is **opt-in**. AISStream requires a free key, stored like every other
+credential in Settings → Investor Eye (encrypted vault, env var wins). The
+route samples 12 boxes around the tracked chokepoints for 12 seconds, dedupes by
+MMSI and returns a bounded snapshot. It is labelled as a sample — never a
+census, never for navigation.
+
+Submarine cables are authored facts (system name, RFS year, landings), because
+TeleGeography's map is CC BY-NC-SA and cannot be bundled. Routes are approximate
+trunks between public landing cities; branches and survey geometry are omitted.
+
 ---
 
 ## 2. Gap analysis: why GEV cannot be copied wholesale
@@ -221,47 +308,74 @@ second data stack.
 ### 4.1 Layout
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│ Investor Eye · Workbench   status · ⌘K · saved views · rails · refresh│
-├──────────────┬───────────────────────────────────────┬───────────────┤
-│ LAYERS       │                                       │ ANALYSIS      │
-│ search       │              WORLD MAP                │ Brief         │
-│ groups+solo  │   top-left readout · top-right view   │ Exposure      │
-│ per-layer    │   bottom scope + coverage + counts    │ Selection     │
-│ heat slider  │                                       │ Sources       │
-│              ├───────────────────────────────────────┤               │
-│              │ TIMELINE · window · severity ticks    │               │
-└──────────────┴───────────────────────────────────────┴───────────────┘
+┌ brand · LIVE · UTC clock · events · critical/high · command · views ─────┐
+│  ║                                                              ║       │
+│  ║  DATA LAYERS                                     INTELLIGENCE ║       │
+│  ║  search · presets · groups · solo      MAP        Brief/Exposure║      │
+│  ║  heat · names · field                 full bleed  Selection/Deep║      │
+│  ║                                      HUD reticle  Sources      ║      │
+│  ║                                                              ║       │
+├──╨────────────────── bottom command dock ──────────────────────╨───────┤
+│  WINDOW histogram       SCOPE country/radius        COMMAND/GLOBE/HEAT  │
+└────────────────────────────────────────────────────────────────────────┘
 ```
 
-- The page is `h-full` and **does not scroll**. Each rail scrolls internally;
-  the map keeps the centre. This fixes the old “answer below the fold” failure
-  recorded in `docs/investor-eye-architecture.md` §5d.
-- Both rails are collapsible and persisted; `⌘K` can toggle them.
-- On narrow windows the rails still render (desktop-first product per
-  `AGENTS.md`); the map has a `min-h-[340px]` floor.
+- The map is the page. There is no outer card, no page padding, no scrolling
+  content column.
+- Both side panels float over the map and are opened from vertical icon rails.
+  At viewport widths below 1180px, opening one side retires the other so the
+  map never collapses to a sliver.
+- The bottom dock is one console strip: window + real event histogram, focus
+  scope, command/projection/heat.
+- `⌘K` reaches every action without hunting through chrome.
+- Full-map mode hides both rails and the dock; `Esc` exits.
+
+![Investor Eye — full-bleed HUD map](media/investor-eye-hud-map.jpg)
+
+![Investor Eye — Brief panel over the map](media/investor-eye-hud-brief.jpg)
 
 ### 4.2 New or rewritten modules
 
 | File | Responsibility |
 | --- | --- |
-| `src/lib/investor-eye/exposure.ts` | pure exposure rows, ranked signals, channel scenarios, country weights, radius/ring maths |
-| `src/lib/investor-eye/exposure.test.ts` | 11 cases: aggregation, honesty, ranking, scenarios, weights, radius |
-| `src/components/investor-eye/layer-stack.tsx` | searchable vertical layer rail, group solo, all/none, heat-intensity control |
-| `src/components/investor-eye/analysis-rail.tsx` | Brief / Exposure / Selection / Sources tabs; scope controls |
+| `src/lib/investor-eye/exposure.ts` | pure exposure rows, ranked signals (with provider-copy dedupe), channel scenarios, country weights, radius/ring maths |
+| `src/lib/investor-eye/exposure.test.ts` | 12 cases: aggregation, honesty, ranking, dedupe, scenarios, weights, radius |
+| `src/components/investor-eye/hud-chrome.tsx` | full-bleed HUD overlay, reticle/brackets/ticks, vertical icon rails, floating panel frame |
+| `src/components/investor-eye/command-dock.tsx` | window + histogram + scope + command/projection/heat console |
+| `src/lib/investor-eye/maritime.ts` | PortWatch types, status thresholds, map layer contract |
+| `src/lib/investor-eye/ais.ts` | optional live-AIS sample types, status labels, map layer |
+| `src/components/investor-eye/maritime-panel.tsx` | chokepoint/port flow table + live-AIS strip + nearby-event pressure |
+| `src/app/api/investor-eye/maritime/route.ts` | keyless PortWatch proxy, normalization, 30-min cache |
+| `src/app/api/investor-eye/ais/route.ts` | optional AISStream sample proxy, key from the encrypted vault |
+| `src/lib/investor-eye/infrastructure-data.ts` | curated ODbL datacenter + dam catalogue |
+| `src/lib/investor-eye/cables-data.ts` | curated submarine-cable systems, landings and dateline-safe segments |
+| `src/lib/investor-eye/satellites.ts` | CelesTrak TLE types, SGP4 ground sub-points, satellite map layer |
+| `src/app/api/investor-eye/satellites/route.ts` | keyless CelesTrak group proxy, 2-hour cache |
+| `src/lib/investor-eye/flights.ts` | OpenSky aircraft types and map layer |
+| `src/app/api/investor-eye/flights/route.ts` | keyless OpenSky global sample, 5-minute cache |
+| `src/app/api/investor-eye/imagery/route.ts` | NASA GIBS VIIRS true-colour regional snapshot |
+| `src/lib/investor-eye/ask-map.ts` | deterministic Ask-the-Map intent parser over observed rows |
+| `src/components/investor-eye/space-panel.tsx` | satellites, aircraft and recent imagery pane |
+| `src/components/investor-eye/ask-map.tsx` | Ask-the-Map overlay |
+| `src/components/investor-eye/infrastructure-panel.tsx` | infrastructure + cable capex context in Deep |
+| `src/components/investor-eye/layer-stack.tsx` | searchable layer panel, group solo, presets, names/field, heat and economic metric |
+| `src/components/investor-eye/analysis-rail.tsx` | Brief / Exposure / Selection / Deep / Sources panel body |
 | `src/components/investor-eye/signal-board.tsx` | ranked, explainable event list |
 | `src/components/investor-eye/exposure-table.tsx` | sortable/filterable country exposure table |
 | `src/components/investor-eye/scenario-board.tsx` | six observed channel scenarios with evidence and caveat |
 | `src/components/investor-eye/command-palette.tsx` | ⌘K actions over layers, countries, events, view and scope |
-| `src/components/investor-eye/investor-eye.tsx` | workbench wiring, scoped state, refresh, keyboard |
+| `src/components/investor-eye/investor-eye.tsx` | HUD wiring, scoped state, panels, hover readout, keyboard |
+| `src/components/investor-eye/world-map.tsx` | now accepts `skin` (glow/black) and `onHoverCountry` for HUD readouts |
 
 ### 4.3 Features
 
-**Decision Brief.** Window read, six ranked signals and six channel scenarios.
-Each signal explains its rank with observed reasons (severity, independent
-sources, portfolio overlap, channel, country). Each scenario states its matched
-count, top affected countries, portfolio overlap, and the same caveat: observed
-pressure only.
+**Decision Brief.** Signals lead, then six channel scenarios, then the window
+read. Each signal explains its rank with observed reasons (severity, independent
+sources, portfolio overlap, channel, country). Near-duplicate provider copies
+are collapsed into one signal. Each scenario states its matched count, top
+affected countries, portfolio overlap, and the same caveat: observed pressure
+only. The highest-ranked signal also floats on the map as a one-click dossier
+card when the layer panel is closed.
 
 **Exposure workbench.** Every country with events, a market print or a portfolio
 weight becomes a row: event count, high/critical count, corroborated count,
@@ -269,25 +383,100 @@ observed market move, portfolio weight, and a composite score whose weights are
 printed in the table footer. Sort by composite/events/severity/portfolio/move;
 filter by country, region or channel. Clicking a row scopes the map.
 
+**Deep dive.** The panels that used to sit below the fold keep a home: risk
+dimensions, alerts, transmission chains, portfolio sector/intersection exposure,
+cited AI conflict research, and the relationship graph. They are one icon away
+instead of lengthening the page.
+
+**Maritime flows.** IMF PortWatch daily AIS baselines for the 28 tracked
+chokepoints and the largest ports. The Maritime pane shows latest daily transit
+calls, 7-day average, change vs the prior 7 days, annual vessel context, dominant
+industries, and nearby observed event count within 500 km. Status is
+`CONSTRICTED / WATCH / SURGING / NORMAL` from the observed change, never a
+forecast. The map layer uses the same nodes. Source: UN Global Platform; IMF
+PortWatch. If the provider returns only a subset of daily rows, the pane shows
+flow where observed and labels the rest `EVENT <severity>` from nearby events;
+missing flow is never filled in or estimated.
+
+**Live AIS (optional).** A separate strip above the flow table can sample live
+vessel positions through AISStream. It is off until the operator adds a free key
+in Settings → Investor Eye; the key lives in the same encrypted vault as every
+other provider. The server opens a 12-second subscription over 12 boxes around
+the tracked chokepoints, dedupes by MMSI, and returns at most 800 vessels. The
+strip states the count, the fastest movers and their navigational status, and
+labels the result as a sample, not a census. No key → the strip is a one-line
+Settings link; a key but no replies → an honest empty result.
+
+**Strategic infrastructure and cables.** A curated ODbL subset of OpenStreetMap
+datacenter sites (one named site per 4° cell) and major hydro dams (>=20 MW, top
+120 by nameplate output). Map layers plus a Deep-pane summary of datacenter
+operators and the largest hydro assets. Submarine cables are a separate curated
+catalogue of ~30 major systems and ~70 landing cities, with approximate trunk
+routes split at the antimeridian so the map never draws the long way round. This
+is regional capex context, not a site survey; attribution stays on the panel.
+TeleGeography geometry is deliberately not used because it is NonCommercial.
+
+**Pure black surface.** The shipped map has no blue tint and no glow. The 2D
+country fill is `#0b0d10` with a neutral hairline border; the globe is a NASA
+VIIRS "Earth at Night" sphere (public-domain city lights, bundled at
+`public/geo/earth-night.jpg`) with neutral white country outlines and no
+atmosphere shell or bloom. The surface toggle was removed — black is the
+surface. Globe mode auto-rotates slowly and stops for 8 s after interaction.
+
+**Space & Air.** The finance-appropriate half of God's Eye's orbital layer:
+- **Satellites** — public CelesTrak TLEs for stations, GPS, weather, science,
+  GEO comms and a Starlink sample. The browser propagates them with SGP4 every
+  15 s; the map colours by category and the Space & Air pane lists overhead
+  assets with altitude/velocity. Positions are approximate and labelled so.
+- **Flights** — an OpenSky ADS-B sample (5-minute cache), rendered as a plane
+  glyph with callsign, altitude, speed and heading. It is a sample, not radar.
+- **Recent imagery** — a NASA GIBS VIIRS true-colour crop around the selected
+  country, with the imagery date and a "clouds are part of the image" caveat.
+
+**Ask the Map.** A deterministic natural-language surface over data already on
+the workbench: country names, channels, portfolio weights, layer requests and
+"what changed". It enables the layers and highlights the countries it used, and
+prints the observed counts behind every sentence. It does not call a model and
+never forecasts; the command palette exposes it as **Ask → Ask the map**.
+
+**Deliberately not copied.** Public cameras, RF/SDR, cockpit view and transit
+tracking are surveillance or gimmick surfaces with no priced exposure. Director
+Mode's freehand sketch layer is replaced by the research/dossier and annotation
+affordances already in the rail; a finance thesis note does not need a drawing
+canvas. MCP remains available through the agent surface rather than a separate
+map mode.
+
 **Focus radius.** Select a country, then choose OFF / 250 / 500 / 1,000 / 2,000
 km or drag the slider. The map draws a real geodesic ring (great-circle
 destination points with normalized longitude), the event layers are read from
 events inside the ring, and every panel recomputes from that same filtered set.
-The scope chip on the map states country, radius and event count, so the panel
-and the map cannot disagree.
+The scope dock states country, radius and event count, so the panel and the map
+cannot disagree.
 
-**Layer control.** Search, group solo, all/none, per-layer availability, and a
-heatmap intensity multiplier. The heat multiplier changes the brush only; the
-tooltip still reports the observed weight.
+**Layer control.** Search, group solo, all/none, per-layer availability, five
+one-click investment postures (MACRO / ENERGY / TRADE / RISK / BOOK), a heatmap
+intensity multiplier, names/field toggles, and the economic-metric selector.
+The heat multiplier changes the brush only; the tooltip still reports the
+observed weight.
 
-**Command palette.** `⌘K`/`Ctrl+K` searches layers, time windows, all 190+
+**Map surface.** `glow` is the lit-planet God's Eye surface and the default;
+`black` is the flat terminal look. Country labels are off by default so the
+globe stays readable; the hovered/selected country is printed in the HUD with
+real coordinates.
+
+**HUD telemetry.** UTC clock, live/cached status, event/critical/high counts,
+projection, WGS84, scope and hover coordinates. Every value is real state or
+selection; nothing is decorative fake data.
+
+**Command palette.** `⌘K`/`Ctrl+K` searches layers, time windows, all 165
 countries, events, projection, labels/stars, heat intensity, rails, full page,
 refresh, clear and save-view. Arrow/Enter/Escape work; it is portaled to
 `document.body` for real frost.
 
-**Saved views.** Existing view-only presets remain; radius, heat scale and rail
-visibility are now persisted workstation state. Saved views still never store
-observations, so applying one cannot resurrect stale data.
+**Saved views.** Existing view-only presets now also capture the focus country,
+radius and heat multiplier. They still never store observations, so applying one
+cannot resurrect stale data. Radius, heat scale and rail visibility also persist
+as workstation state independently of presets.
 
 **Keyboard.** `S` or `⌘K` opens commands; `R` refreshes; `J/K`/arrows step the
 event feed; `Escape` clears selection (dossier and full page own Escape first).
@@ -310,13 +499,52 @@ event feed; `Escape` clears selection (dossier and full page own Escape first).
 At the time of writing:
 
 - `npx tsc --noEmit` → clean.
-- `npx vitest run src/lib/investor-eye` → 35 files, 487 tests passed.
-- `src/lib/investor-eye/exposure.test.ts` adds 11 cases for the new engine.
-- `src/lib/investor-eye/map-echarts.test.ts` adds a focus-ring series case.
+- `npx vitest run src/lib/investor-eye src/components/investor-eye` → 39
+  files, 507 tests passed.
+- Full TypeScript suite → 633 files passed, 5,633 tests passed, 1 skipped
+  (`--testTimeout=20000`; the default 5 s budget flakes on the pre-existing
+  `size-budget` filesystem walk under full-run load).
+- Production build completed with `next build --turbopack` and was promoted as
+  `3VaLa9yjvQtNlfDX5SwZF`; the stable window was relaunched.
+- `/api/investor-eye/maritime` → `status: ok`, 52 nodes (28 chokepoints + 24
+  ports). The daily query was fixed: ArcGIS needs `returnGeometry=false`,
+  lowercase `date '…'`, `%20` instead of `+`, and rejects `orderByFields=date`.
+  Rows are now fetched in chunked id queries ordered by `ObjectId DESC`, with
+  per-id fallback and a 12 s response budget. On the running build the cold
+  response was ~18 s, 5/52 flow nodes and 5 provider errors — the provider is
+  still intermittently rejecting valid queries, so the panel labels the rest as
+  event pressure. No flow is estimated.
+- `/api/investor-eye/ais` → `key_required` without a key (Settings link shown),
+  `ok` with an operator key, `unavailable` with no replies in the sample window.
+- `src/lib/investor-eye/exposure.test.ts` adds 12 cases for the new engine.
+- `src/lib/investor-eye/maritime.test.ts` adds 4 cases for PortWatch status
+  thresholds, map-layer separation and the ODbL infrastructure catalogue.
+- `src/lib/investor-eye/ais.test.ts` adds 4 cases for the live-AIS status
+  labels, invalid/out-of-range coordinates, speed severity and the sample caveat.
+- `src/lib/investor-eye/cables.test.ts` adds 4 cases for the cable catalogue,
+  non-NC attribution, antimeridian splitting and segment naming.
+- `src/lib/investor-eye/map-echarts.test.ts` adds focus-ring and heat-intensity
+  series cases.
+- `src/components/investor-eye/workbench-components.test.tsx` server-renders
+  the exposure table, signal board, scenario board, analysis rail and layer rail,
+  including their empty states.
 
-The desktop window must still be rebuilt to serve the change
-(`npm run desktop:refresh` or `desktop:live`); editing `src/` does not change an
-already-pinned running window.
+The desktop window was rebuilt, promoted as `3VaLa9yjvQtNlfDX5SwZF` and opened
+at the Investor Eye tab via the app's `eclipse:navigate` event (WebView2 CDP).
+The captures below are the real desktop webview, not a preview route.
+
+![Investor Eye — AISStream key card in Settings](media/investor-eye-settings-ais.png)
+
+![Investor Eye — live AIS strip and PortWatch flows](media/investor-eye-maritime-ais-desktop.png)
+
+![Investor Eye — submarine cable trunks and datacenter layer](media/investor-eye-cables-desktop.png)
+
+![Investor Eye — actual desktop window](media/investor-eye-maritime-desktop.png)
+
+![Investor Eye — strategic infrastructure layers](media/investor-eye-infrastructure-map.png)
+
+![Investor Eye — Deep pane with risk + infrastructure](media/investor-eye-infrastructure-desktop.png)
+
 
 ---
 

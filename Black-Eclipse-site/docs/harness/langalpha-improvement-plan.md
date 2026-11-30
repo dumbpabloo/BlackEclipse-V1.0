@@ -963,6 +963,298 @@ desktop app.
 
 ---
 
+## 8b. Phase 2 - the four gaps still worth closing (2026-11-30)
+
+Phase 1 closed G1-G23. Four items from the comparison remain both **useful** and
+**buildable without a vendor**: code-mode-first execution, deeper context
+layering with real cache points, a plugin gallery with a first-class install
+flow, and an always-on host. They are sequenced W24-W27. W27 is decision-gated
+(D1/D8); the other three are not.
+
+Ground rules for all four: no new runtime, no new dependency without a measured
+need, every behaviour is a flag or a profile that can be turned off, and every
+slice ships with tests plus a doc update.
+
+### W24 - Code-mode-first execution (closes G4)
+
+**Status (2026-11-30): implemented.** `AgentConfig.executionProfile` + an
+`eclipse-agent` `code_first` profile, a prompt directive, a collapsed read-only
+tool menu (dispatch still uses the full allowlist), a one-shot advisory nudge
+after three tool calls, `run.timings.codeMode` and a Runs-panel chip derived from
+the `codeMode` records (`lib/canvas/run-insights.ts`). Tests: `test_code_mode.py`
+(+4), `test_run_timings.py` (+2), `run-insights.test.ts` (4).
+
+**Current state.** `python/harness/code_mode.py` already gives the research agent
+a sandboxed Python program with a JSON-lines tool bridge, a fixed `data.fetch`
+surface, process isolation and effect gating. It is enabled by default for
+`eclipse-agent` (`DEFAULT_ENABLED_AGENTS`). What is missing is that the agent
+still *thinks* in single tool calls: nothing in the prompt or the loop prefers
+one program over five calls, and the full read-only tool schemas stay in context
+either way.
+
+**Design.**
+
+1. **Execution profile per agent.** Add `execution_profile: "tools" |
+   "code_first"` to the agent presets (`python/harness/agents.py`) and resolve it
+   in `RunSpec`. `eclipse-agent` defaults to `code_first`; code/desktop agents
+   stay `tools`. `HARNESS_CODE_MODE=0` still force-disables the capability, and a
+   profile never overrides the sandbox refusal.
+2. **One directive, not magic.** In `prompts.py`, the `code_first` variant of the
+   tool section says: for two or more dependent retrieval/aggregation steps, or
+   any result you would otherwise paste and re-read, write ONE program; use a
+   direct tool call only for a single action. It must also say what stays
+   outside the program: effectful tools, approvals and anything needing the
+   user's confirmation.
+3. **Collapsed tool menu.** When the profile is `code_first`, the model sees
+   `tool_code` plus a compact catalog (name + one line + the `data.fetch` kinds)
+   instead of one JSON schema per read-only tool. Inside the sandbox the child
+   gets `tools.call(name, **args)` and `tools.help(name)`; the parent still
+   validates every name/argument against the real registry, so the catalog is
+   documentation, never authority. Effectful tools keep their full schemas.
+   Flag: `HARNESS_CODE_MODE_TOOLS=full|collapsed` (default `collapsed` for the
+   profile, `full` elsewhere).
+4. **Runtime nudge, still the model's choice.** Count consecutive read-only tool
+   steps; after the third one in a turn with no code run, append a system
+   reminder ("this turn is doing repeated retrieval; one program may be
+   cheaper"). No forced rewrite, no hidden second call.
+5. **Telemetry.** Emit `code_mode.summary` once per code run: `{codeCalls,
+   bridgedToolCalls, durationMs, resultChars, refused?}`; add `run.timings.codeMode`
+   aggregates and a small "code mode" chip on the run row. This is how we prove
+   the change instead of asserting it.
+6. **Limits unchanged.** 50k code chars, 200 tool calls, 120s default timeout,
+   20k result chars; a refusal stays a refusal.
+
+**Acceptance.**
+- A fixture turn ("compare 5 symbols' 1y returns and correlation") completes in
+  **one** code run, at most 2 model steps, with >=5 bridged tool calls, and the
+  numbers match a deterministic reference.
+- With `HARNESS_CODE_MODE=0`, the same turn still answers through normal tools.
+- An effectful tool inside a program without an authorizer is refused; with one,
+  the existing approval chain and effect token still fire.
+- Trace shows the profile, the collapsed menu and `code_mode.summary`.
+
+**Files.** `agents.py`, `prompts.py`, `graph.py` / `tool_turn.py`, `tools.py`,
+`code_mode.py`, `run_timings.py`, run row UI, `python/tests/test_code_mode.py`
+(+ new fixture), docs `harness/architecture.md`.
+
+**Effort.** 2-3 days. **Risks.** Sandbox unavailable on a host (must refuse, not
+fall back); over-eager programs hiding a needed approval; timeout tuning.
+**Gate.** Tool calls per research run drop without a correctness regression.
+
+### W25 - Context layering and real cache points (closes part of G5)
+
+**Status (2026-11-30): core implemented, two provider extras open.** The message
+list is now ordered L0-L4, `prompt.plan.layers` reports all five layers, and
+Anthropic breakpoints sit on the leading L0-L2 system run plus the L3 history
+tail (never the turn, never a tool-call message). Tests: `test_prompt_*
+(+6)`, `test_context_channel.py` (+1). Both provider extras are implemented: OpenAI receives
+`prompt_cache_key` via `extra_body` with one-time degradation on a 400/422, and
+Google explicit `cachedContents` is opt-in with an implicit fallback. Tests:
+`test_prompt_cache_hints_w25.py` (8).
+
+**Current state.** `prompt_segments.py` already has static and run-frozen
+segments, an 8-band preset ladder, per-provider cache mechanics and a
+`cachePoints` telemetry field. Anthropic gets up to four `cache_control`
+breakpoints, but they are applied to the **system messages that exist**, not to
+explicit layer boundaries; OpenAI sends no cache hint; Google relies on implicit
+caching only; cache read/write tokens are not normalized into one number.
+
+**Design.**
+
+1. **Name the five layers.** `CONTEXT_LAYERS` in `prompt_segments.py`:
+   `L0 static` (policy, identity, tool schemas), `L1 project` (profile/repo map),
+   `L2 capability` (skills + lessons), `L3 history` (conversation tail),
+   `L4 turn` (runtime context + user message). `prompt.plan` carries
+   `layers: [{id, tokens, segments, cacheable}]` so the UI and tests can see the
+   shape instead of inferring it. No segment ids change.
+2. **Build real block boundaries.** Add `build_context_messages(plan)` that
+   returns ordered messages split at layer ends, keeping the current text
+   byte-identical inside each block. `apply_cache_markers` then places
+   Anthropic's four breakpoints at the ends of L0, L1, L2 and the history tail
+   (skipping empty blocks and never inventing a fifth). Idempotent on re-apply,
+   and never on providers without a documented marker.
+3. **OpenAI cache key.** Send the stable `prompt_cache_key` (the existing
+   `plan.cache_key`) through `extra_body` when the provider documents it, plus
+   optional `prompt_cache_retention: "24h"` behind a flag. If the client/version
+   rejects the field, drop it once and record that in the trace — never retry a
+   400 twice.
+4. **Google explicit cache (optional).** When the stable prefix is >= the
+   provider's minimum and the user enabled it, create a `cachedContents` entry
+   with a TTL and reference it for the run; on any failure fall back to the
+   implicit path and label it. Explicit cache creation is a cost, so it is a
+   setting, not a default.
+5. **Normalize cache telemetry.** Read `cache_creation_input_tokens`,
+   `cache_read_input_tokens` and `prompt_tokens_details.cached_tokens` in the
+   model adapter and write one shape: `run.timings.cache {read, write, prompt,
+   ratio}`. The Status tab renders layer bars plus that ratio; `prompt.cache`
+   carries the same numbers.
+6. **Keep the key honest.** The cache key keeps covering static content hashes
+   only; L3/L4 never invalidate it. A test asserts two turns with different user
+   messages share the key and produce identical L0-L2 blocks.
+
+**Acceptance.**
+- Anthropic request has at most 4 breakpoints, at the documented layer ends; a
+  re-apply does not double them.
+- Two consecutive turns produce an identical L0-L2 prefix and the same cache
+  key; changing a skill changes the key.
+- OpenAI receives `prompt_cache_key` exactly once; a simulated 400 without it
+  degrades to a normal request and records the degradation.
+- Google implicit is labelled `implicit`; explicit only when enabled and
+  eligible, and a failure never fails the run.
+- `run.timings.cache.ratio` matches a fake-usage fixture to the token.
+
+**Files.** `prompt_segments.py`, `step.py`, `graph.py`, `model_runtime/*`,
+`run_timings.py`, Status tab, `python/tests/test_prompt_*`, docs
+`model-connections.md`, ADR-H for the layer contract.
+
+**Effort.** 4-6 days. **Risks.** Provider field drift (must degrade, not fail);
+block boundaries changing the prompt bytes (fixture-compare the rendered text);
+explicit Google cache cost. **Gate.** Cache read ratio measurably improves on a
+multi-turn fixture without changing answers.
+
+### W26 - Plugin gallery and one-click install (closes G6)
+
+**Status (2026-11-30): implemented.** The bundled offline gallery
+(`registry_seed.json`) is served when no registry is configured,
+`/plugins/registry/{id}/preview` reads the manifest and checksum WITHOUT
+installing, and the Plugins screen has a Gallery panel (search, review,
+install-disabled, explicit "listing only" state for bundled entries). Checksum
+mismatch refuses before any write. Tests: `test_plugin_gallery_w26.py` (4),
+`plugins-gallery.test.tsx` (5).
+
+**Current state.** Backend registry index/search/install already exists
+(`/plugins/registry*`), and the import route accepts a path, a zip (base64) or an
+https git URL with bundle validation, draft skills and explicit activation. The
+screen offers zip + path, not a gallery, not git, and not a pre-install review.
+
+**Design.**
+
+1. **Registry client hardening.** Cache the index with ETag/TTL; normalize each
+   entry to `{id, name, version, publisher, description, categories,
+   capabilities, skills, mcpServers, sha256, homepage, verified}`; paginate and
+   filter. Ship a small offline seed (`plugins/registry_seed.json`) so a fresh
+   install is not empty and a network failure is an honest "offline, showing
+   cached" state.
+2. **Review before install.** `GET /plugins/registry/{id}/preview` reads the
+   bundle **without installing** and returns the same summary the importer
+   prints: files, skills (draft), MCP servers, requested capabilities, hash.
+   The UI shows that dialog with Install / Cancel. `verified` means "signed or
+   hash-pinned by the registry", not "safe".
+3. **One-click install as a job.** Reuse `install_from_registry` but run it as a
+   background job with progress events (`queued -> downloading -> validating ->
+   installing -> done/failed`), idempotent by plugin id+version, and no
+   auto-enable. Update/reinstall uses the same path and keeps the old version
+   until the new one validates.
+4. **Bundle import parity.** Surface the git URL field the client already
+   supports, and keep zip/path for self-hosted bundles. Every path ends in draft
+   skills + explicit activation.
+5. **Trust rules.** The registry is untrusted input: never execute code at
+   install, confine paths, enforce the byte limits, refuse a hash mismatch,
+   show publisher and capabilities, and never enable a plugin silently. A signed
+   bundle with a bad signature is refused, not downgraded to unsigned.
+
+**Acceptance.**
+- Gallery lists seeded + remote entries, filters by category, searches, and
+  marks installed versions.
+- Preview shows capabilities and skills without writing anything (assert the
+  plugin dir is unchanged).
+- Install streams the five states and ends installed-but-disabled; a hash
+  mismatch fails with no partial directory.
+- Offline start shows the cached index and says so.
+- Zip, git and path imports still pass the existing round-trip test.
+
+**Files.** `python/harness/plugins/registry*.py` (or the manager), new
+`registry_seed.json`, `routers/plugins.py`, `plugins-browser.ts`,
+`plugins-screen.tsx` (+ gallery components), tests `test_plugin_bundles_w17.py`,
+`plugins-import.test.tsx`, new gallery SSR test, docs `plugin-platform.md`.
+
+**Effort.** 3-4 days. **Risks.** Registry supply chain (mitigated by review +
+hash + no auto-enable); stale cache; UI sprawl (keep it one tab). **Gate.**
+A fresh install can go gallery -> review -> installed in under a minute.
+
+### W27 - Always-on host (decision-gated, closes G8)
+
+**Status (2026-11-30): self-hosted profile implemented (default D8).** Service
+plan/install (`service.py`, `black host`), hardened systemd unit output, online
+SQLite backup/verify/restore with a SHA-256 manifest (`black backup`/`restore`),
+and a desktop target resolver that never falls back from a configured remote to
+localhost. Tests: `test_host_service_w27.py` (5), `test_host_backup_w27.py` (5),
+`runtime-target.test.ts` (5). The remote token is now resolved front-door-side in
+precedence order `HARNESS_RUNTIME_OPERATOR_TOKEN` (env or encrypted vault) ?
+`CRON_SECRET` ? `HARNESS_AUTH_SECRET`, and the runtime accepts the same three
+(`resolveOperatorToken`, `deps._operator_secrets`; tests
+`runtime-auth.test.ts` + `test_operator_token_precedence_w27.py`). Still open:
+the live service round-trip on a real mini-PC.
+
+**Current state.** The opt-in Windows headless profile reuses
+`harness.main:app`, defaults to loopback, and refuses a non-loopback bind unless
+both `HARNESS_HEADLESS_ALLOW_REMOTE=1` and `HARNESS_AUTH_SECRET` are set. The
+desktop still starts and talks to a **local** runtime; there is no supported way
+for the window on a laptop to use the host on a mini-PC.
+
+**Scope decision (D1/D8).** This is a **self-hosted, single-user always-on
+runtime** - not a public web app, not multi-tenant SaaS. The desktop remains the
+only front door, and the browser lane stays deleted. If the owner wants public
+multi-tenant hosting, that is a separate product decision and a separate plan.
+
+**Design.**
+
+1. **Service packaging.** Windows: `scripts/host-service.js` installs/uninstalls a
+   Task Scheduler job (SYSTEM or user at logon) that runs the headless host and
+   restarts on failure. Linux: a hardened systemd unit (`User=`, `NoNewPrivileges`,
+   `ProtectSystem`, `StateDirectory`) **only if Linux is in scope**; otherwise
+   the unit is documentation. Both call the same entry point, no second runtime.
+2. **Operational surface.** `/health` (version, uptime, DB, last automation
+   tick), structured log rotation, SQLite WAL + `black backup` using the online
+   backup API, and `black restore` behind a confirmation token. Upgrades re-pin
+   and restart exactly like `desktop-refresh.js`.
+3. **Desktop -> remote runtime.** A settings row (`runtimeBaseUrl`, token from
+   the vault) with explicit precedence: remote if configured, else local. A
+   health probe decides between "connected", "remote unreachable" (honest 503,
+   no silent local fallback that would split the portfolio/automation state) and
+   "auth rejected". Every API client already goes through
+   `python-runtime`/`HARNESS_PY_URL`; the change is one resolver, not 30 edits.
+4. **Access model.** Recommended: Tailscale/WireGuard private network; optional
+   Cloudflare Tunnel + Access for off-network use. Raw port exposure is
+   documented as unsupported. TLS terminates at the tunnel/proxy; the runtime
+   still requires the secret and the C12 gate still applies to sharing.
+5. **Backup/restore drill.** A test restores a backup into a temp state dir and
+   asserts the journal, settings and artifacts counts match; a test asserts the
+   desktop surfaces "remote unreachable" rather than an empty local book.
+
+**Acceptance.**
+- With the host running and the desktop pointed at it, a scheduled 08:00 brief
+  fires while the laptop is off; opening the laptop later shows the run.
+- Stopping the host makes the desktop show "remote unreachable" and start
+  nothing locally.
+- `black backup` + `black restore` round-trips; a bad token is refused; no
+  secret appears in logs.
+- C12 still refuses a non-loopback share without the allowlist.
+
+**Files.** `python/harness/host/headless.py` (health/backup hooks),
+`scripts/host-service.js`, `bin/black.js`, `src/lib/harness/python-runtime.ts`
+(+ settings row/vault), `src/lib/settings.ts`, tests
+`test_headless_host_w18.py` (+ service/backup), `runtime-config.test.ts`,
+docs `headless-host.md`, `DEPLOYMENT.md`, ADR-NNN for the remote-runtime
+decision.
+
+**Effort.** 6-9 days including docs and a security pass. **Risks.** Credential
+custody, split-brain state, backup corruption, support burden. **Gate.** A
+security review of the remote path (the C12 reviewer) plus a restore drill.
+
+### Sequencing and evidence
+
+| Order | Workstream | Depends on | Evidence at the gate |
+|---|---|---|---|
+| 1 | W24 code-first | W5/W7 (done) | tool-calls-per-run drop; fixture answers |
+| 2 | W25 layers + cache | W13/W16 (done) | block/breakpoint tests; cache ratio |
+| 3 | W26 gallery | W17 (done) | gallery -> review -> install; hash refusal |
+| 4 | W27 always-on | D1/D8 + C12 review | laptop-off scheduled run; restore drill |
+
+W26 can run in parallel with W25. W27 starts only after the owner answers D1
+("is always-on a product goal?") and D8 (self-hosted only, or public hosting
+later?).
+
 ## 9. Release plan
 
 | Release | Scope | Gate |
@@ -972,6 +1264,8 @@ desktop app.
 | `v0.7.0` | W10, W11, W12, W13 | Deliverable eval >= 95%; subscription fixture; XSS/PDF tests |
 | `v0.8.0` | W14-W17 | Share/comment security review; plugin round-trip; cache target |
 | `v1.0.0` (decision) | W18-W23 | C12 closed; legal/licence decisions; hosted profile optional |
+| `v1.1.0` (decision) | W24-W26 | tool-call target met; cache ratio measured; gallery round-trip |
+| `v1.2.0` (decision) | W27 | D1/D8 answered; security review; backup/restore drill |
 
 Each release keeps the existing release gate (`check:all`, clean build, signed
 artifact, release note, benchmark provenance) and adds the phase-specific gate.
@@ -1063,6 +1357,8 @@ artifact, release note, benchmark provenance) and adds the phase-specific gate.
 | D5 | Real-time US options/equities data licence | Before W21 | Delayed data, labelled |
 | D6 | Accept default-on Code Mode for research agents? | Before W5 | Flag on for research only, off elsewhere |
 | D7 | Second reviewer for C12 auth/tenancy | Before W14/W18 | Loopback only, no sharing |
+| D8 | Always-on host: self-hosted single-user only, or public multi-tenant later? | Before W27 | Self-hosted only; no public front door |
+| D9 | Trust policy for the plugin registry (hash-pinned only, or signed publishers required?) | Before W26 | Hash-pinned + review; signatures optional |
 
 ---
 
