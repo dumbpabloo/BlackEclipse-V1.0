@@ -862,7 +862,7 @@ router.py       FastAPI routes (below)
 ```
 
 **Reference implementation already in the tree.**
-`src/lib/chart/orderflow/` (`units.ts`, `footprint.ts`, `profile.ts`, 20 unit
+`src/lib/chart/orderflow/` (`units.ts`, `footprint.ts`, `profile.ts`, 21 unit
 tests in `orderflow.test.ts`) is the TypeScript twin of the arithmetic above:
 tick-safe rounding, nearest-vs-side binning, footprint columns with POC/delta
 and per-kind maxima, cluster scaling, diagonal imbalance, volume profile with
