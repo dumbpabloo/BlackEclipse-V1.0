@@ -14,12 +14,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, ChevronRight, Loader2 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
-import type { ActivityItem, ResponseStatus } from '@/lib/agent/response-model';
-import { categoryCounts, changedFiles, groupActivities, type ActivityCategory } from '@/lib/agent/activity-groups';
+import type { ActivityItem, ResponseStatus, TurnChange } from '@/lib/agent/response-model';
+import { activityCategory, categoryCounts, changedFiles, groupActivities, type ActivityCategory } from '@/lib/agent/activity-groups';
+import { useChatAppearanceStore } from '@/lib/chat/appearance';
 import { ActivityItemRow } from './activity-item';
 
 export interface ActivityFeedProps {
   activities: ActivityItem[];
+  /** The turn's changes, so each edit row can own its diff. */
+  changes?: TurnChange[];
   /** The live turn status — drives auto-expand and the header state. */
   status?: ResponseStatus;
   /** Tighter styling for the floating dock. */
@@ -37,10 +40,11 @@ function sourceCount(items: ActivityItem[]): number {
   return set.size;
 }
 
-export function ActivityFeed({ activities, status, compact = false, autoExpand = true }: ActivityFeedProps) {
+export function ActivityFeed({ activities, changes = [], status, compact = false, autoExpand = true }: ActivityFeedProps) {
   const [open, setOpen] = useState(true);
   const userToggled = useRef(false);
   const feedId = useId();
+  const showDiffs = useChatAppearanceStore((s) => s.appearance.showDiffs);
 
   const working = status === 'queued' || status === 'planning' || status === 'tool_running' || status === 'streaming';
   const failures = useMemo(() => activities.filter((a) => a.status === 'failed').length, [activities]);
@@ -55,7 +59,44 @@ export function ActivityFeed({ activities, status, compact = false, autoExpand =
   }, [activities]);
   const groups = useMemo(() => groupActivities(activities), [activities]);
   const counts = useMemo(() => categoryCounts(activities), [activities]);
-  const filesChanged = useMemo(() => changedFiles(activities), [activities]);
+  const changeByToolCall = useMemo(() => {
+    const map = new Map<string, TurnChange>();
+    for (const change of changes) {
+      for (const id of change.toolCallIds ?? []) map.set(id, change);
+    }
+    return map;
+  }, [changes]);
+  const resolveChange = (item: ActivityItem): TurnChange | undefined => {
+    const byId = changeByToolCall.get(item.id);
+    if (byId) return byId;
+    // Path fallback is only for a file-edit row from a turn persisted before
+    // change correlation existed. A change that names its tool call belongs to
+    // that call alone — showing it on every row that touched the path would
+    // duplicate the same diff.
+    if (activityCategory(item) !== 'file') return undefined;
+    const detail = item.detail?.trim();
+    if (!detail) return undefined;
+    const legacy = changes.filter((change) => !(change.toolCallIds?.length));
+    const exact = legacy.find((change) => change.path === detail);
+    if (exact) return exact;
+    const pieces = detail.split(/[,\n]/).map((piece) => piece.trim()).filter(Boolean);
+    for (const piece of pieces) {
+      const match = legacy.find((change) => change.path === piece);
+      if (match) return match;
+    }
+    for (const change of legacy) {
+      if (pieces.some((piece) => piece.endsWith(`/${change.path}`) || change.path.endsWith(`/${piece}`))) {
+        return change;
+      }
+    }
+    return undefined;
+  };
+  // The runtime's change records are authoritative; the activity detail is the
+  // legacy fallback for turns persisted before change correlation existed.
+  const filesChanged = useMemo(
+    () => (changes.length > 0 ? changes.map((change) => change.path) : changedFiles(activities)),
+    [activities, changes],
+  );
 
   // Expanded by default (the steps stay visible). While the agent works we keep
   // it open; a user who collapses it keeps that choice for the turn.
@@ -157,6 +198,8 @@ export function ActivityFeed({ activities, status, compact = false, autoExpand =
                 <ActivityItemRow
                   key={item.id}
                   item={item}
+                  change={resolveChange(item)}
+                  showDiffs={showDiffs}
                   compact={compact}
                   latest={working && latest?.id === item.id}
                 />

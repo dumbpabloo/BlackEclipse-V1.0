@@ -773,6 +773,7 @@ export function ChatDock({
             ) : (
               <ChatHistory
                 messages={messages}
+                sourceThreadId={dockSessionId}
                 compact
                 onEditMessage={(id, content) => {
                   const msgs = messagesRef.current;
