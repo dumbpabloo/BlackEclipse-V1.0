@@ -11,7 +11,7 @@
 // reads, so there is no second source of layer state.
 
 import { useMemo, useState } from 'react';
-import { Flame, Search, Settings2, X } from '@/lib/icons';
+import { Flame, Search, Settings2, Sparkles, Type, X } from '@/lib/icons';
 import {
   ALL_LAYER_IDS, LAYER_META, groupedLayerIds,
   type LayerId,
@@ -24,15 +24,44 @@ interface LayerStackProps {
   active: LayerId[];
   onToggle: (id: LayerId) => void;
   available: Set<string>;
+  /** Render inside the HUD panel frame instead of its own glass card. */
+  embedded?: boolean;
+  onClose?: () => void;
   className?: string;
 }
 
-export function LayerStack({ active, onToggle, available, className }: LayerStackProps) {
+/** Investor postures: one click sets the layers a question needs. */
+const LAYER_PRESETS: Array<{ id: string; label: string; layers: LayerId[] }> = [
+  { id: 'macro', label: 'MACRO', layers: ['events', 'markets', 'economy', 'risk', 'event-heatmap'] },
+  { id: 'energy', label: 'ENERGY', layers: ['events', 'markets', 'energy', 'commodities', 'shipping', 'chokepoints', 'ports', 'event-heatmap'] },
+  { id: 'trade', label: 'TRADE', layers: ['events', 'markets', 'trade', 'shipping', 'chokepoints', 'ports', 'companies', 'event-heatmap'] },
+  { id: 'risk', label: 'RISK', layers: ['events', 'conflict', 'weather', 'fires', 'risk', 'event-heatmap'] },
+  { id: 'orbit', label: 'ORBIT', layers: ['events', 'satellites', 'flights', 'cables', 'event-heatmap'] },
+  { id: 'book', label: 'BOOK', layers: ['events', 'markets', 'portfolio', 'companies', 'economy', 'event-heatmap'] },
+];
+
+const ECONOMIC_METRICS = [
+  { id: 'inflation', label: 'Inflation (YoY)' },
+  { id: 'unemployment', label: 'Unemployment' },
+  { id: 'gdp', label: 'Real GDP (YoY)' },
+  { id: 'rate', label: 'Policy Rate' },
+  { id: 'yield10y', label: '10Y Yield' },
+  { id: 'money', label: 'M2 Money Supply' },
+];
+
+export function LayerStack({ active, onToggle, available, embedded = false, onClose, className }: LayerStackProps) {
   const setLayers = useInvestorEyeStore((s) => s.setLayers);
   const heatScale = useInvestorEyeStore((s) => s.heatScale);
   const setHeatScale = useInvestorEyeStore((s) => s.setHeatScale);
+  const economicMetric = useInvestorEyeStore((s) => s.economicMetric);
+  const setEconomicMetric = useInvestorEyeStore((s) => s.setEconomicMetric);
+  const showCountryLabels = useInvestorEyeStore((s) => s.showCountryLabels);
+  const setShowCountryLabels = useInvestorEyeStore((s) => s.setShowCountryLabels);
+  const showStars = useInvestorEyeStore((s) => s.showStars);
+  const setShowStars = useInvestorEyeStore((s) => s.setShowStars);
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const economyOn = active.includes('economy');
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -55,16 +84,35 @@ export function LayerStack({ active, onToggle, available, className }: LayerStac
   };
 
   return (
-    <aside className={cn('glass-card flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 dark:border-white/5', className)}>
+    <aside className={cn(
+      embedded
+        ? 'flex h-full min-h-0 flex-col'
+        : 'glass-card flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 dark:border-white/5',
+      className,
+    )}>
       <div className="border-b border-white/10 px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Settings2 size={12} className="text-primary" />
-            <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Layers</span>
+            <span className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-primary/90">
+              {embedded ? 'Data layers' : 'Layers'}
+            </span>
           </div>
-          <span className="font-mono text-[9px] text-muted-foreground/70">
-            {active.length}/{ALL_LAYER_IDS.length}
-          </span>
+          <div className="flex items-center gap-1">
+            <span className="font-mono text-[9px] text-muted-foreground/70">
+              {active.length}/{ALL_LAYER_IDS.length}
+            </span>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded p-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                aria-label="Close layer panel"
+              >
+                <X size={11} />
+              </button>
+            )}
+          </div>
         </div>
         <div className="mt-1.5 flex items-center gap-1">
           <button
@@ -81,6 +129,19 @@ export function LayerStack({ active, onToggle, available, className }: LayerStac
           >
             NONE
           </button>
+        </div>
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {LAYER_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => setLayers(preset.layers)}
+              className="rounded border border-white/10 bg-white/[0.025] px-1.5 py-0.5 font-mono text-[8px] tracking-wide text-muted-foreground hover:border-primary/40 hover:text-primary cursor-pointer"
+              title={`Show the ${preset.label.toLowerCase()} layer set`}
+            >
+              {preset.label}
+            </button>
+          ))}
         </div>
         <div className="relative mt-1.5">
           <Search size={11} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
@@ -192,12 +253,50 @@ export function LayerStack({ active, onToggle, available, className }: LayerStac
       </div>
 
       <div className="border-t border-white/10 px-3 py-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
-            <Flame size={11} className="text-orange-400" />
+        <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setShowCountryLabels(!showCountryLabels)}
+            aria-pressed={showCountryLabels}
+            className={cn(
+              'flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider cursor-pointer',
+              showCountryLabels ? 'border-primary/35 bg-primary/10 text-primary' : 'border-white/10 text-muted-foreground/65 hover:text-foreground',
+            )}
+          >
+            <Type size={9} /> Names
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowStars(!showStars)}
+            aria-pressed={showStars}
+            className={cn(
+              'flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider cursor-pointer',
+              showStars ? 'border-primary/35 bg-primary/10 text-primary' : 'border-white/10 text-muted-foreground/65 hover:text-foreground',
+            )}
+          >
+            <Sparkles size={9} /> Field
+          </button>
+        </div>
+        {economyOn && (
+          <label className="mt-1.5 block">
+            <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-muted-foreground/60">Economic metric</span>
+            <select
+              value={economicMetric}
+              onChange={(e) => setEconomicMetric(e.target.value)}
+              className="mt-0.5 w-full rounded border border-white/10 bg-black/50 px-1.5 py-1 font-mono text-[9px] text-foreground outline-none focus:border-primary/40"
+            >
+              {ECONOMIC_METRICS.map((m) => (
+                <option key={m.id} value={m.id}>{m.label}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-muted-foreground/70">
+            <Flame size={10} className="text-orange-400" />
             Heat intensity
           </span>
-          <span className="font-mono text-[9px] text-muted-foreground">{heatScale.toFixed(2)}×</span>
+          <span className="font-mono text-[8px] text-muted-foreground">{heatScale.toFixed(2)}×</span>
         </div>
         <input
           type="range"

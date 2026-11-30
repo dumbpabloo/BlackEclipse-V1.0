@@ -1,0 +1,49 @@
+/* Charts terminal chrome — flat, dense, Tradoor-style.
+   Scoped to the Charts page so the rest of Eclipse keeps the frosted system. */
+
+[data-charts-page] {
+  --chart-bg: #070809;
+  --panel-bg: #0a0b0d;
+  --bar-bg: #0c0e12;
+  --line: #1c1f26;
+  --text: #d1d4dc;
+  --dim: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-charts-page] .glass-card,
+[data-charts-page] .glass-card-subtle,
+[data-charts-page] .glass-card-strong {
+  background: var(--bar-bg);
+  backdrop-filter: none;
+  box-shadow: none;
+  border-color: var(--line);
+  border-radius: 2px;
+}
+
+[data-charts-page] header,
+[data-charts-page] footer {
+  background: var(--bar-bg);
+  border-color: var(--line);
+}
+
+[data-charts-page] button {
+  border-radius: 2px;
+}
+
+[data-charts-page] .rounded-lg,
+[data-charts-page] .rounded-xl {
+  border-radius: 2px;
+}
+
+[data-charts-page] ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+[data-charts-page] ::-webkit-scrollbar-thumb {
+  background: #2a2e37;
+  border-radius: 0;
+}
+[data-charts-page] ::-webkit-scrollbar-track {
+  background: transparent;
+}

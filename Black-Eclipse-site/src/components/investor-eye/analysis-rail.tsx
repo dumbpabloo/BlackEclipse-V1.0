@@ -1,11 +1,12 @@
 'use client';
 
 // ── Investor Eye — analysis rail ─────────────────────────────────────────────
-// The right-hand workstation column. Four jobs, one rail:
+// The right-hand workstation column. Five jobs, one rail:
 //
 //   Brief      what changed, ranked signals, channel scenarios
 //   Exposure   country table + the focus-radius scope
 //   Selection  the clicked event / country / company (or a compact event list)
+//   Deep       risk, alerts, transmissions, portfolio sectors, research, graph
 //   Sources    provenance, feed health, governance
 //
 // Keeping these as tabs (rather than one long scroll) is the core UX change:
@@ -20,14 +21,26 @@ import { EventPanel } from './event-panel';
 import { CountryPanel } from './country-panel';
 import { CompanyPanel } from './company-panel';
 import { SourceHealthPanel } from './source-health-panel';
+import { MaritimePanel } from './maritime-panel';
+import { SpacePanel } from './space-panel';
+import { InfrastructurePanel } from './infrastructure-panel';
+import { RiskPanel } from './risk-panel';
+import { AlertsPanel } from './alerts-panel';
+import { TransmissionsPanel } from './transmissions-panel';
+import { GraphPanel } from './graph-panel';
+import { PortfolioPanel } from './portfolio-panel';
+import { ConflictResearchPanel } from './conflict-research-panel';
 import { WhatChanged } from './what-changed';
 import { SignalBoard } from './signal-board';
 import { ScenarioBoard } from './scenario-board';
 import { ExposureTable } from './exposure-table';
 import {
   RAIL_TABS, useInvestorEyeStore, type RailTab,
-} from '@/lib/investor-eye/store';
-import type { CountryExposure, Scenario, Signal } from '@/lib/investor-eye/exposure';
+} from '@/lib/investor-eye/store';import type { CountryExposure, Scenario, Signal } from '@/lib/investor-eye/exposure';
+import type { MaritimePayload } from '@/lib/investor-eye/maritime';
+import type { AisPayload } from '@/lib/investor-eye/ais';
+import type { SatellitePayload, SatellitePosition } from '@/lib/investor-eye/satellites';
+import type { FlightsPayload } from '@/lib/investor-eye/flights';
 import type { CountrySummary, InvestorEyeState, NormalizedEvent } from '@/lib/investor-eye/types';
 import { SEVERITY_COLORS } from '@/lib/investor-eye/layers';
 import { relativeAge } from '@/lib/investor-eye/format';
@@ -44,17 +57,32 @@ interface AnalysisRailProps {
   portfolioCountries: number;
   radiusKm: number;
   radiusEventCount: number;
+  maritime: MaritimePayload | null;
+  maritimeLoading: boolean;
+  ais: AisPayload | null;
+  aisLoading: boolean;
+  satellites: SatellitePayload | null;
+  satellitePositions: SatellitePosition[];
+  flights: FlightsPayload | null;
+  focus: { name: string; lon: number; lat: number } | null;
   onSelectCountry: (iso2: string) => void;
   onSelectEvent: (event: NormalizedEvent) => void;
   onOpenEvent: (event: NormalizedEvent) => void;
   onOpenDossier: () => void;
+  /** Render inside the HUD panel frame instead of its own glass card. */
+  embedded?: boolean;
+  onClose?: () => void;
   className?: string;
 }
 
 export function AnalysisRail({
   state, loading, unavailable, hours, rows, signals, scenarios,
   portfolioCountries, radiusKm, radiusEventCount,
-  onSelectCountry, onSelectEvent, onOpenEvent, onOpenDossier, className,
+  maritime, maritimeLoading,
+  ais, aisLoading,
+  satellites, satellitePositions, flights, focus,
+  onSelectCountry, onSelectEvent, onOpenEvent, onOpenDossier,
+  embedded = false, onClose, className,
 }: AnalysisRailProps) {
   const tab = useInvestorEyeStore((s) => s.railTab);
   const setRailTab = useInvestorEyeStore((s) => s.setRailTab);
@@ -80,16 +108,35 @@ export function AnalysisRail({
   );
 
   return (
-    <aside className={cn('glass-card flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 dark:border-white/5', className)}>
+    <aside className={cn(
+      embedded
+        ? 'flex h-full min-h-0 flex-col [&_.glass-card]:!border-transparent [&_.glass-card]:!bg-transparent [&_.glass-card]:!shadow-none [&_.glass-card]:!backdrop-blur-none'
+        : 'glass-card flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 dark:border-white/5',
+      className,
+    )}>
       <div className="border-b border-white/10 px-2.5 pt-2">
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Analysis</span>
-          {state && <DataStatusChip status={state.status} />}
+          <span className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-primary/90">
+            {embedded ? `Intelligence · ${RAIL_TABS.find((t) => t.id === tab)?.label ?? 'Brief'}` : 'Analysis'}
+          </span>
+          <div className="flex items-center gap-1">
+            {state && <DataStatusChip status={state.status} />}
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded p-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                aria-label="Close intelligence panel"
+              >
+                <X size={11} />
+              </button>
+            )}
+          </div>
         </div>
         <TabBar
           variant="subtle"
           wrap
-          className="!mb-0 mt-1 !rounded-xl !p-0.5"
+          className={cn('!mb-0 mt-1 !rounded-xl !p-0.5', embedded && 'hidden')}
           items={RAIL_TABS.map((t) => ({
             id: t.id,
             label: t.label,
@@ -122,12 +169,9 @@ export function AnalysisRail({
 
         {!loading && !unavailable && tab === 'brief' && state && (
           <div className="space-y-2">
-            <Section title="Window read" aside={`${hours}h`}>
-              <WhatChanged events={state.events} markets={state.markets} windowHours={hours} />
-            </Section>
             <Section
               title="Signals"
-              aside="ranked by observed severity × relevance × corroboration × recency"
+              aside="severity × relevance × corroboration × recency"
             >
               <SignalBoard
                 signals={signals}
@@ -137,6 +181,9 @@ export function AnalysisRail({
             </Section>
             <Section title="Channel scenarios" aside="observed, not forecast">
               <ScenarioBoard scenarios={scenarios} onFocusCountry={onSelectCountry} />
+            </Section>
+            <Section title="Window read" aside={`${hours}h`}>
+              <WhatChanged events={state.events} markets={state.markets} windowHours={hours} />
             </Section>
             <p className="px-1 text-[8px] leading-relaxed text-muted-foreground/45">
               Scores describe observed events and your own concentration. They are
@@ -233,6 +280,23 @@ export function AnalysisRail({
           </div>
         )}
 
+        {!loading && tab === 'maritime' && (
+          <div className="h-full min-h-0">
+            <MaritimePanel payload={maritime} loading={maritimeLoading} events={state?.events ?? []} ais={ais} aisLoading={aisLoading} />
+          </div>
+        )}
+
+        {!loading && tab === 'space' && (
+          <div className="h-full min-h-0">
+            <SpacePanel
+              satellites={satellites}
+              positions={satellitePositions}
+              flights={flights}
+              focus={focus}
+            />
+          </div>
+        )}
+
         {!loading && !unavailable && tab === 'selection' && (
           <div className="space-y-2">
             {selectedEvent ? (
@@ -304,6 +368,34 @@ export function AnalysisRail({
                 </Section>
               </>
             )}
+          </div>
+        )}
+
+        {!loading && tab === 'deep' && (
+          <div className="space-y-2">
+            <Section title="Risk dimensions" aside="decomposable, not a forecast">
+              <RiskPanel />
+            </Section>
+            <Section title="Strategic infrastructure" aside="datacenters · hydro">
+              <InfrastructurePanel />
+            </Section>
+            <Section title="Alerts" aside="your rules">
+              <AlertsPanel />
+            </Section>
+            <Section title="Transmission chains" aside="event → channel → asset">
+              <TransmissionsPanel />
+            </Section>
+            <Section title="Portfolio exposure" aside="sector + intersections">
+              <PortfolioPanel />
+            </Section>
+            {state && (
+              <Section title="Cited research" aside="AI-assisted, cited">
+                <ConflictResearchPanel windowHours={hours} />
+              </Section>
+            )}
+            <Section title="Relationship graph" aside="observed + inferred">
+              <GraphPanel />
+            </Section>
           </div>
         )}
 

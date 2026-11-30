@@ -769,8 +769,35 @@ export function InvestorEyeSources() {
 }
 
 /**
+ * Optional key-gated providers that live in the Investor Eye section but are
+ * NOT part of the keyless event-source list (today: AISStream for the live AIS
+ * layer). Renders the same inline key editor as every other provider, so a user
+ * can paste a key here without leaving Settings.
+ */
+export function InvestorEyeKeyProviders() {
+  const catalog = useProviderCatalog();
+  const { keys, reload } = useKeyStatuses();
+  const providers = (catalog?.categories ?? [])
+    .flatMap((c) => c.providers)
+    .filter((p) => p.envVar && providerHome(p.id, p.envVar, p.category) === "investor-eye");
+  if (providers.length === 0) return null;
+  return (
+    <div className="rounded-2xl border border-border/20 glass-card overflow-hidden divide-y divide-border/10">
+      {providers.map((provider) => (
+        <ProviderRegistryRow
+          key={provider.id}
+          provider={provider}
+          keyStatus={provider.envVar ? keys[provider.envVar] : undefined}
+          onKeyChanged={reload}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
  * Investor Eye feature → provider map ("which provider powers each feature").
- * Informational only — clicking a chip jumps to that provider's home section,
+ * Informational only - clicking a chip jumps to that provider's home section,
  * which is where it is configured.
  */
 export function InvestorEyeFeatureMap() {
