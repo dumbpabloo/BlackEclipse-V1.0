@@ -6,6 +6,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-11-30
 
+- **test(context): pin the overflow-retry case to the current budget.** The
+  recovery test used `threshold=17` from when the base budget kept ~20 turns;
+  the current budget keeps ~15, so the first attempt fit and the retry path was
+  never exercised. Threshold 14 sits between the base (~15) and tightened (~11)
+  budgets, so the test again proves `context.retry` fires once and succeeds.
+  No product change — test-only. docs updated: `docs/CHANGELOG.md`.
+
 - **feat(investor-eye): rebuild the page as a geospatial investment workbench.**
   REA'd `bilawalsidhu/gods-eye-view` (v0.3.0, 34-layer manifest, pure analyst
   engine, bounded world packet, feed-state vocabulary, one-line command planner,
@@ -36,10 +43,11 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   `docs/charting-and-orderflow.md` (current-state inventory, capability matrix,
   data model, HTTP/tool contracts, renderer plan, six-phase plan, module map,
   constants). Landed the executable core of the plan as
-  `src/lib/chart/orderflow/` (`units.ts`, `footprint.ts`, `profile.ts` + 20
+  `src/lib/chart/orderflow/` (`units.ts`, `footprint.ts`, `profile.ts` + 21
   vitest cases) so the Python engine has one definition of "identical numbers".
-  docs updated: `docs/charting-and-orderflow.md`, `docs/CHANGELOG.md`;
-  no doc change elsewhere — no existing contract, route or schema changed.
+  docs updated: `docs/charting-and-orderflow.md`, `docs/NAVIGATION.md`,
+  `docs/CHANGELOG.md`; no behavioural doc change elsewhere — no existing
+  contract, route or schema changed.
 - **fix(canvas): use the client-safe automation client in the dock panels.**
   `dock-panels.tsx` imported `automation-client`, which pulls the server-only
   `python-runtime` → `settings` → `db` → `better-sqlite3` chain into the client
