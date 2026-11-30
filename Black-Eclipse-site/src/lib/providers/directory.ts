@@ -75,6 +75,8 @@ const ENTRIES: Record<string, ProviderDirectoryEntry> = {
   gdelt: { purpose: "Geopolitical news events (CAMEO-coded)", usedBy: ["Investor Eye"], tier: "free", home: "investor-eye" },
   usgs: { purpose: "Seismic events (earthquakes)", usedBy: ["Investor Eye"], tier: "free", home: "investor-eye" },
   firms: { purpose: "Satellite fire & thermal detections", usedBy: ["Investor Eye"], tier: "free", home: "investor-eye" },
+  AISSTREAM_API_KEY: { purpose: "Live AIS vessel positions", usedBy: ["Investor Eye maritime"], tier: "free-tier", home: "investor-eye" },
+  aisstream: { purpose: "Live AIS vessel positions", usedBy: ["Investor Eye maritime"], tier: "free-tier", home: "investor-eye" },
 
   // ── Market Discover (prices, fundamentals, crypto) ────────────────────────
   tradingview: { purpose: "Market + price data", usedBy: ["Market Discover", "Investor Eye", "Charts"], tier: "builtin", home: "market" },
@@ -287,6 +289,7 @@ export function providerLabel(id: string): string {
     gdelt: "GDELT",
     usgs: "USGS",
     firms: "NASA FIRMS",
+    aisstream: "AISStream",
     "news-feeds": "RSS news feeds",
     "econ:economic-calendar": "Economic Calendar",
     "sec-edgar": "SEC EDGAR",

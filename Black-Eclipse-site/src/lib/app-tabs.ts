@@ -10,6 +10,7 @@
 
 export const APP_TABS = [
   'chat',
+  'charts',
   'home',
   'news',
   'discovery',

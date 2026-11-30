@@ -46,6 +46,7 @@ export interface SidebarSectionDef {
  *  reaches them through its tools. */
 export const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionDef[] = [
   { id: 'chat', label: 'Eclipse Agent', icon: Bot, group: 'both' },
+  { id: 'charts', label: 'Charts', icon: ChartCandlestick, group: 'terminal' },
   { id: 'home', label: 'Dashboard', icon: Home, group: 'terminal' },
   { id: 'dashboard', label: 'Command Center', icon: LayoutDashboard, group: 'terminal' },
   { id: 'investor-eye', label: 'Investor Eye', icon: ScanEye, group: 'terminal' },
@@ -210,12 +211,20 @@ export function loadSidebarConfig(): SidebarConfig {
     // in the shipped position without resetting a custom order.
     const merged: SidebarSectionConfig[] = [];
     const alreadyOrderedHome = incomingIds.includes('home');
+    const alreadyOrderedCharts = incomingIds.includes('charts');
     for (const s of incoming) {
       if (!known.has(s.id) || merged.some((item) => item.id === s.id)) continue;
       const shortcut = typeof s.shortcut === 'string' && /^(F([1-9]|1[0-2]))?$/.test(s.shortcut) ? s.shortcut : '';
       merged.push({ id: s.id, enabled: s.enabled !== false, shortcut });
-      if (s.id === 'chat' && !alreadyOrderedHome) {
-        merged.push({ id: 'home', enabled: true, shortcut: '' });
+      if (s.id === 'chat') {
+        // Newly shipped sections land in their canonical place
+        // (Agent → Charts → Dashboard) without resetting a custom order.
+        if (!alreadyOrderedCharts) {
+          merged.push({ id: 'charts', enabled: true, shortcut: '' });
+        }
+        if (!alreadyOrderedHome) {
+          merged.push({ id: 'home', enabled: true, shortcut: '' });
+        }
       }
     }
 

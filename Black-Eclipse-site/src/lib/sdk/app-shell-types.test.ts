@@ -42,12 +42,21 @@ describe('app shell nav contracts', () => {
     expect(nav.sections.map((section) => section.id)).toContain('dashboard');
   });
 
-  it('inserts a newly shipped section after ChatBot instead of appending it', () => {
-    const preDashboard = APP_NAV_SECTIONS
-      .filter((section) => section.id !== 'home')
+  it('inserts newly shipped sections in their canonical place instead of appending', () => {
+    const legacy = APP_NAV_SECTIONS
+      .filter((section) => section.id !== 'home' && section.id !== 'charts')
       .map((section) => ({ id: section.id, enabled: true }));
-    const nav = normalizeAppNav({ mode: 'terminal', sections: preDashboard });
-    expect(nav.sections.slice(0, 3).map((section) => section.id)).toEqual(['chat', 'home', 'dashboard']);
+    const nav = normalizeAppNav({ mode: 'terminal', sections: legacy });
+    // Charts shipped after Home; both land between ChatBot and Dashboard.
+    expect(nav.sections.slice(0, 3).map((section) => section.id)).toEqual(['chat', 'charts', 'home']);
+  });
+
+  it('keeps Charts directly under ChatBot for an order that only predates Charts', () => {
+    const legacy = APP_NAV_SECTIONS
+      .filter((section) => section.id !== 'charts')
+      .map((section) => ({ id: section.id, enabled: true }));
+    const nav = normalizeAppNav({ mode: 'terminal', sections: legacy });
+    expect(nav.sections.slice(0, 3).map((section) => section.id)).toEqual(['chat', 'charts', 'home']);
   });
 
   it('falls back on an invalid mode and non-array sections', () => {

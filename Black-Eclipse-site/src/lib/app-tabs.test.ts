@@ -45,4 +45,10 @@ describe('AppTab — one vocabulary, two consumers', () => {
     const ids = DEFAULT_SIDEBAR_SECTIONS.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
+
+  it('places Charts directly under the Agent and above Dashboard', () => {
+    const ids = DEFAULT_SIDEBAR_SECTIONS.map((s) => s.id);
+    expect(ids.slice(0, 3)).toEqual(['chat', 'charts', 'home']);
+    expect(APP_TABS).toContain('charts');
+  });
 });

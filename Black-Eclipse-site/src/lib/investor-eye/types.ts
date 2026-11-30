@@ -356,6 +356,8 @@ export interface LayerDatum {
   value?: number;
   label?: string;
   severity?: EventSeverity;
+  /** Per-datum accent for layers that mix categories (e.g. satellites). */
+  color?: string;
   /**
    * How precise this point's location is. A country-centroid point is drawn as a
    * hollow marker so a user can tell "we know the country" from "we know the

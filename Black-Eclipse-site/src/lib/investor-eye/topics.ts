@@ -59,6 +59,22 @@ registerTopic(jsonTopic(IE_COMPANIES_TOPIC, '/api/investor-eye/companies?limit=2
 export const IE_RISK_TOPIC = 'investor-eye:risk';
 registerTopic(jsonTopic(IE_RISK_TOPIC, '/api/investor-eye/risk?hours=24', { ttl: 5 * 60_000, interval: 0 }));
 
+/** Maritime chokepoints and major ports (IMF PortWatch, daily). */
+export const IE_MARITIME_TOPIC = 'investor-eye:maritime';
+registerTopic(jsonTopic(IE_MARITIME_TOPIC, '/api/investor-eye/maritime', { ttl: 30 * 60_000, interval: 60 * 60_000 }));
+
+/** Optional live AIS sample (AISStream, operator key). */
+export const IE_AIS_TOPIC = 'investor-eye:ais';
+registerTopic(jsonTopic(IE_AIS_TOPIC, '/api/investor-eye/ais', { ttl: 45_000, interval: 90_000 }));
+
+/** Public CelesTrak TLE catalogue; positions are propagated in the browser. */
+export const IE_SATELLITES_TOPIC = 'investor-eye:satellites';
+registerTopic(jsonTopic(IE_SATELLITES_TOPIC, '/api/investor-eye/satellites', { ttl: 2 * 60 * 60_000, interval: 2 * 60 * 60_000 }));
+
+/** OpenSky live aircraft sample (5-minute server cache). */
+export const IE_FLIGHTS_TOPIC = 'investor-eye:flights';
+registerTopic(jsonTopic(IE_FLIGHTS_TOPIC, '/api/investor-eye/flights', { ttl: 5 * 60_000, interval: 10 * 60_000 }));
+
 /** Relationship graph topic (Phase 2). */
 export const IE_GRAPH_TOPIC = 'investor-eye:graph';
 registerTopic(jsonTopic(IE_GRAPH_TOPIC, '/api/investor-eye/graph?maxNodes=150', { ttl: 10 * 60_000, interval: 0 }));

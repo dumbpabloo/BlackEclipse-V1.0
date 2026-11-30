@@ -171,7 +171,6 @@ function tooltipFormatter(layer: MapLayer) {
  */
 const PIN_SIZE: Record<string, number> = { critical: 8, high: 6, medium: 5, low: 4 };
 /** Glow radius per severity — the visual weight carries the urgency. */
-const PIN_GLOW: Record<string, number> = { critical: 12, high: 8, medium: 5, low: 3 };
 
 /**
  * Globe marker sizing.
@@ -182,9 +181,7 @@ const PIN_GLOW: Record<string, number> = { critical: 12, high: 8, medium: 5, low
  * where the glyph is legible, and severity is carried by COLOUR plus the faint
  * critical ring rather than by scale.
  */
-const GLOBE_CORE_SIZE = 9;
-const GLOBE_HALO_SIZE = 13;
-const GLOBE_HALO_OPACITY = 0.22;
+const GLOBE_CORE_SIZE = 6;
 
 /**
  * Map presentation: 2D projection or a rotatable 3D globe.
@@ -264,20 +261,22 @@ const COUNTRY_LABELS = COUNTRIES.map((c) => ({ name: c.name, lon: c.lon, lat: c.
 const GEO_BY_SKIN = {
   black: {
     itemStyle: {
-      // The first-draft terminal fill: opaque, flat, no glow.
-      areaColor: '#141416',
-      borderColor: 'rgba(255,255,255,0.10)',
+      // Pure terminal black: the page, the ocean and the land all sit in the
+      // same near-black family. A hairline neutral border is the only structure,
+      // so no blue/cyan tint (and no glow) can leak into the shipped map.
+      areaColor: '#0b0d10',
+      borderColor: 'rgba(255,255,255,0.13)',
       borderWidth: 0.5,
       shadowColor: 'rgba(0,0,0,0)',
       shadowBlur: 0,
     },
     emphasis: {
       label: { show: false },
-      itemStyle: { areaColor: '#1f2937', borderColor: 'rgba(255,255,255,0.25)', borderWidth: 1, shadowBlur: 0 },
+      itemStyle: { areaColor: '#171a1e', borderColor: 'rgba(255,255,255,0.32)', borderWidth: 1, shadowBlur: 0 },
     },
     select: {
       label: { show: false },
-      itemStyle: { areaColor: '#1e3a5f', borderColor: '#60a5fa' },
+      itemStyle: { areaColor: '#202429', borderColor: 'rgba(255,255,255,0.55)' },
     },
   },
   glow: {
@@ -288,8 +287,8 @@ const GEO_BY_SKIN = {
       areaColor: 'rgba(23,52,94,0.66)',
       borderColor: 'rgba(125,232,255,0.72)',
       borderWidth: 0.8,
-      shadowColor: 'rgba(56,189,248,0.65)',
-      shadowBlur: 8,
+      shadowColor: 'rgba(0,0,0,0)',
+      shadowBlur: 0,
     },
     emphasis: {
       label: { show: false },
@@ -297,8 +296,8 @@ const GEO_BY_SKIN = {
         areaColor: 'rgba(41,86,140,0.82)',
         borderColor: 'rgba(186,246,255,0.98)',
         borderWidth: 1.3,
-        shadowColor: 'rgba(56,189,248,0.95)',
-        shadowBlur: 16,
+        shadowColor: 'rgba(0,0,0,0)',
+        shadowBlur: 0,
       },
     },
     select: {
@@ -502,7 +501,13 @@ export function buildMapOption(options: MapOptionOptions): EChartsOption {
       if (layer.type !== 'heatmap') continue;
       const data = layer.data();
       heatmapSeriesId = layer.id;
-      for (const d of data) heatmapMax = Math.max(heatmapMax, d.value ?? 0);
+      for (const d of data) {
+        // The brush value may be multiplied by the user's intensity control.
+        // The legend max must stay on the OBSERVED weight, or a uniform scale
+        // would normalize itself away and the slider would do nothing.
+        const observed = (d.data as { observedWeight?: number } | undefined)?.observedWeight;
+        heatmapMax = Math.max(heatmapMax, observed ?? d.value ?? 0);
+      }
       series.push({
         id: layer.id,
         name: layer.name,
@@ -516,8 +521,8 @@ export function buildMapOption(options: MapOptionOptions): EChartsOption {
         // A LOW floor is the point: sparse areas stay dark and only genuine
         // concentrations light up. A high floor painted the whole map a muddy
         // blue and was what made the layer look like noise.
-        minOpacity: 0.12,
-        maxOpacity: 0.85,
+        minOpacity: 0.10,
+        maxOpacity: 0.70,
         progressive: 400,
         data: data.map((d) => ({
           name: d.label ?? d.id,
@@ -616,30 +621,6 @@ export function buildMapOption(options: MapOptionOptions): EChartsOption {
       return severityColor((item.data?.severity ?? 'low') as never);
     };
 
-    if (isGlobe) {
-      // NO halo discs on the globe. A halo is a second, larger copy of the same
-      // glyph behind the core; with category glyphs that reads as a fuzzy blob
-      // that erases the very shape carrying the information. The glow comes from
-      // the globe's post-process bloom instead, which lights the glyph without
-      // covering it. Only the highest-severity pins get a faint ring, purely to
-      // flag them among their neighbours.
-      series.push({
-        id: `${layer.id}__critical_ring`,
-        name: layer.name,
-        type: 'scatter3D',
-        coordinateSystem: coordSystem,
-        z: layer.zIndex - 0.5,
-        symbolSize: GLOBE_HALO_SIZE,
-        symbol: 'circle',
-        silent: true,
-        itemStyle: { color: (raw: unknown) => colorOf(raw, layer.id), opacity: GLOBE_HALO_OPACITY },
-        data: data
-          .filter((d) => d.severity === 'critical')
-          .map((d) => ({ name: d.label ?? d.id, value: [d.lon, d.lat], severity: d.severity })),
-        tooltip: { show: false },
-      } as never);
-    }
-
     series.push({
       id: layer.id,
       name: layer.name,
@@ -682,7 +663,8 @@ export function buildMapOption(options: MapOptionOptions): EChartsOption {
             },
             itemStyle: {
               color: (raw: unknown) => {
-                const item = raw as { data?: { severity?: string; approximate?: boolean } };
+                const item = raw as { data?: { severity?: string; approximate?: boolean; color?: string } };
+                if (item.data?.color) return item.data.color;
                 // Hollow centre for approximate fixes: the fill is transparent
                 // and the accent moves to the border, so the marker reads as a
                 // ring rather than a solid dot.
@@ -693,7 +675,8 @@ export function buildMapOption(options: MapOptionOptions): EChartsOption {
                   : layerColor(layer.id);
               },
               borderColor: (raw: unknown) => {
-                const item = raw as { data?: { severity?: string; approximate?: boolean } };
+                const item = raw as { data?: { severity?: string; approximate?: boolean; color?: string } };
+                if (item.data?.color) return item.data.color;
                 // A dark ring separates overlapping pins without hiding colour.
                 if (!item.data?.approximate) return 'rgba(8,9,12,0.92)';
                 // Match the ring to what the fill would have been.
@@ -710,20 +693,6 @@ export function buildMapOption(options: MapOptionOptions): EChartsOption {
                 const item = raw as { data?: { approximate?: boolean } };
                 return item.data?.approximate ? 'dashed' : 'solid';
               },
-              // A coloured halo sized by severity, so a critical event is
-              // visibly heavier than a low one at the same zoom.
-              shadowBlur: (raw: unknown) => {
-                const item = raw as { data?: { severity?: string } };
-                return PIN_GLOW[item.data?.severity ?? 'low'] ?? PIN_GLOW.low;
-              },
-              shadowColor: (raw: unknown) => {
-                const item = raw as { data?: { severity?: string; approximate?: boolean } };
-                if (item.data?.approximate) return 'rgba(148,163,184,0.55)';
-                if (CATEGORY_COLORED.has(layer.id)) return layerColor(layer.id);
-                return item.data?.severity
-                  ? severityColor(item.data.severity as never)
-                  : layerColor(layer.id);
-              },
               opacity: 1,
             },
             emphasis: { scale: 1.5 },
@@ -735,6 +704,8 @@ export function buildMapOption(options: MapOptionOptions): EChartsOption {
         // globe into radiating spikes. 3D series get exactly [lon, lat].
         value: isGlobe ? [d.lon, d.lat] : [d.lon, d.lat, d.value ?? 1],
         severity: d.severity,
+        /** Per-datum accent for mixed-category layers (satellites). */
+        color: d.color,
         /** Country-centroid anchors are shown as hollow/dashed markers. */
         approximate: d.geoMethod === 'centroid',
         _datum: d,
@@ -762,7 +733,10 @@ export function buildMapOption(options: MapOptionOptions): EChartsOption {
       const p = d.data as { fromIso?: string; toIso?: string };
       return p.fromIso === hoverIso || p.toIso === hoverIso;
     };
-    const hasHover = !hasSelection && hoverIso != null;
+    // Cables are point-to-point infrastructure, not country routes: a hovered
+    // country must not erase them, because a cable's endpoints are the story.
+    const isolatesOnHover = layer.id !== 'cables';
+    const hasHover = !hasSelection && hoverIso != null && isolatesOnHover;
     const visibleData = hasHover ? data.filter(touches) : data;
     const lineData = visibleData.map((d) => {
       const payload = d.data as { from: [number, number]; to: [number, number]; eventKey?: string; fromIso?: string };
@@ -819,7 +793,7 @@ export function buildMapOption(options: MapOptionOptions): EChartsOption {
       // 2D lines support a flowing effect; lines3D does not. The flow animation
       // is dropped once a single route is selected or the map is narrowed to a
       // hovered country, so the emphasis reads as a pinpoint, not a moving target.
-      ...(isGlobe || hasSelection || hasHover
+      ...(isGlobe || hasSelection || hasHover || layer.id === 'cables'
         ? {}
         : { effect: { show: data.length <= 60, period: 4, trailLength: 0.2, symbol: 'arrow', symbolSize: 5 } }),
       lineStyle: {
@@ -967,16 +941,19 @@ export function buildMapOption(options: MapOptionOptions): EChartsOption {
            */
           baseTexture: options.globeTexture,
           globeRadius: GLOBE_RADIUS,
+          // The 3D canvas itself is black, so the sphere sits on the page rather
+          // than in a grey ECharts-gl default box.
+          environment: '#000000',
           // `lambert` keeps the land/shadows legible; `color` ignored the texture.
           shading: 'lambert' as const,
           // The sphere's untextured base. The texture supplies every visible
           // surface detail, so this only matters behind it. In light mode a
           // pale blue-grey keeps the sphere from reading as a black hole.
-          color: isLight ? '#dbe3ee' : isGlow ? '#0b2f66' : '#2a2d33',
-          // `black` is the plain grey planet: a mid-grey texture needs enough
-          // ambient to actually read as grey rather than collapsing to black
-          // under `lambert`. `glow` wants its blue surface lit, so it lifts the
-          // ambient further and drops the shadowing.
+          color: isLight ? '#dbe3ee' : '#000000',
+          // The black sphere is a night-lights photograph: it must be displayed
+          // almost unlit, or the city lights wash out under the directional
+          // light. Ambient keeps the texture at full strength; the main light is
+          // barely there and casts no shadow.
           light: isLight
             ? {
                 // A light planet needs a flat, bright ambient so the pale
@@ -990,52 +967,39 @@ export function buildMapOption(options: MapOptionOptions): EChartsOption {
                   main: { intensity: 0.7, shadow: false, alpha: 35, beta: 150 },
                 }
               : {
-                  ambient: { intensity: 0.85 },
-                  main: { intensity: 0.5, shadow: false, alpha: 35, beta: 150 },
+                  ambient: { intensity: 1 },
+                  main: { intensity: 0.22, shadow: false, alpha: 28, beta: 150 },
                 },
-          // ATMOSPHERE OFF ON PURPOSE. echarts-gl's atmosphere paints
-          // `glowColor * pow(1 - dot(normal, viewDir), glowPower)`, which peaks
-          // EXACTLY on the silhouette — a hard cyan ring hugging the sphere.
-          // `glowPower` only changes the ring's thickness, never the fact that
-          // it is a ring. The aura is instead an EMISSION LAYER (see `layers`),
-          // whose shader adds light from the surface itself.
+          // No atmosphere shell: it is a hard silhouette ring by construction.
           atmosphere: { show: false },
-          /**
-           * The glow. `blendTo: 'emission'` runs the layer through
-           * `gl_FragColor.rgb += texel.rgb * texel.a * intensity` — additive
-           * light, so the coastline genuinely emits rather than being stroked.
-           * `emissiveTexture` is a coastlines-only map drawn from the same
-           * GeoJSON, so the ocean stays dark and the glow traces the land.
-           *
-           * `black` disables the layer entirely: an aura over a flat terminal
-           * planet defeats the point of the plain skin.
-           */
-          layers: isGlow && !isLight && options.globeGlowTexture
+          // Neutral country outlines over the photographic night surface. This
+          // is orientation, not a glow: the emission layer adds thin white
+          // borders and nothing else.
+          layers: !isLight && options.globeGlowTexture
             ? [{
                 type: 'blend' as const,
                 blendTo: 'emission' as const,
                 texture: options.globeGlowTexture,
-                // Additive light compounds, so this stays modest — the texture's
-                // own alpha does most of the shaping.
-                intensity: 0.85,
+                intensity: isGlow ? 0.85 : 0.5,
               }]
             : [],
-          // The glow/bloom is a dark-planet language; a light page wants the
-          // plain matte sphere, so it is disabled in light mode.
           postEffect: {
-            enable: isGlow && !isLight,
+            // No bloom anywhere: the shipped map is black, not a neon planet.
+            enable: false,
             bloom: {
-              enable: isGlow && !isLight,
-              bloomIntensity: 0.26,
-              bloomRadius: 0.5,
-              bloomThreshold: 0.25,
+              enable: false,
+              bloomIntensity: 0,
+              bloomRadius: 0,
+              bloomThreshold: 1,
             },
             SSAO: { enable: false },
           },
           viewControl: {
-            // Auto-rotation is deliberately OFF: the pins are click targets, and
-            // a moving target is a broken interaction. Dragging rotates freely.
-            autoRotate: false,
+            // A slow idle rotation gives the sphere life without making the pins
+            // unclickable: it stops for several seconds after any interaction.
+            autoRotate: true,
+            autoRotateSpeed: 2.4,
+            autoRotateAfterStill: 8,
             rotateSensitivity: 4,
             zoomSensitivity: 2,
             panSensitivity: 0,

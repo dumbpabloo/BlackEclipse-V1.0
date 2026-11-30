@@ -35,6 +35,7 @@ export interface AppNavManifestSection {
 
 export const APP_NAV_SECTIONS: readonly AppNavManifestSection[] = [
   { id: 'chat', label: 'Eclipse Agent', group: 'both' },
+  { id: 'charts', label: 'Charts', group: 'terminal' },
   { id: 'home', label: 'Dashboard', group: 'terminal' },
   { id: 'dashboard', label: 'Command Center', group: 'terminal' },
   { id: 'investor-eye', label: 'Investor Eye', group: 'terminal' },
@@ -121,10 +122,21 @@ export function normalizeAppNav(raw: unknown): AppNavConfig {
   const present = new Set(sections.map((section) => section.id));
   // A newly shipped section is inserted in its canonical position (right after
   // ChatBot) for an existing nav order, instead of silently landing at the end.
-  if (!present.has('home')) {
+  // Charts shipped after Home, so a saved order that predates it gets Charts
+  // first, then Home — the shipped Terminal order (Agent → Charts → Dashboard).
+  if (!present.has('charts')) {
     const chatIndex = sections.findIndex((section) => section.id === 'chat');
     if (chatIndex >= 0) {
-      sections.splice(chatIndex + 1, 0, { id: 'home', enabled: true });
+      sections.splice(chatIndex + 1, 0, { id: 'charts', enabled: true });
+      present.add('charts');
+    }
+  }
+  if (!present.has('home')) {
+    const anchor = sections.findIndex((section) => section.id === 'charts');
+    const chatIndex = sections.findIndex((section) => section.id === 'chat');
+    const at = anchor >= 0 ? anchor + 1 : chatIndex + 1;
+    if (at > 0) {
+      sections.splice(at, 0, { id: 'home', enabled: true });
       present.add('home');
     }
   }

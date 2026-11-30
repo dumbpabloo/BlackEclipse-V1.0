@@ -1,0 +1,185 @@
+// ── Canvas chart: drawing geometry ───────────────────────────────────────────
+// Pure helpers for the drawing layer: time↔bar-index interpolation, hit tests
+// and the per-kind anchor extraction. Objects are the shared `ChartDrawing`
+// types, so they persist in the same per-symbol document as the ECharts chart.
+
+import type { ChartDrawing, ChartPoint } from '@/lib/chart/types';
+
+export interface DrawingFrame {
+  /** Bar timestamps (ms), ascending. */
+  times: number[];
+  /** Screen x for a fractional bar index. */
+  xForIndex: (index: number) => number;
+  /** Screen y for a price in the price pane. */
+  yForPrice: (price: number) => number;
+  /** Price for a screen y in the price pane. */
+  priceForY: (y: number) => number;
+}
+
+/** Fractional bar index for a timestamp (interpolates between neighbours). */
+export function timeToIndex(times: number[], time: number): number {
+  if (times.length === 0) return 0;
+  if (time <= times[0]) return 0;
+  if (time >= times[times.length - 1]) return times.length - 1;
+  let low = 0;
+  let high = times.length - 1;
+  while (low + 1 < high) {
+    const mid = (low + high) >> 1;
+    if (times[mid] <= time) low = mid;
+    else high = mid;
+  }
+  const span = times[high] - times[low];
+  const fraction = span > 0 ? (time - times[low]) / span : 0;
+  return low + fraction;
+}
+
+export function timeToX(times: number[], time: number, frame: DrawingFrame): number {
+  return frame.xForIndex(timeToIndex(times, time));
+}
+
+/** Bar timestamp nearest an index (for drawing creation from a pointer). */
+export function indexToTime(times: number[], index: number): number {
+  if (times.length === 0) return Date.now();
+  const clamped = Math.max(0, Math.min(times.length - 1, Math.round(index)));
+  return times[clamped];
+}
+
+export function distanceToSegment(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number
+): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lengthSq = dx * dx + dy * dy;
+  if (lengthSq === 0) return Math.hypot(px - x1, py - y1);
+  let t = ((px - x1) * dx + (py - y1) * dy) / lengthSq;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+export function drawingStart(drawing: ChartDrawing): ChartPoint | null {
+  switch (drawing.type) {
+    case 'trendline':
+    case 'ray':
+    case 'arrow':
+    case 'rectangle':
+    case 'fibonacci':
+    case 'measure':
+      return drawing.start;
+    case 'long-position':
+    case 'short-position':
+      return drawing.entry;
+    case 'text':
+      return drawing.point;
+    default:
+      return null;
+  }
+}
+
+export function drawingEnd(drawing: ChartDrawing): ChartPoint | null {
+  switch (drawing.type) {
+    case 'trendline':
+    case 'ray':
+    case 'arrow':
+    case 'rectangle':
+    case 'fibonacci':
+    case 'measure':
+      return drawing.end;
+    default:
+      return null;
+  }
+}
+
+/** True when the pointer is close enough to select the drawing. */
+export function hitTestDrawing(
+  drawing: ChartDrawing,
+  frame: DrawingFrame,
+  times: number[],
+  x: number,
+  y: number,
+  tolerance = 7
+): boolean {
+  if (!drawing.visible) return false;
+  const start = drawingStart(drawing);
+  const end = drawingEnd(drawing);
+
+  switch (drawing.type) {
+    case 'horizontal': {
+      const level = frame.yForPrice(drawing.price);
+      return Math.abs(y - level) <= tolerance;
+    }
+    case 'vertical': {
+      const line = timeToX(times, drawing.time, frame);
+      return Math.abs(x - line) <= tolerance;
+    }
+    case 'text': {
+      const px = timeToX(times, drawing.point.time, frame);
+      const py = frame.yForPrice(drawing.point.price);
+      return Math.abs(x - px) <= 40 && Math.abs(y - py) <= 14;
+    }
+    case 'trendline':
+    case 'ray':
+    case 'arrow':
+    case 'measure':
+    case 'rectangle':
+    case 'fibonacci': {
+      if (!start || !end) return false;
+      const x1 = timeToX(times, start.time, frame);
+      const y1 = frame.yForPrice(start.price);
+      const x2 = timeToX(times, end.time, frame);
+      const y2 = frame.yForPrice(end.price);
+      if (drawing.type === 'rectangle') {
+        const left = Math.min(x1, x2);
+        const right = Math.max(x1, x2);
+        const top = Math.min(y1, y2);
+        const bottom = Math.max(y1, y2);
+        const nearEdge =
+          Math.abs(x - left) <= tolerance ||
+          Math.abs(x - right) <= tolerance ||
+          Math.abs(y - top) <= tolerance ||
+          Math.abs(y - bottom) <= tolerance;
+        const inside = x >= left && x <= right && y >= top && y <= bottom;
+        return nearEdge || inside;
+      }
+      if (drawing.type === 'fibonacci') {
+        const levels = drawing.levels ?? [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+        return levels.some((level) => {
+          const ly = y1 + (y2 - y1) * level;
+          return y >= Math.min(y1, y2) - tolerance && y <= Math.max(y1, y2) + tolerance && Math.abs(y - ly) <= tolerance + 2;
+        });
+      }
+      return distanceToSegment(x, y, x1, y1, x2, y2) <= tolerance;
+    }
+    default:
+      return false;
+  }
+}
+
+/** Move every anchor by a bar delta and a price delta. */
+export function translateDrawing(drawing: ChartDrawing, dTimeMs: number, dPrice: number): ChartDrawing {
+  const move = (point: ChartPoint): ChartPoint => ({ time: point.time + dTimeMs, price: point.price + dPrice });
+  switch (drawing.type) {
+    case 'trendline':
+    case 'ray':
+    case 'arrow':
+    case 'rectangle':
+    case 'fibonacci':
+    case 'measure':
+      return { ...drawing, start: move(drawing.start), end: move(drawing.end) };
+    case 'long-position':
+    case 'short-position':
+      return { ...drawing, entry: move(drawing.entry), stop: move(drawing.stop), takeProfit: move(drawing.takeProfit) };
+    case 'horizontal':
+      return { ...drawing, price: drawing.price + dPrice };
+    case 'vertical':
+      return { ...drawing, time: drawing.time + dTimeMs };
+    case 'text':
+      return { ...drawing, point: move(drawing.point) };
+    default:
+      return drawing;
+  }
+}

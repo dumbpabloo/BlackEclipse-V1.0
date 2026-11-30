@@ -263,19 +263,21 @@ describe('buildMapOption globe glow', () => {
     expect(globe.some((s) => s.id === 'events__halo_far')).toBe(false);
   });
 
-  it('rings only the critical pins, and silently', () => {
+  it('carries severity without a separate ring or halo series on the globe', () => {
+    // The globe's post-process bloom supplies the light; an extra ring/halo
+    // series would draw a second disc over the glyph and steal its click.
     const layer = buildEventsLayer([
       event({ id: 'c', severity: 'critical', lon: 1, lat: 1 }),
       event({ id: 'l', severity: 'low', lon: 2, lat: 2 }),
     ]);
     const opt = buildMapOption({ layers: [{ ...layer, enabled: true }], mode: 'globe' });
-    const series = opt.series as unknown as Array<{ id: string; silent?: boolean; data: unknown[] }>;
-    const ring = series.find((s) => s.id === 'events__critical_ring');
-    expect(ring).toBeDefined();
-    // One critical event in, one ring out — a low-severity pin gets none.
-    expect(ring!.data).toHaveLength(1);
-    // Silent, or it would steal the click from the pin underneath.
-    expect(ring!.silent).toBe(true);
+    const series = opt.series as unknown as Array<{ id: string }>;
+    expect(series.some((s) => s.id === 'events__critical_ring')).toBe(false);
+    expect(series.some((s) => s.id === 'events__halo')).toBe(false);
+    const core = series.find((s) => s.id === 'events') as unknown as {
+      itemStyle?: { color?: unknown };
+    };
+    expect(typeof core.itemStyle?.color).toBe('function');
   });
 
   it('sends the category glyph as the symbol in BOTH projections', () => {
@@ -290,14 +292,14 @@ describe('buildMapOption globe glow', () => {
     }
   });
 
-  it('keeps the ring styling scalar so echarts-gl cannot read a NaN size', () => {
+  it('keeps the globe opacity scalar so echarts-gl cannot read a NaN size', () => {
     // echarts-gl reads itemStyle through getItemVisual, which does not invoke
-    // callbacks for opacity — a function there yields invisible pins silently.
+    // callbacks for opacity ? a function there yields invisible pins silently.
     const layer = buildEventsLayer([event({ id: 'c', severity: 'critical', lon: 1, lat: 1 })]);
     const opt = buildMapOption({ layers: [{ ...layer, enabled: true }], mode: 'globe' });
     const series = opt.series as unknown as Array<{ id: string; itemStyle?: { opacity?: number } }>;
-    const ring = series.find((s) => s.id === 'events__critical_ring')!;
-    expect(typeof ring.itemStyle?.opacity).toBe('number');
+    const core = series.find((s) => s.id === 'events')!;
+    expect(typeof core.itemStyle?.opacity).toBe('number');
   });
 });
 
@@ -311,18 +313,19 @@ describe('map skin', () => {
   it('defaults to the simple terminal surface', () => {
     const geo = geoFor();
     // The shipped surface is the plain terminal look: opaque, flat, glow-free.
-    expect(geo.itemStyle.areaColor).toBe('#141416');
+    expect(geo.itemStyle.areaColor).toBe('#0b0d10');
     expect(geo.itemStyle.shadowBlur).toBe(0);
   });
 
-  it('renders the plain terminal surface for the black skin', () => {
+  it('renders the plain terminal surface for the black skin without blue', () => {
     const geo = geoFor('black');
-    expect(geo.itemStyle.areaColor).toBe('#141416');
+    expect(geo.itemStyle.areaColor).toBe('#0b0d10');
+    expect(geo.itemStyle.borderColor).not.toMatch(/59,130,246|96,165,250|125,232,255/);
     // No bloom: the flat skin is deliberately glow-free.
     expect(geo.itemStyle.shadowBlur).toBe(0);
   });
 
-  it('turns the globe aura and bloom off for the black skin', () => {
+  it('draws a neutral border overlay and no bloom on the black globe', () => {
     const layer = buildEventsLayer([event({ id: 'g1', lon: 1, lat: 1 })]);
     const globeFor = (skin: 'black' | 'glow') => {
       const opt = buildMapOption({
@@ -332,20 +335,18 @@ describe('map skin', () => {
         globeGlowTexture: 'data:image/png;base64,AAAA',
       });
       return (opt as unknown as {
-        globe: { layers: unknown[]; postEffect: { enable: boolean } };
+        globe: { layers: unknown[]; postEffect: { enable: boolean }; viewControl: { autoRotate: boolean } };
       }).globe;
     };
-    expect(globeFor('glow').postEffect.enable).toBe(true);
+    expect(globeFor('glow').postEffect.enable).toBe(false);
     expect(globeFor('glow').layers).toHaveLength(1);
-    // The plain planet must not emit a coastline aura or run a post-process.
+    // The night-lights sphere gets a country outline, but no additive bloom.
     expect(globeFor('black').postEffect.enable).toBe(false);
-    expect(globeFor('black').layers).toHaveLength(0);
+    expect(globeFor('black').layers).toHaveLength(1);
+    expect(globeFor('black').viewControl.autoRotate).toBe(true);
   });
 
-  it('keeps the black globe grey, not near-black', () => {
-    // A near-black texture under `lambert` lighting collapsed into an almost
-    // featureless dark ball, so the plain skin uses mid-grey tones and enough
-    // ambient to actually show them.
+  it('uses a black night-lights sphere with full ambient and no blue base', () => {
     const layer = buildEventsLayer([event({ id: 'g2', lon: 1, lat: 1 })]);
     const globeFor = (skin: 'black' | 'glow') => {
       const opt = buildMapOption({ layers: [{ ...layer, enabled: true }], mode: 'globe', skin });
@@ -354,13 +355,9 @@ describe('map skin', () => {
       }).globe;
     };
     const black = globeFor('black');
-    // #2a2d33 — mid-grey, and lighter than the blue skin's deep navy base.
-    const grey = parseInt(black.color.slice(1), 16);
-    const r = (grey >> 16) & 0xff;
-    expect(r).toBeGreaterThan(0x20);
-    expect(r).toBeLessThan(0x60);
-    // Enough ambient that the grey does not collapse back to black.
-    expect(black.light.ambient.intensity).toBeGreaterThanOrEqual(0.8);
+    expect(black.color).toBe('#000000');
+    // The photograph must not be dimmed by the material colour.
+    expect(black.light.ambient.intensity).toBe(1);
   });
 });
 
@@ -368,6 +365,24 @@ describe('severityColor', () => {
   it('maps every severity to the shared palette', () => {
     expect(severityColor('critical')).toBe('#ef4444');
     expect(severityColor('low')).toBe('#38bdf8');
+  });
+});
+
+describe('heat intensity multiplier', () => {
+  it('keeps the legend max on observed weight while scaling the brush', () => {
+    const sample = event({ id: 'h1', lon: 30, lat: 39 });
+    const base = buildEventHeatmapLayer([sample]);
+    const hot = buildEventHeatmapLayer([sample], undefined, 2);
+    const optBase = buildMapOption({ layers: [{ ...base, enabled: true }], mode: '2d' }) as unknown as {
+      visualMap?: { max?: number }; series: Array<{ type: string; data?: Array<{ value?: number[] }> }>;
+    };
+    const optHot = buildMapOption({ layers: [{ ...hot, enabled: true }], mode: '2d' }) as unknown as {
+      visualMap?: { max?: number }; series: Array<{ type: string; data?: Array<{ value?: number[] }> }>;
+    };
+    expect(optHot.visualMap?.max).toBe(optBase.visualMap?.max);
+    const brush = (o: typeof optBase) => o.series.find((s) => s.type === 'heatmap')?.data?.[0]?.value?.[2];
+    expect(brush(optHot)).toBeCloseTo((brush(optBase) ?? 0) * 2, 6);
+    expect(hot.data()[0].value).toBeCloseTo((base.data()[0].value ?? 0) * 2, 6);
   });
 });
 

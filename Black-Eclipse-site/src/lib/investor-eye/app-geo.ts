@@ -520,7 +520,13 @@ function pointInPolygon(
 }
 
 /** The globe texture for the already-registered world geometry. */
-export async function worldGlobeTexture(skin: GlobeSkin = 'glow'): Promise<string> {
+export async function worldGlobeTexture(skin: GlobeSkin = 'black'): Promise<string> {
+  // `black` uses NASA's VIIRS City Lights / "Earth at Night" equirectangular
+  // imagery (public domain, bundled at /geo/earth-night.jpg). It is genuinely
+  // black — no blue ocean fill, no bloom — with real city lights as the only
+  // surface detail. The vector texture remains the fallback for light mode and
+  // for any future non-photographic surface.
+  if (skin === 'black') return '/geo/earth-night.jpg';
   const features = await ensureWorldMapRegistered();
   return buildGlobeTexture(features, skin);
 }
@@ -578,11 +584,11 @@ export function buildGlobeGlowTexture(features: GeoFeature[]): Promise<string> {
     // compounds fast: a wide opaque stroke turns the whole hemisphere into a
     // glowing blob. Measured on screen, ~0.28 peak alpha with an 5px stroke
     // gives a coastline that glows without washing out the land.
+    // Neutral white country outlines, not a cyan aura. This is an orientation
+    // overlay on the night-lights sphere: crisp hairlines, no bloom.
     ctx.save();
-    ctx.strokeStyle = 'rgba(56,189,248,0.28)';
-    ctx.lineWidth = 5 * GLOW_SCALE;
-    ctx.shadowColor = 'rgba(56,189,248,0.55)';
-    ctx.shadowBlur = 12 * GLOW_SCALE;
+    ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+    ctx.lineWidth = 1.4 * GLOW_SCALE;
     for (const f of features) {
       for (const polygon of geometryPolygons(f.geometry)) {
         ctx.beginPath();
@@ -592,7 +598,7 @@ export function buildGlobeGlowTexture(features: GeoFeature[]): Promise<string> {
     }
     ctx.restore();
 
-    ctx.strokeStyle = 'rgba(186,230,253,0.55)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
     ctx.lineWidth = 1.1 * GLOW_SCALE;
     for (const f of features) {
       for (const polygon of geometryPolygons(f.geometry)) {

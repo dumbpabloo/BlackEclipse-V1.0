@@ -1,0 +1,724 @@
+// ── Canvas chart: engine ─────────────────────────────────────────────────────
+// Owns the canvas, the data, the bar-unit viewport and the pointer interactions.
+// Rendering is one rAF-scheduled pass over the visible bars (no retained scene,
+// no per-bar DOM). The maths live in scales/time-axis/geometry; the drawing in
+// renderer.ts.
+
+import type {
+  ChartData,
+  ChartDrawing,
+  ChartIndicatorConfig,
+  ChartPaneLayout,
+  ChartType,
+  ChartViewport,
+  DrawingToolMode,
+  IndicatorResult,
+  PriceBar,
+} from '@/lib/chart/types';
+import { calculateIndicator } from '@/lib/chart/indicators/registry';
+import { normalizePaneHeights } from '@/lib/chart/panes';
+import { computeLayout, indexAtX } from './geometry';
+import { canvasTheme, type CanvasTheme } from './theme';
+import { drawChart, type CrosshairState, type RenderResult } from './renderer';
+import { hitTestDrawing, translateDrawing, type DrawingFrame } from './drawings';
+import type { FootprintFeed } from './footprint';
+import { makeDrawing } from '@/lib/chart/drawings/manager';
+
+const MIN_SPACING = 2;
+const MAX_SPACING = 80;
+const ZOOM_SENSITIVITY = 30;
+
+export interface CanvasEngineOptions {
+  compact?: boolean;
+  showVolume?: boolean;
+  onViewport?: (viewport: ChartViewport) => void;
+  onCrosshair?: (bar: PriceBar | null, index: number | null) => void;
+  onPanes?: (panes: ChartPaneLayout[]) => void;
+  onDrawingsChange?: (drawings: ChartDrawing[]) => void;
+}
+
+export class ChartCanvasEngine {
+  private canvas: HTMLCanvasElement | null = null;
+  private ctx: CanvasRenderingContext2D | null = null;
+  private width = 1;
+  private height = 1;
+  private dpr = 1;
+
+  private bars: PriceBar[] = [];
+  private chartType: ChartType = 'candlestick';
+  private indicators: ChartIndicatorConfig[] = [];
+  private results = new Map<string, IndicatorResult>();
+  private livePrice: number | null = null;
+  private showVolume: boolean;
+  private compact: boolean;
+  private showProfile = true;
+  private footprint: FootprintFeed | null = null;
+  private showFootprint = false;
+
+  private spacing = 5;
+  private offset = 0;
+  private userAdjusted = false;
+  private paneHeights: Record<string, number> = {};
+  private crosshair: CrosshairState | null = null;
+  private hovering = false;
+
+  private drawings: ChartDrawing[] = [];
+  private draft: ChartDrawing | null = null;
+  private selectedId: string | null = null;
+  private tool: DrawingToolMode = 'cursor';
+  private moving: { drawing: ChartDrawing; lastPrice: number; lastTime: number } | null = null;
+  private lastFrame: RenderResult | null = null;
+  private onDrawingsChange?: (drawings: ChartDrawing[]) => void;
+
+  private frame: number | null = null;
+  private destroyed = false;
+  private dragging = false;
+  private dragStartX = 0;
+  private dragStartOffset = 0;
+  private lastViewportKey = '';
+  private onViewport?: (viewport: ChartViewport) => void;
+  private onCrosshair?: (bar: PriceBar | null, index: number | null) => void;
+  private panesCb?: (panes: ChartPaneLayout[]) => void;
+
+  constructor(options: CanvasEngineOptions = {}) {
+    this.compact = options.compact ?? false;
+    this.showVolume = options.showVolume ?? true;
+    this.onViewport = options.onViewport;
+    this.onCrosshair = options.onCrosshair;
+    this.panesCb = options.onPanes;
+    this.onDrawingsChange = options.onDrawingsChange;
+  }
+
+  // ── lifecycle ──────────────────────────────────────────────────────────────
+
+  attach(canvas: HTMLCanvasElement): void {
+    this.destroyed = false;
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    canvas.addEventListener('wheel', this.handleWheel, { passive: false });
+    canvas.addEventListener('pointerdown', this.handlePointerDown);
+    canvas.addEventListener('pointermove', this.handlePointerMove);
+    canvas.addEventListener('pointerup', this.handlePointerUp);
+    canvas.addEventListener('pointercancel', this.handlePointerUp);
+    canvas.addEventListener('pointerleave', this.handlePointerLeave);
+    canvas.addEventListener('dblclick', this.handleDoubleClick);
+    this.schedule();
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    const canvas = this.canvas;
+    if (canvas) {
+      canvas.removeEventListener('wheel', this.handleWheel);
+      canvas.removeEventListener('pointerdown', this.handlePointerDown);
+      canvas.removeEventListener('pointermove', this.handlePointerMove);
+      canvas.removeEventListener('pointerup', this.handlePointerUp);
+      canvas.removeEventListener('pointercancel', this.handlePointerUp);
+      canvas.removeEventListener('pointerleave', this.handlePointerLeave);
+      canvas.removeEventListener('dblclick', this.handleDoubleClick);
+    }
+    if (this.frame != null) cancelAnimationFrame(this.frame);
+    this.frame = null;
+    this.canvas = null;
+    this.ctx = null;
+  }
+
+  resize(width: number, height: number, dpr: number): void {
+    this.width = Math.max(1, width);
+    this.height = Math.max(1, height);
+    this.dpr = Math.max(1, dpr);
+    if (!this.canvas) return;
+    const pixelWidth = Math.round(this.width * this.dpr);
+    const pixelHeight = Math.round(this.height * this.dpr);
+    if (this.canvas.width !== pixelWidth) this.canvas.width = pixelWidth;
+    if (this.canvas.height !== pixelHeight) this.canvas.height = pixelHeight;
+    this.schedule();
+  }
+
+  // ── data/state ─────────────────────────────────────────────────────────────
+
+  setData(data: ChartData): void {
+    this.bars = data.bars;
+    this.recomputeIndicators();
+    if (!this.userAdjusted) {
+      this.spacing = this.defaultSpacing();
+      this.offset = 0;
+    }
+    this.crosshair = null;
+    this.emitPanes();
+    this.schedule();
+    this.emitViewport();
+  }
+
+  setChartType(chartType: ChartType): void {
+    if (this.chartType === chartType) return;
+    this.chartType = chartType;
+    this.schedule();
+  }
+
+  setIndicators(indicators: ChartIndicatorConfig[]): void {
+    this.indicators = indicators;
+    this.recomputeIndicators();
+    this.emitPanes();
+    this.schedule();
+  }
+
+  setLivePrice(price: number | null): void {
+    if (price === this.livePrice) return;
+    this.livePrice = price;
+    this.schedule();
+  }
+
+  setCompact(compact: boolean): void {
+    if (this.compact === compact) return;
+    this.compact = compact;
+    this.schedule();
+  }
+
+  /** Force a repaint (theme/palette change). */
+  refresh(): void {
+    this.schedule();
+  }
+
+  setShowVolume(show: boolean): void {
+    if (this.showVolume === show) return;
+    this.showVolume = show;
+    this.emitPanes();
+    this.schedule();
+  }
+
+  setShowProfile(show: boolean): void {
+    if (this.showProfile === show) return;
+    this.showProfile = show;
+    this.schedule();
+  }
+
+  isProfileVisible(): boolean {
+    return this.showProfile;
+  }
+
+  /** Stored-print footprint for the current window (null = none available). */
+  setFootprint(feed: FootprintFeed | null): void {
+    this.footprint = feed;
+    this.schedule();
+  }
+
+  setShowFootprint(show: boolean): void {
+    if (this.showFootprint === show) return;
+    this.showFootprint = show;
+    // Footprint cells need room to be readable: fit a narrower default window
+    // (flowsurface draws ~60 columns) unless the user has zoomed themselves.
+    if (!this.userAdjusted) {
+      this.spacing = this.defaultSpacing();
+      this.offset = 0;
+    }
+    this.schedule();
+  }
+
+  hasFootprint(): boolean {
+    return Boolean(this.footprint && this.footprint.columns.length > 0);
+  }
+
+  setPaneHeight(id: string, height: number): void {
+    this.paneHeights[id] = Math.min(0.6, Math.max(0.08, height));
+    this.emitPanes();
+    this.schedule();
+  }
+
+  onPanesChanged(cb: (panes: ChartPaneLayout[]) => void): void {
+    this.panesCb = cb;
+    cb(this.buildPanes());
+  }
+
+  private emitPanes(): void {
+    this.panesCb?.(this.buildPanes());
+  }
+
+  // ── drawings ───────────────────────────────────────────────────────────────
+
+  setTool(tool: DrawingToolMode): void {
+    this.tool = tool;
+    this.draft = null;
+    if (tool !== 'cursor') this.selectedId = null;
+    if (this.canvas) this.canvas.style.cursor = tool === 'cursor' ? 'crosshair' : 'copy';
+    this.schedule();
+  }
+
+  getTool(): DrawingToolMode {
+    return this.tool;
+  }
+
+  setDrawings(drawings: ChartDrawing[]): void {
+    this.drawings = Array.isArray(drawings) ? drawings : [];
+    this.selectedId = null;
+    this.schedule();
+  }
+
+  getDrawings(): ChartDrawing[] {
+    return this.drawings.slice();
+  }
+
+  deleteSelected(): boolean {
+    if (!this.selectedId) return false;
+    const before = this.drawings.length;
+    this.drawings = this.drawings.filter((drawing) => drawing.id !== this.selectedId);
+    this.selectedId = null;
+    this.emitDrawings();
+    this.schedule();
+    return this.drawings.length !== before;
+  }
+
+  cancelDrawing(): void {
+    this.draft = null;
+    this.selectedId = null;
+    this.setTool('cursor');
+  }
+
+  private emitDrawings(): void {
+    this.onDrawingsChange?.(this.drawings.slice());
+  }
+
+  private barTime(index: number): number {
+    const bar = this.bars[Math.max(0, Math.min(this.bars.length - 1, index))];
+    if (!bar) return Date.now();
+    if (bar.time != null) return bar.time;
+    const parsed = Date.parse(`${bar.date}T00:00:00Z`);
+    return Number.isFinite(parsed) ? parsed : Date.now();
+  }
+
+  /** Point + price under a canvas position, or null outside the price pane. */
+  private pointAt(x: number, y: number): { time: number; price: number } | null {
+    const frame = this.lastFrame;
+    const main = frame?.panes.find((pane) => pane.type === 'main');
+    if (!frame || !main) return null;
+    if (
+      x < main.rect.x ||
+      x > main.rect.x + main.rect.width ||
+      y < main.rect.y ||
+      y > main.rect.y + main.rect.height
+    ) {
+      return null;
+    }
+    const index = Math.round(indexAtX(x, this.bars.length, frame.layout.plot, this.spacing, this.offset));
+    const t = (y - main.rect.y) / main.rect.height;
+    const price = main.domain.max + (main.domain.min - main.domain.max) * t;
+    return { time: this.barTime(index), price };
+  }
+
+  private draftFor(tool: DrawingToolMode, point: { time: number; price: number }): ChartDrawing | null {
+    const base = makeDrawing(tool as Parameters<typeof makeDrawing>[0]);
+    switch (tool) {
+      case 'horizontal':
+        return { ...base, type: 'horizontal', price: point.price } as ChartDrawing;
+      case 'vertical':
+        return { ...base, type: 'vertical', time: point.time } as ChartDrawing;
+      case 'trendline':
+      case 'ray':
+      case 'arrow':
+      case 'rectangle':
+      case 'fibonacci':
+      case 'measure':
+        return { ...base, type: tool, start: point, end: point } as ChartDrawing;
+      default:
+        return null;
+    }
+  }
+
+  private frameForHitTest(): DrawingFrame | null {
+    const frame = this.lastFrame;
+    const main = frame?.panes.find((pane) => pane.type === 'main');
+    if (!frame || !main) return null;
+    const times = this.bars.map((bar, index) => {
+      if (bar.time != null) return bar.time;
+      const parsed = Date.parse(`${bar.date}T00:00:00Z`);
+      return Number.isFinite(parsed) ? parsed : index;
+    });
+    return {
+      times,
+      xForIndex: (index) =>
+        frame.layout.plot.x +
+        frame.layout.plot.width -
+        this.spacing / 2 -
+        1 -
+        (this.bars.length - 1 - index + this.offset) * this.spacing,
+      yForPrice: (price) =>
+        main.rect.y +
+        ((main.domain.max - price) / Math.max(1e-9, main.domain.max - main.domain.min)) * main.rect.height,
+      priceForY: (y) =>
+        main.domain.max - ((y - main.rect.y) / main.rect.height) * (main.domain.max - main.domain.min),
+    };
+  }
+
+  private drawingHit(x: number, y: number): ChartDrawing | null {
+    const frame = this.frameForHitTest();
+    if (!frame) return null;
+    for (let i = this.drawings.length - 1; i >= 0; i--) {
+      if (hitTestDrawing(this.drawings[i], frame, frame.times, x, y)) return this.drawings[i];
+    }
+    return null;
+  }
+
+  getPaneLayout(): ChartPaneLayout[] {
+    return this.buildPanes();
+  }
+
+  /** Splitter y positions (canvas px) for the current size and panes. */
+  getPaneBoundaries(): number[] {
+    const layout = computeLayout(this.width, this.height, this.buildPanes(), this.compact);
+    return layout.panes
+      .slice(1)
+      .map((pane) => pane.y - layout.insets.gap / 2);
+  }
+
+  private recomputeIndicators(): void {
+    this.results.clear();
+    for (const config of this.indicators) {
+      const result = calculateIndicator(config.id, this.bars, config.settings);
+      if (result) this.results.set(config.id, result);
+    }
+  }
+
+  private buildPanes(): ChartPaneLayout[] {
+    const panes: ChartPaneLayout[] = [{ id: 'main', type: 'main', height: 0 }];
+    if (this.showVolume) {
+      panes.push({ id: 'volume', type: 'volume', height: this.paneHeights.volume ?? 0.14 });
+    }
+    for (const config of this.indicators) {
+      const result = this.results.get(config.id);
+      if (!result || result.pane !== 'separate') continue;
+      const id = `ind-${config.id}`;
+      panes.push({
+        id,
+        type: 'indicator',
+        indicatorId: config.id,
+        height: this.paneHeights[id] ?? result.paneHeight ?? 0.2,
+      });
+    }
+    return normalizePaneHeights(panes);
+  }
+
+  // ── viewport ───────────────────────────────────────────────────────────────
+
+  getViewport(): ChartViewport {
+    const plotWidth = Math.max(1, this.width - (this.compact ? 58 : 76));
+    return {
+      spacing: this.spacing,
+      offset: this.offset,
+      live: Math.abs(this.offset) < 0.5,
+      visibleBars: Math.max(1, plotWidth / this.spacing),
+    };
+  }
+
+  setViewport(viewport: { spacing: number; offset: number }): void {
+    this.spacing = clampSpacing(viewport.spacing);
+    this.offset = viewport.offset;
+    this.userAdjusted = true;
+    this.schedule();
+    this.emitViewport();
+  }
+
+  zoomAt(delta: number, cursorX: number): void {
+    const plot = this.plotRect();
+    const barCount = this.bars.length;
+    if (barCount === 0) return;
+    const index = indexAtX(cursorX, barCount, plot, this.spacing, this.offset);
+    const nextSpacing = clampSpacing(this.spacing * Math.exp(delta / ZOOM_SENSITIVITY));
+    const right = plot.x + plot.width - nextSpacing / 2 - 1;
+    // Keep `index` under the cursor after the spacing change.
+    const nextOffset =
+      (right - cursorX) / nextSpacing - (barCount - 1 - index);
+    this.spacing = nextSpacing;
+    this.offset = nextOffset;
+    this.userAdjusted = true;
+    this.schedule();
+    this.emitViewport();
+  }
+
+  private defaultSpacing(): number {
+    const plotWidth = Math.max(100, this.width - (this.compact ? 58 : 76));
+    // Fit the whole series when it is shorter than the default window, so a
+    // 15-bar intraday chart is not squeezed into the right edge.
+    const visible = Math.min(this.showFootprint ? 60 : 90, Math.max(1, this.bars.length));
+    return clampSpacing(plotWidth / visible);
+  }
+
+  panByPixels(dx: number): void {
+    this.offset -= dx / this.spacing;
+    this.userAdjusted = true;
+    this.schedule();
+    this.emitViewport();
+  }
+
+  /** Multiplicative zoom around the plot centre (0.7 = in, 1.4 = out). */
+  zoomBy(factor: number): void {
+    if (!Number.isFinite(factor) || factor <= 0) return;
+    const plot = this.plotRect();
+    const delta = Math.log(1 / factor) * ZOOM_SENSITIVITY;
+    this.zoomAt(delta, plot.x + plot.width / 2);
+  }
+
+  /** Exponential zoom around the plot centre (positive = in). At the live edge
+   * the right edge stays pinned, so +/− never scrolls the newest bars away. */
+  zoomViewport(delta: number): void {
+    const plot = this.plotRect();
+    const wasLive = Math.abs(this.offset) < 0.5;
+    this.zoomAt(delta, plot.x + plot.width / 2);
+    if (wasLive) {
+      this.offset = 0;
+      this.schedule();
+      this.emitViewport();
+    }
+  }
+
+  goToLive(): void {
+    this.offset = 0;
+    this.userAdjusted = true;
+    this.schedule();
+    this.emitViewport();
+  }
+
+  resetZoom(): void {
+    this.spacing = this.defaultSpacing();
+    this.offset = 0;
+    this.userAdjusted = false;
+    this.schedule();
+    this.emitViewport();
+  }
+
+  private emitViewport(): void {
+    if (!this.onViewport) return;
+    const viewport = this.getViewport();
+    const key = `${viewport.spacing.toFixed(3)}:${viewport.offset.toFixed(3)}`;
+    if (key === this.lastViewportKey) return;
+    this.lastViewportKey = key;
+    this.onViewport(viewport);
+  }
+
+  // ── interaction ────────────────────────────────────────────────────────────
+
+  private plotRect() {
+    return computeLayout(this.width, this.height, this.buildPanes(), this.compact).plot;
+  }
+
+  private handleWheel = (event: WheelEvent): void => {
+    event.preventDefault();
+    const rect = this.canvas?.getBoundingClientRect();
+    if (!rect) return;
+    const x = event.clientX - rect.left;
+    // Normalise trackpads and wheels; a notch is ~100 deltaY.
+    const delta = -Math.max(-300, Math.min(300, event.deltaY)) / 100;
+    this.zoomAt(delta * 3, x);
+  };
+
+  private handlePointerDown = (event: PointerEvent): void => {
+    if (event.button !== 0) return;
+    const rect = this.canvas?.getBoundingClientRect();
+    if (!rect) return;
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    try {
+      this.canvas?.setPointerCapture?.(event.pointerId);
+    } catch {
+      /* synthetic pointers / already-released ids */
+    }
+
+    if (this.tool !== 'cursor') {
+      const point = this.pointAt(x, y);
+      if (!point) return;
+      const drawing = this.draftFor(this.tool, point);
+      if (!drawing) return;
+      if (this.tool === 'horizontal' || this.tool === 'vertical') {
+        this.drawings = [...this.drawings, drawing];
+        this.emitDrawings();
+        this.schedule();
+      } else {
+        this.draft = drawing;
+        this.schedule();
+      }
+      return;
+    }
+
+    const hit = this.drawingHit(x, y);
+    if (hit) {
+      this.selectedId = hit.id;
+      const point = this.pointAt(x, y);
+      this.moving = {
+        drawing: hit,
+        lastPrice: point?.price ?? 0,
+        lastTime: point?.time ?? 0,
+      };
+      this.schedule();
+      return;
+    }
+
+    this.selectedId = null;
+    this.dragging = true;
+    this.dragStartX = event.clientX;
+    this.dragStartOffset = this.offset;
+    if (this.canvas) this.canvas.style.cursor = 'grabbing';
+  };
+
+  private handlePointerMove = (event: PointerEvent): void => {
+    const rect = this.canvas?.getBoundingClientRect();
+    if (!rect) return;
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+
+    if (this.draft) {
+      const point = this.pointAt(x, y);
+      if (point && 'end' in this.draft) {
+        this.draft = { ...this.draft, end: point } as ChartDrawing;
+        this.schedule();
+      }
+      return;
+    }
+
+    if (this.moving) {
+      const point = this.pointAt(x, y);
+      if (!point) return;
+      const dPrice = point.price - this.moving.lastPrice;
+      const dTime = point.time - this.moving.lastTime;
+      const updated = translateDrawing(this.moving.drawing, dTime, dPrice);
+      this.drawings = this.drawings.map((drawing) => (drawing.id === updated.id ? updated : drawing));
+      this.moving = { drawing: updated, lastPrice: point.price, lastTime: point.time };
+      this.schedule();
+      return;
+    }
+
+    if (this.dragging) {
+      const dx = event.clientX - this.dragStartX;
+      this.offset = this.dragStartOffset - dx / this.spacing;
+      this.userAdjusted = true;
+      this.updateCrosshair(x, y);
+      this.schedule();
+      this.emitViewport();
+      return;
+    }
+    this.updateCrosshair(x, y);
+    this.schedule();
+  };
+
+  private handlePointerUp = (event: PointerEvent): void => {
+    if (this.draft) {
+      // A zero-length draft is a click, not a shape: drop it rather than saving
+      // an invisible object.
+      if ('end' in this.draft) {
+        const shape = this.draft as unknown as { start: { time: number; price: number }; end: { time: number; price: number } };
+        if (
+          Math.abs(shape.end.time - shape.start.time) > 0 ||
+          Math.abs(shape.end.price - shape.start.price) > 0
+        ) {
+          this.drawings = [...this.drawings, this.draft];
+          this.emitDrawings();
+        }
+      }
+      this.draft = null;
+    }
+    if (this.moving) {
+      this.moving = null;
+      this.emitDrawings();
+    }
+    this.dragging = false;
+    try {
+      this.canvas?.releasePointerCapture?.(event.pointerId);
+    } catch {
+      /* not captured */
+    }
+    if (this.canvas) this.canvas.style.cursor = this.tool === 'cursor' ? 'crosshair' : 'copy';
+    this.schedule();
+  };
+
+  private handlePointerLeave = (): void => {
+    this.crosshair = null;
+    this.hovering = false;
+    this.onCrosshair?.(null, null);
+    this.schedule();
+  };
+
+  private handleDoubleClick = (): void => {
+    this.resetZoom();
+  };
+
+  private updateCrosshair(x: number, y: number): void {
+    const layout = computeLayout(this.width, this.height, this.buildPanes(), this.compact);
+    if (
+      x < layout.plot.x ||
+      x > layout.plot.x + layout.plot.width ||
+      y < layout.plot.y ||
+      y > layout.plot.y + layout.plot.height
+    ) {
+      if (this.hovering) {
+        this.hovering = false;
+        this.crosshair = null;
+        this.onCrosshair?.(null, null);
+      }
+      return;
+    }
+    const rawIndex = indexAtX(x, this.bars.length, layout.plot, this.spacing, this.offset);
+    if (this.bars.length === 0) {
+      this.crosshair = { x, y, index: null };
+      this.schedule();
+      return;
+    }
+    const index = Math.max(0, Math.min(this.bars.length - 1, Math.round(rawIndex)));
+    this.hovering = true;
+    this.crosshair = { x, y, index };
+    this.onCrosshair?.(this.bars[index] ?? null, this.bars[index] ? index : null);
+  }
+
+  // ── rendering ──────────────────────────────────────────────────────────────
+
+  private schedule(): void {
+    if (this.destroyed || this.frame != null || !this.canvas) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = null;
+      this.draw();
+    });
+  }
+
+  private draw(): void {
+    const ctx = this.ctx;
+    const canvas = this.canvas;
+    if (!ctx || !canvas) return;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const theme: CanvasTheme = canvasTheme();
+    this.lastFrame = drawChart(ctx, {
+      width: this.width,
+      height: this.height,
+      bars: this.bars,
+      chartType: this.chartType,
+      symbol: this.symbol ?? '',
+      timeframe: this.timeframe ?? '',
+      indicators: this.indicators,
+      results: this.results,
+      panes: this.buildPanes(),
+      spacing: this.spacing,
+      offset: this.offset,
+      crosshair: this.crosshair,
+      livePrice: this.livePrice,
+      theme,
+      compact: this.compact,
+      drawings: this.drawings,
+      draft: this.draft,
+      selectedId: this.selectedId,
+      showProfile: this.showProfile,
+      footprint: this.footprint,
+      showFootprint: this.showFootprint && Boolean(this.footprint),
+    });
+  }
+
+  /** Set by the host so the legend names the instrument. */
+  symbol = '';
+  timeframe = '';
+
+  setIdentity(symbol: string, timeframe: string): void {
+    this.symbol = symbol;
+    this.timeframe = timeframe;
+    this.schedule();
+  }
+}
+
+function clampSpacing(value: number): number {
+  if (!Number.isFinite(value)) return 5;
+  return Math.min(MAX_SPACING, Math.max(MIN_SPACING, value));
+}

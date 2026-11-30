@@ -76,6 +76,7 @@ export const PROVIDER_KEYS: ProviderKeyDef[] = [
   // key; the local endpoint itself never does.
   // No `test`: ollama.com lists its models publicly, so a 2xx there proves nothing
   // about the key. The honest check is a real chat run.
+  { envVar: 'HARNESS_RUNTIME_OPERATOR_TOKEN', label: 'Always-on host token', provider: 'Eclipse host', category: 'ai', description: 'Shared secret the desktop sends as the operator token when it talks to a self-hosted always-on host. Falls back to CRON_SECRET / HARNESS_AUTH_SECRET when unset.', docsUrl: 'https://github.com/dumbpabloo/BlackEclipse-V1.0/blob/main/Black-Eclipse-site/docs/harness/headless-host.md' },
   { envVar: 'OLLAMA_API_KEY', label: 'Ollama Cloud', provider: 'Ollama', category: 'ai', description: 'Key for ollama.com hosted models (the "Ollama Cloud" provider). Local models need none.', docsUrl: 'https://ollama.com/settings/keys' },
   { envVar: 'GROQ_API_KEY', label: 'Groq', provider: 'Groq', category: 'ai', description: 'Fast OpenAI-compatible inference.', docsUrl: 'https://console.groq.com/keys',
     test: { url: 'https://api.groq.com/openai/v1/models', auth: { kind: 'header', name: 'authorization', prefix: 'Bearer ' } } },
@@ -157,6 +158,7 @@ export const PROVIDER_KEYS: ProviderKeyDef[] = [
   { envVar: 'ETHERSCAN_API_KEY', label: 'Etherscan', provider: 'Etherscan', category: 'crypto', description: 'On-chain balances, transactions and contract data (Etherscan V2 multichain).', docsUrl: 'https://etherscan.io/myapikey',
     test: { url: 'https://api.etherscan.io/v2/api?chainid=1&module=stats&action=ethsupply', auth: { kind: 'query', name: 'apikey' } } },
   { envVar: 'COINGLASS_API_KEY', label: 'CoinGlass', provider: 'CoinGlass', category: 'crypto', description: 'Liquidations, open interest, funding and long/short ratios. Catalogued; no native adapter yet.', docsUrl: 'https://www.coinglass.com/pricing' },
+  { envVar: 'AISSTREAM_API_KEY', label: 'AISStream (live vessels)', provider: 'AISStream', category: 'market', description: 'Live AIS vessel positions near key chokepoints and ports. Free key required; used only by the Investor Eye live-vessel layer.', docsUrl: 'https://aisstream.io' },
   { envVar: 'SOLSCAN_API_KEY', label: 'Solscan', provider: 'Solscan', category: 'crypto', description: 'Solana accounts, tokens and transactions. Catalogued; no native adapter yet.', docsUrl: 'https://pro-api.solscan.io/' },
 
   // ── Economics & Macro ─────────────────────────────────────────────────────

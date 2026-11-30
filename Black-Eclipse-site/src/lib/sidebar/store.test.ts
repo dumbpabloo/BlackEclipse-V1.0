@@ -47,12 +47,12 @@ beforeEach(() => {
 describe('shortcut slots follow the default menu order', () => {
   it('re-numbers F1..F12 after a move when the user has not customized keys', () => {
     const store = useSidebarConfigStore.getState();
-    expect(store.config.sections.map((s) => s.id).slice(0, 3)).toEqual(['chat', 'home', 'dashboard']);
+    expect(store.config.sections.map((s) => s.id).slice(0, 3)).toEqual(['chat', 'charts', 'home']);
 
-    store.move(1, 0); // move Dashboard above ChatBot
+    store.move(1, 0); // move Charts above ChatBot
 
     const moved = useSidebarConfigStore.getState().config.sections;
-    expect(moved.slice(0, 3).map((s) => s.id)).toEqual(['home', 'chat', 'dashboard']);
+    expect(moved.slice(0, 3).map((s) => s.id)).toEqual(['charts', 'chat', 'home']);
     expect(moved.slice(0, 3).map((s) => s.shortcut)).toEqual(['F1', 'F2', 'F3']);
   });
 
