@@ -86,7 +86,15 @@ if (py.length > 0) {
     console.log(`[fast] ${py.length} python file(s) changed, no test named after them - run \`npm run verify\`.`);
   } else {
     console.log(`[fast] python tests matched by name (${related.size})`);
-    if ((run("node", ["scripts/test-python.js", ...related]).status ?? 1) !== 0) process.exit(1);
+    // Windows `cmd` caps a command line at ~8191 chars; a broad change can match
+    // 200+ test files. Run them in bounded chunks so the lane never dies with
+    // "The command line is too long" instead of a test result.
+    const files = [...related];
+    const CHUNK = 30;
+    for (let i = 0; i < files.length; i += CHUNK) {
+      const slice = files.slice(i, i + CHUNK);
+      if ((run("node", ["scripts/test-python.js", ...slice]).status ?? 1) !== 0) process.exit(1);
+    }
   }
 }
 

@@ -12,6 +12,7 @@
 //   black stop       → stop the channel window and the server it owns
 //   black status     → is the app up? which channel, which port?
 //   black build      → force a production rebuild
+//   black run        → one agent turn from a script (headless; see docs/CLI.md)
 //   black doctor     → check the environment (Node, deps, DB, Python)
 //   black desktop    → (re)install the desktop shortcut + its app icon
 //   black update     → check for a signed release and apply it safely
@@ -265,6 +266,19 @@ async function main() {
     case "status":
       await status();
       break;
+    case "run":
+    case "ask": {
+      // Headless turn over the app's own front door. Kept in one module so the
+      // CLI, tests and docs cannot drift (scripts/lib/cli-run.js).
+      const { main: runMain } = require("../scripts/lib/cli-run");
+      process.exitCode = await runMain(rest);
+      break;
+    }
+    case "artifacts": {
+      const { main: artifactsMain } = require("../scripts/lib/cli-artifacts");
+      process.exitCode = await artifactsMain(rest);
+      break;
+    }
     case "build":
       forceBuild();
       break;
@@ -316,6 +330,13 @@ Commands:
   stop         stop the channel window and the server it owns
                (--all also stops Dev)
   status       is the app up? which channel, which port?
+  run          one agent turn from a script (headless):
+                 black run "Value AAPL for Q3"
+                 echo "Summarise my book" | black run --json
+                 black run --help
+  artifacts    list or download from the Artifact Center:
+                 black artifacts list
+                 black artifacts get <id|name> --out ./out
   build        force a production rebuild
   desktop      (re)install the desktop shortcut and its app icon
   update       check for a signed release and apply it safely
