@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { GitBranch, Plug, Power, RefreshCw, Search, Upload } from '@/lib/icons';
+import { PluginsGallery } from './plugins-gallery';
 import {
   activateBundleSkill,
   type PluginInspect,
@@ -158,6 +159,7 @@ export function PluginsScreen() {
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [showImport, setShowImport] = useState(false);
+  const [showGallery, setShowGallery] = useState(false);
   const [gitUrl, setGitUrl] = useState('');
   const [importPath, setImportPath] = useState('');
   const [importResult, setImportResult] = useState<Parameters<typeof BundleImportResult>[0]['result'] | null>(null);
@@ -282,6 +284,16 @@ export function PluginsScreen() {
           <h2 className="text-sm font-semibold text-zinc-100">Plugins</h2>
           <button
             type="button"
+            onClick={() => setShowGallery((value) => !value)}
+            className="glass-card-subtle rounded-md p-1.5 text-zinc-300 hover:text-white"
+            aria-label="Browse plugin gallery"
+            aria-pressed={showGallery}
+            title="Browse the plugin gallery"
+          >
+            <Search className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
             onClick={() => setShowImport((value) => !value)}
             className="glass-card-subtle ml-auto rounded-md p-1.5 text-zinc-300 hover:text-white"
             aria-label="Import plugin bundle"
@@ -298,6 +310,11 @@ export function PluginsScreen() {
             <RefreshCw className="h-3.5 w-3.5" />
           </button>
         </div>
+        {showGallery && (
+          <div className="mb-3">
+            <PluginsGallery onInstalled={() => void refresh()} />
+          </div>
+        )}
         {showImport && (
           <div className="mb-3 rounded-md border border-white/10 p-2 text-xs">
             <p className="mb-1 font-medium text-zinc-200">Import bundle</p>

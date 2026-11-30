@@ -17,12 +17,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import { DotGrid } from '@/components/ui/ascii-loader';
 import {
-  ensureWorldMapRegistered, iso2ForFeatureName, worldGlobeTexture,
+  ensureWorldMapRegistered, iso2ForFeatureName, worldGlobeTexture, worldGlobeGlowTexture,
   countryIsoForPoint, countryOutlineRings, type GeoFeature,
 } from '@/lib/investor-eye/app-geo';
 import {
   bindLayerEvents, buildMapOption, buildCountryOutlineSeries, hasDrawableBox,
-  type MapMode, type MapScheme,
+  type MapMode, type MapScheme, type MapSkin,
 } from '@/lib/investor-eye/map-echarts';
 import type { MapLayer } from '@/lib/investor-eye/types';
 import { useDarkScheme } from '@/hooks/use-dark-scheme';
@@ -38,7 +38,11 @@ interface WorldMapProps {
   */
   selectedEventKey?: string | null;
   onSelectCountry?: (iso2: string, name: string) => void;
+  /** Hovered country, so HUD readouts can follow the pointer. */
+  onHoverCountry?: (iso2: string | null) => void;
   mode?: MapMode;
+  /** `glow` is the lit-planet surface used by the HUD workbench. */
+  skin?: MapSkin;
   /** Draw the animated starfield behind the map. Purely decorative. */
   showStars?: boolean;
   /** Draw country names on the map/globe. */
@@ -69,7 +73,7 @@ function ensureGlobeSupport(): Promise<boolean> {
 /** Hard ceiling on globe initialisation before falling back to the flat map. */
 const GLOBE_INIT_TIMEOUT_MS = 20_000;
 
-export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCountry, mode = '2d', showStars = true, showCountryLabels = true, onModeUnavailable, className }: WorldMapProps) {
+export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCountry, onHoverCountry, mode = '2d', skin = 'black', showStars = true, showCountryLabels = true, onModeUnavailable, className }: WorldMapProps) {
   // The map is canvas/WebGL, so it cannot follow the app's CSS tokens. Observe
   // the `dark` class and drive the geo palette, backdrop, tooltip and globe
   // surface from the scheme, so a light-mode page gets a light map.
@@ -122,6 +126,8 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
   layersRef.current = layers;
   const onSelectCountryRef = useRef(onSelectCountry);
   onSelectCountryRef.current = onSelectCountry;
+  const onHoverCountryRef = useRef(onHoverCountry);
+  onHoverCountryRef.current = onHoverCountry;
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const selectedEventKeyRef = useRef(selectedEventKey);
@@ -135,6 +141,8 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
    * its own palette.
    */
   const globeTextureRef = useRef<{ key: string; url: string } | undefined>(undefined);
+  /** Neutral country-border overlay for the photographic night-lights sphere. */
+  const globeBorderRef = useRef<string | undefined>(undefined);
 
   const handleCountryClick = useMemo(
     () => (name: string) => {
@@ -146,7 +154,9 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
 
   const handleCountryHover = useMemo(
     () => (name: string | undefined) => {
-      setHoveredCountryIso(name ? (iso2ForFeatureName(featuresRef.current, name) ?? null) : null);
+      const iso2 = name ? (iso2ForFeatureName(featuresRef.current, name) ?? null) : null;
+      setHoveredCountryIso(iso2);
+      onHoverCountryRef.current?.(iso2);
     },
     [],
   );
@@ -161,8 +171,8 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
     // In light mode the dark texture would render a black ball on a white page,
     // so the light planet palette is used instead. The key includes the scheme
     // so toggling the theme rebuilds the texture.
-    const globeSkin = scheme === 'light' ? 'light' : 'black';
-    const textureKey = scheme;
+    const globeSkin = scheme === 'light' ? 'light' : skin === 'glow' ? 'glow' : 'black';
+    const textureKey = `${scheme}:${globeSkin}`;
     if (mode !== 'globe' || globeTextureRef.current?.key === textureKey) return;
     let cancelled = false;
     // A hard ceiling on globe initialisation. `echarts-gl` is a large lazy
@@ -186,6 +196,9 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
         const tex = await worldGlobeTexture(globeSkin);
         if (cancelled) return;
         globeTextureRef.current = { key: textureKey, url: tex };
+        if (globeSkin === 'black') {
+          globeBorderRef.current = await worldGlobeGlowTexture();
+        }
       } catch (err) {
         // A texture failure must not blank the globe — echarts-gl falls back to
         // its own default surface, which is at least visible.
@@ -200,7 +213,7 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [mode, scheme, onModeUnavailable]);
+  }, [mode, scheme, skin, onModeUnavailable]);
 
   // Create the chart. Re-runs when the presentation changes, because a globe
   // and a geo map are different component sets: reusing the same instance across
@@ -245,8 +258,9 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
         chart.setOption(buildMapOption({
           layers: layersRef.current, highlightPoints, selectedEventKey: selectedEventKeyRef.current,
           hoveredCountryIso: hoveredCountryIsoRef.current,
-          mode, scheme, showCountryLabels,
+          mode, scheme, skin, showCountryLabels,
           globeTexture: globeTextureRef.current?.url,
+          globeGlowTexture: globeBorderRef.current,
           width: ref.current.clientWidth, height: ref.current.clientHeight,
         }));
         baseKeyRef.current = `${mode}|${scheme}|${showCountryLabels}`;
@@ -295,8 +309,9 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
     // alone left the stale visualMap mounted, which is what made the event pins
     // keep the heatmap's colouring after the layer was switched off.
     const option = buildMapOption({
-      layers, highlightPoints, selectedEventKey, hoveredCountryIso, mode, scheme, showCountryLabels,
+      layers, highlightPoints, selectedEventKey, hoveredCountryIso, mode, scheme, skin, showCountryLabels,
       globeTexture: globeTextureRef.current?.url,
+          globeGlowTexture: globeBorderRef.current,
       width: box.width, height: box.height,
     }) as Record<string, unknown>;
     const baseKey = `${mode}|${scheme}|${showCountryLabels}`;
@@ -317,7 +332,7 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
     // the init effect builds the first option before `useDarkScheme` resolves,
     // so without this the light-scheme option could never be pushed to a chart
     // that has already been created.
-  }, [layers, highlightPoints, selectedEventKey, hoveredCountryIso, mode, scheme, showCountryLabels, glReady, texVersion, box, chartNonce, handleCountryClick, handleCountryHover]);
+  }, [layers, highlightPoints, selectedEventKey, hoveredCountryIso, mode, scheme, skin, showCountryLabels, glReady, texVersion, box, chartNonce, handleCountryClick, handleCountryHover]);
 
   /**
    * GLOBE country picking.

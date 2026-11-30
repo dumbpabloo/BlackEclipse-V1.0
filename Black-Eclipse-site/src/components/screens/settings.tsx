@@ -42,7 +42,7 @@ import { Panel, SectionHeader, SubSection } from "./settings-ui";
 import { IconBadge } from "@/components/layout/page-header";
 import { SoundSettingsPanel } from "./sound-settings";
 import { VoiceSettingsPanel } from "./voice-settings";
-import { ProviderRegistry, InvestorEyeFeatureMap, InvestorEyeSources } from "./provider-registry-panel";
+import { ProviderRegistry, InvestorEyeFeatureMap, InvestorEyeSources, InvestorEyeKeyProviders } from "./provider-registry-panel";
 import { AIProviderSettings } from "./ai-provider-settings";
 import { AgentsSettingsPanel } from "@/components/settings/agents-settings";
 import { PersonaSettingsPanel } from "@/components/settings/personas-settings";
@@ -827,6 +827,16 @@ export function Settings({
                     description="The keyless world-state feeds behind the map — no configuration required."
                   >
                     <InvestorEyeSources />
+                  </SubSection>
+                </div>
+
+                <div className="mt-6">
+                  <SubSection
+                    icon={Plug}
+                    title="Live vessel positions (optional)"
+                    description="AISStream adds a short live AIS sample near the tracked chokepoints. Add a free key here; it is stored in the encrypted vault and used only by the Investor Eye maritime layer."
+                  >
+                    <InvestorEyeKeyProviders />
                   </SubSection>
                 </div>
               </div>

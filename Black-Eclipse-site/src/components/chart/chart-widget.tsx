@@ -21,8 +21,10 @@ import { useChartData } from '@/lib/chart/use-chart-data';
 import { useCompareData } from '@/lib/chart/use-compare-data';
 import { useLiveQuote } from '@/lib/chart/subscription-manager';
 import { getAllIndicators } from '@/lib/chart/indicators/registry';
+import { PaneSplitters } from '@/components/chart/pane-splitters';
 import { getAllDrawingDefs } from '@/lib/chart/drawings/tools';
 import { DrawingManager } from '@/lib/chart/drawings/manager';
+import { loadSavedDrawings, saveDrawings } from '@/lib/chart/drawings/storage';
 import { DrawingController } from '@/lib/chart/drawings/controller';
 import { DrawingOverlay } from '@/components/chart/drawing-overlay';
 import { ToolbarMenu } from '@/components/chart/toolbar-menu';
@@ -30,6 +32,7 @@ import type { EclipseChartProvider } from '@/lib/chart/providers/eclipse-provide
 import {
   CHART_TYPES, TIMEFRAMES, defaultChartState,
   type ChartDrawing, type ChartIndicatorConfig, type ChartProvider, type ChartProviderId, type ChartState, type ChartType, type DrawingToolMode, type Timeframe, type ChartCompareItem, type ChartCompareSeries,
+  type ChartPaneLayout, type ChartViewport,
 } from '@/lib/chart/types';
 
 interface ChartWidgetProps {
@@ -58,6 +61,8 @@ interface ChartWidgetProps {
   crosshairTime?: number | null;
   /** External range from a linked peer. */
   range?: { start: number; end: number } | null;
+  /** Bar-unit viewport changes (px/bar, live edge). */
+  onViewport?: (viewport: ChartViewport) => void;
   /**
    * Called with the live provider whenever it is (re)created / destroyed. Lets
    * hosts (e.g. linked chart panels) apply crosshair/range updates imperatively
@@ -166,13 +171,18 @@ export function ChartWidget({
   symbol, market, className, state, onStateChange,
   compact = false, hideToolbar = false, hideFooter = false,
   tool: controlledTool, onToolChange,
-  onCrosshair, onRange, crosshairTime, range, onProviderReady,
+  onCrosshair, onRange, crosshairTime, range, onProviderReady, onViewport,
   active = true,
 }: ChartWidgetProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const providerRef = useRef<ChartProvider | null>(null);
   const livePriceRef = useRef<number | null>(null);
+  // Provider callbacks are subscribed once per instance; keep the latest props
+  // in refs so a re-render never leaves a stale handler behind.
+  const onViewportRef = useRef(onViewport);
+  onViewportRef.current = onViewport;
+  const [paneLayout, setPaneLayout] = useState<ChartPaneLayout[]>([]);
 
   // Internal state (overridable via props for controlled usage).
   const [internal, setInternal] = useState<ChartState>(() =>
@@ -220,6 +230,14 @@ export function ChartWidget({
     providerRef.current = provider;
     provider.initialize(el);
     provider.setCompact?.(compact);
+    provider.onViewport?.((viewport) => onViewportRef.current?.(viewport));
+    provider.onPanesChanged?.((panes) => {
+      setPaneLayout((prev) =>
+        prev.length === panes.length && prev.every((p, i) => p.id === panes[i].id && p.height === panes[i].height)
+          ? prev
+          : panes
+      );
+    });
     // Push any already-loaded data into the freshly created provider.
     if (data) provider.setData(data);
     if (livePriceRef.current != null) provider.setLivePrice?.(livePriceRef.current);
@@ -537,6 +555,13 @@ export function ChartWidget({
       <div className={cn('relative min-h-0 flex-1 overflow-hidden', compact ? 'rounded-lg' : 'rounded-2xl', 'border border-border/10 glass-card-subtle')}>
         <div ref={containerRef} className="absolute inset-0" />
         <DrawingOverlay getChart={getChart} manager={drawingManager} controller={drawingController} tool={tool} />
+        {isEclipse && (
+          <PaneSplitters
+            panes={paneLayout}
+            compact={compact}
+            onResize={(id, height) => (providerRef.current as EclipseChartProvider | null)?.setPaneHeight?.(id, height)}
+          />
+        )}
         {!emptyResult && !compact && (
           <LivePriceOverlay
             symbol={chartState.symbol}
@@ -1389,27 +1414,6 @@ function ProviderDropdown({ value, onChange }: { value: ChartProviderId; onChang
 
 // ── Drawing persistence helpers ────────────────────────────────────────────────
 
-const DRAWINGS_KEY = 'be_chart_drawings';
-
-function loadSavedDrawings(symbol: string): ChartDrawing[] {
-  try {
-    const raw = localStorage.getItem(DRAWINGS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as Record<string, ChartDrawing[]>;
-    return parsed[symbol] ?? [];
-  } catch {
-    return [];
-  }
-}
-
-function saveDrawings(symbol: string, drawings: ChartDrawing[]): void {
-  try {
-    const raw = localStorage.getItem(DRAWINGS_KEY);
-    const all = raw ? (JSON.parse(raw) as Record<string, ChartDrawing[]>) : {};
-    all[symbol] = drawings;
-    localStorage.setItem(DRAWINGS_KEY, JSON.stringify(all));
-  } catch {
-    /* ignore quota */
-  }
-}
+// (Drawing persistence lives in `lib/chart/drawings/storage` and is shared with
+// the canvas chart, so both surfaces see the same per-symbol objects.)
 
