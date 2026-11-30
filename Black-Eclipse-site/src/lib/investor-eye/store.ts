@@ -52,6 +52,15 @@ export interface SelectedMarket {
 /** Presentation of the world visualization. */
 export type MapMode = '2d' | 'globe';
 
+/** The four jobs the right-hand analysis rail supports. */
+export const RAIL_TABS = [
+  { id: 'brief', label: 'Brief' },
+  { id: 'exposure', label: 'Exposure' },
+  { id: 'selection', label: 'Selection' },
+  { id: 'sources', label: 'Sources' },
+] as const;
+export type RailTab = (typeof RAIL_TABS)[number]['id'];
+
 interface InvestorEyeStore {
   selectedCountry: string | null;
   selectedEvent: NormalizedEvent | null;
@@ -85,6 +94,20 @@ interface InvestorEyeStore {
   searchQuery: string;
   portfolioOverlay: boolean;
 
+  /**
+   * Focus radius around the selected country, in km. 0 = off. This is an
+   * ANALYSIS scope: when on, the map draws the ring and event layers are read
+   * from events inside it, so the panels and the map cannot disagree.
+   */
+  radiusKm: number;
+  /** Multiplier for the severity heatmap (0.5–2). A display control, not data. */
+  heatScale: number;
+  /** Rail visibility. Persisted so an operator's workstation survives reloads. */
+  leftRailOpen: boolean;
+  rightRailOpen: boolean;
+  /** Which analysis pane the right rail is showing. */
+  railTab: RailTab;
+
   /** Countries highlighted by a natural-language search (ISO2). */
   highlightedCountries: string[];
   highlightNote: string | null;
@@ -109,6 +132,11 @@ interface InvestorEyeStore {
   setEconomicMetric: (id: string) => void;
   setSearchQuery: (q: string) => void;
   setPortfolioOverlay: (on: boolean) => void;
+  setRadiusKm: (km: number) => void;
+  setHeatScale: (scale: number) => void;
+  setRailTab: (tab: RailTab) => void;
+  toggleLeftRail: () => void;
+  toggleRightRail: () => void;
   applyHighlights: (countries: string[], note: string | null) => void;
   clearHighlights: () => void;
 
@@ -132,6 +160,11 @@ interface Persisted {
   mapMode: MapMode;
   showStars: boolean;
   showCountryLabels: boolean;
+  radiusKm?: number;
+  heatScale?: number;
+  leftRailOpen?: boolean;
+  rightRailOpen?: boolean;
+  railTab?: RailTab;
   /** Operator-saved intelligence postures (layer + window + metric presets). */
   views?: SavedView[];
 }
@@ -177,6 +210,15 @@ function loadPersisted(): Partial<Persisted> {
       mapMode: parsed.mapMode === 'globe' ? 'globe' : '2d',
       showStars: typeof parsed.showStars === 'boolean' ? parsed.showStars : true,
       showCountryLabels: typeof parsed.showCountryLabels === 'boolean' ? parsed.showCountryLabels : true,
+      radiusKm: Number.isFinite(Number(parsed.radiusKm))
+        ? Math.max(0, Math.min(3000, Number(parsed.radiusKm)))
+        : 0,
+      heatScale: Number.isFinite(Number(parsed.heatScale))
+        ? Math.max(0.5, Math.min(2, Number(parsed.heatScale)))
+        : 1,
+      leftRailOpen: typeof parsed.leftRailOpen === 'boolean' ? parsed.leftRailOpen : true,
+      rightRailOpen: typeof parsed.rightRailOpen === 'boolean' ? parsed.rightRailOpen : true,
+      railTab: RAIL_TABS.some((t) => t.id === parsed.railTab) ? (parsed.railTab as RailTab) : 'brief',
       views: Array.isArray(parsed.views)
         ? parsed.views.filter((v): v is SavedView => Boolean(v && typeof v.name === 'string')).slice(0, MAX_VIEWS)
         : undefined,
@@ -199,6 +241,11 @@ function persist(state: InvestorEyeStore) {
         mapMode: state.mapMode,
         showStars: state.showStars,
         showCountryLabels: state.showCountryLabels,
+        radiusKm: state.radiusKm,
+        heatScale: state.heatScale,
+        leftRailOpen: state.leftRailOpen,
+        rightRailOpen: state.rightRailOpen,
+        railTab: state.railTab,
         views: state.views,
       } satisfies Persisted),
     );
@@ -226,6 +273,11 @@ export const useInvestorEyeStore = create<InvestorEyeStore>((set, get) => {
     economicMetric: persisted.economicMetric ?? 'inflation',
     searchQuery: '',
     portfolioOverlay: persisted.portfolioOverlay ?? false,
+    radiusKm: persisted.radiusKm ?? 0,
+    heatScale: persisted.heatScale ?? 1,
+    leftRailOpen: persisted.leftRailOpen ?? true,
+    rightRailOpen: persisted.rightRailOpen ?? true,
+    railTab: persisted.railTab ?? 'brief',
     highlightedCountries: [],
     highlightNote: null,
     views: persisted.views ?? [],
@@ -275,6 +327,28 @@ export const useInvestorEyeStore = create<InvestorEyeStore>((set, get) => {
     setSearchQuery: (q) => set({ searchQuery: q }),
     setPortfolioOverlay: (on) => {
       set({ portfolioOverlay: on });
+      persist(get());
+    },
+    setRadiusKm: (km) => {
+      const clamped = Number.isFinite(km) ? Math.max(0, Math.min(3000, Math.round(km))) : 0;
+      set({ radiusKm: clamped });
+      persist(get());
+    },
+    setHeatScale: (scale) => {
+      const clamped = Number.isFinite(scale) ? Math.max(0.5, Math.min(2, Number(scale.toFixed(2)))) : 1;
+      set({ heatScale: clamped });
+      persist(get());
+    },
+    setRailTab: (tab) => {
+      set({ railTab: tab, rightRailOpen: true });
+      persist(get());
+    },
+    toggleLeftRail: () => {
+      set({ leftRailOpen: !get().leftRailOpen });
+      persist(get());
+    },
+    toggleRightRail: () => {
+      set({ rightRailOpen: !get().rightRailOpen });
       persist(get());
     },
     applyHighlights: (countries, note) => set({ highlightedCountries: countries, highlightNote: note }),

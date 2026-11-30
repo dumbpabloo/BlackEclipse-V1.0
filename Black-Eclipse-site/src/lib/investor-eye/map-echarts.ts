@@ -537,6 +537,55 @@ export function buildMapOption(options: MapOptionOptions): EChartsOption {
   const coordSystem = mode === 'globe' ? 'globe' : 'geo';
 
   const isGlobe = mode === 'globe';
+
+  // Focus-radius ring: a view layer (not a data layer) that makes the current
+  // analysis scope visible. Drawn silently so it never steals a click from the
+  // country or a pin underneath.
+  for (const layer of enabled) {
+    if (layer.type !== 'circle') continue;
+    for (const datum of layer.data()) {
+      const payload = datum.data as {
+        ring?: Array<[number, number]>;
+        center?: [number, number];
+        radiusKm?: number;
+        color?: string;
+      } | undefined;
+      const ring = payload?.ring;
+      if (!ring || ring.length < 3) continue;
+      const color = payload?.color ?? layerColor(layer.id);
+      series.push({
+        id: layer.id,
+        name: layer.name,
+        type: isGlobe ? 'lines3D' : 'lines',
+        coordinateSystem: coordSystem,
+        z: layer.zIndex,
+        silent: true,
+        lineStyle: {
+          color,
+          width: isGlobe ? 1.6 : 1.2,
+          opacity: 0.8,
+          curveness: 0,
+        },
+        data: [{ coords: ring }],
+      } as never);
+      if (payload?.center) {
+        series.push({
+          id: `${layer.id}__center`,
+          name: layer.name,
+          type: isGlobe ? 'scatter3D' : 'scatter',
+          coordinateSystem: coordSystem,
+          z: layer.zIndex + 1,
+          silent: true,
+          symbol: 'circle',
+          symbolSize: isGlobe ? 7 : 5,
+          itemStyle: { color, opacity: 0.95 },
+          data: [{ value: [payload.center[0], payload.center[1], 0] }],
+          tooltip: { show: false },
+        } as never);
+      }
+    }
+  }
+
   const pointSeriesTypes = new Set(['scatter', 'effect-scatter', 'symbol']);
   for (const layer of enabled) {
     if (!pointSeriesTypes.has(layer.type)) continue;
