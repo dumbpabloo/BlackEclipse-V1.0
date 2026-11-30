@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="830" viewBox="0 0 1760 830" role="img" aria-label="A thesis, not a prompt — every run feeds evidence back.">
+  <title>A thesis, not a prompt — every run feeds evidence back.</title>
+  <defs>
+    <radialGradient id="glow" cx="14%" cy="-8%" r="62%">
+      <stop offset="0%" stop-color="#b4ff42" stop-opacity=".10"/>
+      <stop offset="100%" stop-color="#050607" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M44 0H0V44" fill="none" stroke="#f4f5f2" stroke-opacity=".028" stroke-width="1"/>
+    </pattern>
+    <marker id="ahG" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11 z" fill="rgba(139,145,141,.75)"/>
+    </marker>
+    <marker id="ahA" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11 z" fill="#b4ff42"/>
+    </marker>
+  </defs>
+  <rect width="1760" height="830" fill="#050607"/>
+  <rect width="1760" height="830" fill="url(#glow)"/>
+  <rect width="1760" height="830" fill="url(#grid)"/>
+  <rect x="1" y="1" width="1758" height="828" rx="26" fill="none" stroke="rgba(244,245,242,.14)"/>
+  <circle cx="104" cy="92" r="7" fill="#b4ff42"/>
+  <text x="126" y="98" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" letter-spacing="2.4" fill="#8b918d">A TRADE IS A LOOP</text>
+  <text x="96" y="160" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="40" font-weight="700" fill="#f4f5f2">A thesis, not a prompt — every run feeds evidence back.</text>
+  <rect x="376" y="400" width="360" height="286" rx="16" fill="none" stroke="rgba(244,245,242,.14)" stroke-dasharray="9 9"/>
+<text x="400" y="424" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" letter-spacing="2.4" fill="#8b918d">WORKSPACE</text>
+<rect x="96" y="320" width="180" height="72" rx="34" fill="none" stroke="rgba(244,245,242,.14)" stroke-dasharray="7 7"/>
+<text x="130" y="366" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="25" font-weight="700" fill="#f4f5f2">Hunch</text>
+<path d="M186 392 L186 440" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<rect x="96" y="440" width="250" height="210" rx="14" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/><text x="122" y="528" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">Research</text><text x="122" y="555" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">the data,</text><text x="122" y="582" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">processed in code</text>
+<path d="M346 540 L396 540" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<rect x="396" y="440" width="320" height="210" rx="14" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/><text x="422" y="541" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">Thesis</text><text x="422" y="568" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">what would refute it</text>
+<text x="422" y="610" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="12" letter-spacing="2.4" fill="rgba(139,145,141,.85)">CONVICTION</text>
+<line x1="422" y1="634" x2="690" y2="634" stroke="rgba(139,145,141,.38)" stroke-width="2"/>
+<line x1="422" y1="626" x2="422" y2="642" stroke="rgba(139,145,141,.38)" stroke-width="2"/>
+<line x1="489" y1="626" x2="489" y2="642" stroke="rgba(139,145,141,.38)" stroke-width="2"/>
+<line x1="556" y1="626" x2="556" y2="642" stroke="rgba(139,145,141,.38)" stroke-width="2"/>
+<line x1="623" y1="626" x2="623" y2="642" stroke="rgba(139,145,141,.38)" stroke-width="2"/>
+<line x1="690" y1="626" x2="690" y2="642" stroke="rgba(139,145,141,.38)" stroke-width="2"/>
+<circle cx="623" cy="634" r="7" fill="#b4ff42"/>
+<path d="M716 540 L766 540" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<rect x="766" y="440" width="270" height="210" rx="14" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/><text x="792" y="528" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">Sizing and risk</text><text x="792" y="555" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">against the</text><text x="792" y="582" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">positions you hold</text>
+<path d="M1036 540 L1086 540" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<rect x="1086" y="440" width="210" height="210" rx="14" fill="rgba(180,255,66,.05)" stroke="#b4ff42" stroke-width="2"/>
+<text x="1112" y="528" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="27" font-weight="700" fill="#f4f5f2">Gate</text>
+<text x="1112" y="560" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" font-weight="400" fill="#8b918d">you approve</text>
+<text x="1112" y="586" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" font-weight="400" fill="#8b918d">the exact</text>
+<text x="1112" y="612" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" font-weight="400" fill="#8b918d">order</text>
+<path d="M1296 540 L1346 540" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<rect x="1346" y="440" width="318" height="210" rx="14" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/><text x="1372" y="528" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">Order</text><text x="1372" y="555" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">one send path,</text><text x="1372" y="582" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">demo or armed</text>
+<polyline points="1642,440 1642,270 556,270 556,396" fill="none" stroke="#b4ff42" stroke-width="2.5" marker-end="url(#ahA)"/>
+<text x="700" y="228" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" letter-spacing="2.4" fill="#b4ff42">NEW EVIDENCE</text>
+<text x="700" y="254" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="21" font-weight="400" fill="rgba(180,255,66,.85)">filings · earnings · a price trigger · a check that failed</text>
+<line x1="96" y1="720" x2="1664" y2="720" stroke="rgba(244,245,242,.08)"/>
+<text x="96" y="762" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="14" letter-spacing="2.4" fill="#8b918d">A HUNCH IS NOT A THESIS</text>
+<text x="636" y="762" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="14" letter-spacing="2.4" fill="#8b918d">EVIDENCE MOVES CONVICTION</text>
+<text x="1176" y="762" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="14" letter-spacing="2.4" fill="#b4ff42">THE GATE DOES NOT MOVE</text>
+</svg>
