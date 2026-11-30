@@ -181,3 +181,10 @@ sec/
 # Windows UI-automation trace written by pywinauto next to the app;
 # machine-specific, never product.
 @AutomationLog.txt
+
+
+# Scratch Next build dir used by the globe experiments; never product output.
+.next-iso/
+
+# One-off local scripts (throwaway diagnostics).
+.tmp-globe*.cjs
