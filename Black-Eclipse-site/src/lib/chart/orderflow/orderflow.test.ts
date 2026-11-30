@@ -181,6 +181,19 @@ describe('volume profile', () => {
     expect(profile.valueArea?.volume).toBe(9);
   });
 
+  it('expands downward when the lower pair is larger, without recounting the POC row', () => {
+    const profile = volumeProfile(
+      [
+        trade({ time: 0, price: 90, qty: 2 }),
+        trade({ time: 0, price: 91, qty: 2 }),
+        trade({ time: 0, price: 100, qty: 5 }),
+        trade({ time: 0, price: 101, qty: 1 }),
+      ],
+      { step: 1, valueAreaPercent: 70 }
+    );
+    expect(profile.valueArea).toMatchObject({ val: 90, vah: 100, volume: 9 });
+  });
+
   it('honours the time window', () => {
     const windowed = volumeProfile(
       [

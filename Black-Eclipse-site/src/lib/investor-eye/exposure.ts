@@ -317,6 +317,21 @@ function marketSymbolOf(market: MarketObservation | null): string | null {
 }
 
 /**
+ * De-duplication key for the signal board. GDELT and the news corpus can carry
+ * the same story under several provider titles ("DENVER — Houston, Texas,
+ * United States" vs "UNITED STATES — Houston, Texas, United States"). The
+ * place prefix is not the story, so the key uses the text after the last em
+ * dash and strips punctuation.
+ */
+function signalKey(event: NormalizedEvent): string {
+  const raw = String(event.headline || event.title || '').trim();
+  const core = raw.includes('—') ? raw.slice(raw.lastIndexOf('—') + 1) : raw;
+  const normalized = core.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const countries = [...new Set(event.countries)].sort().join(',');
+  return `${countries}|${normalized.slice(0, 96) || raw.toLowerCase().slice(0, 96)}`;
+}
+
+/**
  * Rank the events a decision-maker should look at first.
  *
  * Ranking = observed severity × investor relevance × corroboration × recency,
@@ -328,8 +343,7 @@ export function buildSignalBoard(
   rows: CountryExposure[],
   { limit = 6, now = Date.now() }: { limit?: number; now?: number } = {},
 ): Signal[] {
-  const byIso = new Map(rows.map((r) => [r.iso2, r]));
-  const scored: Signal[] = events.map((event) => {
+  const byIso = new Map(rows.map((r) => [r.iso2, r]));  const scored: Signal[] = events.map((event) => {
     const severity = severityWeight(event.severity);
     const relevance = Number.isFinite(event.relevance)
       ? clamp01(event.relevance as number)
@@ -374,6 +388,12 @@ export function buildSignalBoard(
 
   return scored
     .sort((a, b) => b.score - a.score || Date.parse(b.event.publishedAt) - Date.parse(a.event.publishedAt))
+    .reduce<Signal[]>((kept, signal) => {
+      const key = signalKey(signal.event);
+      if (kept.some((s) => signalKey(s.event) === key)) return kept;
+      kept.push(signal);
+      return kept;
+    }, [])
     .slice(0, Math.max(0, limit));
 }
 

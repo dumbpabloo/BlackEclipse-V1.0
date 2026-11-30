@@ -106,6 +106,27 @@ export interface RegistryEntry {
   trust: string;
 }
 
+export interface RegistryPreview {
+  id: string;
+  name: string;
+  version: string;
+  publisher: string | null;
+  description: string;
+  category: string;
+  tags: string[];
+  permissions: string[];
+  verification: string;
+  checksum: string | null;
+  downloadUrl: string | null;
+  installable: boolean;
+  registry: string | null;
+  bundled: boolean;
+  installedVersion: string | null;
+  upToDate: boolean;
+  files: number;
+  manifest: Record<string, unknown> | null;
+}
+
 export interface WebhookTarget {
   webhook: string;
   direction: string;
@@ -176,6 +197,15 @@ export function uninstallPlugin(id: string): Promise<unknown> {
 
 export function installPlugin(source: string, enable = false): Promise<unknown> {
   return api("/install", { method: "POST", body: JSON.stringify({ source, enable }) });
+}
+
+/** Review a gallery entry (permissions, files, checksum) WITHOUT installing. */
+export async function registryPreview(pluginId: string, version?: string): Promise<RegistryPreview> {
+  const query = version ? `?version=${encodeURIComponent(version)}` : "";
+  const body = await api<{ preview: RegistryPreview }>(
+    `/registry/${encodeURIComponent(pluginId)}/preview${query}`,
+  );
+  return body.preview;
 }
 
 export function registryInstall(pluginId: string, enable = false): Promise<unknown> {

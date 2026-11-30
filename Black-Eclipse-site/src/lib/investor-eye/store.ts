@@ -28,12 +28,20 @@ export const DEFAULT_LAYERS: Record<LayerId, boolean> = {
   trade: false,
   energy: false,
   commodities: false,
+  chokepoints: true,
+  ports: false,
+  ais: false,
   economy: false,
   weather: false,
   fires: false,
   companies: false,
   risk: false,
   portfolio: false,
+  datacenters: false,
+  dams: false,
+  cables: false,
+  satellites: false,
+  flights: false,
   // The heatmap is a first-class way to read WHERE activity concentrates, so it
   // is on by default (it sits under the pins and does not hide them).
   'event-heatmap': true,
@@ -52,11 +60,17 @@ export interface SelectedMarket {
 /** Presentation of the world visualization. */
 export type MapMode = '2d' | 'globe';
 
+/** Surface treatment for the map. `glow` is the lit-planet God's Eye look. */
+export type MapSkin = 'black' | 'glow';
+
 /** The four jobs the right-hand analysis rail supports. */
 export const RAIL_TABS = [
   { id: 'brief', label: 'Brief' },
   { id: 'exposure', label: 'Exposure' },
+  { id: 'maritime', label: 'Maritime' },
+  { id: 'space', label: 'Space & Air' },
   { id: 'selection', label: 'Selection' },
+  { id: 'deep', label: 'Deep' },
   { id: 'sources', label: 'Sources' },
 ] as const;
 export type RailTab = (typeof RAIL_TABS)[number]['id'];
@@ -71,6 +85,8 @@ interface InvestorEyeStore {
   timeRange: TimeRangeId;
   /** Flat map or 3D globe (globe is lazy-loaded; falls back to `2d`). */
   mapMode: MapMode;
+  /** Map surface: `glow` is the lit-planet look; `black` is flat terminal. */
+  mapSkin: MapSkin;
   /** Draw the animated starfield behind the map. Purely decorative. */
   showStars: boolean;
   /** Draw country names on the map/globe. */
@@ -125,6 +141,7 @@ interface InvestorEyeStore {
   setLayers: (ids: LayerId[]) => void;
   setTimeRange: (id: TimeRangeId) => void;
   setMapMode: (mode: MapMode) => void;
+  setMapSkin: (skin: MapSkin) => void;
   setShowStars: (on: boolean) => void;
   setShowCountryLabels: (on: boolean) => void;
   setFullPage: (on: boolean) => void;
@@ -158,6 +175,7 @@ interface Persisted {
   economicMetric: string;
   portfolioOverlay: boolean;
   mapMode: MapMode;
+  mapSkin: MapSkin;
   showStars: boolean;
   showCountryLabels: boolean;
   radiusKm?: number;
@@ -184,6 +202,10 @@ export interface SavedView {
   showCountryLabels: boolean;
   economicMetric: string;
   portfolioOverlay: boolean;
+  /** Optional focus scope captured with the view state (never observations). */
+  focusIso2?: string | null;
+  radiusKm?: number;
+  heatScale?: number;
   createdAt: string;
 }
 
@@ -208,8 +230,9 @@ function loadPersisted(): Partial<Persisted> {
       economicMetric: parsed.economicMetric ?? 'inflation',
       portfolioOverlay: parsed.portfolioOverlay ?? false,
       mapMode: parsed.mapMode === 'globe' ? 'globe' : '2d',
+      mapSkin: 'black',
       showStars: typeof parsed.showStars === 'boolean' ? parsed.showStars : true,
-      showCountryLabels: typeof parsed.showCountryLabels === 'boolean' ? parsed.showCountryLabels : true,
+      showCountryLabels: typeof parsed.showCountryLabels === 'boolean' ? parsed.showCountryLabels : false,
       radiusKm: Number.isFinite(Number(parsed.radiusKm))
         ? Math.max(0, Math.min(3000, Number(parsed.radiusKm)))
         : 0,
@@ -217,7 +240,7 @@ function loadPersisted(): Partial<Persisted> {
         ? Math.max(0.5, Math.min(2, Number(parsed.heatScale)))
         : 1,
       leftRailOpen: typeof parsed.leftRailOpen === 'boolean' ? parsed.leftRailOpen : true,
-      rightRailOpen: typeof parsed.rightRailOpen === 'boolean' ? parsed.rightRailOpen : true,
+      rightRailOpen: typeof parsed.rightRailOpen === 'boolean' ? parsed.rightRailOpen : false,
       railTab: RAIL_TABS.some((t) => t.id === parsed.railTab) ? (parsed.railTab as RailTab) : 'brief',
       views: Array.isArray(parsed.views)
         ? parsed.views.filter((v): v is SavedView => Boolean(v && typeof v.name === 'string')).slice(0, MAX_VIEWS)
@@ -239,6 +262,7 @@ function persist(state: InvestorEyeStore) {
         economicMetric: state.economicMetric,
         portfolioOverlay: state.portfolioOverlay,
         mapMode: state.mapMode,
+        mapSkin: state.mapSkin,
         showStars: state.showStars,
         showCountryLabels: state.showCountryLabels,
         radiusKm: state.radiusKm,
@@ -266,8 +290,9 @@ export const useInvestorEyeStore = create<InvestorEyeStore>((set, get) => {
     activeLayers: persisted.activeLayers ?? defaultActive,
     timeRange: persisted.timeRange ?? '24h',
     mapMode: persisted.mapMode ?? '2d',
+    mapSkin: 'black',
     showStars: persisted.showStars ?? true,
-    showCountryLabels: persisted.showCountryLabels ?? true,
+    showCountryLabels: persisted.showCountryLabels ?? false,
     fullPage: false,
     dossierOpen: false,
     economicMetric: persisted.economicMetric ?? 'inflation',
@@ -276,7 +301,7 @@ export const useInvestorEyeStore = create<InvestorEyeStore>((set, get) => {
     radiusKm: persisted.radiusKm ?? 0,
     heatScale: persisted.heatScale ?? 1,
     leftRailOpen: persisted.leftRailOpen ?? true,
-    rightRailOpen: persisted.rightRailOpen ?? true,
+    rightRailOpen: persisted.rightRailOpen ?? false,
     railTab: persisted.railTab ?? 'brief',
     highlightedCountries: [],
     highlightNote: null,
@@ -308,6 +333,10 @@ export const useInvestorEyeStore = create<InvestorEyeStore>((set, get) => {
     },
     setMapMode: (mode) => {
       set({ mapMode: mode });
+      persist(get());
+    },
+    setMapSkin: (skin) => {
+      set({ mapSkin: skin });
       persist(get());
     },
     setShowStars: (on) => {
@@ -368,6 +397,9 @@ export const useInvestorEyeStore = create<InvestorEyeStore>((set, get) => {
         showCountryLabels: s.showCountryLabels,
         economicMetric: s.economicMetric,
         portfolioOverlay: s.portfolioOverlay,
+        focusIso2: s.selectedCountry,
+        radiusKm: s.radiusKm,
+        heatScale: s.heatScale,
         createdAt: new Date().toISOString(),
       };
       // Re-saving the same name replaces it, so the list stays a set of
@@ -391,6 +423,14 @@ export const useInvestorEyeStore = create<InvestorEyeStore>((set, get) => {
         showCountryLabels: view.showCountryLabels ?? true,
         economicMetric: view.economicMetric,
         portfolioOverlay: view.portfolioOverlay,
+        selectedCountry: view.focusIso2 ?? null,
+        radiusKm: Number.isFinite(Number(view.radiusKm))
+          ? Math.max(0, Math.min(3000, Number(view.radiusKm)))
+          : 0,
+        heatScale: Number.isFinite(Number(view.heatScale))
+          ? Math.max(0.5, Math.min(2, Number(view.heatScale)))
+          : 1,
+        railTab: view.focusIso2 ? 'exposure' : get().railTab,
       });
       persist(get());
     },

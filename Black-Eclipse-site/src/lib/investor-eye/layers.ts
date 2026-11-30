@@ -10,6 +10,8 @@
 import { aggregatePoints, zoomForCount } from './geo';
 import { severityWeight } from './classify';
 import { focusRing } from './exposure';
+import { INFRASTRUCTURE_NODES, type InfrastructureKind } from './infrastructure-data';
+import { CABLE_ATTRIBUTION, cableSegments, type CableSegment } from './cables-data';
 import { formatUtc } from './format';
 import { GEO_METHOD_LABEL } from './geo-resolve';
 import type {
@@ -20,7 +22,8 @@ import type {
 /** Every layer id the app knows about, in controller order. */
 export const ALL_LAYER_IDS = [
   'events', 'markets', 'conflict', 'shipping', 'trade', 'energy', 'commodities',
-  'economy', 'weather', 'fires', 'companies', 'risk', 'portfolio', 'event-heatmap',
+  'chokepoints', 'ports', 'ais', 'economy', 'weather', 'fires', 'companies', 'risk',
+  'portfolio', 'event-heatmap', 'datacenters', 'dams', 'cables', 'satellites', 'flights',
 ] as const;
 export type LayerId = (typeof ALL_LAYER_IDS)[number];
 
@@ -34,6 +37,7 @@ export const LAYER_GROUPS = [
   { id: 'events', name: 'Events', color: '#38bdf8' },
   { id: 'hazards', name: 'Hazards', color: '#22d3ee' },
   { id: 'flows', name: 'Energy & Trade', color: '#fb923c' },
+  { id: 'space', name: 'Space & Air', color: '#fbbf24' },
   { id: 'economy', name: 'Economy', color: '#a78bfa' },
   { id: 'markets', name: 'Markets', color: '#34d399' },
 ] as const;
@@ -127,6 +131,14 @@ export const SYMBOL_PATHS = {
    * Built from two 180° arcs — a single near-full arc lands off-centre.
    */
   event: 'path://M78,50 A28,28 0 1,1 22,50 A28,28 0 1,1 78,50 Z',
+  satellite:
+    'path://M38,34 L62,34 L66,42 L66,58 L62,66 L38,66 L34,58 L34,42 Z ' +
+    'M2,40 L30,44 L30,56 L2,60 Z M70,44 L98,40 L98,60 L70,56 Z ' +
+    'M50,8 L60,20 L54,24 L50,18 L46,24 L40,20 Z',
+  plane:
+    'path://M50,3 C54,3 56,10 56,19 L56,38 L93,58 L93,67 L56,55 L56,78 ' +
+    'L68,87 L68,93 L50,87 L32,93 L32,87 L44,78 L44,55 L7,67 L7,58 L44,38 ' +
+    'L44,19 C44,10 46,3 50,3 Z',
   /**
    * Density haze — the event heatmap swatch.
    *
@@ -164,8 +176,16 @@ export const LAYER_META: Record<LayerId, LayerMeta> = {
   conflict: { name: 'Conflict', phase: 2, group: 'events', color: '#ef4444', glyph: 'blast', hint: 'Conflict, military and protest events' },
   shipping: { name: 'Shipping', phase: 2, group: 'flows', color: '#0ea5e9', glyph: 'wave', hint: 'Shipping, ports, straits and supply-chain events' },
   trade: { name: 'Trade', phase: 2, group: 'flows', color: '#eab308', glyph: 'exchange', hint: 'Trade, tariff and sanction co-mentions' },
+  chokepoints: { name: 'Chokepoints', phase: 2, group: 'flows', color: '#22d3ee', glyph: 'wave', hint: 'IMF PortWatch daily transit flow through 28 maritime chokepoints' },
+  ports: { name: 'Major Ports', phase: 2, group: 'flows', color: '#38bdf8', symbol: 'diamond', hint: 'Top container/bulk ports by annual vessel calls' },
+  ais: { name: 'Live AIS', phase: 2, group: 'flows', color: '#67e8f9', symbol: 'triangle', hint: 'Optional live vessel sample near key chokepoints — add an AISStream key in Settings' },
   energy: { name: 'Energy', phase: 2, group: 'flows', color: '#fb923c', glyph: 'bolt', hint: 'Oil, gas and power events' },
   commodities: { name: 'Commodities', phase: 2, group: 'economy', color: '#f59e0b', glyph: 'ingot', hint: 'Events naming a traded commodity' },
+  datacenters: { name: 'Datacenters', phase: 2, group: 'economy', color: '#8b5cf6', glyph: 'company', hint: 'OSM datacenter sites — AI/cloud capex context' },
+  dams: { name: 'Dams', phase: 2, group: 'economy', color: '#60a5fa', symbol: 'square', hint: 'Major hydro dams by nameplate output — power supply context' },
+  cables: { name: 'Submarine Cables', phase: 2, group: 'flows', color: '#2dd4bf', symbol: 'path://', hint: 'Major submarine cable trunks — digital-infrastructure exposure' },
+  satellites: { name: 'Satellites', phase: 2, group: 'space', color: '#fbbf24', glyph: 'satellite', hint: 'Live public satellites (ISS, GPS, weather, Starlink sample) — orbital comms/navigation context' },
+  flights: { name: 'Flights', phase: 2, group: 'space', color: '#e5e7eb', glyph: 'plane', hint: 'Live aircraft sample from OpenSky — air freight and airspace context' },
   economy: { name: 'Economy', phase: 2, group: 'economy', color: '#a78bfa', hint: 'Country metric fill (real series only)' },
   weather: { name: 'Earthquakes', phase: 2, group: 'hazards', color: '#22d3ee', glyph: 'seismic', hint: 'USGS seismic events' },
   fires: { name: 'Fires', phase: 2, group: 'hazards', color: '#f97316', glyph: 'flame', hint: 'NASA FIRMS satellite fire clusters' },
@@ -752,7 +772,84 @@ export function buildFocusRingLayer(
   };
 }
 
-/** Country event-density fill — used for the Risk layer's spatial component. */
+/**
+ * Strategic infrastructure points from the bundled ODbL catalogue.
+ * Datacenters are one named site per 4° cell (global coverage, no duplicate
+ * noise); dams are the highest-nameplate hydro assets. This is regional context,
+ * not a site-level due-diligence dataset.
+ */
+export function buildInfrastructureLayer(kind: InfrastructureKind): MapLayer {
+  const nodes = INFRASTRUCTURE_NODES.filter((n) => n.kind === kind);
+  return {
+    id: kind === 'datacenter' ? 'datacenters' : 'dams',
+    name: kind === 'datacenter' ? 'Datacenters' : 'Dams',
+    enabled: false,
+    type: 'scatter',
+    zIndex: 38,
+    data: () => nodes.map((n) => ({
+      id: n.id,
+      lon: n.lon,
+      lat: n.lat,
+      label: n.name,
+      data: n,
+    })),
+    tooltip: (datum) => {
+      const n = datum.data as (typeof INFRASTRUCTURE_NODES)[number];
+      return {
+        title: n.name,
+        subtitle: n.kind === 'datacenter' ? 'Datacenter · OpenStreetMap' : 'Hydro dam · OpenStreetMap',
+        rows: [
+          ...(n.operator ? [{ label: 'Operator', value: n.operator }] : []),
+          ...(n.capacityMw ? [{ label: 'Nameplate', value: `${n.capacityMw.toLocaleString()} MW` }] : []),
+          { label: 'Coordinates', value: `${n.lat.toFixed(3)}, ${n.lon.toFixed(3)}` },
+        ],
+        note: '© OpenStreetMap contributors (ODbL 1.0) · Open Infrastructure Map. Regional context only.',
+      };
+    },
+  };
+}
+
+/**
+ * Submarine cable trunks. Each cable becomes one or more line segments so the
+ * map's `lines` series can draw it without a dateline wrap. Segments are silent
+ * on hover (no country isolation) because a cable is not a country route.
+ */
+export function buildCablesLayer(): MapLayer {
+  const segments = cableSegments();
+  return {
+    id: 'cables',
+    name: 'Submarine Cables',
+    enabled: false,
+    type: 'lines',
+    zIndex: 34,
+    data: () => segments.map((s) => ({
+      id: s.id,
+      label: s.systemName,
+      data: {
+        id: s.id,
+        from: s.from,
+        to: s.to,
+        systemId: s.systemId,
+        systemName: s.systemName,
+        fromName: s.fromName,
+        toName: s.toName,
+      } satisfies CableSegment,    })),
+    tooltip: (datum) => {
+      const s = datum.data as CableSegment;
+      return {
+        title: s.systemName,
+        subtitle: 'Submarine cable trunk',
+        rows: [
+          { label: 'From', value: s.fromName },
+          { label: 'To', value: s.toName },
+        ],
+        note: CABLE_ATTRIBUTION,
+      };
+    },
+  };
+}
+
+/** Country event-density fill - used for the Risk layer's spatial component. */
 export function buildCountryEventFill(
   countries: CountrySummary[],
   id = 'risk',
@@ -896,6 +993,8 @@ export function buildAllLayers(inputs: LayerInputs): MapLayer[] {
     buildWeatherLayer(state.events, inputs.onSelectEvent),
     buildFiresLayer(state.events, inputs.onSelectEvent),
     buildTradeLayer(state.events, state.countries, inputs.onSelectEvent),
+    buildInfrastructureLayer('datacenter'),
+    buildInfrastructureLayer('dam'),
   ];
   if (inputs.economicValues) {
     layers.push(buildEconomyLayer(inputs.economicValues.values, inputs.economicValues.metricLabel));

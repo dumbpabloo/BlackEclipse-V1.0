@@ -15,7 +15,7 @@ export interface WatchlistItem {
 const STORAGE_KEY = 'watchlist_guest';
 const EVENT = 'be:watchlist-changed';
 
-const DEFAULT_ITEMS: WatchlistItem[] = ['AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN'].map(symbol => ({ symbol }));
+const DEFAULT_ITEMS: WatchlistItem[] = ['AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN', 'BTCUSDT', 'ETHUSDT'].map(symbol => ({ symbol }));
 
 function safeParse(raw: string | null): WatchlistItem[] | null {
   if (!raw) return null;

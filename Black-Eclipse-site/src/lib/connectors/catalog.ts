@@ -188,6 +188,16 @@ const STATIC_PROVIDERS: StaticProvider[] = [
 
   // Crypto — the built-in connector registered by the connector layer.
   {
+    id: "aisstream",
+    name: "AISStream",
+    description: "Live AIS vessel positions near the tracked maritime chokepoints and ports. Free key.",
+    category: "market",
+    auth: "env",
+    envVar: "AISSTREAM_API_KEY",
+    configure: { target: "investor-eye" },
+    docsUrl: "https://aisstream.io",
+  },
+  {
     id: CRYPTO_CONNECTOR_ID,
     name: "Binance (crypto)",
     description: "Free public 24h ticker. No API key required.",

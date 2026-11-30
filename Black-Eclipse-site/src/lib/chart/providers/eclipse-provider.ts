@@ -11,9 +11,18 @@ import * as echarts from 'echarts';
 import type { EChartsOption } from 'echarts';
 import { getChartPalette, subscribeChartPalette } from '@/lib/chart-palette-store';
 import { calculateIndicator } from '@/lib/chart/indicators/registry';
+import { normalizePaneHeights } from '@/lib/chart/panes';
+import {
+  createWorld,
+  normalizeSpacing,
+  percentToWorld,
+  worldToPercent,
+  zoomAroundScreen,
+  type HorizontalWorld,
+} from '@/lib/chart/viewport';
 import type {
-  ChartCompareSeries, ChartData, ChartDrawing, ChartIndicatorConfig, ChartProvider,
-  ChartState, ChartType,
+  ChartCompareSeries, ChartData, ChartDrawing, ChartIndicatorConfig, ChartPaneLayout,
+  ChartProvider, ChartState, ChartType, ChartViewport,
   IndicatorResult, Timeframe,
 } from '@/lib/chart/types';
 
@@ -120,6 +129,14 @@ export class EclipseChartProvider implements ChartProvider {
   // Bar open timestamps (ms), indexed to the current data — resolves crosshair
   // category indices back to a shared timestamp across instruments.
   private barTimes: number[] = [];
+  // Bar-unit viewport: pixels per bar + bars from the live edge. This is the
+  // source of truth when set; dataZoom percentages are derived from it.
+  private world: HorizontalWorld | null = null;
+  private viewportCb: ((viewport: ChartViewport) => void) | null = null;
+  // Pane heights are user-resizable; buildPanes() normalizes them.
+  private paneHeights: Record<string, number> = {};
+  private panesCb: ((panes: ChartPaneLayout[]) => void) | null = null;
+  private lastViewportKey = '';
 
   constructor(initial: ChartState) {
     this.state = { ...initial };
@@ -143,14 +160,18 @@ export class EclipseChartProvider implements ChartProvider {
     this.chart = echarts.init(container, undefined, { renderer: 'canvas' });
     this.ro = new ResizeObserver(() => this.chart?.resize());
     this.ro.observe(container);
-    // Track the user's zoom window so re-renders preserve it.
+    // Track the user's zoom window so re-renders preserve it, and keep the
+    // bar-unit world in sync so footprint/axis maths has px-per-bar.
     this.chart.on('datazoom', (e: unknown) => {
       const batch = (e as { batch?: Array<{ start?: number; end?: number }> }).batch;
       const first = batch?.[0] ?? (e as { start?: number; end?: number });
       if (first && typeof first.start === 'number') this.zoomStart = first.start;
       if (first && typeof first.end === 'number') this.zoomEnd = first.end;
       this.userAdjustedZoom = true;
+      const world = this.worldFromZoom();
+      if (world) this.world = world;
       if (!this.applyingExternal) this.rangeCb?.({ start: this.zoomStart, end: this.zoomEnd });
+      this.emitViewport();
     });
     // Crosshair moves → resolve the category index to a bar timestamp so linked
     // charts can snap to the same moment in time.
@@ -193,6 +214,7 @@ export class EclipseChartProvider implements ChartProvider {
       this.zoomStart = 0;
       this.zoomEnd = 100;
       this.userAdjustedZoom = false;
+      this.world = null;
       this.livePrice = null;
     }
     this.state.symbol = symbol;
@@ -204,6 +226,7 @@ export class EclipseChartProvider implements ChartProvider {
       this.zoomStart = 0;
       this.zoomEnd = 100;
       this.userAdjustedZoom = false;
+      this.world = null;
     }
     this.state.timeframe = timeframe;
   }
@@ -217,6 +240,7 @@ export class EclipseChartProvider implements ChartProvider {
       const z = this.defaultZoom(data.bars);
       this.zoomStart = z.start;
       this.zoomEnd = z.end;
+      this.world = null;
     }
     this.recomputeIndicators();
     this.render();
@@ -267,6 +291,83 @@ export class EclipseChartProvider implements ChartProvider {
 
   resize(): void {
     this.chart?.resize();
+    // A resize changes the plot width, so the same px-per-bar implies a new
+    // percent window. Re-apply the world instead of letting ECharts stretch it.
+    if (this.world) this.setViewport(this.world);
+    this.emitViewport();
+    this.panesCb?.(this.getPaneLayout());
+  }
+
+  /** Plot width available to bars (container minus the right price gutter). */
+  private plotWidthPx(): number {
+    const width = this.chart?.getWidth() ?? 0;
+    const gutter = this.compact ? 52 : this.rightGutter + 14;
+    return Math.max(1, width - gutter - 8);
+  }
+
+  private worldFromZoom(): HorizontalWorld | null {
+    if (this.barTimes.length === 0) return null;
+    return percentToWorld(this.zoomStart, this.zoomEnd, this.barTimes.length, this.plotWidthPx());
+  }
+
+  private emitViewport(): void {
+    if (!this.viewportCb) return;
+    const viewport = this.getViewport();
+    if (!viewport) return;
+    const key = `${viewport.spacing.toFixed(3)}:${viewport.offset.toFixed(3)}`;
+    if (key === this.lastViewportKey) return;
+    this.lastViewportKey = key;
+    this.viewportCb(viewport);
+  }
+
+  /** The bar-unit viewport, or null before data/layout exists. */
+  getViewport(): ChartViewport | null {
+    if (!this.world) return null;
+    const spacing = normalizeSpacing(this.world.spacing);
+    return {
+      spacing,
+      offset: this.world.offset,
+      live: Math.abs(this.world.offset) < 0.5,
+      visibleBars: Math.max(1, this.plotWidthPx() / spacing),
+    };
+  }
+
+  /** Set the bar-unit viewport and reflect it into ECharts. */
+  setViewport(viewport: { spacing: number; offset: number }): void {
+    this.world = createWorld(viewport.spacing, viewport.offset);
+    this.userAdjustedZoom = true;
+    const percent = worldToPercent(this.world, this.barTimes.length, this.plotWidthPx());
+    this.zoomStart = percent.start;
+    this.zoomEnd = percent.end;
+    if (this.chart) {
+      this.applyingExternal = true;
+      try {
+        this.chart.dispatchAction({ type: 'dataZoom', start: percent.start, end: percent.end });
+      } finally {
+        this.applyingExternal = false;
+      }
+    }
+    this.emitViewport();
+  }
+
+  /** Exponential zoom around the plot centre (positive = in). */
+  zoomViewport(delta: number): void {
+    const world = this.world ?? this.worldFromZoom();
+    if (!world) return;
+    const rightUnit = Math.max(0, this.barTimes.length - 1) + world.offset;
+    const next = zoomAroundScreen(world, rightUnit, this.plotWidthPx() / 2, 0, delta);
+    this.setViewport(next);
+  }
+
+  /** Pin the newest bar to the right edge, keeping the zoom level. */
+  goToLive(): void {
+    const world = this.world ?? this.worldFromZoom() ?? createWorld();
+    this.setViewport({ spacing: world.spacing, offset: 0 });
+  }
+
+  onViewport(cb: (viewport: ChartViewport) => void): void {
+    this.viewportCb = cb;
+    this.emitViewport();
   }
 
   /** Zoom the visible window in/out by a multiplicative factor around center. */
@@ -282,6 +383,8 @@ export class EclipseChartProvider implements ChartProvider {
     this.zoomStart = start;
     this.zoomEnd = end;
     this.chart?.dispatchAction({ type: 'dataZoom', start, end });
+    this.world = this.worldFromZoom();
+    this.emitViewport();
   }
 
   /** Pan the visible window left/right by a fraction of the current span. */
@@ -294,6 +397,8 @@ export class EclipseChartProvider implements ChartProvider {
     this.zoomStart = Math.max(0, start);
     this.zoomEnd = end;
     this.chart?.dispatchAction({ type: 'dataZoom', start: this.zoomStart, end: this.zoomEnd });
+    this.world = this.worldFromZoom();
+    this.emitViewport();
   }
 
   /** Reset the visible window to the full range. */
@@ -302,6 +407,8 @@ export class EclipseChartProvider implements ChartProvider {
     this.zoomEnd = 100;
     this.userAdjustedZoom = true;
     this.chart?.dispatchAction({ type: 'dataZoom', start: 0, end: 100 });
+    this.world = this.worldFromZoom();
+    this.emitViewport();
   }
 
   getState(): ChartState {
@@ -358,6 +465,8 @@ export class EclipseChartProvider implements ChartProvider {
     } finally {
       this.applyingExternal = false;
     }
+    this.world = this.worldFromZoom();
+    this.emitViewport();
   }
 
   private nearestBarIndex(time: number): number {
@@ -387,11 +496,44 @@ export class EclipseChartProvider implements ChartProvider {
       this.chart.clear();
       return;
     }
+    // The bar-unit world is the source of truth: derive the percent window from
+    // it so a resize/re-render keeps px-per-bar instead of snapping the zoom.
+    if (!this.world) {
+      this.world = this.worldFromZoom();
+    } else {
+      const percent = worldToPercent(this.world, data.bars.length, this.plotWidthPx());
+      this.zoomStart = percent.start;
+      this.zoomEnd = percent.end;
+    }
     try {
       this.chart.setOption(this.buildOption(data), true);
     } catch (err) {
       console.error('[EclipseChart] setOption failed:', err);
     }
+    this.emitViewport();
+    this.panesCb?.(this.getPaneLayout());
+  }
+
+  /** The pane layout, as fractions, for the splitter UI. */
+  getPaneLayout(): ChartPaneLayout[] {
+    return this.buildPanes().map((pane) => ({
+      id: pane.id,
+      type: pane.type,
+      indicatorId: pane.indicatorId,
+      height: pane.height,
+    }));
+  }
+
+  /** Resize one pane (fraction of the plot). Clamped; buildPanes normalizes. */
+  setPaneHeight(id: string, height: number): void {
+    if (!Number.isFinite(height)) return;
+    this.paneHeights[id] = Math.min(0.6, Math.max(0.05, height));
+    this.render();
+  }
+
+  onPanesChanged(cb: (panes: ChartPaneLayout[]) => void): void {
+    this.panesCb = cb;
+    cb(this.getPaneLayout());
   }
 
   // Build the pane layout: main + volume + any separate-pane indicators.
@@ -406,24 +548,29 @@ export class EclipseChartProvider implements ChartProvider {
     const panes: Pane[] = [{ id: 'main', type: 'main', height: 0 }];
     // Volume pane is user-toggleable (settings.showVolume, default true).
     if (this.state.settings?.showVolume !== false) {
-      panes.push({ id: 'volume', type: 'volume', height: 0.14 });
+      panes.push({ id: 'volume', type: 'volume', height: this.paneHeights.volume ?? 0.14 });
     }
     for (const cfg of separate) {
+      const id = `ind-${cfg.id}`;
       const result = this.indicatorResults.get(cfg.id);
-      panes.push({ id: `ind-${cfg.id}`, type: 'indicator', indicatorId: cfg.id, height: result?.paneHeight ?? 0.22 });
+      panes.push({
+        id,
+        type: 'indicator',
+        indicatorId: cfg.id,
+        height: this.paneHeights[id] ?? result?.paneHeight ?? 0.22,
+      });
     }
 
-    // Main pane takes whatever is left after the fixed panes, with a floor so
-    // it stays the dominant pane. If there are many sub-panes, shrink them
-    // proportionally so everything fits.
-    const fixed = panes.slice(1).reduce((a, p) => a + p.height, 0);
-    const minMain = 0.4;
-    if (fixed > 1 - minMain) {
-      const scale = (1 - minMain) / fixed;
-      for (let i = 1; i < panes.length; i++) panes[i].height *= scale;
-    }
-    panes[0].height = 1 - panes.slice(1).reduce((a, p) => a + p.height, 0);
-    return panes;
+    // Auxiliary panes are clamped and scaled by the shared geometry helper, so
+    // the splitter UI and the renderer cannot disagree about the bounds.
+    return normalizePaneHeights(
+      panes.map((pane) => ({
+        id: pane.id,
+        type: pane.type,
+        indicatorId: pane.indicatorId,
+        height: pane.height,
+      }))
+    );
   }
 
   private buildOption(data: ChartData): EChartsOption {

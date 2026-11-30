@@ -26,6 +26,7 @@ import path from "path";
 import { findProjectRoot, findPython } from "@/lib/scraper/fetchers/python";
 import { resolveLLMProviderId } from "@/lib/agent/presets";
 import { runtimeCallbackToken } from "./runtime-auth";
+import { resolveRuntimeTarget, shouldSpawnLocalRuntime } from "./runtime-target";
 import {
   PYTHON_CHART_PACKAGES,
   PYTHON_RUNTIME_DEPS,
@@ -47,11 +48,15 @@ function parseUrl(raw: string): { host: string; port: number } | null {
   }
 }
 
-export const HARNESS_PY_URL =
-  process.env.HARNESS_PY_URL ?? `http://${process.env.HARNESS_PY_HOST ?? "127.0.0.1"}:${process.env.HARNESS_PY_PORT ?? 8765}`;
+// W27: one resolver for the target (local or the always-on host). An explicit
+// HARNESS_PY_URL wins; a remote target is NEVER replaced by a local fallback,
+// because that would run against a different database (split-brain).
+const runtimeTarget = resolveRuntimeTarget(process.env);
+export const HARNESS_PY_URL = runtimeTarget.baseUrl;
 const parsed = parseUrl(HARNESS_PY_URL);
-export const HARNESS_PY_HOST = parsed?.host ?? "127.0.0.1";
-export const HARNESS_PY_PORT = parsed?.port ?? 8765;
+export const HARNESS_PY_HOST = parsed?.host ?? runtimeTarget.host;
+export const HARNESS_PY_PORT = parsed?.port ?? Number(runtimeTarget.port);
+export const HARNESS_PY_REMOTE = runtimeTarget.remote;
 
 interface RuntimeGlobal {
   __harnessPyProc?: ChildProcess;
@@ -654,6 +659,11 @@ async function ensurePythonRuntimeUncached(): Promise<boolean> {
       g.__harnessPyFirstMissAt = undefined;
       return true;
     }
+  }
+  if (!shouldSpawnLocalRuntime()) {
+    // W27: a configured remote is authoritative. Do NOT spawn a local runtime
+    // against a different database because the host is down; answer honestly.
+    return false;
   }
   if (g.__harnessPyStart) return g.__harnessPyStart;
 
