@@ -603,7 +603,6 @@ ECLIPSE_AGENT = AgentConfig(
         # The chart engine: draw a chart from a validated spec (data only).
         # The picture is a computed artifact, never a source.
         "python_chart",
-    "chart_annotate",
         "chart_annotate",
         # Phase 9: build a finance tool from a ready-made shape. Gated by the
         # run's editing profile (a workspace-bound code.write).
