@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -92,8 +93,18 @@ const nextConfig: NextConfig = {
   // overlay — which looks like a syntax error but is really a slow compile.
   // A longer dev budget lets a slow first load resolve instead of failing hard;
   // production chunks are prebuilt and unaffected.
-  webpack: (config, { dev }) => {
+  webpack: (config, { dev, webpack }) => {
     if (dev) config.output.chunkLoadTimeout = 300_000;
+    // satellite.js 7 ships a WASM build whose runtime imports `node:module` /
+    // `node:worker_threads`. The browser bundle only needs the pure-JS SGP4
+    // propagator (io/propagation/transforms), so drop the WASM barrel instead of
+    // failing the whole build on Node built-ins.
+    config.plugins.push(
+      new webpack.NormalModuleReplacementPlugin(
+        /satellite\.js[\\/]dist[\\/]wasm[\\/]index\.js$/,
+        path.resolve(process.cwd(), "src/lib/investor-eye/satellite-wasm-stub.js"),
+      ),
+    );
     return config;
   },
 };
