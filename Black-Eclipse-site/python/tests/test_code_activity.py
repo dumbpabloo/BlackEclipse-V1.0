@@ -22,6 +22,28 @@ def test_read_detail_is_the_path():
     assert activity.tool_detail("workspace_read", {"path": "src/app.py"}) == "src/app.py"
 
 
+def test_edit_tools_name_the_file_they_change():
+    assert activity.tool_detail("read_file", {"path": "src/app.py"}) == "src/app.py"
+    assert activity.tool_detail("write_file", {"path": "src/app.py", "content": "SECRET"}) == "src/app.py"
+    assert activity.tool_detail("code_edit", {"path": "src/app.py", "oldText": "a", "newText": "b"}) == "src/app.py"
+
+
+def test_apply_diff_detail_names_paths_never_content():
+    diff = (
+        "--- a/src/app.py\n+++ b/src/app.py\n@@ -1 +1 @@\n-SECRET=1\n+VALUE=2\n"
+        "--- a/src/other.py\n+++ b/src/other.py\n@@ -1 +1 @@\n-x\n+y\n"
+    )
+    detail = activity.tool_detail("apply_diff", {"diff": diff})
+    assert detail is not None
+    assert "src/app.py" in detail and "src/other.py" in detail
+    assert "SECRET" not in detail and "VALUE" not in detail
+
+
+def test_move_detail_names_both_sides():
+    detail = activity.tool_detail("move_file", {"source": "a.py", "destination": "b.py"})
+    assert detail is not None and "a.py" in detail and "b.py" in detail
+
+
 def test_patch_detail_is_paths_never_content():
     args = {"operations": [
         {"op": "create", "path": "a.py", "content": "SECRET=1"},
