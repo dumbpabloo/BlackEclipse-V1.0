@@ -189,6 +189,19 @@ async def code_edit(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
     payload["status"] = "ok"
     payload["path"] = rel
     payload["readVerified"] = True
+    # The chat's inline diff and diagnostics ride the same change event every
+    # other fs write uses. `code_edit` is the ONE text-edit tool, so without
+    # this its changes were invisible to the UI.
+    from .events import attach_change_diagnostics, emit_code_event  # noqa: PLC0415
+    from .fs_tools import _event_previews  # noqa: PLC0415
+
+    previews = attach_change_diagnostics(_event_previews(payload), payload)
+    await emit_code_event(ctx, "fs.code_edit.applied", {
+        "tool": TOOL_NAME,
+        "path": rel,
+        "bytesWritten": payload.get("bytesWritten", 0),
+        **({"previews": previews} if previews else {}),
+    })
     return text, payload
 
 

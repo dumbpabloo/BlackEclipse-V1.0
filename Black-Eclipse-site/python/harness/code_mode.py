@@ -6,7 +6,9 @@ run's own registry/context, so validation and permission still apply.
 
 Failure of the security gates is always a refusal, never a fallback:
 
-  * `HARNESS_CODE_MODE=1` is required (operator opt-in).
+  * enabled by default for the research agent (`eclipse-agent`), off for every
+    other agent; `HARNESS_CODE_MODE=0|off` force-disables it and `=1|on` forces
+    it on.
   * the child runs through `code/sandbox.py` (process-tree kill, scrubbed env,
     no network, CPU/memory caps); if no isolation primitive exists, it refuses.
   * a READ-ONLY tool crosses the bridge freely; an EFFECTFUL one crosses only
@@ -14,6 +16,11 @@ Failure of the security gates is always a refusal, never a fallback:
     that same approval chain, the run's surface, the effect token and the
     widening cap. A run without an authorizer refuses, and `tool_code` cannot
     recurse.
+  * `data.fetch(kind, **params)` is a fixed alias over the read-only retrieval
+    tools (quote/ohlcv/profile/fundamentals/macro/news/search). It takes no URL
+    and no provider credential from the child; the parent resolves the
+    request through the run's data bridge and records a `code.data_fetch` event
+    with redacted arguments and the result size.
   * the child starts in a fresh temp directory, so a relative `.env` read finds
     nothing.
 """
@@ -32,11 +39,60 @@ from typing import Any, Optional
 
 from .code import sandbox
 
-MAX_CODE_CHARS = 20_000
-MAX_RESULT_CHARS = 12_000
-MAX_TOOL_CALLS = 20
-DEFAULT_TIMEOUT_S = 60
-MAX_TIMEOUT_S = 120
+MAX_CODE_CHARS = 50_000
+MAX_RESULT_CHARS = 20_000
+#: Data crossing INTO the child is not model context; bulk rows must survive so
+#: the program can aggregate them. Bounded by the sandbox memory, not by the
+#: answer budget. The result coming back is still MAX_RESULT_CHARS.
+MAX_BRIDGE_DATA_CHARS = 8_000_000
+MAX_TOOL_CALLS = 200
+DEFAULT_TIMEOUT_S = 120
+MAX_TIMEOUT_S = 300
+
+#: Agents that get read-only Code Mode without an operator flag. A finance
+#: research run is the case the feature exists for; code and desktop agents are
+#: deliberately excluded (they already have their own confined surfaces).
+DEFAULT_ENABLED_AGENTS = frozenset({"eclipse-agent"})
+
+#: The fixed `data.fetch` surface. Each kind maps to one existing read-only
+#: retrieval tool; the child cannot name a tool, a provider or a URL outside it.
+DATA_FETCH_KINDS: dict[str, dict[str, Any]] = {
+    "quote": {
+        "tool": "market_get_quote",
+        "required": ("symbol",),
+        "allowed": ("symbol", "market", "objective", "allow_web"),
+    },
+    "ohlcv": {
+        "tool": "market_get_ohlcv",
+        "required": ("symbol",),
+        "allowed": ("symbol", "market", "period", "start", "end", "allow_web_fallback", "objective"),
+    },
+    "profile": {
+        "tool": "fundamentals_get_company_profile",
+        "required": ("symbol",),
+        "allowed": ("symbol", "market", "allow_web", "objective"),
+    },
+    "fundamentals": {
+        "tool": "fundamentals_get_financials",
+        "required": ("symbol",),
+        "allowed": ("symbol", "market", "allow_web", "objective"),
+    },
+    "macro": {
+        "tool": "macro_get_series",
+        "required": ("series",),
+        "allowed": ("series", "geography", "source", "allow_web_fallback", "objective"),
+    },
+    "news": {
+        "tool": "research_search_news",
+        "required": ("query",),
+        "allowed": ("query", "symbol", "objective"),
+    },
+    "search": {
+        "tool": "research_search",
+        "required": ("query",),
+        "allowed": ("query", "symbol", "objective"),
+    },
+}
 
 _RUNNER = textwrap.dedent(
     r"""
@@ -66,9 +122,18 @@ _RUNNER = textwrap.dedent(
             value = self.call(name, **args)
             return value if isinstance(value, str) else json.dumps(value, default=str)
 
+    class Data:
+        def __init__(self, tools):
+            self.tools = tools
+        def fetch(self, kind, **params):
+            return self.tools.call("__data_fetch__", kind=str(kind), params=params)
+
     request = json.loads(PROTO_IN.readline() or "{}")
     code = request.get("code") or ""
-    namespace = {"__name__": "code_mode", "tools": Tools(), "json": json}
+    tools = Tools()
+    namespace = {
+        "__name__": "code_mode", "tools": tools, "data": Data(tools), "json": json,
+    }
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
@@ -102,10 +167,25 @@ class CodeModeResult:
         }
 
 
-def enabled() -> bool:
-    return (os.environ.get("HARNESS_CODE_MODE") or "").strip().lower() in (
-        "1", "true", "yes", "on",
-    )
+_TRUTHY = ("1", "true", "yes", "on")
+_FALSY = ("0", "false", "no", "off")
+
+
+def enabled(ctx: Any = None) -> bool:
+    """Whether Code Mode runs for this context.
+
+    Explicit environment wins in both directions. With no setting, the research
+    agent is on and every other agent is off, so enabling the feature does not
+    quietly widen a code, desktop or bookkeeping run.
+    """
+    value = (os.environ.get("HARNESS_CODE_MODE") or "").strip().lower()
+    if value in _TRUTHY:
+        return True
+    if value in _FALSY:
+        return False
+    agent = getattr(ctx, "agent", None) if ctx is not None else None
+    agent_id = str(getattr(agent, "id", "") or "").strip()
+    return agent_id in DEFAULT_ENABLED_AGENTS
 
 
 def _bounded_json(value: Any, limit: int = MAX_RESULT_CHARS) -> Any:
@@ -134,10 +214,10 @@ def _drive(
         cwd=workdir,
         env=sandbox.build_env(),
         timeout_s=int(timeout_s),
-        output_cap_bytes=200_000,
+        output_cap_bytes=400_000,
         network=False,
-        cpu_seconds=min(10, int(timeout_s)),
-        memory_mb=512,
+        cpu_seconds=min(60, int(timeout_s)),
+        memory_mb=768,
         process_limit=8,
     )
     proc = None
@@ -209,6 +289,79 @@ def _drive(
         shutil.rmtree(workdir, ignore_errors=True)
 
 
+def _row_count(data: Any) -> Optional[int]:
+    if isinstance(data, list):
+        return len(data)
+    if isinstance(data, dict):
+        for key in ("rows", "data", "series", "items", "records", "results"):
+            value = data.get(key)
+            if isinstance(value, list):
+                return len(value)
+    return None
+
+
+def _record_data_fetch(
+    ctx: Any,
+    loop: asyncio.AbstractEventLoop,
+    kind: str,
+    params: dict[str, Any],
+    reply: dict[str, Any],
+) -> None:
+    """Record one `data.fetch` on the run trace. Best-effort, never breaks code."""
+    emitter = getattr(ctx, "emitter", None)
+    if emitter is None or not hasattr(emitter, "emit"):
+        return
+    spec = DATA_FETCH_KINDS.get(kind) or {}
+    redacted = {
+        key: (str(value)[:200] if not isinstance(value, (int, float, bool)) else value)
+        for key, value in params.items()
+    }
+    payload = {
+        "kind": kind,
+        "tool": spec.get("tool"),
+        "params": redacted,
+        "ok": bool(reply.get("ok")),
+        "textChars": len(str(reply.get("text") or "")),
+        "rows": _row_count(reply.get("data")),
+    }
+    try:
+        # The bridge runs in a worker thread; the emitter's sequence/store are
+        # owned by the run loop. Schedule the event on that loop instead of
+        # calling emit_sync here.
+        future = asyncio.run_coroutine_threadsafe(
+            emitter.emit("code.data_fetch", payload), loop,
+        )
+        future.result(timeout=1.0)
+    except Exception:  # noqa: BLE001 - provenance is additive
+        return
+
+
+def _fetch_data(
+    ctx: Any,
+    loop: asyncio.AbstractEventLoop,
+    args: dict[str, Any],
+    remaining: float,
+    call_number: int,
+) -> dict[str, Any]:
+    kind = str(args.get("kind") or "").strip().lower()
+    spec = DATA_FETCH_KINDS.get(kind)
+    if spec is None:
+        allowed = ", ".join(sorted(DATA_FETCH_KINDS))
+        return {"ok": False, "error": f"unknown data.fetch kind {kind!r}; use one of: {allowed}"}
+    params = args.get("params") if isinstance(args.get("params"), dict) else {}
+    missing = [key for key in spec["required"] if not params.get(key)]
+    if missing:
+        return {"ok": False, "error": f"data.fetch {kind!r} requires: {', '.join(missing)}"}
+    call_args = {
+        key: params[key]
+        for key in spec["allowed"]
+        if key in params and params[key] is not None
+    }
+    reply = _answer_tool_call(ctx, loop, str(spec["tool"]), call_args, remaining, call_number)
+    _record_data_fetch(ctx, loop, kind, call_args, reply)
+    return reply
+
+
 def _answer_tool_call(
     ctx: Any,
     loop: asyncio.AbstractEventLoop,
@@ -217,6 +370,8 @@ def _answer_tool_call(
     remaining: float,
     call_number: int,
 ) -> dict[str, Any]:
+    if name == "__data_fetch__":
+        return _fetch_data(ctx, loop, args, remaining, call_number)
     registry = getattr(ctx, "tool_registry", None)
     if registry is None:
         return {"ok": False, "error": "no tool registry is bound"}
@@ -253,7 +408,7 @@ def _answer_tool_call(
         "ok": bool(getattr(result, "ok", False)),
         "error": getattr(getattr(result, "error", None), "message", "") or "",
         "text": str(getattr(result, "text", ""))[:MAX_RESULT_CHARS],
-        "data": _bounded_json(getattr(result, "data", None)),
+        "data": _bounded_json(getattr(result, "data", None), limit=MAX_BRIDGE_DATA_CHARS),
     }
 
 
@@ -261,10 +416,13 @@ async def run_code_mode(
     code: str, *, ctx: Any, timeout_s: float = DEFAULT_TIMEOUT_S,
 ) -> CodeModeResult:
     """Execute `code` in the sandbox; returns the bounded result."""
-    if not enabled():
+    if not enabled(ctx):
         return CodeModeResult(
             ok=False,
-            error="Code Mode is disabled. Set HARNESS_CODE_MODE=1 to enable it.",
+            error=(
+                "Code Mode is disabled for this agent. Set HARNESS_CODE_MODE=1 "
+                "to enable it, or use the eclipse-agent research surface."
+            ),
         )
     if not code.strip():
         return CodeModeResult(ok=False, error="empty code")
@@ -322,17 +480,22 @@ def register_code_mode_tool(registry: Any) -> None:
         name="tool_code",
         description=(
             "Run a short Python program that calls tools through "
-            "`tools.call(name, **args)` / `tools.text(name, **args)` and sets "
-            "`result`. Process-isolated, no network, 20 tool calls max. Use it "
-            "to loop, filter or join work across several tool results. Read-only "
-            "tools run directly; an EFFECTFUL tool runs only through this run's "
-            "approval chain (and is refused without one)."
+            "`tools.call(name, **args)` / `tools.text(name, **args)`, fetches "
+            "market/reference data through `data.fetch(kind, **params)` (quote, "
+            "ohlcv, profile, fundamentals, macro, news, search), and sets "
+            "`result`. Process-isolated, no network, 200 tool calls / 50k code "
+            "chars / 300s max. Use it to loop, filter or join work across several "
+            "tool results and keep bulk rows out of the answer. Read-only tools run "
+            "directly; an EFFECTFUL tool runs only through this run's approval chain "
+            "(and is refused without one). `data.fetch` is a fixed alias over the "
+            "read-only retrieval tools and records a provenance event; it cannot "
+            "open a socket, name a provider or take a credential."
         ),
         input_schema={
             "type": "object",
             "properties": {
                 "code": {"type": "string", "description": "Python source to execute."},
-                "timeout_s": {"type": "integer", "description": "Seconds (default 60)."},
+                "timeout_s": {"type": "integer", "description": "Seconds (default 120, max 300)."},
             },
             "required": ["code"],
         },
@@ -345,8 +508,12 @@ def register_code_mode_tool(registry: Any) -> None:
 
 __all__ = [
     "CodeModeResult",
+    "DATA_FETCH_KINDS",
+    "DEFAULT_ENABLED_AGENTS",
     "DEFAULT_TIMEOUT_S",
     "MAX_CODE_CHARS",
+    "MAX_RESULT_CHARS",
+    "MAX_TIMEOUT_S",
     "MAX_TOOL_CALLS",
     "enabled",
     "register_code_mode_tool",

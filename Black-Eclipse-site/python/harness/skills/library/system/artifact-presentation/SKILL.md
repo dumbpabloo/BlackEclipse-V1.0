@@ -1,5 +1,9 @@
 # Presentations
 
+> Read `docs/deliverable-design.md` before writing. It is the authority for
+> typography, margins, colour and print rules; this skill covers the deck
+> workflow.
+
 ## Purpose
 
 Build a coherent deck with a narrative, one idea per slide, and sourced exhibits.
@@ -20,7 +24,9 @@ Build a coherent deck with a narrative, one idea per slide, and sourced exhibits
 2. Write the narrative outline before generating slides.
 3. Create the deck with real text and editable charts.
 4. Keep one message per slide and cite every exhibit.
-5. Open and verify the deck before delivery.
+5. Call `deliverable_verify` on the deck before delivery: it counts slides,
+   flags slides with no text and renders slide 1. Look at the render; a missing
+   renderer is a named limitation, not a pass.
 
 ## Guardrails
 

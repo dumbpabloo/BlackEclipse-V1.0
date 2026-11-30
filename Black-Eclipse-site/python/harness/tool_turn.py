@@ -491,6 +491,9 @@ class ToolTurn:
                     task_id=str(getattr(d.request, "taskId", "") or ""),
                 )
                 summary = tool_result_summary(slot.name, result.data)
+                from .tool_cards import build_tool_card  # noqa: PLC0415
+
+                card = build_tool_card(slot.name, result.data)
                 await d.emitter.emit(
                     "tool.completed",
                     {
@@ -501,6 +504,7 @@ class ToolTurn:
                         "shownChars": result.shown_chars,
                         "totalChars": result.total_chars,
                         **({"summary": summary} if summary else {}),
+                        **({"card": card} if card else {}),
                     },
                 )
                 if result.truncated:

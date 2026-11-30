@@ -190,4 +190,86 @@ async def list_chart_kinds(_: None = Depends(require_operator)) -> dict[str, Any
     return {"status": "OK", "kinds": list(CHART_KINDS)}
 
 
+def _annotation_store() -> Any:
+    from ..charts.annotations import AnnotationStore
+
+    memory = getattr(service, "store", None)
+    if memory is None:
+        raise HTTPException(status_code=503, detail={"code": "ANNOTATION_STORE_UNAVAILABLE"})
+    return AnnotationStore(memory)
+
+
+@router.get("/charts/annotations")
+async def list_annotations(
+    symbol: str, timeframe: str = "", _: None = Depends(require_operator),
+) -> dict[str, Any]:
+    """Annotations for a symbol (optionally one timeframe; `*` always applies)."""
+    from ..charts.annotations import AnnotationError
+
+    try:
+        records = _annotation_store().list(symbol, timeframe or None)
+    except AnnotationError as exc:
+        raise HTTPException(status_code=422, detail={"code": exc.code, "message": exc.message}) from exc
+    return {"status": "OK", "annotations": records}
+
+
+@router.post("/charts/annotations")
+async def add_annotation(
+    body: dict[str, Any] = Body(...), _: None = Depends(require_operator),
+) -> dict[str, Any]:
+    from ..charts.annotations import AnnotationError
+
+    store = _annotation_store()
+    try:
+        record = store.add(
+            str(body.get("symbol") or ""),
+            str(body.get("timeframe") or "1D"),
+            str(body.get("kind") or ""),
+            body.get("payload") if isinstance(body.get("payload"), dict) else {},
+            label=str(body.get("label") or ""),
+            note=str(body.get("note") or ""),
+            source=str(body.get("source") or ""),
+            is_opinion=bool(body.get("isOpinion", False)),
+        )
+    except AnnotationError as exc:
+        raise HTTPException(status_code=422, detail={"code": exc.code, "message": exc.message}) from exc
+    return {"status": "OK", "annotation": record}
+
+
+@router.delete("/charts/annotations/{annotation_id}")
+async def remove_annotation(
+    annotation_id: str, _: None = Depends(require_operator),
+) -> dict[str, Any]:
+    removed = _annotation_store().remove(annotation_id)
+    if not removed:
+        raise HTTPException(status_code=404, detail={"code": "ANNOTATION_NOT_FOUND"})
+    return {"status": "OK", "removed": annotation_id}
+
+
+@router.get("/charts/annotations/{annotation_id}/comments")
+async def list_annotation_comments(
+    annotation_id: str, _: None = Depends(require_operator),
+) -> dict[str, Any]:
+    return {"status": "OK", "comments": _annotation_store().comments(annotation_id)}
+
+
+@router.post("/charts/annotations/{annotation_id}/comments")
+async def add_annotation_comment(
+    annotation_id: str, body: dict[str, Any] = Body(...), _: None = Depends(require_operator),
+) -> dict[str, Any]:
+    from ..charts.annotations import AnnotationError
+
+    try:
+        comment = _annotation_store().add_comment(
+            annotation_id,
+            str(body.get("body") or ""),
+            source=str(body.get("source") or ""),
+            is_opinion=bool(body.get("isOpinion", False)),
+        )
+    except AnnotationError as exc:
+        status = 404 if exc.code == "ANNOTATION_NOT_FOUND" else 422
+        raise HTTPException(status_code=status, detail={"code": exc.code, "message": exc.message}) from exc
+    return {"status": "OK", "comment": comment}
+
+
 __all__ = ["router"]

@@ -1,5 +1,9 @@
 # Business Reports
 
+> Read `docs/deliverable-design.md` before writing. It is the authority for
+> report typography, margins, number alignment, colour and print rules; this
+> skill covers the workflow.
+
 ## Purpose
 
 Turn an existing body of evidence into a tight business report with a clear recommendation.
@@ -20,7 +24,9 @@ Turn an existing body of evidence into a tight business report with a clear reco
 2. Outline the argument before writing.
 3. Use the existing evidence and cite it; do not launch a new research pass.
 4. Keep the recommendation explicit and the caveats visible.
-5. Render the artifact and verify it opens.
+5. Call `deliverable_verify` on the artifact and look at the rendered first page
+   before delivery. It checks the package/content and reports a missing renderer
+   honestly; it is never a pass when the renderer is unavailable.
 
 ## Guardrails
 

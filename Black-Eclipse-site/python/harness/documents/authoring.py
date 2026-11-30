@@ -34,6 +34,8 @@ FORMAT_EXTENSION: dict[str, str] = {
     "md": "md",
     "csv": "csv",
     "json": "json",
+    "html": "html",
+    "htm": "html",
     "txt": "txt",
     "text": "txt",
 }
@@ -46,6 +48,8 @@ FORMAT_MIME: dict[str, str] = {
     "markdown": "text/markdown",
     "csv": "text/csv",
     "json": "application/json",
+    "html": "text/html",
+    "htm": "text/html",
     "txt": "text/plain",
 }
 

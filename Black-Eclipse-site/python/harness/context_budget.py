@@ -68,6 +68,58 @@ SUMMARY_RESERVE_TOKENS = 2_000
 UNKNOWN_WINDOW_POLICY = "conservative_ceiling"
 KNOWN_WINDOW_POLICY = "measured_model_window"
 
+#: The measured usage ratio at which the UI is warned that compaction is near.
+COMPACTION_WARN_RATIO = 0.70
+
+
+@dataclass(frozen=True)
+class ContextPreset:
+    """A tail/summary budget scaled to a model window band."""
+
+    id: str
+    label: str
+    window: int
+    keep_tail_tokens: int
+    summary_reserve_tokens: int
+    compact_at_ratio: float = 0.80
+
+
+#: Window bands from 100K to 750K. A 128K model uses the 100K band (conservative
+#: floor, never a best case); a 1M model uses the 750K band. The tail and summary
+#: are a small fraction of the band, so a bigger window keeps more verbatim turns
+#: instead of one fixed 15K tail for every model.
+CONTEXT_PRESETS: tuple[ContextPreset, ...] = (
+    ContextPreset("100k", "100K", 100_000, 8_000, 2_000),
+    ContextPreset("128k", "128K", 128_000, 10_000, 2_500),
+    ContextPreset("200k", "200K", 200_000, 16_000, 3_000),
+    ContextPreset("272k", "272K", 272_000, 20_000, 3_500),
+    ContextPreset("400k", "400K", 400_000, 30_000, 4_500),
+    ContextPreset("500k", "500K", 500_000, 36_000, 5_000),
+    ContextPreset("640k", "640K", 640_000, 42_000, 5_500),
+    ContextPreset("750k", "750K", 750_000, 48_000, 6_000),
+)
+
+
+def preset_for_window(window: Optional[int]) -> Optional[ContextPreset]:
+    """The largest band that fits `window`, or None when the window is unknown.
+
+    A window smaller than the smallest band still gets the smallest band's tail,
+    capped downstream by the measured allowance, so a tiny model never receives
+    more tail than it can hold.
+    """
+    try:
+        value = int(window or 0)
+    except (TypeError, ValueError):
+        return None
+    if value <= 0:
+        return None
+    chosen = CONTEXT_PRESETS[0]
+    for preset in CONTEXT_PRESETS:
+        if value >= preset.window:
+            chosen = preset
+    return chosen
+
+
 
 @dataclass
 class ContextBudget:
@@ -88,6 +140,30 @@ class ContextBudget:
     keep_tail_tokens: int = 0
     policy: str = UNKNOWN_WINDOW_POLICY
     components: dict[str, int] = field(default_factory=dict)
+    #: The window preset this budget used ("" for an unknown window).
+    preset_id: str = ""
+    #: The measured usage at which compaction should start, or 0 when unknown.
+    compact_at_tokens: int = 0
+    #: The summary reserve held out of the allowance.
+    summary_reserve_tokens: int = 0
+
+    def compaction_warning(self) -> Optional[dict[str, Any]]:
+        """A pre-truncation warning, or None while there is room.
+
+        It names what will be folded (the verbatim tail) and the ratio, so the
+        UI can warn BEFORE the history is truncated instead of after.
+        """
+        if not self.effective or not self.window or not self.pressure:
+            return None
+        if self.pressure < COMPACTION_WARN_RATIO:
+            return None
+        return {
+            "preset": self.preset_id,
+            "pressure": round(float(self.pressure), 4),
+            "compactAtTokens": self.compact_at_tokens,
+            "keepTailTokens": self.keep_tail_tokens,
+            "folds": "older turns outside the verbatim tail",
+        }
     tighter: bool = False
     # W2: measured pressure from the provider usage anchor, when available.
     anchor_used_tokens: Optional[int] = None
@@ -108,6 +184,10 @@ class ContextBudget:
             "maxHistoryChars": self.max_history_chars,
             "keepTailTokens": self.keep_tail_tokens,
             "policy": self.policy,
+            "presetId": self.preset_id,
+            "compactAtTokens": self.compact_at_tokens,
+            "summaryReserveTokens": self.summary_reserve_tokens,
+            "compactionWarning": self.compaction_warning(),
             "tighterRetry": self.tighter,
             "anchorUsedTokens": self.anchor_used_tokens,
             "anchorAnchored": self.anchor_anchored,
@@ -152,7 +232,8 @@ def compute_history_budget(
     window_override: Optional[int] = None,
     anchor: Optional[Any] = None,
     history_chars: int = 0,
-    keep_tail_tokens: int = KEEP_TAIL_TOKENS,
+    keep_tail_tokens: Optional[int] = None,
+    summary_reserve_tokens: Optional[int] = None,
     gate_soft: float = 0.50,
     gate_hard: float = 0.70,
     gate_emergency: float = 0.85,
@@ -196,6 +277,9 @@ def compute_history_budget(
             keep_tail_tokens=0,
             policy=UNKNOWN_WINDOW_POLICY,
             components=components,
+            preset_id="",
+            compact_at_tokens=0,
+            summary_reserve_tokens=0,
             tighter=tighter,
             anchor_used_tokens=None,
             anchor_anchored=False,
@@ -232,12 +316,22 @@ def compute_history_budget(
     # Hold room for the summary that will sit beside the verbatim tail, then
     # let the tail use the rest up to the token target. A known window is
     # measured, so the 40k conservative ceiling does not apply; an unknown
-    # window never reaches this branch.
-    summary_reserve = min(SUMMARY_RESERVE_TOKENS, usable // 4)
+    # window never reaches this branch. The preset scales both the tail and the
+    # summary to the window band; an explicit argument still wins (test seam).
+    preset = preset_for_window(window)
+    preset_tail = preset.keep_tail_tokens if preset else KEEP_TAIL_TOKENS
+    preset_summary = preset.summary_reserve_tokens if preset else SUMMARY_RESERVE_TOKENS
+    tail_target = preset_tail if keep_tail_tokens is None else int(keep_tail_tokens)
+    summary_target = preset_summary if summary_reserve_tokens is None else int(summary_reserve_tokens)
+    summary_reserve = min(summary_target, usable // 4)
     history_usable = max(0, usable - summary_reserve)
-    tail_tokens = max(0, min(int(keep_tail_tokens), history_usable))
+    tail_tokens = max(0, min(tail_target, history_usable))
     allowance_chars = history_usable * CHARS_PER_TOKEN
-    max_history_chars = min(KEEP_TAIL_CHARS, allowance_chars)
+    # The hard char ceiling is per-preset; a 750K band is allowed a longer tail
+    # than the old 40K ceiling, while an unknown window keeps the conservative
+    # constant.
+    ceiling_chars = max(KEEP_TAIL_CHARS, tail_target * CHARS_PER_TOKEN)
+    max_history_chars = min(ceiling_chars, allowance_chars)
     # A derived turn budget from the allowance, never below 1 when there is any
     # allowance. The token/char ceiling is the binding constraint in practice.
     max_history_turns = max(1, tail_tokens // MIN_TURN_TOKENS) if tail_tokens > 0 else 0
@@ -255,6 +349,9 @@ def compute_history_budget(
         keep_tail_tokens=tail_tokens,
         policy=KNOWN_WINDOW_POLICY,
         components=components,
+        preset_id=preset.id if preset else "",
+        compact_at_tokens=int(window * (preset.compact_at_ratio if preset else 0.80)),
+        summary_reserve_tokens=summary_reserve,
         tighter=tighter,
         anchor_used_tokens=anchor_used,
         anchor_anchored=anchor_anchored,
@@ -265,7 +362,10 @@ def compute_history_budget(
 
 __all__ = [
     "CHARS_PER_TOKEN",
+    "COMPACTION_WARN_RATIO",
+    "CONTEXT_PRESETS",
     "ContextBudget",
+    "ContextPreset",
     "DEFAULT_RESERVED_OUTPUT_TOKENS",
     "KEEP_TAIL_CHARS",
     "KEEP_TAIL_TOKENS",
@@ -275,5 +375,6 @@ __all__ = [
     "SUMMARY_RESERVE_TOKENS",
     "UNKNOWN_WINDOW_POLICY",
     "compute_history_budget",
+    "preset_for_window",
     "tool_schema_text",
 ]

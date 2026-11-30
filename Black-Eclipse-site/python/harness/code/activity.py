@@ -21,6 +21,7 @@ Nothing here executes or decides anything — `code/policy.py` owns the gates. A
 
 from __future__ import annotations
 
+import re
 from typing import Any, Optional
 
 from ..session_index import redact_span
@@ -39,6 +40,15 @@ _CODE_PREVIEW_FIELDS = {
 
 # Argument fields that are safe to show verbatim (path/command/pattern), per tool.
 _PATH_TOOLS = {
+    "read_file": "path",
+    "write_file": "path",
+    "create_file": "path",
+    "delete_file": "path",
+    "rename_file": "path",
+    "insert_text": "path",
+    "delete_text": "path",
+    "verify_file": "path",
+    "code_edit": "path",
     "workspace_read": "path",
     "workspace_list": "path",
     "workspace_docs": "query",
@@ -119,6 +129,23 @@ def _files_from_ops(ops: Any) -> list[str]:
     return names
 
 
+_DIFF_PATH_RE = re.compile(r"^\+\+\+\s+(?:b/)?(.+?)\s*$", re.MULTILINE)
+
+
+def _paths_from_unified_diff(text: Any) -> list[str]:
+    """The destination paths a unified diff names, never its content."""
+    if not isinstance(text, str) or not text:
+        return []
+    names: list[str] = []
+    for match in _DIFF_PATH_RE.finditer(text):
+        path = match.group(1).strip()
+        if path and path != "/dev/null" and path not in names:
+            names.append(path)
+        if len(names) >= MAX_FILES:
+            break
+    return names
+
+
 def tool_detail(tool_name: str, args: dict[str, Any]) -> Optional[str]:
     """The one-line "what" for a tool call, or None when there is nothing safe.
 
@@ -141,6 +168,22 @@ def tool_detail(tool_name: str, args: dict[str, Any]) -> Optional[str]:
             return None
         joined = ", ".join(files)
         return _clip(joined + (" …" if len(files) >= MAX_FILES else ""))
+    if name == "apply_diff":
+        files = _paths_from_unified_diff(args.get("diff"))
+        if not files:
+            return None
+        joined = ", ".join(files)
+        return _clip(joined + (" …" if len(files) >= MAX_FILES else ""))
+    if name in ("move_file", "copy_file"):
+        source, destination = args.get("source"), args.get("destination")
+        if not source or not destination:
+            return None
+        return _clip(f"{source} → {destination}")
+    if name == "rename_file":
+        path, new_name = args.get("path"), args.get("newName")
+        if not path or not new_name:
+            return None
+        return _clip(f"{path} → {new_name}")
     if name == "scaffold_kit":
         kit = args.get("kit") or args.get("kit_id") or args.get("name")
         return _clip(kit) if kit else None
