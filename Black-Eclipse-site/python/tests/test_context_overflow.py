@@ -160,9 +160,11 @@ def store():
 
 @pytest.mark.asyncio
 async def test_overflow_then_tighter_retry_succeeds(store, monkeypatch):
-    # The base budget keeps 20 turns; the tightened retry keeps fewer. A threshold
-    # between them means the first attempt overflows and the retry fits.
-    model = ThresholdModel(threshold=17)
+    # The base budget keeps ~15 turns and the tightened retry keeps ~11 at this
+    # history size. A threshold between them means the first attempt overflows
+    # and the retry fits. (17 was stale: the base budget no longer keeps 20, so
+    # the first attempt already fit and no retry was exercised.)
+    model = ThresholdModel(threshold=14)
     monkeypatch.setattr(graph_module, "build_chat_model", lambda settings: model)
     result = await graph_module.execute_run(
         _req("run_recover", _history(30)), _registry(), FakeBridge(), store
