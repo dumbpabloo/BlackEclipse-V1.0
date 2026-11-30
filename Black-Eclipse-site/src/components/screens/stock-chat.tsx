@@ -102,6 +102,10 @@ const MarketWorkspaceScreen = dynamic(
   () => import('@/components/market-workspace/market-workspace').then((m) => m.MarketWorkspace),
   { ssr: false, loading: () => <ScreenSkeleton /> }
 );
+const ChartsScreen = dynamic(
+  () => import('@/components/screens/charts/charts-screen').then((m) => m.ChartsScreen),
+  { ssr: false, loading: () => <ScreenSkeleton /> }
+);
 const InvestorEyeScreen = dynamic(
   () => import('@/components/investor-eye/investor-eye').then((m) => m.InvestorEyeScreen),
   { ssr: false, loading: () => <ScreenSkeleton /> }
@@ -1322,14 +1326,30 @@ function StockChatContent() {
           onToggleMenu={() => setMobileMenuOpen(true)}
           activeTab={activeTab}
           // Overview keeps the app header; its in-place editor goes full-bleed.
-          hidden={focusMode || (activeTab === 'overview' && graphEditing)}
+          // Charts is a terminal: the page owns the whole window (flowsurface).
+          hidden={focusMode || (activeTab === 'overview' && graphEditing) || activeTab === 'charts' || activeTab === 'investor-eye'}
         />
 
-        <div id="main-content" className="flex-1 overflow-y-auto relative w-full h-full z-10 pb-[4.25rem] md:pb-0" tabIndex={-1}>
+        <div
+          id="main-content"
+          className={cn(
+            'flex-1 relative w-full h-full z-10',
+            activeTab === 'charts'
+              ? 'overflow-hidden'
+              : 'overflow-y-auto pb-[4.25rem] md:pb-0',
+          )}
+          tabIndex={-1}
+        >
           {/* Keep-alive tabs: a tab mounts on first visit (visited set) and
               then stays mounted hidden — revisits are instant with no chunk
               reload, no refetch, no loader flash. Unvisited tabs render
               nothing, preserving the old single-screen boot behavior. */}
+          {visited.has('charts') && (
+            <div data-keepalive-panel className={cn('w-full h-full', activeTab === 'charts' ? '' : 'hidden')}>
+              <ChartsScreen active={activeTab === 'charts'} />
+            </div>
+          )}
+
           {visited.has('home') && (
             <div data-keepalive-panel className={cn('w-full h-full', activeTab === 'home' ? '' : 'hidden')}>
               <div className="flex-1 w-full px-2 md:px-4 py-3">
@@ -1697,7 +1717,7 @@ function StockChatContent() {
               is open. Mounted once here rather than per-screen; the dock gates
               on this panel's own display so it never floats over an inactive
               keep-alive tab. */}
-          {activeTab !== 'chat' && activeTab !== 'bots' && activeTab !== 'tables' && activeTab !== 'overview' && !settingsOpen && (
+          {activeTab !== 'chat' && activeTab !== 'bots' && activeTab !== 'tables' && activeTab !== 'overview' && activeTab !== 'charts' && !settingsOpen && (
             <ChatDock visible />
           )}
         </div>

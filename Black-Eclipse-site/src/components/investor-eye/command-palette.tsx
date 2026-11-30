@@ -66,6 +66,18 @@ export function CommandPalette({ open, onClose, events, onRefresh }: CommandPale
       });
     }
 
+    out.push({
+      id: 'ask:map',
+      group: 'Ask',
+      label: 'Ask the map',
+      hint: 'Answer a question from observed data and annotate the map',
+      keywords: 'ask question natural language chat planet',
+      run: () => {
+        window.dispatchEvent(new CustomEvent('be:ask-map'));
+        onClose();
+      },
+    });
+
     for (const range of TIME_RANGES) {
       out.push({
         id: `window:${range.id}`,

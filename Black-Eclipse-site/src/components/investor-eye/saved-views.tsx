@@ -86,6 +86,7 @@ export function SavedViews() {
                   <div className="truncate text-[10px] font-medium text-foreground">{v.name}</div>
                   <div className="truncate font-mono text-[9px] text-muted-foreground/70">
                     {v.activeLayers.length} layers · {v.timeRange} · {v.mapMode}
+                    {v.focusIso2 ? ` · ${v.focusIso2}${v.radiusKm ? ` ${v.radiusKm}km` : ''}` : ''}
                   </div>
                 </button>
                 <button

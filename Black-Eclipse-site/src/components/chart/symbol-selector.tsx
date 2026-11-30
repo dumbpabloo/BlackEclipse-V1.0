@@ -70,14 +70,17 @@ export function SymbolSelector({
   const [query, setQuery] = useState(value);
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
+  // A combobox must not open itself on mount: the initial value is already a
+  // symbol, and searching it would cover the chart with a dropdown.
+  const [touched, setTouched] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const { suggestions, loading } = useSymbolSearch(query);
 
-  useEffect(() => { setQuery(value); }, [value]);
+  useEffect(() => { setQuery(value); setTouched(false); }, [value]);
 
   useEffect(() => {
-    if (suggestions.length > 0) { setOpen(true); setHighlight(0); }
-  }, [suggestions]);
+    if (touched && suggestions.length > 0) { setOpen(true); setHighlight(0); }
+  }, [suggestions, touched]);
 
   useEffect(() => {
     if (inline) return;
@@ -91,6 +94,7 @@ export function SymbolSelector({
   const choose = (s: SymbolSuggestion) => {
     onPick(s.symbol, s.marketId);
     setQuery(s.symbol);
+    setTouched(false);
     setOpen(false);
   };
 
@@ -131,8 +135,8 @@ export function SymbolSelector({
         <input
           value={query}
           autoFocus={autoFocus}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => { if (suggestions.length) setOpen(true); }}
+          onChange={(e) => { setTouched(true); setQuery(e.target.value); }}
+          onFocus={() => { if (touched && suggestions.length) setOpen(true); }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') { e.preventDefault(); setHighlight((h) => Math.min(h + 1, suggestions.length - 1)); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); setHighlight((h) => Math.max(h - 1, 0)); }
@@ -145,7 +149,7 @@ export function SymbolSelector({
           }}
           placeholder={placeholder}
           spellCheck={false}
-          className={cn('bg-transparent font-mono font-bold text-foreground outline-none placeholder:text-muted-foreground/50', compact ? 'w-16 text-[10px]' : 'w-24 text-[11px]')}
+          className={cn('bg-transparent font-mono font-bold text-foreground outline-none placeholder:text-muted-foreground/50', compact ? 'w-24 text-[10px]' : 'w-32 text-[11px]')}
         />
         {loading && <span className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground/70" />}
       </div>

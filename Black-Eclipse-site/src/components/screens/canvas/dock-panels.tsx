@@ -29,6 +29,7 @@ import {
   type WorkspaceFile,
 } from '@/lib/harness/clients/workspace-client';
 import { getActiveProjectId } from '@/lib/projects/project-client';
+import { codeModeBadge } from '@/lib/canvas/run-insights';
 import {
   automationStateLabel,
   formatFileSize,
@@ -435,6 +436,17 @@ export function RunsPanel() {
             ← All runs
           </button>
           <span className="truncate font-mono text-[10px] text-muted-foreground/60">{selected}</span>
+          {(() => {
+            const badge = codeModeBadge(events);
+            return badge ? (
+              <span
+                title={`${badge.programs} code program(s), ${badge.bridgedToolCalls} bridged tool call(s), ${badge.durationMs}ms`}
+                className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-primary"
+              >
+                {badge.label}
+              </span>
+            ) : null;
+          })()}
         </div>
         {error && <DockError message={error} />}
         <div className="min-h-0 flex-1 overflow-y-auto"><EventList events={events} /></div>
