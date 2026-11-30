@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="830" viewBox="0 0 1760 830" role="img" aria-label="A figure is computed, and the computation is kept.">
+  <title>A figure is computed, and the computation is kept.</title>
+  <defs>
+    <radialGradient id="glow" cx="14%" cy="-8%" r="62%">
+      <stop offset="0%" stop-color="#b4ff42" stop-opacity=".10"/>
+      <stop offset="100%" stop-color="#050607" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M44 0H0V44" fill="none" stroke="#f4f5f2" stroke-opacity=".028" stroke-width="1"/>
+    </pattern>
+    <marker id="ahG" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11 z" fill="rgba(139,145,141,.75)"/>
+    </marker>
+    <marker id="ahA" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11 z" fill="#b4ff42"/>
+    </marker>
+  </defs>
+  <rect width="1760" height="830" fill="#050607"/>
+  <rect width="1760" height="830" fill="url(#glow)"/>
+  <rect width="1760" height="830" fill="url(#grid)"/>
+  <rect x="1" y="1" width="1758" height="828" rx="26" fill="none" stroke="rgba(244,245,242,.14)"/>
+  <circle cx="104" cy="92" r="7" fill="#b4ff42"/>
+  <text x="126" y="98" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" letter-spacing="2.4" fill="#8b918d">THE MATH, NOT THE MODEL</text>
+  <text x="96" y="160" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="40" font-weight="700" fill="#f4f5f2">A figure is computed, and the computation is kept.</text>
+  <rect x="96" y="300" width="330" height="150" rx="14" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/><text x="122" y="358" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">Model</text><text x="122" y="385" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">asks the question,</text><text x="122" y="412" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">explains the answer</text>
+<path d="M261 450 L261 526" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<text x="288" y="496" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" letter-spacing="2.4" fill="#8b918d">DISPATCHES A CALCULATION</text>
+<rect x="96" y="526" width="700" height="250" rx="16" fill="none" stroke="rgba(244,245,242,.14)" stroke-dasharray="9 9"/>
+<text x="122" y="562" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="14" letter-spacing="2.4" fill="#8b918d">DETERMINISTIC ENGINE</text>
+<rect x="130" y="588" width="300" height="150" rx="14" fill="rgba(180,255,66,.05)" stroke="#b4ff42" stroke-width="2"/><text x="156" y="646" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">finance_facts</text><text x="156" y="673" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">ratios · valuation</text><text x="156" y="700" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">risk · portfolio</text>
+<rect x="462" y="588" width="300" height="150" rx="14" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/><text x="488" y="646" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">quant</text><text x="488" y="673" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">backtest · walk-forward</text><text x="488" y="700" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">deflated sharpe</text>
+<text x="130" y="766" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" letter-spacing="2.4" fill="rgba(139,145,141,.85)">NO MODEL ARITHMETIC IN EITHER PATH</text>
+<path d="M762 663 L856 663" fill="none" stroke="#b4ff42" stroke-width="2.5" marker-end="url(#ahA)"/>
+<rect x="856" y="526" width="352" height="250" rx="16" fill="#0c0e0f" stroke="#b4ff42" stroke-width="2"/>
+<text x="884" y="572" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="27" font-weight="700" fill="#f4f5f2">Receipt</text>
+<line x1="884" y1="600" x2="1180" y2="600" stroke="rgba(244,245,242,.07)" stroke-width="1"/>
+<text x="884" y="626" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">formula</text>
+<text x="1180" y="626" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="12" letter-spacing="2.4" fill="#b4ff42" text-anchor="end">KEPT</text>
+<line x1="884" y1="638" x2="1180" y2="638" stroke="rgba(244,245,242,.07)" stroke-width="1"/>
+<text x="884" y="664" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">inputs</text>
+<text x="1180" y="664" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="12" letter-spacing="2.4" fill="#b4ff42" text-anchor="end">KEPT</text>
+<line x1="884" y1="676" x2="1180" y2="676" stroke="rgba(244,245,242,.07)" stroke-width="1"/>
+<text x="884" y="702" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">assumptions</text>
+<text x="1180" y="702" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="12" letter-spacing="2.4" fill="#b4ff42" text-anchor="end">KEPT</text>
+<line x1="884" y1="714" x2="1180" y2="714" stroke="rgba(244,245,242,.07)" stroke-width="1"/>
+<text x="884" y="740" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">seed</text>
+<text x="1180" y="740" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="12" letter-spacing="2.4" fill="#b4ff42" text-anchor="end">KEPT</text>
+<polyline points="1208,600 1330,600 1330,230 360,230 360,296" fill="none" stroke="#b4ff42" stroke-width="2.5" marker-end="url(#ahA)"/>
+<text x="1364" y="536" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="14" letter-spacing="2.4" fill="#b4ff42">THE SAME QUESTION</text>
+<text x="1364" y="564" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="rgba(180,255,66,.85)">the same number,</text>
+<text x="1364" y="590" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="rgba(180,255,66,.85)">or UNAVAILABLE</text>
+</svg>

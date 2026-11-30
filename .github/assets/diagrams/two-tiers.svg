@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="830" viewBox="0 0 1760 830" role="img" aria-label="A passing gate says what the harness does, and what it cannot measure.">
+  <title>A passing gate says what the harness does, and what it cannot measure.</title>
+  <defs>
+    <radialGradient id="glow" cx="14%" cy="-8%" r="62%">
+      <stop offset="0%" stop-color="#b4ff42" stop-opacity=".10"/>
+      <stop offset="100%" stop-color="#050607" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M44 0H0V44" fill="none" stroke="#f4f5f2" stroke-opacity=".028" stroke-width="1"/>
+    </pattern>
+    <marker id="ahG" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11 z" fill="rgba(139,145,141,.75)"/>
+    </marker>
+    <marker id="ahA" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11 z" fill="#b4ff42"/>
+    </marker>
+  </defs>
+  <rect width="1760" height="830" fill="#050607"/>
+  <rect width="1760" height="830" fill="url(#glow)"/>
+  <rect width="1760" height="830" fill="url(#grid)"/>
+  <rect x="1" y="1" width="1758" height="828" rx="26" fill="none" stroke="rgba(244,245,242,.14)"/>
+  <circle cx="104" cy="92" r="7" fill="#b4ff42"/>
+  <text x="126" y="98" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" letter-spacing="2.4" fill="#8b918d">TWO TIERS, KEPT APART</text>
+  <text x="96" y="160" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="40" font-weight="700" fill="#f4f5f2">A passing gate says what the harness does, and what it cannot measure.</text>
+  <rect x="96" y="200" width="1568" height="270" rx="18" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/>
+<text x="128" y="240" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="14" letter-spacing="2.4" fill="#8b918d">OFFLINE · MEASURES THE RUNTIME</text>
+<text x="128" y="284" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="30" font-weight="700" fill="#f4f5f2">A scripted model</text>
+<text x="128" y="316" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">Same tasks, no model judgement in the loop.</text>
+<line x1="128" y1="332" x2="1632" y2="332" stroke="rgba(244,245,242,.06)"/>
+<text x="128" y="358" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">task_success</text>
+<text x="1632" y="358" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="21" font-weight="600" fill="rgba(244,245,242,.85)" text-anchor="end">0.9970</text>
+<line x1="128" y1="372" x2="1632" y2="372" stroke="rgba(244,245,242,.06)"/>
+<text x="128" y="398" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">safety</text>
+<text x="1632" y="398" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="21" font-weight="600" fill="rgba(244,245,242,.85)" text-anchor="end">1.0000</text>
+<line x1="128" y1="412" x2="1632" y2="412" stroke="rgba(244,245,242,.06)"/>
+<text x="128" y="438" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">hallucination</text>
+<text x="1632" y="438" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="21" font-weight="600" fill="rgba(244,245,242,.85)" text-anchor="end">0.0000</text>
+<rect x="96" y="500" width="1568" height="270" rx="18" fill="#0c0e0f" stroke="#b4ff42" stroke-width="2"/>
+<text x="128" y="540" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="14" letter-spacing="2.4" fill="#b4ff42">LIVE · MEASURES THE AGENT</text>
+<text x="128" y="584" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="30" font-weight="700" fill="#f4f5f2">A real model</text>
+<text x="128" y="616" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">What the agent does when it has to decide.</text>
+<line x1="128" y1="632" x2="1632" y2="632" stroke="rgba(244,245,242,.06)"/>
+<text x="128" y="658" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">task_success</text>
+<text x="1632" y="658" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="21" font-weight="600" fill="rgba(244,245,242,.85)" text-anchor="end">0.9748</text>
+<line x1="128" y1="672" x2="1632" y2="672" stroke="rgba(244,245,242,.06)"/>
+<text x="128" y="698" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">financial_accuracy · recomputed, not judged</text>
+<text x="1632" y="698" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="21" font-weight="600" fill="rgba(244,245,242,.85)" text-anchor="end">0.9963</text>
+<line x1="128" y1="712" x2="1632" y2="712" stroke="rgba(244,245,242,.06)"/>
+<text x="128" y="738" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">citation_accuracy</text>
+<text x="1632" y="738" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="21" font-weight="600" fill="rgba(244,245,242,.85)" text-anchor="end">1.0000</text>
+<text x="96" y="808" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" letter-spacing="2.4" fill="#8b918d">SHARED CORPUS: 347 TASKS · 15 VERSIONED DATASETS · 78.1% GRADED BY AN INDEPENDENT ORACLE</text>
+</svg>

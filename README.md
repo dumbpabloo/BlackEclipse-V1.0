@@ -1,11 +1,17 @@
 <div align="center">
 
-<img src=".github/assets/readme-hero.png" alt="Black Eclipse — an open-source agentic harness designed to help you automate finance" width="100%" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/diagrams/logo-on-dark.png">
+  <img src=".github/assets/diagrams/logo-on-light.png" alt="Black Eclipse" width="320" />
+</picture>
 
 <br />
+<br />
 
-**Agents that plan, call tools, run deterministic Python for the math, check their own
-sources, and keep a durable record of what they did — on your machine, with your own model.**
+**An open-source agentic harness designed to help you automate finance.**
+
+Agents that plan, call tools, run deterministic Python for the math, check their own
+sources, and keep a durable record of what they did — on your machine, with your own model.
 
 <br />
 
@@ -19,7 +25,7 @@ sources, and keep a durable record of what they did — on your machine, with yo
 
 <br />
 
-[**Features**](#features) · [**Use**](#use) · [**Needs**](#needs) · [**Install**](#install) · [**How it works**](#how-it-works) · [**Proof**](#proof) · [**Docs**](#documentation)
+[**Features**](#features) · [**Use**](#use) · [**Needs**](#needs) · [**Install**](#install) · [**How it works**](#how-it-works) · [**Proof**](#proof) · [**Trading**](#trading-is-gated) · [**Docs**](#documentation)
 
 </div>
 
@@ -35,9 +41,14 @@ Black Eclipse puts the pieces behind one agentic harness: a model that plans and
 explains, tools that declare their permissions and effects, deterministic engines that
 compute the numbers, and a controlled boundary before anything touches a broker.
 
-The rule that holds it together: **the model never invents a figure.** If a claim cannot
-be sourced or a metric cannot be computed, the run returns `UNAVAILABLE` and says what
-was missing.
+Two convictions shape it:
+
+- **A figure is computed, never asserted.** Arithmetic happens in Python with the
+  formula, inputs, assumptions and seed attached, so the same question produces the same
+  number — or an honest `UNAVAILABLE` naming what was missing.
+- **Autonomy needs a boundary the model cannot widen.** Tools carry permission and
+  effect classes, live execution needs an armed connection and a capped mandate, and an
+  order the operator did not approve does not exist.
 
 ---
 
@@ -58,11 +69,23 @@ Google, Mistral, Groq, any OpenAI-compatible endpoint, or Ollama locally.
 
 ---
 
+## A trade is a loop
+
+<img src=".github/assets/diagrams/loop.png" alt="A hunch becomes research, then a thesis kept in the workspace with its conviction, then sizing, then the one gate you control, then an order — and new evidence returns to the thesis, never straight to an order" width="100%" />
+
+Most agents answer a question and forget it. A thesis runs for weeks: you write down
+what would prove it wrong, and every filing, print and price move raises or lowers
+conviction. The workspace holds the thesis and the evidence; the operator holds the gate.
+
+*A hunch is not a thesis. Evidence moves conviction. The gate does not move.*
+
+---
+
 ## See it
 
 | Eclipse Agent | Bots | Workflows |
 |:---:|:---:|:---:|
-| ![The Eclipse Agent research surface, driven by slash commands and tools](Black-Eclipse-site/docs/figures/readme/02-agent.png) | ![Scheduled agents reporting what each source returned and what it could not](Black-Eclipse-site/docs/figures/readme/06-bots.png) | ![The Graph Studio library of typed, versioned graphs](Black-Eclipse-site/docs/figures/readme/05-graph-studio.png) |
+| ![The Eclipse Agent research surface, where a question is answered by tools and slash commands with the sources listed beside it](Black-Eclipse-site/docs/figures/readme/02-agent.png) | ![Scheduled agents reporting what each source returned and what it could not](Black-Eclipse-site/docs/figures/readme/06-bots.png) | ![The Graph Studio library of typed, versioned graphs, each one editable and re-runnable](Black-Eclipse-site/docs/figures/readme/05-graph-studio.png) |
 | The research surface | Scheduled agents; gaps marked `UNAVAILABLE` | Typed, versioned workflows |
 
 *Real captures of the running app — not mockups.*
@@ -74,14 +97,14 @@ Google, Mistral, Groq, any OpenAI-compatible endpoint, or Ollama locally.
 Six things people actually do with it. Each one is a run you can inspect afterwards —
 plan, tool calls, sources and receipts included.
 
-| Use it to… | Start with | What you get |
+| Use it to… | Say this | What you get |
 |---|---|---|
-| **Value a company** | Ask for a quarter, a valuation or a peer comparison | A cited report; the arithmetic shown with inputs and assumptions |
-| **Find setups** | Screen global markets, then open Market Bubbles | A ranked shortlist of real instruments, sized by traded value |
-| **Test an idea** | Write the strategy in Strategy Studio or in sandboxed Python | An equity curve, a walk-forward result and a grade |
-| **Run a morning brief** | Schedule a bot for 08:00 | A delivered briefing that lists what each source returned and what it could not |
-| **Reconcile your book** | Import broker trades into the journal | Allocation, risk and a discrepancy list |
-| **Paper-trade a mandate** | Backtest, approve, connect a demo account | One order under a capped mandate — or a refusal naming the missing gate |
+| **Value a company** | *"Value NVDA on the last reported quarter, cite the filings, and show the arithmetic."* | A cited report; the formula, inputs and assumptions behind every number |
+| **Find setups** | *"Screen US large caps for names at a 52-week high on above-average volume."* | A ranked shortlist of real instruments, sized by traded value |
+| **Test an idea** | *"Backtest a 20/60 moving-average crossover on the S&P 500 names and grade it."* | An equity curve, a walk-forward result and a verdict |
+| **Run a morning brief** | *"Every weekday at 08:00, brief me on my watchlist and say which sources failed."* | A delivered briefing that lists what each source returned and what it could not |
+| **Reconcile your book** | *"Import these broker trades and tell me what does not match my journal."* | Allocation, risk and a discrepancy list |
+| **Paper-trade a mandate** | *"Backtest it, then submit a demo order under a 1-lot mandate with a 2% stop."* | One order under a capped mandate — or a refusal naming the missing gate |
 
 **Who it is for:** investors who want to check the reasoning, quants who want the
 infrastructure, researchers who want the data and the math in one place, and developers
@@ -106,6 +129,10 @@ seeded market-data vault.
 | **Internet** | Needed for live prices, news and model calls. The app still opens and seeds its vault offline; unavailable data reads `UNAVAILABLE` |
 | **A broker** | Optional. Only needed for execution — research and backtesting do not require one |
 
+**Use the model you already pay for.** A provider key, an OpenAI-compatible endpoint, or
+a local Ollama model at `http://localhost:11434` — switchable mid-run, because nothing in
+the harness is tuned to one vendor.
+
 **What it does not need:** a cloud account, a database server, a vendor data licence, or
 an administrator prompt. Optional feature packs (browser automation, local ML, document
 reading, desktop control, advanced charting) are lazy — a missing pack degrades one
@@ -115,11 +142,11 @@ capability instead of blocking the install.
 
 ## Install
 
-**The desktop app** — Windows 10/11 (x64):
-[Download for Windows](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) ·
+**Download the app.** Windows 10/11 (x64):
+[BlackEclipse-Setup.exe](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) ·
 [all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases).
 
-Or from a terminal — the same artifact, verified and installed:
+**Or install from a terminal** — the same artifact, verified and installed:
 
 ```powershell
 # Windows (per-user, no administrator prompt)
@@ -193,11 +220,9 @@ pip install "git+https://github.com/dumbpabloo/BlackEclipse-V1.0.git#subdirector
 
 ## How it works
 
-```
-   plan ──▶ call tools ──▶ compute in Python ──▶ verify sources ──▶ act
-     ▲                                                              │
-     └──────────────── durable run, memory, receipts ◀──────────────┘
-```
+<img src=".github/assets/diagrams/one-turn.png" alt="One turn: the model plans, calls tools with declared permissions, Python computes, the sources are checked, and the answer shows the work — with UNAVAILABLE as a real exit and a durable run holding the plan, tool calls, sources and receipts" width="100%" />
+
+<img src=".github/assets/diagrams/math.png" alt="A figure is computed by the finance_facts and quant engines, and the receipt keeps the formula, inputs, assumptions and seed — so the same question gives the same number, or UNAVAILABLE" width="100%" />
 
 Three separations make it a harness rather than a chat wrapper:
 
@@ -217,6 +242,8 @@ Three separations make it a harness rather than a chat wrapper:
 
 Two evaluation tiers, kept apart on purpose: the offline tier measures the **runtime**
 with a scripted model, the live tier measures the **agent** with a real one.
+
+<img src=".github/assets/diagrams/two-tiers.png" alt="Two evaluation lanes kept apart: the offline tier measures the runtime with a scripted model, the live tier measures the agent with a real model, and both draw on the same 347-task corpus with 78.1% graded by an independent oracle" width="100%" />
 
 | Offline · runtime | Live · agent |
 |---|---|
@@ -248,7 +275,30 @@ Method and provenance: [`docs/harness/benchmarks.md`](Black-Eclipse-site/docs/ha
 
 ---
 
+## Trading is gated
+
+<img src=".github/assets/diagrams/governed-order.png" alt="One governed order: the model submits an intent, policy applies the guardrails, the operator gets an approval card for the exact order, a typed phrase or a pinned mandate authorizes a single use, the order is sent once with the connection's magic, the fill is reconciled against the broker, and the kill switch cancels only that magic" width="100%" />
+
+| | Demo | Armed live |
+|---|---|---|
+| **Default** | A connection you add yourself | **Off.** Arming is a separate operator action, cleared by a mode change, a failed probe, expiry or the kill switch |
+| **What authorizes an order** | An approval card, or an operator-created demo mandate for unattended runs | A per-order typed phrase, or a workflow-pinned mandate on an armed connection |
+| **The account** | The service refuses any account that does not report `trade_mode = demo` | The service refuses any account that does not report `real` |
+| **What caps it** | `TradePolicy` — margin, volume, spread, open positions, allowlist | The same policy, plus a non-zero magic, a positive `maxMargin` and a time box of 60 s to 8 h |
+| **Risk reduction** | Close and modify need no approval | Close and modify are arm-free, so cutting risk is never blocked |
+| **What it records** | Fills, positions and order state, reconciled against the broker | The same, durably, plus the arm reference and the approval that authorized it |
+
+`order_submit` is demo-only for the agent, enforced by mode (`LIVE_ORDER_REFUSED`). Live
+exits are always allowed. The kill switch cancels only orders carrying the connection's
+magic and refuses when that magic is 0. Gateway errors come back as typed codes —
+`ALGO_TRADING_DISABLED`, `DEMO_ACCOUNT_REQUIRED`, `LIVE_NOT_ARMED`, `LIVE_ARM_EXPIRED` —
+with the reason attached, never a 500.
+
+---
+
 ## Data sources
+
+<img src=".github/assets/diagrams/provenance.png" alt="Where a number came from: external sources are ingested into JDDS, read through an API route, and rendered on a screen that never calls a provider itself — and a source that is off or stale becomes UNAVAILABLE rather than a guess" width="100%" />
 
 The app does not ship a data licence of its own. Sources fall into three tiers:
 **included** (open data, no account, on by default), **connect your own** (you supply a
@@ -284,6 +334,8 @@ Settings surface follow.
 | Start here | What it answers |
 |---|---|
 | [QUICKSTART](Black-Eclipse-site/docs/QUICKSTART.md) | How do I run it and see something working? |
+| [CLI](Black-Eclipse-site/docs/CLI.md) | How do I run one turn from a script or CI? |
+| [Deliverable design](Black-Eclipse-site/docs/deliverable-design.md) | How should a generated report, deck or workbook look? |
 | [OVERVIEW](Black-Eclipse-site/docs/OVERVIEW.md) | What is this product, and what is the mental model? |
 | [ARCHITECTURE](Black-Eclipse-site/docs/ARCHITECTURE.md) | What are the layers and the big moving parts? |
 | [NAVIGATION](Black-Eclipse-site/docs/NAVIGATION.md) | Which file do I open to change X? |

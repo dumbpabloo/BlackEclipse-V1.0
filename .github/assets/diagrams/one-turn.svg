@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="830" viewBox="0 0 1760 830" role="img" aria-label="Plan, call, compute, verify — every step leaves a receipt.">
+  <title>Plan, call, compute, verify — every step leaves a receipt.</title>
+  <defs>
+    <radialGradient id="glow" cx="14%" cy="-8%" r="62%">
+      <stop offset="0%" stop-color="#b4ff42" stop-opacity=".10"/>
+      <stop offset="100%" stop-color="#050607" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M44 0H0V44" fill="none" stroke="#f4f5f2" stroke-opacity=".028" stroke-width="1"/>
+    </pattern>
+    <marker id="ahG" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11 z" fill="rgba(139,145,141,.75)"/>
+    </marker>
+    <marker id="ahA" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11 z" fill="#b4ff42"/>
+    </marker>
+  </defs>
+  <rect width="1760" height="830" fill="#050607"/>
+  <rect width="1760" height="830" fill="url(#glow)"/>
+  <rect width="1760" height="830" fill="url(#grid)"/>
+  <rect x="1" y="1" width="1758" height="828" rx="26" fill="none" stroke="rgba(244,245,242,.14)"/>
+  <circle cx="104" cy="92" r="7" fill="#b4ff42"/>
+  <text x="126" y="98" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" letter-spacing="2.4" fill="#8b918d">ONE TURN</text>
+  <text x="96" y="160" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="40" font-weight="700" fill="#f4f5f2">Plan, call, compute, verify — every step leaves a receipt.</text>
+  <rect x="98" y="330" width="268" height="185" rx="14" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/><text x="124" y="405.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">Plan</text><text x="124" y="432.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">the model writes</text><text x="124" y="459.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">the plan</text>
+<path d="M366 420 L422 420" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<rect x="422" y="330" width="268" height="185" rx="14" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/><text x="448" y="405.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">Call tools</text><text x="448" y="432.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">declared</text><text x="448" y="459.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">permissions</text>
+<path d="M690 420 L746 420" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<rect x="746" y="330" width="268" height="185" rx="14" fill="rgba(180,255,66,.05)" stroke="#b4ff42" stroke-width="2"/><text x="772" y="405.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">Compute</text><text x="772" y="432.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">python does</text><text x="772" y="459.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">the arithmetic</text>
+<path d="M1014 420 L1070 420" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<rect x="1070" y="330" width="268" height="185" rx="14" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/><text x="1096" y="405.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">Check sources</text><text x="1096" y="432.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">every claim keeps</text><text x="1096" y="459.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">its handle</text>
+<path d="M1338 420 L1394 420" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<rect x="1394" y="330" width="268" height="185" rx="14" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/><text x="1420" y="405.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">Answer</text><text x="1420" y="432.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">with the work</text><text x="1420" y="459.5" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">shown</text>
+<polyline points="1204,515 1204,582 1300,582" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" stroke-dasharray="8 8" marker-end="url(#ahG)"/>
+<rect x="1300" y="545" width="364" height="74" rx="12" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-dasharray="7 7"/>
+<text x="1324" y="575" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" letter-spacing="2.4" fill="rgba(139,145,141,.9)">NO SOURCE, NO INPUT</text>
+<text x="1324" y="603" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="21" font-weight="700" fill="#f4f5f2">UNAVAILABLE</text>
+<rect x="96" y="660" width="1568" height="112" rx="16" fill="#0c0e0f" stroke="rgba(244,245,242,.14)"/>
+<text x="128" y="704" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="26" font-weight="700" fill="#f4f5f2">Durable run</text>
+<text x="128" y="736" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">plan · tool calls · sources · receipts · memory</text>
+<text x="1632" y="700" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="14" letter-spacing="2.4" fill="rgba(139,145,141,.9)" text-anchor="end">RESUMABLE AFTER A CRASH</text>
+<text x="1632" y="730" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="14" letter-spacing="2.4" fill="rgba(139,145,141,.9)" text-anchor="end">AT-MOST-ONCE EFFECTS</text>
+</svg>

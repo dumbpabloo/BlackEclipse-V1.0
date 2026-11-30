@@ -4,6 +4,27 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-11-29
+
+- **docs(readme): logo-only header + six authored flow diagrams.** The public
+  README's banner art is gone: the header is now the wordmark alone, shipped as
+  two theme recolours (`logo-on-{dark,light}.png`) and selected with
+  `<picture>` + `prefers-color-scheme`, because the mark is white-on-transparent
+  and GitHub renders READMEs on both themes. The positioning sentence is real
+  text under the logo instead of baked into a bitmap. Six generated figures
+  (`loop`, `one-turn`, `math`, `governed-order`, `provenance`, `two-tiers`) replace
+  the ASCII loop sketch and four blocks of prose, on one visual grammar: lime
+  marks exactly one guarantee per figure, dashed outline is a scope or the
+  rejected path, mono gutter annotations argue rather than label. New
+  `scripts/make-readme-diagrams.js` + `npm run docs:readme-diagrams[:check]`
+  author the SVG and export the PNG with sharp — never a hand-edited bitmap.
+  Copy moves from the LangAlpha README: duelling convictions in "What it is",
+  quoted prompts in the Use table, bold benefit-first lead-ins, alt text as the
+  thesis sentence, and a Demo-vs-Armed comparison table that replaces four
+  paragraphs of trading rules. Deleted `.github/assets/readme-hero.{svg,png}`.
+  docs updated: `docs/public-readme.md` (§1 order, §3 header rule, new §3a figure
+  grammar, claim rows, copy rules 8-9), `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
 ## 2026-11-28
 
 - **chore(ci): re-pin the harness size budget so `main` CI goes green again.**
