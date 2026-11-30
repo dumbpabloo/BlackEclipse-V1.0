@@ -342,7 +342,8 @@ export type MapLayerType =
   | 'lines'
   | 'heatmap'
   | 'custom'
-  | 'symbol';
+  | 'symbol'
+  | 'circle';
 
 /** A single datum a layer can render. */
 export interface LayerDatum {
