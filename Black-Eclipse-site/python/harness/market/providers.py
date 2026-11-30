@@ -44,6 +44,31 @@ class RateLimit:
 # `eod` = end-of-day only; `reference` = daily official reference rates.
 Timeliness = str  # "realtime" | "delayed" | "eod" | "reference" | "unknown"
 
+#: The explicit user-facing label for a source. Never a best-case guess.
+DATA_STATUSES = ("live", "delayed", "unavailable")
+
+
+def data_status(descriptor: "ProviderDescriptor") -> tuple[str, str]:
+    """`(live | delayed | unavailable, reason)` for one source descriptor.
+
+    - an unimplemented adapter or an explicitly unconfigured credential is
+      UNAVAILABLE (a source nobody can call must not look live);
+    - `realtime` is LIVE;
+    - `delayed`/`eod`/`reference` are DELAYED, naming the cadence;
+    - an undeclared/unknown timeliness is UNAVAILABLE, because "unknown" cannot
+      honestly be presented as either live or delayed.
+    """
+    if not descriptor.implemented:
+        return "unavailable", "no adapter is implemented for this source"
+    if descriptor.configured is False:
+        return "unavailable", "the credential is not configured"
+    timeliness = str(descriptor.timeliness or "unknown").lower()
+    if timeliness == "realtime":
+        return "live", "the provider reports real-time data"
+    if timeliness in ("delayed", "eod", "reference"):
+        return "delayed", f"the provider reports {timeliness} data"
+    return "unavailable", "timeliness is not declared, so it cannot be labelled live or delayed"
+
 
 @dataclass
 class ProviderDescriptor:
@@ -94,6 +119,8 @@ class ProviderDescriptor:
             "intervals": list(self.intervals),
             "adjustments": self.adjustments,
             "timeliness": self.timeliness,
+            "dataStatus": data_status(self)[0],
+            "dataStatusReason": data_status(self)[1],
             "entitlement": self.entitlement,
             "upstream": self.upstream,
         }

@@ -18,9 +18,10 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, Callable, Coroutine, Optional
+from typing import Any, Callable, Coroutine, Iterator, Optional
 
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, ValidationError, create_model
@@ -34,6 +35,27 @@ ToolRisk = str  # "none" | "low" | "medium" | "high"
 # Run-scoped fallback context for the LangChain tool path. A ContextVar is
 # copied into each child task, so concurrent runs cannot overwrite each other.
 _ACTIVE_CTX: ContextVar[Optional[Any]] = ContextVar("harness_tool_context", default=None)
+
+# The tool call executing in THIS asyncio task. Set around the handler
+# invocation (below) so code tools can stamp their events with the call id
+# without adding a second dispatch seam. A ContextVar is task-local, so
+# parallel sibling calls never see each other's id.
+_CURRENT_TOOL_CALL: ContextVar[Optional[str]] = ContextVar("harness_tool_call", default=None)
+
+
+def current_tool_call() -> Optional[str]:
+    """The call id of the tool currently executing in this task, or None."""
+    return _CURRENT_TOOL_CALL.get()
+
+
+@contextmanager
+def bind_tool_call(call_id: str) -> Iterator[None]:
+    """Bind `call_id` for the duration of one tool handler."""
+    token = _CURRENT_TOOL_CALL.set(str(call_id or "") or None)
+    try:
+        yield
+    finally:
+        _CURRENT_TOOL_CALL.reset(token)
 
 TIMEOUT_FLOOR_MS = 100
 TIMEOUT_CEILING_MS = 120_000
@@ -333,7 +355,12 @@ class ToolContext:
     # agent-memory connection. Set by the graph from the service; None = the
     # `project_*` tools report the store as unavailable rather than pretending.
     project_store: Any = None
-    project_store: Any = None
+    # The run's project id (the front door's `projectId`), so `workspace_*` tools
+    # can default to the bound project without the model repeating it.
+    project_id: Optional[str] = None
+    # The per-project working directory service (agent.md/data/notes/tasks) on the
+    # ONE project store. None = the workspace tools report it as unavailable.
+    project_workspace: Any = None
     # The process-wide immutable research-dataset store (manifests + artifacts) on
     # the ONE agent-memory connection. Set by the graph from the service; None =
     # the dataset tools report UNAVAILABLE rather than pretending to persist.
@@ -696,10 +723,20 @@ class ToolRegistry:
             # asyncio before it can report WHY. `await_bounded` keeps the wait
             # bounded even when a handler swallows cancellation — a plain
             # `asyncio.wait_for` would hang the run behind such a handler.
-            output = await await_bounded(
-                tool.handler(clean, ctx), (effective_timeout + _TIMEOUT_GRACE_MS) / 1000
-            )
+            with bind_tool_call(call_id):
+                output = await await_bounded(
+                    tool.handler(clean, ctx), (effective_timeout + _TIMEOUT_GRACE_MS) / 1000
+                )
         except asyncio.TimeoutError:
+            try:
+                from .provenance.records import record_tool_execution  # noqa: PLC0415
+
+                record_tool_execution(
+                    ctx, tool=name, args=clean, text="", data=None, ok=False,
+                    error_code="TOOL_TIMEOUT", call_id=call_id,
+                )
+            except Exception:  # noqa: BLE001 - provenance is additive
+                pass
             return self._failure(
                 call_id, name, "TOOL_TIMEOUT",
                 f"Tool {name!r} timed out after {effective_timeout}ms "
@@ -707,9 +744,30 @@ class ToolRegistry:
                 started,
             )
         except Exception as exc:  # noqa: BLE001 - tool failures are data, not crashes
+            try:
+                from .provenance.records import record_tool_execution  # noqa: PLC0415
+
+                record_tool_execution(
+                    ctx, tool=name, args=clean, text="", data=None, ok=False,
+                    error_code="TOOL_ERROR", call_id=call_id,
+                )
+            except Exception:  # noqa: BLE001 - provenance is additive
+                pass
             return self._failure(call_id, name, "TOOL_ERROR", str(exc), started)
 
         text, data = output if isinstance(output, tuple) else (output, None)
+        # W9: one durable SourceRecord per executed tool call. It carries the
+        # redacted arguments and a result fingerprint, never the result body;
+        # the answer's citation collector remains a separate derived view.
+        try:
+            from .provenance.records import record_tool_execution  # noqa: PLC0415
+
+            record_tool_execution(
+                ctx, tool=name, args=clean, text=str(text), data=data, ok=True,
+                call_id=call_id,
+            )
+        except Exception:  # noqa: BLE001 - provenance is additive
+            pass
         # Fiduciary Gate provenance: record every `portfolio_*` call (a computation
         # or a consult) so the answer seam can verify actionable advice against
         # what the run actually did. Additive and best-effort — it never changes
@@ -905,5 +963,7 @@ __all__ = [
     "ToolResult",
     "ToolContext",
     "DataBridge",
+    "bind_tool_call",
+    "current_tool_call",
     "dumps",
 ]

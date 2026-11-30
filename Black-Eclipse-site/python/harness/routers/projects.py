@@ -212,4 +212,67 @@ async def detach_member(project_id: str, member_id: str,
     return {"detached": member_id}
 
 
+def _workspace() -> Any:
+    workspace = getattr(service, "project_workspace", None)
+    if workspace is None:
+        raise HTTPException(status_code=503,
+                            detail="the project workspace is unavailable in this runtime")
+    return workspace
+
+
+@router.get("/projects/{project_id}/workspace")
+async def list_workspace_files(project_id: str, prefix: str = "", limit: int = 200,
+                               _: bool = Depends(require_operator)) -> dict:
+    """The project's confined working files (agent.md, data/, notes/, tasks/)."""
+    from ..projects.workspace import WorkspaceError
+
+    try:
+        entries = _workspace().list(project_id, prefix=prefix, limit=max(1, min(limit, 500)))
+    except WorkspaceError as exc:
+        raise HTTPException(status_code=(404 if exc.code == "PROJECT_NOT_FOUND" else 422),
+                            detail={"code": exc.code, "message": exc.message}) from exc
+    return {"projectId": project_id, "files": [entry.to_dict() for entry in entries]}
+
+
+class WorkspaceFileWriteRequest(BaseModel):
+    """One text write into the confined project workspace (Files tab save)."""
+
+    path: str = Field(min_length=1, max_length=1024)
+    text: str = Field(default="", max_length=2 * 1024 * 1024)
+
+
+@router.post("/projects/{project_id}/workspace/file")
+async def write_workspace_file(project_id: str, body: WorkspaceFileWriteRequest,
+                               _: bool = Depends(require_operator)) -> dict:
+    """Overwrite one workspace text file (confined path, bounded bytes).
+
+    Editing in the Files tab goes through the SAME writer the agent uses, so the
+    workspace index and the on-disk file stay in step. Binary content is refused
+    by the writer, never guessed at.
+    """
+    from ..projects.workspace import WorkspaceError
+
+    try:
+        written = _workspace().write(project_id, body.path, body.text)
+    except WorkspaceError as exc:
+        status = 404 if exc.code in ("PROJECT_NOT_FOUND", "WORKSPACE_NOT_FOUND") else 422
+        raise HTTPException(status_code=status,
+                            detail={"code": exc.code, "message": exc.message}) from exc
+    return {"projectId": project_id, **written}
+
+
+@router.get("/projects/{project_id}/workspace/file")
+async def read_workspace_file(project_id: str, path: str,
+                              _: bool = Depends(require_operator)) -> dict:
+    """One workspace file's bounded text (binary is refused, never guessed)."""
+    from ..projects.workspace import WorkspaceError
+
+    try:
+        return _workspace().read(project_id, path)
+    except WorkspaceError as exc:
+        status = 404 if exc.code in ("PROJECT_NOT_FOUND", "WORKSPACE_NOT_FOUND") else 422
+        raise HTTPException(status_code=status,
+                            detail={"code": exc.code, "message": exc.message}) from exc
+
+
 __all__ = ["router"]

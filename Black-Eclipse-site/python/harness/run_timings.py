@@ -68,6 +68,8 @@ class RunTimings:
         self.delta_count = 0
         self.delta_chars = 0
         self.model_calls = 0
+        self.prompt_tokens = 0
+        self.cached_tokens = 0
         self._last_delta_at: Optional[float] = None
         self._gaps: list[float] = []
 
@@ -82,6 +84,17 @@ class RunTimings:
                 self.model_calls += 1
                 if self.first_request_at is None:
                     self.first_request_at = now
+            elif event_type == "model.completed":
+                data = data or {}
+                try:
+                    prompt = int(data.get("promptTokens") or 0)
+                    cached = int(data.get("cachedTokens") or 0)
+                except (TypeError, ValueError):
+                    prompt = cached = 0
+                if prompt > 0:
+                    self.prompt_tokens += prompt
+                    # Cached input can never exceed the prompt it belongs to.
+                    self.cached_tokens += max(0, min(cached, prompt))
             elif event_type == "model.first_token":
                 if self.first_token_at is None:
                     self.first_token_at = now
@@ -109,6 +122,12 @@ class RunTimings:
             "streamedChars": self.delta_chars,
             "modelCalls": self.model_calls,
         }
+        # Cached-input accounting: only when the provider actually reported it.
+        # A ratio invented from a missing number would be a fake optimisation.
+        if self.prompt_tokens > 0:
+            out["promptTokens"] = self.prompt_tokens
+            out["cachedTokens"] = self.cached_tokens
+            out["cachedRatio"] = round(self.cached_tokens / self.prompt_tokens, 4)
         if self.started_at is not None:
             out["totalMs"] = _ms(max(0.0, now - self.started_at))
             if self.first_request_at is not None:

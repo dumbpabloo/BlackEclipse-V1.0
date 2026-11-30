@@ -457,6 +457,7 @@ def _copy_skill_tree(source_folder: str, dest_folder: str, notices: list[str]) -
 
 def _normalize_candidate(
     candidate: _Candidate, staging_root: str, source: GitHubSource, notices: list[str],
+    *, status: str = "enabled", author: Optional[str] = None,
 ) -> tuple[Optional[str], Optional[str]]:
     """Materialize one candidate as `staging_root/.black-eclipse/skills/<id>/`.
 
@@ -504,8 +505,8 @@ def _normalize_candidate(
     raw.setdefault("version", "1.0.0")
     raw.setdefault("category", "research")
     raw.setdefault("description", candidate.description or candidate.name)
-    raw.setdefault("author", f"github:{source.owner}/{source.repo}")
-    raw["status"] = "enabled"
+    raw.setdefault("author", author or f"github:{source.owner}/{source.repo}")
+    raw["status"] = status
     if raw.get("origin") not in ("builtin", "author", "learning"):
         raw["origin"] = "author"
     try:

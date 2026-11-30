@@ -18,12 +18,14 @@ from .openai import (
     OpenAICompatibleAdapter,
     OpenCodeAdapter,
 )
+from .responses import ResponsesAdapter
 
 # Map `ProviderSpec.kind` (and a few provider ids whose kind is shared) to an
 # adapter. Anything not listed uses the delegating default, so an unknown but
 # catalog-known kind still works.
 _ADAPTERS: dict[str, type[ProviderAdapter]] = {
     "openai": OpenAIAdapter,
+    "openai_responses": ResponsesAdapter,
     "openai_compatible": OpenAICompatibleAdapter,
     "anthropic": AnthropicAdapter,
     "google": GoogleAdapter,
@@ -32,6 +34,7 @@ _ADAPTERS: dict[str, type[ProviderAdapter]] = {
 }
 
 _FAMILY_ADAPTERS: dict[str, type[ProviderAdapter]] = {
+    "openai-responses": ResponsesAdapter,
     "ollama": OllamaAdapter,
     "lmstudio": LocalAdapter,
     "local": LocalAdapter,

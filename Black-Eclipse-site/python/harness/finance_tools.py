@@ -840,6 +840,12 @@ def register_finance_tools(registry: ToolRegistry) -> None:
         register_modeling_tools(registry)
     except Exception:  # noqa: BLE001 - modeling is optional; never block finance tools
         pass
+    try:
+        from .workbooks.tools import register_workbook_tools  # noqa: PLC0415
+
+        register_workbook_tools(registry)
+    except Exception:  # noqa: BLE001 - workbooks are optional; never block finance tools
+        pass
 
 
 __all__ = ["register_finance_tools", "DataBridge"]

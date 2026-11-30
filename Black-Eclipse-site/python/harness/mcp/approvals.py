@@ -756,7 +756,9 @@ def make_effect_authorizer(approvals: ApprovalStore, run_id: str, emitter: Any =
         # for this tool on this server. Unknown effects never reach here.
         grants = getattr(approvals, "grants", None)
         if grants is not None and grants.matches("mcp_tool", server_id, original) is not None:
-            _mark_authorized(ctx, digest)
+            _bind_authorization(
+                ctx, digest, tool=tool, args=clean_args, run_id=run_id,
+            )
             if emitter is not None:
                 await emitter.emit("mcp.tool.approved", {
                     "serverId": server_id, "tool": original,
@@ -766,7 +768,9 @@ def make_effect_authorizer(approvals: ApprovalStore, run_id: str, emitter: Any =
             return True
         claimed = approvals.consume(server_id, original, clean_args)
         if claimed is not None:
-            _mark_authorized(ctx, digest)
+            _bind_authorization(
+                ctx, digest, tool=tool, args=clean_args, run_id=run_id,
+            )
             if emitter is not None:
                 await emitter.emit("mcp.tool.approved", {
                     "serverId": server_id, "tool": original,
@@ -841,6 +845,36 @@ def make_effect_authorizer(approvals: ApprovalStore, run_id: str, emitter: Any =
 def _pause_requested(ctx: Any) -> bool:
     """Whether the run opted into blocking approval cards for this call."""
     return bool(ctx is not None and getattr(ctx, "pause_for_approval", False))
+
+
+def _bind_authorization(
+    ctx: Any,
+    digest: str,
+    *,
+    tool: Any,
+    args: dict[str, Any],
+    run_id: str,
+) -> None:
+    """Mark the call-scope authorized AND mint the C6 effect token for it.
+
+    The token binds this approval to the exact tool/arguments/run, so the
+    executor's `enforce_call` check still passes under `HARNESS_EFFECT_TOKENS=
+    enforce`. Without this, an MCP write could be approved here and then refused
+    (or, under shadow mode, only recorded) at the executor seam.
+    """
+    _mark_authorized(ctx, digest)
+    try:
+        from ..security.effect_tokens import attach_token  # noqa: PLC0415
+
+        attach_token(
+            ctx,
+            run_id=run_id,
+            tool=str(getattr(tool, "name", "") or ""),
+            args=args,
+            tenant_id=getattr(ctx, "tenant_id", None) if ctx is not None else None,
+        )
+    except Exception:  # noqa: BLE001 - token minting must never break the approval
+        return
 
 
 def _mark_authorized(ctx: Any, digest: str) -> None:

@@ -189,6 +189,30 @@ def _extract_usage(message: Any) -> tuple[int, int]:
     return prompt, completion
 
 
+def _extract_cached_tokens(message: Any) -> int:
+    """Best-effort cached-input tokens from a LangChain message.
+
+    OpenAI-compatible endpoints report `prompt_tokens_details.cached_tokens`;
+    LangChain's `usage_metadata.input_token_details.cache_read` carries the same
+    number for providers that support it. Anything else yields 0 - a cache ratio
+    is only reported when the provider actually reported cached tokens.
+    """
+    cached = 0
+    usage = getattr(message, "usage_metadata", None)
+    if isinstance(usage, dict):
+        details = usage.get("input_token_details") or {}
+        if isinstance(details, dict):
+            cached = int(details.get("cache_read") or details.get("cached_tokens") or 0)
+    meta = getattr(message, "response_metadata", None) or {}
+    if isinstance(meta, dict) and not cached:
+        raw = meta.get("token_usage") or meta.get("usage") or {}
+        if isinstance(raw, dict):
+            details = raw.get("prompt_tokens_details") or raw.get("input_tokens_details") or {}
+            if isinstance(details, dict):
+                cached = int(details.get("cached_tokens") or details.get("cache_read") or 0)
+    return max(0, cached)
+
+
 def resolve_agent(request: RunRequest) -> AgentConfig:
     """Resolve the agent Python-side: explicit override, else id, else default.
 
@@ -777,7 +801,11 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         # Quant Engine store (strategies + experiments) on the ONE agent-memory
         # connection, so `quant_*` tools persist and replay research.
         quant_store=getattr(quant, "store", None),
-    project_store=project_store,
+        project_store=project_store,
+        project_id=getattr(request, "projectId", None),
+        project_workspace=(
+            getattr(project_store, "workspace", None) if project_store is not None else None
+        ),
         # Immutable versioned research datasets (manifests + gzipped artifacts),
         # so `build_research_dataset`/`query_dataset` persist reproducible data.
         dataset_store=getattr(quant, "dataset_store", None),
@@ -1139,6 +1167,15 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
                 pass
             tool_calls = []
         step_prompt, step_completion = _extract_usage(response)
+        step_cached = _extract_cached_tokens(response)
+        # W13: persist this response's opaque reasoning items for the session so
+        # the next turn can replay them to the same provider/wire style.
+        try:
+            from .model_runtime.reasoning_replay import save_from_response  # noqa: PLC0415
+
+            save_from_response(store, request, response)
+        except Exception:  # noqa: BLE001 - persistence must never break a run
+            pass
         total_prompt = state.get("prompt_tokens", 0) + step_prompt
         total_completion = state.get("completion_tokens", 0) + step_completion
         await emitter.emit(
@@ -1148,6 +1185,7 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
                 "hasToolCalls": bool(tool_calls),
                 "promptTokens": step_prompt,
                 "completionTokens": step_completion,
+                "cachedTokens": step_cached,
                 "totalTokens": step_prompt + step_completion,
             },
         )
@@ -1849,6 +1887,20 @@ async def execute_run(
                                           project_store)
     if project_brief:
         runtime_context = f"{runtime_context}\n\n{project_brief}"
+    # The project's working directory index: a bounded projection (agent.md
+    # excerpt + recent paths), never file contents. It is per-run and excluded
+    # from the cache key, exactly like the project brief.
+    project_id = getattr(request, "projectId", None)
+    project_workspace = getattr(project_store, "workspace", None) if project_store is not None else None
+    if project_id and project_workspace is not None:
+        try:
+            workspace_index = project_workspace.index(
+                str(project_id), run_id=getattr(request, "runId", None),
+            )
+        except Exception:  # noqa: BLE001 - a workspace must never break the run
+            workspace_index = ""
+        if workspace_index:
+            runtime_context = f"{runtime_context}\n\n{workspace_index}"
     # Round 3 / W4 (ADR-H287): the REPO MAP and the SEEDED relevant slice. The
     # map is built eagerly and deterministically, so the model no longer has to
     # guess a path to find out what exists. Its digest is the cache key's
@@ -1889,6 +1941,7 @@ async def execute_run(
             "stableChars": _stable_chars,
             "markerCount": _cache.marker_count,
             "markerKind": _cache.marker_kind,
+            "cachePoints": list(_cache.cache_points),
             "stableSegmentIds": list(_cache.stable_segment_ids),
         })
 
@@ -1922,6 +1975,17 @@ async def execute_run(
         history_messages, dropped_block, dropped_turns = await _dropped_context_block(
             request, memory_service, emitter, budget, emit=False,
         )
+
+    # W13: attach this session's own reasoning trace to the last assistant turn
+    # when the wire style matches. A mismatch is dropped, never coerced.
+    try:
+        from .model_runtime.reasoning_replay import load_for_request  # noqa: PLC0415
+
+        replay = load_for_request(store, request, history_messages)
+        if replay.applied:
+            history_messages = replay.messages
+    except Exception:  # noqa: BLE001 - replay must never break a run
+        replay = None
 
     # W2 ladder: at a hard/emergency gate the assembled prompt is pruned and,
     # if still under pressure, summarised before the first call. The decision and
@@ -2692,8 +2756,20 @@ def _assemble_run_messages(
     Only the number of history messages varies per budget; the system-prompt
     head and the per-run block order are byte-stable within a run. The
     run-scoped `runtime_context` block sits immediately after the system head so
-    the stable head prefix is unaffected.
+    the stable head prefix is unaffected. Its ROLE follows the provider (W13):
+    `developer` for OpenAI/Responses, `system` for Anthropic/GLM, `user` for an
+    unknown OpenAI-compatible gateway ? the slot never moves.
     """
+    context_message: Optional[BaseMessage] = None
+    if runtime_context:
+        try:
+            from .model_runtime.context_channel import build_context_message, model_context_role  # noqa: PLC0415
+
+            context_message = build_context_message(
+                runtime_context, model_context_role(request.modelSettings),
+            )
+        except Exception:  # noqa: BLE001 - a channel mapping must never break a run
+            context_message = SystemMessage(content=runtime_context)
     return [
         SystemMessage(content=system_prompt),
         *history_messages,
@@ -2705,7 +2781,7 @@ def _assemble_run_messages(
         # W2: run date/time is volatile. It must sit AFTER history so the
         # reusable prefix (system + tools + early history) stays cacheable; it
         # still precedes the user turn so the model reads it as context.
-        *([SystemMessage(content=runtime_context)] if runtime_context else []),
+        *([context_message] if context_message is not None else []),
         HumanMessage(content=_user_content(request)),
     ]
 

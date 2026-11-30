@@ -1,5 +1,9 @@
 # PDF Documents
 
+> Read `docs/deliverable-design.md` before writing. It is the authority for
+> report typography, margins, number alignment, colour and print rules; this
+> skill covers the workflow.
+
 ## Purpose
 
 Produce or manipulate PDF files and verify page count and text extraction.
@@ -18,7 +22,10 @@ Produce or manipulate PDF files and verify page count and text extraction.
 
 1. Confirm the action and the source files.
 2. Create or transform the PDF and record the output path.
-3. Verify page count, file size, and text extraction.
+3. Call `deliverable_verify` on the artifact BEFORE presenting it. It checks the
+   page count, the PDF text layer and renders page 1; look at the rendered image.
+   A missing renderer is reported as `unavailable` - say so rather than claiming
+   the page looked right.
 4. For scans, run OCR and label low-confidence regions.
 5. Report any failed file explicitly.
 

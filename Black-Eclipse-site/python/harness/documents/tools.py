@@ -127,10 +127,12 @@ def register_document_authoring_tools(registry: ToolRegistry) -> list[str]:
     if registry.get("document_create") is not None:
         from .report_tools import register_report_tools  # noqa: PLC0415
         from .edit.tools import register_document_edit_tools  # noqa: PLC0415
+        from .verify import register_deliverable_verify_tool  # noqa: PLC0415
 
         return [
             *register_report_tools(registry),
             *register_document_edit_tools(registry),
+            *register_deliverable_verify_tool(registry),
             *register_file_locate_tool(registry),
         ]
     registry.register(ToolDefinition(
@@ -218,11 +220,13 @@ def register_document_authoring_tools(registry: ToolRegistry) -> list[str]:
     ))
     from .report_tools import register_report_tools  # noqa: PLC0415
     from .edit.tools import register_document_edit_tools  # noqa: PLC0415
+    from .verify import register_deliverable_verify_tool  # noqa: PLC0415
 
     return [
         "document_create",
         *register_report_tools(registry),
         *register_document_edit_tools(registry),
+        *register_deliverable_verify_tool(registry),
         *register_file_locate_tool(registry),
     ]
 

@@ -98,10 +98,12 @@ from .routers.quant_system import router as quant_system_router
 from .routers.projects import router as projects_router
 from .routers.gallery import router as gallery_router
 from .routers.pine import router as pine_router
+from .routers.sharing import router as sharing_router
 from .routers.research import router as research_router
 from .routers.research_data import router as research_data_router
 from .routers.search import router as search_router
 from .routers.sources import router as sources_router
+from .routers.provenance import router as provenance_router
 from .routers.security import router as security_router, security_health_safe
 from .routers.sessions import router as sessions_router
 from .routers.skills import router as skills_router
@@ -189,10 +191,12 @@ app.include_router(quant_system_router)
 app.include_router(projects_router)
 app.include_router(gallery_router)
 app.include_router(pine_router)
+app.include_router(sharing_router)
 app.include_router(research_router)
 app.include_router(research_data_router)
 app.include_router(search_router)
 app.include_router(sources_router)
+app.include_router(provenance_router)
 app.include_router(security_router)
 app.include_router(sessions_router)
 app.include_router(skills_router)

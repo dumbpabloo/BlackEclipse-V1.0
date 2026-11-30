@@ -291,6 +291,76 @@ async def python_chart(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any
     return text, data
 
 
+
+async def chart_annotate(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
+    """Persist/list/remove chart annotations (W22). One store, provenance required."""
+    from .annotations import AnnotationError, AnnotationStore
+
+    memory = getattr(ctx, "memory_store", None)
+    if memory is None:
+        return (
+            "ANNOTATION_STORE_UNAVAILABLE: the annotation store is unavailable in this run.",
+            {"status": "ERROR", "error": {"code": "ANNOTATION_STORE_UNAVAILABLE"}},
+        )
+    store = AnnotationStore(memory)
+    action = str(args.get("action") or "list").strip().lower()
+    try:
+        if action == "add":
+            record = store.add(
+                str(args.get("symbol") or ""),
+                str(args.get("timeframe") or "1D"),
+                str(args.get("kind") or ""),
+                args.get("payload") if isinstance(args.get("payload"), dict) else {},
+                label=str(args.get("label") or ""),
+                note=str(args.get("note") or ""),
+                source=str(args.get("source") or ""),
+                is_opinion=bool(args.get("isOpinion", False)),
+            )
+            return (
+                f"Saved {record['kind']} annotation {record['id']} on {record['symbol']} "
+                f"({record['timeframe']}).",
+                {"status": "OK", "annotation": record},
+            )
+        if action == "remove":
+            removed = store.remove(str(args.get("id") or ""))
+            return (
+                "Removed the annotation." if removed else "No annotation with that id.",
+                {"status": "OK" if removed else "NOT_FOUND", "removed": removed},
+            )
+        if action == "comment":
+            comment = store.add_comment(
+                str(args.get("id") or ""),
+                str(args.get("body") or ""),
+                source=str(args.get("source") or ""),
+                is_opinion=bool(args.get("isOpinion", False)),
+            )
+            return (
+                f"Added a comment to annotation {comment['annotationId']}.",
+                {"status": "OK", "comment": comment},
+            )
+        if action == "comments":
+            annotation_id = str(args.get("id") or "")
+            comments = store.comments(annotation_id)
+            return (
+                f"{len(comments)} comment(s) on {annotation_id}.",
+                {"status": "OK", "comments": comments},
+            )
+        if action != "list":
+            return "ANNOTATION_ACTION_INVALID: action must be add, list, comment, comments or remove.", {"status": "ERROR"}
+        records = store.list(
+            str(args.get("symbol") or ""),
+            str(args.get("timeframe") or "") or None,
+        )
+        return (
+            f"{len(records)} annotation(s) for {str(args.get('symbol') or '').upper()}.",
+            {"status": "OK", "annotations": records},
+        )
+    except AnnotationError as exc:
+        return f"{exc.code}: {exc.message}", {"status": "ERROR", "error": {"code": exc.code, "message": exc.message}}
+    except Exception as exc:  # noqa: BLE001 - a store error is reported, never a fake success
+        return f"ANNOTATION_ERROR: {exc}", {"status": "ERROR"}
+
+
 def register_chart_tools(registry: ToolRegistry) -> list[str]:
     """Register the chart engine's agent tools."""
     registry.register(ToolDefinition(
@@ -304,7 +374,35 @@ def register_chart_tools(registry: ToolRegistry) -> list[str]:
         handler=python_chart,
         permission="read", risk="low", timeout_ms=120_000,
     ))
-    return ["python_chart"]
+    registry.register(ToolDefinition(
+        name="chart_annotate",
+        description=(
+            "Save, list or remove persistent chart annotations (horizontal line, price zone, "
+            "time marker) and attach comments to one annotation. Every annotation/comment "
+            "MUST cite a source or be marked isOpinion=true; unsourced text is refused. "
+            "Annotations survive restarts and render on the ECharts price chart."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["add", "list", "comment", "comments", "remove"]},
+                "symbol": {"type": "string"},
+                "timeframe": {"type": "string", "enum": ["1m", "5m", "15m", "30m", "1h", "4h", "1D", "1W", "1M", "*"]},
+                "kind": {"type": "string", "enum": ["line", "zone", "marker"]},
+                "payload": {"type": "object", "description": "line:{price}; zone:{low,high}; marker:{price,time}"},
+                "label": {"type": "string"},
+                "note": {"type": "string"},
+                "source": {"type": "string"},
+                "isOpinion": {"type": "boolean"},
+                "id": {"type": "string", "description": "annotation id for remove/comment/comments"},
+                "body": {"type": "string", "description": "comment text for action=comment"},
+            },
+            "required": ["action"],
+        },
+        handler=chart_annotate,
+        permission="write", effect="write", risk="low", timeout_ms=30_000,
+    ))
+    return ["python_chart", "chart_annotate"]
 
 
 __all__ = [
@@ -312,6 +410,7 @@ __all__ = [
     "CHART_RENDER_FAILED",
     "CHART_RENDER_UNAVAILABLE",
     "CHART_SPEC_INVALID",
+    "chart_annotate",
     "chart_schema",
     "python_chart",
     "register_chart_tools",

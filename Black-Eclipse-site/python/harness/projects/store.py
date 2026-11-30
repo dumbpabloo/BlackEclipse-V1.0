@@ -126,6 +126,13 @@ class ProjectStore:
     def __init__(self, store: Any) -> None:
         self._store = store
         self._ensure_schema()
+        # The project's working directory (agent.md/data/notes/tasks) is created
+        # lazily; constructing the workspace service only ensures its manifest
+        # table. Kept here so every caller that has a ProjectStore also has the
+        # one workspace seam (no second registry or path resolver).
+        from .workspace import ProjectWorkspace  # noqa: PLC0415
+
+        self.workspace = ProjectWorkspace(self)
 
     @property
     def _db(self):
