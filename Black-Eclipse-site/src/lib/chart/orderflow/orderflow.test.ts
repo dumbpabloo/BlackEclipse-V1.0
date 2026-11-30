@@ -88,6 +88,17 @@ describe('footprint', () => {
     expect(gap.map((c) => c.start)).toEqual([0, 180_000]);
   });
 
+  it('returns levels ascending regardless of print order', () => {
+    const [column] = buildFootprint(
+      [
+        trade({ time: 0, price: 101, qty: 1 }),
+        trade({ time: 0, price: 100, qty: 1 }),
+      ],
+      { bucketMs: 60_000, step: 1 }
+    );
+    expect(column.levels.map((l) => l.price)).toEqual([100, 101]);
+  });
+
   it('bins by side when asked, which moves edge prints', () => {
     const prints = [
       trade({ time: 0, price: 100.6, qty: 1, side: 'sell' }),
@@ -123,6 +134,15 @@ describe('diagonal imbalance', () => {
     expect(marks).toContainEqual({ price: 100, side: 'sell', ratioPercent: 300 });
     // buy at 101 vs sell at 102 (absent) -> ignored because zeros are ignored
     expect(marks.some((m) => m.side === 'buy')).toBe(false);
+  });
+
+  it('never compares a cell with itself at the column edge', () => {
+    const [column] = buildFootprint(
+      [trade({ time: 0, price: 100, qty: 5, side: 'buy' }), trade({ time: 0, price: 100, qty: 5, side: 'sell' })],
+      { bucketMs: 60_000, step: 1 }
+    );
+    // A lone level has no diagonal neighbour, so no imbalance at any threshold.
+    expect(footprintImbalances(column, { thresholdPercent: 10 })).toEqual([]);
   });
 
   it('respects the threshold', () => {

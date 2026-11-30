@@ -83,6 +83,7 @@ interface MutableLevel {
 
 function finalizeColumn(column: FootprintColumn, step: number): FootprintColumn {
   const levels = column.levels.slice().sort((a, b) => a.price - b.price);
+  column.levels = levels;
   let poc: number | null = null;
   let pocVolume = -1;
   let maxBidAsk = 0;
@@ -229,8 +230,8 @@ export function footprintImbalances(
   for (const level of column.levels) {
     if (ignoreZeros && level.sell === 0 && level.buy === 0) continue;
     if (level.sell > 0) {
-      const above = byPrice.get(nextLevel(column, level.price, 1));
-      const buyAbove = above?.buy ?? 0;
+      const abovePrice = nextLevel(column, level.price, 1);
+      const buyAbove = abovePrice == null ? 0 : (byPrice.get(abovePrice)?.buy ?? 0);
       // A zero diagonal cannot form a ratio. With `ignoreZeros` (the default)
       // that is simply not an imbalance; without it, treat it as unbounded.
       if (buyAbove <= 0) {
@@ -242,8 +243,8 @@ export function footprintImbalances(
       }
     }
     if (level.buy > 0) {
-      const below = byPrice.get(nextLevel(column, level.price, -1));
-      const sellBelow = below?.sell ?? 0;
+      const belowPrice = nextLevel(column, level.price, -1);
+      const sellBelow = belowPrice == null ? 0 : (byPrice.get(belowPrice)?.sell ?? 0);
       if (sellBelow <= 0) {
         if (ignoreZeros) continue;
       }
@@ -256,8 +257,8 @@ export function footprintImbalances(
   return marks;
 }
 
-/** The actual neighbouring level price in the column (steps are not uniform). */
-function nextLevel(column: FootprintColumn, price: number, direction: 1 | -1): number {
+/** The actual neighbouring level price in the column, or `null` at an edge. */
+function nextLevel(column: FootprintColumn, price: number, direction: 1 | -1): number | null {
   let best: number | null = null;
   for (const level of column.levels) {
     if (direction === 1 ? level.price > price : level.price < price) {
@@ -266,5 +267,5 @@ function nextLevel(column: FootprintColumn, price: number, direction: 1 | -1): n
       }
     }
   }
-  return best ?? price;
+  return best;
 }
