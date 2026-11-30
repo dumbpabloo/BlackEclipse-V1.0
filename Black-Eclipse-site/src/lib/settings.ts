@@ -140,6 +140,13 @@ export interface LLMConfig {
    */
   temperature?: number;
   /**
+   * OpenAI wire protocol for this connection: `chat` (chat-completions, the
+   * default) or `responses` (the native Responses API, which carries a reasoning
+   * effort dial and encrypted reasoning items). Only meaningful for the OpenAI
+   * protocol; other providers ignore it. Absent = chat-completions.
+   */
+  apiStyle?: "chat" | "responses";
+  /**
    * Optional max output tokens for one model response. Absent means the
    * provider's default. Applied per provider (OpenAI/Mistral/Groq/Anthropic
    * `max_tokens`, Gemini `max_output_tokens`).

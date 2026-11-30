@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { coerceToolCard } from './tool-cards';
+
+function valid(overrides: Record<string, unknown> = {}) {
+  return {
+    schemaVersion: 1,
+    kind: 'quote',
+    title: 'AAPL',
+    symbol: 'AAPL',
+    asOf: '2026-11-29T14:00:00Z',
+    source: 'jdds',
+    status: 'ok',
+    fields: [{ label: 'Price', value: '210.42' }],
+    table: null,
+    note: '',
+    payloadSha256: 'a'.repeat(64),
+    ...overrides,
+  };
+}
+
+describe('coerceToolCard', () => {
+  it('accepts a valid card', () => {
+    const card = coerceToolCard(valid());
+    expect(card?.kind).toBe('quote');
+    expect(card?.fields[0]).toEqual({ label: 'Price', value: '210.42' });
+  });
+
+  it('drops a wrong schema version or an unknown kind', () => {
+    expect(coerceToolCard(valid({ schemaVersion: 2 }))).toBeNull();
+    expect(coerceToolCard(valid({ kind: 'not_a_kind' }))).toBeNull();
+  });
+
+  it('drops a card with no usable fields or table', () => {
+    expect(coerceToolCard(valid({ fields: [] }))).toBeNull();
+    expect(coerceToolCard(valid({ fields: [{ label: '', value: '' }] }))).toBeNull();
+  });
+
+  it('bounds fields and table rows and drops malformed entries', () => {
+    const fields = Array.from({ length: 30 }, (_, index) => ({
+      label: `F${index}`,
+      value: String(index),
+    }));
+    fields.push({ label: '', value: 'bad' } as never);
+    const rows = Array.from({ length: 30 }, (_, index) => ({ a: index, b: index * 2 }));
+    const card = coerceToolCard(valid({
+      fields,
+      table: {
+        columns: [
+          { key: 'a', label: 'A' },
+          { key: '', label: 'Bad' },
+          { key: 'b', label: 'B' },
+        ],
+        rows,
+      },
+    }));
+    expect(card?.fields).toHaveLength(12);
+    expect(card?.table?.columns).toHaveLength(2);
+    expect(card?.table?.rows).toHaveLength(12);
+  });
+
+  it('normalises an unknown status to ok', () => {
+    expect(coerceToolCard(valid({ status: 'weird' }))?.status).toBe('ok');
+    expect(coerceToolCard(valid({ status: 'stale' }))?.status).toBe('stale');
+  });
+
+  it('rejects non-objects', () => {
+    expect(coerceToolCard(null)).toBeNull();
+    expect(coerceToolCard('card')).toBeNull();
+    expect(coerceToolCard({})).toBeNull();
+  });
+});

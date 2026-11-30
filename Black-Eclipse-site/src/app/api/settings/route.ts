@@ -74,6 +74,9 @@ function maskLLMConfig(llm: Awaited<ReturnType<typeof getLLMConfig>>) {
     // reflect the saved values. Absent = Auto (the provider's own default).
     temperature: llm.temperature,
     maxTokens: llm.maxTokens,
+    // The OpenAI wire protocol is not a secret; round-trip it so the control
+    // reflects the saved choice. Absent = chat-completions.
+    apiStyle: llm.apiStyle,
     // The reasoning-effort override ("model variant") is not a secret either;
     // round-trip it so the picker reflects the saved choice. Absent = Auto.
     reasoningEffort: llm.reasoningEffort,

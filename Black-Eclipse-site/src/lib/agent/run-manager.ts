@@ -343,6 +343,7 @@ class RunManager {
           durationMs: event.durationMs,
           code: event.code,
           summary: event.summary,
+          card: event.card,
         });
         t.activities = [...run.activityState.activities];
         this.emit(run, true);
@@ -352,8 +353,13 @@ class RunManager {
         const byPath = new Map(t.changes.map((c) => [c.path, c] as const));
         for (const item of event.items) {
           const previous = byPath.get(item.path);
+          const toolCallIds = [
+            ...(previous?.toolCallIds ?? []),
+            ...(item.toolCallIds ?? []),
+          ].filter((id, index, all) => Boolean(id) && all.indexOf(id) === index);
           byPath.set(item.path, {
             ...item,
+            ...(toolCallIds.length > 0 ? { toolCallIds } : {}),
             edits: previous ? (previous.edits ?? 1) + 1 : 1,
           });
         }

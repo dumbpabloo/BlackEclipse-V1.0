@@ -150,6 +150,29 @@ describe('normalizeHarnessEvent', () => {
     });
   });
 
+  it('carries the tool call id and bounded diagnostics on a change', () => {
+    const e = normalizeHarnessEvent('fs.code_edit.applied', {
+      type: 'fs.code_edit.applied',
+      data: {
+        previews: [{
+          path: 'src/app.py', op: 'modify', diff: '-beta\n+BETA',
+          additions: 1, deletions: 1, toolCallId: 'call_1',
+          diagnostics: {
+            errors: 1, warnings: 0, count: 1, shown: 1, truncated: 0,
+            engine: 'lsp', lsp: 'ok',
+            items: [{ severity: 'error', line: 2, column: 4, message: 'not defined' }],
+          },
+        }],
+      },
+    });
+    if (e?.kind !== 'changes') throw new Error('expected a changes event');
+    expect(e.items[0]).toMatchObject({
+      path: 'src/app.py',
+      toolCallIds: ['call_1'],
+      diagnostics: { errors: 1, items: [{ severity: 'error', line: 2, column: 4, message: 'not defined' }] },
+    });
+  });
+
   it('maps fs previews â€” a multi-file change arrives as several items', () => {
     const e = normalizeHarnessEvent('fs.apply_diff', {
       type: 'fs.apply_diff',

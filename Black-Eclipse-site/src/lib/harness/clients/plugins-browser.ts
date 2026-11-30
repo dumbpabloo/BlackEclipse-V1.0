@@ -205,3 +205,35 @@ export function authLogout(id: string): Promise<unknown> {
 export function webhookTargets(id: string): Promise<{ webhooks: WebhookTarget[] }> {
   return api(`/${encodeURIComponent(id)}/webhooks`);
 }
+
+
+/** Import an Agent Plugins 1.0 bundle from a zip (base64), git URL, or path. */
+export async function importPluginBundle(input: {
+  zipBase64?: string;
+  gitUrl?: string;
+  path?: string;
+}): Promise<{
+  installed: string | null;
+  bundle: { id: string; name: string; version: string; fileCount: number; skills: string[] };
+  mcpServersConfigured: string[];
+  skillsFound: string[];
+  skillsInstalled: Array<{ id: string; status: string }>;
+  skillsSkipped: Array<{ folder: string; reason: string }>;
+}> {
+  return api("/plugins/bundles/import", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/** Activate ONE draft skill imported by a plugin bundle. */
+export async function activateBundleSkill(skillId: string): Promise<{
+  skillId: string;
+  status: string;
+  reloaded: boolean;
+}> {
+  return api(`/plugins/bundles/skills/${encodeURIComponent(skillId)}/activate`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}

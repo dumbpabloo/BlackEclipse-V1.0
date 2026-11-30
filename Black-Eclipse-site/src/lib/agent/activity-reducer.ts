@@ -1,4 +1,5 @@
 import type { ActivityItem } from './response-model';
+import type { ToolCard } from './tool-cards';
 
 /**
  * Pure activity-list reducer.
@@ -47,6 +48,7 @@ export interface EndActivityInput {
   durationMs?: number;
   code?: string;
   summary?: string;
+  card?: ToolCard;
 }
 
 /** Resolve the running activity this end refers to. */
@@ -84,6 +86,7 @@ export function endActivity(state: ActivityState, end: EndActivityInput): Activi
       durationMs: end.durationMs ?? state.activities[idx].durationMs,
       code: end.code ?? state.activities[idx].code,
       summary: end.summary ?? state.activities[idx].summary,
+      card: end.card ?? state.activities[idx].card,
     };
     return state;
   }
@@ -100,6 +103,7 @@ export function endActivity(state: ActivityState, end: EndActivityInput): Activi
     durationMs: end.durationMs,
     code: end.code,
     summary: end.summary,
+    card: end.card,
   });
   return state;
 }

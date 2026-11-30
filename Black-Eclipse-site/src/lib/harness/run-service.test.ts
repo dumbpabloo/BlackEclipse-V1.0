@@ -177,6 +177,28 @@ describe("startRun", () => {
     expect("contextWindow" in runViaRuntime.mock.calls[0][0].modelSettings).toBe(false);
   });
 
+  it("forwards the native Responses wire style only when chosen", async () => {
+    getLLMConfig.mockResolvedValue({
+      provider: "openai",
+      baseUrl: "https://api.openai.com/v1",
+      apiKey: "test-key",
+      model: "gpt-5",
+      apiStyle: "responses",
+    });
+    runViaRuntime.mockResolvedValue({ runId: "run_r", status: "completed", modelSteps: 1, toolCalls: 0, toolErrors: 0 });
+    await startRun({ input: { query: "x" } });
+    expect(runViaRuntime.mock.calls[0][0].modelSettings.apiStyle).toBe("responses");
+
+    getLLMConfig.mockResolvedValue({
+      provider: "openai",
+      baseUrl: "https://api.openai.com/v1",
+      apiKey: "test-key",
+      model: "gpt-5",
+    });
+    await startRun({ input: { query: "y" } });
+    expect("apiStyle" in runViaRuntime.mock.calls[1][0].modelSettings).toBe(false);
+  });
+
   it("forwards saved sampling defaults to the runtime", async () => {
     getLLMConfig.mockResolvedValue({
       provider: "openai",
