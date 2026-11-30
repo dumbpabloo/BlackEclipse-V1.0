@@ -42,9 +42,9 @@ Eclipse today has **two** charting paths and neither is an orderflow terminal:
 | **Python chart engine** (`python/harness/charts/`) | Plotly figure (SVG) + matplotlib PNG | any series, incl. named `dataSource` / quant figures | chat answers, quant figure panels |
 
 There is **no trade-level data in the vault**, no footprints, no profiles, no
-DOM, no depth history, and no scripting language for indicators — only a
+DOM, no depth history, and no scripting runtime wired into the chart — only a
 TypeScript registry of closed-form functions (`src/lib/chart/indicators/registry.ts`,
-385 lines, 15 indicators).
+415 lines, 17 registered definitions) and an agent-only Pine tool.
 
 flowsurface proves a specific, coherent design for all of it. The parts worth
 copying are not "draw more candles"; they are:
@@ -785,6 +785,12 @@ single-user iced terminal and do not fit Eclipse:
 5. **Truthful tick sizes.** Prices are integers in ticks for every derived
    value; the float price is for display.
 
+**Decision record.** This plan changes the data model (trade/depth storage) and
+puts a new engine beside `quant/` and `charts/`, so it needs an ADR before P0
+lands. ADR-050 governs the *chat* chart engine and does not cover a live
+orderflow terminal; the ADR should state the engine placement, the JDdS
+retention policy, the capability gates and the licence boundary in §6.
+
 ### 4.2 Data model (new, additive)
 
 ```
@@ -856,7 +862,7 @@ router.py       FastAPI routes (below)
 ```
 
 **Reference implementation already in the tree.**
-`src/lib/chart/orderflow/` (`units.ts`, `footprint.ts`, `profile.ts`, 19 unit
+`src/lib/chart/orderflow/` (`units.ts`, `footprint.ts`, `profile.ts`, 20 unit
 tests in `orderflow.test.ts`) is the TypeScript twin of the arithmetic above:
 tick-safe rounding, nearest-vs-side binning, footprint columns with POC/delta
 and per-kind maxima, cluster scaling, diagonal imbalance, volume profile with
@@ -1126,10 +1132,11 @@ repository root.
 | `src/screen/dashboard*` | 5 | 3,800+ | dashboard, pane tree, persistence |
 | `src/{modal,connector,screen/sidebar,…}` | 20 | 6,700+ | modals, connectors, ticker table |
 
-The full per-file list is the directory listing of the cloned repo; every file
-in it was read for this analysis at the level of its public types, constants
-and control flow. The deep dives above cite the files whose behaviour is
-load-bearing.
+The full per-file list is the directory listing of the cloned repo. Every file
+was enumerated and measured; the load-bearing files cited above were read in
+full, and the remainder were read at the level of their public types,
+constants and module role. Nothing in this document is inferred from a
+filename alone; behavioural claims carry a file:line citation.
 
 ---
 
