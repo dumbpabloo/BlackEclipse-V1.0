@@ -123,14 +123,15 @@ bus (not React state), so one crosshair move doesn't re-render the workspace.
 
 ### 1.2 The indicator registry
 
-`src/lib/chart/indicators/registry.ts` is a `Map<string, IndicatorDefinition>`.
-A definition is `{id, name, description, category, inputs[], calculate(candles,
-settings)}` returning `IndicatorResult` — series aligned 1:1 to candle index plus
-optional ECharts `markLine`/`markArea`/`markPoint`.
+`src/lib/chart/indicators/registry.ts` is a `Map<string, IndicatorDefinition>`
+(415 lines). A definition is `{id, name, description, category, inputs[],
+calculate(candles, settings)}` returning `IndicatorResult` — series aligned 1:1
+to candle index plus optional ECharts `markLine`/`markArea`/`markPoint`.
 
-Shipped: SMA/EMA/WMA, RSI, MACD, ATR, Bollinger, VWAP, OBV, and eight
-Black-Eclipse market-structure layers (swings, BOS, CHOCH, order blocks, FVG,
-liquidity, sessions, opening range) computed by
+Shipped: **nine** classic indicators (SMA/EMA/WMA, RSI, MACD, ATR, Bollinger,
+VWAP, OBV) and **eight** Black-Eclipse market-structure layers (swings, BOS,
+CHOCH, order blocks, FVG, liquidity, sessions, opening range) — 17 registered
+definitions in total. The structure layers are computed by
 `src/lib/chart/structure/engine.ts` (205 lines) and mapped to marks by
 `src/lib/chart/structure/registry.ts`.
 
@@ -211,6 +212,16 @@ workspace members:
 
 (The exact per-directory split used for this analysis is reproduced in
 Appendix A. `data/` and `src/` are GPL — see §6 before copying a line.)
+
+**Provenance.** Cloned `https://github.com/flowsurface-rs/flowsurface.git` at
+commit `48ecd310199bda6558248734f3931616bc81816c` (2026-11-29) with
+`git clone --depth 1` into a scratch directory, then enumerated every `.rs`
+file and line count (the 221/110,672 figures above are measured, not quoted),
+read each crate's public types, constants and control flow, and traced the
+load-bearing paths named in this document. No binary was run; the application
+was not executed, so all behavioural claims are **static** observations of the
+source. Where a claim depends on a constant or a function, the file and line are
+cited so it can be checked.
 
 Architectural layering, top to bottom:
 
@@ -682,6 +693,49 @@ rows at alpha 0.45, and comparison rows rebased to the first visible close
 (`chrome/legend.rs:839-1015`). Axis badges are pre-rendered per timer-length
 variant so a ticking countdown never triggers a layout pass.
 
+### 2.15 What NOT to copy (and why)
+
+An honest analysis has to say where flowsurface's choices fit a native,
+single-user iced terminal and do not fit Eclipse:
+
+* **The GPL boundary.** The strongest reason not to port the app crate: it is
+  GPL-3.0. Any line-for-line translation is a derivative work. Everything in
+  §2 must be treated as a description of behaviour, then implemented
+  independently.
+* **`dyn`-less venue dispatch.** Five `Option<Handle>` fields and `match Venue`
+  everywhere means a venue cannot be added by a plugin or by the user's MCP
+  server. Eclipse's provider registry (capability strings, `MarketDataGateway`)
+  is the better seam — keep it and add an orderflow capability to it.
+* **Global mutable display unit.** `Qty` display unit is a process-global
+  `AtomicU8` (`unit/qty.rs:23-35`). In a window with several charts of different
+  instruments that is a footgun; per-instrument configuration is safer.
+* **Drop-on-full market data.** Correct for a live terminal (`try_send` drops),
+  wrong for Eclipse: ticks must reach the vault. Our collector needs a bounded
+  queue with a **durable spill** (SQLite batch insert) and an explicit
+  `droppedTicks` counter in the payload, never silent loss.
+* **Full ladder regrouping per snapshot.** `regroup_from_raw` rebuilds the whole
+  book every depth update; fine for 50 levels at 100 ms, not for a heatmap. We
+  use RLE for history and rebuild only the visible ladder.
+* **A ~134 MB GPU ring per heatmap pane.** `8192 × 2048 × 2 sides × 4 bytes`
+  is a native app's budget, not a desktop app that also runs a Python agent.
+  Eclipse's Canvas2D grid is bounded (≤ 250 × 250 cells) and normalises per
+  visible window; the RLE store keeps the full history on the Python side.
+* **Immediate-mode scene rebuild.** iced rebuilds a retained scene from the
+  domain on revision changes; React + ECharts should instead memoise the
+  `custom` series data by `(dataRevision, viewport, tickSize)` and replace only
+  the arrays. Both achieve "one redraw per frame"; ours must also not
+  reallocate 30k cell objects per frame.
+* **Candle-based profiles without a loud label.** flowsurface documents the
+  approximation in the README, but a chart screenshot travels without the
+  README. Eclipse must put `derived from candle aggregates` in the legend and
+  mark the object `isDerived` on the wire (the same rule as `dataStatus`
+  elsewhere).
+* **Tick bars as a first-class basis everywhere.** `Basis::Tick` is threaded
+  through viewports, axes, persistence and studies, and some paths still
+  `unimplemented!()` (`heatmap.rs:129-132`). We should ship time bars + tick
+  aggregation in the engine, but expose tick **bars** only after the data
+  pipeline can build them server-side without gaps.
+
 ---
 
 ## 3. Capability matrix — flowsurface vs. Eclipse
@@ -734,7 +788,7 @@ variant so a ticking countdown never triggers a layout pass.
 ### 4.2 Data model (new, additive)
 
 ```
-prisma/market-data.prisma  (or appended to schema.prisma)
+prisma/schema.prisma   (appended — one schema file is the repo's convention)
 
 model TradeTick {
   id        BigInt   @id @default(autoincrement())
