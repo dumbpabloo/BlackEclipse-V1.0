@@ -1,7 +1,7 @@
 ---
 title: The Public README
 status: Current
-last-verified: 2026-11-26
+last-verified: 2026-11-29
 ---
 
 # The Public README
@@ -27,34 +27,47 @@ held to the same standard as a number in a report.
 A stranger needs to know *what this is* before they can care *why it is
 different*, and needs to see it before they trust either. So:
 
-1. **Hero** — the banner image with the exact positioning sentence (*"Black Eclipse
-   is an open-source agentic harness designed to help you automate finance."*), a
-   one-line explanation, the download button and badges, all centred.
-2. **What it is** — the fragmentation problem in three short paragraphs, ending on
-   the honesty invariant (`UNAVAILABLE`, never a guessed figure).
+1. **Hero** — the **logo wordmark only** (no banner), the exact positioning
+   sentence (*"Black Eclipse is an open-source agentic harness designed to help
+   you automate finance."*), a one-line explanation, the download button and
+   badges, all centred.
+2. **What it is** — the fragmentation problem in three short paragraphs, then the
+   two convictions (computed, not asserted; a boundary the model cannot widen),
+   ending on the honesty invariant (`UNAVAILABLE`, never a guessed figure).
 3. **Features** — six groups, each one line and linked to its package or doc.
-4. **See it** — three real captures side by side (Agent, Bots, Workflows). The hero
-   banner is **authored brand art**, not a screenshot; the gallery is the capture
-   surface.
-5. **Use** — six concrete recipes (value a company, find setups, test an idea, run a
-   morning brief, reconcile a book, paper-trade a mandate), plus the persona line.
-6. **Needs** — requirements and "what it does not need" in one table.
-7. **Install** — download, one-command script, source build, checksum; troubleshooting
-   and the embed example are collapsed `<details>` so they do not bloat the page.
-8. **How it works** — the plan → act → compute → verify → record loop and the three
-   separations (model/Python, research/execution, declared effects).
-9. **Proof** — two benchmark tiers, the "what it does not measure" note collapsed, and
-   three refusals. This replaces the old "problems" and "different" tables.
-10. **Data sources** — the three tiers compressed; the full table is collapsed and
-    lives in docs.
-11. **Documentation · roadmap and limits · open source · licensing · disclaimer** —
+4. **A trade is a loop** — the loop figure and three lines. This is the section
+   that says *what the product is for*; it earns its place by naming the thing a
+   prompt cannot hold (a thesis that runs for weeks).
+5. **See it** — three real captures side by side (Agent, Bots, Workflows). The
+   capture surface is the gallery; the figures are authored diagrams.
+6. **Use** — six concrete recipes, each with a **sentence a person would actually
+   type** in the middle column (not a category), plus the persona line.
+7. **Needs** — requirements, "what it does not need", and the benefit-first line
+   **"Use the model you already pay for."**
+8. **Install** — three bold-lead-in imperatives (download / terminal / source),
+   then the checksum; troubleshooting and the embed example are collapsed
+   `<details>` so they do not bloat the page.
+9. **How it works** — the one-turn and math figures, then the three separations
+   (model/Python, research/execution, declared effects). The old ASCII loop sketch
+   is gone: a diagram that argues beats a diagram that labels.
+10. **Proof** — the two-tier figure, two benchmark tiers, the "what it does not
+    measure" note collapsed, and three refusals. This replaces the old "problems"
+    and "different" tables.
+11. **Trading is gated** — the governed-order sequence figure and the
+    **Demo vs Armed live** comparison table. One table beats the four paragraphs
+    this used to take across three sections.
+12. **Data sources** — the provenance figure, the three tiers compressed; the full
+    table is collapsed and lives in docs.
+13. **Documentation · roadmap and limits · open source · licensing · disclaimer** —
     the long legal and limitation blocks collapse, the operational links do not.
 
 Two rules of thumb: a section that repeats an earlier one gets cut (that is why
 there is one "How it works", not three philosophy sections), and a claim that
-cannot be checked belongs in a blog post, not here. The page stays under ~380
-lines (it was 444 before the rewrite); positioning, explanation, download and install
-must all be visible in the first two folds.
+cannot be checked belongs in a blog post, not here. The page stays under ~420
+lines; positioning, explanation, download and install must all be visible in the
+first two folds. The budget grew from 380 when the six figures landed — each one
+replaced prose that was already there, so the *reading* time is shorter even
+though the file is longer.
 
 ## 2. Every claim and its evidence
 
@@ -81,6 +94,9 @@ longer exists, the claim comes off the README.
 | Authority scores; conflicts disclosed, never averaged | `docs/harness/search-retrieval.md`, `python/harness/retrieval/authority.py`, `market/verification.py` |
 | Sandbox flags (`python -I`, scrubbed env, `--network none`) | `docs/harness/quant-sdk-sandbox.md`, `python/harness/quant/sdk_runtime.py` |
 | Live trial gates, mandate, kill switch, named refusals | `docs/quant-live-strategy.md`, `python/harness/trade/`, `python/tests/test_quant_live.py` |
+| **Demo vs Armed live table** (off by default; per-order phrase or pinned mandate; `trade_mode` must agree; `TradePolicy` caps; close/modify arm-free; magic-scoped kill switch; typed error codes) | `docs/trading.md` §§"Demo execution", "Arming", "Kill switch" — `python/harness/trade/` refuses with `LIVE_ORDER_REFUSED`, `DEMO_ACCOUNT_REQUIRED`, `ALGO_TRADING_DISABLED`, `LIVE_NOT_ARMED`, `LIVE_ARM_EXPIRED` |
+| "Use the model you already pay for" | `python/harness/models.py` (OpenAI, Anthropic, Google, Mistral, Groq, OpenAI-compatible, Ollama), `docs/model-connections.md` |
+| The six example prompts in "Use" | Each is a shipped surface: research + `finance_facts`, the screener/Market Bubbles, `quant/` backtesting with walk-forward, `automation/` cron triggers, journal reconciliation, `trade/` demo mandate. Prompts are illustrative — they are not benchmark transcripts |
 | **Benchmark numbers** (0.9970 / 0.9748 / 0.9963 / 1.0000) | `docs/harness/benchmarks.md` — generated, never hand-edited |
 | **Corpus size** (347 tasks, 15 datasets, split counts, oracle coverage 78.1%) | `python/harness/evaluation/baselines/corpus_manifest.json` |
 | `financial_accuracy` is graded deterministically, not by a model | `docs/harness/agent-evaluation.md` §5 (`FinancialGrader` recomputes the oracle) |
@@ -93,11 +109,15 @@ longer exists, the claim comes off the README.
 
 - Captures live in `Black-Eclipse-site/docs/figures/readme/`, 1600px wide,
   PNG, ≤ 200 KB each.
-- **The hero banner is not a capture.** `.github/assets/readme-hero.svg` +
-  `readme-hero.png` is authored brand art: the positioning sentence in
-  four-tone lime-on-black, deliberately **without a logo lockup** (the repository
-  name already sits above the README). Edit the SVG and re-export the PNG with
-  `sharp`; never hand-edit the bitmap.
+- **The header is the logo wordmark, nothing else.** `LOGO-WORDMARK.svg` from
+  `public/branding/` is recoloured into two variants and exported to
+  `.github/assets/diagrams/logo-on-{dark,light}.png`; the README picks one with
+  `<picture>` + `(prefers-color-scheme: dark)`. It is white-on-transparent, so a
+  single asset is invisible on one of GitHub's two themes, and a baked background
+  plate looks like a sticker on the other. **Never add a banner back** — the
+  positioning sentence is now real text under the logo, which is better for
+  search, for screen readers and for the two-fold rule. The `readme-hero.svg` /
+  `.png` pair was deleted on 2026-11-29.
 - **The gallery images are real captures of the running app.** No mockups, no stock
   imagery, no invented dashboards. A screenshot that shows a state the product
   cannot reach is a fabricated benchmark with better lighting. The Bots and
@@ -118,6 +138,51 @@ longer exists, the claim comes off the README.
 Regenerate from the launch assets with `sharp` (run from `Black-Eclipse-site/`,
 where it is installed): resize to 1600 wide, `extract` to height 868, then
 `png({ compressionLevel: 9 })`.
+
+## 3a. The figures — six diagrams and their grammar
+
+The README carries six authored diagrams next to the three captures. They are
+**generated, never drawn by hand**:
+
+```bash
+cd Black-Eclipse-site
+npm run docs:readme-diagrams          # writes .github/assets/diagrams/*.{svg,png}
+npm run docs:readme-diagrams:check    # fails if a committed PNG or SVG is stale
+```
+
+`scripts/make-readme-diagrams.js` holds the kit and the six layouts, and also
+exports the logo variants. Edit the script, re-run it, commit both outputs — the
+same rule as the social card.
+
+**The grammar.** Every figure is 1760×830 on the brand black, with one rounded
+outer card, and follows these rules so the set reads as one system:
+
+| Element | Rule |
+|---|---|
+| Eyebrow | Lime dot + MONO CAPS label naming the **idea**, never the system ("ONE TURN", not "Sequence diagram") |
+| Headline | One sentence that states the claim the figure proves. If you cannot write it, the figure is a table |
+| Node | Bold white title, gray lowercase subtitle. Nothing else inside |
+| Dashed outline | A scope (workspace, engine, sandbox) or **the path that was rejected** |
+| Arrow | Thin gray = the ordinary path; **lime = the one guarantee** |
+| Annotation | Mono caps in the gutter that *argue* ("A GAP IS A RESULT"), not label ("data flow") |
+| Numbers | Sequence figures number every hop, so a reader can count the gates |
+
+**Lime means exactly one thing per figure** — the guarantee. It appears on the
+compute step, the gate, the single-use authorization, the JDDS vault and the live
+tier. Never use it to decorate; a second meaning destroys the first.
+
+| Figure | What it has to prove | Draws from |
+|---|---|---|
+| `loop.png` | A thesis runs for weeks, and evidence returns to it — not to an order | this README's convictions |
+| `one-turn.png` | Plan → call → **compute** → verify, with `UNAVAILABLE` as a real exit and the run durable | `docs/harness/architecture.md` |
+| `math.png` | The model never does arithmetic; the receipt keeps formula, inputs, assumptions, seed | `docs/harness/financial-analysis-engine.md` |
+| `governed-order.png` | Every order takes the same numbered path, and a refusal names the gate | `docs/trading.md` |
+| `provenance.png` | JDDS is the one read path; a dead source is a gap, not a guess | `docs/DATA-FLOW.md` |
+| `two-tiers.png` | Offline measures the runtime, live measures the agent, one corpus | `docs/harness/benchmarks.md` |
+
+Alt text on each `<img>` is **the thesis sentence**, not a description of the
+shapes: it is what a screen reader, a search crawler and a reader who never
+loads the image will get. Do not shorten it to "architecture diagram".
 
 ### The four that need a warm, fresh app
 
@@ -171,8 +236,9 @@ a blank canvas and a spinner. That was tried twice and rejected both times.
    with the source install and labels PyPI as pending (§6).
 6. **The positioning sentence is fixed, and the category arrives first.** *Black
    Eclipse is an open-source agentic harness designed to help you automate
-   finance.* Use it verbatim in the README hero, the Pages landing page, the
-   social card and the package description. It puts the category ("agentic
+   finance.* Use it verbatim in the README header (as text, under the logo), the
+   Pages landing page, the social card and the package description. It puts the
+   category ("agentic
    harness"), the licence ("open-source") and the outcome ("automate finance")
    in one sentence, so a stranger learns what this is before any promise
    arrives. Do not replace it with a slogan, and do not let the four verbs
@@ -183,6 +249,15 @@ a blank canvas and a spinner. That was tried twice and rejected both times.
 7. **No vendor trademark in the positioning.** Not a "Bloomberg replacement" — a
    terminal is a data product, this is infrastructure. `docs/OPEN-SOURCE-READINESS.md`
    O6 flags vendor wording for a trademark read.
+8. **A quoted prompt beats an adjective.** In "Use", the middle column is a
+   sentence a person would type, in italics between quotes. "Ask for a quarter"
+   is a category; *"Value NVDA on the last reported quarter, cite the filings,
+   and show the arithmetic."* is a demonstration. Keep the prompts plausible and
+   generic — never present one as a transcript of a real run, and never attach a
+   specific result to one.
+9. **Benefit first, mechanics second.** Sections that give instructions open with
+   a bold imperative that names the benefit ("**Use the model you already pay
+   for.**", "**Download the app.**"), then the flag, command or route.
 
 ## 5. The social preview
 

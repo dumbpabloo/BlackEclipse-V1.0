@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="830" viewBox="0 0 1760 830" role="img" aria-label="Every order passes the same gates. A refusal names the gate that stopped it.">
+  <title>Every order passes the same gates. A refusal names the gate that stopped it.</title>
+  <defs>
+    <radialGradient id="glow" cx="14%" cy="-8%" r="62%">
+      <stop offset="0%" stop-color="#b4ff42" stop-opacity=".10"/>
+      <stop offset="100%" stop-color="#050607" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M44 0H0V44" fill="none" stroke="#f4f5f2" stroke-opacity=".028" stroke-width="1"/>
+    </pattern>
+    <marker id="ahG" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11 z" fill="rgba(139,145,141,.75)"/>
+    </marker>
+    <marker id="ahA" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11 z" fill="#b4ff42"/>
+    </marker>
+  </defs>
+  <rect width="1760" height="830" fill="#050607"/>
+  <rect width="1760" height="830" fill="url(#glow)"/>
+  <rect width="1760" height="830" fill="url(#grid)"/>
+  <rect x="1" y="1" width="1758" height="828" rx="26" fill="none" stroke="rgba(244,245,242,.14)"/>
+  <circle cx="104" cy="92" r="7" fill="#b4ff42"/>
+  <text x="126" y="98" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" letter-spacing="2.4" fill="#8b918d">GOVERNED ORDER</text>
+  <text x="96" y="160" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="40" font-weight="700" fill="#f4f5f2">Every order passes the same gates. A refusal names the gate that stopped it.</text>
+  <text x="240" y="246" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="24" font-weight="700" fill="#f4f5f2">You</text>
+<line x1="240" y1="288" x2="240" y2="740" stroke="rgba(139,145,141,.22)" stroke-width="1.5"/>
+<text x="560" y="246" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="24" font-weight="700" fill="#f4f5f2">Policy</text>
+<line x1="560" y1="288" x2="560" y2="740" stroke="rgba(139,145,141,.22)" stroke-width="1.5"/>
+<text x="900" y="246" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="24" font-weight="700" fill="#f4f5f2">Trading service</text>
+<line x1="900" y1="288" x2="900" y2="740" stroke="rgba(139,145,141,.22)" stroke-width="1.5"/>
+<text x="1180" y="246" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="24" font-weight="700" fill="#f4f5f2">MT5 terminal</text>
+<line x1="1180" y1="288" x2="1180" y2="740" stroke="rgba(139,145,141,.22)" stroke-width="1.5"/>
+<path d="M240 322 L900 322" stroke="rgba(139,145,141,.6)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<text x="570" y="309" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" text-anchor="middle" fill="#8b918d">order_submit, with an intent</text>
+<circle cx="160" cy="324" r="16" fill="#0c0e0f" stroke="rgba(139,145,141,.6)" stroke-width="1.6"/><text x="160" y="330" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" text-anchor="middle" fill="#8b918d">1</text>
+<path d="M900 364 L560 364" stroke="rgba(139,145,141,.6)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<text x="730" y="351" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" text-anchor="middle" fill="#8b918d">policy + guardrails</text>
+<circle cx="160" cy="366" r="16" fill="#0c0e0f" stroke="rgba(139,145,141,.6)" stroke-width="1.6"/><text x="160" y="372" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" text-anchor="middle" fill="#8b918d">2</text>
+<path d="M560 406 L240 406" stroke="rgba(139,145,141,.6)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<text x="400" y="393" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" text-anchor="middle" fill="#8b918d">approval card — the exact order</text>
+<circle cx="160" cy="408" r="16" fill="#0c0e0f" stroke="rgba(139,145,141,.6)" stroke-width="1.6"/><text x="160" y="414" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" text-anchor="middle" fill="#8b918d">3</text>
+<path d="M240 448 L560 448" stroke="#b4ff42" stroke-width="2.5" marker-end="url(#ahA)"/>
+<text x="400" y="435" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" text-anchor="middle" fill="rgba(180,255,66,.9)">typed phrase, or a pinned mandate</text>
+<circle cx="160" cy="450" r="16" fill="#0c0e0f" stroke="#b4ff42" stroke-width="1.6"/><text x="160" y="456" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" text-anchor="middle" fill="#b4ff42">4</text>
+<path d="M560 490 L900 490" stroke="#b4ff42" stroke-width="2.5" marker-end="url(#ahA)"/>
+<text x="730" y="477" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" text-anchor="middle" fill="rgba(180,255,66,.9)">single-use authorization</text>
+<circle cx="160" cy="492" r="16" fill="#0c0e0f" stroke="#b4ff42" stroke-width="1.6"/><text x="160" y="498" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" text-anchor="middle" fill="#b4ff42">5</text>
+<path d="M900 532 L1180 532" stroke="rgba(139,145,141,.6)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<text x="1040" y="519" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" text-anchor="middle" fill="#8b918d">send once, with the magic</text>
+<circle cx="160" cy="534" r="16" fill="#0c0e0f" stroke="rgba(139,145,141,.6)" stroke-width="1.6"/><text x="160" y="540" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" text-anchor="middle" fill="#8b918d">6</text>
+<path d="M1180 574 L900 574" stroke="rgba(139,145,141,.6)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<text x="1040" y="561" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" text-anchor="middle" fill="#8b918d">ticket, fill, price</text>
+<circle cx="160" cy="576" r="16" fill="#0c0e0f" stroke="rgba(139,145,141,.6)" stroke-width="1.6"/><text x="160" y="582" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" text-anchor="middle" fill="#8b918d">7</text>
+<path d="M900 616 L560 616" stroke="rgba(139,145,141,.6)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<text x="730" y="603" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" text-anchor="middle" fill="#8b918d">reconcile against the broker</text>
+<circle cx="160" cy="618" r="16" fill="#0c0e0f" stroke="rgba(139,145,141,.6)" stroke-width="1.6"/><text x="160" y="624" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" text-anchor="middle" fill="#8b918d">8</text>
+<path d="M560 658 L240 658" stroke="rgba(139,145,141,.6)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<text x="400" y="645" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" text-anchor="middle" fill="#8b918d">receipt, or a named refusal</text>
+<circle cx="160" cy="660" r="16" fill="#0c0e0f" stroke="rgba(139,145,141,.6)" stroke-width="1.6"/><text x="160" y="666" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" text-anchor="middle" fill="#8b918d">9</text>
+<path d="M240 700 L900 700" stroke="rgba(139,145,141,.6)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<text x="570" y="687" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" text-anchor="middle" fill="#8b918d">kill switch — cancel this magic only</text>
+<circle cx="160" cy="702" r="16" fill="#0c0e0f" stroke="rgba(139,145,141,.6)" stroke-width="1.6"/><text x="160" y="708" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" text-anchor="middle" fill="#8b918d">10</text>
+<rect x="1268" y="468" width="396" height="196" rx="16" fill="rgba(180,255,66,.05)" stroke="#b4ff42" stroke-width="2"/>
+<text x="1296" y="516" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" letter-spacing="2.4" fill="#b4ff42">EXACTLY ONCE</text>
+<text x="1296" y="554" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="700" fill="#f4f5f2">One approval, one order.</text>
+<text x="1296" y="586" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" font-weight="400" fill="#8b918d">An approval cannot be replayed,</text>
+<text x="1296" y="612" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" font-weight="400" fill="#8b918d">and a size or price change</text>
+<text x="1296" y="638" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" font-weight="400" fill="#8b918d">invalidates it.</text>
+<text x="96" y="776" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" letter-spacing="2.4" fill="rgba(139,145,141,.85)">REFUSED UNLESS</text>
+<text x="96" y="802" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" font-weight="400" fill="#8b918d">strategy version approved · backtest passed · below the margin cap · inside the time box</text>
+</svg>

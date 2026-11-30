@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="830" viewBox="0 0 1760 830" role="img" aria-label="Screens never call a provider. One vault, one read path, one honest gap.">
+  <title>Screens never call a provider. One vault, one read path, one honest gap.</title>
+  <defs>
+    <radialGradient id="glow" cx="14%" cy="-8%" r="62%">
+      <stop offset="0%" stop-color="#b4ff42" stop-opacity=".10"/>
+      <stop offset="100%" stop-color="#050607" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M44 0H0V44" fill="none" stroke="#f4f5f2" stroke-opacity=".028" stroke-width="1"/>
+    </pattern>
+    <marker id="ahG" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11 z" fill="rgba(139,145,141,.75)"/>
+    </marker>
+    <marker id="ahA" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11 z" fill="#b4ff42"/>
+    </marker>
+  </defs>
+  <rect width="1760" height="830" fill="#050607"/>
+  <rect width="1760" height="830" fill="url(#glow)"/>
+  <rect width="1760" height="830" fill="url(#grid)"/>
+  <rect x="1" y="1" width="1758" height="828" rx="26" fill="none" stroke="rgba(244,245,242,.14)"/>
+  <circle cx="104" cy="92" r="7" fill="#b4ff42"/>
+  <text x="126" y="98" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="15" letter-spacing="2.4" fill="#8b918d">WHERE THE NUMBER CAME FROM</text>
+  <text x="96" y="160" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="40" font-weight="700" fill="#f4f5f2">Screens never call a provider. One vault, one read path, one honest gap.</text>
+  <rect x="96" y="266" width="300" height="192" rx="16" fill="none" stroke="rgba(244,245,242,.14)" stroke-dasharray="9 9"/>
+<text x="122" y="292" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" letter-spacing="2.4" fill="#8b918d">EXTERNAL</text>
+<text x="122" y="334" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" font-weight="400" fill="#8b918d">SEC EDGAR · FRED · BLS</text>
+<text x="122" y="364" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" font-weight="400" fill="#8b918d">BEA · ECB · GDELT</text>
+<text x="122" y="394" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" font-weight="400" fill="#8b918d">a key you supplied</text>
+<text x="122" y="424" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="19" font-weight="400" fill="#8b918d">a broker import</text>
+<path d="M396 356 L468 356" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<rect x="468" y="296" width="268" height="132" rx="14" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/><text x="494" y="345" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">Ingestion</text><text x="494" y="372" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">upsert-only,</text><text x="494" y="399" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">skips closed markets</text>
+<path d="M736 356 L808 356" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<rect x="808" y="296" width="296" height="132" rx="14" fill="rgba(180,255,66,.05)" stroke="#b4ff42" stroke-width="2"/><text x="834" y="345" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">JDDS</text><text x="834" y="372" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">jdds.db, the app’s</text><text x="834" y="399" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">own market vault</text>
+<path d="M1104 356 L1176 356" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<rect x="1176" y="296" width="268" height="132" rx="14" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/><text x="1202" y="345" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">API route</text><text x="1202" y="372" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">reads JDDS,</text><text x="1202" y="399" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">shapes JSON</text>
+<path d="M1444 356 L1516 356" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" marker-end="url(#ahG)"/>
+<rect x="1516" y="296" width="148" height="132" rx="14" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-width="1.5"/><text x="1542" y="345" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="29" font-weight="700" fill="#f4f5f2">Screen</text><text x="1542" y="372" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">no direct</text><text x="1542" y="399" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="400" fill="#8b918d">provider call</text>
+<line x1="96" y1="550" x2="1664" y2="550" stroke="rgba(244,245,242,.08)"/>
+<text x="96" y="592" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="14" letter-spacing="2.4" fill="#8b918d">ENFORCED AT THE FETCH PATH</text>
+<text x="96" y="626" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="21" font-weight="400" fill="#8b918d">A source that is off, stale or unreachable cannot quietly serve a screen.</text>
+<polyline points="956,428 956,490 1234,490" fill="none" stroke="rgba(139,145,141,.55)" stroke-width="1.8" stroke-dasharray="8 8" marker-end="url(#ahG)"/>
+<rect x="1234" y="462" width="300" height="56" rx="12" fill="#0c0e0f" stroke="rgba(244,245,242,.14)" stroke-dasharray="7 7"/>
+<text x="1258" y="497" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="16" letter-spacing="2.4" fill="#f4f5f2">UNAVAILABLE</text>
+<text x="96" y="494" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" letter-spacing="2.4" fill="rgba(139,145,141,.85)">NOT AVERAGED, NOT GUESSED</text>
+<text x="96" y="700" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="14" letter-spacing="2.4" fill="#b4ff42">A GAP IS A RESULT</text>
+<text x="616" y="700" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="14" letter-spacing="2.4" fill="#8b918d">DEMO DATA IS LABELLED</text>
+<text x="1136" y="700" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="14" letter-spacing="2.4" fill="#8b918d">STALE IS FLAGGED</text>
+</svg>
