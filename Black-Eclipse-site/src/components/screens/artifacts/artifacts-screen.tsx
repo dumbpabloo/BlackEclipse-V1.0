@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom';
 import {
   AlertTriangle, ChartLine, Check, Download, FileCode2,
   FileText, Filter, FolderOpen, Image as ImageIcon, LayoutGrid, List,
-  Loader2, Redo2, Search, Star, Trash2, X, SquarePen,
+  Loader2, Link2, Redo2, Search, Star, Trash2, X, SquarePen,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useCommandStore } from '@/lib/search/store';
@@ -28,6 +28,9 @@ import {
   type ArtifactVersion, type ListParams,
 } from '@/lib/harness/clients/artifacts-browser';
 import { downloadFromUrlInShell } from '@/lib/desktop/download';
+import { PdfViewer } from '@/components/artifacts/pdf-viewer';
+import { SharePanel } from './share-panel';
+import type { MessageQuote } from '@/types/chat';
 import { VideoPlayer } from '@/components/media/video-player';
 
 type ViewMode = 'grid' | 'list';
@@ -244,7 +247,7 @@ function CsvPreview({ text }: { text: string }) {
   );
 }
 
-function PreviewBody({ artifact, preview }: { artifact: Artifact; preview: ArtifactPreview | null }) {
+function PreviewBody({ artifact, preview, onQuote, onPageChange }: { artifact: Artifact; preview: ArtifactPreview | null; onQuote?: (quote: MessageQuote) => void; onPageChange?: (page: number) => void }) {
   if (!preview) return <div className="text-sm text-muted-foreground/60">Loading…</div>;
   if (artifact.status === 'MISSING') {
     return <PreviewUnavailable />;
@@ -274,9 +277,24 @@ function PreviewBody({ artifact, preview }: { artifact: Artifact; preview: Artif
         />
       );
     case 'pdf':
+      // The real viewer: one page at a time (raster + text layer), page rail,
+      // zoom, selection, and a quote that carries the page number.
+      return (
+        <PdfViewer
+          artifactId={artifact.id}
+          name={artifact.name}
+          onQuote={onQuote}
+          onPageChange={onPageChange}
+          className="h-[26rem]"
+        />
+      );
+    case 'html':
+      // A self-contained report: rendered in an isolated context. `sandbox=""`
+      // grants no scripts and an opaque origin, and the download route also sends
+      // a `sandbox` CSP header for the inline response.
       return (
         <iframe
-          src={downloadUrl(artifact.id)}
+          src={inlineUrl(artifact.id)}
           title={artifact.name}
           sandbox=""
           className="w-full h-80 rounded-lg glass-card-subtle"
@@ -312,18 +330,21 @@ function PreviewUnavailable() {
 // ── Detail drawer ─────────────────────────────────────────────────────────────
 
 function DetailDrawer({
-  artifact, onClose, onChanged, t,
+  artifact, onClose, onChanged, t, onQuote,
 }: {
   artifact: Artifact;
   onClose: () => void;
   onChanged: () => void;
   t: TranslateFn;
+  onQuote?: (quote: MessageQuote) => void;
 }) {
   const [detail, setDetail] = useState<Artifact>(artifact);
   const [preview, setPreview] = useState<ArtifactPreview | null>(null);
   const [versions, setVersions] = useState<ArtifactVersion[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showShare, setShowShare] = useState(false);
+  const [previewPage, setPreviewPage] = useState(1);
 
   useEffect(() => {
     let cancelled = false;
@@ -383,7 +404,7 @@ function DetailDrawer({
           <div className="glass-card-subtle rounded-lg border border-rose-500/30 p-2 text-xs text-rose-300">{error}</div>
         ) : null}
 
-        <PreviewBody artifact={detail} preview={preview} />
+        <PreviewBody artifact={detail} preview={preview} onQuote={onQuote} onPageChange={setPreviewPage} />
 
         <div className="flex flex-wrap gap-2">
           <a href={downloadUrl(detail.id)} onClick={(event) => downloadFromUrlInShell(event, downloadUrl(detail.id), detail.name)} className="glass-card-subtle rounded-lg px-3 py-1.5 text-xs text-foreground flex items-center gap-1.5 hover:bg-white/5">
@@ -395,6 +416,10 @@ function DetailDrawer({
           <button type="button" onClick={toggleFavorite} className="glass-card-subtle rounded-lg px-3 py-1.5 text-xs text-foreground hover:bg-white/5 flex items-center gap-1.5">
             <Star className="h-3.5 w-3.5" weight={detail.favorite ? 'fill' : 'regular'} />
             {detail.favorite ? t('artifacts.unfavorite') : t('artifacts.favorite')}
+          </button>
+          <button type="button" onClick={() => setShowShare((value) => !value)}
+            className="glass-card-subtle rounded-lg px-3 py-1.5 text-xs text-foreground hover:bg-white/5 flex items-center gap-1.5">
+            <Link2 className="h-3.5 w-3.5" /> Share
           </button>
           {detail.status === 'ARCHIVED' ? (
             <button type="button" onClick={() => run(async () => { setDetail(await restoreArtifact(detail.id)); })}
@@ -453,6 +478,10 @@ function DetailDrawer({
           ) : null}
         </section>
 
+        {showShare ? (
+          <SharePanel artifactId={detail.id} currentPage={previewPage} onClose={() => setShowShare(false)} />
+        ) : null}
+
         {versions.length > 1 ? (
           <section className="flex flex-col gap-1.5">
             <h3 className="text-xs uppercase tracking-wide text-muted-foreground/60">{t('artifacts.versions')}</h3>
@@ -485,7 +514,7 @@ function DetailDrawer({
 const DEFAULT_PAGE_SIZE = 24;
 const MAX_PAGE_SIZE = 200;
 
-export function ArtifactsScreen() {
+export function ArtifactsScreen({ onQuote }: { onQuote?: (quote: MessageQuote) => void } = {}) {
   const t = useT();
   const [items, setItems] = useState<Artifact[]>([]);
   const [total, setTotal] = useState(0);
@@ -714,7 +743,7 @@ export function ArtifactsScreen() {
       />
 
       {open ? (
-        <DetailDrawer artifact={open} onClose={() => setOpen(null)} onChanged={() => void load(offset)} t={t} />
+        <DetailDrawer artifact={open} onClose={() => setOpen(null)} onChanged={() => void load(offset)} t={t} onQuote={onQuote} />
       ) : null}
     </div>
   );

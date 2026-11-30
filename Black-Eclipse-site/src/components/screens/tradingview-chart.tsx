@@ -6,9 +6,13 @@ import * as echarts from 'echarts';
 import type { EChartsOption } from 'echarts';
 import {
   X, TrendingUp, BarChart2, Layers,
-  HelpCircle, Landmark, Gauge, ChartCandlestick, ScrollText,
+  HelpCircle, Landmark, Gauge, ChartCandlestick, ScrollText, SquarePen, MessageSquareText,
 } from '@/lib/icons';
 import { ChartWidget } from '@/components/chart/chart-widget';
+import { applyChartMarks, toChartMarks } from '@/lib/charts/annotations';
+import { useChartAnnotations } from '@/lib/charts/annotations-client';
+import { AnnotationForm } from '@/components/charts/annotation-form';
+import { AnnotationThread } from '@/components/charts/annotation-thread';
 import { cn } from '@/lib/utils';
 import { describeSeriesSource } from '@/lib/chart/observation-freshness';
 import { formatPriceWithCurrency } from '@/lib/market-currency';
@@ -646,7 +650,7 @@ export function TradingViewChart({
               {chartView === 'interactive' ? (
                 <ChartWidget symbol={symbol} market={effCountry || 'US'} className="h-full" />
               ) : history && history.bars.length >= 2 ? (
-                <PriceVolumeChart bars={history.bars} currency={history.currency} />
+                <PriceVolumeChart symbol={symbol} bars={history.bars} currency={history.currency} />
               ) : (
                 <div className="flex h-full items-center justify-center px-4 text-center font-mono text-[11px] text-muted-foreground/60">
                   {history
@@ -869,14 +873,28 @@ function ProfileRow({ k, v }: { k: string; v: string }) {
 }
 
 // ── Shared ECharts init hook ─────────────────────────────────────────────
-function useEChart(option: EChartsOption, deps: React.DependencyList) {
+function useEChart(
+  option: EChartsOption,
+  deps: React.DependencyList,
+  onPoint?: (point: { price: number; date?: string }) => void,
+) {
   const ref = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
+  const pointRef = useRef(onPoint);
+  pointRef.current = onPoint;
 
   useEffect(() => {
     if (!ref.current) return;
     const chart = echarts.init(ref.current);
     chartRef.current = chart;
+    // W22: a click on the price line seeds an annotation at that point.
+    chart.on('click', (params: unknown) => {
+      const p = params as { seriesType?: string; value?: unknown; name?: unknown };
+      if (p?.seriesType !== 'line') return;
+      const value = Number(p.value);
+      if (!Number.isFinite(value)) return;
+      pointRef.current?.({ price: value, date: typeof p.name === 'string' ? p.name : undefined });
+    });
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(ref.current);
     return () => {
@@ -897,7 +915,7 @@ function useEChart(option: EChartsOption, deps: React.DependencyList) {
 // Price + volume in one chart: the daily close line sits above the volume
 // bars, sharing one x-axis and one zoom window. This replaces the old
 // three-chart stack (price history, performance bars, daily volume).
-function PriceVolumeChart({ bars, currency }: { bars: PriceBar[]; currency: string }) {
+function PriceVolumeChart({ symbol, bars, currency }: { symbol: string; bars: PriceBar[]; currency: string }) {
   const dates = bars.map((b) => b.date);
   const closes = bars.map((b) => b.close);
   const volumes = bars.map((b) => b.volume ?? 0);
@@ -905,8 +923,15 @@ function PriceVolumeChart({ bars, currency }: { bars: PriceBar[]; currency: stri
   const up = closes[closes.length - 1] >= closes[0];
   const lineColor = up ? '#34d399' : '#fb7185';
   const axisColor = 'rgba(160,160,160,0.8)';
+  // W22: persisted annotations for this symbol render as marks on the price
+  // series. A marker off the visible axis is dropped, never misplaced.
+  const { annotations, refresh } = useChartAnnotations(symbol, '1D');
+  const marks = toChartMarks(annotations, dates);
+  const [draft, setDraft] = useState<{ price: number | null; date?: string } | null>(null);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [threadId, setThreadId] = useState<string | null>(null);
 
-  const option: EChartsOption = {
+  const baseOption: EChartsOption = {
     backgroundColor: 'transparent',
     grid: [
       { left: 8, right: 8, top: 12, height: '58%', containLabel: true },
@@ -1029,6 +1054,80 @@ function PriceVolumeChart({ bars, currency }: { bars: PriceBar[]; currency: stri
     ],
   };
 
-  const ref = useEChart(option, [bars, currency]);
-  return <div ref={ref} className="h-full w-full" />;
+  const option = applyChartMarks(baseOption, marks) as EChartsOption;
+  const ref = useEChart(option, [bars, currency, annotations], (point) =>
+    setDraft({ price: point.price, date: point.date ?? dates[dates.length - 1] }),
+  );
+  const lastPrice = closes[closes.length - 1] ?? null;
+  const lastDate = dates[dates.length - 1];
+  return (
+    <div className="relative h-full w-full">
+      <div ref={ref} className="h-full w-full" />
+      <div className="absolute right-2 top-2 z-10 flex gap-1">
+        <button
+          type="button"
+          onClick={() => { setCommentsOpen((open) => !open); setThreadId(null); }}
+          className="inline-flex items-center gap-1 rounded-md border border-border/30 bg-black/40 px-2 py-1 text-[10px] text-muted-foreground backdrop-blur hover:text-foreground"
+          title="Annotation comments"
+        >
+          <MessageSquareText size={10} /> Comments ({annotations.filter((a) => (a.commentCount ?? 0) > 0).length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setDraft({ price: lastPrice, date: lastDate })}
+          className="inline-flex items-center gap-1 rounded-md border border-border/30 bg-black/40 px-2 py-1 text-[10px] text-muted-foreground backdrop-blur hover:text-foreground"
+          title="Annotate this chart (or click a price point)"
+        >
+          <SquarePen size={10} /> Annotate
+        </button>
+      </div>
+      {commentsOpen && (
+        <div className="absolute bottom-3 left-3 z-20 w-[20rem] max-w-[calc(100%-1rem)] space-y-1.5">
+          {threadId ? (
+            <AnnotationThread
+              annotationId={threadId}
+              onClose={() => setThreadId(null)}
+              onChanged={() => void refresh()}
+            />
+          ) : (
+            <div className="rounded-xl border border-border/30 bg-black/40 p-2.5 text-[11px] backdrop-blur">
+              <div className="flex items-center gap-2">
+                <span className="font-medium text-foreground">Chart annotations</span>
+                <button type="button" onClick={() => setCommentsOpen(false)} aria-label="Close annotations"
+                  className="ml-auto rounded p-0.5 text-muted-foreground hover:bg-white/5 hover:text-foreground">
+                  <X size={11} />
+                </button>
+              </div>
+              <ul className="mt-1.5 max-h-48 space-y-1 overflow-y-auto">
+                {annotations.length === 0 ? (
+                  <li className="text-[10.5px] text-muted-foreground/60">No annotations yet. Use Annotate.</li>
+                ) : annotations.map((annotation) => (
+                  <li key={annotation.id}>
+                    <button type="button" onClick={() => setThreadId(annotation.id)}
+                      className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-white/5">
+                      <span className="min-w-0 flex-1 truncate text-foreground/85">{annotation.label}</span>
+                      <span className="shrink-0 text-[9px] uppercase text-muted-foreground/60">{annotation.kind}</span>
+                      <span className="shrink-0 text-[10px] text-primary">{(annotation.commentCount ?? 0)} comments</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+      {draft && (
+        <div className="absolute bottom-3 right-3 z-20 w-[19rem] max-w-[calc(100%-1rem)]">
+          <AnnotationForm
+            symbol={symbol}
+            timeframe="1D"
+            price={draft.price}
+            date={draft.date}
+            onCancel={() => setDraft(null)}
+            onSaved={() => { setDraft(null); void refresh(); }}
+          />
+        </div>
+      )}
+    </div>
+  );
 }

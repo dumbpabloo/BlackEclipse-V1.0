@@ -1411,6 +1411,7 @@ function StockChatContent() {
                   )}>
 <ChatHistory
   messages={messages}
+  sourceThreadId={activeConversationId ?? undefined}
   onEditMessage={handleEditMessage}
   onResendMessage={handleResendMessage}
   onRetryMessage={handleRetryMessage}
@@ -1570,7 +1571,7 @@ function StockChatContent() {
           {visited.has('artifacts') && (
             <div className={cn('w-full h-full', activeTab === 'artifacts' ? '' : 'hidden')}>
               <div className="flex-1 w-full px-4 md:px-8 py-8 overflow-y-auto">
-                <ArtifactsScreen />
+                <ArtifactsScreen onQuote={(quote) => { acceptQuote(quote); setActiveTab('chat'); }} />
               </div>
             </div>
           )}

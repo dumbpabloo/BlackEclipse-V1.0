@@ -543,6 +543,8 @@ function AdvancedSettings({
   const preset = presetForBaseUrl(llm.baseUrl);
   const providerId = preset?.id ?? (llm.provider !== "auto" && llm.provider !== "mock" ? llm.provider : undefined);
   const catalogProvider = providerId ? modelCatalog[providerId] : undefined;
+  const protocol = preset?.protocol ?? (providerId ? getProvider(providerId)?.protocol : undefined);
+  const responsesActive = llm.apiStyle === "responses";
   const modelOptions = catalogProvider?.models ?? [];
   const window_ = catalogProvider?.modelWindows?.[llm.model] ?? catalogProvider?.contextWindow ?? null;
   const shown = llm.temperature ?? TEMPERATURE_PRESETS[2].value ?? 0.7;
@@ -608,6 +610,41 @@ function AdvancedSettings({
                 placeholder="Leave blank if unknown"
                 className="font-mono !border-white/12"
               />
+            </div>
+          )}
+
+          {protocol === "openai" && (
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">OpenAI API</Label>
+              <div className="flex gap-1.5" role="radiogroup" aria-label="OpenAI API protocol">
+                {([
+                  { label: "Chat completions", value: "chat", hint: "The default for every OpenAI-compatible endpoint." },
+                  { label: "Responses", value: "responses", hint: "Native Responses API: reasoning effort + preserved reasoning items." },
+                ] as const).map((option) => {
+                  const active = (llm.apiStyle ?? "chat") === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => updateLlm({ apiStyle: option.value }, 0)}
+                      title={option.hint}
+                      className={cn(
+                        "cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors",
+                        active
+                          ? "border-primary/50 bg-primary/15 text-primary"
+                          : "border-border/40 text-muted-foreground hover:border-border/60 hover:text-foreground",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[10px] leading-relaxed text-muted-foreground">
+                The Responses API is the same OpenAI endpoint on a different wire protocol; a non-OpenAI endpoint ignores this.
+              </p>
             </div>
           )}
 

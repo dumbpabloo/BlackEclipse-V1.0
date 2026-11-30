@@ -8,7 +8,7 @@
 // self-contained preference (`lib/chat/appearance`). Both autosave, so this tab
 // deliberately sits outside the theme draft/Apply model.
 
-import { Check, MessageSquareText, Palette, RotateCcw, Type } from "@/lib/icons";
+import { Check, MessageSquareText, Palette, RotateCcw, SquareCode, Type } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -220,8 +220,8 @@ function ChatBackgroundCard() {
 
 export function ChatbotPageSettings() {
   const font = useChatAppearanceStore((s) => s.appearance.font);
+  const showDiffs = useChatAppearanceStore((s) => s.appearance.showDiffs);
   const setAppearance = useChatAppearanceStore((s) => s.setAppearance);
-  const reset = useChatAppearanceStore((s) => s.reset);
 
   const previewFont = font || "var(--font-sans)";
 
@@ -277,10 +277,28 @@ export function ChatbotPageSettings() {
             size="sm"
             className="cursor-pointer rounded-xl"
             disabled={!font}
-            onClick={reset}
+            onClick={() => setAppearance({ font: "" })}
           >
             <RotateCcw className="w-3.5 h-3.5 mr-1" /> Use app font
           </Button>
+        </div>
+      </Card>
+
+      {/* Tool code changes */}
+      <Card
+        icon={SquareCode}
+        title="Tool code changes"
+        description="How file edits made by the agent appear in the conversation."
+      >
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm text-foreground/85">Show code diffs in tool rows</p>
+            <p className="mt-0.5 text-[10px] text-muted-foreground/60">
+              An edit opens with its red/green diff inline. Turn this off to keep the file,
+              the +/− counts and any diagnostics, without the code.
+            </p>
+          </div>
+          <Toggle checked={showDiffs} onChange={(value) => setAppearance({ showDiffs: value })} />
         </div>
       </Card>
 
