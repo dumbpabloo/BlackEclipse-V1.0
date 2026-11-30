@@ -170,6 +170,83 @@ class CodeModeResult:
 _TRUTHY = ("1", "true", "yes", "on")
 _FALSY = ("0", "false", "no", "off")
 
+#: Tools a code-first run keeps in the bound surface even though they are
+#: read-only. `tool_code` is the program entry point; the discovery tools let the
+#: model find a tool the compact catalog only names. Effectful tools are always
+#: kept by the caller and never hidden.
+CODE_FIRST_KEEP = frozenset({
+    "tool_code",
+    "harness_inspect",
+    "tool_search",
+    "load_tool_schema",
+    "tool_invoke",
+    "read_tool_output",
+})
+
+
+def capability_enabled(agent_id: str) -> bool:
+    """Whether the Code Mode capability is on for this agent id.
+
+    Separate from `enabled(ctx)` so binding decisions (which happen before a
+    ToolContext exists) can ask the same question. Explicit env still wins.
+    """
+    value = (os.environ.get("HARNESS_CODE_MODE") or "").strip().lower()
+    if value in _TRUTHY:
+        return True
+    if value in _FALSY:
+        return False
+    return str(agent_id or "").strip() in DEFAULT_ENABLED_AGENTS
+
+
+def execution_profile(agent: Any) -> str:
+    """The agent's execution shape, with an explicit operator override."""
+    forced = (os.environ.get("HARNESS_EXECUTION_PROFILE") or "").strip().lower()
+    if forced in ("tools", "code_first"):
+        return forced
+    return str(getattr(agent, "executionProfile", "tools") or "tools").strip().lower()
+
+
+def collapsed_tool_menu_enabled() -> bool:
+    """`HARNESS_CODE_MODE_TOOLS=full` restores the one-schema-per-tool menu."""
+    return (os.environ.get("HARNESS_CODE_MODE_TOOLS") or "collapsed").strip().lower() != "full"
+
+
+def bound_surface(agent: Any, allowed: list[str], registry: Any) -> list[str]:
+    """The tool names the MODEL sees for this run.
+
+    A code-first run hides the read-only schemas (the program calls them through
+    the bridge) but keeps `CODE_FIRST_KEEP` and every effectful tool, so an
+    approval still happens in the normal tool turn. Dispatch keeps the full
+    allowlist; this only narrows what is advertised.
+    """
+    names = list(allowed or [])
+    if execution_profile(agent) != "code_first":
+        return names
+    if not capability_enabled(str(getattr(agent, "id", "") or "")):
+        return names
+    if not collapsed_tool_menu_enabled():
+        return names
+    readonly = registry.readonly_names(set(names))
+    return [name for name in names if name not in readonly or name in CODE_FIRST_KEEP]
+
+
+def should_nudge(messages: list[Any], *, nudged: bool, tool_calls: int) -> bool:
+    """Whether to remind a code-first run that a program may be cheaper.
+
+    Fires once, only after repeated tool calls, and never after the turn already
+    used `tool_code`. The reminder is advisory: the model can ignore it.
+    """
+    if nudged or tool_calls < 3:
+        return False
+    for message in messages:
+        if getattr(message, "name", None) == "tool_code":
+            return False
+        if getattr(message, "type", "") == "tool":
+            for call in getattr(message, "tool_calls", None) or []:
+                if getattr(call, "name", None) == "tool_code":
+                    return False
+    return True
+
 
 def enabled(ctx: Any = None) -> bool:
     """Whether Code Mode runs for this context.
@@ -178,14 +255,8 @@ def enabled(ctx: Any = None) -> bool:
     agent is on and every other agent is off, so enabling the feature does not
     quietly widen a code, desktop or bookkeeping run.
     """
-    value = (os.environ.get("HARNESS_CODE_MODE") or "").strip().lower()
-    if value in _TRUTHY:
-        return True
-    if value in _FALSY:
-        return False
     agent = getattr(ctx, "agent", None) if ctx is not None else None
-    agent_id = str(getattr(agent, "id", "") or "").strip()
-    return agent_id in DEFAULT_ENABLED_AGENTS
+    return capability_enabled(str(getattr(agent, "id", "") or ""))
 
 
 def _bounded_json(value: Any, limit: int = MAX_RESULT_CHARS) -> Any:
@@ -474,7 +545,18 @@ def register_code_mode_tool(registry: Any) -> None:
             text += result.output
         if result.error:
             text += f"\n{result.error}"
-        return text, result.to_dict()
+        data = result.to_dict()
+        # W24: one explicit telemetry record per program. The run row and the
+        # trace can read this instead of inferring it from the transcript.
+        data["codeMode"] = {
+            "codeCalls": 1,
+            "bridgedToolCalls": int(result.tool_calls or 0),
+            "durationMs": int(result.duration_ms or 0),
+            "resultChars": len(result.output or ""),
+            "sandboxed": True,
+            "refused": bool(getattr(result, "exhausted", False)),
+        }
+        return text, data
 
     registry.register(ToolDefinition(
         name="tool_code",

@@ -70,6 +70,11 @@ class RunTimings:
         self.model_calls = 0
         self.prompt_tokens = 0
         self.cached_tokens = 0
+        # W24: code-mode programs and the tool calls they bridged. Absent until a
+        # program actually ran, so an ordinary run carries no fake zeroes.
+        self.code_programs = 0
+        self.code_bridged_tool_calls = 0
+        self.code_duration_ms = 0
         self._last_delta_at: Optional[float] = None
         self._gaps: list[float] = []
 
@@ -95,6 +100,12 @@ class RunTimings:
                     self.prompt_tokens += prompt
                     # Cached input can never exceed the prompt it belongs to.
                     self.cached_tokens += max(0, min(cached, prompt))
+            elif event_type == "tool.completed":
+                record = (data or {}).get("codeMode")
+                if isinstance(record, dict):
+                    self.code_programs += int(record.get("codeCalls") or 0)
+                    self.code_bridged_tool_calls += int(record.get("bridgedToolCalls") or 0)
+                    self.code_duration_ms += int(record.get("durationMs") or 0)
             elif event_type == "model.first_token":
                 if self.first_token_at is None:
                     self.first_token_at = now
@@ -141,6 +152,12 @@ class RunTimings:
             ttft = max(0.0, self.first_token_at - self.first_request_at)
         if ttft is not None:
             out["ttftMs"] = _ms(ttft)
+        if self.code_programs:
+            out["codeMode"] = {
+                "programs": self.code_programs,
+                "bridgedToolCalls": self.code_bridged_tool_calls,
+                "durationMs": self.code_duration_ms,
+            }
         if self._gaps:
             out["deltaGapP50Ms"] = _ms(percentile(self._gaps, 50))
             out["deltaGapP95Ms"] = _ms(percentile(self._gaps, 95))

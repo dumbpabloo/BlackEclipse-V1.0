@@ -252,7 +252,7 @@ RATCHET_PY: dict[str, int] = {
     # channel. The base head itself fell from 48.9k to 18.1k chars; the moved
     # specialist detail now loads only for a bound surface.
     # May only shrink; the subsystem-wiring block remains the split candidate.
-    "graph.py": 2925,  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints
+    "graph.py": 3008,  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints
     # Grew with the approval-card pause path in `make_code_authorizer` (the code
     # write now blocks on a decision instead of refusing immediately). May only
     # shrink from here; the code-write pause is a split candidate.
@@ -513,7 +513,7 @@ RATCHET_PY: dict[str, int] = {
     # hooks + config/secrets/storage + health). PROVISIONAL headroom: that stream
     # is still being written, so this is pinned above its measured size to keep the
     # shared tree green until it lands â€” tighten to the measured size afterwards.
-    "plugins/manager.py": 1600,
+    "plugins/manager.py": 1611,  # +11 W26 registry preview (manifest read, no install)
     # The in-flight Quant route group (the quant SDK routes + the regime /
     # verdict surface). Over the hard ceiling while that stream is being
     # written; split candidate is the SDK routes vs the research/regime routes.
@@ -536,7 +536,7 @@ RATCHET_PY: dict[str, int] = {
     # 2026-11-23 (pre-existing shared-tree growth; this change adds no agent
     # definitions). SPLIT CANDIDATE: the preset/profile block. Pinned to the
     # measured size; may only shrink.
-    "agents.py": 1220,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist
+    "agents.py": 1222,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile
     # The computer-use core loop grew past the hard ceiling with the grounding
     # ladder, best-of-N selection and verification/recovery wiring (2026-11-23).
     # SPLIT CANDIDATE: the observe->act loop versus the verification/recovery

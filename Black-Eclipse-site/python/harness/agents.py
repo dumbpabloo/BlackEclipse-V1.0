@@ -362,6 +362,9 @@ ECLIPSE_AGENT = AgentConfig(
     id="eclipse-agent",
     name="Eclipse Agent",
     systemPrompt=ECLIPSE_AGENT_SYSTEM_PROMPT,
+    # W24: research turns are code-first. The program still runs through the
+    # same sandbox/bridge/approval chain; only the model's default shape changes.
+    executionProfile="code_first",
     tools=[
         # Round 5 / C3: discovery + safe read-only dispatch, and the pager for a
         # truncated tool result's full text.

@@ -82,6 +82,9 @@ class RunSpec:
     advisory_sink: Any = None
     # C4: the goal/plan runtime for this run (None = an ordinary run).
     plan: Any = None
+    # W25: the assembled prompt plan, so provider cache hints are derived from
+    # the SAME key/segments the trace reports.
+    prompt_plan: Any = None
 
     def __post_init__(self) -> None:
         # A caller may hand a mutable set; copy it so a run cannot mutate the

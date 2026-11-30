@@ -203,6 +203,12 @@ class ModelSettings(BaseModel):
     # thread can replay it instead of losing the model's trace. Only meaningful
     # with `api_style="responses"`; otherwise ignored.
     preserve_reasoning: bool = False
+    # W25: the stable cache key sent to OpenAI-compatible endpoints as
+    # `prompt_cache_key` (extra_body), and the resource name of a Gemini
+    # `cachedContents` entry. Both are set by the RUNTIME from the prompt plan;
+    # a caller-supplied value is overwritten. Absent = send nothing.
+    prompt_cache_key: Optional[str] = None
+    cached_content: Optional[str] = None
 
 
 #: The context policies a live surface may set. Both are CLOSED SETS: an
@@ -228,6 +234,13 @@ class AgentConfig(BaseModel):
     # the graph stops binding tools and forces a final answer from the evidence
     # already gathered (never a silent extra loop). None = unbounded.
     maxTokens: Optional[int] = Field(default=None, ge=1_000, le=50_000_000)  # noqa: N815
+    # W24: how this agent prefers to execute work. `tools` (default) means one
+    # tool call per step. `code_first` means a multi-step retrieval/aggregation
+    # turn should become ONE `tool_code` program, and the read-only tool schemas
+    # are collapsed into a compact catalog (the registry still validates every
+    # bridged call). It never overrides the sandbox refusal or an approval.
+    executionProfile: Literal["tools", "code_first"] = "tools"  # noqa: N815
+
     # Narrow opt-in: when True, the run's effective allowlist is expanded to also
     # include the MCP tools CURRENTLY registered, selected and namespaced in the
     # registry (`mcp_*`). Default False, so a custom/skill agent keeps its exact

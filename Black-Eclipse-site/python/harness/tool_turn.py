@@ -494,6 +494,12 @@ class ToolTurn:
                 from .tool_cards import build_tool_card  # noqa: PLC0415
 
                 card = build_tool_card(slot.name, result.data)
+                code_mode = (
+                    result.data.get("codeMode")
+                    if isinstance(result.data, dict)
+                    and isinstance(result.data.get("codeMode"), dict)
+                    else None
+                )
                 await d.emitter.emit(
                     "tool.completed",
                     {
@@ -505,6 +511,7 @@ class ToolTurn:
                         "totalChars": result.total_chars,
                         **({"summary": summary} if summary else {}),
                         **({"card": card} if card else {}),
+                        **({"codeMode": code_mode} if code_mode else {}),
                     },
                 )
                 if result.truncated:

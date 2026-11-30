@@ -37,12 +37,28 @@ def default_registry_source() -> Optional[str]:
     return os.environ.get(DEFAULT_REGISTRY_ENV)
 
 
+def bundled_index() -> dict[str, Any]:
+    """The offline gallery shipped with Eclipse (entries are informational)."""
+    path = Path(__file__).with_name("registry_seed.json")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RegistryError(
+            "PLUGIN_REGISTRY_UNCONFIGURED",
+            "no registry is configured and the bundled gallery is unreadable",
+        ) from exc
+
+
 def load_index(source: Optional[str] = None, *, transport: Any = None, timeout_s: float = 20.0) -> dict[str, Any]:
-    """Load a registry index from a URL, directory, or index file."""
+    """Load a registry index from a URL, directory, or index file.
+
+    With no source configured, the BUNDLED gallery is returned instead of an
+    error: a fresh install shows real entries (marked bundled, and not
+    installable without a download URL) rather than an empty pane.
+    """
     resolved = source or default_registry_source()
     if not resolved:
-        raise RegistryError("PLUGIN_REGISTRY_UNCONFIGURED",
-                            "no registry is configured (set HARNESS_PLUGIN_REGISTRY_URL or pass a source)")
+        return bundled_index()
     parsed = urlparse(resolved)
     if parsed.scheme in ("http", "https"):
         import httpx  # noqa: PLC0415

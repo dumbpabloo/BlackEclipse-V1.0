@@ -489,6 +489,13 @@ def build_chat_model(settings: ModelSettings) -> Any:
         # ignores it rather than failing the run.
         if settings.reasoning_effort:
             kwargs["reasoning_effort"] = settings.reasoning_effort
+        # W25: OpenAI-compatible prefix caching accepts a stable cache key. It is
+        # a hint, not an authority: `step.py` drops it once and retries if the
+        # endpoint rejects the field. Never sent for a provider without the knob.
+        if settings.prompt_cache_key:
+            extra = dict(kwargs.get("extra_body") or {})
+            extra["prompt_cache_key"] = settings.prompt_cache_key
+            kwargs["extra_body"] = extra
         # A named custom connection may present its key in x-api-key / api-key /
         # a custom header rather than Authorization. `default_headers` is the
         # only public LangChain hook for that. The real key goes in the chosen
@@ -545,6 +552,10 @@ def build_chat_model(settings: ModelSettings) -> Any:
         if max_tokens is not None:
             # Gemini names the output cap differently from OpenAI.
             kwargs["max_output_tokens"] = max_tokens
+        # W25: an explicit Gemini cache is referenced by resource name. Absent =
+        # the provider's implicit caching is used and the trace says so.
+        if settings.cached_content:
+            kwargs["cached_content"] = settings.cached_content
         return ChatGoogleGenerativeAI(**kwargs)
 
     if spec.kind == "mistral":

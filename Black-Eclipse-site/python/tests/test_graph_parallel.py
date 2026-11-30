@@ -184,11 +184,18 @@ def test_parallel_actually_runs_items_concurrently():
         # durable-wait test. Only the data wire matters here.
         _edge("e2", "wait", "waitedMs", "out", "value"),
     ])
-    started = time.monotonic()
-    run = _run(_parent("wf_sleep", {"concurrency": 3}, seed="[1,2,3]"),
-               {"wf_sleep@1": body})
-    elapsed = time.monotonic() - started
-    assert run.status == RunStatus.SUCCEEDED
-    assert _par(run).outputs["results"] == [300, 300, 300]
-    # Three 300 ms waits at concurrency 3 finish well under the 900 ms serial cost.
-    assert elapsed < 0.85
+    def _elapsed(concurrency: int) -> float:
+        started = time.monotonic()
+        run = _run(_parent("wf_sleep", {"concurrency": concurrency}, seed="[1,2,3]"),
+                   {"wf_sleep@1": body})
+        elapsed = time.monotonic() - started
+        assert run.status == RunStatus.SUCCEEDED
+        assert _par(run).outputs["results"] == [300, 300, 300]
+        return elapsed
+
+    # Compare the SAME body serial vs parallel instead of asserting an absolute
+    # wall-clock number: a busy CI/desktop machine inflates both legs, but the
+    # ratio still proves more than one item was in flight.
+    serial = _elapsed(1)
+    parallel = _elapsed(3)
+    assert parallel < serial * 0.85, (serial, parallel)

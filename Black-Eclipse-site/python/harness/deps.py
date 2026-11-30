@@ -90,11 +90,29 @@ def _is_loopback(request: Request) -> bool:
     return host in _LOOPBACK_HOSTS and _host_header_is_loopback(request)
 
 
-def _operator_secret_configured() -> bool:
+#: Operator secrets in precedence order (W27). The first is the vault-backed
+#: always-on host token the desktop can store in Settings; the other two are the
+#: historical deployment secrets, kept as fallbacks.
+_OPERATOR_SECRET_ENVS = (
+    "HARNESS_RUNTIME_OPERATOR_TOKEN",
+    "CRON_SECRET",
+    "HARNESS_AUTH_SECRET",
+)
+
+
+def _operator_secrets() -> list[str]:
     import os
 
-    secret = os.environ.get("CRON_SECRET")
-    return bool(secret) and secret != _OPERATOR_SECRET_PLACEHOLDER
+    seen: list[str] = []
+    for name in _OPERATOR_SECRET_ENVS:
+        value = (os.environ.get(name) or "").strip()
+        if value and value != _OPERATOR_SECRET_PLACEHOLDER and value not in seen:
+            seen.append(value)
+    return seen
+
+
+def _operator_secret_configured() -> bool:
+    return bool(_operator_secrets())
 
 
 def deployment_exposure(host: Optional[str] = None) -> dict[str, Any]:
@@ -113,9 +131,10 @@ def deployment_exposure(host: Optional[str] = None) -> dict[str, Any]:
     if exposed:
         warning = (
             f"Runtime bound to non-loopback host {bind_host!r} without a configured "
-            "CRON_SECRET. This app is single-user local and has NO authentication or "
+            "operator secret (HARNESS_RUNTIME_OPERATOR_TOKEN, CRON_SECRET or "
+            "HARNESS_AUTH_SECRET). This app is single-user local and has NO authentication or "
             "tenancy isolation — userId/scopeId are self-asserted labels. Do not expose "
-            "it to a network. Set CRON_SECRET and place it behind an authenticated, "
+            "it to a network. Set one of those secrets and place it behind an authenticated, "
             "single-operator boundary, or bind loopback."
         )
     elif public_bind:
@@ -261,19 +280,27 @@ def deployment_guard(host: Optional[str] = None) -> dict[str, Any]:
 
 
 def _valid_operator_token(request: Request) -> bool:
-    """Validate the runtime secret WITHOUT ever logging or echoing it."""
-    import hmac
-    import os
+    """Validate the runtime secret WITHOUT ever logging or echoing it.
 
-    secret = os.environ.get("CRON_SECRET")
-    if not secret or secret == _OPERATOR_SECRET_PLACEHOLDER:
+    Accepts (in order) `HARNESS_RUNTIME_OPERATOR_TOKEN`, `CRON_SECRET` and
+    `HARNESS_AUTH_SECRET`, so a self-hosted always-on host can use the token the
+    desktop stored in its vault instead of a service-file secret. Comparison is
+    constant-time per candidate, and the header/bearer value is never echoed.
+    """
+    import hmac
+
+    secrets = _operator_secrets()
+    if not secrets:
         return False
     provided = request.headers.get("x-harness-operator") or ""
     auth = request.headers.get("authorization") or ""
     bearer = auth[7:] if auth.startswith("Bearer ") else ""
     for candidate in (provided, bearer):
-        if candidate and hmac.compare_digest(candidate, secret):
-            return True
+        if not candidate:
+            continue
+        for secret in secrets:
+            if hmac.compare_digest(candidate, secret):
+                return True
     return False
 
 

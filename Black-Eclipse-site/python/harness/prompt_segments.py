@@ -51,6 +51,18 @@ RUN_FROZEN_SEGMENTS = (
     "repo_map",
 )
 
+# W25: the five stable-to-volatile layers, in message order. A layer groups the
+# segments that are frozen at the same moment, so a cache breakpoint can sit at a
+# real boundary instead of at "whatever system message happened to exist".
+# `L3 history` has no segments - it is the conversation messages themselves.
+CONTEXT_LAYERS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("L0", "static", STATIC_SEGMENTS),
+    ("L1", "project", ("profile_snapshot", "repo_map")),
+    ("L2", "capability", ("skill_manifest", "lesson_manifest")),
+    ("L3", "history", ()),
+    ("L4", "turn", ("runtime_context", "user_message")),
+)
+
 # Bounds.
 MAX_SKILL_MANIFEST_CHARS = 1200
 MAX_SKILLS_IN_MANIFEST = 8
@@ -192,6 +204,29 @@ class PromptPlan:
     def reusable_total_tokens(self) -> int:
         return sum(s.token_estimate for s in self.segments if s.id in STATIC_SEGMENTS)
 
+    def layers(self) -> list[dict[str, Any]]:
+        """Per-layer token estimates and segment ids (telemetry, not a promise).
+
+        `L3 history` reports no segments here: its size is the message list, which
+        the graph measures separately. A layer with no content is still listed so
+        the trace has the same five rows every run.
+        """
+        out: list[dict[str, Any]] = []
+        for layer_id, label, segment_ids in CONTEXT_LAYERS:
+            tokens = sum(
+                s.token_estimate for s in self.segments if s.id in segment_ids
+            )
+            out.append({
+                "id": layer_id,
+                "label": label,
+                "segments": list(segment_ids),
+                "tokens": tokens,
+                # L0-L2 are reusable across turns for the same project/capability
+                # set; L3/L4 change with the conversation and the turn.
+                "cacheable": layer_id in ("L0", "L1", "L2"),
+            })
+        return out
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "cacheKey": self.cache_key,
@@ -205,6 +240,7 @@ class PromptPlan:
             "providerContextVersion": self.provider_context_version,
             "reusableTokens": self.reusable_total_tokens(),
             "cachePlan": self.cache_plan.to_dict() if self.cache_plan else None,
+            "layers": self.layers(),
             "segments": [s.to_dict() for s in self.segments],
         }
 
@@ -402,12 +438,14 @@ def apply_cache_markers(
     messages: list[Any], cache_plan: Optional[PromptCachePlan] = None, *,
     provider: str = "",
 ) -> list[Any]:
-    """Return a copy of `messages` with the provider cache marker applied.
+    """Return a copy of `messages` with the provider cache markers applied.
 
-    Only Anthropic's explicit marker mutates anything. The marker is placed on
-    the FIRST system message: Anthropic caches tools + system + messages up to
-    the marker, so one marker at the end of the stable head covers the whole
-    reusable prefix. Idempotent — a message already marked is left alone.
+    Only Anthropic's explicit marker mutates anything. Breakpoints sit at REAL
+    layer ends: the leading system run carries L0/L1/L2 (the assembled prompt
+    puts profile and capability blocks there), and one more breakpoint goes on
+    the history tail (L3), leaving the volatile turn (L4) uncached. The budget
+    is Anthropic's four. Idempotent: an already-structured message counts against
+    the budget and is not re-wrapped.
     """
     plan = cache_plan
     if plan is None and provider:
@@ -428,15 +466,15 @@ def apply_cache_markers(
         return list(messages or [])
     out = list(messages or [])
     marked = 0
-    for index, message in enumerate(out):
-        if marked >= int(plan.marker_count):
-            break
-        if str(getattr(message, "type", "") or "") != "system":
-            continue
+    budget = int(plan.marker_count)
+
+    def _mark(index: int) -> bool:
+        """Mark one message's content, or report that it cannot be marked."""
+        message = out[index]
         content = getattr(message, "content", "")
         if isinstance(content, str):
             if not content:
-                continue
+                return False
             out[index] = type(message)(
                 content=[{
                     "type": "text",
@@ -445,11 +483,37 @@ def apply_cache_markers(
                 }],
                 **({"id": message.id} if getattr(message, "id", None) else {}),
             )
+            return True
+        # Already structured (e.g. a previously marked message): counts against
+        # the budget so a re-apply cannot exceed Anthropic's four.
+        return isinstance(content, list) and bool(content)
+
+    # Only the LEADING system run is L0-L2. A system-role runtime context later
+    # in the list is L4 and must not consume the history breakpoint.
+    for index, message in enumerate(out):
+        if marked >= budget:
+            break
+        if str(getattr(message, "type", "") or "") != "system":
+            break
+        if _mark(index):
             marked += 1
-        elif isinstance(content, list):
-            # Already structured (e.g. a previously marked message): count it so
-            # the breakpoint budget is not exceeded on a re-apply.
-            marked += 1
+
+    # L3 boundary: the last conversation message before the runtime-context slot
+    # and the user turn. Only plain text, never a tool-call message, so the
+    # provider's tool formatting is untouched.
+    if marked < budget and len(out) >= 2:
+        # Walk back from the slot before the user turn, skipping the runtime
+        # context (system/developer/chat) and stopping at the first real history
+        # message. Never a tool-call message.
+        for tail in range(len(out) - 2, -1, -1):
+            candidate = out[tail]
+            kind = str(getattr(candidate, "type", "") or "")
+            if kind in ("system", "developer", "chat"):
+                continue
+            if kind in ("human", "ai") and not (getattr(candidate, "tool_calls", None) or []):
+                if _mark(tail):
+                    marked += 1
+            break
     return out
 
 
