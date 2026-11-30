@@ -435,7 +435,7 @@ disabled`) until enabled. See `python/harness/skills/project_skills.py` and
 | Work on the closeout (history hygiene, line endings, CHANGELOG forensics, CI) | `docs/harness/closeout-progress.md`; owning files: `.gitattributes`, `.github/workflows/ci.yml`, `src/lib/changelog-guard.test.ts` |
 | Work on the terminal cleanup (codex refs, filter remnant, line endings, CHANGELOG floor) | `docs/harness/terminal-cleanup-progress.md`; deleted `refs/codex/*` + `refs/original/*`; guards `src/lib/{changelog-guard,gitignore-guard}.test.ts` |
 | Work on the market-panel grid | `src/lib/market-workspace/`, `src/components/market-workspace/` |
-| Work on Investor Eye (world-state globe) | `src/lib/investor-eye/`, `src/components/investor-eye/`; audit + contract: `docs/investor-eye-architecture.md` |
+| Work on Investor Eye (geospatial investment workbench) | `src/lib/investor-eye/` (incl. `exposure.ts`), `src/components/investor-eye/`; audit + contract: `docs/investor-eye-architecture.md`; REA + redesign: `docs/investor-eye-workbench.md` |
 | Add an Investor Eye source (GDELT/USGS/Ã¢â‚¬Â¦) | `src/lib/investor-eye/sources/` (`registry.ts` + one `EventSource` adapter) **and** a governance entry in `src/lib/investor-eye/source-catalog.ts` (a test fails without one) |
 | Declare a source's licence / attribution | `src/lib/investor-eye/source-catalog.ts` (surfaced by `/api/investor-eye/health` Ã¢â€ â€™ `source-health-panel.tsx`) |
 | Resolve a coordinate to a country (no place text) | `src/lib/investor-eye/admin-boundaries.ts` (`countryAtPoint`/`boundaryAtPoint`, point-in-polygon over `public/geo/world.geo.json`); centroid fallback is in `sources/firms.ts` |
