@@ -12,10 +12,17 @@ if (!py) {
   console.error("[headless] Python agent stack is not installed. Run: npm run setup:python");
   process.exit(1);
 }
-const args = ["-m", "harness.host.headless", ...process.argv.slice(2)];
-const result = spawnSync(py, args, {
+// The vendored Python is an embedded build that ignores PYTHONPATH, so the
+// source root is inserted explicitly before running the module.
+const code = [
+  "import sys, runpy",
+  `sys.path.insert(0, ${JSON.stringify(path.join(root, "python"))})`,
+  'sys.argv = ["harness.host.headless", *sys.argv[1:]]',
+  'runpy.run_module("harness.host.headless", run_name="__main__")',
+].join("; ");
+const result = spawnSync(py, ["-c", code, ...process.argv.slice(2)], {
   cwd: path.join(root, "python"),
   stdio: "inherit",
-  env: pythonPathEnv(),
+  env: { ...process.env, PYTHONPATH: pythonPathEnv() },
 });
 process.exit(result.status ?? 1);

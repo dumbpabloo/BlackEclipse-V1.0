@@ -1461,3 +1461,33 @@ model DataTableRow {
 
   @@index([tableId, position])
 }
+// -- Orderflow (Charts page) --------------------------------------------------
+// Raw taker prints and sampled depth. Crypto-first: venues with public trade
+// and book streams (Binance/Bybit/OKX/Hyperliquid/MEXC) populate these; an
+// equity symbol simply has no rows and the orderflow panes stay unavailable.
+// Retention/rollups are an operational concern (see docs/charting-and-orderflow.md).
+
+model TradeTick {
+  id      Int      @id @default(autoincrement())
+  symbol  String
+  venue   String
+  ts      DateTime
+  price   Float
+  qty     Float
+  side    String // buy | sell (taker side)
+  tradeId String?
+
+  @@index([symbol, venue, ts])
+  @@index([venue, symbol, tradeId])
+}
+
+model DepthSnapshot {
+  id     Int      @id @default(autoincrement())
+  symbol String
+  venue  String
+  ts     DateTime
+  bids   String // JSON: [[price, qty], ...]
+  asks   String // JSON: [[price, qty], ...]
+
+  @@index([symbol, venue, ts])
+}
