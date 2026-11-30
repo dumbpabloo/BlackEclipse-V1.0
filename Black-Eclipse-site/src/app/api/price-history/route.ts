@@ -6,6 +6,7 @@ import { resolveIndex } from "@/lib/indices";
 import { ttlForInterval } from "@/lib/chart/price-history-ttl";
 import { observationMeta } from "@/lib/chart/observation-freshness";
 import { fetchYahooChartSeries, yahooChartCandidates, type Bar } from "@/lib/scraper/yahoo-chart";
+import { binanceSymbol, fetchBinanceKlines } from "@/lib/chart/providers/binance-klines";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,17 @@ function startBackgroundRefresh(key: string, symbol: string, market: string, ran
           void persistHistory(key, payload);
         }
         return;
+      }
+      if (binanceSymbol(symbol)) {
+        const binance = await fetchBinanceKlines(symbol, range, interval);
+        if (binance) {
+          const payload = buildPayload(symbol, market === "CRYPTO" ? "USDT" : currency, binance.bars, interval, {
+            ticker: binance.ticker, source: "binance",
+          });
+          historyCache.set(key, { t: Date.now(), payload });
+          void persistHistory(key, payload);
+          return;
+        }
       }
       for (const ticker of yahooChartCandidates(symbol, market)) {
         const chart = await fetchYahooChartSeries(ticker, range, interval);
@@ -136,7 +148,7 @@ function buildPayload(
   currency: string,
   bars: Bar[],
   interval: string,
-  extra: { ticker: string; source: "yfinance" | "psx" },
+  extra: { ticker: string; source: "yfinance" | "psx" | "binance" },
 ) {
   return {
     symbol,
@@ -267,7 +279,25 @@ export async function GET(request: Request) {
     return NextResponse.json(persistedFirst);
   }
 
-  // 1) Real series from the Yahoo chart API — try the hinted market's candidates.
+  // 1) Crypto pairs come from Binance's public klines API: real OHLCV with the
+  //    base asset's volume, where Yahoo's intraday feed frequently reports 0.
+  if (binanceSymbol(symbol)) {
+    const binance = await fetchBinanceKlines(symbol, range, interval);
+    if (binance) {
+      const payload = buildPayload(
+        symbol,
+        preferred === "CRYPTO" ? "USDT" : currencyFor(def, preferred),
+        binance.bars,
+        interval,
+        { ticker: binance.ticker, source: "binance" },
+      );
+      historyCache.set(key, { t: Date.now(), payload });
+      void persistHistory(key, payload);
+      return NextResponse.json(payload);
+    }
+  }
+
+  // 2) Real series from the Yahoo chart API — try the hinted market's candidates.
   for (const ticker of yahooChartCandidates(symbol, preferred)) {
     const chart = await fetchYahooChartSeries(ticker, range, interval);
     if (chart) {

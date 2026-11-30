@@ -154,6 +154,7 @@ export function describeSeriesSource(
   }
   switch (source) {
     case "yfinance": return "live · Yahoo Finance";
+    case "binance": return "live · Binance";
     case "psx": return "live · PSX";
     case "index": return "live · index";
     case "snapshot": return `snapshot${asOf ? ` · as of ${asOf}` : ""}`;

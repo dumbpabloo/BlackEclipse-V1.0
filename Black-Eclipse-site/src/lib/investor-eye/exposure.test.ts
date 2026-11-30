@@ -118,6 +118,24 @@ describe('buildSignalBoard', () => {
     const board = buildSignalBoard([event()], [], { limit: 0 });
     expect(board).toEqual([]);
   });
+
+  it('collapses provider copies of the same story into one signal', () => {
+    const events = [
+      event({
+        dedupKey: 'a', severity: 'critical', sourceCount: 4,
+        title: 'DENVER — Houston, Texas, United States',
+        lon: -95.36, lat: 29.76, publishedAt: '2026-11-30T00:00:00.000Z',
+      }),
+      event({
+        dedupKey: 'b', severity: 'critical', sourceCount: 4,
+        title: 'UNITED STATES — Houston, Texas, United States',
+        lon: -95.36, lat: 29.76, publishedAt: '2026-11-30T00:00:00.000Z',
+      }),
+    ];
+    const board = buildSignalBoard(events, [], { limit: 6 });
+    expect(board).toHaveLength(1);
+    expect(board[0].event.dedupKey).toBe('a');
+  });
 });
 
 describe('buildScenarios', () => {

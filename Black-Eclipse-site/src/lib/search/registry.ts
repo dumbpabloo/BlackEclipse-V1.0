@@ -90,6 +90,7 @@ function pageToEntity(p: PageEntry): SearchEntity {
  */
 export const LAUNCHER_ORDER = [
   'page-chat',
+  'page-charts',
   'page-home',
   'page-dashboard',
   'page-investor-eye',
@@ -207,6 +208,7 @@ export function getAction(id: string): SearchAction | undefined {
 
 // ── Default registrations ────────────────────────────────────────────────────
 // Pages.
+registerPage({ id: 'page-charts', kind: 'page', title: 'Charts', aliases: ['charts', 'chart', 'trading chart', 'charting', 'terminal', 'analysis'], keywords: ['chart', 'charts', 'candles', 'candlestick', 'indicators', 'drawings', 'timeframe', 'symbol', 'orderflow', 'footprint', 'volume profile'], icon: 'candlestick', tab: 'charts', rankBoost: 1.35 });
 registerPage({ id: 'page-home', kind: 'page', title: 'Dashboard', aliases: ['dashboard', 'daily brief', 'market dashboard', 'portfolio dashboard', 'overview'], keywords: ['dashboard', 'daily', 'brief', 'overview', 'market', 'portfolio', 'health', 'regime', 'breadth', 'watchlist'], icon: 'dashboard', tab: 'home', rankBoost: 1.28 });
 registerPage({ id: 'page-dashboard', kind: 'page', title: 'Command Center', aliases: ['command center', 'widgets', 'workspace'], keywords: ['command center', 'widgets', 'workspace'], icon: 'dashboard', tab: 'dashboard', rankBoost: 1.15 });
 registerPage({ id: 'page-market-workspace', kind: 'page', title: 'Chart Workspace', aliases: ['chart workspace', 'market workspace', 'multi chart', 'charts', 'terminal', 'workspace', 'trading terminal', 'grid'], keywords: ['chart workspace', 'market workspace', 'multi chart', 'charts', 'terminal', 'grid', 'layout', 'linked charts'], icon: 'candlestick', tab: 'market-workspace', rankBoost: 1.2 });

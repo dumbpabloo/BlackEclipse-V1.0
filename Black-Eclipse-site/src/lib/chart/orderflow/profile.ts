@@ -114,7 +114,8 @@ export function volumeProfile(
 
 /**
  * Expand from the POC to the larger of the two adjacent PAIRS until the target
- * volume is covered. Ties go to the upper pair, so the result is deterministic.
+ * volume is covered. Each step adds ONLY the new rows above/below (the POC row
+ * is already counted). Ties go to the upper pair, so the result is determined.
  */
 function valueAreaFor(
   levels: readonly ProfileLevel[],
@@ -129,8 +130,8 @@ function valueAreaFor(
   let covered = levels[pocIndex].total;
 
   while (covered < target && (low > 0 || high < levels.length - 1)) {
-    const above = pairSum(levels, high + 1);
-    const below = pairSum(levels, low - 1);
+    const above = pairAbove(levels, high);
+    const below = pairBelow(levels, low);
     if (above === 0 && below === 0) break;
     if (above >= below) {
       high = Math.min(levels.length - 1, high + 2);
@@ -149,11 +150,20 @@ function valueAreaFor(
   };
 }
 
-function pairSum(levels: readonly ProfileLevel[], index: number): number {
-  if (index < 0 || index >= levels.length) return 0;
-  const first = levels[index].total;
-  const second = index + 1 < levels.length ? levels[index + 1].total : 0;
-  return first + second;
+/** Volume in the next two rows above `high`. */
+function pairAbove(levels: readonly ProfileLevel[], high: number): number {
+  let sum = 0;
+  if (high + 1 < levels.length) sum += levels[high + 1].total;
+  if (high + 2 < levels.length) sum += levels[high + 2].total;
+  return sum;
+}
+
+/** Volume in the next two rows below `low`. */
+function pairBelow(levels: readonly ProfileLevel[], low: number): number {
+  let sum = 0;
+  if (low - 1 >= 0) sum += levels[low - 1].total;
+  if (low - 2 >= 0) sum += levels[low - 2].total;
+  return sum;
 }
 
 // ── Naked POC ────────────────────────────────────────────────────────────────

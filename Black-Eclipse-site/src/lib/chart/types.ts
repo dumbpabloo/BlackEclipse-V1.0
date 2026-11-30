@@ -35,9 +35,30 @@ export type ChartType =
 /** A chart provider — Eclipse (native) or TradingView (embed). */
 export type ChartProviderId = 'eclipse' | 'tradingview';
 
+/**
+ * The bar-unit viewport a provider exposes: pixels per bar, bars between the
+ * newest bar and the right edge, and whether the view is pinned to live. This is
+ * the renderer-neutral model in `src/lib/chart/viewport.ts`; a percent
+ * `dataZoom` window is only a lossy view of it.
+ */
+export interface ChartViewport {
+  spacing: number;
+  offset: number;
+  /** True when the newest bar sits at the right edge (offset ~ 0). */
+  live: boolean;
+  visibleBars: number;
+}
+
+/** A pane as the renderer lays it out (fractions of the plot area). */
+export interface ChartPaneLayout {
+  id: string;
+  type: 'main' | 'volume' | 'indicator';
+  indicatorId?: string;
+  height: number;
+}
+
 /** Serializable chart state — the single source of truth for a chart instance. */
-export interface ChartState {
-  symbol: string;
+export interface ChartState {  symbol: string;
   market: string;
   timeframe: Timeframe;
   chartType: ChartType;
@@ -447,6 +468,25 @@ export interface ChartProvider {
 
   /** Dense mode: tighter chrome + fewer labels for small multi-chart panels. */
   setCompact?(compact: boolean): void;
+  /** Bar-unit viewport (px/bar model). Providers that cannot expose it no-op. */
+  getViewport?(): ChartViewport | null;
+  setViewport?(viewport: { spacing: number; offset: number }): void;
+  /** Zoom by an exponential delta (positive = in) around the plot centre. */
+  zoomViewport?(delta: number): void;
+  /** Pin the view to the newest bar. */
+  goToLive?(): void;
+  /** Fit the full series in view. */
+  resetZoom?(): void;
+  /** Multiplicative zoom around the centre (0.7 = in, 1.4 = out). */
+  zoomBy?(factor: number): void;
+  /** Pan by a fraction of the visible span (negative = back in time). */
+  panBy?(fraction: number): void;
+  /** Subscribe to viewport changes (bar-unit zoom/pan). */
+  onViewport?(cb: (viewport: ChartViewport) => void): void;
+  /** Pane layout + resizing (price/volume/indicator panes). */
+  getPaneLayout?(): ChartPaneLayout[];
+  setPaneHeight?(id: string, height: number): void;
+  onPanesChanged?(cb: (panes: ChartPaneLayout[]) => void): void;
   /** Subscribe to crosshair moves. `time` is a bar timestamp (ms) or null. */
   onCrosshair?(cb: (time: number | null) => void): void;
   /** Programmatically move the crosshair to a bar timestamp (linked charts). */

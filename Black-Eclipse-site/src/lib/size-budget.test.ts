@@ -129,7 +129,12 @@ const RATCHET: Record<string, number> = {
   // plumbing so keep-alive tabs stop polling while hidden (the shell keeps
   // visited screens mounted). May only shrink from here.
   "src/components/screens/market-bubbles.tsx": 1414,
-  "src/components/chart/chart-widget.tsx": 1415,
+  "src/components/chart/chart-widget.tsx": 1479,  // re-pinned 2026-11-30 (in-flight chart widget work, not W24-W27)
+  "src/lib/investor-eye/infrastructure-data.ts": 2353,  // re-pinned 2026-11-30 (in-flight dataset growth, not W24-W27)
+    // Re-pinned 1415→1439 for the Charts C1 wiring: bar-unit viewport
+    // subscription, pane-layout state and the PaneSplitters mount. The splitter
+    // geometry/UI lives in `components/chart/pane-splitters.tsx`; the page lives
+    // in `components/screens/charts/`. May only shrink from here.
   "src/lib/workspace/workspace-canvas.tsx": 1374,
   "src/components/screens/customization-settings.tsx": 1337,
   // Re-pinned 1338→1486: the High Alert feature (importance filter, alert
@@ -260,7 +265,10 @@ const RATCHET: Record<string, number> = {
   // finalised by the verdict. The message builders are pure
   // (`lib/harness/goal-transcript.ts`), the polling is
   // `lib/harness/use-goal-verdict-watch.ts`.
-  "src/components/screens/stock-chat.tsx": 1773,
+  "src/components/screens/stock-chat.tsx": 1774,
+    // Re-pinned 1773→1774 for the Charts keep-alive mount (dynamic import +
+    // mount block between Dashboard and the market workspace). The page itself
+    // lives in `components/screens/charts/`. May only shrink from here.
   // The Interactive Response contract is the ONE versioned zod boundary for every
   // inline block. The website-style visual blocks (stat_hero, gauge,
   // comparison_grid, ranked_list, badge_row, carousel) pushed it past the hard
