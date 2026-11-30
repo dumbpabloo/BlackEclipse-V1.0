@@ -9,6 +9,7 @@
 
 import { aggregatePoints, zoomForCount } from './geo';
 import { severityWeight } from './classify';
+import { focusRing } from './exposure';
 import { formatUtc } from './format';
 import { GEO_METHOD_LABEL } from './geo-resolve';
 import type {
@@ -338,7 +339,12 @@ function heatmapCellDegrees(count: number): number {
  * (the first cut) drew a flat blue wash: every point had the same ~1px weight
  * and ECharts' heat brush then blurred single events below visibility.
  */
-export function buildEventHeatmapLayer(events: NormalizedEvent[], onSelect?: (e: NormalizedEvent) => void): MapLayer {
+export function buildEventHeatmapLayer(
+  events: NormalizedEvent[],
+  onSelect?: (e: NormalizedEvent) => void,
+  /** Display-only multiplier for the heat brush. Never changes stored events. */
+  intensityScale = 1,
+): MapLayer {
   const anchorable = events.filter((e) => typeof e.lon === 'number' && typeof e.lat === 'number');
   const points = anchorable.map((e) => ({
     id: e.id ?? e.dedupKey,
@@ -353,17 +359,21 @@ export function buildEventHeatmapLayer(events: NormalizedEvent[], onSelect?: (e:
   // events must accumulate into one hotspot; at the pins' fine 0.1° grid every
   // event was its own faint speck and the layer read as noise.
   const clusters = aggregatePoints(points, heatmapCellDegrees(anchorable.length), 1);
+  const scale = Number.isFinite(intensityScale)
+    ? Math.max(0.1, Math.min(4, intensityScale))
+    : 1;
   const data: LayerDatum[] = clusters.map((c, i) => ({
     id: `heat-${i}`,
     lon: c.lon,
     lat: c.lat,
     // Summed severity weight IS the intensity — dense critical clusters burn
-    // hottest, a lone low event barely registers.
-    value: c.weight,
+    // hottest, a lone low event barely registers. The user-facing multiplier is
+    // applied to the BRUSH only; the tooltip reports the observed weight.
+    value: c.weight * scale,
     severity: c.maxSeverity,
     label: c.members[0]?.event.title,
     geoMethod: c.count > 1 ? 'centroid' : c.members[0]?.event.geoMethod,
-    data: { cluster: c, representative: c.members[0]?.event },
+    data: { cluster: c, representative: c.members[0]?.event, observedWeight: c.weight },
   }));
   return {
     id: 'event-heatmap',
@@ -705,6 +715,43 @@ export function buildEconomyLayer(
   };
 }
 
+/**
+ * Focus-radius ring around a selected country.
+ *
+ * This is a VIEW layer, not a data layer: it is built from the selected country
+ * centroid and the user's radius, so it never appears in the toggle catalog and
+ * carries no observations of its own. The ring makes the analysis scope visible
+ * on the map instead of leaving it implicit in a panel number.
+ */
+export function buildFocusRingLayer(
+  center: { lon: number; lat: number },
+  radiusKm: number,
+  label: string,
+  color = '#b4ff42',
+): MapLayer {
+  const ring = focusRing(center, radiusKm);
+  return {
+    id: 'focus-radius',
+    name: 'Focus radius',
+    enabled: true,
+    type: 'circle',
+    zIndex: 60,
+    data: () => [{
+      id: 'focus-radius',
+      label,
+      data: { ring, center: [center.lon, center.lat], radiusKm, color },
+    }],
+    tooltip: () => ({
+      title: label,
+      rows: [
+        { label: 'Radius', value: `${Math.round(radiusKm)} km` },
+        { label: 'Center', value: `${center.lat.toFixed(2)}, ${center.lon.toFixed(2)}` },
+      ],
+      note: 'Analysis scope only — it does not filter the underlying country totals.',
+    }),
+  };
+}
+
 /** Country event-density fill — used for the Risk layer's spatial component. */
 export function buildCountryEventFill(
   countries: CountrySummary[],
@@ -831,13 +878,15 @@ export interface LayerInputs {
   onSelectEvent?: (e: NormalizedEvent) => void;
   onSelectMarket?: (m: MarketObservation) => void;
   onSelectCompany?: (c: CompanyPoint) => void;
+  /** Display-only heat multiplier from the layer stack. */
+  heatScale?: number;
 }
 
 export function buildAllLayers(inputs: LayerInputs): MapLayer[] {
   const { state } = inputs;
   const layers: MapLayer[] = [
     buildCountryEventFill(state.countries, 'density', 'Event Density', false),
-    buildEventHeatmapLayer(state.events, inputs.onSelectEvent),
+    buildEventHeatmapLayer(state.events, inputs.onSelectEvent, inputs.heatScale ?? 1),
     buildEventsLayer(state.events, inputs.onSelectEvent),
     buildMarketsLayer(state.markets, state.countries, inputs.onSelectMarket),
     buildConflictLayer(state.events, inputs.onSelectEvent),

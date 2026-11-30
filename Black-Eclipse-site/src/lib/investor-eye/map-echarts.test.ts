@@ -5,7 +5,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { buildMapOption, hasDrawableBox, unwrapDatum } from './map-echarts';
-import { buildConflictLayer, buildEventsLayer, buildEventHeatmapLayer, buildTradeLayer, severityColor, SYMBOL_PATHS } from './layers';
+import { buildConflictLayer, buildEventsLayer, buildEventHeatmapLayer, buildFocusRingLayer, buildTradeLayer, severityColor, SYMBOL_PATHS } from './layers';
 import type { LayerDatum, MapLayer, NormalizedEvent, CountrySummary } from './types';
 
 function event(overrides: Partial<NormalizedEvent> = {}): NormalizedEvent {
@@ -368,6 +368,24 @@ describe('severityColor', () => {
   it('maps every severity to the shared palette', () => {
     expect(severityColor('critical')).toBe('#ef4444');
     expect(severityColor('low')).toBe('#38bdf8');
+  });
+});
+
+describe('focus-radius ring', () => {
+  it('draws a silent closed ring plus a centre marker', () => {
+    const ring = buildFocusRingLayer({ lon: 10.5, lat: 51.2 }, 500, 'Germany · 500 km');
+    const option = buildMapOption({
+      layers: [{ ...ring, enabled: true }],
+      mode: '2d',
+    }) as unknown as {
+      series: Array<{ id: string; type: string; silent?: boolean; data: Array<{ coords?: number[][] }> }>;
+    };
+    const ringSeries = option.series.find((s) => s.id === 'focus-radius')!;
+    expect(ringSeries.type).toBe('lines');
+    expect(ringSeries.silent).toBe(true);
+    expect(ringSeries.data[0].coords![0]).toEqual(ringSeries.data[0].coords!.at(-1));
+    expect(ringSeries.data[0].coords!.length).toBe(73);
+    expect(option.series.some((s) => s.id === 'focus-radius__center')).toBe(true);
   });
 });
 
