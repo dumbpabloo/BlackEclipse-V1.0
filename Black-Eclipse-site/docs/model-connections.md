@@ -232,6 +232,18 @@ connections; the value is saved as `LLMConfig.apiStyle` and sent to the runtime 
   target with the same wire style, and otherwise drops them with a named reason
   (`provider_mismatch`, `unsupported_target`, `missing_payload`) for telemetry.
   Eclipse never reads or rewrites the blob.
+- **Five context layers + real breakpoints (2026-11-30).** The assembled prompt
+  is ordered L0 static (policy + tool schemas) → L1 project (profile/repo map) →
+  L2 capability (skills, lessons, memory hints) → L3 history → L4 runtime
+  context + user. Anthropic's up-to-four breakpoints land on the ends of the
+  leading system run (L0-L2) and on the history tail (L3); the volatile turn is
+  never marked. `prompt.plan` carries `layers` with per-layer token estimates.
+  OpenAI-compatible endpoints receive the plan's `cacheKey` as
+  `prompt_cache_key` via `extra_body`; a 400/422 rejection drops the hint once,
+  emits `prompt.cache.degraded`, and retries without it. Google explicit caching
+  is opt-in (`HARNESS_GOOGLE_EXPLICIT_CACHE=1`), above an 8k-char prefix, and
+  falls back to implicit on any failure (`prompt.cache.explicit` carries the
+  reason).
 - **Prompt-cache points (2026-11-29).** The cache plan names every point the
   provider exposes and the trace carries them (`cachePoints`): Anthropic gets up
   to four `cache_control` breakpoints across the stable head and run-frozen

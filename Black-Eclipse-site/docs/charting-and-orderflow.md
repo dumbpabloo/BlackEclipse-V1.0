@@ -79,6 +79,12 @@ None of that requires Rust or a GPU. The pragmatic Eclipse build is:
 * **canvas overlay** for footprint text density, drawings and the heatmap only
   where ECharts stops scaling.
 
+On top of that engine sits a **dedicated Charts page** in Terminal (under the
+Agent, above Dashboard): one instrument, a resizable pane tree (price, volume,
+indicators, footprint/profile), a studies/orderflow rail, templates and a
+honest status bar. It is specified in §8 and is the surface every other chart in
+the app inherits its UX from.
+
 Orderflow is a **crypto-first** feature in Eclipse. Binance, Bybit, OKX,
 Hyperliquid and MEXC (the adapters flowsurface ships, MIT-licensed) expose
 public trades and depth without entitlement. Equities data at that granularity
@@ -797,37 +803,30 @@ retention policy, the capability gates and the licence boundary in §6.
 prisma/schema.prisma   (appended — one schema file is the repo's convention)
 
 model TradeTick {
-  id        BigInt   @id @default(autoincrement())
+  id        Int      @id @default(autoincrement())
   symbol    String
   venue     String   // binance | bybit | okx | hyperliquid | mexc | …
   ts        DateTime // exchange trade time
-  price     Decimal
-  qty       Decimal
+  price     Float
+  qty       Float
   side      String   // buy | sell  (taker side)
   tradeId   String?  // venue id for dedupe
-  @@unique([venue, symbol, tradeId])
   @@index([symbol, venue, ts])
+  @@index([venue, symbol, tradeId])
 }
 
 model DepthSnapshot {
-  id        BigInt   @id @default(autoincrement())
+  id        Int      @id @default(autoincrement())
   symbol    String
   venue     String
   ts        DateTime
-  bids      Json     // [[price, qty], …] capped at N levels
-  asks      Json
+  bids      String   // JSON [[price, qty], …] capped at N levels
+  asks      String
   @@index([symbol, venue, ts])
 }
 
-model OrderflowNote {            // annotations for orderflow objects
-  id        String @id @default(cuid())
-  symbol    String
-  kind      String // footprint | profile | tpo | level | zone
-  anchor    Json   // {price, time, priceStep, sessionStart}
-  body      String
-  source    String?
-  isOpinion Boolean @default(false)
-}
+// Orderflow annotations reuse the existing ChartAnnotation store (symbol +
+// timeframe, source-or-opinion); no second note model is added.
 ```
 
 Rules:
@@ -1062,6 +1061,282 @@ flowsurface's `data/` crate.
 5. **Backfill source.** Binance's public archive covers crypto; no equivalent
    exists for the other venues. The collector must say `coverage: live-only`
    for them instead of implying history.
+
+---
+
+## 8. The Charts page (Terminal) and the chart UX overhaul
+
+The orderflow work in §4 is the *engine*. This section is the **surface** the
+user actually lives in: a dedicated Charts page in Terminal, placed directly
+under the Agent and above Dashboard, that is a charting system rather than a
+generic panel with a chart in it.
+
+### 8.1 Product decision and placement
+
+| Decision | Choice |
+|---|---|
+| Page id | `charts` (new `AppTab`) |
+| Label | **Charts** |
+| Mode | `terminal` |
+| Sidebar position | immediately after `Eclipse Agent`, **before** `Dashboard` |
+| Deep link | `?tab=charts` (plus `&symbol=`, `&tf=`, `&layout=`) |
+| Icon | `ChartCandlestick` (already in the icon surface) |
+| Relationship to existing surfaces | *Charts* = one instrument, deep analysis (panes + orderflow + studies). *Chart Workspace* (`market-workspace`) stays the free-form many-panel board. *Company detail* (`tradingview-chart.tsx`) keeps its embedded chart. All three use the same upgraded `ChartProvider`, so the UX work lands everywhere. |
+
+Why a new page rather than another panel type: the existing workspace kernel is
+a 12-column *board* (charts, news, fundamentals, AI…), and the dashboard is a
+*snapshot*. Neither is a place to sit on one symbol for an hour with footprints,
+profiles and three indicator panes. The Charts page is that place.
+
+**Do not fork the chart.** The page composes the same `ChartWidget` /
+`EclipseChartProvider` the rest of the app uses. The page owns layout, symbol
+context, the studies rail and persistence; the provider owns the plot, panes,
+viewport, readout and drawings.
+
+### 8.2 Page anatomy
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ Charts   [BTCUSDT ▾]   [1m 5m 15m 1H 4H 1D]   [Candles ▾]  [Indicators]  [⋯] │ 44 px
+├───────────┬──────────────────────────────────────────────────┬───────────────┤
+│ SYMBOLS   │  legend: BTCUSDT  O 67,120.5  H 67,480.0  L …    │  STUDIES      │
+│ search    │  ┌────────────────────────────────────────────┐  │  ▸ Footprint  │
+│ watchlist │  │ price pane — candles + overlays + drawings │  │  ▸ Profile    │
+│ recents   │  ├────────────────────────────────────────────┤  │  ▸ TPO        │
+│ session   │  │ volume pane                                │  │  ─────────    │
+│ stats     │  ├────────────────────────────────────────────┤  │  ORDERFLOW    │
+│           │  │ indicator pane (RSI / MACD / CVD …)         │  │  ▸ DOM        │
+│ 240 px    │  ├────────────────────────────────────────────┤  │  ▸ Time&Sales │
+│ collapsible│ │ footprint / profile pane (when enabled)     │  │  ▸ Depth map  │
+├───────────┴──────────────────────────────────────────────────┴───────────────┤
+│ source · freshness · last tick · candle countdown · cells · 12:34:56 UTC      │ 24 px
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+* **Left rail (240 px, collapsible)** — symbol search with the shared search
+  index (`/api/symbols`), the watchlist (`watchlist-store`), recents, and a
+  session strip (last/change/volume/session state). Clicking a symbol keeps the
+  layout and switches the instrument.
+* **Center** — a vertical **pane tree** (not a flat list): price, volume,
+  indicator(s), footprint/profile. Splitters are draggable; a pane can collapse
+  to its header. One price pane is mandatory; auxiliary panes are optional and
+  capability-gated.
+* **Right rail (280 px, collapsible)** — two groups: **Studies** (footprint,
+  volume profile, TPO, big trades) and **Orderflow** (DOM, time & sales, depth
+  heatmap). Each is a toggle + a settings popover; the rail never covers the
+  plot (the old floating panels did).
+* **Header (44 px)** — identity, live quote, timeframe, chart type, indicators,
+  compare, layout/templates, export, and an overflow menu (settings, shortcuts,
+  reset). On narrow windows the rail collapses and the header condenses.
+* **Status bar (24 px)** — the honesty strip: source, `freshness`
+  (`live|delayed|stale|historical|unavailable`), last update time, next-candle
+  countdown, and a `derived` flag when profiles come from candle aggregates.
+
+### 8.3 Existing UX → target UX (with the flowsurface method behind it)
+
+| Area | Today | Target | Method (§) |
+|---|---|---|---|
+| Zoom/pan | ECharts `dataZoom` percent; zoom snaps to full-range presets | continuous, cursor-anchored, px-per-bar; live edge is a place you can return to | `HorizontalWorld`/`XAxis` (§2.3) |
+| Crosshair readout | ECharts tooltip floating over the plot | sticky legend above the pane: `O H L C ±%`, indicator values, delta, volume; hidden when no hover | legend (§2.14) |
+| Panes | fixed fractional grids, no splitters | resizable vertical pane tree; collapse, reorder, max-height; pane settings | layout tree (§2.1/§2.5) |
+| Y scale | ECharts default + live price line | autoscale / manual drag / log / percent-from-base, double-click reset | Y scales (§2.7) |
+| Indicators | full recompute per render; fixed pane heights | incremental cache keyed by `(barTime, settings)`, truthful statuses, pane per indicator | engine (§2.11) |
+| Footprint | absent | 4 cluster kinds, 3 scaling modes, diagonal imbalance, POC/NPOC, text-density rules | (§2.4/§2.6) |
+| Profiles | absent | visible/session/anchored, value area, 70% rule, TPO/IB | (§2.8) |
+| DOM / tape | absent | ladder + time & sales as panes, multi-symbol merge | (§2.10) |
+| Drawings | 11 tools, no magnet, no marquee | magnet to O/H/L/C, marquee select, 7 px hit tolerance, market anchors survive tick-size changes | (§2.14) |
+| Templates | none | named layouts (symbols, panes, studies, indicators, links), restore on boot | (§2.13) |
+| Keyboard | almost none | timeframe/layout/zoom/live-edge/study hotkeys, `?` sheet, `Esc` cancels tool | — |
+| Multi-chart | workspace board only | 1 / 2 / 4 split inside the page, with link groups | (§2.1) |
+| Empty states | generic italic text | named refusal per missing input (no trades ⇒ "Footprint needs trades"), retry, source | (§2.5) |
+
+**Density rules that make it feel professional** (all copied as numbers, not
+code): footprint text hides under 5 px / 4 chars; sub-pixel ticks coalesce and
+stop drawing text; bars narrower than 1 physical px are dropped, not smeared;
+1 px strokes are snapped to the device pixel grid; the legend follows the
+hovered bar and falls back to the latest bar.
+
+### 8.4 New modules and wire-up checklist
+
+The page is new; almost everything else is reused or extended.
+
+| Piece | Path | Action |
+|---|---|---|
+| Tab vocabulary | `src/lib/app-tabs.ts` | add `'charts'` |
+| Sidebar entry | `src/lib/sidebar/config.ts` | insert after `chat`, before `home` (`ChartCandlestick`, `terminal`) |
+| i18n | `src/lib/i18n/nav.ts`, `dictionaries/navigation.ts` | add `charts` → `nav.charts` |
+| Palette | `src/lib/search/registry.ts` (+ `LAUNCHER_ORDER`) | `page-charts`, aliases `chart, charts, terminal, analysis` |
+| Deep links | `src/lib/search/deep-link.ts`, `src/lib/app-screens.ts` | accept `tab=charts`, symbol/tf/layout params |
+| Shell | `src/components/screens/stock-chat.tsx` | lazy import + keep-alive block (same pattern as `market-workspace`) |
+| Mobile nav | `src/components/layout/mobile-bottom-nav.tsx` | add or intentionally omit (document which) |
+| SDK shell | `src/lib/sdk/app-shell-types.ts` | include the tab in the nav union |
+| Page | `src/components/screens/charts/charts-screen.tsx` | shell: rails, header, status bar, pane host |
+| Chart chrome | `src/components/chart/chart-header.tsx`, `chart-legend.tsx`, `chart-status-bar.tsx`, `pane-splitter.tsx` | extracted from `chart-widget.tsx` so every surface shares them |
+| Pane model | `src/lib/chart/panes.ts` | `PaneNode` tree, split/collapse/insert, stable ids, min-size rules |
+| Viewport | `src/lib/chart/viewport.ts` | `HorizontalWorld`, `XAxis`, `visibleWindow`, `zoomAround` |
+| Layout store | `src/lib/charts/layout-store.ts` + `src/app/api/charts/layout/route.ts` | server-backed `SystemConfig` (`charts_layout_v1`) + localStorage cache |
+| Studies state | `src/lib/charts/studies.ts` | footprint/profile/TPO/DOM/tape config + capability gating |
+| Existing provider | `src/lib/chart/providers/eclipse-provider.ts` | viewport model, pane API, readout, studies hooks |
+| Existing types | `src/lib/chart/types.ts` | extend `ChartPane` kinds, `ChartViewport`, `ChartStudyConfig` |
+
+The guard rails that will fail the build until the wiring is complete:
+`src/lib/app-tabs.test.ts` (tab union mirrors), `registry-sync.test.ts`
+(every rendered tab has a palette page), and the deep-link tests.
+
+### 8.5 Persistence and templates
+
+```
+ChartPageLayout v1
+  symbol, market, timeframe, chartType
+  panes       PaneNode            // split tree, stable pane ids
+  indicators  [{ id, settings }]
+  studies     { footprint?, profile?, tpo?, bigTrades?, dom?, tape?, heatmap? }
+  links       { symbol, timeframe, crosshair, range }
+  drawings    per-symbol (existing storage)
+  templateId  string | null
+```
+
+* Stored in JDdS `SystemConfig` under `charts_layout_v1` (one row per user
+  profile when profiles exist), with a localStorage cache so the page paints
+  instantly on boot and syncs in the background — the theme-store pattern.
+* **Templates** are the same document with a name and no symbol binding:
+  `Scalping (footprint + CVD)`, `Swing (daily + volume profile)`, `Market
+  profile (TPO + IB)`, `DOM + tape`. Templates are data; no code per template.
+* Corrupt payload → fall back to the default layout and **never overwrite** the
+  stored copy (the `market-workspace` persistence rule, kept).
+* Pane ids derive from the study/indicator id + slot (`stable_hash`-style) so a
+  reload restores the same pane, the same as flowsurface's `PanelId::indicator`.
+
+### 8.6 Data and capability rules on the page
+
+* Price/volume/indicators work for every symbol the app can chart today
+  (`/api/price-history` + `/api/quote`), unchanged.
+* Footprint/profile/TPO/DOM/tape are enabled by
+  `GET /orderflow/capabilities` and show a named reason when off:
+  `needs trade prints`, `no depth feed for this venue`, `history is live-only`.
+* Every payload carries `source`, `retrievedAt`, `freshness`; the status bar
+  shows `stale` in amber and `derived` for candle-aggregated profiles.
+* No page-level trading actions in v1. The page may link to the bot/trade
+  surfaces, but it never places an order.
+
+### 8.7 Performance budgets
+
+| Budget | Target | How |
+|---|---|---|
+| Pan/zoom | 60 fps at 5,000 bars | render only visible ±50 bars; `dataZoom` → viewport → windowed arrays |
+| Live update | ≤ 30 fps repaint | coalesce ticks into one frame; only the last bar's series mutates |
+| Crosshair | no page re-render | imperative bus + canvas overlay, as the workspace already does |
+| Footprint | ≤ 20k drawn cells | coalesce sub-pixel rows; skip text under 5 px |
+| Indicator recompute | only on close/settings | cache `(scriptHash, inputs, symbol, tf, lastClosedBarTime)` |
+| Boot | layout paints before data | localStorage layout + skeletons per pane |
+
+### 8.8 Phases
+
+| Phase | Scope | Exit test |
+|---|---|---|
+| **C0 — Shell** | tab, sidebar order, palette/deep link, page skeleton with header + symbol rail + one `ChartWidget`, status bar | tab renders between Agent and Dashboard; `?tab=charts` opens it; palette + registry-sync tests pass |
+| **C1 — Chart UX core** | viewport model, pane tree + splitters, sticky legend, toolbar menus, keyboard map, y-scale modes, live-edge button | wheel zoom keeps the cursor's bar fixed; panes resize; readout follows hover; `Esc` cancels a drawing |
+| **C2 — Templates & persistence** | layout doc, JDdS route, localStorage cache, 4 built-in templates, restore on boot | save a layout, restart, reopen: panes/studies/indicators restored; corrupt payload falls back without overwriting |
+| **C3 — Orderflow panes** | footprint + profile + TPO panes, studies rail, capability gates (needs P1/P2) | footprint matches the engine's bucket for the same window; a non-crypto symbol shows the named refusal |
+| **C4 — Multi-chart & link groups** | 1/2/4 split, per-pane symbol, linked crosshair/range/timeframe | moving the crosshair on chart A moves B; unlinking stops it |
+| **C5 — DOM / tape / depth map** (needs P3/P4) + polish | ladder, tape, heatmap panes; drawing magnet/marquee; export PNG; a11y pass | ladder matches a snapshot; marquee selects intersecting drawings; keyboard-only navigation works |
+
+C0 should ship first and independently: it delivers the page and the placement
+the user asked for, and every later phase only adds panes and chrome behind it.
+
+### 8.9 What shipped in this change (C0 + most of C1/C2)
+
+| Piece | Status | Evidence |
+|---|---|---|
+| `charts` tab under the Agent, above Dashboard | **Shipped** | `app-tabs.ts`, `sidebar/config.ts` (order), i18n `nav.charts`, palette `page-charts`, deep-link record, SDK nav + migration (`normalizeAppNav` inserts Charts after ChatBot for saved orders), mobile `MODE_TABS`/`TAB_META`, keep-alive in `stock-chat.tsx` |
+| Charts page (header, symbol rail, studies rail, status bar, templates, hotkeys) | **Shipped** | `src/components/screens/charts/{charts-screen,charts-header,charts-rails}.tsx` (+ 7 SSR tests); watchlist rows carry live price/% change; active indicators expose their numeric settings |
+| **Native canvas engine** (price/volume/indicator panes, grid/axes, crosshair tags, OHLC legend, live price, wheel zoom at cursor, drag pan, double-click reset, DPR sizing, drawing layer) | **Shipped; the Charts page renders through it** | `src/lib/chart/canvas/{scales,time-axis,geometry,renderer,engine,drawings,theme}.ts` + `src/components/chart/canvas-chart.tsx`; tests: engine math 13, renderer 4, host 3, drawings 5, storage 2 |
+| Visible-range **volume profile** (candle approximation, POC/VAH/VAL, `VP · candles` label, Profile toggle) | **Shipped** | `src/lib/chart/canvas/volume-profile.ts` (+ 5 tests); drawn by `renderer.ts`; `studies.profile` persisted in the layout |
+| **P0 orderflow storage + ingestion** (`TradeTick`, `DepthSnapshot`; ingest route; capabilities route; opt-in Binance collector) | **Shipped** | Prisma models; `src/app/api/orderflow/{ingest,capabilities}/route.ts`; `src/lib/orderflow/{normalize,binance-stream,binance-collector,store}.ts` (+ 8 tests); `BE_ORDERFLOW_COLLECTOR=1` starts the collector |
+| **Footprints from stored prints** (`GET /api/orderflow/footprints` → bucketed columns; canvas clusters with buy/sell cells, POC row, density rules; capability-gated toggle) | **Shipped** | `src/app/api/orderflow/footprints/route.ts`, `src/lib/orderflow/footprints.ts` (+ 6 tests), `src/lib/chart/canvas/footprint.ts`, `renderer.ts` cluster pass, Footprint toggle in the Draw strip |
+| Layout document + templates + normalize | **Shipped** | `src/lib/charts/layout.ts` (+ 8 tests incl. the cache) |
+| Persistence: localStorage cache + JDdS server copy | **Shipped** | `src/lib/charts/layout-store.ts`, `src/app/api/charts/layout/route.ts` (+ cache tests) |
+| Bar-unit viewport (`HorizontalWorld`, exponential cursor zoom, `dataZoom` percent bridge) | **Shipped and wired into `EclipseChartProvider`** | `src/lib/chart/viewport.ts` (+ 9 tests); provider `getViewport`/`setViewport`/`zoomViewport`/`goToLive`/`onViewport`; percent↔world bridge on every `datazoom`, resize keeps px-per-bar, page Live/± controls + `+ - 0 L` hotkeys |
+| Resizable panes + draggable splitters (price / volume / indicator stack) | **Shipped in both engines** | ECharts provider `getPaneLayout`/`setPaneHeight`/`onPanesChanged` + `ChartWidget`; canvas engine `setPaneHeight`/`onPanesChanged` + `CanvasChart`; shared clamps/geometry in `src/lib/chart/panes.ts` (+ 5 tests) |
+| Python orderflow core (units, footprint, profile, naked POC) | **Shipped as the engine seed** | `python/harness/orderflow/{units,footprint,profile}.py`, `python/tests/test_orderflow_core.py` (12 tests) |
+| Horizontal split tree for multi-chart (1/2/4) | **Not yet** (C4) | the vertical pane stack is the C1 layout; a binary split tree lands with multi-chart |
+| Orderflow panes (footprint/profile/TPO/DOM/tape/heatmap) | **Not yet** (C3–C5) | needs P0 data (trades/depth) + P1/P2 engine; the rail currently shows the named capability reason |
+| Study toggles that draw | **Not yet** | the rail only renders studies when `/orderflow/capabilities` reports them; there are no dead controls |
+
+The page is usable today for price, volume and all 17 registered indicators,
+plus templates, watchlist and persistence. Orderflow is gated on the data
+engine — exactly the honest boundary the plan set.
+
+### 8.10 The native canvas engine (the rebuild)
+
+The Charts page no longer renders through ECharts. It renders through
+`src/lib/chart/canvas/`, a purpose-built Canvas2D engine that owns the pixels:
+
+| File | Role |
+|---|---|
+| `scales.ts` | price domain (linear/log/percent), nice ticks, precision-aware formatting, padded autoscale |
+| `time-axis.ts` | step selection from the visible span + label width, UTC labels, day/month/year major boundaries |
+| `geometry.ts` | pane rectangles, right-anchored bar transform, visible-index windowing, device-pixel candle widths |
+| `renderer.ts` | one pass: grid, axes, candles/OHLC/line/area, volume, indicator panes, overlays, live price line + tag, crosshair with axis tags, OHLC legend |
+| `engine.ts` | data/viewport state, DPR sizing, wheel zoom at cursor, drag pan, double-click reset, hover crosshair, pane heights, drawing tools (create/move/select/delete), viewport/panes/drawings callbacks |
+| `drawings.ts` | time↔index interpolation, hit tests (segment/level/box/fib), anchor translation |
+| `volume-profile.ts` | visible-range profile from candle volume: buy/sell split by direction, POC, value area → VAH/VAL, labelled derived |
+| `footprint.ts` | the footprint wire shape + bucket lookup used by the renderer |
+| `theme.ts` | scheme-aware canvas palette from the user's chart palette (transparent surface, app tokens) |
+| `../../components/chart/canvas-chart.tsx` | React host: one canvas, ResizeObserver, pane splitters, honest loading/empty states |
+
+Why a canvas engine instead of patching the chart library:
+
+* **Footprints and profiles are cells and text**, which a generic series API
+  fights; Canvas2D draws them directly at device pixels.
+* **Bar-unit geometry is native here** — px-per-bar, offset, candle widths and
+  the visible index window are the engine's own numbers, not a percent window
+  derived after the fact.
+* **No library on the critical path**: one canvas, one rAF pass, no option diff,
+  no hidden retained scene.
+* **The design language is ours**: transparent surface, mono labels, pill price
+  tags, the frosted card showing through.
+
+Interaction parity shipped in this pass: wheel zoom anchored at the cursor,
+drag pan, double-click reset, `+ − 0 L` hotkeys, crosshair with price/time tags,
+hovered-bar OHLC legend, live-price line + axis tag, resizable panes, per-pane
+price axes, a **visible-range volume profile** (candle-volume approximation,
+POC/VAH/VAL, labelled `VP · candles`), **footprint clusters from stored prints**
+(bid/ask cells split by side, per-column POC, pixel-row coalescing when a tick is
+sub-pixel, text only when the column and row are big enough), and a **drawing
+layer** (trend/ray/level/time/box/fib/measure) with hit-test selection,
+drag-to-move, Delete to remove and the same per-symbol document the ECharts
+chart uses. The right column is a two-mode panel (`charts-orderflow.tsx`): the
+**orderflow dock** — taker tape, price ladder (real book snapshot when stored,
+otherwise taker volume by price), 30-minute **TPO** with POC and a 70% value
+area, **big prints** and a flow summary — plus the indicator/study settings.
+Panes read `/api/orderflow/trades` (raw stored prints) and
+`/api/orderflow/depth` (latest book snapshot); the depth heatmap stays an
+explicit unavailable state until a depth-history store exists. Pure transforms
+live in `src/lib/orderflow/tape.ts`.
+
+**Crypto candles.** Binance-listed symbols (`BTC`, `BTCUSDT`, `ETH-USD`) are
+resolved by `src/lib/chart/providers/binance-klines.ts` against Binance's public
+`/api/v3/klines` before Yahoo, because Yahoo's intraday crypto feed often reports
+zero volume. The same series feeds the volume pane, and the source label reads
+`binance`. The Charts tab hides the global app header so the terminal owns the
+full window.
+
+**Terminal parity with Tradoor.** The right column follows the open-source
+Tradoor terminal's public UI (AGPL-3.0; layout reimplemented, no code copied):
+a six-column DOM ladder (traded volume, bids, sold, price, bought, asks) with a
+Vol/Δ/Range/Spread footer, and a 16px-row time & sales tape underneath
+(`src/components/screens/charts/charts-dom.tsx`). For Binance pairs,
+`/api/orderflow/live` proxies the public `/api/v3/trades` and `/api/v3/depth`
+every four seconds, so the DOM and tape are live without the collector; stored
+prints continue to drive equities. The page-scoped `charts-terminal.css` gives
+the charts route flat `#0a0b0d` panels, 1px `#1c1f26` separators and square
+corners while the rest of Eclipse keeps the frosted system.
+
+**Licence note.** flowsurface's app and `data` crates are GPL-3.0; nothing here
+is copied from them. The engine is an independent implementation of the
+documented behaviour in §2 (viewport maths, binning, density rules), which is
+why the code, tests and file layout look nothing like the Rust.
 
 ---
 
