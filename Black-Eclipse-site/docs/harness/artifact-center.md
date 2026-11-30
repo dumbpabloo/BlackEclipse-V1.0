@@ -1,7 +1,7 @@
 ---
 title: Artifact Center
 status: Current
-last-verified: 2026-11-25
+last-verified: 2026-11-29
 ---
 
 # Artifact Center
@@ -206,3 +206,84 @@ Event System bus (`event_system/registry.py`, `artifact` namespace) so an operat
 console or a future live subscriber can react; the Artifact Center UI refreshes on
 a bounded poll and recovers authoritative state by re-querying the API (so a
 dropped realtime channel never leaves a stale view).
+
+## The PDF viewer (W12)
+
+A PDF artifact is no longer a 320px `<iframe>`. The runtime exposes three
+read-only, operator-gated routes over the stored bytes:
+
+| Route | Returns |
+|---|---|
+| `GET /artifacts/{id}/pdf` | page count, per-page point sizes (capped at 500), renderer + `textLayer` |
+| `GET /artifacts/{id}/pdf/pages/{n}?scale=` | one page as PNG; the scale is clamped (0.5–3, ≤40MP per page) |
+| `GET /artifacts/{id}/pdf/pages/{n}/text` | the page's text grouped into lines with normalized 0..1 boxes |
+
+`python/harness/artifacts/pdf_viewer.py` owns the reading: `pypdfium2` supplies
+the page text boxes (`get_charbox`); lines are grouped by vertical centre and
+whitespace never starts a new line. A PDF without a text layer still rasterizes
+and the viewer says so. A corrupt file, a non-PDF artifact and an out-of-range
+page are named errors (`PDF_INVALID`, `PDF_NOT_A_PDF`,
+`PDF_PAGE_OUT_OF_RANGE`, `PDF_RENDER_UNAVAILABLE`), never a blank frame.
+
+`src/components/artifacts/pdf-viewer.tsx` fetches metadata once and only the
+pages in `pageWindow(current)`, so a 200-page file opens on page 1 and page 150
+is fetched on demand. It renders the raster plus absolutely positioned line spans
+(native selection), with prev/next, a page field, a page rail, 50–300% zoom
+(bounded raster scale) and a "Quote in chat" action. The quote is a normal
+`MessageQuote` with `source` = `name · p. N`; the Artifacts screen passes it to
+the chat composer (`acceptQuote`) and switches to the chat tab, where the harness
+preamble names the document and page.
+
+Tests: `python/tests/test_pdf_viewer.py` (metadata, text boxes, out-of-range,
+corrupt, render, API), `src/lib/artifacts/pdf-viewer.test.ts` (page/zoom/window/
+quote arithmetic) and `src/components/artifacts/pdf-viewer.test.tsx` (SSR shell).
+On a generated 200-page PDF: metadata 89 ms, page 150 raster 121 ms, page 150 text
+2 ms — first page time does not depend on page count.
+
+## Share links and comments (W14)
+
+`python/harness/sharing/` adds a review surface without a second run pipeline.
+
+- **Token.** `create_share` returns `v1.<opaque-id>.<hmac>` exactly once. Only the
+  SHA-256 hash is stored; the token names no artifact, owner or email. TTL is
+  60s?30d, and revoke/expiry are checked on every resolve. Each resolve is
+  audited (`open`/`revoke`/`comment`) with a timestamp only, and is rate-limited
+  per token (`SHARE_RATE_LIMITED`).
+- **Default off.** Public `GET /share/{token}` and `POST /share/{token}/comments`
+  return `SHARE_DISABLED` unless `HARNESS_SHARE_LINKS=1`. The management routes
+  (`/shares`, revoke, list/queue comments) stay operator-gated; a download through
+  a share still requires the runtime's operator transport.
+- **Comments.** An anchor is exactly one of `pdf_page` (page 1?5000),
+  `chart_point` (series/x/y) or `html_element` (short selector). Bodies are
+  non-empty and capped at 4,000 characters; each link caps at 500 comments.
+  `mark_queued` is the ONE transition from `open` to `queued` (a second call is
+  `SHARE_COMMENT_ALREADY_QUEUED`) and `comment_prompt` builds the chat turn that
+  names the document and anchored page/point. The front door sends that prompt
+  through the normal chat/run route.
+- **Routes.** `python/harness/routers/sharing.py` (`/shares*`, `/share/{token}*`),
+  included by `main.py`.
+- **UI (2026-11-29).** The Artifact Center drawer has a **Share** panel
+  (`src/components/screens/artifacts/share-panel.tsx`) that creates 1/7/30-day
+  links, shows the token ONCE with a copy action, lists expiry/access state and
+  revokes; comments can be anchored to a PDF page (defaulting to the page the
+  viewer is on), a chart point or an HTML selector, and "Send to chat" queues the
+  one turn. The owner comment route (`POST /shares/{id}/comments`) uses the same
+  validation as the public token route. Front door `/api/harness/shares/**`.
+- **Deliver to a channel (2026-11-29).** `POST /shares/{id}/deliver`
+  `{kind, externalChat}` mints a FRESH 7-day link (the original token is never
+  stored) and sends its absolute URL plus the artifact name through the existing
+  channels service. `HARNESS_SHARE_BASE_URL` must name an address recipients can
+  reach; a loopback-only URL is refused (`SHARE_BASE_URL_UNSET`), and an absent
+  channel layer is `CHANNELS_UNAVAILABLE`. A send failure is returned as
+  `success: false` with the provider reason, never faked.
+- **Picker (2026-11-29):** the Share panel has a channel picker (Slack/Discord/
+  Telegram), destination field and Send action; it reports the fresh URL or the
+  provider refusal. A loopback-only base URL is named in the form hint.
+- **Non-loopback gate (C12, 2026-11-29).** `/share/{token}` and its comment
+  route allow loopback unchanged. Beyond loopback they deny by default: the
+  request Host must be in `HARNESS_SHARE_ALLOWED_HOSTS` (comma list, exact) and the
+  caller must have a verified identity; otherwise `SHARE_HOST_NOT_ALLOWED` (403)
+  or `SHARE_AUTH_REQUIRED` (401). A loopback bypass cannot be triggered by a
+  spoofed Host header because the peer address is checked first.
+
+Tests: `python/tests/test_sharing.py`.

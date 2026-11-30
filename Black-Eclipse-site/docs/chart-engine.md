@@ -437,3 +437,50 @@ crosshair and zoom.
 
 The decision itself is **ADR-050** (`skills/ARCHITECT.md`, mirrored in
 `docs/DECISIONS.md`).
+
+## Chart annotations (W22)
+
+Annotations are persistent notes on a price chart, stored on the runtime's own
+database and rendered by the ECharts history chart.
+
+- **Store.** `python/harness/charts/annotations.py` owns a `ChartAnnotation` table
+  keyed by `(symbol, timeframe)`; timeframe `*` applies to every timeframe.
+  Kinds: `line` (`price`), `zone` (`low` < `high`) and `marker` (`price` + `time`).
+- **Provenance is mandatory.** An annotation must carry a `source` or set
+  `isOpinion: true`; otherwise it is refused with `ANNOTATION_SOURCE_REQUIRED`.
+  Invalid symbols/timeframes/kinds/payloads are named errors.
+- **Agent tool.** `chart_annotate` (`write`/`write`) adds, lists or removes
+  annotations; it never draws an unsourced level.
+- **HTTP.** `GET /charts/annotations?symbol=&timeframe=`,
+  `POST /charts/annotations`, `DELETE /charts/annotations/{id}` (operator-gated),
+  proxied by `src/app/api/harness/annotations`.
+- **Click to annotate.** Clicking the price line (or the **Annotate** button) opens
+  `src/components/charts/annotation-form.tsx` seeded with that price/date; the form
+  enforces the same source-or-opinion rule before calling the annotations API, then
+  the chart refreshes its marks. The draft/payload logic is pure
+  (`src/lib/charts/annotation-picker.ts`).
+- **Render.** `src/lib/charts/annotations.ts` maps records to ECharts
+  `markLine` (level), `markArea` (zone) and `markPoint` (marker). A marker whose
+  time is not on the visible axis is dropped, never placed at index 0. The history
+  chart (`tradingview-chart.tsx`) merges the marks into the price series only.
+- **Comment-thread panel (2026-11-29).** A **Comments (N)** button on the history
+  chart lists the symbol's annotations with their comment counts; selecting one
+  opens `src/components/charts/annotation-thread.tsx`, which lists the thread and
+  adds a comment under the same source-or-opinion rule. Saving refreshes the mark
+  label (`label ? N`). The panel reuses the existing
+  `GET/POST /charts/annotations/{id}/comments` routes.
+- **Annotation comments (2026-11-29).** A comment attaches to ONE annotation
+  (`ChartAnnotationComment`), requires a source or an explicit opinion just like
+  the annotation, and is exposed by `chart_annotate` actions `comment`/`comments`
+  and `GET/POST /charts/annotations/{id}/comments`. `ChartAnnotation.commentCount`
+  is returned with the list, and the chart mark label shows `label ? N` so a
+  discussion is visible without opening a panel. W14's share comments remain the
+  document/artifact path; annotation comments are the chart path.
+
+Tests: `python/tests/test_chart_annotations.py` (store/provenance/tool/HTTP),
+`src/lib/charts/annotations.test.ts` (mapping/off-axis/provenance),
+`src/lib/charts/annotation-picker.test.ts` (draft/validation/payload) and
+`src/components/charts/annotation-form.test.tsx` (SSR form),
+`src/components/charts/annotation-thread.test.tsx` (SSR thread) and
+`annotation-picker.test.ts` (comment validation); annotation-comment coverage is
+in `test_chart_annotations.py` and `annotations.test.ts`.

@@ -1,0 +1,61 @@
+{
+  "prompts": [
+    {
+      "title": "Value a company with a verified DCF",
+      "verified": true,
+      "journey": "journey-value",
+      "prompt": "Value AAPL with a 10-year DCF. Cite the source and as-of date for every input, mark unavailable data as UNAVAILABLE, then build the model as a live workbook with a WACC x terminal-growth sensitivity grid and verify it before writing a PDF memo.",
+      "expected": [
+        "a sourced valuation answer with per-input provenance",
+        "a registered .xlsx whose derived cells are formulas",
+        "workbook_verify passes required formulas, error scan and the sensitivity-centre assertion",
+        "a verified PDF memo naming its absolute path and artifact id"
+      ]
+    },
+    {
+      "title": "Backtest an idea with costs",
+      "verified": true,
+      "journey": "journey-backtest",
+      "prompt": "Backtest a 20/50 EMA crossover on SPY, daily bars, 1 bp commission and 2 bp slippage. Paper only. Show the metrics, the drawdown chart and where the strategy breaks under a parameter sweep.",
+      "expected": [
+        "one versioned strategy spec and one reproducible experiment",
+        "metrics that name their data coverage and cost model",
+        "a drawdown figure linked to the stored experiment",
+        "an honest failure region from the sensitivity run; no live order"
+      ]
+    },
+    {
+      "title": "A weekday morning brief",
+      "verified": true,
+      "journey": "journey-brief",
+      "prompt": "Every weekday at 08:00, brief me on my watchlist: overnight moves, earnings due today, and any filing from yesterday. Cite sources, say when data is delayed, and pause the automation if a feed is unavailable.",
+      "expected": [
+        "one active automation with a visible next run and pause/revoke controls",
+        "a brief whose every number carries a source and as-of time",
+        "a labelled delay/UNAVAILABLE state instead of a filled-in guess"
+      ]
+    },
+    {
+      "title": "Verify a deliverable before handing it over",
+      "verified": true,
+      "journey": "journey-value",
+      "prompt": "Take the workbook you just built and the PDF memo: run deliverable_verify on both, show me each check, and do not claim success if the renderer was unavailable.",
+      "expected": [
+        "a pass/fail check list for the workbook (formulas, errors, recalc, centre) and the PDF (pages, text, render)",
+        "a rendered page/sheet that was actually looked at",
+        "an explicit unavailable renderer state when LibreOffice is missing"
+      ]
+    },
+    {
+      "title": "Ask about one chart annotation",
+      "verified": true,
+      "journey": "journey-backtest",
+      "prompt": "Annotate SPY at the 200-day level with a source, then add a comment asking whether the level came from the filing. Show the comment thread on the chart.",
+      "expected": [
+        "a persisted annotation with source or an explicit opinion flag",
+        "one annotation comment with its own provenance",
+        "the chart mark label showing the comment count and the thread panel listing it"
+      ]
+    }
+  ]
+}

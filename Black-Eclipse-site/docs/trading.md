@@ -1,7 +1,7 @@
 ---
 title: Broker Connectivity
 status: Current
-last-verified: 2026-11-23
+last-verified: 2026-11-29
 ---
 
 # Broker Connectivity
@@ -62,6 +62,7 @@ credentials. Nothing secret enters the app, the database or model context.
 | **MetaTrader 5** (`mt5`) | Local IPC to `terminal64.exe` | attach to a logged-in terminal | `adapters/mt5.py` |
 | MetaTrader 4 (`mt4_bridge`) | Local HTTP JSON bridge | bridge secret name | `adapters/mt4_bridge.py` |
 | Alpaca (`alpaca`) | HTTPS REST | `credentialRef` NAME (`KEY:SECRET`) | `adapters/alpaca.py` |
+| Webull (`webull`) / moomoo (`moomoo`) | **paper simulator** (offline JSON book) | none; live needs partner credentials | `adapters/paper_us.py` |
 | IBKR (`ibkr`) | Client Portal Gateway HTTPS | `credentialRef` NAME (gateway cookie) | `adapters/ibkr.py` |
 | Trading 212, Zerodha, Tradier, OANDA | HTTPS REST | `credentialRef` NAME | `adapters/` |
 | Binance, Kraken, Coinbase, Bitstamp, OKX, Bybit, Bitget, Gate.io, Deribit, Bitfinex, Coincheck | HTTPS REST | `credentialRef` NAME | `adapters/` |
@@ -1234,3 +1235,23 @@ a kind without execution is read-only.
 | `zerodha` | Zerodha Kite | `credentials` | `live` | `etf`, `futures`, `options`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
 
 <!-- END GENERATED broker-capability-matrix -->
+
+## Paper-first Webull / moomoo (W20)
+
+`webull` and `moomoo` are registered as **demo-only** broker kinds
+(`modes=("demo",)`, `execution_modes=("demo",)`), backed by
+`adapters/paper_us.py`:
+
+- deterministic, offline paper book persisted as JSON under `HARNESS_PAPER_DIR`
+  (default `.black-eclipse/paper/<broker>-<account>.json`);
+- the SAME `TradingAdapter` surface: `order_preview`, `submit_order`, `cancel_order`,
+  `cancel_all` (magic-scoped kill switch), `close_position`, `order_status`,
+  `deals_since`;
+- quotes are the connection's declared `prices` (a paper mark), never a fabricated
+  live price;
+- `account()["mode"] == "demo"` and `paper: true`, so the live gate and mandate
+  gate refuse a live order. Live Webull/moomoo needs partner credentials and the
+  official order APIs ? that seam is intentionally not faked.
+
+Tests: `python/tests/test_paper_brokers_w20.py` (preview, market fill + persistence,
+resting limit, magic-scoped kill switch, close, order status, JSON book).
