@@ -22,9 +22,15 @@ import { WORDMARK_FONT_OPTIONS } from '@/lib/backgrounds';
 export interface ChatAppearance {
   /** Font stack for the conversation. '' follows the app UI font. */
   font: string;
+  /**
+   * Show the bounded code diff inside a file-edit tool row. Turning it off
+   * keeps the row, the path and the +N/−M counts, and hides only the code —
+   * the same contract as Hermes' "Hide code diffs".
+   */
+  showDiffs: boolean;
 }
 
-export const DEFAULT_CHAT_APPEARANCE: ChatAppearance = { font: '' };
+export const DEFAULT_CHAT_APPEARANCE: ChatAppearance = { font: '', showDiffs: true };
 
 export const CHAT_APPEARANCE_STORAGE_KEY = 'be_chat_appearance_v1';
 
@@ -45,7 +51,10 @@ export function normalizeChatAppearance(raw: unknown): ChatAppearance {
   const font = typeof value.font === 'string' && value.font.length <= 200
     ? value.font
     : DEFAULT_CHAT_APPEARANCE.font;
-  return { font };
+  // Absent means the shipped default (show), so pre-existing stored prefs keep
+  // working and only an explicit `false` hides code.
+  const showDiffs = value.showDiffs !== false;
+  return { font, showDiffs };
 }
 
 function load(): ChatAppearance {

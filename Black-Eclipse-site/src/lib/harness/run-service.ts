@@ -248,6 +248,9 @@ async function resolveModelSettings(
     // the payload byte-identical for an operator who never touched them.
     ...(cfg.temperature !== undefined ? { temperature: cfg.temperature } : {}),
     ...(cfg.maxTokens !== undefined ? { maxTokens: cfg.maxTokens } : {}),
+    // Native Responses wire style is an OpenAI-connection option, not a second
+    // provider row. Only sent when the operator chose it.
+    ...(cfg.apiStyle === "responses" ? { apiStyle: "responses" } : {}),
     // A declared context window belongs to (provider, model); if the model was
     // overridden the saved window may not apply, so drop it and let the runtime
     // resolve the new model's window from its catalog.

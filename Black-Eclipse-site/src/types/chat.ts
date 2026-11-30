@@ -19,6 +19,11 @@ export interface MessageQuote {
   role: 'user' | 'assistant';
   /** Display name of the author, when it was not the main Eclipse agent. */
   author?: string;
+  /**
+   * Optional human source label, e.g. `Q3 review.pdf · p. 4` for a passage
+   * quoted from a document viewer. Preferred over the generic role label.
+   */
+  source?: string;
   /** True when the selection was longer than the stored bound. */
   truncated?: boolean;
 }

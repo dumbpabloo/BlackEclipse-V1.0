@@ -54,6 +54,36 @@ describe('activity reducer', () => {
     expect(hasUniqueIds(s.activities)).toBe(true);
   });
 
+  it('attaches the deterministic card when the step completes', () => {
+    const s = initialActivityState();
+    startActivity(s, {
+      id: 'tool:market_get_quote',
+      kind: 'tool',
+      name: 'market_get_quote',
+      label: 'Retrieving quote',
+      status: 'running',
+    });
+    endActivity(s, {
+      id: 'tool:market_get_quote',
+      name: 'market_get_quote',
+      status: 'completed',
+      card: {
+        schemaVersion: 1,
+        kind: 'quote',
+        title: 'AAPL',
+        symbol: 'AAPL',
+        asOf: '2026-11-29T14:00:00Z',
+        source: 'jdds',
+        status: 'ok',
+        fields: [{ label: 'Price', value: '210.42' }],
+        table: null,
+        note: '',
+        payloadSha256: 'a'.repeat(64),
+      },
+    });
+    expect(s.activities[0].card?.fields[0].value).toBe('210.42');
+  });
+
   it('keeps the code preview when the step completes', () => {
     const s = initialActivityState();
     startActivity(s, {
