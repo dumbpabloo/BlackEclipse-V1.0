@@ -1,7 +1,7 @@
 ---
 title: Documentation Home
 status: Current
-last-verified: 2026-11-15
+last-verified: 2026-11-29
 ---
 
 # BlackEclipse Documentation
@@ -32,6 +32,13 @@ wants to understand the system — not for the compiler.
 Related, outside this folder: [`../README.md`](../README.md) (project intro),
 [`../CONTRIBUTING.md`](../CONTRIBUTING.md) (dev setup), and
 [`../skills/`](../skills/) (the engineering operating system for AI agents).
+
+### Task-specific
+
+| Doc | Answers |
+|---|---|
+| [CLI.md](./CLI.md) | How do I run one agent turn or fetch an artifact from a script/CI? |
+| [deliverable-design.md](./deliverable-design.md) | How should a generated report, PDF, deck or workbook look? |
 
 ---
 
@@ -94,3 +101,35 @@ a comfortable read. Until then, numbered folders, generated indices, and CI
 link-checkers are scaffolding for a problem that does not exist yet. The
 enforcement that matters today is the Documentation section of
 [`../skills/REVIEW.md`](../skills/REVIEW.md).
+
+## Public docs site (W23)
+
+A small public subset is published as a static, offline site:
+
+```bash
+python scripts/build-docs-site.py
+# -> .black-eclipse/docs-site/index.html (open it directly)
+```
+
+- `docs/site.json` is the public manifest (title, section, source, optional slug).
+  Only listed pages are published; a missing or path-escaping source is skipped,
+  never silently published.
+- `python/harness/docs_site/site.py` renders a conservative Markdown subset
+  (headings, paragraphs, lists, fenced code, inline code/bold, relative links).
+  Every line is escaped first; external, protocol-relative and `javascript:` links
+  are dropped, and the site has no scripts, no CDN and no network calls.
+- The output is self-contained: HTML pages, one inline stylesheet and
+  `search.json`; the navigation is generated from the manifest sections.
+- Three journeys live under `docs/journeys/` (value a company, backtest an idea,
+  morning brief) with the exact prompts and expected verified artifacts.
+- `docs/gallery/prompts.json` is the **prompt gallery**: verified example prompts
+  with their expected artifacts and a journey link. It is rendered by the same
+  generator (`"gallery": "gallery/prompts.json"` in `docs/site.json`); only
+  entries with `verified: true` and at least one expected artifact are published,
+  and a prompt that contains code fences cannot break out of its block.
+  Screenshots are captured from a live run and are never mocked; a journey without
+  captures still publishes its text.
+
+Tests: `python/tests/test_docs_site.py` (fixture build, escaping/dropped links,
+path-escape skips, empty-manifest refusal, the real manifest, gallery
+filtering/fence safety).

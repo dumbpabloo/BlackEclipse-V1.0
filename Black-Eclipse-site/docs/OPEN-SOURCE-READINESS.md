@@ -230,7 +230,7 @@ npm run check:oss          # human output; exit 1 means do not publish
 npm run check:oss -- --json
 ```
 
-`.github/workflows/oss-preflight.yml` runs the same check on every push and pull
+`.github/workflows/oss-preflight.yml` runs the same check on a push to `main` and every pull
 request **once the repository is public**. On a private repository the job is
 skipped, because the pre-rewrite branches legitimately fail it; use the
 `workflow_dispatch` trigger to run it by hand before flipping visibility.

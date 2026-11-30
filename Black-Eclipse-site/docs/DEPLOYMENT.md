@@ -404,7 +404,9 @@ maintainers role.
 `.github/workflows/ops-drift.yml` runs every Monday at 06:00 UTC (and on
 `workflow_dispatch`): the browser drift smokes, the ADR record, the harness size
 ratchet and the committed-secret scan. Push/PR runs stay in `ci.yml`; this is the
-cadence that notices a tree nobody touched. A red run is owed a triage by the
+cadence that notices a tree nobody touched. `ci.yml` and `oss-preflight.yml`
+watch a push to `main` and every pull request — not a push to each branch, which
+duplicated the same commit's PR run. A red run is owed a triage by the
 owner before the next release — do not tag around it. For policy/authority
 changes, the operator-run path is
 `npm run self:maintenance -- plan --preview <file>` (read-only) followed by

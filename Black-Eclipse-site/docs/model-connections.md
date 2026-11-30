@@ -1,7 +1,7 @@
 ---
 title: Model connections — how an LLM provider is connected
 status: Current
-last-verified: 2026-11-21
+last-verified: 2026-11-29
 ---
 
 # Model connections
@@ -210,3 +210,51 @@ deleting removes both the record and its vault entry.
 - `src/lib/agent/connection.test.ts` — Anthropic/Gemini auth, honest failures,
   atomic connect (no write on failure).
 - `src/lib/settings.test.ts` — persist-before-key, named-provider key resolution.
+
+## Native Responses API and reasoning traces (W13)
+
+An OpenAI connection does not have to speak chat-completions. It is a
+per-connection option, not a second provider row: a duplicate base URL would make
+`providerForBaseUrl` ambiguous and break the preset uniqueness guard. Settings
+shows an **OpenAI API** control (chat completions | Responses) for OpenAI-protocol
+connections; the value is saved as `LLMConfig.apiStyle` and sent to the runtime as
+`ModelSettings.apiStyle`. `ResponsesAdapter`
+(`model_runtime/providers/responses.py`) selects the wire protocol.
+
+- **Reasoning dial.** `ModelSettings.reasoningEffort` (`minimal|low|medium|high`)
+  is passed to the client as `reasoning_effort`. Each adapter maps the runtime's
+  normalized request to its own knob (Anthropic thinking budget, Gemini thinking
+  budget); a provider without the knob ignores it instead of failing.
+- **Trace preservation.** `ModelSettings.preserveReasoning` adds
+  `include: ["reasoning.encrypted_content"]`, so the API returns encrypted
+  reasoning items. `model_runtime/providers/thinking.py` keeps those items and
+  Anthropic signed `thinking` blocks as opaque records, replays them only to a
+  target with the same wire style, and otherwise drops them with a named reason
+  (`provider_mismatch`, `unsupported_target`, `missing_payload`) for telemetry.
+  Eclipse never reads or rewrites the blob.
+- **Prompt-cache points (2026-11-29).** The cache plan names every point the
+  provider exposes and the trace carries them (`cachePoints`): Anthropic gets up
+  to four `cache_control` breakpoints across the stable head and run-frozen
+  blocks (the request applies them just before the call), OpenAI-compatible rows
+  report `prefix` (automatic prefix caching), and Google reports `implicit`
+  (Gemini's implicit caching; explicit cached content is not created). No marker
+  is invented for an unknown provider.
+- **Graph replay (2026-11-29).** `model_runtime/reasoning_replay.py` persists each
+  response's opaque items per session + provider + wire style on the runtime DB
+  (`HarnessReasoningTrace`) and, before the next turn, merges the latest trace
+  into the last assistant history message when the style matches. A mismatch is
+  dropped with a named reason, never coerced; only a session with an id is
+  persisted, so a trace cannot cross chats. `HARNESS_REASONING_REPLAY=off` disables
+  saving and replay; an oversized trace is dropped rather than truncated.
+- **Runtime-context channel (2026-11-29).** The per-run context block keeps its
+  cache-safe slot but its ROLE follows the provider (`model_runtime/context_channel.py`):
+  `developer` for OpenAI and the native Responses API, `system` for
+  Anthropic/GLM, `user` for an unknown OpenAI-compatible gateway. A catalog read
+  failure falls back to `system`, never a new role.
+- **Not built yet.** Subscription sign-in (Claude Code / ChatGPT OAuth) is
+  declared on `ProviderSpec.subscription` but not implemented: token custody,
+  refresh/revoke and the terms-of-service decision are open.
+
+Tests: `python/tests/test_w13_native_models.py` covers the catalog row, adapter
+selection, the wire flags, the reasoning dial, validation refusals, and
+extract/replay/drop/serialize behaviour.

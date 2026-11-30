@@ -1,7 +1,7 @@
 {
-  "digest": "cb8ca155b15b0c01",
+  "digest": "269d7ec0c7d83154",
   "manifestVersion": "1",
-  "toolCount": 1133,
+  "toolCount": 1144,
   "tools": [
     {
       "deprecated": false,
@@ -6390,6 +6390,78 @@
     },
     {
       "deprecated": false,
+      "description": "Save, list or remove persistent chart annotations (horizontal line, price zone, time marker) for a symbol/timeframe. Every annotation MUST cite a source or be marked isOpinion=true; an unsourced drawing is refused. Annotations survive restarts and render on the ECharts price chart.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "action": {
+            "enum": [
+              "add",
+              "list",
+              "remove"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "annotation id for remove",
+            "type": "string"
+          },
+          "isOpinion": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "line",
+              "zone",
+              "marker"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "payload": {
+            "description": "line:{price}; zone:{low,high}; marker:{price,time}",
+            "type": "object"
+          },
+          "source": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "timeframe": {
+            "enum": [
+              "1m",
+              "5m",
+              "15m",
+              "30m",
+              "1h",
+              "4h",
+              "1D",
+              "1W",
+              "1M",
+              "*"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "name": "chart_annotate",
+      "permission": "write",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Show what changed since a file snapshot, or between snapshots. Read-only.",
       "effect": null,
       "inputSchema": {
@@ -10886,6 +10958,44 @@
     },
     {
       "deprecated": false,
+      "description": "Verify a produced deliverable BEFORE presenting it: counts pages/sheets/slides, checks the OOXML package and PDF text layer, detects formula errors and values-only workbooks (no live formulas), flags empty slides, and renders the first page/slide/sheet so you can look at it. Accepts an artifactId (preferred), a sessionFile, or a confined source path. A missing renderer is reported as unavailable, never as a pass. Use this on every report, PDF, workbook and deck you are about to hand over.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "artifactId": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "render": {
+            "description": "Render page 1 when a renderer is available (default true).",
+            "type": "boolean"
+          },
+          "sessionFile": {
+            "type": "string"
+          },
+          "sessionKind": {
+            "enum": [
+              "output",
+              "context"
+            ],
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "deliverable_verify",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Delete a cloud deployment (needs approval).",
       "effect": "external_action",
       "inputSchema": {
@@ -11884,14 +11994,25 @@
     },
     {
       "deprecated": false,
-      "description": "Assemble and save a real report the user asked for: PDF, Word, Excel, PowerPoint, Markdown or plain text. Give a title and `blocks` (heading/paragraph/bullets/numbers/table/page_break) or `sheets` for Excel. Computed values must be labelled as computed, with their inputs and method. The file is registered in the Artifact Center AND written to a real folder (Documents/Eclipse by default, or `saveTo`); the result names its ABSOLUTE path — give that path to the user. A missing writer or storage layer is reported honestly, never replaced by a fake file.",
+      "description": "Assemble and save a real report the user asked for: PDF, Word, Excel, PowerPoint, HTML, Markdown or plain text. Give a title and `blocks` (heading/paragraph/bullets/numbers/table/chart/metrics/sources/page_break) or `sheets` for Excel. An HTML report is one self-contained file: inline CSS + print stylesheet, escaped text, no scripts and no external assets; `data` is embedded as inert JSON (10MB cap) and `asOf` dates the report. Computed values must be labelled as computed, with their inputs and method. The file is registered in the Artifact Center AND written to a real folder (Documents/Eclipse by default, or `saveTo`); the result names its ABSOLUTE path — give that path to the user. A missing writer or storage layer is reported honestly, never replaced by a fake file.",
       "effect": null,
       "inputSchema": {
         "properties": {
+          "allowCdn": {
+            "description": "Allow allowlisted HTTPS source links in an HTML report (default false; the report never loads an external asset either way).",
+            "type": "boolean"
+          },
+          "asOf": {
+            "description": "The data as-of date shown under the title (HTML and presentational formats).",
+            "type": "string"
+          },
           "blocks": {
             "description": "Ordered content blocks for pdf/docx/markdown/txt.",
             "items": {
               "properties": {
+                "caption": {
+                  "type": "string"
+                },
                 "headers": {
                   "items": {
                     "type": "string"
@@ -11899,9 +12020,16 @@
                   "type": "array"
                 },
                 "items": {
-                  "items": {
-                    "type": "string"
-                  },
+                  "type": "array"
+                },
+                "kind": {
+                  "enum": [
+                    "bar",
+                    "line"
+                  ],
+                  "type": "string"
+                },
+                "labels": {
                   "type": "array"
                 },
                 "level": {
@@ -11923,9 +12051,19 @@
                     "bullets",
                     "numbers",
                     "table",
+                    "chart",
+                    "metrics",
+                    "sources",
+                    "quote",
                     "page_break"
                   ],
                   "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "values": {
+                  "type": "array"
                 }
               },
               "required": [
@@ -11934,6 +12072,10 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "data": {
+            "description": "Structured data embedded as inert JSON in an HTML report (10MB cap).",
+            "type": "object"
           },
           "description": {
             "type": "string"
@@ -11950,6 +12092,7 @@
               "docx",
               "xlsx",
               "pptx",
+              "html",
               "markdown",
               "md",
               "txt",
@@ -22902,6 +23045,53 @@
     },
     {
       "deprecated": false,
+      "description": "Export an installed plugin as an Agent Plugins 1.0 bundle (plugin.json + its files) for distribution or a lossless round-trip.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "destination": {
+            "description": "folder to write (defaults to ~/.black-eclipse/plugin-bundles/<id>)",
+            "type": "string"
+          },
+          "pluginId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pluginId"
+        ],
+        "type": "object"
+      },
+      "name": "plugin_bundle_export",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Validate and install an Agent Plugins 1.0 bundle directory (plugin.json + optional mcp.json + skills/). The manifest is the SAME permission-checked contract; an unknown permission or key is refused. MCP servers are installed disabled with no selected tools, and skills are reported for explicit activation. Never executes bundle code.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "path": {
+            "description": "absolute bundle directory",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "name": "plugin_bundle_import",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "List capabilities contributed by plugins (tool names, plugin id/version provenance). Use this to discover a plugin capability before invoking it.",
       "effect": null,
       "inputSchema": {
@@ -24928,6 +25118,140 @@
       },
       "name": "project_show",
       "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "List files in this project's working directory (`agent.md`, `data/`, `notes/`, `tasks/<runId>/`). Use it to see what earlier threads left before re-deriving it.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "limit": {
+            "type": "integer"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "project_workspace_list",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Append a timestamped note to `notes/<title>.md` in this project's working directory.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "type": "object"
+      },
+      "name": "project_workspace_note",
+      "permission": "write",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Read one text file from this project's working directory.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "name": "project_workspace_read",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Search the text files in this project's working directory.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "limit": {
+            "type": "integer"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "project_workspace_search",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Write a text file inside this project's working directory. The path is confined to the project root; absolute paths and `..` are refused. Use `agent.md` for durable goals/notes, `notes/` for written notes, and `tasks/<runId>/` for per-run outputs.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "append": {
+            "type": "boolean"
+          },
+          "content": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "type": "object"
+      },
+      "name": "project_workspace_write",
+      "permission": "write",
       "replacement": null,
       "risk": "low",
       "version": "1.0.0"
@@ -34521,7 +34845,7 @@
     },
     {
       "deprecated": false,
-      "description": "Run a short Python program that calls tools through `tools.call(name, **args)` / `tools.text(name, **args)` and sets `result`. Process-isolated, no network, 20 tool calls max. Use it to loop, filter or join work across several tool results. Read-only tools run directly; an EFFECTFUL tool runs only through this run's approval chain (and is refused without one).",
+      "description": "Run a short Python program that calls tools through `tools.call(name, **args)` / `tools.text(name, **args)`, fetches market/reference data through `data.fetch(kind, **params)` (quote, ohlcv, profile, fundamentals, macro, news, search), and sets `result`. Process-isolated, no network, 200 tool calls / 50k code chars / 300s max. Use it to loop, filter or join work across several tool results and keep bulk rows out of the answer. Read-only tools run directly; an EFFECTFUL tool runs only through this run's approval chain (and is refused without one). `data.fetch` is a fixed alias over the read-only retrieval tools and records a provenance event; it cannot open a socket, name a provider or take a credential.",
       "effect": null,
       "inputSchema": {
         "properties": {
@@ -34530,7 +34854,7 @@
             "type": "string"
           },
           "timeout_s": {
-            "description": "Seconds (default 60).",
+            "description": "Seconds (default 120, max 300).",
             "type": "integer"
           }
         },
@@ -37445,6 +37769,74 @@
         "type": "object"
       },
       "name": "web_search",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Build a real Excel workbook with live formulas, named ranges and explicit sensitivity grids. `spec` = {title, sheets:[{name, cells:{\"A1\": value|\"=formula\"}}], inputs:[refs], namedRanges:{name:ref}, sensitivity:[{sheet, topLeft, grid, center, expected}]}. Derived cells must be formulas; a typed value where a formula is expected is a defect. Returns an Artifact Center artifact. Call workbook_verify with the same spec before delivery.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "spec": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "spec"
+        ],
+        "type": "object"
+      },
+      "name": "workbook_create",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Verify a workbook independently of its writer: read formulas back, scan for error values, confirm required formula cells (a typed value there fails), recalculate with the deterministic mini evaluator, assert each sensitivity grid's centre equals its expected model value, and render page 1 when a renderer is available. A missing recalculator/renderer is `unavailable`, never a pass.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "artifactId": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "recalc": {
+            "type": "boolean"
+          },
+          "render": {
+            "type": "boolean"
+          },
+          "sessionFile": {
+            "type": "string"
+          },
+          "sessionKind": {
+            "enum": [
+              "output",
+              "context"
+            ],
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "spec": {
+            "type": "object"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "workbook_verify",
       "permission": "read",
       "replacement": null,
       "risk": "low",
