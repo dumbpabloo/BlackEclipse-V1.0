@@ -22,18 +22,28 @@ def _plan(provider: str = "anthropic"):
     )
 
 
-def test_anthropic_gets_one_ephemeral_marker():
+def test_anthropic_gets_up_to_four_cache_points():
     plan = _plan("anthropic")
     assert plan.cache_plan is not None
     assert plan.cache_plan.marker_kind == "anthropic_ephemeral"
-    assert plan.cache_plan.marker_count == 1
+    assert plan.cache_plan.marker_count == 3  # system_policy, agent_identity, tool_schemas
     assert "system_policy" in plan.cache_plan.stable_segment_ids
+    assert "system_policy" in plan.cache_plan.cache_points
+    assert len(plan.cache_plan.cache_points) <= 4
 
 
 def test_openai_compatible_gets_prefix_ordering_only():
     plan = _plan("openai")
     assert plan.cache_plan.marker_kind == "openai_prefix"
     assert plan.cache_plan.marker_count == 0
+    assert plan.cache_plan.cache_points == ("prefix",)
+
+
+def test_google_names_its_implicit_cache_point():
+    plan = _plan("google")
+    assert plan.cache_plan.marker_kind == "google_implicit"
+    assert plan.cache_plan.marker_count == 0
+    assert plan.cache_plan.cache_points == ("implicit",)
 
 
 def test_unknown_provider_gets_no_marker():
@@ -42,19 +52,24 @@ def test_unknown_provider_gets_no_marker():
     assert plan.cache_plan.marker_count == 0
 
 
-def test_marker_is_applied_to_the_first_system_message_only():
+def test_markers_fill_up_to_the_provider_breakpoint_budget():
     plan = _plan("anthropic")
     messages = [
         SystemMessage(content="stable policy"),
+        SystemMessage(content="profile"),
         HumanMessage(content="q"),
+        SystemMessage(content="skill"),
         AIMessage(content="a"),
     ]
     marked = apply_cache_markers(messages, plan.cache_plan)
     assert isinstance(marked[0].content, list)
     assert marked[0].content[0]["cache_control"] == {"type": "ephemeral"}
     assert marked[0].content[0]["text"] == "stable policy"
-    # Other messages are untouched.
-    assert marked[1].content == "q"
+    assert isinstance(marked[1].content, list)
+    assert isinstance(marked[3].content, list)
+    assert marked[4].content == "a"  # non-system untouched
+    # Anthropic allows at most four breakpoints; the plan never exceeds it.
+    assert plan.cache_plan.marker_count <= 4
     # The input is not mutated.
     assert messages[0].content == "stable policy"
 
@@ -77,14 +92,19 @@ def test_no_marker_for_non_anthropic_providers():
 
 def test_direct_provider_shorthand_is_capability_gated():
     messages = [SystemMessage(content="policy"), HumanMessage(content="q")]
-    assert apply_cache_markers(messages, provider="anthropic")[0].content != "policy"
+    direct = apply_cache_markers(
+        [SystemMessage(content="policy"), SystemMessage(content="profile"), HumanMessage(content="q")],
+        provider="anthropic",
+    )
+    assert isinstance(direct[0].content, list) and isinstance(direct[1].content, list)
     assert apply_cache_markers(messages, provider="google")[0].content == "policy"
 
 
 def test_cache_plan_is_serialised_without_content():
     payload = build_cache_plan("anthropic", _plan("anthropic")).to_dict()
     assert payload["markerKind"] == "anthropic_ephemeral"
-    assert payload["markerCount"] == 1
+    assert payload["markerCount"] == 3
+    assert payload["cachePoints"]
     assert "You are Eclipse Agent" not in str(payload)
 
 

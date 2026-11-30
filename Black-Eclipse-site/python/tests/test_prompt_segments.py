@@ -175,7 +175,7 @@ def test_no_previous_plan_reports_no_previous():
 def test_cache_plan_is_provider_gated():
     anthropic = _plan(provider="anthropic")
     assert anthropic.cache_plan.marker_kind == "anthropic_ephemeral"
-    assert anthropic.cache_plan.marker_count == 1
+    assert 1 <= anthropic.cache_plan.marker_count <= 4
     assert "system_policy" in anthropic.cache_plan.stable_segment_ids
 
     openai = _plan(provider="openai")

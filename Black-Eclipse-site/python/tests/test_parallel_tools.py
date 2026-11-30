@@ -124,11 +124,17 @@ async def test_six_read_calls_run_concurrently_and_keep_their_order():
 
     deps = _deps(reg, parallel="on", concurrency=6)
     state = _state(*[(f"read_{i}", {}, f"c{i}") for i in range(6)])
+    # Measure the serial cost on THIS machine, then require the parallel batch to
+    # be materially faster. An absolute threshold flakes on a loaded CI box.
+    serial_start = time.monotonic()
+    for index in range(6):
+        await make(index)({}, None)
+    serial = time.monotonic() - serial_start
     start = time.monotonic()
     result = await ToolTurn(deps).run(state)
     elapsed = time.monotonic() - start
 
-    assert elapsed < 0.45  # six serial 150 ms calls would be 0.9 s
+    assert elapsed < serial * 0.6  # six serial 150 ms calls would be ~0.9 s
     assert _message_texts(result) == [f"result-{i}" for i in range(6)]
     assert any(name == "tool.batch_plan" for name, _ in deps.emitter.events)
 

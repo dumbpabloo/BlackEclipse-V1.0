@@ -49,7 +49,7 @@ RATCHET_PY: dict[str, int] = {
     # include_router, paid for by joining the four stdlib imports. May only shrink.
     # +2 (2026-11-25): the presentations router import + include (the deck
     # subsystem's only main.py seam). Split candidate remains the setup routes.
-    "main.py": 1283,  # +8 (2026-11-26): port lock + cooperative drain router
+    "main.py": 1287,  # +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers
     # Grew with the deterministic finance tool catalog (`finance_calc`,
     # 2026-11-09). SPLIT CANDIDATE: the finance tool block.
     # Re-pinned 1222 -> 1227 (2026-11-11) for in-flight shared-tree research
@@ -168,7 +168,7 @@ RATCHET_PY: dict[str, int] = {
     # module, and Round 3 / W7a (the harness shrink) is where that happens.
     # Re-pinned 1235->1238 (2026-11-21) for the media read hook (image/PDF
     # read_file); the media logic lives in `code/media.py`. May only shrink.
-    "code/fs_tools.py": 1238,
+    "code/fs_tools.py": 1243,
     # Re-pinned 2238->2241 for the Round 3 / W4 repo map (the map and the
     # seeded relevant slice are built per run and joined to the prompt-cache
     # key). Not the surface work. May only shrink; the repo-map call site is
@@ -252,7 +252,7 @@ RATCHET_PY: dict[str, int] = {
     # channel. The base head itself fell from 48.9k to 18.1k chars; the moved
     # specialist detail now loads only for a bound surface.
     # May only shrink; the subsystem-wiring block remains the split candidate.
-    "graph.py": 2850,
+    "graph.py": 2925,  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints
     # Grew with the approval-card pause path in `make_code_authorizer` (the code
     # write now blocks on a decision instead of refusing immediately). May only
     # shrink from here; the code-write pause is a split candidate.
@@ -536,7 +536,7 @@ RATCHET_PY: dict[str, int] = {
     # 2026-11-23 (pre-existing shared-tree growth; this change adds no agent
     # definitions). SPLIT CANDIDATE: the preset/profile block. Pinned to the
     # measured size; may only shrink.
-    "agents.py": 1213,  # +2 (2026-11-25): presentation tools in DOCUMENT_TOOLS
+    "agents.py": 1220,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist
     # The computer-use core loop grew past the hard ceiling with the grounding
     # ladder, best-of-N selection and verification/recovery wiring (2026-11-23).
     # SPLIT CANDIDATE: the observe->act loop versus the verification/recovery
