@@ -116,11 +116,11 @@ describe('dispatchPageShortcut', () => {
 });
 
 describe('handleSidebarShortcut', () => {
-  it('navigates to the F2 tab per the shipped v2 defaults', () => {
+  it('navigates to the F2 tab (Charts) per the shipped defaults', () => {
     const navigated: AppTab[] = [];
     const event = keyEvent({ key: 'F2' });
     expect(handleSidebarShortcut(event, defaultSidebarConfig(), (tab) => navigated.push(tab))).toBe(true);
-    expect(navigated).toEqual(['home']);
+    expect(navigated).toEqual(['charts']);
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
   });
 

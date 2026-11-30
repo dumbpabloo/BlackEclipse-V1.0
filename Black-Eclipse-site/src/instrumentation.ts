@@ -358,5 +358,23 @@ async function runBackgroundBootTasks(): Promise<void> {
       console.error("[startup] investor-eye ingest start failed:", err);
     }
 
+    // Orderflow collector (opt-in): Binance public trade + depth streams into
+    // JDdS, the data the Charts page's footprint/profile/DOM panes read. Off by
+    // default — a user enables it with BE_ORDERFLOW_COLLECTOR=1 and an optional
+    // BE_ORDERFLOW_SYMBOLS list. Never fabricated: no rows, no panes.
+    if (process.env.BE_ORDERFLOW_COLLECTOR === "1") {
+      try {
+        const { startBinanceCollector } = await import("@/lib/orderflow/binance-collector");
+        const symbols = (process.env.BE_ORDERFLOW_SYMBOLS ?? "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        startBinanceCollector(symbols.length > 0 ? { symbols } : {});
+        console.log("[startup] orderflow collector started");
+      } catch (err) {
+        console.error("[startup] orderflow collector start failed:", err);
+      }
+    }
+
   }
 }
