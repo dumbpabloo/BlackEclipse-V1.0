@@ -16,6 +16,7 @@ import { buildFigureResolver } from '@/lib/response/refs';
 import { hasResponseFence } from '@/lib/response/fence-check';
 import { ResponseStatusLine } from './response-status';
 import { ActivityFeed } from './activity-feed';
+import { ToolCards } from './tool-cards';
 import { ParallelAgentsPanel } from './parallel-agents-panel';
 import { ChangeCards } from './change-cards';
 import { ResearchEvidencePanel } from './research-evidence-panel';
@@ -62,6 +63,8 @@ interface ChatHistoryProps {
    * `true` fills a narrow container (e.g. the floating ChatDock) edge-to-edge.
    */
   compact?: boolean;
+  /** The conversation id, so a sources browser can page the whole thread. */
+  sourceThreadId?: string;
   /**
    * Called when the user edits a previously-sent prompt. The caller decides
    * what "editing" means (typically: truncate the thread at that message and
@@ -199,7 +202,7 @@ const AssistantContent = memo(function AssistantContent(props: AssistantContentP
   );
 });
 
-export function ChatHistory({ messages, compact = false, onEditMessage, onResendMessage, onRetryMessage, onOpenAttachment, onFeedback, onQuote, onForkMessage, onFollowup, onOpenCanvas, canvasMessageId, scrollRef: externalScrollRef, bottomInset }: ChatHistoryProps) {
+export function ChatHistory({ messages, compact = false, sourceThreadId, onEditMessage, onResendMessage, onRetryMessage, onOpenAttachment, onFeedback, onQuote, onForkMessage, onFollowup, onOpenCanvas, canvasMessageId, scrollRef: externalScrollRef, bottomInset }: ChatHistoryProps) {
   const internalScrollRef = useRef<HTMLDivElement>(null);
   const scrollRef = externalScrollRef ?? internalScrollRef;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -606,9 +609,14 @@ export function ChatHistory({ messages, compact = false, onEditMessage, onResend
               {msg.role === 'assistant' && msg.activities && msg.activities.length > 0 && (
                 <ActivityFeed
                   activities={msg.activities}
+                  changes={msg.changes}
                   status={msg.status}
                   compact={compact}
                 />
+              )}
+
+              {msg.role === 'assistant' && msg.activities && msg.activities.length > 0 && (
+                <ToolCards activities={msg.activities} compact={compact} />
               )}
 
               {/* Delegated work sits WITH the activity rows (below them), not as a
@@ -695,7 +703,12 @@ export function ChatHistory({ messages, compact = false, onEditMessage, onResend
                   {msg.research && (
                     <div className="mt-2 flex w-full flex-col gap-2">
                       <div className="w-full min-w-0 [&>div]:mt-0">
-                        <ResearchEvidencePanel research={msg.research} compact={compact} />
+                        <ResearchEvidencePanel
+                          research={msg.research}
+                          compact={compact}
+                          runId={msg.runId}
+                          threadId={sourceThreadId}
+                        />
                       </div>
                     </div>
                   )}

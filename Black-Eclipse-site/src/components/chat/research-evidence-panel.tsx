@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronRight,
   ExternalLink,
+  FileText,
   ShieldAlert,
   ShieldCheck,
   ShieldQuestion,
@@ -23,6 +24,7 @@ import {
   sourceMarkers,
   summarizeRun,
 } from '@/lib/chat/research-provenance';
+import { SourcesBrowser } from './sources-browser';
 
 // ─── Phase 4/5 research provenance panel ────────────────────────────────────
 // A compact, frosted-glass view of a gated research run. It renders BELOW the
@@ -215,7 +217,14 @@ function Limitations({ limitations }: { limitations: string[] }) {
   );
 }
 
-export function ResearchEvidencePanel({ research, compact = false }: { research: unknown; compact?: boolean }) {
+export function ResearchEvidencePanel({
+  research, compact = false, runId, threadId,
+}: {
+  research: unknown;
+  compact?: boolean;
+  runId?: string;
+  threadId?: string;
+}) {
   const info = coerceResearchRun(research);
   const metadata: ResearchMetadata | null | undefined = info?.metadata;
   const citations = metadata?.citations ?? [];
@@ -224,6 +233,7 @@ export function ResearchEvidencePanel({ research, compact = false }: { research:
   // status summary and counts; opening reveals Sources first.
   const [blockOpen, setBlockOpen] = useState(false);
   const [metaOpen, setMetaOpen] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const bodyId = useId();
   if (!info) return null;
 
@@ -285,6 +295,16 @@ export function ResearchEvidencePanel({ research, compact = false }: { research:
                 <BookOpen size={11} className="shrink-0 text-primary" />
                 <span className="font-semibold text-foreground">Sources</span>
                 <span className="text-muted-foreground/70">· {sourcesSummary}</span>
+                {(runId || threadId) ? (
+                  <button
+                    type="button"
+                    onClick={() => setSourcesOpen(true)}
+                    className="ml-auto inline-flex items-center gap-1 rounded-full border border-border/40 px-2 py-0.5 text-[9px] text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <FileText size={9} />
+                    All sources
+                  </button>
+                ) : null}
               </div>
               {citations.length > 0 ? (
                 <ol className="mt-2 max-h-56 space-y-2 overflow-y-auto overscroll-contain pr-1">
@@ -416,6 +436,12 @@ export function ResearchEvidencePanel({ research, compact = false }: { research:
           ) : null}
         </div>
       ) : null}
+      <SourcesBrowser
+        open={sourcesOpen}
+        onOpenChange={setSourcesOpen}
+        runId={runId}
+        threadId={threadId}
+      />
     </div>
   );
 }

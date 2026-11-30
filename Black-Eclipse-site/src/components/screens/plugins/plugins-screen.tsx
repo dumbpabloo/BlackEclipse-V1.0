@@ -8,8 +8,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { Plug, Power, RefreshCw, Search } from '@/lib/icons';
+import { GitBranch, Plug, Power, RefreshCw, Search, Upload } from '@/lib/icons';
 import {
+  activateBundleSkill,
   type PluginInspect,
   type PluginRecord,
   type PluginView,
@@ -17,6 +18,7 @@ import {
   disablePlugin,
   enablePlugin,
   getPlugin,
+  importPluginBundle,
   listPlugins,
   renderPanel,
   uiPanels,
@@ -89,6 +91,62 @@ function PluginViewBody({ view }: { view: PluginView }) {
   return <p className="text-sm text-zinc-400">{view.body}</p>;
 }
 
+export function BundleImportResult({
+  result,
+  onActivate,
+  activating,
+}: {
+  result: {
+    installed: string | null;
+    bundle: { id: string; name: string; version: string; fileCount: number; skills: string[] };
+    mcpServersConfigured: string[];
+    skillsInstalled?: Array<{ id: string; status: string }>;
+    skillsSkipped?: Array<{ folder: string; reason: string }>;
+  };
+  onActivate?: (skillId: string) => void;
+  activating?: string | null;
+}) {
+  const pending = result.skillsInstalled ?? [];
+  return (
+    <div className="mt-2 rounded-md border border-emerald-500/25 bg-emerald-500/5 p-2 text-xs text-emerald-200">
+      <p className="font-medium">Installed {result.bundle.name} v{result.bundle.version} ({result.bundle.id})</p>
+      <p className="mt-0.5 text-[11px] text-emerald-200/80">
+        {result.bundle.fileCount} file(s)
+        {result.bundle.skills.length ? ` ? skills: ${result.bundle.skills.join(', ')}` : ''}
+        {result.mcpServersConfigured.length ? ` ? MCP (disabled): ${result.mcpServersConfigured.join(', ')}` : ''}
+      </p>
+      {pending.length > 0 && (
+        <div className="mt-1 rounded-md bg-black/20 p-1.5">
+          <p className="text-[10px] uppercase tracking-wide text-emerald-200/60">Skills pending activation</p>
+          <ul className="mt-1 space-y-1">
+            {pending.map((skill) => (
+              <li key={skill.id} className="flex items-center gap-2 text-[11px]">
+                <span className="min-w-0 flex-1 truncate font-mono">{skill.id}</span>
+                <span className="shrink-0 text-[9px] uppercase text-amber-300/80">draft</span>
+                {onActivate && (
+                  <button type="button" disabled={activating === skill.id}
+                    onClick={() => onActivate(skill.id)}
+                    className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50">
+                    {activating === skill.id ? 'Activating?' : 'Activate'}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {(result.skillsSkipped ?? []).length > 0 && (
+        <p className="mt-1 text-[10px] text-amber-300/80">
+          {result.skillsSkipped!.length} skill(s) skipped: {result.skillsSkipped![0].reason}
+        </p>
+      )}
+      <p className="mt-0.5 text-[10px] text-emerald-200/60">
+        The plugin and MCP tools stay inert until enabled/selected; skills stay draft until activated.
+      </p>
+    </div>
+  );
+}
+
 export function PluginsScreen() {
   const [plugins, setPlugins] = useState<PluginRecord[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -99,6 +157,12 @@ export function PluginsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
+  const [showImport, setShowImport] = useState(false);
+  const [gitUrl, setGitUrl] = useState('');
+  const [importPath, setImportPath] = useState('');
+  const [importResult, setImportResult] = useState<Parameters<typeof BundleImportResult>[0]['result'] | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [activatingSkill, setActivatingSkill] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -113,6 +177,48 @@ export function PluginsScreen() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  const importBundle = useCallback(async (input: { zipBase64?: string; gitUrl?: string; path?: string }) => {
+    setImporting(true);
+    setError(null);
+    setImportResult(null);
+    try {
+      const result = await importPluginBundle(input);
+      setImportResult(result);
+      setGitUrl('');
+      setImportPath('');
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'bundle import failed');
+    } finally {
+      setImporting(false);
+    }
+  }, [refresh]);
+
+  const activateSkill = useCallback(async (skillId: string) => {
+    setActivatingSkill(skillId);
+    setError(null);
+    try {
+      await activateBundleSkill(skillId);
+      setImportResult((current) => current ? {
+        ...current,
+        skillsInstalled: (current.skillsInstalled ?? []).filter((skill) => skill.id !== skillId),
+      } : current);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'skill activation failed');
+    } finally {
+      setActivatingSkill(null);
+    }
+  }, []);
+
+  const onZipChosen = useCallback(async (file: File | null) => {
+    if (!file) return;
+    const buffer = await file.arrayBuffer();
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+    await importBundle({ zipBase64: btoa(binary) });
+  }, [importBundle]);
 
   const select = useCallback(async (id: string) => {
     setSelected(id);
@@ -176,13 +282,61 @@ export function PluginsScreen() {
           <h2 className="text-sm font-semibold text-zinc-100">Plugins</h2>
           <button
             type="button"
-            onClick={() => void refresh()}
+            onClick={() => setShowImport((value) => !value)}
             className="glass-card-subtle ml-auto rounded-md p-1.5 text-zinc-300 hover:text-white"
+            aria-label="Import plugin bundle"
+            title="Import an Agent Plugins 1.0 bundle"
+          >
+            <Upload className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="glass-card-subtle rounded-md p-1.5 text-zinc-300 hover:text-white"
             aria-label="Refresh plugins"
           >
             <RefreshCw className="h-3.5 w-3.5" />
           </button>
         </div>
+        {showImport && (
+          <div className="mb-3 rounded-md border border-white/10 p-2 text-xs">
+            <p className="mb-1 font-medium text-zinc-200">Import bundle</p>
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-white/10 px-2 py-1 text-zinc-300 hover:bg-white/5">
+              <Upload className="h-3 w-3" />
+              <span>{importing ? 'Importing?' : 'Choose .zip'}</span>
+              <input type="file" accept=".zip,application/zip" className="hidden" disabled={importing}
+                onChange={(e) => void onZipChosen(e.target.files?.[0] ?? null)} />
+            </label>
+            <div className="mt-1.5 flex items-center gap-1">
+              <GitBranch className="h-3 w-3 text-zinc-500" />
+              <input value={gitUrl} onChange={(e) => setGitUrl(e.target.value)}
+                placeholder="https://github.com/?"
+                className="min-w-0 flex-1 rounded-md border border-white/10 bg-transparent px-1.5 py-1" />
+              <button type="button" disabled={importing || !gitUrl.trim()}
+                onClick={() => void importBundle({ gitUrl: gitUrl.trim() })}
+                className="rounded-md bg-white/10 px-2 py-1 text-zinc-200 disabled:opacity-40">Git</button>
+            </div>
+            <div className="mt-1.5 flex items-center gap-1">
+              <input value={importPath} onChange={(e) => setImportPath(e.target.value)}
+                placeholder="or a local bundle folder path"
+                className="min-w-0 flex-1 rounded-md border border-white/10 bg-transparent px-1.5 py-1" />
+              <button type="button" disabled={importing || !importPath.trim()}
+                onClick={() => void importBundle({ path: importPath.trim() })}
+                className="rounded-md bg-white/10 px-2 py-1 text-zinc-200 disabled:opacity-40">Path</button>
+            </div>
+            <p className="mt-1 text-[10px] text-zinc-500">
+              plugin.json is validated with the platform permission contract; unknown permissions are refused.
+              MCP servers install disabled; skills are reported for explicit activation.
+            </p>
+            {importResult && (
+              <BundleImportResult
+                result={importResult}
+                onActivate={(skillId) => void activateSkill(skillId)}
+                activating={activatingSkill}
+              />
+            )}
+          </div>
+        )}
         <div className="mb-3 flex items-center gap-2 rounded-md border border-white/10 px-2 py-1.5">
           <Search className="h-3.5 w-3.5 text-zinc-500" />
           <input

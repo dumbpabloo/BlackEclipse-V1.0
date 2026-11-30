@@ -12,7 +12,17 @@ import { FileJson, FileText, Loader2, SquareCode, SquarePen, X } from '@/lib/ico
 import type { CanvasContent, CanvasContentKind } from '@/lib/canvas/content';
 import { makeCanvasEditable } from '@/lib/canvas/save-to-edit';
 import { useCommandStore } from '@/lib/search/store';
+import {
+  DOCK_TAB_SPECS,
+  loadDockTab,
+  moveDockTab,
+  saveDockTab,
+  tabIndex as dockTabIndex,
+  type DockTab,
+} from '@/lib/canvas/dock-tabs';
 import { CanvasViewer } from './canvas-viewer';
+import { FilesPanel, RunsPanel, StatusPanel } from './dock-panels';
+import { BrowserPanel } from './browser-panel';
 
 const CanvasScreen = dynamic(
   () => import('./canvas-screen').then((m) => m.CanvasScreen),
@@ -101,9 +111,19 @@ export function CanvasDock() {
   const close = useCommandStore((s) => s.closeCanvas);
 
   const [width, setWidth] = useState(loadWidth);
+  const [tab, setTab] = useState<DockTab>(() => loadDockTab(typeof window === 'undefined' ? null : window.localStorage));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const dragging = useRef(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') saveDockTab(window.localStorage, tab);
+  }, [tab]);
+
+  // A response opened in Canvas is a reason to look at the Canvas surface.
+  useEffect(() => {
+    if (content) setTab('canvas');
+  }, [content]);
 
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
@@ -176,19 +196,71 @@ export function CanvasDock() {
           onClose={close}
         />
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          {saveError ? <p className="mb-3 text-xs text-rose-300">{saveError}</p> : null}
-          {content ? (
-            <CanvasViewer content={content} onFollowup={openFollowup} />
-          ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-              <SquarePen className="h-7 w-7 text-muted-foreground/50" />
-              <p className="text-sm font-medium text-foreground">Nothing open in Canvas</p>
-              <p className="max-w-[38ch] text-xs text-muted-foreground/70">
-                Use <span className="text-foreground/80">Open in Canvas</span> on a chat response to read
-                it here at full width.
-              </p>
+        <nav
+          role="tablist"
+          aria-label="Dock surfaces"
+          className="flex shrink-0 items-center gap-1 px-3 pb-1 pt-2"
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+            event.preventDefault();
+            const next = moveDockTab(tab, event.key === 'ArrowRight' ? 1 : -1);
+            setTab(next);
+            const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+            buttons[dockTabIndex(next)]?.focus();
+          }}
+        >
+          {DOCK_TAB_SPECS.map((spec) => (
+            <button
+              key={spec.id}
+              type="button"
+              role="tab"
+              id={`dock-tab-${spec.id}`}
+              aria-selected={tab === spec.id}
+              aria-controls={`dock-panel-${spec.id}`}
+              tabIndex={tab === spec.id ? 0 : -1}
+              onClick={() => setTab(spec.id)}
+              title={spec.hint}
+              className={
+                tab === spec.id
+                  ? 'rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-primary'
+                  : 'rounded-full px-2.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground'
+              }
+            >
+              {spec.label}
+            </button>
+          ))}
+        </nav>
+
+        <div
+          role="tabpanel"
+          id={`dock-panel-${tab}`}
+          aria-labelledby={`dock-tab-${tab}`}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
+          {tab === 'canvas' ? (
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+              {saveError ? <p className="mb-3 text-xs text-rose-300">{saveError}</p> : null}
+              {content ? (
+                <CanvasViewer content={content} onFollowup={openFollowup} />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+                  <SquarePen className="h-7 w-7 text-muted-foreground/50" />
+                  <p className="text-sm font-medium text-foreground">Nothing open in Canvas</p>
+                  <p className="max-w-[38ch] text-xs text-muted-foreground/70">
+                    Use <span className="text-foreground/80">Open in Canvas</span> on a chat response to read
+                    it here at full width.
+                  </p>
+                </div>
+              )}
             </div>
+          ) : tab === 'files' ? (
+            <FilesPanel />
+          ) : tab === 'runs' ? (
+            <RunsPanel />
+          ) : tab === 'browser' ? (
+            <BrowserPanel />
+          ) : (
+            <StatusPanel />
           )}
         </div>
       </section>

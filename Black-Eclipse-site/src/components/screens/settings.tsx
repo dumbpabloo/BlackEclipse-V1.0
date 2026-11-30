@@ -89,6 +89,8 @@ interface LLMConfig {
   contextWindow?: number | null;
   /** Optional sampling temperature (0–2); `null`/undefined = Auto. */
   temperature?: number | null;
+  /** OpenAI wire protocol: `chat` (default) or `responses` (native API). */
+  apiStyle?: "chat" | "responses";
   /** Optional max output tokens; `null`/undefined = provider default. */
   maxTokens?: number | null;
   /**
