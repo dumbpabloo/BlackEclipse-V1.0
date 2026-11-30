@@ -101,6 +101,88 @@ async def registry_install(request: RegistryInstallRequest, _: bool = Depends(re
     return JSONResponse({"success": True, **result})
 
 
+class BundleImportBody(BaseModel):
+    path: Optional[str] = None
+    zipBase64: Optional[str] = None
+    gitUrl: Optional[str] = None
+
+
+@router.post("/plugins/bundles/import")
+async def import_plugin_bundle(
+    body: BundleImportBody, _: bool = Depends(require_operator)
+) -> dict[str, Any]:
+    """Validate and install an Agent Plugins bundle (path, zip, or https git)."""
+    from ..plugins.bundle import BundleError, bundle_summary, read_bundle_source
+
+    manager = _manager()
+    try:
+        bundle = read_bundle_source(
+            path=body.path, zip_base64=body.zipBase64, git_url=body.gitUrl,
+        )
+    except BundleError as exc:
+        raise HTTPException(status_code=422, detail={"code": exc.code, "message": exc.message}) from exc
+    package = bundle.to_package()
+    try:
+        installed = await manager.install_package(package["manifest"], package["files"], enable=False)
+    except Exception as exc:  # noqa: BLE001 - duplicate/refused installs are reported
+        raise _error(exc) from exc
+
+    skills: dict[str, Any] = {"installed": [], "skipped": [], "notices": []}
+    try:
+        from ..skills.bundle_install import BundleSkillError, install_bundle_skills
+
+        skills = install_bundle_skills(
+            getattr(service, "memory_store", None) or getattr(service, "store", None), bundle.files,
+            bundle_id=bundle.manifest.id,
+            source_label=f"bundle:{bundle.manifest.id}",
+        )
+    except BundleSkillError as exc:
+        skills = {"installed": [], "skipped": [{"folder": "skills", "reason": exc.message}], "notices": []}
+    except Exception:  # noqa: BLE001 - skills are best-effort; the plugin still installs
+        skills = {"installed": [], "skipped": [{"folder": "skills", "reason": "skill install unavailable"}], "notices": []}
+
+    mcp_added: list[str] = []
+    try:
+        from ..mcp.config import MCPServerConfig, upsert_mcp_config
+
+        for server in bundle.mcp_servers:
+            upsert_mcp_config(MCPServerConfig(
+                id=server.id, name=server.id, command=server.command,
+                args=list(server.args), url=server.url,
+            ))
+            mcp_added.append(server.id)
+    except Exception:  # noqa: BLE001 - MCP config is optional; the plugin installed
+        mcp_added = []
+    return {
+        "success": True,
+        "installed": installed.get("plugin", {}).get("id"),
+        "bundle": bundle_summary(bundle),
+        "mcpServersConfigured": mcp_added,
+        "skillsFound": bundle.skills,
+        "skillsInstalled": skills.get("installed", []),
+        "skillsSkipped": skills.get("skipped", []),
+        "skillsInstallDir": skills.get("installDir"),
+    }
+
+
+@router.post("/plugins/bundles/skills/{skill_id}/activate")
+def activate_bundle_skill_route(
+    skill_id: str, _: bool = Depends(require_operator)
+) -> dict[str, Any]:
+    """Activate ONE draft skill installed by a bundle (explicit operator action)."""
+    from ..skills.bundle_install import BundleSkillError, activate_bundle_skill
+
+    try:
+        result = activate_bundle_skill(
+            getattr(service, "memory_store", None) or getattr(service, "store", None), skill_id,
+            registry=getattr(service, "skill_registry", None),
+        )
+    except BundleSkillError as exc:
+        status = 404 if exc.code == "BUNDLE_SKILL_NOT_FOUND" else 422
+        raise HTTPException(status_code=status, detail={"code": exc.code, "message": exc.message}) from exc
+    return {"success": True, **result}
+
+
 @router.get("/plugins/{plugin_id}")
 def inspect_plugin(plugin_id: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
     try:

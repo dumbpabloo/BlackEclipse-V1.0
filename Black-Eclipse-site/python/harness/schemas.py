@@ -190,6 +190,19 @@ class ModelSettings(BaseModel):
     # endpoint). Never fabricated: absent/None leaves the window unknown and the
     # conservative ceiling applies. Additive, so old callers are unaffected.
     context_window: Optional[int] = Field(default=None, ge=1, le=10_000_000)
+    # Which OpenAI wire protocol to use. "chat" is chat-completions (the default
+    # for every OpenAI-compatible endpoint); "responses" opts into the native
+    # Responses API, which carries reasoning effort and encrypted reasoning
+    # items. Absent = the provider row's own style.
+    api_style: Optional[Literal["chat", "responses"]] = None
+    # Normalized reasoning dial. Each adapter maps it to its native knob
+    # (OpenAI/Responses `reasoning_effort`, Anthropic `thinking` budget,
+    # Gemini `thinking_budget`); a provider with no knob ignores it.
+    reasoning_effort: Optional[Literal["minimal", "low", "medium", "high"]] = None
+    # Ask a Responses-API model to return encrypted reasoning so a multi-turn
+    # thread can replay it instead of losing the model's trace. Only meaningful
+    # with `api_style="responses"`; otherwise ignored.
+    preserve_reasoning: bool = False
 
 
 #: The context policies a live surface may set. Both are CLOSED SETS: an

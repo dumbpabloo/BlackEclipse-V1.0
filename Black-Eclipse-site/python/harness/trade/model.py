@@ -21,6 +21,8 @@ from typing import Any, Optional, Union
 KIND_MT5 = "mt5"
 KIND_MT4_BRIDGE = "mt4_bridge"
 KIND_ALPACA = "alpaca"
+KIND_WEBULL = "webull"
+KIND_MOOMOO = "moomoo"
 KIND_IBKR = "ibkr"
 KIND_TRADING212 = "trading212"
 KIND_ZERODHA = "zerodha"
@@ -530,6 +532,8 @@ __all__ = [
     "BrokerKind",
     "ConnectionMode",
     "KIND_ALPACA",
+    "KIND_WEBULL",
+    "KIND_MOOMOO",
     "KIND_IBKR",
     "KIND_MT4_BRIDGE",
     "KIND_MT5",

@@ -850,7 +850,7 @@ _QUANT_SURFACE_EXTRA = frozenset({
     "get_capability_matrix", "get_research_health", "history_catalog",
     "backfill_history", "stream_market_data",
     # Compute, artifacts, synthesis and response contract
-    "analysis_run", "python_chart", "eclipse_report", "clarify", "memory",
+    "analysis_run", "python_chart", "eclipse_report", "deliverable_verify", "clarify", "memory",
     "response_block_schema", "response_style_guide", "response_validate",
     "scaffold_kit", "financial_model_build", "financial_model_audit",
     "model_catalog",

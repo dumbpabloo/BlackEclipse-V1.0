@@ -280,6 +280,11 @@ def _admit_collect_tools(inner: Any) -> Any:
 # visibility scan flags the class; adding a name here is the ONE change needed.)
 _ADMIT_LOCAL_WRITES: frozenset[str] = frozenset({
     "learning_progress_update",
+    # The project workspace writes are confined by the handler
+    # (ProjectWorkspace.resolve) to the project root and capped; they are the
+    # agent's own working tree, not a path into the user's checkout.
+    "project_workspace_write",
+    "project_workspace_note",
     # ML registry/local-artifact writes: the HANDLER enforces the workspace
     # binding and records every transition as an approval event + audit row.
     "ml_finetune_adapter",

@@ -37,6 +37,8 @@ from .sdk.tools import SDK_TOOLS
 # drift from what is registered.
 from .quant.tools import QUANT_TOOLS
 from .projects.tools import PROJECT_TOOLS
+from .projects.workspace_tools import WORKSPACE_TOOLS
+from .workbooks.tools import WORKBOOK_TOOLS
 from .gallery.tools import GALLERY_TOOLS
 from .stats.tools import STATS_TOOLS
 # The shared quantitative-research data tools (verification, resampling,
@@ -178,6 +180,7 @@ DOCUMENT_TOOLS = [
     "document_analyze", "document_query", "document_compare", "document_render",
     "document_capabilities",
     "document_create",
+    "deliverable_verify",
     "eclipse_report", "file_locate",
     "presentation_create", "presentation_edit", "presentation_export",
     "presentation_outline", "presentation_import",
@@ -429,6 +432,7 @@ ECLIPSE_AGENT = AgentConfig(
         # ML models/datasets, features and factors already exist before rebuilding.
         "model_catalog",
     *PROJECT_TOOLS,
+    *WORKSPACE_TOOLS,
     *GALLERY_TOOLS,
         # The pine-script tools ride in through `*QUANT_TOOLS` (which now splats
         # `PINE_TOOLS`), so they are declared EXACTLY ONCE. Splatting them here
@@ -599,6 +603,8 @@ ECLIPSE_AGENT = AgentConfig(
         # The chart engine: draw a chart from a validated spec (data only).
         # The picture is a computed artifact, never a source.
         "python_chart",
+    "chart_annotate",
+        "chart_annotate",
         # Phase 9: build a finance tool from a ready-made shape. Gated by the
         # run's editing profile (a workspace-bound code.write).
         "scaffold_kit",
@@ -651,6 +657,7 @@ ECLIPSE_AGENT = AgentConfig(
         *DOCUMENT_TOOLS,
         *DOCUMENT_EDIT_TOOLS,
         *MODELING_TOOLS,
+        *WORKBOOK_TOOLS,
         # UI Engineering: inspect the live UI (application map, current page,
         # component catalog, layout, capabilities) and compose/modify the user's
         # saved UI blueprints (create page, add/move/resize/configure widgets,

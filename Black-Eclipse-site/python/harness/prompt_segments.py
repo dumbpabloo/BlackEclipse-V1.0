@@ -61,6 +61,11 @@ MAX_LESSONS_IN_MANIFEST = 3
 # gets NO marker: guessing one can turn a harmless request into a 400.
 ANTHROPIC_CACHE_PROVIDERS = frozenset({"anthropic"})
 
+# Google's Gemini API caches a stable prefix implicitly (and supports explicit
+# cached content, which needs a create-call); the plan names the mechanism so the
+# trace is honest about where the cache point is.
+GOOGLE_CACHE_PROVIDERS = frozenset({"google"})
+
 # OpenAI-compatible providers cache a stable PREFIX automatically. No marker is
 # sent; the ordering is what matters.
 OPENAI_PREFIX_PROVIDERS = frozenset({
@@ -82,6 +87,9 @@ class PromptCachePlan:
     stable_segment_ids: tuple[str, ...] = ()
     marker_count: int = 0
     marker_kind: str = "none"
+    #: Human-readable cache points this provider exposes (segment ids, "prefix"
+    #: or "implicit"). Telemetry only; never a promise of a hit.
+    cache_points: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -89,6 +97,7 @@ class PromptCachePlan:
             "stableSegmentIds": list(self.stable_segment_ids),
             "markerCount": self.marker_count,
             "markerKind": self.marker_kind,
+            "cachePoints": list(self.cache_points),
         }
 
 
@@ -357,15 +366,31 @@ def build_cache_plan(provider: str, plan: PromptPlan) -> PromptCachePlan:
     normalized = str(provider or "").strip().lower()
     stable = tuple(s.id for s in plan.segments if s.id in STATIC_SEGMENTS)
     has_stable = any(s.content for s in plan.segments if s.id in STATIC_SEGMENTS)
+    # Anthropic allows up to four cache_control breakpoints. Prefer the stable
+    # head, then the run-frozen blocks that still precede the volatile turn.
+    ordered_points: list[str] = []
+    for sid in (*stable, "profile_snapshot", "skill_manifest", "lesson_manifest"):
+        segment = plan.by_id(sid)
+        if segment is not None and segment.content and sid not in ordered_points:
+            ordered_points.append(sid)
     if normalized in ANTHROPIC_CACHE_PROVIDERS:
+        points = tuple(ordered_points[:4]) if has_stable else ()
         return PromptCachePlan(
             provider=normalized, stable_segment_ids=stable,
-            marker_count=1 if has_stable else 0, marker_kind="anthropic_ephemeral",
+            marker_count=len(points), marker_kind="anthropic_ephemeral",
+            cache_points=points,
         )
     if normalized in OPENAI_PREFIX_PROVIDERS:
         return PromptCachePlan(
             provider=normalized, stable_segment_ids=stable,
             marker_count=0, marker_kind="openai_prefix",
+            cache_points=("prefix",) if has_stable else (),
+        )
+    if normalized in GOOGLE_CACHE_PROVIDERS:
+        return PromptCachePlan(
+            provider=normalized, stable_segment_ids=stable,
+            marker_count=0, marker_kind="google_implicit",
+            cache_points=("implicit",) if has_stable else (),
         )
     return PromptCachePlan(
         provider=normalized or "unknown", stable_segment_ids=stable,
@@ -389,8 +414,9 @@ def apply_cache_markers(
         normalized = str(provider or "").strip().lower()
         if normalized in ANTHROPIC_CACHE_PROVIDERS:
             plan = PromptCachePlan(
-                provider=normalized, marker_count=1,
+                provider=normalized, marker_count=4,
                 marker_kind="anthropic_ephemeral",
+                cache_points=("system_policy", "profile_snapshot", "skill_manifest", "lesson_manifest"),
             )
         elif normalized in OPENAI_PREFIX_PROVIDERS:
             plan = PromptCachePlan(
@@ -401,13 +427,16 @@ def apply_cache_markers(
     if plan is None or plan.marker_kind != "anthropic_ephemeral" or plan.marker_count <= 0:
         return list(messages or [])
     out = list(messages or [])
+    marked = 0
     for index, message in enumerate(out):
+        if marked >= int(plan.marker_count):
+            break
         if str(getattr(message, "type", "") or "") != "system":
             continue
         content = getattr(message, "content", "")
         if isinstance(content, str):
             if not content:
-                return out
+                continue
             out[index] = type(message)(
                 content=[{
                     "type": "text",
@@ -416,7 +445,11 @@ def apply_cache_markers(
                 }],
                 **({"id": message.id} if getattr(message, "id", None) else {}),
             )
-        return out
+            marked += 1
+        elif isinstance(content, list):
+            # Already structured (e.g. a previously marked message): count it so
+            # the breakpoint budget is not exceeded on a re-apply.
+            marked += 1
     return out
 
 

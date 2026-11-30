@@ -94,6 +94,13 @@ class ProviderSpec:
     # applies. Where a provider's models vary widely this is a conservative
     # FLOOR, not a best-case maximum — see the provenance comment on each row.
     context_window: Optional[int] = None
+    # Wire protocol this row speaks by default: "chat" (chat-completions) or
+    # "responses" (the native OpenAI Responses API). A run may override it with
+    # `ModelSettings.api_style`.
+    api_style: str = "chat"
+    # True when the credential is a subscription OAuth token rather than an API
+    # key. Declared for the catalog; subscription sign-in itself is decision-gated.
+    subscription: bool = False
 
 
 # ─── Catalog ─────────────────────────────────────────────────────────────────
@@ -468,6 +475,20 @@ def build_chat_model(settings: ModelSettings) -> Any:
         if not api_key:
             raise ValueError(f"Provider '{spec.id}' is not configured (missing API key)")
         kwargs: dict[str, Any] = {"model": model, "base_url": base_url, "api_key": api_key}
+        # Native Responses API when the row (or the run) asks for it. This is the
+        # same official endpoint, a different wire protocol: it accepts a
+        # reasoning-effort dial and can return encrypted reasoning items.
+        style = str(settings.api_style or spec.api_style or "chat").strip().lower()
+        if style == "responses":
+            kwargs["use_responses_api"] = True
+            kwargs["output_version"] = "responses/v1"
+            if settings.preserve_reasoning:
+                kwargs["include"] = ["reasoning.encrypted_content"]
+        # A reasoning dial the provider actually exposes. Chat-completions and
+        # Responses both accept `reasoning_effort`; a model without the knob
+        # ignores it rather than failing the run.
+        if settings.reasoning_effort:
+            kwargs["reasoning_effort"] = settings.reasoning_effort
         # A named custom connection may present its key in x-api-key / api-key /
         # a custom header rather than Authorization. `default_headers` is the
         # only public LangChain hook for that. The real key goes in the chosen
@@ -575,6 +596,8 @@ def list_providers() -> list[dict[str, Any]]:
             "openaiCompatible": spec.openai_compatible,
             "dynamicDiscovery": spec.dynamic_discovery,
             "contextWindow": spec.context_window,
+            "apiStyle": spec.api_style,
+            "subscription": spec.subscription,
             "models": models,
             "modelWindows": {m: resolve_context_window(spec.id, m) for m in models},
         })

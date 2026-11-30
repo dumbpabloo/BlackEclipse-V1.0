@@ -12,6 +12,8 @@ from typing import Any, Callable, Optional
 from .adapter import BrokerAdapter
 from .model import (
     KIND_ALPACA,
+    KIND_WEBULL,
+    KIND_MOOMOO,
     KIND_BINANCE,
     KIND_BITFINEX,
     KIND_BITGET,
@@ -82,6 +84,7 @@ def make_adapter(kind_id: str, config: Optional[dict[str, Any]] = None) -> Broke
 
 def _register_builtins() -> None:
     from .adapters.alpaca import AlpacaAdapter  # noqa: PLC0415 - avoids import cycles
+    from .adapters.paper_us import MoomooPaperAdapter, WebullPaperAdapter  # noqa: PLC0415
     from .adapters.bitfinex import BitfinexAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.bitget import BitgetAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.bitstamp import BitstampAdapter  # noqa: PLC0415 - avoids import cycles
@@ -100,6 +103,46 @@ def _register_builtins() -> None:
     from .adapters.trading212 import Trading212Adapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.tradier import TradierAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.zerodha import ZerodhaAdapter  # noqa: PLC0415 - avoids import cycles
+
+    register_kind(
+        BrokerKind(
+            id=KIND_WEBULL,
+            label="Webull (paper)",
+            auth="none",
+            modes=("demo",),
+            asset_classes=("stocks", "etf", "options"),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=True,
+            execution_modes=("demo",),
+            notes=(
+                "Paper-first Webull: a deterministic, offline paper book with the "
+                "same preview/submit/cancel/kill-switch surface. Quotes come from "
+                "the connection's declared `prices`; state persists under "
+                "HARNESS_PAPER_DIR. Live Webull needs partner credentials and the "
+                "official order API, so live is refused here."
+            ),
+        ),
+        WebullPaperAdapter,
+    )
+
+    register_kind(
+        BrokerKind(
+            id=KIND_MOOMOO,
+            label="moomoo (paper)",
+            auth="none",
+            modes=("demo",),
+            asset_classes=("stocks", "etf", "options"),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=True,
+            execution_modes=("demo",),
+            notes=(
+                "Paper-first moomoo: the same offline paper book and execution "
+                "surface as Webull paper. Live moomoo requires partner credentials "
+                "and its OpenAPI, so live is refused here."
+            ),
+        ),
+        MoomooPaperAdapter,
+    )
 
     register_kind(
         BrokerKind(

@@ -28,7 +28,7 @@ from typing import Any, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..tools import ToolContext, ToolDefinition, ToolRegistry
-from .events import diff_event_payload
+from .events import attach_change_diagnostics, diff_event_payload
 from .fs.errors import WORKSPACE_UNBOUND, FsError
 from .fs.intent import is_insert_before, parse_edit_instruction
 from .fs.path_hints import with_path_suggestions
@@ -590,7 +590,7 @@ async def _dispatch(
         await _emit(ctx, "fs.transaction.committed", {
             "tool": tool, "filesChanged": data.get("filesChanged", 1),
         })
-    previews = _event_previews(data)
+    previews = attach_change_diagnostics(_event_previews(data), data)
     await _emit(ctx, f"fs.{tool}", {
         "tool": tool, "path": data.get("path", path),
         "workspaceId": getattr(getattr(service, "workspace", None), "id", ""),

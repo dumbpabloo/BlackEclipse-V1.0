@@ -443,6 +443,12 @@ def download_artifact(
     }
     if artifact.checksum:
         headers["ETag"] = f'"{artifact.checksum[:32]}"'
+    if inline and media_type.split(";", 1)[0].strip().lower() == "text/html":
+        # Defence in depth for a rendered report: no scripts, opaque origin, and
+        # no network/frames even if the file itself were tampered with.
+        headers["Content-Security-Policy"] = (
+            "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+        )
 
     size = artifact.size_bytes
     if size is None:
@@ -490,6 +496,102 @@ def download_artifact(
     if size is not None:
         headers["Content-Length"] = str(int(size))
     return StreamingResponse(handle, media_type=media_type, headers=headers)
+
+
+@router.get("/artifacts/{artifact_id}/pdf")
+def pdf_metadata(
+    artifact_id: str, request: Request, _: bool = Depends(require_operator)
+) -> dict[str, Any]:
+    """Page count and per-page point sizes for the real PDF viewer (W12)."""
+    data = _pdf_bytes(artifact_id, request)
+    try:
+        from ..artifacts.pdf_viewer import page_sizes  # noqa: PLC0415
+
+        meta = page_sizes(data)
+    except Exception as exc:  # noqa: BLE001
+        _raise_pdf(exc)
+    return {"success": True, **meta}
+
+
+@router.get("/artifacts/{artifact_id}/pdf/pages/{page}")
+def pdf_page_image(
+    artifact_id: str,
+    page: int,
+    request: Request,
+    scale: float = Query(1.5, ge=0.5, le=3.0),
+    _: bool = Depends(require_operator),
+) -> Response:
+    """One rasterized page. Lazy: the client asks only for pages it shows."""
+    data = _pdf_bytes(artifact_id, request)
+    try:
+        from ..artifacts.pdf_viewer import render_pdf_page  # noqa: PLC0415
+
+        png, width, height = render_pdf_page(data, page, scale=scale)
+    except Exception as exc:  # noqa: BLE001
+        _raise_pdf(exc)
+    return Response(
+        content=png,
+        media_type="image/png",
+        headers={
+            "Cache-Control": "private, max-age=300",
+            "X-Pdf-Page": str(page),
+            "X-Pdf-Width": str(width),
+            "X-Pdf-Height": str(height),
+        },
+    )
+
+
+@router.get("/artifacts/{artifact_id}/pdf/pages/{page}/text")
+def pdf_page_text(
+    artifact_id: str,
+    page: int,
+    request: Request,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """One page's text lines with normalized boxes (the selectable text layer)."""
+    data = _pdf_bytes(artifact_id, request)
+    try:
+        from ..artifacts.pdf_viewer import page_text  # noqa: PLC0415
+
+        text = page_text(data, page)
+    except Exception as exc:  # noqa: BLE001
+        _raise_pdf(exc)
+    return {"success": True, **text}
+
+
+def _pdf_bytes(artifact_id: str, request: Request) -> bytes:
+    try:
+        handle, artifact = _service().open_content(artifact_id, owner_id=_owner(request))
+    except Exception as exc:  # noqa: BLE001
+        _raise(exc)
+    mime = (artifact.mime_type or "").lower()
+    name = (artifact.original_name or artifact.name or "").lower()
+    if mime != "application/pdf" and not name.endswith(".pdf"):
+        raise HTTPException(
+            status_code=415,
+            detail={"code": "PDF_NOT_A_PDF", "message": "this artifact is not a PDF"},
+        )
+    try:
+        return handle.read()
+    finally:
+        try:
+            handle.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _raise_pdf(exc: Exception) -> None:
+    from ..artifacts.pdf_viewer import PdfViewerError  # noqa: PLC0415
+
+    if isinstance(exc, PdfViewerError):
+        status = 404 if exc.code == "PDF_PAGE_OUT_OF_RANGE" else (
+            503 if exc.code in ("PDF_RENDERER_UNAVAILABLE", "PDF_RENDER_UNAVAILABLE") else 422
+        )
+        raise HTTPException(status_code=status, detail={"code": exc.code, "message": exc.message})
+    raise HTTPException(
+        status_code=500,
+        detail={"code": "PDF_VIEWER_ERROR", "message": str(exc)},
+    )
 
 
 @router.get("/artifacts/{artifact_id}/thumbnail")
