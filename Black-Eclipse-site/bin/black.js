@@ -279,6 +279,34 @@ async function main() {
       process.exitCode = await artifactsMain(rest);
       break;
     }
+    case "host": {
+      // W27: always-on service plan/install. The Python module owns the rules.
+      const result = spawnSync(
+        process.execPath,
+        [path.join(__dirname, "..", "scripts", "host-service.js"), ...rest],
+        { stdio: "inherit", cwd: path.join(__dirname, "..") },
+      );
+      process.exit(result.status ?? 1);
+      break;
+    }
+    case "backup": {
+      const result = spawnSync(
+        process.execPath,
+        [path.join(__dirname, "..", "scripts", "host-backup.js"), "create", ...rest],
+        { stdio: "inherit", cwd: path.join(__dirname, "..") },
+      );
+      process.exit(result.status ?? 1);
+      break;
+    }
+    case "restore": {
+      const result = spawnSync(
+        process.execPath,
+        [path.join(__dirname, "..", "scripts", "host-backup.js"), "restore", ...rest],
+        { stdio: "inherit", cwd: path.join(__dirname, "..") },
+      );
+      process.exit(result.status ?? 1);
+      break;
+    }
     case "build":
       forceBuild();
       break;
@@ -345,6 +373,9 @@ Commands:
                  black update --channel beta
   doctor       check the environment (--fix to auto-repair)
   onboarding   re-run the setup questions (keeps keys and data)
+  host         always-on host: --print | --install | --status | --uninstall
+  backup       back up the runtime databases: --out DIR
+  restore      restore into a directory: --from DIR --to DIR [--force]
   reset        reset setup or wipe data:
                  black reset --list
                  black reset --onboarding
