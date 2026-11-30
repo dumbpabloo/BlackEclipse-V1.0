@@ -127,3 +127,27 @@ async def test_emitter_writes_one_run_timings_after_the_terminal_event(store):
     assert summary["deltaCount"] == 2
     assert summary["streamedChars"] == 11
     assert "setupMs" in summary
+
+def test_code_mode_summary_is_aggregated_from_tool_events():
+    timings = RunTimings()
+    timings.observe("run.started", {}, at=0.0)
+    timings.observe("tool.completed", {
+        "name": "tool_code",
+        "codeMode": {"codeCalls": 1, "bridgedToolCalls": 6, "durationMs": 480},
+    }, at=1.0)
+    timings.observe("tool.completed", {
+        "name": "tool_code",
+        "codeMode": {"codeCalls": 1, "bridgedToolCalls": 2, "durationMs": 120},
+    }, at=2.0)
+    summary = timings.summary(at=3.0)
+    assert summary["codeMode"] == {
+        "programs": 2, "bridgedToolCalls": 8, "durationMs": 600,
+    }
+
+
+def test_an_ordinary_run_has_no_code_mode_block():
+    timings = RunTimings()
+    timings.observe("run.started", {}, at=0.0)
+    timings.observe("tool.completed", {"name": "market_get_quote"}, at=1.0)
+    assert "codeMode" not in timings.summary(at=2.0)
+

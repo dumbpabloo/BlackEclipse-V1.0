@@ -88,3 +88,27 @@ def test_an_empty_runtime_context_adds_no_message():
         dropped_block="", runtime_context="",
     )
     assert len(messages) == 2 and isinstance(messages[-1], HumanMessage)
+
+def test_assembly_puts_the_cacheable_layers_before_history():
+    """W25: L1/L2 must precede L3, or the reusable prefix cannot cache."""
+    from langchain_core.messages import HumanMessage
+
+    messages = _assemble_run_messages(
+        _request("anthropic"),
+        system_prompt="SYSTEM",
+        history_messages=[HumanMessage(content="HISTORY")],
+        profile_block="PROFILE",
+        skill_manifest="SKILLS",
+        lesson_manifest="LESSONS",
+        memory_block="MEMORY",
+        dropped_block="DROPPED",
+        runtime_context="RUNTIME",
+    )
+    texts = [str(getattr(m, "content", "")) for m in messages]
+    assert texts.index("PROFILE") < texts.index("HISTORY")
+    assert texts.index("SKILLS") < texts.index("HISTORY")
+    assert texts.index("LESSONS") < texts.index("HISTORY")
+    assert texts.index("HISTORY") < texts.index("DROPPED")
+    assert texts.index("DROPPED") < texts.index("RUNTIME")
+    assert texts[-1] == "hello"  # the user turn is last
+
