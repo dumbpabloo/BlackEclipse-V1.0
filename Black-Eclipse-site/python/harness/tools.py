@@ -580,6 +580,20 @@ class ToolRegistry:
             if allowed is None or t.name in allowed
         ]
 
+    def readonly_names(self, allowed: Optional[set[str]] = None) -> set[str]:
+        """Names that are pure reads (no effect class), for a code-first menu.
+
+        A tool with an `effect` is NEVER read-only for this purpose even if its
+        permission says read: the effect gate is the stronger promise.
+        """
+        return {
+            tool.name
+            for tool in self._tools.values()
+            if (allowed is None or tool.name in allowed)
+            and tool.permission == "read"
+            and not tool.effect
+        }
+
     def langchain_tools(self, allowed: Optional[set[str]] = None) -> list[StructuredTool]:
         """LangChain tool views backed by this registry's execute()."""
         tools: list[StructuredTool] = []

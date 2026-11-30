@@ -82,6 +82,18 @@ def registry_search(q: str = "", category: Optional[str] = None, source: Optiona
     return {"success": True, "results": results}
 
 
+@router.get("/plugins/registry/{plugin_id}/preview")
+def registry_preview(plugin_id: str, source: Optional[str] = None,
+                     version: Optional[str] = None,
+                     _: bool = Depends(require_operator)) -> dict[str, Any]:
+    """Review a registry entry (files, permissions, checksum) before installing."""
+    try:
+        preview = _manager().registry_preview(plugin_id, source=source, version=version)
+    except Exception as exc:  # noqa: BLE001
+        raise _error(exc) from exc
+    return {"success": True, "preview": preview}
+
+
 class RegistryInstallRequest(BaseModel):
     pluginId: str
     source: Optional[str] = None

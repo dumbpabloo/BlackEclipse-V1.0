@@ -1,0 +1,58 @@
+{
+  "name": "Eclipse bundled gallery",
+  "bundled": true,
+  "plugins": [
+    {
+      "id": "eclipse.research-pack",
+      "name": "Research Pack",
+      "version": "1.0.0",
+      "publisher": "Eclipse",
+      "description": "Source records, filing retrieval and a verified research brief skill.",
+      "category": "research",
+      "tags": [
+        "research",
+        "filings",
+        "provenance"
+      ],
+      "permissions": [
+        "read"
+      ],
+      "verification": "unsigned",
+      "homepage": "https://github.com/dumbpabloo/BlackEclipse-V1.0"
+    },
+    {
+      "id": "eclipse.deliverables-pack",
+      "name": "Deliverables Pack",
+      "version": "1.0.0",
+      "publisher": "Eclipse",
+      "description": "Workbook, HTML report and PDF deliverable skills with verification.",
+      "category": "deliverables",
+      "tags": [
+        "workbook",
+        "report",
+        "pdf"
+      ],
+      "permissions": [
+        "read"
+      ],
+      "verification": "unsigned"
+    },
+    {
+      "id": "eclipse.mcp-bridge",
+      "name": "MCP Bridge",
+      "version": "0.9.0",
+      "publisher": "Eclipse",
+      "description": "Connect an external MCP server as a governed read-only tool source.",
+      "category": "connectivity",
+      "tags": [
+        "mcp",
+        "tools"
+      ],
+      "permissions": [
+        "read",
+        "network"
+      ],
+      "verification": "unsigned"
+    }
+  ]
+}

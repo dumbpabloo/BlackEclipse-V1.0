@@ -14,6 +14,7 @@ import tempfile
 import pytest
 from langchain_core.messages import AIMessage
 
+from harness.agents import ECLIPSE_AGENT
 from harness import graph as graph_module
 from harness.eclipse_memory import EclipseMemoryService, EclipseMemoryStore
 from harness.finance_tools import register_finance_tools
@@ -303,10 +304,25 @@ async def test_tool_allowlist_bound_in_run(env, monkeypatch):
         env["registry"], FakeBridge(), env["run_store"],
         memory_service=env["memory"], skill_registry=env["skill_registry"],
     )
-    # The bound tools are the eclipse-agent allowlist — never the full registry
-    # by accident, and never a hidden privilege.
-    assert "memory" in model.tools_bound
-    assert "skill_view" in model.tools_bound
+    # W24: the research agent is code-first, so read-only tools are addressed
+    # through `tool_code` and are NOT bound as individual schemas. The discovery
+    # seam stays bound, and a hidden privilege can never appear.
+    assert "memory" not in model.tools_bound
+    assert "skill_view" not in model.tools_bound
+    assert "load_tool_schema" in model.tools_bound
+    assert set(model.tools_bound) <= set(ECLIPSE_AGENT.tools or [])
+
+    # `HARNESS_CODE_MODE_TOOLS=full` restores the one-schema-per-tool menu.
+    monkeypatch.setenv("HARNESS_CODE_MODE_TOOLS", "full")
+    full_model = ScriptedModel([lambda messages: AIMessage(content="ok")])
+    monkeypatch.setattr(graph_module, "build_chat_model", lambda settings: full_model)
+    await graph_module.execute_run(
+        _run_request(run_id="run_b2", user_id="u1", query="x"),
+        env["registry"], FakeBridge(), env["run_store"],
+        memory_service=env["memory"], skill_registry=env["skill_registry"],
+    )
+    assert "memory" in full_model.tools_bound
+    assert "skill_view" in full_model.tools_bound
 
 
 def test_prompt_has_no_phantom_capabilities():

@@ -1101,6 +1101,76 @@ class PluginManager:
 
         return _search(self.registry_index(source), query, category=category)
 
+    def registry_preview(
+        self, plugin_id: str, *, source: Optional[str] = None,
+        version: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Describe a registry entry WITHOUT installing it (W26).
+
+        The bundle is fetched to a temp dir only to read its manifest, then
+        removed. The caller sees files, permissions, tools and the checksum
+        before deciding; nothing is written into the plugin directory.
+        """
+        from . import semver
+        from .loader import read_manifest
+        from .registry_client import download_and_extract
+
+        index = self.registry_index(source)
+        candidates = [e for e in index.get("plugins", []) if e.get("id") == plugin_id]
+        if not candidates:
+            raise PluginError("PLUGIN_REGISTRY_NOT_FOUND", f"{plugin_id!r} is not in the registry")
+        if version:
+            entry = next((e for e in candidates if str(e.get("version")) == version), None)
+            if entry is None:
+                raise PluginError(
+                    "PLUGIN_REGISTRY_NOT_FOUND", f"{plugin_id!r} {version} is not in the registry")
+        else:
+            entry = max(candidates, key=lambda e: semver.Version.parse(
+                _pad_version(str(e["version"]))))
+        installed = self.store.get_plugin(plugin_id)
+        preview: dict[str, Any] = {
+            "id": entry.get("id"),
+            "name": entry.get("name") or entry.get("id"),
+            "version": entry.get("version"),
+            "publisher": entry.get("publisher"),
+            "description": entry.get("description", ""),
+            "category": entry.get("category", ""),
+            "tags": list(entry.get("tags") or []),
+            "permissions": list(entry.get("permissions") or []),
+            "verification": entry.get("verification", "unsigned"),
+            "checksum": entry.get("checksum"),
+            "downloadUrl": entry.get("downloadUrl"),
+            "installable": bool(entry.get("downloadUrl")),
+            "registry": index.get("name"),
+            "bundled": bool(index.get("bundled")),
+            "installedVersion": installed.version if installed is not None else None,
+            "upToDate": installed is not None and installed.version == str(entry.get("version")),
+            "files": 0,
+            "manifest": None,
+        }
+        if not preview["installable"]:
+            return preview
+        path = download_and_extract(entry, transport=self._oauth_transport)
+        try:
+            manifest, _raw = read_manifest(path)
+            files = sum(1 for item in path.rglob("*") if item.is_file())
+            preview.update({
+                "name": manifest.name,
+                "version": manifest.version,
+                "description": manifest.description or preview["description"],
+                "permissions": list(manifest.permissions),
+                "files": files,
+                "manifest": {
+                    "runtime": manifest.runtime.model_dump(mode="json")
+                    if hasattr(manifest.runtime, "model_dump") else str(manifest.runtime),
+                    "dependencies": [dep.model_dump(mode="json") for dep in manifest.dependencies],
+                    "contributes": manifest.contributes.model_dump(mode="json"),
+                },
+            })
+        finally:
+            shutil.rmtree(path, ignore_errors=True)
+        return preview
+
     async def install_from_registry(
         self, plugin_id: str, *, source: Optional[str] = None, version: Optional[str] = None,
         enable: bool = False, operator: bool = False,

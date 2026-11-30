@@ -53,6 +53,16 @@ from .goals.verifiers import checks_from_ledger
 from .retry_policy import RunDeadline
 from .run_scope import RunScope, RunSpec
 from .step import effective_call_timeout, invoke_model_step
+
+# W24: advisory, one-shot. A code-first run that is doing repeated retrieval is
+# told once that ONE program may be cheaper. The model may ignore it; nothing is
+# rewritten, replayed or executed on its behalf.
+_CODE_FIRST_NUDGE = (
+    "Runtime note (not from the user): this turn has made several separate tool "
+    "calls. If any retrieval, filtering or aggregation remains, write ONE "
+    "`tool_code` program that loops over the work and returns only the summary. "
+    "Ignore this if the next step is already the final answer."
+)
 from .models import build_chat_model
 from .model_runtime import (
     ErrorClass,
@@ -136,6 +146,9 @@ class GraphState(TypedDict, total=False):
     # back to the agent; `tools_used`/`unavailable_tools` keep the directive
     # from naming a route the run already exhausted.
     answer_recoveries: int
+    # W24: the one-shot code-first reminder. Set when the runtime has already
+    # told a code-first run that a program may be cheaper, so it never repeats.
+    code_mode_nudged: bool
     # Bounded answer-SHAPE recovery: a generic preamble is rewritten once so the
     # first sentence answers the request (see `answer_shape.py`).
     answer_shape_fixes: int
@@ -683,6 +696,45 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
     )
     from .model_runtime.credential_pool import get_credential_pool  # noqa: PLC0415
 
+    # W25: derive provider cache hints from the SAME plan the trace reports.
+    # The key is stable across turns; a provider without the knob gets nothing.
+    _plan = getattr(spec, "prompt_plan", None)
+    if _plan is not None:
+        try:
+            from .prompt_segments import OPENAI_PREFIX_PROVIDERS  # noqa: PLC0415
+
+            _provider = str(resolution.settings.provider or "").strip().lower()
+            if _provider in OPENAI_PREFIX_PROVIDERS and _plan.cache_key:
+                resolution.settings = resolution.settings.model_copy(
+                    update={"prompt_cache_key": _plan.cache_key}
+                )
+            elif _provider in ("google", "gemini"):
+                from .model_runtime.google_cache import create_google_cache  # noqa: PLC0415
+
+                _prefix = "\n\n".join(
+                    s.content for s in _plan.segments
+                    if s.id in ("system_policy", "agent_identity", "tool_schemas",
+                                "profile_snapshot", "repo_map", "skill_manifest",
+                                "lesson_manifest")
+                    and s.content
+                )
+                _cache = create_google_cache(
+                    api_key=str(resolution.settings.api_key or ""),
+                    model=str(resolution.settings.model or ""),
+                    content=_prefix,
+                )
+                if _cache.ok:
+                    resolution.settings = resolution.settings.model_copy(
+                        update={"cached_content": _cache.name}
+                    )
+                emitter.emit_sync("prompt.cache.explicit", {
+                    "provider": _provider,
+                    "created": _cache.ok,
+                    "reason": _cache.reason,
+                })
+        except Exception:  # noqa: BLE001 - a hint must never break a run
+            pass
+
     credential_pool = get_credential_pool(request.modelSettings)
     model = runtime.build(
         resolution.settings, builder=build_chat_model, adapter=resolution.adapter
@@ -691,7 +743,12 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
     # The allowlist was resolved (policy, intent surface, progressive disclosure)
     # by `execute_run` BEFORE this spec was built, so this binding is already the
     # FINAL surface: the model never sees a tool the tool turn would refuse.
-    lc_tools = registry.langchain_tools(allowed)
+    # W24: a code-first run advertises a COLLAPSED menu (the read-only schemas
+    # move behind `tool_code`), while dispatch still uses the full allowlist.
+    from .code_mode import bound_surface  # noqa: PLC0415
+
+    bound_allowed = bound_surface(agent, list(allowed or []), registry)
+    lc_tools = registry.langchain_tools(bound_allowed)
     model_with_tools = model.bind_tools(lc_tools) if lc_tools else model
 
     # The retrieval layer is built lazily by the retrieval tools from `ctx`;
@@ -1249,7 +1306,23 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
             parallel_mode=parallel_mode, concurrency=tool_concurrency,
             batch_timeout_s=tool_batch_timeout_s,
         )
-        return await ToolTurn(deps).run(state)
+        result = await ToolTurn(deps).run(state)
+        # W24: one advisory reminder for a code-first run that keeps calling
+        # tools one by one. Never fires after `tool_code` ran, never twice.
+        from .code_mode import execution_profile, should_nudge  # noqa: PLC0415
+
+        if execution_profile(agent) == "code_first" and should_nudge(
+            list(result.get("messages") or []),
+            nudged=bool(result.get("code_mode_nudged")),
+            tool_calls=int(result.get("tool_calls") or 0),
+        ):
+            await emitter.emit("code_mode.nudge", {"toolCalls": int(result.get("tool_calls") or 0)})
+            result = {
+                **result,
+                "messages": [*(result.get("messages") or []), HumanMessage(content=_CODE_FIRST_NUDGE)],
+                "code_mode_nudged": True,
+            }
+        return result
 
     def route_after_agent(state: GraphState) -> str:
         if state.get("error"):
@@ -2132,6 +2205,7 @@ async def execute_run(
             video_sink=video_collector.add,
             advisory_sink=advisory_collector.add,
             plan=plan_runtime,
+            prompt_plan=prompt_plan,
         )
         app = build_graph(spec, scope)
         return await app.ainvoke(initial_state)
@@ -2751,14 +2825,19 @@ def _assemble_run_messages(
     dropped_block: str,
     runtime_context: str = "",
 ) -> list[BaseMessage]:
-    """The full message list for one run, with the SAME slot order as before.
+    """The full message list for one run, in the five-layer order (W25).
 
-    Only the number of history messages varies per budget; the system-prompt
-    head and the per-run block order are byte-stable within a run. The
-    run-scoped `runtime_context` block sits immediately after the system head so
-    the stable head prefix is unaffected. Its ROLE follows the provider (W13):
-    `developer` for OpenAI/Responses, `system` for Anthropic/GLM, `user` for an
-    unknown OpenAI-compatible gateway ? the slot never moves.
+    L0 static (system policy + the bound tool schemas), L1 project (profile and
+    repo map), L2 capability (skills, lessons, memory hints), L3 history, then
+    L4 turn (dropped-context note, runtime context, the user message). The
+    reorder matters: L0-L2 are the reusable/cacheable prefix, so they must
+    precede the conversation tail instead of trailing it.
+
+    Only the number of history messages varies per budget; the block order is
+    byte-stable within a run. The run-scoped `runtime_context` ROLE follows the
+    provider (W13): `developer` for OpenAI/Responses, `system` for
+    Anthropic/GLM, `user` for an unknown OpenAI-compatible gateway - the slot
+    never moves.
     """
     context_message: Optional[BaseMessage] = None
     if runtime_context:
@@ -2771,16 +2850,20 @@ def _assemble_run_messages(
         except Exception:  # noqa: BLE001 - a channel mapping must never break a run
             context_message = SystemMessage(content=runtime_context)
     return [
+        # L0 static.
         SystemMessage(content=system_prompt),
-        *history_messages,
+        # L1 project.
         *([SystemMessage(content=profile_block)] if profile_block else []),
+        # L2 capability.
         *([SystemMessage(content=skill_manifest)] if skill_manifest else []),
         *([SystemMessage(content=lesson_manifest)] if lesson_manifest else []),
         *([SystemMessage(content=memory_block)] if memory_block else []),
+        # L3 history.
+        *history_messages,
+        # L4 turn: the dropped-context note explains the history that was cut, so
+        # it belongs next to the remaining history; then the volatile run context
+        # and the user message.
         *([SystemMessage(content=dropped_block)] if dropped_block else []),
-        # W2: run date/time is volatile. It must sit AFTER history so the
-        # reusable prefix (system + tools + early history) stays cacheable; it
-        # still precedes the user turn so the model reads it as context.
         *([context_message] if context_message is not None else []),
         HumanMessage(content=_user_content(request)),
     ]

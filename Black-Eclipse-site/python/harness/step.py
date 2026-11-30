@@ -31,6 +31,28 @@ from .retry_policy import RetryPolicy, RunDeadline, is_retryable, retry_async
 MODEL_CALL_TIMEOUT_CEILING_S = 300.0
 
 
+def _drop_prompt_cache_key(model: Any) -> bool:
+    """Remove an OpenAI `prompt_cache_key` hint from a built model, once.
+
+    Returns True only when a hint was actually present, so the caller cannot
+    loop: a second call finds nothing to drop.
+    """
+    extra = getattr(model, "extra_body", None)
+    if isinstance(extra, dict) and extra.get("prompt_cache_key"):
+        remaining = {key: value for key, value in extra.items() if key != "prompt_cache_key"}
+        model.extra_body = remaining or None
+        return True
+    return False
+
+
+def _is_request_rejection(exc: BaseException) -> bool:
+    """A 400/422 is the shape a gateway uses for an unknown extra field."""
+    try:
+        return classify_exception(exc).status_code in (400, 422)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 class _CountingEmitter:
     """Forwards to the real emitter and counts streamed text deltas."""
 
@@ -127,7 +149,17 @@ async def invoke_model_step(
                 # W1.1: record the plan only. The legacy call remains authoritative.
                 await active.plan(request)
             else:
-                result = await active.stream(request)
+                try:
+                    result = await active.stream(request)
+                except Exception as exc:  # noqa: BLE001
+                    if _is_request_rejection(exc) and _drop_prompt_cache_key(model):
+                        await emitter.emit("prompt.cache.degraded", {
+                            "provider": provider_id,
+                            "reason": "prompt_cache_key rejected; retried without it",
+                        })
+                        result = await active.stream(request)
+                    else:
+                        raise
                 return result.response
 
     retry_policy = policy or RetryPolicy.from_env()
@@ -140,9 +172,26 @@ async def invoke_model_step(
             if remaining <= 0.0:
                 raise asyncio.TimeoutError()
             call_timeout = min(call_timeout, remaining)
-        return await ainvoke_streaming(
-            model, messages, call_timeout, counted, finalizing,
-        )
+        try:
+            return await ainvoke_streaming(
+                model, messages, call_timeout, counted, finalizing,
+            )
+        except Exception as exc:  # noqa: BLE001
+            # W25: a rejected cache hint must degrade, not kill the run. Only
+            # before any text streamed (a retry would duplicate the answer).
+            if (
+                counted.deltas == 0
+                and _is_request_rejection(exc)
+                and _drop_prompt_cache_key(model)
+            ):
+                await emitter.emit("prompt.cache.degraded", {
+                    "provider": provider_id,
+                    "reason": "prompt_cache_key rejected; retried without it",
+                })
+                return await ainvoke_streaming(
+                    model, messages, call_timeout, counted, finalizing,
+                )
+            raise
 
     async def _on_retry(attempt: int, delay: float, exc: BaseException) -> None:
         error = classify_exception(

@@ -170,3 +170,98 @@ async def test_data_fetch_refuses_an_unknown_kind_or_a_missing_argument(monkeypa
 
 def test_the_tool_call_budget_is_bounded():
     assert MAX_TOOL_CALLS == 200
+
+# ── W24: code-first profile, collapsed menu, one-shot nudge ─────────────────
+
+def test_research_agent_is_code_first_and_others_are_not():
+    from harness.agents import AGENT_PRESETS
+    from harness.code_mode import execution_profile
+
+    assert execution_profile(AGENT_PRESETS["eclipse-agent"]) == "code_first"
+    assert execution_profile(AGENT_PRESETS["code-agent"]) == "tools"
+
+
+def test_profile_can_be_forced_both_ways(monkeypatch):
+    from harness.agents import get_agent
+    from harness.code_mode import execution_profile
+
+    agent = get_agent("eclipse-agent")
+    monkeypatch.setenv("HARNESS_EXECUTION_PROFILE", "tools")
+    assert execution_profile(agent) == "tools"
+    monkeypatch.setenv("HARNESS_EXECUTION_PROFILE", "code_first")
+    assert execution_profile(get_agent("code-agent")) == "code_first"
+
+
+def test_bound_surface_hides_read_only_schemas_but_keeps_the_program_entry():
+    from harness.agents import get_agent
+    from harness.code_mode import bound_surface
+    from harness.tools import ToolDefinition, ToolRegistry
+
+    registry = ToolRegistry()
+
+    async def _handler(args, ctx):
+        return "ok", {}
+
+    for name, permission in (
+        ("market_get_quote", "read"),
+        ("portfolio_write", "write"),
+        ("tool_code", "read"),
+        ("harness_inspect", "read"),
+    ):
+        registry.register(ToolDefinition(
+            name=name, description=name, input_schema={"type": "object"},
+            handler=_handler, permission=permission,
+        ))
+
+    allowed = ["market_get_quote", "portfolio_write", "tool_code", "harness_inspect"]
+    surface = bound_surface(get_agent("eclipse-agent"), allowed, registry)
+    assert "market_get_quote" not in surface
+    assert "portfolio_write" in surface        # effectful is never hidden
+    assert "tool_code" in surface
+    assert "harness_inspect" in surface
+    # Dispatch is untouched: the allowlist itself still permits the read.
+    assert "market_get_quote" in allowed
+
+
+def test_full_menu_and_disabled_capability_restore_every_tool(monkeypatch):
+    from harness.agents import get_agent
+    from harness.code_mode import bound_surface
+    from harness.tools import ToolDefinition, ToolRegistry
+
+    registry = ToolRegistry()
+
+    async def _handler(args, ctx):
+        return "ok", {}
+
+    registry.register(ToolDefinition(
+        name="market_get_quote", description="q", input_schema={"type": "object"},
+        handler=_handler, permission="read",
+    ))
+    agent = get_agent("eclipse-agent")
+    monkeypatch.setenv("HARNESS_CODE_MODE_TOOLS", "full")
+    assert bound_surface(agent, ["market_get_quote", "tool_code"], registry) == [
+        "market_get_quote", "tool_code",
+    ]
+    monkeypatch.delenv("HARNESS_CODE_MODE_TOOLS")
+    monkeypatch.setenv("HARNESS_CODE_MODE", "0")
+    assert bound_surface(agent, ["market_get_quote", "tool_code"], registry) == [
+        "market_get_quote", "tool_code",
+    ]
+
+
+def test_nudge_fires_once_after_three_calls_and_never_after_a_program():
+    from langchain_core.messages import AIMessage, ToolMessage
+
+    from harness.code_mode import should_nudge
+
+    plain = [AIMessage(content="", tool_calls=[{"name": "market_get_quote", "args": {}, "id": "1"}])]
+    assert should_nudge(plain, nudged=False, tool_calls=3) is True
+    assert should_nudge(plain, nudged=False, tool_calls=2) is False
+    assert should_nudge(plain, nudged=True, tool_calls=9) is False
+
+    after_program = [
+        AIMessage(content="", tool_calls=[{"name": "tool_code", "args": {}, "id": "2"}]),
+        ToolMessage(content="ok", tool_call_id="2", name="tool_code"),
+    ]
+    assert should_nudge(after_program, nudged=False, tool_calls=4) is False
+
