@@ -6,6 +6,12 @@ last-verified: 2026-11-10
 
 # Investor Eye — Architecture & Audit
 
+> **Layout superseded (2026-11-30):** the page is now a geospatial investment
+> workbench — persistent layer rail, centre map, four-pane analysis rail and a
+> ⌘K command palette. See [`investor-eye-workbench.md`](./investor-eye-workbench.md)
+> for the God's Eye View REA, the redesign, the new `exposure.ts` engine and the
+> verification record. The data/provenance contracts below still apply.
+
 **Who this is for:** anyone implementing or extending Investor Eye (the
 financial/geopolitical world-state surface). Read §1–2 for the audit, §3 for the
 design, §4 for the Phase 1 build order, §5 for Phase 2, and §5b–5m for the
