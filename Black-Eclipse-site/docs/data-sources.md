@@ -80,3 +80,20 @@ Add or edit it in `src/lib/setup/source-catalog.ts`, then run
 `npm run docs:data-sources`. Enforcement lives in
 `src/lib/data-source-preferences.ts`; a new toggle is not real until its
 fetch path consults it.
+
+## Live / delayed / unavailable labels (W21)
+
+Every market source descriptor now carries a closed, explicit label derived by
+`market/providers.py::data_status`:
+
+| Label | When |
+|---|---|
+| `live` | the provider's declared timeliness is `realtime` |
+| `delayed` | `delayed`, `eod` or `reference` (the reason names the cadence) |
+| `unavailable` | no adapter is implemented, the credential is not configured, or timeliness is undeclared/unknown |
+
+`to_dict()` exposes `dataStatus` and `dataStatusReason` alongside `timeliness`, so
+the UI/agent can say "delayed (eod)" or "unavailable (credential not configured)"
+instead of a bare `realtime: true` flag. An unknown cadence is never guessed live.
+
+Tests: `python/tests/test_market_data_status_w21.py` (5).

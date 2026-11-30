@@ -1,0 +1,75 @@
+{
+  "title": "Eclipse Docs",
+  "pages": [
+    {
+      "source": "OVERVIEW.md",
+      "title": "Overview",
+      "section": "Start"
+    },
+    {
+      "source": "QUICKSTART.md",
+      "title": "Quickstart",
+      "section": "Start"
+    },
+    {
+      "source": "data-and-privacy.md",
+      "title": "Data and privacy",
+      "section": "Start"
+    },
+    {
+      "source": "ARCHITECTURE.md",
+      "title": "Architecture",
+      "section": "System"
+    },
+    {
+      "source": "DATA-FLOW.md",
+      "title": "Data flow",
+      "section": "System"
+    },
+    {
+      "source": "NAVIGATION.md",
+      "title": "Navigation",
+      "section": "System"
+    },
+    {
+      "source": "DECISIONS.md",
+      "title": "Decisions",
+      "section": "System"
+    },
+    {
+      "source": "GLOSSARY.md",
+      "title": "Glossary",
+      "section": "System"
+    },
+    {
+      "source": "journeys/value-a-company.md",
+      "title": "Value a company",
+      "section": "Journeys",
+      "slug": "journey-value"
+    },
+    {
+      "source": "journeys/backtest-an-idea.md",
+      "title": "Backtest an idea",
+      "section": "Journeys",
+      "slug": "journey-backtest"
+    },
+    {
+      "source": "journeys/morning-brief.md",
+      "title": "Morning brief",
+      "section": "Journeys",
+      "slug": "journey-brief"
+    },
+    {
+      "source": "journeys/README.md",
+      "title": "Capturing screenshots",
+      "section": "Journeys",
+      "slug": "journey-captures"
+    },
+    {
+      "gallery": "gallery/prompts.json",
+      "title": "Try this prompt",
+      "section": "Journeys",
+      "slug": "prompts"
+    }
+  ]
+}

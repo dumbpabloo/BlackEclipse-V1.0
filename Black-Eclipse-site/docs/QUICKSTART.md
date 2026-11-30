@@ -179,6 +179,19 @@ error}` for scripts. Exit code is `0` on a completed run, `1` when the run faile
 or could not start. `eclipse eval .` runs the offline evaluation gate headlessly
 for CI.
 
+For the app's **configured** model, streaming and a CI-grade exit-code contract,
+start the app (or `npm run desktop:server`) and use `black run`:
+
+```bash
+black run "Summarise AAPL's last earnings"
+black run "Screen for 20%+ revenue growth" --json
+echo "Value AAPL for Q3" | black run --out ./brief
+```
+
+It attaches to the same front door the UI uses and exits `0` only on a completed
+run (`2` refused, `3` runtime unavailable, `4` provider/config, `124` timeout,
+`130` cancelled). Full reference: [`CLI.md`](./CLI.md).
+
 ## Configuration (all optional)
 
 Copy `.env.example` to `.env.local` if you want to configure anything. The table

@@ -1,7 +1,7 @@
 ---
 title: Interactive Response Engine
 status: Current
-last-verified: 2026-11-16
+last-verified: 2026-11-29
 ---
 
 # Interactive Response Engine
@@ -1181,3 +1181,28 @@ These remain true of the shipped system:
     per-part parameter editing. Adjustable parameters are the `simulation` /
     `inputs` blocks' job.
 
+
+## Deterministic tool cards (W7)
+
+A tool result also produces a **card** that the model does not author. The
+runtime's `tool_cards.build_tool_card(name, data)` reads the payload and returns
+a bounded projection:
+
+| Field | Rule |
+|---|---|
+| `kind` | `quote`, `price_history`, `screener`, `options_chain`, `sec_filing`, `web_search`, `generic` |
+| `fields` | at most 8 label/value/unit/delta entries taken from the payload |
+| `table` | at most 8 rows × 6 columns, values stringified/truncated |
+| `status` | `ok` / `stale` / `unavailable`, from `envelope.qualityVerdict` and `stale` |
+| `source`, `asOf` | the envelope provider and observation timestamp when present |
+| `payloadSha256` | sha256 of the source payload, so a card can be checked against it |
+
+`tool.completed` carries the card; the activity reducer stores it on the
+message, so reopening a thread shows the same cards. `src/lib/agent/tool-cards.ts`
+validates and bounds the card again on the client; a malformed or empty card is
+dropped, never partially rendered. The transcript renders up to six cards per
+turn. A shape the registry does not recognise falls back to the generic card (or
+no card when there is nothing to show), so a schema change cannot break the UI.
+
+The model may still add a `metric_grid` for synthesis, but the card is the
+primary figure: a number on it came from the tool, not from prose.

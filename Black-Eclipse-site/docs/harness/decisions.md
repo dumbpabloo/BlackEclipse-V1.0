@@ -11766,3 +11766,334 @@ auditable and a deterministic result is visibly different.
 
 
 
+
+## ADR-H366 - Code Mode is default-on for the research agent, with a fixed data bridge
+
+**Decision.** `tool_code` is enabled without an operator flag for `eclipse-agent`
+(the finance research surface) and remains off for code, desktop and bookkeeping
+agents. `HARNESS_CODE_MODE=1|0` forces it on or off. The budget is 200 tool calls,
+50k code characters and 300s. Up to 8MB of tool data crosses into the child
+(which is not model context); only a 20k result returns. `data.fetch(kind,
+**params)` exposes a fixed set of read-only retrieval operations
+(quote/ohlcv/profile/fundamentals/macro/news/search), takes no URL, provider or
+credential, and records a `code.data_fetch` event with redacted arguments and the
+result size. This amends the opt-in clause of ADR-H352.
+
+**Why.** The research workflow is the one that needs code: a decade of daily bars
+for a dozen tickers is ~30k rows, and as JSON tool calls it fills the context
+window before the model can analyse it. The read-only catalog, process sandbox,
+no-network rule and effect authorizer are unchanged, so the default widens the
+*reach* of a safe surface rather than its authority.
+
+**Consequences.** A research run without the flag exercises the same code path
+evals already cover; other agents still receive a named refusal. Data crossing
+the bridge is bounded by sandbox memory, not the answer budget, so a large pull
+can be aggregated without entering the transcript. MCP-as-Python-module remains
+out of scope (W8).
+
+## ADR-H367 - A project gets one confined working directory and a manifest
+
+**Decision.** `.black-eclipse/workspaces/<projectId>/` (override
+`HARNESS_WORKSPACES_DIR`) holds `agent.md`, `data/`, `notes/` and
+`tasks/<runId>/`. Every written file gets a `ProjectWorkspaceFile` row on the
+one `agent-memory.db` (path, sha256, size, mtime, origin run). The agent reaches
+it only through `project_workspace_list/read/write/search/note`; paths resolve
+with a realpath confinement check, and an absolute path, `..`, NUL or escaping
+symlink is `WORKSPACE_PATH_ESCAPE`. `projectId` defaults to the run's bound
+project. The prompt gets a bounded 2,000-character index (agent.md excerpt +
+recent paths), never file contents.
+
+**Why.** A thesis runs for weeks; without a home directory every thread
+re-derives context and the model's notes die with the chat. The workspace is
+the working tree, not a second artifact store: bytes stay on disk, the manifest
+is a catalog, and the Artifact Center remains the durable catalog.
+
+**Consequences.** Restart persistence is the filesystem plus the manifest; there
+is no in-memory workspace state. Writes are capped (2MB/file, 200MB/project) and
+admitted by the local-write authorizer only because the handler enforces the
+binding. Snapshots to the Artifact store and a Canvas file browser are deferred
+to W15.
+
+## ADR-H368 - Every executed tool call gets a queryable SourceRecord
+
+**Decision.** The tool-execution seam writes one `SourceRecord` per executed
+call to the ONE `agent-memory.db`: run/thread/call/agent, tool, source type,
+provider, identifier, redacted arguments (4k), a sha256 over the text plus at
+most 2MB of JSON data, size, status and error code. No result body is stored.
+The store is best-effort and disabled with `HARNESS_SOURCE_RECORDS=0`. Browsing
+is a read-only, operator-gated `/provenance/records` API with `limit`/`offset`
+and a per-turn or whole-thread scope; the UI pages 25 at a time from the Sources
+panel. Records are pruned to the newest 5,000 per thread.
+
+**Why.** The answer's citations are a derived view over retrieval results, not a
+record of every call the agent made. Without the execution-level record a reader
+cannot audit a code-mode fetch, a failed read, or which subagent touched a
+source. Keeping the body out and the fingerprint in makes the table small and
+safe while still allowing "same result?" checks.
+
+**Consequences.** Each tool call adds one bounded SQLite write; a redaction or
+storage failure never breaks the run. `data.fetch` is captured as its nested
+retrieval tool, so code-mode provenance is the same record shape as a direct
+call. A per-thread prune bounds growth without a background vacuum job.
+
+## ADR-H369 - A tool result renders a card the model cannot author
+
+**Decision.** The runtime projects a bounded card from a tool's structured
+`result.data` (`tool_cards.build_tool_card`), attaches it to `tool.completed`, and
+the client validates/bounds it again before rendering. A card carries at most 8
+fields and an 8x6 table, a status derived from the data-quality envelope, the
+provider/as-of when known, and a sha256 of the source payload. An unrecognised
+shape gets a generic card when it has scalar or tabular data, otherwise no card.
+A malformed card is dropped; it is never partially rendered.
+
+**Why.** The response-block grammar lets the model author a metric grid, which is
+a second encoding of a number. A card rendered from the payload cannot disagree
+with the tool that produced it. This is the UI counterpart of the "the model never
+invents a figure" rule: the card is the primary figure, the prose is the
+explanation.
+
+**Consequences.** The event grows by a small bounded card, not the result body;
+cards persist on the message activity list and survive a reopened thread. New
+tools do not need a bespoke UI: the generic fallback shows their scalar/table
+payload, and a specific projection is added only when the shape warrants it.
+
+## ADR-H370 - An MCP write approval mints the C6 effect token
+
+**Decision.** When the MCP approval authorizer admits a non-read call (a
+single-use `McpApproval` or a standing grant), it marks the call-scope digest AND
+mints a C6 effect token bound to `(run, eclipse tool, exact arguments, tenant)`
+on the shared `ToolContext`. The executor's `enforce_call` then accepts that exact
+call once and refuses a replay. `HARNESS_EFFECT_TOKENS=shadow` (the default)
+records the same binding without blocking; `enforce` fails closed.
+
+**Why.** The MCP manager already re-asserted approvals at its own seam and the
+security wrapper minted tokens in production, but a direct MCP authorizer (tests,
+manager re-assert, future callers) could approve a write without a token. Then
+`enforce` would refuse a legitimately approved call, or shadow mode would carry
+no binding at all. Minting at the approval itself keeps the single-use approval
+and the token in lockstep.
+
+**Consequences.** An approved MCP write is bound to the exact arguments; a changed
+argument, a replayed token, a tampered signature or a different run is refused.
+A denied or unapproved call creates no token. No result body or credential is
+stored on the token.
+
+## ADR-H371 - A workbook is verified by recomputation, not by its cached values
+
+**Decision.** `workbook_create` writes a real `.xlsx` from a typed spec (cells
+with literals or formulas, named ranges, explicit sensitivity grids).
+`workbook_verify` reads it back and independently checks required formula cells,
+error values, a deterministic recalculation, each sensitivity centre against its
+expected model value, and page-1 render when LibreOffice is available. The
+recalculator is a small closed evaluator (`workbooks/formula.py`: arithmetic,
+comparisons, cell/range refs, named ranges, SUM/AVERAGE/MIN/MAX/ABS/ROUND/IF/
+AND/OR/NOT/COUNT). An unavailable or disabled recalculator is `warn`, never a
+pass.
+
+**Why.** Excel stores cached results alongside formulas; a writer can leave a
+plausible cached number next to a broken formula. Recomputing from the formulas is
+the only way to know the model is live. A typed value where a formula is required
+is a named failure, not a formatting nit.
+
+**Consequences.** Verification is deterministic and offline for the supported
+formula vocabulary; a formula outside it is a named failure rather than a guessed
+value. LibreOffice remains the render path (and a future fuller recalc), but is
+not required to catch a typed value, an error, or an unwired sensitivity grid.
+
+## ADR-H372 - An HTML report is a fixed template, not HTML authoring
+
+**Decision.** `eclipse_report(format="html")` renders one self-contained file
+from the neutral block vocabulary (`heading`/`paragraph`/`bullets`/`numbers`/
+`table`/`chart`/`metrics`/`sources`/`quote`/`page_break`). Text is escaped, CSS
+is inline with theme variables and a print stylesheet, charts are inline SVG,
+structured data is inert JSON in a `<template>` (10MB cap), and the document
+contains no script and no external asset. `allowCdn` only keeps allowlisted
+`https` source links; every other URL is rendered as text with "(link omitted)".
+The Artifact Center previews it in a `sandbox=""` iframe and the inline download
+route adds a `sandbox; default-src 'none'` CSP header. `deliverable_verify`
+checks doctype/charset/CSP/print/scripts/external references/embedded JSON.
+
+**Why.** HTML is the best kept-and-printed deliverable, but it is also the one
+format where a model-authored string can become executable code. A closed
+template keeps the agent's job to typed content while the security properties
+are structural: there is no code path that emits a tag the author chose, and a
+`<script>` in a table cell is inert text.
+
+**Consequences.** An HTML report opens offline and prints through the browser;
+an XSS payload is escaped, an oversized embedded dataset is a named error, and a
+report never phones home. Authors trade arbitrary layout for safety; richer
+layout belongs in the PDF/deck writers.
+
+## ADR-H373 - A PDF page is read on demand, and its text layer is real DOM text
+
+**Decision.** The Artifact Center's PDF viewer asks the runtime for page
+metadata, one page raster and one page's text lines (normalized boxes). It never
+downloads the whole PDF into the renderer and never loads every page. Text lines
+are absolutely positioned spans over the raster, so selection is native; a
+selection becomes a normal chat quote whose `source` carries the document name
+and page number. Out-of-range pages, non-PDF artifacts and corrupt files are
+named errors (`PDF_PAGE_OUT_OF_RANGE`, `PDF_NOT_A_PDF`, `PDF_INVALID`,
+`PDF_RENDER_UNAVAILABLE`).
+
+**Why.** A delivered PDF is the artifact people spend the most time in, and
+"point at this page and ask" is the useful interaction. A single `<iframe>`
+cannot do it; a client-side pdf.js bundle can, but it adds a worker/asset build
+step and downloads the file the runtime already has. Server-side `pypdfium2`
+already ships for rendering, and char boxes make a selectable layer cheap. It
+also keeps a local file local: the viewer makes no network request beyond the
+app.
+
+**Consequences.** First page is independent of page count; the scale is bounded
+(≤40MP, 0.5–3×). Text selection depends on a text layer; a scanned PDF rasterizes
+with an explicit "no text layer" note instead of faking a selection. Thumbnail images, page-anchored comments, a mobile full-screen sheet and a
+measured browser perf harness remain open (comments wait on W14).
+
+## ADR-H374 - Native Responses access and opaque reasoning traces
+
+**Decision.** A provider row may declare `api_style="responses"`; the runtime then
+constructs the same OpenAI client on the native Responses wire protocol
+(`use_responses_api`, `output_version="responses/v1"`). A run can opt any
+OpenAI-shaped row in with `ModelSettings.apiStyle`. The normalized
+`reasoningEffort` maps to `reasoning_effort`, and `preserveReasoning` requests
+`include=["reasoning.encrypted_content"]`. Reasoning items (Responses encrypted
+items, Anthropic signed thinking blocks) are stored as opaque records and replayed
+only to a target with the same wire style; anything else is dropped with a named
+reason for telemetry. Subscription tokens are declared only (`subscription` flag),
+not implemented.
+
+**Why.** Chat-completions cannot carry a reusable reasoning trace, so a
+thinking-model thread silently loses its trace every turn. The Responses API and
+Anthropic Messages are the native channels that can; keeping the provider quirk in
+one adapter and the trace policy in one pure module avoids a second model factory
+and avoids ever rewriting a provider blob Eclipse cannot interpret.
+
+**Consequences.** Selecting the Responses row changes only the wire protocol; the
+key, routing, fallback and accounting are unchanged. A trace replayed to a
+different provider family is dropped deterministically and logged, never
+fabricated or coerced. Graph-level replay wiring, subscription OAuth custody and
+per-provider context channels remain open (W13 partial).
+
+## ADR-H375 - A share link is an opaque capability, and a comment is one turn
+
+**Decision.** A share link is a signed `v1.<opaque-id>.<hmac>` token whose id is
+opaque: the database row (keyed by the token's SHA-256) binds it to one artifact,
+one owner, an expiry and a comment policy. The URL therefore leaks no artifact
+id, owner or email. Resolve checks revocation and expiry every time, is
+rate-limited per token, and audits `open`/`revoke`/`comment` with a timestamp
+only. Public routes are off unless `HARNESS_SHARE_LINKS=1`; management stays
+operator-gated. A comment is anchored to a PDF page, chart point or HTML element,
+validated and bounded, and `mark_queued` is the single state transition that
+produces ONE chat prompt for the existing run pipeline.
+
+**Why.** "Send me the report" is the most common follow-up, and a local path does
+not travel. A capability URL can be revoked without an account system, but it is
+also a bearer secret: keeping the payload opaque means a leaked URL does not
+enumerate the catalog, and hashing at rest means a database read does not mint
+links. Comments must return to the agent, not become a second chat product, so
+they enqueue the existing pipeline.
+
+**Consequences.** Expired/revoked/tampered tokens fail with named codes and no
+partial access. Sharing is default-off and loopback-safe until C12 tenancy; a
+download through a share still needs the operator transport. UI pins, channel
+delivery and non-loopback hosting remain open (W14 partial).
+
+## ADR-H376 - The Canvas dock is a four-surface workspace, not a second rail
+
+**Decision.** The right-hand dock keeps its one sibling column and gains a tab
+strip: Canvas (the existing viewer/editor), Files (the bound project's confined
+working directory), Runs (recent runs plus the selected run's event transcript)
+and Status (automations with last/next run). The tab is remembered in
+localStorage; width stays under the existing key; phones keep the full-screen
+sheet. Files are read-only in the dock and come from two operator-gated project
+routes; runs and automations reuse their existing front doors. No new store, rail
+or run pipeline.
+
+**Why.** Once W6 gave every project a directory, browsing it while talking about
+it became the missing half of the workspace. A second sidebar would duplicate the
+navigation and shrink the chat twice; a tab strip in the dock costs no new rail
+and puts files, the transcript and automation status exactly where the user is
+already reading.
+
+**Consequences.** The dock has one remembered tab per browser, not per chat. The
+file list is flat (folder folding and inline editing are open), and the transcript
+is an event list rather than a rendered answer. Everything remains read-only in
+the dock; writes still require chat/Canvas and their guards.
+
+## ADR-H377 - Compaction scales with the window, and a cache ratio is measured
+
+**Decision.** Four context presets (100K/200K/400K/750K) map to the resolved
+window: the largest band that fits sets the verbatim tail, the summary reserve and
+the compaction trigger (80% of the window). Unknown windows keep the conservative
+20-turn/40K-char ceiling and no preset. `ContextBudget.compaction_warning` reports
+measured pressure and names the folded material before truncation. `RunTimings`
+records `promptTokens`, `cachedTokens` and `cachedRatio` from `model.completed`
+when the provider reports cached input; a provider that reports none produces no
+ratio.
+
+**Why.** A fixed 15K tail wasted a 750K model and overflowed a small one, and a
+cache optimisation the trace cannot show is unverifiable. Scaling from the
+declared window makes the budget honest for both ends; recording only
+provider-reported cached tokens keeps the ratio real instead of decorative.
+
+**Consequences.** A large window now keeps substantially more verbatim turns (48K
+tokens on the 750K band), and the compaction warning can fire while there is still
+room. Cache markers beyond Anthropic's ephemeral marker (OpenAI prefix ordering is
+still implicit; Google has none) and a dedicated ratio panel remain open (W16
+partial).
+
+## ADR-H378 - A plugin bundle is validated by the plugin contract, not a second parser
+
+**Decision.** Agent Plugins 1.0 bundles (`plugin.json` + optional `mcp.json` +
+`skills/`) are imported through the SAME `PluginManifest` the platform already
+enforces and the SAME MCP activation contract. Unknown permissions or manifest
+keys are refused at import; MCP servers are installed disabled with no selected
+tools; skills are reported, not auto-activated; bundle code is never executed.
+Export writes the manifest plus text files back to the same shape, and a
+read→write→read round-trip preserves manifest, files, servers and skills.
+
+**Why.** Ecosystem compatibility is only useful if an imported bundle cannot
+smuggle a permission or an active effect past the platform's own checks. A second
+bundle-specific schema would drift; reusing the manifest makes the vocabulary the
+enforcement layer and keeps one source of truth.
+
+**Consequences.** An unknown permission fails with a named error instead of a
+partially-installed plugin. MCP servers arrive inert, so importing is not the same
+as trusting. Zip upload, git-URL install, UI browsing and automatic skill
+activation remain open (W17 partial).
+
+## ADR-H379 - An annotation must cite a source or declare itself opinion
+
+**Decision.** Chart annotations live in a `ChartAnnotation` table keyed by
+symbol/timeframe, with three kinds (`line`, `zone`, `marker`). Every annotation
+must carry a source or set `isOpinion=true`; otherwise it is refused. The agent
+tool `chart_annotate` and operator-gated routes add/list/remove, and the history
+chart maps records to ECharts markLine/markArea/markPoint. A marker whose time is
+not on the visible axis is dropped, never placed at index 0.
+
+**Why.** A drawn level looks like evidence. Without provenance it becomes an
+unsourced claim rendered with the authority of a chart. Requiring a source or an
+explicit opinion keeps "this is what the filing says" separate from "this is my
+read", and persisting on the runtime DB makes the mark reusable after a restart.
+
+**Consequences.** An unsourced annotation fails with a named error instead of
+appearing. Zones must be ordered; markers need a real time. Click-to-annotate and
+comment pins on an annotation remain open (W22 partial).
+
+## ADR-H380 - The public docs site is generated from a manifest and escapes by default
+
+**Decision.** `docs/site.json` lists the public subset (pages + three journeys);
+`scripts/build-docs-site.py` renders it into a self-contained offline site
+(escaped Markdown subset, inline CSS, `search.json`, relative links). Only a
+relative link survives; external/`javascript:` links are reduced to their label.
+A missing or path-escaping source is skipped and reported. Journey screenshots
+must come from a live run and are never mocked or placeholder images.
+
+**Why.** In-tree docs answer "how is it built", not "show me a valuation I can
+click", and publishing everything would leak internals. A manifest makes the
+public subset an explicit decision, and escaping first means a doc line can never
+become script or an outbound redirect. Screenshot honesty follows the same rule
+as data: a picture nobody captured is not evidence.
+
+**Consequences.** The site is dependency-free and opens offline; pages are listed
+twice (manifest + source) by design. Live captures and a prompt gallery remain
+open (W23 partial).

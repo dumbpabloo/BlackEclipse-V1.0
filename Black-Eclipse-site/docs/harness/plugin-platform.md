@@ -1,7 +1,7 @@
 ---
 title: Plugin Platform
 status: Current
-last-verified: 2026-11-11
+last-verified: 2026-11-29
 ---
 
 # Plugin Platform
@@ -310,3 +310,56 @@ and automatic rollback), all contribution surfaces, permission denial, integrity
 path traversal, encryption, reference-plugin enablement, the CLI and the routes.
 `test_plugins_kernel_{manifest,contributions}.py` cover the Phase-4 executable
 mount/unwind, permission gate, provides/requires and `harness_inspect`.
+
+## Agent Plugins 1.0 bundles (W17)
+
+`python/harness/plugins/bundle.py` adds a portable bundle adapter without changing
+the plugin contract:
+
+```
+bundle/
+  plugin.json        # the SAME permission-checked PluginManifest
+  mcp.json           # optional {"servers": {id: {command|url, args, env}}}
+  skills/<slug>/SKILL.md
+```
+
+- **Validation is the enforcement.** `plugin.json` is parsed by
+  `PluginManifest` (`extra=forbid` + the closed permission vocabulary), so an
+  unknown permission or key is REFUSED at import, not ignored. Server ids, args,
+  env, and https/loopback URLs are validated; a binary file, a symlink, a path
+  escape, or a bundle over 500 files / 10MB is a named `BundleError`.
+- **Zip and git sources (2026-11-29).** `read_bundle_zip` accepts a GitHub-style
+  zip (one nested root folder is unwrapped), rejects zip-slip names, symlinks and
+  oversized/member-count archives, extracts to a temp dir and runs the SAME
+  `read_bundle` validation. `read_bundle_git` accepts a public `https://` clone
+  only (no credentials), is shallow and bounded by a timeout. The operator route
+  `POST /plugins/bundles/import` accepts `{path | zipBase64 | gitUrl}`; the
+  Plugins screen has an import panel (zip / git / local path) that reports what
+  installed, which MCP servers stay disabled, and which skills need activation.
+- **Bundle skills install draft (2026-11-29).** `skills/bundle_install.py`
+  discovers the bundle's `skills/<slug>/` folders and runs the SAME pipeline as a
+  GitHub skill install (normalize, content-scan, staged commit, trust root) with
+  `author=bundle:<id>` and `status=draft`. `install.json` records the bundle id,
+  source and draft status. `POST /plugins/bundles/skills/{id}/activate` (or the
+  Activate button in the import result) flips ONE skill to `enabled`, re-baselines
+  the trust hash, and reloads the registry. A quarantined skill is refused, never
+  installed, and a bundle whose skills all fail is reported by name.
+- **Import installs inert.** `plugin_bundle_import` installs the manifest package
+  with `enable=False`; `mcp.json` servers are written to the MCP config DISABLED
+  with no selected tools (the existing activation contract); skills are reported
+  for explicit activation by the skill installer. Bundle code is never executed.
+- **Export round-trips.** `plugin_bundle_export` writes an installed plugin's
+  manifest and text files back to a bundle (default
+  `~/.black-eclipse/plugin-bundles/<id>`), and `read_bundle` ? `write_bundle` ?
+  `read_bundle` preserves the manifest, files, servers and skills.
+- **Tools.** `plugin_bundle_import` / `plugin_bundle_export` are `write`-permission,
+  medium-risk tools; management remains operator-gated.
+
+Tests: `python/tests/test_plugin_bundles_w17.py` (9: manifest/MCP/skills read,
+lossless round-trip, unknown permission and key refused, MCP validation + inert
+servers, binary refusal, export, tool registration) and
+`python/tests/test_plugin_bundle_import_w17.py` (9: nested-root zip, zip-slip,
+symlink, invalid zip/base64, manifest bypass, git URL/clone/failure, route
+install + refusal), `python/tests/test_bundle_skills_w17.py` (4: draft install
+with provenance, no-op, activation + re-trust, quarantine refusal) plus
+`src/components/screens/plugins/plugins-import.test.tsx`.

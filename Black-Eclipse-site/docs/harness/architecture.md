@@ -66,7 +66,7 @@ Two boundaries, both deliberate:
 | `retrieval/` | the **Financial Retrieval Layer**: provider-agnostic hybrid retrieval (Phase 2) |
 | `retrieval_tools.py` | the Phase-2 tools; they call the retrieval layer, never a provider |
 | `research/` | the **Evidence-Grounded Answering** flow (Phase 4): mandate → coverage → claims → calculations → validation → receipt, plus the bounded web escalation (Phase 5) |
-| `mcp/` | the **MCP integration** (Phase 5A–5C): typed stdio server/effect contract + threat boundary (`config.py`), namespacing/schema validation (`naming.py`), local stdio client over the MCP SDK (`client.py`), and the `ToolRegistry` adapter + lifecycle (`manager.py`). Only selected read-only tools activate. |
+| `mcp/` | the **MCP integration** (Phase 5A–5C / W8): typed stdio/HTTP server + effect contract and threat boundary (`config.py`), namespacing/schema validation (`naming.py`), client over the MCP SDK (`client.py`), and the `ToolRegistry` adapter + lifecycle (`manager.py`). Any selected tool may activate: a `read` tool directly, a declared `write`/`external_action` only when that effect is enabled and each exact call has a single-use approval bound to an effect token. |
 | `skills/` | the **Skill System** (Phase 3): manifests, registry, permissions, execution, learning, evaluation, lifecycle + the shipped skill library. `project_skills.py` adds repository-local skill roots (`.black-eclipse/skills/`, `.agents/skills/`) that stay **inert until an operator trusts the root** (`ProjectSkillTrust`, migration 14); precedence is project > profile > bundled, and a project skill runs through the same permission/execution gate (ADR-H59) |
 | `eclipse_memory/` | the **Eclipse-Memory** subsystem (Phase 3-M + memory-maturity): dedicated `eclipse-memory.db` for memory, retrieval, corrections, mistakes + the skill/learning tables. `config.py` resolves a **repo-rooted** path (cwd-independent, `ECLIPSE_MEMORY_DB_PATH` override) and reconciles legacy cwd-based stores non-destructively; `intent.py` deterministically classifies explicit save/forget/correct/skill intent; `decision.py` is the **one shared write gate** (`save`/`suggest`/`history_only`/`ignore`) every memory/suggestion/correction/learning write passes through; `policy.py` holds the single learning-mode keys (`memory_mode`, `skill_learning_mode`) with the legacy booleans *derived*, not stored, plus the local privacy keys (`memory_enabled`, `retention_days`, per-category `capture_policy`/`recall_policy`, `memory_in_diagnostics`, `semantic_indexing_enabled`); `conflicts.py` is the authority-aware deterministic contradiction/replacement detector (subject identity/aliases + normalized tokens + reviewed concept axes + polarity/negation + explicit replacement + temporary-instruction exclusion); `normalize.py` holds the synonym/stemming/typo normalization, the `CONCEPT_AXES` polarity model and temporary-instruction detection; `semantic.py` is the optional local, bounded, fail-safe semantic *candidate* layer (default `char-ngram`, no network/model; can only propose a review, never supersede); `transfer.py` is export/import/backup/health/reset; `skill_quality.py` derives skill usefulness metrics from real executions. Retention sweeps run automatically at runtime startup (`main._lifespan` → `AgenticService.run_startup_maintenance` → `EclipseMemoryService.run_retention_maintenance`) and are observable via `MemoryMaintenance` (migration 11); semantic conflict detection is off by default and reports its active mode via `EclipseMemoryService.semantic_status()` |
 | `memory_tools.py` | the agent-facing `memory`, `skill_list`, `skill_view`, `skill_invoke`, `session_search`, `session_open` tools, and the M8 provider tools `memory_search_native` / `memory_search_external` / `memory_provider_status` — a `memory` write is a *proposal* re-authorized against the user turn by `eclipse_memory/decision.py`; the session tools and provider tools are read-only |
@@ -722,17 +722,22 @@ tail is reachable through the discovery pair. The flag is OFF by default until
 eval parity, as the plan requires.
 
 **Code Mode is confined, read-only composition (Round 5 / C3, ADR-H352).**
-When `HARNESS_CODE_MODE=1`, the `tool_code` tool runs a short Python program in a
-`code/sandbox.py` child (process-tree kill, scrubbed env, no network, CPU/memory
-caps, fresh temp cwd). The program calls `tools.call(name, **args)`; each call
+The `tool_code` tool runs a short Python program in a `code/sandbox.py` child
+(process-tree kill, scrubbed env, no network, CPU/memory caps, fresh temp cwd).
+It is **on by default for the research agent** (`eclipse-agent`) and off for
+every other agent; `HARNESS_CODE_MODE=1|0` forces it on or off. The program calls `tools.call(name, **args)`; each call
 crosses a JSON-lines bridge and is executed by the run's own registry/context, so
 validation and permission still apply. Only READ-ONLY tools cross the bridge:
 effectful tools are refused there and must be called directly, preserving the
-graph's budget, approval, idempotency and recovery. The call budget is 20, the
-timeout is bounded, and a missing isolation primitive is a named refusal — never
-an unsandboxed fallback. Containment is process/resource/network/env plus a fresh
-temp cwd, not a filesystem jail; the operator flag is for a single-user install,
-and multi-tenant use waits for C6's filesystem profiles.
+graph's budget, approval, idempotency and recovery. The budget is 200 tool calls
+/ 50k code chars / 300s; bulk data up to 8MB crosses into the child while only a
+20k result returns, and a missing isolation primitive is a named refusal — never
+an unsandboxed fallback. `data.fetch(kind, **params)` is a fixed alias over the
+read-only retrieval tools (quote/ohlcv/profile/fundamentals/macro/news/search);
+it accepts no URL, provider or credential and records a
+`code.data_fetch` event with redacted arguments and the result size. Containment
+is process/resource/network/env plus a fresh temp cwd, not a filesystem jail;
+multi-tenant use waits for C6's filesystem profiles.
 
 **Safety is a named profile plus a per-call token (Round 5 / C6, ADR-H355).**
 `security/profiles.py` turns the isolation promise into a plan:
@@ -1179,6 +1184,24 @@ honest truncation flag). The chat maps them to inline change cards
 Workspace expands them in its Changes panel. The diff is never re-derived
 client-side, never fabricated, and a capped preview says so.
 
+**A change names the tool call that made it.** `ToolRegistry.execute` binds the
+executing `call_id` in a task-local `ContextVar`
+(`tools.py::bind_tool_call`), and `emit_code_event` stamps it on every code
+event as `toolCallId` (callers can still supply an explicit one). The chat
+therefore attaches a `TurnChange` to the exact activity row via its
+`toolCallIds` (`src/lib/agent/run-manager.ts` accumulates them per path), with
+a path fallback only for a legacy file-edit row that predates correlation.
+Every mutation emits a change event, including `code_edit`
+(`fs.code_edit.applied`), which previously returned a diff to the model but
+never published it.
+
+**Diagnostics ride the change event.** `fs.*` previews may carry a bounded
+`diagnostics` summary (`code/events.py::diagnostics_event_payload`: counts by
+severity plus up to five clipped, redacted items; an unavailable verdict is
+`None`, never "clean"). The edit row shows `N errors`/`N warnings` and lists
+them when expanded, while the operator can hide the diff body with the chat
+preference `showDiffs` (the row, path and counts stay).
+
 ### Model-aware context budgeting
 
 History is no longer bounded by a hardcoded guess. Before a run, the runtime
@@ -1536,6 +1559,16 @@ change system instructions, enable a tool, or authorize a call.
 | `supply_chain.py` | the spawn-path OSV malware query (fail-closed on a confirmed advisory, fail-open on a network error) with a TTL cache and an injectable fetcher. ADR-H83. |
 | `utilities.py` / `lifecycle_mixin.py` | pure extractions (resources/prompts utility tools; the manager keepalive/recycle loop) so `manager.py` stays under its size ratchet. |
 | `manager.py` | the `MCPManager` facade: discovery, per-tool selection, catalog-digest confirmation, the `ToolRegistry` adapter, per-call rechecks, the per-run call budget, the circuit-breaker check, bounded/redacted output, and `mcp.server.*` / `mcp.tool.*` events. |
+
+**Per-tool policy (W8).** Each discovered tool is independently
+`read` / `write` / `external_action` / `unknown` and selected or not. A selected
+`read` tool activates directly (with the write-shaped-name acknowledgement rule);
+a selected `write`/`external_action` tool activates only when the operator has
+enabled that effect for the server (or the server is explicitly untrusted, where
+approval alone is the gate). Every non-read call then needs a single-use,
+argument-digest-bound approval from the existing `McpApproval` store. The
+approval also mints the C6 effect token, so `HARNESS_EFFECT_TOKENS=enforce` binds
+the approval to the exact tool/arguments/run and refuses a replay.
 
 **Lifecycle.** `AgenticService.start_mcp()` (run from the FastAPI lifespan)
 connects every **enabled** server, discovers and validates its tools, then

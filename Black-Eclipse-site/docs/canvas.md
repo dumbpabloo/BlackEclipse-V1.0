@@ -1,7 +1,7 @@
 ---
 title: Eclipse Canvas
 status: Current
-last-verified: 2026-11-25
+last-verified: 2026-11-29
 ---
 
 # Eclipse Canvas
@@ -268,3 +268,26 @@ npx vitest run src/app/api/canvas/route.test.ts \
   catalog.
 - ADR-049 (in `skills/ARCHITECT.md` + `docs/DECISIONS.md`), ADR-043 (Interactive
   Response Engine) for the visual-envelope contract.
+
+## Dock tabs (W15)
+
+The dock is a sibling column with five surfaces, selected by a remembered tab strip
+(`src/lib/canvas/dock-tabs.ts`):
+
+| Tab | Reuses | Shows |
+|---|---|---|
+| Canvas | `canvas-viewer.tsx` / `canvas-screen.tsx` | the open answer or editable canvas artifact |
+| Files | project workspace (`routers/projects.py` `/workspace` + `/workspace/file`, GET read + POST save) and `workspace-client.ts` | the bound project as a collapsible folder tree (`lib/canvas/file-tree.ts`); opening a file shows a bounded text preview that can be edited in place while it is not truncated. Saves go through the SAME workspace writer as the agent, so the listing and disk agree. |
+| Runs | `/api/harness/runs` + `/runs/{id}/events` | recent runs with status/steps/tools and the selected run's event transcript |
+| Browser | `/api/code/preview` when a runtime code preview is running | a SANDBOXED iframe preview of a loopback app; a manual loopback URL is accepted, remote hosts and credentials are refused |
+| Status | `automation-client.ts::listAutomations` | automations with state, last run and next run |
+
+The selected tab is saved under `be_canvas_dock_tab`; width stays under
+`be_canvas_dock_width`. Arrow keys move between tabs. On phones the dock is the
+existing full-screen sheet, so the same tabs apply. Files are read-only here: the
+dock browses the project directory, while edits stay in chat/Canvas under the
+existing guards. No new rail or store was added.
+
+Tests: `src/lib/canvas/dock-tabs.test.ts`,
+`src/components/screens/canvas/dock-panels.test.tsx`, and
+`python/tests/test_project_workspace_files_api.py` for the file routes.

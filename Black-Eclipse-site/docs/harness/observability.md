@@ -1,7 +1,7 @@
 ---
 title: Observability Platform
 status: Current
-last-verified: 2026-11-13
+last-verified: 2026-11-29
 ---
 
 # Observability Platform
@@ -378,3 +378,39 @@ Publish on `service.bus` with the existing event shape — the projector handles
 common types. For a chain that is not event-driven, call
 `get_hub().span(name, kind=..., attributes=...)` and `get_hub().emit(hook, ...)`;
 correlation is automatic. Never add a second logging/metrics/tracing stack.
+
+## Source records (W9)
+
+Every executed tool call writes one `SourceRecord` row on the ONE
+`agent-memory.db` (`python/harness/provenance/records.py`). It is the audit trail
+behind an answer, separate from the trace:
+
+| Field | Meaning |
+|---|---|
+| `runId` / `threadId` | the turn and the conversation (session id when present) |
+| `callId`, `agentId` | the tool call and the main/subagent that made it |
+| `tool`, `sourceType`, `provider` | what ran and where the data came from |
+| `identifier` | symbol / URL / query / path, truncated to 500 chars |
+| `paramsJson` | arguments after the ONE redactor (key-name + value patterns), 4k cap |
+| `resultSha256` | sha256 over the text plus at most 2MB of JSON data (no body stored) |
+| `bytes`, `status`, `errorCode` | size and outcome |
+| `createdAt` | timestamp |
+
+The tool-execution seam in `tools.py` calls `record_tool_execution` after a
+successful handler and on timeout/handler error. It is best-effort and never
+changes the result; `HARNESS_SOURCE_RECORDS=0|off` disables it. Code Mode's
+`data.fetch` is recorded as the nested retrieval tool it actually called.
+
+Browsing is paginated and operator-gated:
+
+```
+GET /provenance/records?threadId=...&limit=50&offset=0
+GET /provenance/records?runId=...&type=market
+GET /provenance/records/count?threadId=...
+```
+
+The front door proxies it at `/api/harness/provenance/records`; the chat's
+Sources panel opens a per-turn / whole-thread browser with 25 rows per page.
+Records are pruned to the newest 5,000 per thread. The answer's citation
+collector (`source_collector.py`) remains a separate derived view; these rows are
+the execution-level evidence, not a second citation list.

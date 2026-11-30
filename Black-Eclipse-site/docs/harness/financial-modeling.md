@@ -1,7 +1,7 @@
 ---
 title: Financial Modeling (3-statement, DCF, LBO, comps)
 status: Current
-last-verified: 2026-10-28
+last-verified: 2026-11-29
 ---
 
 # Financial Modeling
@@ -160,3 +160,46 @@ a peer set or a missing financial value.
   presentational deliverables, not recalculating models.
 - Calendarization requires either complete `quarterly` periods for the target date
   or an explicit peer `calendarizationFactor`; otherwise the peer is excluded.
+
+## Generic live workbooks (`workbook_create` / `workbook_verify`)
+
+`financial_model_build` is the engine-specific path. For any other model, the
+`workbooks/` subsystem takes a typed spec:
+
+```json
+{
+  "title": "DCF",
+  "sheets": [{"name": "Inputs", "cells": {"B1": 100, "B2": "=B1*1.1"}}],
+  "inputs": ["Inputs!B1"],
+  "namedRanges": {"WACC": "Inputs!$B$3"},
+  "requireFormulas": ["Model!B2"],
+  "sensitivity": [{
+    "sheet": "Sensitivity", "topLeft": "B2",
+    "grid": [["=Model!B2", "=Model!B2"], ["=Model!B2", "=Model!B2"]],
+    "center": "Sensitivity!C3", "expected": "=Model!B2"
+  }]
+}
+```
+
+`workbook_create` writes a real `.xlsx` with live formulas, named ranges and the
+explicit grid; inputs are blue. It registers the file in the Artifact Center.
+
+`workbook_verify` reads the file back and checks, in order:
+
+1. the package opens and lists its sheets;
+2. formula count and an error-value scan;
+3. every formula cell still carries the exact formula text from the spec
+   (`formulas.content`; a swapped formula or a typed value is a **fail**), and
+   every named range from the spec is present (`namedRanges.present`);
+4. every `requireFormulas` cell is still a formula (a typed value is a **fail**);
+5. formulas recalculate through the deterministic mini evaluator
+   (`workbooks/formula.py`, a closed function set: SUM/AVERAGE/MIN/MAX/ABS/ROUND/
+   IF/AND/OR/NOT/COUNT, cell/range refs, named ranges, arithmetic/comparisons).
+   `IF` is lazy: only the selected branch is evaluated, so a guarded
+   divide-by-zero fails only when the guard is false;
+6. each sensitivity grid's `center` equals `expected` within `tolerance`;
+7. page 1 renders when LibreOffice is available.
+
+A missing/disabled recalculator is `unavailable` (the result is `warn`), never a
+pass. `HARNESS_WORKBOOK_RECALC=off` disables recalculation; `render=false` skips
+the render. The verifier never trusts a cached value the writer put in the file.

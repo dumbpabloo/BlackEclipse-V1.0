@@ -1,7 +1,7 @@
 ---
 title: Office & PDF Editing (preservation-first)
 status: Current
-last-verified: 2026-10-28
+last-verified: 2026-11-29
 ---
 
 # Office & PDF Editing (preservation-first)
@@ -162,3 +162,20 @@ cache are refused rather than guessed.
 - Verification is a gate, not a caption: a report with `ok: false` cannot publish.
 - `document_edit` writes only into the confined artifact store. It does not
   accept a storage key and does not run a macro or a shell.
+
+## Delivery verification (`deliverable_verify`)
+
+`documents/verify.py` is the read-only counterpart to editing. It accepts an
+artifactId, a session file or a confined path and returns:
+
+- PDF: page count, encryption, text-layer presence (a scan is a `warn`).
+- DOCX/PPTX: package integrity, paragraph/table or slide count, empty content.
+- XLSX: sheets, formula cells, formula error values, and a **warn when the
+  workbook is values-only** (a table, not a live model), plus uncached formulas.
+- Render: page 1 of the document/slide/sheet when a renderer is available, so
+  the model can look at it; a missing renderer is `unavailable`, never a pass.
+
+The artifact skills (`artifact-report`, `artifact-pdf`, `artifact-presentation`)
+call it before delivery, and the base prompt requires it for reports, PDFs,
+workbooks and decks. The tool never edits or repairs the file; the command
+returns a status (`ok`/`warn`/`fail`) and the named checks.

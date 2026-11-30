@@ -80,6 +80,7 @@ Runtime frames are full envelopes: `{ id, runId, type, seq, at, data, transient?
 | `tool.requested` | `name`, `toolCallId`, `step`, optional `detail`, optional `codePreview` (`language`, `text`, `truncated`, `totalChars` for `analysis_run` / `execute_python`) | yes |
 | `tool.completed` | `name`, `toolCallId`, `durationMs` | yes |
 | `tool.failed` | `name`, `toolCallId`, `code`, `durationMs` | yes |
+| `fs.*` / `code.patch.applied` | `path`, `op`, optional `from`, bounded/redacted `diff`, `additions`, `deletions`, `diffTruncated`, `toolCallId`, optional `diagnostics` (severity counts + up to 5 redacted items) | yes |
 | `retrieval.planned` / `cache_hit` / `deduplicated` / `source_start` / `source_ok` / `source_unavailable` | source + dataType | yes |
 | `run.completed` | `steps` | yes |
 | `run.failed` | `error { code, message }` | yes |
@@ -1042,3 +1043,48 @@ Composers that omit it treat `!` as ordinary text, so nothing else changes.
 `lib/chat/use-chat-message-actions.ts`, `chat-input.tsx`,
 `model-selector.tsx`, `shell-run-card.tsx`, `chat-history.tsx`,
 `empty-state.tsx`, `stock-chat.tsx`, `app/api/code/shell/route.ts`.
+
+## Inline edit diffs in the tool row (implemented 2026-11-29)
+
+Hermes-style: a file edit's row opens with its red/green diff in place, instead
+of the turn showing every diff in a separate card below.
+
+**What changed**
+
+- **Every mutation publishes a change event.** `code_edit` (the ONE text-edit
+  tool) now emits `fs.code_edit.applied` with the same bounded `previews[]`
+  payload every fs write uses. Before this it returned a diff to the model but
+  the chat never saw it.
+- **A change names its tool call.** `ToolRegistry.execute` binds `call_id` in a
+  task-local `ContextVar`; `emit_code_event` stamps `toolCallId` on every code
+  event. `TurnChange.toolCallIds` carries the ids (accumulated per path), so a
+  row owns its diff. A path fallback exists only for a legacy file-edit row.
+- **Edit tools show their path.** `code/activity.py::tool_detail` now recognises
+  `read_file`, `write_file`, `create_file`, `delete_file`, `move_file`,
+  `copy_file`, `rename_file`, `code_edit`, `insert_text`, `delete_text`,
+  `verify_file`, and extracts the destination paths from an `apply_diff` text
+  (paths only, never diff content).
+- **Diagnostics are on the change.** `fs.*` previews may carry `diagnostics`
+  (`errors`, `warnings`, bounded `items`). An unavailable language server is
+  absent, never reported as clean.
+- **The row renders it.** `ActivityItemRow` auto-opens a row with a diff,
+  shows `+N/-M` and `N errors` in the header, and renders `ActivityDiff`
+  (`src/components/chat/activity-diff.tsx`): the shared diff parser plus the
+  dependency-free tokenizer. Failed edits still render their error.
+- **The turn card is now a summary.** `ChangeCards` is a compact
+  "N files changed, +A / -D" card, collapsed by default, expandable for changes
+  with no matching tool row (legacy/background). It no longer duplicates the
+  inline diff.
+- **Preference.** `ChatAppearance.showDiffs` (Settings -> Customization ->
+  ChatBot Page -> Tool code changes) hides the code while keeping the path,
+  counts and diagnostics.
+
+**Contract additions** (all optional; old messages load unchanged):
+`TurnChange.toolCallIds`, `TurnChange.diagnostics`; change-event `toolCallId`
+and `diagnostics`; `fs.code_edit.applied`.
+
+**Tests:** `python/tests/test_change_event_previews.py` (diff, id,
+diagnostics bounds/redaction), `python/tests/test_code_activity.py` (tool
+paths), `src/lib/agent/events.test.ts` (mapping), plus
+`src/components/chat/activity-item.test.tsx` and `activity-feed.test.tsx`
+(open/diff/hide/ownership).

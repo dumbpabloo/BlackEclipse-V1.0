@@ -208,7 +208,8 @@ cause at once. An action outside the envelope is returned to the caller as
   lease is an atomic conditional upsert, exclusive across threads/processes. The
   runtime itself is single-process async, so writes are effectively serialized.
 - **CI.** `.github/workflows/ci.yml` runs typecheck → lint → vitest + Python → eval
-  gates on `ubuntu-latest` for every push/PR.
+  gates on `ubuntu-latest` for a push to `main` and for every pull request (a
+  branch push is covered by its PR run).
 - **What full autonomy still needs.** The executor is now driven by the production
   task executor (a failing task run is classified, diagnosed and retried with
   backoff before the scheduler's own retry policy applies, and every failure

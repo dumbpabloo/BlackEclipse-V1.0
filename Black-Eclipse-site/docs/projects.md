@@ -1,7 +1,7 @@
 ---
 title: Projects — a named scope for the work that belongs together
 status: Current
-last-verified: 2026-10-20
+last-verified: 2026-11-29
 ---
 
 # Projects — a named scope for the work that belongs together
@@ -80,11 +80,51 @@ Two rules:
 The brief is *not* a hard grant: it changes what the model knows, not what it
 may do. The tool surface is still resolved by policy.
 
+## The working directory (W6)
+
+A project also has a **home on disk**: `.black-eclipse/workspaces/<projectId>/`
+(override `HARNESS_WORKSPACES_DIR`) with:
+
+| Path | Holds |
+|---|---|
+| `agent.md` | The agent-maintained goals, findings and index of the project. Seeded on first use and editable by the agent. |
+| `data/` | Shared inputs (prices, filings, model inputs). |
+| `notes/` | Written notes; `project_workspace_note` adds timestamped sections. |
+| `tasks/<runId>/` | Per-run outputs, so two threads do not overwrite each other. |
+
+The **manifest** (`ProjectWorkspaceFile`) lives on the one `agent-memory.db`
+connection: project, relative path, sha256, size, mtime and origin run. The bytes
+stay on disk; the manifest is a catalog, not a second copy.
+
+Five tools, allowlisted in `agents.py`:
+
+| Tool | Effect |
+|---|---|
+| `project_workspace_list` | List files, optionally under a prefix. |
+| `project_workspace_read` | Read one text file (200k chars max, binary refused). |
+| `project_workspace_write` | Write a file; `append` appends. Path is confined to the project root. |
+| `project_workspace_search` | Case-insensitive search over text files, at most 50 hits. |
+| `project_workspace_note` | Append a timestamped note to `notes/<title>.md`. |
+
+`projectId` defaults to the run's bound project, so the agent can write
+`notes/thesis.md` without repeating the id.
+
+**Confinement.** An absolute path, a `..`, a NUL byte or a symlink that leaves
+the root is `WORKSPACE_PATH_ESCAPE` - never a best-effort read. Writes are capped
+at 2MB per file and 200MB per project; listings at 500; searches at 50 hits.
+`project_workspace_write` / `project_workspace_note` are `permission=write` and admitted
+by the local-write authorizer **only** because the handler enforces the binding.
+
+**Prompt index.** A project run gets a bounded (2,000-char) index in
+`runtime_context`: the `agent.md` excerpt plus recent paths. It never dumps file
+contents. The directory and manifest survive a restart; there is no in-memory
+workspace state.
+
 ## The surfaces
 
 | Surface | Entry point |
 |---|---|
-| The agent | the five `project_*` tools, allowlisted in `agents.py` |
+| The agent | the five `project_*` scope tools and the five `workspace_*` tools, allowlisted in `agents.py` |
 | The runtime | `python/harness/routers/projects.py` — `GET/POST /projects`, `GET /projects/{id}`, `POST/DELETE /projects/{id}/members` (operator-gated) |
 | The front door | `src/app/api/harness/projects/route.ts` — a thin proxy onto the runtime |
 | The app | the **Project Scope widget** (`src/lib/dashboard/project-widget.tsx`, on the Command Center) — lists the projects, creates one, and pins the chat to it |
