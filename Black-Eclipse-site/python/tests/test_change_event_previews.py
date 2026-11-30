@@ -61,6 +61,32 @@ def test_edit_file_event_carries_a_diff_preview(tmp_path, monkeypatch):
     assert "+BETA" in preview["diff"] and "-beta" in preview["diff"]
     assert preview["additions"] == 1 and preview["deletions"] == 1
     assert preview["diffTruncated"] is False
+    # The change names the tool call that made it, so the chat can attach it
+    # to that row instead of inferring ownership from ordering.
+    assert applied[-1]["toolCallId"] == "call_edit_file"
+
+
+def test_code_edit_event_carries_the_diff_and_tool_call_id(tmp_path, monkeypatch):
+    root = tree(tmp_path)
+    monkeypatch.setenv("BLACK_ECLIPSE_CODE_ROOT", str(root))
+    registry, ctx, emitter = _ctx(root)
+    read = _call(registry, "read_file", {"path": "src/app.py"}, ctx)
+    assert read.ok
+    # `code_edit` is admitted by the composed run authorizer's runtime-tool
+    # branch; call the handler directly here to exercise the event it emits.
+    from harness.code.edit_tools import code_edit
+    from harness.tools import bind_tool_call
+
+    with bind_tool_call("call_code_edit"):
+        _text, payload = asyncio.run(code_edit(
+            {"path": "src/app.py", "oldText": "beta", "newText": "BETA"}, ctx,
+        ))
+    assert payload["status"] == "ok"
+    applied = _events(emitter, "fs.code_edit.applied")
+    assert applied and applied[-1]["previews"]
+    preview = applied[-1]["previews"][0]
+    assert "+BETA" in preview["diff"] and "-beta" in preview["diff"]
+    assert applied[-1]["toolCallId"] == "call_code_edit"
 
 
 def test_write_file_event_redacts_secret_shaped_values(tmp_path, monkeypatch):
@@ -137,3 +163,62 @@ def test_diff_event_payload_none_without_a_diff():
     assert diff_event_payload({"path": "src/x.py"}) is None
     assert diff_event_payload(None) is None
     assert diff_event_payload({"diff": "   "}) is None
+
+
+def test_diagnostics_event_payload_counts_bounds_and_redacts():
+    from harness.code.events import diagnostics_event_payload
+
+    payload = {
+        "status": "ok", "engine": "lsp", "lsp": "ok", "file": "src/app.py",
+        "count": 2, "truncated": 0,
+        "diagnostics": [
+            {"severity": "error", "line": 3, "column": 5,
+             "message": 'password = "hunter2" is not valid here', "source": "ts"},
+            {"severity": "warning", "line": 9, "column": 1, "message": "unused import"},
+        ],
+    }
+    out = diagnostics_event_payload(payload)
+    assert out is not None
+    assert out["errors"] == 1 and out["warnings"] == 1
+    assert out["file"] == "src/app.py"
+    assert len(out["items"]) == 2
+    assert "hunter2" not in out["items"][0]["message"]
+    assert out["truncated"] == 0
+
+
+def test_diagnostics_event_payload_is_honest_about_unavailable_verdicts():
+    from harness.code.events import diagnostics_event_payload
+
+    # A clean verdict is reportable; a missing one is not a clean bill of health.
+    assert diagnostics_event_payload(
+        {"status": "ok", "engine": "lsp", "lsp": "ok", "diagnostics": []}
+    ) == {
+        "errors": 0, "warnings": 0, "count": 0, "shown": 0, "truncated": 0,
+        "engine": "lsp", "lsp": "ok", "file": "", "items": [],
+    }
+    assert diagnostics_event_payload(
+        {"status": "ok", "engine": "structural", "lsp": "timeout", "diagnostics": []}
+    ) is None
+    assert diagnostics_event_payload({"status": "failed"}) is None
+
+
+def test_a_change_event_carries_the_diagnostics_the_edit_introduced(tmp_path, monkeypatch):
+    root = tree(tmp_path)
+    monkeypatch.setenv("BLACK_ECLIPSE_CODE_ROOT", str(root))
+    registry, ctx, emitter = _ctx(root)
+    from harness.code import post_edit
+
+    monkeypatch.setattr(post_edit, "diagnostics_for", lambda *_args, **_kwargs: {
+        "status": "ok", "engine": "lsp", "lsp": "ok", "file": "src/new.py",
+        "count": 1, "truncated": 0,
+        "diagnostics": [{"severity": "error", "line": 1, "column": 5, "message": "invalid syntax"}],
+    })
+    result = _call(registry, "write_file", {
+        "path": "src/new.py", "content": "def (:\n", "createIfMissing": True,
+    }, ctx)
+    assert result.ok
+    preview = _events(emitter, "fs.write_file")[-1]["previews"][0]
+    assert preview["diagnostics"]["errors"] == 1
+    assert preview["diagnostics"]["items"][0]["message"] == "invalid syntax"
+
+

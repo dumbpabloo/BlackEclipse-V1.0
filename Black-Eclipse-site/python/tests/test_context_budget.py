@@ -85,23 +85,25 @@ def test_overhead_measurement_includes_real_per_run_blocks():
     assert with_blocks.history_allowance_chars < base.history_allowance_chars
 
 
-def test_absolute_char_ceiling_holds_on_a_huge_window():
-    req = _request(_turns(100, 1000))   # 100_000 chars
+def test_the_preset_tail_holds_on_a_huge_window():
+    req = _request(_turns(500, 1000))   # 500_000 chars
     budget = _budget(1_000_000)
-    # A KNOWN window spends its allowance on a token-budgeted tail (15k tokens
-    # = 60k chars), not the conservative unknown-window ceiling.
-    from harness.context_budget import KEEP_TAIL_CHARS
+    # A KNOWN 1M window uses the 750K preset: a 48k-token / 192k-char tail, not
+    # the conservative unknown-window ceiling and not the old fixed 15k tail.
+    from harness.context_budget import CONTEXT_PRESETS
 
-    assert budget.max_history_chars == KEEP_TAIL_CHARS
-    assert budget.keep_tail_tokens == 15_000
+    tail = CONTEXT_PRESETS[-1].keep_tail_tokens
+    assert budget.preset_id == "750k"
+    assert budget.keep_tail_tokens == tail
+    assert budget.max_history_chars == tail * 4
     kept, dropped = graph_module._bounded_history(req, budget)
-    assert sum(len(t.content) for t in kept) <= KEEP_TAIL_CHARS
+    assert sum(len(t.content) for t in kept) <= tail * 4
     assert dropped
 
 
 def test_known_window_keeps_a_token_budgeted_tail():
     """The tail is spent in tokens, not turns: newest survive, oldest compact."""
-    req = _request(_turns(100, 1000))   # 100 000 chars, ~25k tokens
+    req = _request(_turns(500, 1000))   # 500 000 chars, well over the 750K tail
     budget = _budget(1_000_000)
     kept, dropped = graph_module._bounded_history(req, budget)
     assert dropped, "the oldest turns should be compacted"
@@ -115,7 +117,7 @@ def test_known_window_keeps_a_token_budgeted_tail():
 
 
 def test_the_newest_turn_survives_even_when_it_alone_exceeds_the_tail():
-    turns = _turns(3, 100) + [{"role": "assistant", "content": "N" * 90_000}]
+    turns = _turns(5, 99_000) + [{"role": "assistant", "content": "N" * 99_000}]
     req = _request(turns)
     budget = _budget(1_000_000)
     kept, dropped = graph_module._bounded_history(req, budget)

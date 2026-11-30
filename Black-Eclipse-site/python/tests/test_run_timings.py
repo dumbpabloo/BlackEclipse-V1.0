@@ -59,6 +59,33 @@ def test_summary_omits_what_was_never_observed():
     assert summary["deltaCount"] == 0
 
 
+def test_summary_reports_the_cached_input_ratio_when_the_provider_did():
+    timings = RunTimings(FakeClock())
+    timings.observe("model.completed", {"promptTokens": 10_000, "cachedTokens": 7_500})
+    timings.observe("model.completed", {"promptTokens": 2_000, "cachedTokens": 500})
+    summary = timings.summary()
+    assert summary["promptTokens"] == 12_000
+    assert summary["cachedTokens"] == 8_000
+    assert summary["cachedRatio"] == round(8_000 / 12_000, 4)
+
+
+def test_a_provider_that_reports_no_usage_gets_no_invented_ratio():
+    timings = RunTimings(FakeClock())
+    timings.observe("model.completed", {})
+    timings.observe("model.completed", {"promptTokens": 0, "cachedTokens": 5_000})
+    summary = timings.summary()
+    assert "cachedRatio" not in summary
+    assert "cachedTokens" not in summary
+
+
+def test_cached_tokens_can_never_exceed_the_prompt_they_belong_to():
+    timings = RunTimings(FakeClock())
+    timings.observe("model.completed", {"promptTokens": 1_000, "cachedTokens": 9_999})
+    summary = timings.summary()
+    assert summary["cachedTokens"] == 1_000
+    assert summary["cachedRatio"] == 1.0
+
+
 def test_percentile_interpolates_and_handles_small_samples():
     assert percentile([], 50) is None
     assert percentile([4.0], 95) == 4.0
