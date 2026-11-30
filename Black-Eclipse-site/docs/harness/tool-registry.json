@@ -1,5 +1,5 @@
 {
-  "digest": "269d7ec0c7d83154",
+  "digest": "1767bda78c84ef60",
   "manifestVersion": "1",
   "toolCount": 1144,
   "tools": [
@@ -6390,7 +6390,7 @@
     },
     {
       "deprecated": false,
-      "description": "Save, list or remove persistent chart annotations (horizontal line, price zone, time marker) for a symbol/timeframe. Every annotation MUST cite a source or be marked isOpinion=true; an unsourced drawing is refused. Annotations survive restarts and render on the ECharts price chart.",
+      "description": "Save, list or remove persistent chart annotations (horizontal line, price zone, time marker) and attach comments to one annotation. Every annotation/comment MUST cite a source or be marked isOpinion=true; unsourced text is refused. Annotations survive restarts and render on the ECharts price chart.",
       "effect": "write",
       "inputSchema": {
         "properties": {
@@ -6398,12 +6398,18 @@
             "enum": [
               "add",
               "list",
+              "comment",
+              "comments",
               "remove"
             ],
             "type": "string"
           },
+          "body": {
+            "description": "comment text for action=comment",
+            "type": "string"
+          },
           "id": {
-            "description": "annotation id for remove",
+            "description": "annotation id for remove/comment/comments",
             "type": "string"
           },
           "isOpinion": {

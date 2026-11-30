@@ -289,6 +289,11 @@ _ADMIT_LOCAL_WRITES: frozenset[str] = frozenset({
     # binding and records every transition as an approval event + audit row.
     "ml_finetune_adapter",
     "ml_transition_model",
+    # A chart annotation is the operator's own local note on their own chart;
+    # the handler validates the source/opinion contract and persists it. It was
+    # advertised but had no admitting layer, so every call fell through to the
+    # MCP approver and was refused.
+    "chart_annotate",
 })
 
 
