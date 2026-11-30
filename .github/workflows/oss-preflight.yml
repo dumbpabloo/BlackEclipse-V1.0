@@ -12,9 +12,12 @@ name: Public-release preflight
 #
 # Full history is required: the check reads every ref, not just HEAD.
 
+# Triggers: a push to `main` and every pull request. A branch push duplicates
+# the pull-request run of the same commit (each Dependabot update used to run
+# this twice), so only `main` is watched directly. The check itself is unchanged.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
