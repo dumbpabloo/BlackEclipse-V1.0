@@ -12,9 +12,17 @@ name: CI
 # file and the job would always fail. A local DB backup belongs in `scripts/`,
 # not CI.
 
+# Triggers: a push to `main` (post-merge verification) and every pull request.
+#
+# WHY NOT every branch: a feature or Dependabot branch already gets this workflow
+# from its pull request, so a `push` run on the same commit produced a second,
+# identical set of checks - two CI runs per bot update, both attached to the
+# commit list. The merge gate is unchanged: the PR run still reports both
+# required check contexts (`typecheck · lint · unit · python · evals` and
+# `python suite (windows)`) and the ruleset is what enforces them.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
