@@ -50,14 +50,17 @@ describe("runtime install marker", () => {
 const PYTHON_STDLIB = new Set([
   "__future__",
   "dataclasses",
+  "datetime",
   "hashlib",
   "importlib",
   "io",
   "json",
   "math",
   "os",
+  "re",
   "sys",
   "typing",
+  "uuid",
   "warnings",
 ]);
 

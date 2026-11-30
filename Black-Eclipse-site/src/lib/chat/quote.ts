@@ -45,6 +45,7 @@ export function quoteFromSelection(
 
 /** A short, stable label for who the passage came from. */
 export function quoteSourceLabel(quote: MessageQuote): string {
+  if (quote.source) return quote.source;
   if (quote.author) return quote.author;
   return quote.role === 'assistant' ? 'Eclipse' : 'You';
 }
@@ -56,8 +57,11 @@ export function quoteSourceLabel(quote: MessageQuote): string {
  */
 export function buildQuoteContext(quote: MessageQuote): string {
   const source = quoteSourceLabel(quote);
+  const origin = quote.source
+    ? `The user quoted this passage from ${source}:`
+    : `The user quoted this passage from an earlier turn (${source}):`;
   return [
-    `The user quoted this passage from an earlier turn (${source}):`,
+    origin,
     '"""',
     quote.text,
     '"""',

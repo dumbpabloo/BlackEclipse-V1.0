@@ -280,3 +280,49 @@ export function inlineUrl(id: string, version?: number): string {
 export function thumbnailUrl(id: string): string {
   return `/api/artifacts/${encodeURIComponent(id)}/thumbnail`;
 }
+
+/** Page metadata for the real PDF viewer (page count + per-page sizes). */
+export async function getPdfMeta(id: string): Promise<{
+  pageCount: number;
+  pages: { index: number; width: number; height: number }[];
+  renderer: string;
+  textLayer: boolean;
+}> {
+  const body = await api<{
+    pageCount: number;
+    pages: { index: number; width: number; height: number }[];
+    renderer: string;
+    textLayer: boolean;
+  }>(`/api/artifacts/${encodeURIComponent(id)}/pdf`);
+  return {
+    pageCount: body.pageCount ?? 0,
+    pages: body.pages ?? [],
+    renderer: body.renderer ?? "unknown",
+    textLayer: Boolean(body.textLayer),
+  };
+}
+
+/** One page's text lines with normalized boxes, for the selectable text layer. */
+export async function getPdfPageText(
+  id: string,
+  page: number,
+): Promise<{
+  page: number;
+  width: number;
+  height: number;
+  hasTextLayer: boolean;
+  lines: { text: string; x: number; y: number; w: number; h: number }[];
+}> {
+  return api<{
+    page: number;
+    width: number;
+    height: number;
+    hasTextLayer: boolean;
+    lines: { text: string; x: number; y: number; w: number; h: number }[];
+  }>(`/api/artifacts/${encodeURIComponent(id)}/pdf/pages/${page}/text`);
+}
+
+/** A same-origin URL for one rasterized page at a raster scale. */
+export function pdfPageUrl(id: string, page: number, scale: number): string {
+  return `/api/artifacts/${encodeURIComponent(id)}/pdf/pages/${page}?scale=${scale.toFixed(2)}`;
+}

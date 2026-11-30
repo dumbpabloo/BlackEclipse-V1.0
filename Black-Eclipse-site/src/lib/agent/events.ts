@@ -12,7 +12,8 @@ import type {
   ResponseStatus,
   TurnChange,
 } from './response-model';
-import { coerceResponsePlan, sourceLabel, toolLabel } from './response-model';
+import { coerceChangeDiagnostics, coerceResponsePlan, sourceLabel, toolLabel } from './response-model';
+import { coerceToolCard } from './tool-cards';
 import type { CapabilityEventPhase } from '@/lib/harness/capability-types';
 import { refusalKey } from '@/lib/i18n/refusal-copy';
 
@@ -43,6 +44,8 @@ export type HarnessUiEvent =
       code?: string;
       /** Short user-safe result summary (e.g. "3 records") when reported. */
       summary?: string;
+      /** A deterministic card projected from the tool payload. */
+      card?: import('./tool-cards').ToolCard;
     }
   /**
    * File changes the runtime reported this step (with its bounded, redacted
@@ -317,6 +320,8 @@ function turnChangeFrom(record: Record<string, unknown>): TurnChange | null {
   const op = (str(record.op) ?? str(record.operation) ?? '').toLowerCase();
   const from = str(record.from);
   const diff = str(record.diff);
+  const toolCallId = str(record.toolCallId);
+  const diagnostics = coerceChangeDiagnostics(record.diagnostics);
   return {
     path,
     change: CHANGE_BY_OP[op] ?? 'modified',
@@ -325,6 +330,8 @@ function turnChangeFrom(record: Record<string, unknown>): TurnChange | null {
     ...(from ? { from } : {}),
     ...(diff ? { diff } : {}),
     ...(record.diffTruncated === true || record.truncated === true ? { truncated: true } : {}),
+    ...(toolCallId ? { toolCallIds: [toolCallId] } : {}),
+    ...(diagnostics ? { diagnostics } : {}),
   };
 }
 
@@ -429,6 +436,7 @@ export function normalizeHarnessEvent(
     const name = str(payload.name) ?? 'tool';
     const failed = event === 'tool.failed';
     const summary = str(payload.summary);
+    const card = coerceToolCard(payload.card);
     return {
       kind: 'activity_end',
       id: str(payload.toolCallId),
@@ -437,6 +445,7 @@ export function normalizeHarnessEvent(
       durationMs: num(payload.durationMs),
       code: failed ? str(payload.code) : undefined,
       ...(summary ? { summary } : {}),
+      ...(card ? { card } : {}),
     };
   }
 

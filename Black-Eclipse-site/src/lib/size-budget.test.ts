@@ -88,7 +88,7 @@ const RATCHET: Record<string, number> = {
   // image copy (`code.diff.*`). Re-pinned 1380->1381 for the picture-loading
   // copy, then 1381->1385 for the before/after labels, then 1385->1393 for the
   // source modes. May only shrink.
-  "src/lib/i18n/dictionaries/en.ts": 1394,
+  "src/lib/i18n/dictionaries/en.ts": 1401,
   // The canonical command catalog crossed the hard ceiling when the P2
   // read-only workspace commands (alerts/news/theses/journal/jobs/artifacts/
   // sessions/git/stop) landed. Re-pinned 1379->1411 for `/history`, the

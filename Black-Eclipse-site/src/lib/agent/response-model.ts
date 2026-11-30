@@ -6,6 +6,8 @@
 //
 // Nothing here talks to the network — it is pure data + formatting.
 
+import type { ToolCard } from './tool-cards';
+
 /** The coarse lifecycle of one assistant turn. */
 export type ResponseStatus =
   | 'queued'
@@ -117,6 +119,8 @@ export interface ActivityItem {
    * `execute_python`); absent everywhere else.
    */
   codePreview?: ActivityCodePreview;
+  /** A bounded card projected from the tool payload (never from model prose). */
+  card?: ToolCard;
   status: 'running' | 'completed' | 'failed';
   /** Wall-clock duration when the runtime reports one. Never fabricated. */
   durationMs?: number;
@@ -210,6 +214,87 @@ export function coerceResponsePlan(value: unknown): ResponsePlan | undefined {
  * preview. Fed by the runtime's change events (`code.patch.applied`,
  * `fs.*` with `previews`) — never re-derived on the client, never fabricated.
  */
+export interface ChangeDiagnostic {
+  severity: 'error' | 'warning' | 'information' | 'hint';
+  line?: number;
+  column?: number;
+  /** The compiler/linter message, already bounded and redacted by the runtime. */
+  message: string;
+  source?: string;
+  code?: string;
+}
+
+/**
+ * The diagnostics an edit introduced (or the runtime's honest "clean" verdict).
+ * `lsp` distinguishes a real clean verdict from an unavailable language server.
+ */
+export interface ChangeDiagnostics {
+  errors: number;
+  warnings: number;
+  count?: number;
+  shown?: number;
+  truncated?: number;
+  engine?: string;
+  lsp?: string;
+  items: ChangeDiagnostic[];
+}
+
+const DIAGNOSTIC_SEVERITIES = new Set<ChangeDiagnostic['severity']>([
+  'error', 'warning', 'information', 'hint',
+]);
+
+function intOr(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined;
+}
+
+function stringOr(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+/** Narrow an untrusted `diagnostics` payload; a malformed one is simply absent. */
+export function coerceChangeDiagnostics(value: unknown): ChangeDiagnostics | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const errors = intOr(record.errors);
+  const warnings = intOr(record.warnings);
+  const items = Array.isArray(record.items)
+    ? record.items
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item))
+        .map((item): ChangeDiagnostic | null => {
+          const message = stringOr(item.message);
+          if (!message) return null;
+          const severity = DIAGNOSTIC_SEVERITIES.has(item.severity as ChangeDiagnostic['severity'])
+            ? (item.severity as ChangeDiagnostic['severity'])
+            : 'error';
+          const line = intOr(item.line);
+          const column = intOr(item.column);
+          const source = stringOr(item.source);
+          const code = stringOr(item.code);
+          return {
+            severity,
+            message,
+            ...(line !== undefined ? { line } : {}),
+            ...(column !== undefined ? { column } : {}),
+            ...(source ? { source } : {}),
+            ...(code ? { code } : {}),
+          };
+        })
+        .filter((item): item is ChangeDiagnostic => item !== null)
+        .slice(0, 10)
+    : [];
+  if (errors === undefined && warnings === undefined && items.length === 0) return undefined;
+  return {
+    errors: errors ?? items.filter((item) => item.severity === 'error').length,
+    warnings: warnings ?? items.filter((item) => item.severity === 'warning').length,
+    ...(intOr(record.count) !== undefined ? { count: intOr(record.count) } : {}),
+    ...(intOr(record.shown) !== undefined ? { shown: intOr(record.shown) } : {}),
+    ...(intOr(record.truncated) !== undefined ? { truncated: intOr(record.truncated) } : {}),
+    ...(stringOr(record.engine) ? { engine: stringOr(record.engine) } : {}),
+    ...(stringOr(record.lsp) ? { lsp: stringOr(record.lsp) } : {}),
+    items,
+  };
+}
+
 export interface TurnChange {
   /** Workspace-relative path (for a move, the destination). */
   path: string;
@@ -226,6 +311,14 @@ export interface TurnChange {
   truncated?: boolean;
   /** How many separate edits this turn made to this path (1 when once). */
   edits?: number;
+  /**
+   * The tool call(s) that produced this change. The runtime stamps change
+   * events with the executing call id, so a chat row can own its diff without
+   * inferring it from ordering or a path guess. Absent on legacy messages.
+   */
+  toolCallIds?: string[];
+  /** Diagnostics the latest edit to this path introduced. */
+  diagnostics?: ChangeDiagnostics;
 }
 
 /** One delegated part of a parallel fan-out, as the runtime reported it. */
