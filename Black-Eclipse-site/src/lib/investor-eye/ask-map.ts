@@ -27,6 +27,8 @@ export interface AskContext {
   }>;
   signals: Array<{ title: string; country?: string | null; severity?: string; reasons?: string[] }>;
   portfolioCountries: number;
+  /** Book weights by country, independent of whether exposure rows loaded yet. */
+  weights: Array<{ iso2: string; name: string; weight: number }>;
 }
 
 export interface AskAnswer {
@@ -43,13 +45,13 @@ export interface AskAnswer {
 }
 
 const LAYER_WORDS: Array<{ re: RegExp; layers: LayerId[] }> = [
-  { re: /\bshipping|maritime|port|vessel|chokepoint|cable\b/i, layers: ['shipping', 'chokepoints', 'ports', 'cables'] },
-  { re: /\benergy|oil|gas|power|utilit/i, layers: ['energy', 'commodities'] },
-  { re: /\btrade|tariff|sanction|export|import/i, layers: ['trade'] },
-  { re: /\bsatellite|orbit|space|gps|starlink|comms\b/i, layers: ['satellites'] },
-  { re: /\bflight|aircraft|airspace|air freight|plane\b/i, layers: ['flights'] },
-  { re: /\bdatacenter|data center|dam|infrastructure|hydro\b/i, layers: ['datacenters', 'dams'] },
-  { re: /\bconflict|war|military|attack|defen[cs]e\b/i, layers: ['conflict'] },
+  { re: /\b(?:shipping|maritime|ports?|vessels?|chokepoints?|cables?)\b/i, layers: ['shipping', 'chokepoints', 'ports', 'cables'] },
+  { re: /\b(?:energy|oil|gas|power|utilit(?:y|ies))\b/i, layers: ['energy', 'commodities'] },
+  { re: /\b(?:trade|tariffs?|sanctions?|exports?|imports?)\b/i, layers: ['trade'] },
+  { re: /\b(?:satellites?|orbit|space|gps|starlink|comms)\b/i, layers: ['satellites'] },
+  { re: /\b(?:flights?|aircraft|airspace|air freight|planes?)\b/i, layers: ['flights'] },
+  { re: /\b(?:datacenters?|data centers?|dams?|infrastructure|hydro)\b/i, layers: ['datacenters', 'dams'] },
+  { re: /\b(?:conflict|war|military|attack|defen[cs]e)\b/i, layers: ['conflict'] },
   { re: /\bearthquake|fire|weather|disaster|storm|flood\b/i, layers: ['weather', 'fires'] },
   { re: /\bportfolio|holding|book|position|exposure\b/i, layers: ['portfolio'] },
 ];
@@ -107,14 +109,21 @@ export function answerMapQuestion(query: string, ctx: AskContext): AskAnswer {
   for (const rule of LAYER_WORDS) if (rule.re.test(text)) rule.layers.forEach((l) => layers.add(l));
 
   // Portfolio intent.
-  if (/\bportfolio|holding|book|position|my exposure\b/i.test(text)) {
+  if (/\b(?:portfolio|holdings?|book|positions?|my exposure)\b/i.test(text)) {
     const top = ctx.rows.filter((r) => r.portfolioWeight > 0).sort((a, b) => b.portfolioWeight - a.portfolioWeight).slice(0, 3);
-    const iso = top.map((r) => r.iso2);
+    const weighted = (top.length > 0 ? top.map((r) => ({ iso2: r.iso2, name: r.name, weight: r.portfolioWeight })) : ctx.weights)
+      .sort((a, b) => b.weight - a.weight)
+      .slice(0, 3);
+    const iso = weighted.map((r) => r.iso2);
+    const named = weighted.map((w) => {
+      const row = ctx.rows.find((r) => r.iso2 === w.iso2);
+      return `${w.name} ${(w.weight * 100).toFixed(1)}%${row ? `, ${row.eventCount} observed` : ''}`;
+    });
     layers.add('portfolio');
     return {
       answer: ctx.portfolioCountries === 0
         ? 'No portfolio weights are loaded, so there is nothing to overlay. Add holdings in Portfolio, then ask again.'
-        : `${ctx.portfolioCountries} countries carry book weight. The largest are ${top.map((r) => `${r.name} ${(r.portfolioWeight * 100).toFixed(1)}%`).join(', ')}. Across those countries, ${top.reduce((n, r) => n + r.eventCount, 0)} observed events are in the current window, ${top.reduce((n, r) => n + r.highCount, 0)} of them high or critical.`,
+        : `${ctx.portfolioCountries} countries carry book weight. The largest are ${named.join(', ')}. ${top.length > 0 ? `Across those countries, ${top.reduce((n, r) => n + r.eventCount, 0)} observed events are in the current window, ${top.reduce((n, r) => n + r.highCount, 0)} of them high or critical.` : 'Exposure rows are still loading; the weights above are the live book.'}`,
       highlights: iso,
       layers: [...layers],
       note: 'PORTFOLIO EXPOSURE · OBSERVED EVENTS ONLY',
@@ -156,7 +165,7 @@ export function answerMapQuestion(query: string, ctx: AskContext): AskAnswer {
   }
 
   // Channel / "what changed" questions.
-  if (/\bshipping|maritime|port|vessel|chokepoint|cable\b/i.test(text)) {
+  if (/\b(?:shipping|maritime|ports?|vessels?|chokepoints?|cables?)\b/i.test(text)) {
     const top = ctx.rows.filter((r) => r.eventCount > 0).sort((a, b) => b.exposureScore - a.exposureScore).slice(0, 3);
     const signal = ctx.signals.find((s) => /shipping|port|vessel|maritime|trade/i.test(s.title));
     return {
@@ -168,7 +177,7 @@ export function answerMapQuestion(query: string, ctx: AskContext): AskAnswer {
     };
   }
 
-  if (/\bsatellite|orbit|space|gps|starlink|comms\b/i.test(text)) {
+  if (/\b(?:satellites?|orbit|space|gps|starlink|comms)\b/i.test(text)) {
     return {
       answer: 'Satellite layer enabled. Positions are propagated from public CelesTrak TLEs in the browser; use the Space & Air pane for live overhead assets, aircraft and recent imagery. Orbital position is not a signal by itself — pair it with cable, datacenter or conflict exposure.',
       highlights: [],
@@ -178,7 +187,7 @@ export function answerMapQuestion(query: string, ctx: AskContext): AskAnswer {
     };
   }
 
-  if (/\bflight|aircraft|airspace|air freight|plane\b/i.test(text)) {
+  if (/\b(?:flights?|aircraft|airspace|air freight|planes?)\b/i.test(text)) {
     return {
       answer: 'Flight layer enabled. The sample comes from OpenSky ADS-B (5-minute cache). Coverage is uneven; treat it as air-freight/airspace context, not a complete traffic count.',
       highlights: [],
