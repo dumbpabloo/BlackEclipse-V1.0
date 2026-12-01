@@ -520,13 +520,20 @@ function pointInPolygon(
 }
 
 /** The globe texture for the already-registered world geometry. */
-export async function worldGlobeTexture(skin: GlobeSkin = 'black'): Promise<string> {
-  // `black` uses NASA's VIIRS City Lights / "Earth at Night" equirectangular
-  // imagery (public domain, bundled at /geo/earth-night.jpg). It is genuinely
-  // black — no blue ocean fill, no bloom — with real city lights as the only
-  // surface detail. The vector texture remains the fallback for light mode and
-  // for any future non-photographic surface.
-  if (skin === 'black') return '/geo/earth-night.jpg';
+export async function worldGlobeTexture(
+  skin: GlobeSkin = 'black',
+  brightness: 'dim' | 'standard' | 'bright' = 'standard',
+): Promise<string> {
+  // `black` uses NASA's VIIRS City Lights / "Earth at Night" imagery (public
+  // domain) composited with a darkened monochrome Blue Marble relief. It is
+  // genuinely black — no blue ocean fill, no bloom — while the continents stay
+  // readable. Three pre-baked exposures avoid runtime WebGL filters, which would
+  // also dim the event pins and cables.
+  if (skin === 'black') {
+    return brightness === 'standard'
+      ? '/geo/earth-night.jpg'
+      : `/geo/earth-night-${brightness}.jpg`;
+  }
   const features = await ensureWorldMapRegistered();
   return buildGlobeTexture(features, skin);
 }

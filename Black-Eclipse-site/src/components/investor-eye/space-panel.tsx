@@ -19,12 +19,14 @@ import type { FlightsPayload } from '@/lib/investor-eye/flights';
 import { cn } from '@/lib/utils';
 
 export function SpacePanel({
-  satellites, positions, flights, focus,
+  satellites, positions, flights, focus, globeBrightness, onGlobeBrightness,
 }: {
   satellites: SatellitePayload | null;
   positions: SatellitePosition[];
   flights: FlightsPayload | null;
   focus: { name: string; lon: number; lat: number } | null;
+  globeBrightness: 'dim' | 'standard' | 'bright';
+  onGlobeBrightness: (level: 'dim' | 'standard' | 'bright') => void;
 }) {
   const byCategory = useMemo(() => {
     const counts = new Map<SatelliteCategory, number>();
@@ -61,6 +63,31 @@ export function SpacePanel({
             {SATELLITE_CATEGORY_LABEL[cat]} <span className="font-mono text-foreground/75">{count}</span>
           </span>
         ))}
+      </div>
+
+      <div>
+        <div className="mb-1 flex items-center justify-between font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-muted-foreground/60">
+          <span>Globe exposure</span>
+          <span className="font-mono text-[7px] font-normal normal-case tracking-normal text-muted-foreground/45">black · no glow</span>
+        </div>
+        <div className="flex gap-1">
+          {(['dim', 'standard', 'bright'] as const).map((level) => (
+            <button
+              key={level}
+              type="button"
+              onClick={() => onGlobeBrightness(level)}
+              aria-pressed={globeBrightness === level}
+              className={cn(
+                'flex-1 rounded border px-1.5 py-1 font-mono text-[7.5px] uppercase tracking-wider cursor-pointer',
+                globeBrightness === level
+                  ? 'border-primary/40 bg-primary/12 text-primary'
+                  : 'border-white/10 text-muted-foreground/65 hover:text-foreground',
+              )}
+            >
+              {level}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div>
