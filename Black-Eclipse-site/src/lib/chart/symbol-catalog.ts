@@ -13,9 +13,15 @@ export interface CatalogSuggestion {
 
 const CRYPTO: CatalogSuggestion[] = [
   { symbol: 'BTCUSDT', name: 'Bitcoin / TetherUS', marketId: 'CRYPTO', currency: 'USDT' },
+  { symbol: 'BTCUSDC', name: 'Bitcoin / USDC', marketId: 'CRYPTO', currency: 'USDC' },
+  { symbol: 'BTCFDUSD', name: 'Bitcoin / FDUSD', marketId: 'CRYPTO', currency: 'FDUSD' },
+  { symbol: 'WBTCUSDT', name: 'Wrapped Bitcoin / TetherUS', marketId: 'CRYPTO', currency: 'USDT' },
   { symbol: 'ETHUSDT', name: 'Ethereum / TetherUS', marketId: 'CRYPTO', currency: 'USDT' },
+  { symbol: 'ETHUSDC', name: 'Ethereum / USDC', marketId: 'CRYPTO', currency: 'USDC' },
   { symbol: 'SOLUSDT', name: 'Solana / TetherUS', marketId: 'CRYPTO', currency: 'USDT' },
+  { symbol: 'SOLUSDC', name: 'Solana / USDC', marketId: 'CRYPTO', currency: 'USDC' },
   { symbol: 'BNBUSDT', name: 'BNB / TetherUS', marketId: 'CRYPTO', currency: 'USDT' },
+  { symbol: 'BNBUSDC', name: 'BNB / USDC', marketId: 'CRYPTO', currency: 'USDC' },
   { symbol: 'XRPUSDT', name: 'XRP / TetherUS', marketId: 'CRYPTO', currency: 'USDT' },
   { symbol: 'DOGEUSDT', name: 'Dogecoin / TetherUS', marketId: 'CRYPTO', currency: 'USDT' },
   { symbol: 'ADAUSDT', name: 'Cardano / TetherUS', marketId: 'CRYPTO', currency: 'USDT' },
