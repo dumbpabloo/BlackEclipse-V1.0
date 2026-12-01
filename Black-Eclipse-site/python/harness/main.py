@@ -97,7 +97,7 @@ from .routers.quant_research import router as quant_research_router
 from .routers.quant_system import router as quant_system_router
 from .routers.projects import router as projects_router
 from .routers.gallery import router as gallery_router
-from .routers.pine import router as pine_router
+from .routers.venues import router as venues_router
 from .routers.sharing import router as sharing_router
 from .routers.research import router as research_router
 from .routers.research_data import router as research_data_router
@@ -190,7 +190,7 @@ app.include_router(quant_live_router)
 app.include_router(quant_system_router)
 app.include_router(projects_router)
 app.include_router(gallery_router)
-app.include_router(pine_router)
+app.include_router(venues_router)
 app.include_router(sharing_router)
 app.include_router(research_router)
 app.include_router(research_data_router)

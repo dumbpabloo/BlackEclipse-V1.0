@@ -517,7 +517,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
       <div className="min-h-0 flex-1">
         {rightMode === 'orderflow' ? (
           orderflowTab === 'tape' ? (
-            <div className="glass-card flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-[var(--ct-line)]">
+            <div className="glass-card flex h-full min-h-0 flex-col overflow-hidden border border-[var(--ct-line)]">
               <div className="min-h-0 flex-[1.05]">
                 <DomPanel
                   symbol={layout.symbol}
@@ -703,7 +703,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
           </div>
         )}
 
-        <main className="min-w-0 flex-1 overflow-hidden rounded-xl border border-white/[0.06] bg-black shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+        <main className="chart-glass min-w-0 flex-1 overflow-hidden rounded-xl border border-white/[0.06] bg-black shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
           {layout.panes === 1 ? (
             <CanvasChart
               symbol={layout.symbol}

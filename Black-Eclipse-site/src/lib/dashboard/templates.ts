@@ -254,8 +254,7 @@ export const DASHBOARD_TEMPLATES: DashboardTemplate[] = [
     build: ids => buildFromSpecs([
       grid(2,
         { id: 'eclipse-chart', h: 460 },
-        { id: 'tradingview-chart', h: 460 },
-      ),
+            ),
       grid(3,
         { id: 'candle-chart', h: 440 },
         { id: 'trade-tape', h: 320, frame: false },

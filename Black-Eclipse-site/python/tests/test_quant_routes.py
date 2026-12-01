@@ -9,14 +9,12 @@ from __future__ import annotations
 
 
 def _paths() -> set[str]:
-    from harness.routers.pine import router as pine_router
     from harness.routers.projects import router as projects_router
     from harness.routers.quant import router
     from harness.routers.quant_reports import router as reports_router
 
     return ({getattr(r, "path", "") for r in router.routes}
             | {getattr(r, "path", "") for r in reports_router.routes}
-            | {getattr(r, "path", "") for r in pine_router.routes}
             | {getattr(r, "path", "") for r in projects_router.routes})
 
 
@@ -73,8 +71,6 @@ def test_advanced_quant_routes_registered():
         "/quant/edge-report",
         "/quant/experiments/{experiment_id}/figures",
         "/quant/experiments/{experiment_id}/figures/{figure}",
-        "/quant/pine",
-        "/quant/pine/report",
         "/projects",
         "/projects/{project_id}",
         "/projects/{project_id}/digest",

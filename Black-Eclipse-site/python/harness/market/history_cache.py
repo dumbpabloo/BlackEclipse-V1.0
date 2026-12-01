@@ -8,7 +8,7 @@ and a later request for the same window is served from them.
 That is the engineering half of "bundled data". It does not buy a vendor's
 history - it buys **one copy of the history Eclipse has already seen**, on the
 machine, offline, reproducible. The same bars then feed the backtest, the
-regime classifier, the Monte-Carlo, the Pine engine and the trade-log
+regime classifier, the Monte-Carlo and the trade-log
 analysis, so all five agree by construction.
 
 The rules:

@@ -97,7 +97,7 @@ export interface PriceBar {
   volume: number | null;
 }
 
-interface TradingViewChartProps {
+interface AssetDetailChartProps {
   symbol: string;
   onClose: () => void;
   stockName?: string;
@@ -156,7 +156,7 @@ const GLOSSARY: Record<string, string> = {
   fdv: 'Value of all possible coins, even those not released yet.',
 };
 
-export function TradingViewChart({
+export function AssetDetailChart({
   symbol,
   onClose,
   stockName,
@@ -195,7 +195,7 @@ export function TradingViewChart({
   beta = 'N/A',
   dividendRate = 'N/A',
   fdv = 'N/A',
-}: TradingViewChartProps) {
+}: AssetDetailChartProps) {
   const [showGlossary, setShowGlossary] = useState(false);
   const [chartView, setChartView] = useState<'interactive' | 'history'>('interactive');
   const [fundSection, setFundSection] = useState<FundamentalSectionId>('overview');

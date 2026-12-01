@@ -1,6 +1,6 @@
 """Strategy venues — one seam for every DSL Eclipse can run.
 
-A *venue* is a place a strategy can be written in: Pine Script, NinjaScript,
+A *venue* is a place a strategy can be written in: NinjaScript,
 PowerLanguage, EasyLanguage. Each venue has an ENGINE - something that can
 actually execute that language. A venue without an engine is not a broken
 feature; it is a **named capability gap**, and this module makes that explicit
@@ -8,8 +8,8 @@ rather than leaving it to be discovered.
 
 The seam exists so that adding a venue is a registration, not a refactor: a
 venue declares whether it can run, what it needs installed, and how to reach
-its engine. The Pine venue is the one with an engine today (the isolated
-`pine-engine/` program); the other three report exactly why they cannot run.
+its engine. None of the remaining venues ships an engine; each reports exactly
+why it cannot run.
 
 The honesty rule: a venue never claims to work. `available` is False, and
 `reason` says what is missing, until its engine is actually installed and
@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 #: The venues Eclipse knows about. Adding one is a line here plus its engine.
-VENUE_IDS: tuple[str, ...] = ("pine", "ninjascript", "powerlanguage", "easylanguage")
+VENUE_IDS: tuple[str, ...] = ("ninjascript", "powerlanguage", "easylanguage")
 
 
 @dataclass
@@ -58,27 +58,6 @@ class Venue:
         }
 
 
-def _pine_venue() -> Venue:
-    """The Pine venue: an isolated engine, probed rather than assumed."""
-    from ..market.series_store import get_series_store  # noqa: F401 - import check
-    from .pine import PineRunner
-
-    runner = PineRunner()
-    reason = runner.unavailable_reason()
-    return Venue(
-        id="pine",
-        name="Pine Script",
-        language="Pine Script (v5/v6)",
-        engine="pine-engine (pinets)",
-        unavailable_reason=reason,
-        runner=runner.run if reason is None else None,
-        extension=".pine",
-        notes=("Runs in a separate program so the AGPL engine never links into "
-                "the app. The bars come from Eclipse, so the script is evaluated "
-                "on the data the caller already holds."),
-    )
-
-
 def _unavailable_venue(venue_id: str, name: str, language: str, extension: str,
                         reason: str, notes: str) -> Venue:
     return Venue(id=venue_id, name=name, language=language, engine=None,
@@ -88,7 +67,6 @@ def _unavailable_venue(venue_id: str, name: str, language: str, extension: str,
 def build_venues() -> dict[str, Venue]:
     """Every venue, with its real availability."""
     return {
-        "pine": _pine_venue(),
         "ninjascript": _unavailable_venue(
             "ninjascript", "NinjaScript", "C# (NinjaTrader)", ".cs",
             "no NinjaScript engine is installed; the venue needs a C# runtime "

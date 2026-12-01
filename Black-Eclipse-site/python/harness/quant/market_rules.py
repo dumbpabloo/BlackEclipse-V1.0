@@ -1,7 +1,7 @@
 """Market execution rules — what a trading market permits, separate from cost.
 
 **Naming, stated once.** `quant/venues.py` uses "venue" for a strategy
-*language* (Pine, NinjaScript, …). This module uses **market** for a place that
+*language* (NinjaScript, EasyLanguage, …). This module uses **market** for a place that
 trades instruments (US equities, A-shares, Hong Kong, crypto). The two are
 different axes and must not be conflated.
 

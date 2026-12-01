@@ -1131,7 +1131,7 @@ def register_advanced_tools(registry: Any) -> list[str]:
 
     _def("list_strategy_venues",
          "Every strategy language Eclipse knows, and whether it can run RIGHT NOW: "
-         "Pine Script runs in an isolated engine; the other venues name exactly "
+         "Other strategy languages name exactly "
          "what is missing. Never claims a venue works when it does not.",
          list_strategy_venues, {"type": "object", "properties": {},
                                  "required": []}, 30_000)

@@ -6,6 +6,18 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-01
 
+- **feat(charts): remove the TradingView chart and Pine runtime.** Deleted the
+  TradingView embed (`embedded-chart.tsx`), provider (`tradingview-provider.ts`),
+  dashboard widget, provider option and `getTradingViewSymbol`; renamed the
+  company detail overlay to `asset-detail-chart.tsx` / `AssetDetailChart`
+  (it already rendered the native chart). Removed `pine-engine/`, its npm setup
+  script, the Python `quant/pine*` runner/repair/report/tools, `/quant/pine`
+  router, the `run_pine_script`/`grade_pine_script` tools, the Pine strategy
+  venue and its tests. `docs/pine.md` is marked Stale. The TradingView
+  **market-scan data source** remains (it feeds prices, not charts).
+  docs updated: `docs/NAVIGATION.md`, `docs/ARCHITECTURE.md`,
+  `docs/charting-and-orderflow.md`, `docs/pine.md`, `docs/CHANGELOG.md`.
+
 - **fix(globe): grey-highlight land mask instead of a photo composite.** The
   photographic relief went from too dark to too bright depending on the ocean
   and ice in frame. The surface is now a pre-rendered **grey land mask** (land +

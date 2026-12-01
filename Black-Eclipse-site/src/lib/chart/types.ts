@@ -1,8 +1,7 @@
 // ── Eclipse Chart — core types ────────────────────────────────────────────────
-// Framework-agnostic contracts shared by every chart provider. The ChartWidget
+// Framework-agnostic contracts shared by the native chart. The ChartWidget
 // only talks to these types; it never depends on a specific renderer or data
-// source. This is the seam that lets users switch between Eclipse and TradingView
-// without the rest of BlackEclipse changing.
+// source.
 
 /** One normalized OHLCV bar. Mirrors the shape served by /api/price-history. */
 export interface PriceBar {
@@ -32,8 +31,8 @@ export type ChartType =
   | 'heikin-ashi'
   | 'histogram';
 
-/** A chart provider — Eclipse (native) or TradingView (embed). */
-export type ChartProviderId = 'eclipse' | 'tradingview';
+/** A chart provider - Eclipse (native). */
+export type ChartProviderId = 'eclipse';
 
 /**
  * The bar-unit viewport a provider exposes: pixels per bar, bars between the

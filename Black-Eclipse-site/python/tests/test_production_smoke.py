@@ -72,7 +72,7 @@ def test_the_venue_surface_answers_and_names_the_gaps(client):
     assert response.status_code == 200, response.text
     venues = response.json()["venues"]
     ids = [v["id"] for v in venues]
-    assert ids == ["pine", "ninjascript", "powerlanguage", "easylanguage"]
+    assert ids == ["ninjascript", "powerlanguage", "easylanguage"]
     for venue in venues:
         if not venue["available"]:
             assert venue["reason"], venue["id"]
@@ -106,10 +106,3 @@ def test_a_run_that_needs_a_provider_refuses_honestly(client):
     assert body.get("detail"), body
 
 
-def test_the_pine_route_reports_whether_the_engine_is_installed(client):
-    response = client.get("/quant/pine")
-    assert response.status_code == 200, response.text
-    payload = response.json()
-    assert "available" in payload
-    if not payload["available"]:
-        assert payload.get("reason")
