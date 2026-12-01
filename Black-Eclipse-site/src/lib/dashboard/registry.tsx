@@ -42,7 +42,7 @@ import {
 import { CryptoTvlWidget, CryptoLiquidationsWidget } from './crypto-widgets';
 import {
   AssetChartWidget, EconomicDataChartWidget, FundPerformanceChartWidget, FundsComparisonChartWidget, MacroSnapshotWidget,
-  TradingViewChartWidget, EclipseChartWidget,
+  EclipseChartWidget,
 } from './chart-widgets';
 import { MarketHeatmapWidget } from './heatmap-widget';
 import { HEATMAP_MARKETS } from '@/lib/heatmap';
@@ -251,8 +251,6 @@ const CORE_WIDGETS: WidgetDefinition[] = [
   // Charts default to the active market tab's lead instrument; the Symbol
   // field pins a specific one, and the Market field pins the data market.
   mdef('eclipse-chart', 'markets', 'Eclipse Chart', 'Native BlackEclipse chart — opens on the active market, symbol configurable.', 'candlestick', ['large', 'full'], (p) => <EclipseChartWidget placement={p} />, undefined,
-    [{ key: 'symbol', label: 'Symbol', type: 'symbol', placeholder: 'Search any symbol (blank = market default)…' }]),
-  mdef('tradingview-chart', 'markets', 'TradingView Chart', 'Full TradingView chart — opens on the active market, symbol configurable.', 'candlestick', ['large', 'full'], (p) => <TradingViewChartWidget placement={p} />, undefined,
     [{ key: 'symbol', label: 'Symbol', type: 'symbol', placeholder: 'Search any symbol (blank = market default)…' }]),
   def('economic-chart', 'macro', 'Economic Data Chart', 'Economic series line chart (US CPI).', 'line-chart', ['large', 'full'], () => <EconomicDataChartWidget />, ['econ:series:us-cpi']),
   def('fund-performance-chart', 'portfolio', 'Portfolio Performance', 'All funds indexed vs the benchmarks you pick.', 'line-chart', ['large', 'full'], (p) => <FundPerformanceChartWidget placement={p} />, undefined,

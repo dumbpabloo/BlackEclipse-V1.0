@@ -43,7 +43,6 @@ export const CENTRE_TRACKS = 3;
 export const WIDGET_FRAME_HEIGHT: Record<string, number> = {
   // Charts / maps / media
   'eclipse-chart': 460,
-  'tradingview-chart': 460,
   'asset-chart': 400,
   'candle-chart': 440,
   'economic-chart': 400,

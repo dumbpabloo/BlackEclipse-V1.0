@@ -73,7 +73,7 @@ None of that requires Rust or a GPU. The pragmatic Eclipse build is:
   (`python/harness/quant`, `python/harness/charts`);
 * **JDdS tables** for trades and depth snapshots, so orderflow is replayable
   offline and the AI can query it;
-* **Pine (already isolated in `pine-engine/`) as the indicator language**,
+* **Native engine indicators** as the indicator language (the Pine runtime was removed 2026-12-01),
   with flowsurface's presentation/warmup ideas applied to it — not a second
   DSL;
 * **canvas overlay** for footprint text density, drawings and the heatmap only
@@ -931,7 +931,7 @@ The existing `panes` field in `ChartState` is the seam — extend it with
 |---|---|---|---|
 | **A. Extend the TS registry** | add trade-aware inputs, incremental cache, warmup | low | re-implements a language eventually |
 | **B. Wire Pine into the chart** | `pine-engine/` already evaluates scripts on supplied bars; add live-bar preview, warmup, plot→layer mapping | medium | AGPL boundary must stay (child process) |
-| **C. Vendor `indicator-engine`** | Apache-2.0 Rust library; expose as a sidecar binary/CLI with JSON I/O (same pattern as pine-engine) | high | a third language in the product |
+| **C. Vendor `indicator-engine`** | Apache-2.0 Rust library; expose as a sidecar binary/CLI with JSON I/O | high | a third language in the product |
 
 **Recommendation: B for user scripts, A for built-ins.** Pine is the language
 traders already own, and the boundary already exists and is documented. Adopt
@@ -1081,7 +1081,7 @@ generic panel with a chart in it.
 | Sidebar position | immediately after `Eclipse Agent`, **before** `Dashboard` |
 | Deep link | `?tab=charts` (plus `&symbol=`, `&tf=`, `&layout=`) |
 | Icon | `ChartCandlestick` (already in the icon surface) |
-| Relationship to existing surfaces | *Charts* = one instrument, deep analysis (panes + orderflow + studies). *Chart Workspace* (`market-workspace`) stays the free-form many-panel board. *Company detail* (`tradingview-chart.tsx`) keeps its embedded chart. All three use the same upgraded `ChartProvider`, so the UX work lands everywhere. |
+| Relationship to existing surfaces | *Charts* = one instrument, deep analysis (panes + orderflow + studies). *Chart Workspace* (`market-workspace`) stays the free-form many-panel board. *Company detail* (`asset-detail-chart.tsx`) keeps its embedded chart. All three use the same upgraded `ChartProvider`, so the UX work lands everywhere. |
 
 Why a new page rather than another panel type: the existing workspace kernel is
 a 12-column *board* (charts, news, fundamentals, AI…), and the dashboard is a

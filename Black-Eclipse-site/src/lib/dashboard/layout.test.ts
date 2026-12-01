@@ -17,7 +17,7 @@ const IDS = [
   'geopolitics', 'maritime', 'crypto-markets', 'trade-tape', 'sparklines',
   'crypto-ticker', 'polymarket', 'forex-pairs', 'stock-screener', 'asset-chart',
   'live-tv', 'watchlist', 'commodities',
-  'tradingview-chart', 'journal-performance', 'active-alerts', 'candle-chart',
+  'journal-performance', 'active-alerts', 'candle-chart',
   'investor-eye', 'investor-eye-map',
   'mp-indices', 'mp-movers', 'mp-breadth', 'mp-snapshot', 'mp-hours',
   'mp-forex', 'mp-commodities', 'mp-crypto', 'mp-fear-greed',

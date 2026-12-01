@@ -11,7 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { TabBar } from '@/components/ui/tab-bar';
 import { PageHeader } from '@/components/layout/page-header';
-import { TradingViewChart } from './tradingview-chart';
+import { AssetDetailChart } from './asset-detail-chart';
 import { cn } from '@/lib/utils';
 import { TopLoader } from '@/components/ui/top-loader';
 import { useCommandStore } from '@/lib/search/store';
@@ -2711,9 +2711,9 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
 
       </div>
       
-      {/* TradingView Detail Chart Analysis Screen Page Overlay */}
+      {/* Asset detail chart + fundamentals overlay */}
       {selectedAnalysisStock && (
-        <TradingViewChart
+        <AssetDetailChart
           symbol={selectedAnalysisStock.symbol}
           stockName={selectedAnalysisStock.name}
           peRatio={selectedAnalysisStock.peRatio} forwardPE={selectedAnalysisStock.forwardPE}

@@ -33,7 +33,6 @@ from .desk_tools import DESK_TOOLS, register_desk_tools
 from .discovery_tools import DISCOVERY_TOOLS, register_discovery_tools
 from .nodes import REGISTRY
 from .ops_tools import OPS_TOOLS, register_strategy_ops_tools
-from .pine_tools import PINE_TOOLS, register_pine_tools
 from .engine import BacktestConfig, BacktestResult, run_backtest, run_portfolio_backtest
 from .errors import QuantError, StoreUnavailable
 from .montecarlo import MonteCarloConfig, MonteCarloEngine
@@ -1284,10 +1283,8 @@ def register_quant_tools(registry: Any) -> list[str]:
     # Advanced tools (engine/costs/OOS/bootstrap/multiple-testing/options/futures);
     # imported lazily to avoid a cycle with `advanced_tools`.
     from .advanced_tools import register_advanced_tools
-    from .pine_tools import PINE_TOOLS, register_pine_tools
 
     register_advanced_tools(registry)
-    register_pine_tools(registry)
     register_desk_tools(registry)
     register_discovery_tools(registry)
 
@@ -1334,7 +1331,7 @@ QUANT_TOOLS: tuple[str, ...] = (
     "run_out_of_sample_test", "run_bootstrap_test", "compare_backtests",
     "run_multiple_testing_diagnostics", "price_option", "implied_volatility",
     "analyze_option_strategy", "build_continuous_contract", "run_regime_monte_carlo", "grade_strategy_edge", "analyse_trade_log",
-    "list_strategy_venues", "run_prop_firm_simulation", "list_prop_firm_rules", "generate_edge_report", *PINE_TOOLS,
+    "list_strategy_venues", "run_prop_firm_simulation", "list_prop_firm_rules", "generate_edge_report",
     *DESK_TOOLS, *DISCOVERY_TOOLS,
     # Quant Research Intelligence (literal to avoid an import cycle; parity is
     # asserted by test_quant_research_tools.py).

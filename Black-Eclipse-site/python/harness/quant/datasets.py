@@ -46,7 +46,7 @@ async def fetch_series(
 
     # The DURABLE cache comes first: history the runtime has already paid for
     # is kept on this machine, so a repeat run is served from it and the whole
-    # stack (the backtest, the regimes, the Monte-Carlo, Pine, the trade-log
+    # stack (the backtest, the regimes, the Monte-Carlo and the trade-log
     # analysis) reads the SAME local bars.
     cache = getattr(gateway, "history_cache", None)
     if cache is not None and getattr(cache, "available", False):

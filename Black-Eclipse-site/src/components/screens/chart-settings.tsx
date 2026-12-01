@@ -218,7 +218,7 @@ export function ChartSettingsPanel() {
           <h2 id="chart-settings-title" className="font-serif text-lg font-semibold">Charts</h2>
         </div>
         <p className="text-xs text-muted-foreground mt-2 leading-relaxed">Customize chart colors per widget type. Changes apply instantly and save locally in this browser on this device, without an account or server setup.</p>
-        <p className="text-xs text-muted-foreground mt-2 leading-relaxed">TradingView embeds retain their own color controls. Fund accents and saved drawings are retained.</p>
+        <p className="text-xs text-muted-foreground mt-2 leading-relaxed">Charts render with the native Eclipse engine; theme tokens apply to the chart, drawings and axes.</p>
       </div>
       {!storageAvailable && <p role="status" className="text-xs text-destructive">Browser storage is unavailable. Colors apply for this session but may not survive a reload.</p>}
 

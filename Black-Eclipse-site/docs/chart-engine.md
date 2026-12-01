@@ -462,7 +462,7 @@ database and rendered by the ECharts history chart.
 - **Render.** `src/lib/charts/annotations.ts` maps records to ECharts
   `markLine` (level), `markArea` (zone) and `markPoint` (marker). A marker whose
   time is not on the visible axis is dropped, never placed at index 0. The history
-  chart (`tradingview-chart.tsx`) merges the marks into the price series only.
+  chart (`asset-detail-chart.tsx`) merges the marks into the price series only.
 - **Comment-thread panel (2026-11-29).** A **Comments (N)** button on the history
   chart lists the symbol's annotations with their comment counts; selecting one
   opens `src/components/charts/annotation-thread.tsx`, which lists the thread and

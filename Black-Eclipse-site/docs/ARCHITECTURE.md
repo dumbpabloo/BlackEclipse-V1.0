@@ -190,7 +190,7 @@ src/components/
   layout/         sidebar, top-bar, price-ribbon, global-search, agentation
   chat/           chat-specific pieces
   ui/             reusable primitives (button, card, dialog, tab-bar, …)
-  chart/          the ECharts/TradingView chart widget (being retired)
+  chart/          the ECharts chart widget
   charts/         the chat chart surface — the Plotly view and the drawn-picture shell
   journal/        trading journal UI
   market-workspace/  the multi-panel market grid UI
@@ -1917,7 +1917,7 @@ history chart reconstructs multiples from the CURRENT price and each year's
 reported EPS/revenue — it says so in the caption.
 
 **Route:** `GET /api/fundamentals?symbol=…&market=…[&refresh=1]` (rate-limited).
-**UI:** the single-page company detail overlay (`tradingview-chart.tsx`)
+**UI:** the single-page company detail overlay (`asset-detail-chart.tsx`)
 renders the shared `panel.tsx` sections — Overview (insight strip, metric
 grid, revenue/EPS/FCF/margin/debt/valuation charts), Statements (period tabs +
 statement table + growth), Valuation (multiples, earnings, ownership), Timeline
@@ -1978,7 +1978,7 @@ route reuses the existing web-search transport — no second search stack.
 | `src/app/api/stocks/[symbol]/verification/route.ts` | Existing web-search fan-out, evidence assembly, 30-minute cache |
 | `src/components/screens/stock-detail/charts/` | Chart cards and the `SourceBadge` |
 | `src/components/screens/stock-detail/verification-panel.tsx` | Web-backed source-verification cards |
-| `src/components/screens/tradingview-chart.tsx` | Mounts both sections in the overlay |
+| `src/components/screens/asset-detail-chart.tsx` | Mounts both sections in the overlay |
 
 **Honesty rules.** Every chart carries a `state` (`READY` / `UNAVAILABLE`) and a
 `provenance` block naming its sources and a state such as `HISTORICAL` or
