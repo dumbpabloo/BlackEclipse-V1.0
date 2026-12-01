@@ -15,13 +15,13 @@ sources, and keep a durable record of what they did — on your machine, with yo
 
 <br />
 
-[![Download for Windows](.github/assets/download-windows.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe)
+[![Download for Windows](.github/assets/download-windows.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) [![Join the Discord](.github/assets/join-discord.svg)](https://discord.gg/vR6MPAYcuW)
 
 <sub>Windows 10/11 x64 · unsigned installer — [verify the SHA-256](#install) first · [all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)</sub>
 
 <br />
 
-![MIT](https://img.shields.io/badge/core-MIT-green) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python) ![Next.js 15](https://img.shields.io/badge/Next.js-15-black?logo=next.js) [![release](https://img.shields.io/github/v/release/dumbpabloo/BlackEclipse-V1.0?label=release)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases) [![Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/vR6MPAYcuW)
+![MIT](https://img.shields.io/badge/core-MIT-green) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python) ![Next.js 15](https://img.shields.io/badge/Next.js-15-black?logo=next.js) [![release](https://img.shields.io/github/v/release/dumbpabloo/BlackEclipse-V1.0?label=release)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)
 
 <br />
 

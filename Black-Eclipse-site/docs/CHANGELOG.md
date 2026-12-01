@@ -6,6 +6,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-11-30
 
+- **docs(readme): promote the Discord invite to a top-of-page button.** The small
+  shields.io badge is replaced by `.github/assets/join-discord.svg`, a blurple
+  button with the Discord mark rendered next to the Download button directly
+  under the logo, so the invite is above the fold and carries the same weight as
+  the primary CTA. Link unchanged: `https://discord.gg/vR6MPAYcuW`.
+  no doc change — landing-page copy only.
+
 - **docs(landing): Discord community link on the GitHub landing page.** The
   GitHub Pages landing page is `site/index.html` (not the README), so the invite
   is now a `Join the Discord` hero button (Discord mark, blurple), a footer link
