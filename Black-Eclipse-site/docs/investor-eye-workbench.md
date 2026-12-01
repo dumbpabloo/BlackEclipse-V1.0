@@ -421,13 +421,12 @@ TeleGeography geometry is deliberately not used because it is NonCommercial.
 
 **Pure black surface.** The shipped map has no blue tint and no glow. The 2D
 country fill is `#0b0d10` with a neutral hairline border; the globe is a
-monochrome NASA composite of the VIIRS Earth-at-Night city lights and a darkened
-Blue Marble relief (public domain, `public/geo/earth-night*.jpg`). The relief is
-what makes continents readable without turning the planet into a grey ball; the
-ocean stays black. Three pre-baked exposures — **DIM / STANDARD / BRIGHT** — are
-selectable in Space & Air, with STANDARD the default; BRIGHT is a modest lift for dark displays, DIM for bright rooms. An atmosphere shell and
-bloom remain off; the globe auto-rotates slowly and stops for 8 s after
-interaction.
+monochrome composite of a **pre-rendered grey land mask** and NASA VIIRS
+Earth-at-Night city lights. The land mask guarantees every continent and border
+is visible at a controlled dark-grey level; the ocean stays black and the lights
+stay warm-white. Three pre-baked exposures — **DIM / STANDARD / BRIGHT** — are
+selectable in Space & Air, with STANDARD the default. No atmosphere shell, no
+bloom; the globe auto-rotates slowly and stops for 8 s after interaction.
 
 **Space & Air.** The finance-appropriate half of God's Eye's orbital layer:
 - **Satellites** — public CelesTrak TLEs for stations, GPS, weather, science,
