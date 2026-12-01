@@ -6,6 +6,7 @@ import type { ChatMessage, ToolCall } from "./loop";
 import { getLLMConfig } from "@/lib/settings";
 import { isLocalBaseUrl } from "./presets";
 import { assertModelAllowed } from "@/lib/privacy";
+import { getProvider } from "@/lib/providers/registry";
 
 interface ChatCompletionResponse {
   choices?: {
@@ -95,6 +96,11 @@ export class OpenAICompatibleProvider {
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
+        // OpenCode Go/Zen reject a request without a stable conversation id
+        // (HTTP 400 MissingSessionID). Other gateways ignore unknown headers.
+        ...(getProvider(cfg.provider)?.sessionHeader
+          ? { [getProvider(cfg.provider)!.sessionHeader!]: crypto.randomUUID() }
+          : {}),
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(60000),
