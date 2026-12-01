@@ -55,7 +55,7 @@ function ServerCard({
   onRemove: () => void;
   onEdit: () => void;
   onConfirmCatalog: () => void;
-  onOauthLogin: () => Promise<{ verificationUri?: string; userCode?: string }>;
+  onOauthLogin: () => Promise<{ verificationUri?: string; userCode?: string; authorizationUrl?: string; mode?: string }>;
   onOauthLogout: () => void;
   onVerify: (tool: string, args: Record<string, unknown>) => Promise<MCPVerifyResult | { error: string }>;
   onResetCircuit: () => void;
@@ -63,7 +63,7 @@ function ServerCard({
 }) {
   const [open, setOpen] = useState(false);
   const dot = stateDot(server.state, server.enabled);
-  const [oauthState, setOauthState] = useState<{ verificationUri?: string; userCode?: string } | null>(null);
+  const [oauthState, setOauthState] = useState<{ verificationUri?: string; userCode?: string; authorizationUrl?: string; mode?: string } | null>(null);
   // A discovered catalog whose digest differs from the operator's last reviewed
   // digest must be re-confirmed before an annotation-sourced read tool can run.
   const catalogChanged =
@@ -140,6 +140,20 @@ function ServerCard({
                 <span className="text-[11px] text-muted-foreground">
                   Go to <span className="font-mono text-foreground">{oauthState.verificationUri}</span> and enter code{" "}
                   <span className="font-mono text-foreground">{oauthState.userCode}</span>.
+                </span>
+              )}
+              {!oauthState?.userCode && oauthState?.authorizationUrl && (
+                <span className="text-[11px] text-muted-foreground">
+                  If the browser window did not open,{" "}
+                  <a
+                    href={oauthState.authorizationUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline text-foreground"
+                  >
+                    continue sign-in here
+                  </a>
+                  .
                 </span>
               )}
             </div>
@@ -407,7 +421,7 @@ export function MCPSettingsPanel() {
     setEditing(draftFromServer(server));
   };
 
-  const oauthLogin = async (server: MCPServerView): Promise<{ verificationUri?: string; userCode?: string }> => {
+  const oauthLogin = async (server: MCPServerView): Promise<{ verificationUri?: string; userCode?: string; authorizationUrl?: string; mode?: string }> => {
     setBusy(true);
     setError(null);
     try {
@@ -419,7 +433,7 @@ export function MCPSettingsPanel() {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Sign-in failed");
       await load();
-      return { verificationUri: body.verificationUri, userCode: body.userCode };
+      return { verificationUri: body.verificationUri, userCode: body.userCode, authorizationUrl: body.authorizationUrl, mode: body.mode };
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in failed");
       return {};

@@ -146,7 +146,11 @@ async def confirm_mcp_catalog(server_id: str, _: None = Depends(require_mcp_oper
 async def mcp_oauth_login(
     server_id: str, payload: Optional[dict[str, Any]] = None, _: None = Depends(require_mcp_operator)
 ) -> JSONResponse:
-    """Start an OAuth device-code login for a remote server (operator-gated)."""
+    """Start an OAuth sign-in for a remote server (operator-gated).
+
+    Uses the device grant when advertised, otherwise authorization-code + PKCE
+    with a loopback callback (servers such as Robinhood's trading MCP).
+    """
     payload = payload or {}
     result = await service.oauth_login(
         server_id,

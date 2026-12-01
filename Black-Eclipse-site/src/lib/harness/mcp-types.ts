@@ -44,6 +44,8 @@ export interface MCPAuthView {
   prefix?: string;
   /** The vault secret NAME only — never the value. Absent for oauth. */
   secretRef?: string;
+  /** OAuth scope requested at sign-in (not a secret). Absent when unspecified. */
+  scope?: string | null;
 }
 
 export interface MCPToolView {

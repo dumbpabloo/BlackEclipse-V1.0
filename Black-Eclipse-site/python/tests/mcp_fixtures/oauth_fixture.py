@@ -22,6 +22,9 @@ from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.routing import Mount, Route
 
 TOKEN = os.environ.get("OAUTH_FIXTURE_TOKEN", "fixture-access-token")
+# Servers like Robinhood's trading MCP advertise only authorization-code; set
+# this to exercise that path against the same fixture.
+NO_DEVICE = os.environ.get("OAUTH_FIXTURE_NO_DEVICE") == "1"
 _polls = {"n": 0}
 
 server = MCPServer("oauth-fixture", version="1.0.0")
@@ -34,13 +37,15 @@ def echo(text: str) -> str:
 
 async def metadata(request: Request) -> JSONResponse:
     base = str(request.base_url).rstrip("/")
-    return JSONResponse({
+    payload = {
         "issuer": base,
-        "device_authorization_endpoint": f"{base}/device",
         "token_endpoint": f"{base}/token",
         "authorization_endpoint": f"{base}/authorize",
         "registration_endpoint": f"{base}/register",
-    })
+    }
+    if not NO_DEVICE:
+        payload["device_authorization_endpoint"] = f"{base}/device"
+    return JSONResponse(payload)
 
 
 async def resource_metadata(request: Request) -> JSONResponse:
