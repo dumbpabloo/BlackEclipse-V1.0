@@ -6,6 +6,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-01
 
+- **fix(globe): grey-highlight land mask instead of a photo composite.** The
+  photographic relief went from too dark to too bright depending on the ocean
+  and ice in frame. The surface is now a pre-rendered **grey land mask** (land +
+  borders at controlled luminance) screen-blended with the VIIRS city lights,
+  then desaturated so no blue can return. Ocean black, continents readable,
+  STANDARD default. docs updated: `docs/investor-eye-workbench.md`,
+  `docs/CHANGELOG.md`.
+
 - **fix(globe): recalibrate the dark-Earth exposure.** The first relief composite
   read too bright on a real display. All three pre-baked textures were re-graded
   (darker land, preserved black ocean, city lights kept) and the default moved
