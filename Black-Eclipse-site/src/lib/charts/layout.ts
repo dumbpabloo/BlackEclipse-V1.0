@@ -23,12 +23,16 @@ export interface ChartsStudies {
   heatmap: boolean;
 }
 
+export type ChartsPaneCount = 1 | 2 | 4;
+
 export interface ChartsLayout {
   version: 1;
   symbol: string;
   market: string;
   timeframe: Timeframe;
   chartType: ChartType;
+  /** Charts on screen: one, a stacked pair, or a 2×2 multi-timeframe grid. */
+  panes: ChartsPaneCount;
   indicators: ChartIndicatorConfig[];
   studies: ChartsStudies;
   templateId: string | null;
@@ -108,6 +112,7 @@ export function defaultChartsLayout(overrides: Partial<ChartsLayout> = {}): Char
     market: 'US',
     timeframe: '1D',
     chartType: 'candlestick',
+    panes: 1,
     indicators: [],
     studies: { ...EMPTY_STUDIES, profile: true },
     templateId: 'clean',
@@ -181,6 +186,7 @@ export function normalizeChartsLayout(raw: unknown): ChartsLayout {
     market: sanitizeMarket(raw.market),
     timeframe,
     chartType,
+    panes: raw.panes === 4 ? 4 : raw.panes === 2 ? 2 : 1,
     indicators: sanitizeIndicators(raw.indicators),
     studies: sanitizeStudies(raw.studies),
     templateId: typeof raw.templateId === 'string' ? raw.templateId.slice(0, 40) : null,

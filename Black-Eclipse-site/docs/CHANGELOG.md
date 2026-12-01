@@ -6,21 +6,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-11-30
 
-- **feat(investor-eye): God's Eye parity pass — black surface, real night
-  globe, satellites, flights, imagery, Ask the Map, header rule.** Removes the
-  blue/glow map surface and the surface toggle; the 2D fill is neutral
-  `#0b0d10` with hairline borders. The globe uses a bundled monochrome NASA
-  VIIRS Earth-at-Night texture, no atmosphere/bloom and a slow idle rotation.
-  Adds CelesTrak TLEs + SGP4 satellite positions (15-s browser updates), an
-  OpenSky aircraft sample, NASA GIBS imagery, and a deterministic Ask-the-Map
-  parser that enables layers/highlights from observed data. The app TopBar is
-  hidden on Investor Eye while the desktop tab strip and window controls remain.
-  Deliberately excludes cameras, RF/SDR, cockpit, transit and sketch mode.
-  Tests: `satellites.test.ts` (4), `flights.test.ts` (2), `ask-map.test.ts` (5);
-  map-skin expectations updated. Adds `satellite.js`, regenerates
-  `sbom.cdx.json` / `THIRD-PARTY-NOTICES.md`, and re-pins the `stock-chat` size
-  ratchet for the per-page header rule. docs updated:
-  `docs/investor-eye-workbench.md`, `docs/CHANGELOG.md`.
+- **fix(charts): 1H panes on Binance and muted control chrome.** Chart timeframe
+  `1H`/`2H`/`4H` request Yahoo's `60m`, which had no Binance mapping, so the 1H
+  pane showed "No price data"; `binanceInterval('60m')` now maps to `1h` (+ test).
+  The timeframe/zoom/pane-count groups lost their bright grey fill: `--ct-hover`
+  is near-panel and the groups use a 3% white wash with 10% active buttons.
+  Tests: full suite 641 files / 5,675 tests pass, tsc 0.
+  docs updated: `docs/CHANGELOG.md`.
 
 - **docs(readme): promote the Discord invite to a top-of-page button.** The small
   shields.io badge is replaced by `.github/assets/join-discord.svg`, a blurple
@@ -29,12 +21,75 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   the primary CTA. Link unchanged: `https://discord.gg/vR6MPAYcuW`.
   no doc change — landing-page copy only.
 
+- **style(charts): black workspace, glass frame only around the charts.**
+  The chart workspace row and grid are now black, so the page aurora no longer
+  shows as a blue field behind the panes. Rounded corners are reserved for the
+  chart frame (main card and each multi-timeframe pane, `rounded-xl`/`rounded-lg`
+  with an inset glass highlight); the header, draw strip, rails, DOM/tape and
+  status bar are square. The draw strip is black like the header. Values and Liq
+  are also reachable from the draw strip, not only inside the dock.
+  docs updated: `docs/CHANGELOG.md`; no architecture change.
+
 - **docs(landing): Discord community link on the GitHub landing page.** The
   GitHub Pages landing page is `site/index.html` (not the README), so the invite
   is now a `Join the Discord` hero button (Discord mark, blurple), a footer link
   and a footer sentence, plus a README badge/nav item/Open-source bullet — all
   pointing at `https://discord.gg/vR6MPAYcuW`. `pages.yml` republishes only on a
   push to `main` touching `site/**`. no doc change — landing-page copy only.
+
+- **feat(charts): multi-timeframe workspace, Values and Liquidations panels.**
+  The header now switches between 1, 2 and 4 charts (`panes` persisted in the
+  layout); each extra pane has its own timeframe select and bars subscription,
+  with the primary pane keeping drawings/orderflow and the shared zoom controls.
+  The orderflow dock gains **Values** (POC/VAH/VAL, top HVN, LVN, buy/sell split)
+  and **Liq** (public Binance futures `!forceOrder@arr` WebSocket, normalized
+  live, notional summary, honest empty/error states). No key, no simulated
+  events. Tests: values/liquidations 6, orderflow panel 8, layout panes.
+  docs updated: `docs/charting-and-orderflow.md` §8.10, `docs/CHANGELOG.md`.
+
+- **fix(charts): pointer-aligned crosshair, bounded pan, eased zoom, frosted panels.**
+  The crosshair vertical line now sits at the pointer x (the time label still
+  names the nearest bar), and drawing anchors interpolate between bars so lines
+  track the pointer. Panning is clamped so the oldest view is a full screen of
+  history and only 10% future space is allowed — the chart can no longer be
+  dragged into an empty future or past. Zoom is an interruptible 120 ms eased
+  animation (reduced-motion aware), wheel ticks accumulate against the animation
+  target, and the live edge stays pinned. The viewport inverse (`indexAtX`) now
+  matches `xForIndex` for non-zero offsets, so panned/future slices render their
+  real candles instead of a blank plot. The DOM/tape column, draw strip, status
+  bar and rails use the Eclipse frosted-glass classes again (translucent tint +
+  blur) with rounded 12–14px corners, and the page is translucent over the app
+  background so the frost is visible; only the canvas stays opaque for contrast.
+  Tests: canvas 13, charts 22, catalog 4. docs updated:
+  `docs/charting-and-orderflow.md` §8.10, `docs/CHANGELOG.md`.
+
+- **fix(desktop): RUNTIME_UNAVAILABLE — the desktop no longer marks its own
+  harness as remote.** `channelEnv()` exported `HARNESS_PY_URL` pointing at the
+  channel's loopback port, but the runtime-target rule added the same day
+  treats ANY explicit URL as an operator-declared target and refuses to spawn
+  locally (`shouldSpawnLocalRuntime`). Result: the stable/dev desktop never
+  started Python and every request answered "install the runtime". The channel
+  env now sets only `HARNESS_PY_HOST`/`HARNESS_PY_PORT` (which resolve to the
+  same URL), so the runtime spawns again and a real operator `HARNESS_PY_URL`
+  override still survives. Verified on Stable 0.4.32: harness 8767 boots and
+  serves. Tests: `src/lib/harness/channel-env.test.ts` (1) plus the updated
+  `src/lib/desktop/channels.contract.test.ts` contract. no doc change — bug
+  fix, contracts unchanged.
+
+- **feat(charts): themed terminal chrome, usable drawing rail, searchable symbols.**
+  The Charts page now takes its surfaces from Eclipse theme tokens
+  (`--background`, `--card`, `--border`, `--foreground`, `--muted-foreground`)
+  instead of fixed Tradoor hex values, so light/dark themes follow the app. The
+  redundant brand/clock strip and the Crypto quick-pick group were removed. The
+  draw rail is now icon-only and adds **ray, arrow, note, long position and short
+  position** (2R auto-target) to trend/level/time/box/fib/measure; the canvas
+  engine creates and renders all of them. +/− and wheel zoom now use fixed
+  factors, keep the live edge pinned while at the live edge, show the bars-in-view
+  readout, and the wheel keeps the cursor anchor when scrolled back. Symbol search
+  merges JDDS with a local crypto/equity catalogue and shows popular/matches, a
+  "Chart <SYM>" fallback and an empty state — so typing `BTC`, `AAPL` or an
+  unknown ticker always produces recommendations. Tests: `symbol-catalog.test.ts`
+  (4). docs updated: `docs/charting-and-orderflow.md` §8.10, `docs/CHANGELOG.md`.
 
 - **feat(investor-eye): God's Eye parity pass — black surface, real night
   globe, satellites, flights, imagery, Ask the Map, header hidden.** Removes the
@@ -44,10 +99,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   slow idle rotation. Adds CelesTrak TLEs + SGP4 satellite positions (15-s
   browser updates), an OpenSky aircraft sample, NASA GIBS recent imagery, and a
   deterministic Ask-the-Map parser that enables layers/highlights from observed
-  data. The app TopBar is hidden on Investor Eye. Deliberately excludes
+  data. The app TopBar is hidden on Investor Eye; the desktop tab strip and window
+  controls remain so the window can still be moved, minimised and closed.
+  Deliberately excludes
   cameras, RF/SDR, cockpit, transit and sketch mode. Tests: `satellites.test.ts`
   (4), `flights.test.ts` (2), `ask-map.test.ts` (5); map-skin expectations
-  updated. docs updated: `docs/investor-eye-workbench.md`,
+  updated. Adds `satellite.js`, regenerates `sbom.cdx.json` /
+  `THIRD-PARTY-NOTICES.md`, and re-pins the `stock-chat` size ratchet for the
+  per-page header rule. docs updated: `docs/investor-eye-workbench.md`,
   `docs/CHANGELOG.md`.
 
 - **feat(charts): Tradoor-style DOM + tape terminal, live Binance book/tape.**

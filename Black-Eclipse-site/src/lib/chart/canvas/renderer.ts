@@ -948,7 +948,7 @@ function drawCrosshair(
   ) ?? draws[0];
   if (!pane) return;
   const index = crosshair.index;
-  const x = index != null ? crisp(xFor(index)) : crisp(crosshair.x);
+  const x = crisp(crosshair.x);
   const y = crisp(crosshair.y);
 
   ctx.save();

@@ -26,6 +26,7 @@ describe('binanceInterval', () => {
   it('maps chart intervals', () => {
     expect(binanceInterval('1m')).toBe('1m');
     expect(binanceInterval('1H')).toBe('1h');
+    expect(binanceInterval('60m')).toBe('1h');
     expect(binanceInterval('1D')).toBe('1d');
     expect(binanceInterval('1W')).toBe('1w');
     expect(binanceInterval('nope')).toBeNull();

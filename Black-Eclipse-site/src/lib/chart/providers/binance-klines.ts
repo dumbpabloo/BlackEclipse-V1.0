@@ -35,6 +35,7 @@ export function binanceInterval(interval: string): string | null {
   const key = interval.trim().toLowerCase();
   const map: Record<string, string> = {
     '1m': '1m', '3m': '3m', '5m': '5m', '15m': '15m', '30m': '30m',
+    '60m': '1h',
     '1h': '1h', '2h': '2h', '4h': '4h', '6h': '6h', '8h': '8h', '12h': '12h',
     '1d': '1d', '1w': '1w', '1mo': '1M', '1month': '1M',
   };

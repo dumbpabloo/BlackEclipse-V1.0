@@ -17,7 +17,7 @@ import type {
 } from '@/lib/chart/types';
 import { calculateIndicator } from '@/lib/chart/indicators/registry';
 import { normalizePaneHeights } from '@/lib/chart/panes';
-import { computeLayout, indexAtX } from './geometry';
+import { clampViewportOffset, computeLayout, indexAtX } from './geometry';
 import { canvasTheme, type CanvasTheme } from './theme';
 import { drawChart, type CrosshairState, type RenderResult } from './renderer';
 import { hitTestDrawing, translateDrawing, type DrawingFrame } from './drawings';
@@ -65,6 +65,8 @@ export class ChartCanvasEngine {
   private drawings: ChartDrawing[] = [];
   private draft: ChartDrawing | null = null;
   private selectedId: string | null = null;
+  private zoomAnim: { fromS: number; toS: number; fromO: number; toO: number; start: number; dur: number } | null = null;
+  private zoomRaf: number | null = null;
   private tool: DrawingToolMode = 'cursor';
   private moving: { drawing: ChartDrawing; lastPrice: number; lastTime: number } | null = null;
   private lastFrame: RenderResult | null = null;
@@ -119,6 +121,9 @@ export class ChartCanvasEngine {
     }
     if (this.frame != null) cancelAnimationFrame(this.frame);
     this.frame = null;
+    if (this.zoomRaf != null) cancelAnimationFrame(this.zoomRaf);
+    this.zoomRaf = null;
+    this.zoomAnim = null;
     this.canvas = null;
     this.ctx = null;
   }
@@ -299,10 +304,18 @@ export class ChartCanvasEngine {
     ) {
       return null;
     }
-    const index = Math.round(indexAtX(x, this.bars.length, frame.layout.plot, this.spacing, this.offset));
+    const rawIndex = indexAtX(x, this.bars.length, frame.layout.plot, this.spacing, this.offset);
+    const clamped = Math.max(0, Math.min(this.bars.length - 1, rawIndex));
+    const i0 = Math.floor(clamped);
+    const i1 = Math.min(this.bars.length - 1, i0 + 1);
+    const t0 = this.barTime(i0);
+    const t1 = this.barTime(i1);
+    // Keep the fractional position: a drawing anchor follows the pointer, not
+    // the nearest candle centre (floored to the hour on daily bars).
+    const time = t0 + (t1 - t0) * (clamped - i0);
     const t = (y - main.rect.y) / main.rect.height;
     const price = main.domain.max + (main.domain.min - main.domain.max) * t;
-    return { time: this.barTime(index), price };
+    return { time, price };
   }
 
   private draftFor(tool: DrawingToolMode, point: { time: number; price: number }): ChartDrawing | null {
@@ -312,6 +325,11 @@ export class ChartCanvasEngine {
         return { ...base, type: 'horizontal', price: point.price } as ChartDrawing;
       case 'vertical':
         return { ...base, type: 'vertical', time: point.time } as ChartDrawing;
+      case 'text':
+        return { ...base, type: 'text', point, text: '' } as ChartDrawing;
+      case 'long-position':
+      case 'short-position':
+        return { ...base, type: tool, entry: point, stop: point, takeProfit: point } as ChartDrawing;
       case 'trendline':
       case 'ray':
       case 'arrow':
@@ -411,27 +429,73 @@ export class ChartCanvasEngine {
 
   setViewport(viewport: { spacing: number; offset: number }): void {
     this.spacing = clampSpacing(viewport.spacing);
-    this.offset = viewport.offset;
+    this.offset = this.clampOffset(viewport.offset);
     this.userAdjusted = true;
     this.schedule();
     this.emitViewport();
   }
 
+  /** Keep part of the series on screen: a drag can never slide the chart away. */
+  private clampOffset(offset: number): number {
+    const barCount = this.bars.length;
+    if (barCount === 0) return 0;
+    const plotWidth = Math.max(1, this.width - (this.compact ? 58 : 76));
+    const visible = Math.max(1, plotWidth / Math.max(1, this.spacing));
+    return clampViewportOffset(barCount, visible, offset);
+  }
+
+  /** Eased zoom: short, interruptible, and honours reduced-motion. */
+  private applyZoom(targetSpacing: number, targetOffset: number): void {
+    const spacing = clampSpacing(targetSpacing);
+    const offset = this.clampOffset(targetOffset);
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || this.destroyed) {
+      this.spacing = spacing;
+      this.offset = offset;
+      this.userAdjusted = true;
+      this.schedule();
+      this.emitViewport();
+      return;
+    }
+    this.zoomAnim = {
+      fromS: this.spacing,
+      toS: spacing,
+      fromO: this.offset,
+      toO: offset,
+      start: performance.now(),
+      dur: 120,
+    };
+    if (this.zoomRaf == null) this.zoomRaf = requestAnimationFrame(this.tickZoom);
+  }
+
+  private tickZoom = (now: number): void => {
+    this.zoomRaf = null;
+    const anim = this.zoomAnim;
+    if (!anim || this.destroyed) return;
+    const t = Math.min(1, Math.max(0, (now - anim.start) / anim.dur));
+    const eased = 1 - Math.pow(1 - t, 3);
+    this.spacing = anim.fromS + (anim.toS - anim.fromS) * eased;
+    this.offset = anim.fromO + (anim.toO - anim.fromO) * eased;
+    this.userAdjusted = true;
+    this.schedule();
+    this.emitViewport();
+    if (t < 1) this.zoomRaf = requestAnimationFrame(this.tickZoom);
+    else if (this.zoomAnim === anim) this.zoomAnim = null;
+  };
+
   zoomAt(delta: number, cursorX: number): void {
     const plot = this.plotRect();
     const barCount = this.bars.length;
     if (barCount === 0) return;
+    // Base the step on the animation target so rapid wheel ticks accumulate.
+    const base = this.zoomAnim?.toS ?? this.spacing;
+    const baseOffset = this.zoomAnim?.toO ?? this.offset;
     const index = indexAtX(cursorX, barCount, plot, this.spacing, this.offset);
-    const nextSpacing = clampSpacing(this.spacing * Math.exp(delta / ZOOM_SENSITIVITY));
+    const nextSpacing = clampSpacing(base * Math.exp(delta / ZOOM_SENSITIVITY));
     const right = plot.x + plot.width - nextSpacing / 2 - 1;
     // Keep `index` under the cursor after the spacing change.
-    const nextOffset =
-      (right - cursorX) / nextSpacing - (barCount - 1 - index);
-    this.spacing = nextSpacing;
-    this.offset = nextOffset;
-    this.userAdjusted = true;
-    this.schedule();
-    this.emitViewport();
+    const nextOffset = (right - cursorX) / nextSpacing - (barCount - 1 - index);
+    this.applyZoom(nextSpacing, Number.isFinite(nextOffset) ? nextOffset : baseOffset);
   }
 
   private defaultSpacing(): number {
@@ -443,7 +507,7 @@ export class ChartCanvasEngine {
   }
 
   panByPixels(dx: number): void {
-    this.offset -= dx / this.spacing;
+    this.offset = this.clampOffset(this.offset - dx / this.spacing);
     this.userAdjusted = true;
     this.schedule();
     this.emitViewport();
@@ -452,32 +516,29 @@ export class ChartCanvasEngine {
   /** Multiplicative zoom around the plot centre (0.7 = in, 1.4 = out). */
   zoomBy(factor: number): void {
     if (!Number.isFinite(factor) || factor <= 0) return;
-    const plot = this.plotRect();
-    const delta = Math.log(1 / factor) * ZOOM_SENSITIVITY;
-    this.zoomAt(delta, plot.x + plot.width / 2);
+    const base = this.zoomAnim?.toS ?? this.spacing;
+    const wasLive = Math.abs((this.zoomAnim?.toO ?? this.offset)) < 0.5;
+    this.applyZoom(base * factor, wasLive ? 0 : (this.zoomAnim?.toO ?? this.offset));
   }
 
   /** Exponential zoom around the plot centre (positive = in). At the live edge
    * the right edge stays pinned, so +/− never scrolls the newest bars away. */
   zoomViewport(delta: number): void {
-    const plot = this.plotRect();
-    const wasLive = Math.abs(this.offset) < 0.5;
-    this.zoomAt(delta, plot.x + plot.width / 2);
-    if (wasLive) {
-      this.offset = 0;
-      this.schedule();
-      this.emitViewport();
-    }
+    const base = this.zoomAnim?.toS ?? this.spacing;
+    const wasLive = Math.abs((this.zoomAnim?.toO ?? this.offset)) < 0.5;
+    this.applyZoom(base * Math.exp(delta / ZOOM_SENSITIVITY), wasLive ? 0 : (this.zoomAnim?.toO ?? this.offset));
   }
 
   goToLive(): void {
     this.offset = 0;
+    this.zoomAnim = null;
     this.userAdjusted = true;
     this.schedule();
     this.emitViewport();
   }
 
   resetZoom(): void {
+    this.zoomAnim = null;
     this.spacing = this.defaultSpacing();
     this.offset = 0;
     this.userAdjusted = false;
@@ -507,7 +568,13 @@ export class ChartCanvasEngine {
     const x = event.clientX - rect.left;
     // Normalise trackpads and wheels; a notch is ~100 deltaY.
     const delta = -Math.max(-300, Math.min(300, event.deltaY)) / 100;
-    this.zoomAt(delta * 3, x);
+    // At the live edge, keep the newest bar pinned; once scrolled back, zoom
+    // around the cursor so the price under the pointer stays put.
+    if (Math.abs(this.offset) < 0.5) {
+      this.zoomBy(Math.exp((-delta * 4) / ZOOM_SENSITIVITY));
+    } else {
+      this.zoomAt(delta * 4, x);
+    }
   };
 
   private handlePointerDown = (event: PointerEvent): void => {
@@ -527,6 +594,17 @@ export class ChartCanvasEngine {
       if (!point) return;
       const drawing = this.draftFor(this.tool, point);
       if (!drawing) return;
+      if (this.tool === 'text') {
+        const label = typeof window !== 'undefined'
+          ? window.prompt('Note text', 'Note')
+          : null;
+        const text = (label ?? '').trim().slice(0, 160);
+        if (!text) return;
+        this.drawings = [...this.drawings, { ...(drawing as Extract<ChartDrawing, { type: 'text' }>), text }];
+        this.emitDrawings();
+        this.schedule();
+        return;
+      }
       if (this.tool === 'horizontal' || this.tool === 'vertical') {
         this.drawings = [...this.drawings, drawing];
         this.emitDrawings();
@@ -566,7 +644,19 @@ export class ChartCanvasEngine {
 
     if (this.draft) {
       const point = this.pointAt(x, y);
-      if (point && 'end' in this.draft) {
+      if (point && 'entry' in this.draft) {
+        const position = this.draft as Extract<ChartDrawing, { type: 'long-position' | 'short-position' }>;
+        const risk = Math.abs(point.price - position.entry.price);
+        const target = position.type === 'long-position'
+          ? position.entry.price + risk * 2
+          : position.entry.price - risk * 2;
+        this.draft = {
+          ...position,
+          stop: { time: point.time, price: point.price },
+          takeProfit: { time: point.time, price: target },
+        } as ChartDrawing;
+        this.schedule();
+      } else if (point && 'end' in this.draft) {
         this.draft = { ...this.draft, end: point } as ChartDrawing;
         this.schedule();
       }
@@ -587,7 +677,7 @@ export class ChartCanvasEngine {
 
     if (this.dragging) {
       const dx = event.clientX - this.dragStartX;
-      this.offset = this.dragStartOffset - dx / this.spacing;
+      this.offset = this.clampOffset(this.dragStartOffset - dx / this.spacing);
       this.userAdjusted = true;
       this.updateCrosshair(x, y);
       this.schedule();
@@ -602,7 +692,13 @@ export class ChartCanvasEngine {
     if (this.draft) {
       // A zero-length draft is a click, not a shape: drop it rather than saving
       // an invisible object.
-      if ('end' in this.draft) {
+      if ('entry' in this.draft) {
+        const position = this.draft as Extract<ChartDrawing, { type: 'long-position' | 'short-position' }>;
+        if (Math.abs(position.stop.price - position.entry.price) > 0) {
+          this.drawings = [...this.drawings, position];
+          this.emitDrawings();
+        }
+      } else if ('end' in this.draft) {
         const shape = this.draft as unknown as { start: { time: number; price: number }; end: { time: number; price: number } };
         if (
           Math.abs(shape.end.time - shape.start.time) > 0 ||

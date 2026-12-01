@@ -28,7 +28,10 @@ function compact(value: number): string {
   const abs = Math.abs(value);
   if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`;
   if (abs >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
-  return abs >= 10 ? value.toFixed(0) : value.toFixed(2);
+  if (abs >= 1) return value.toFixed(2);
+  if (abs >= 0.01) return value.toFixed(4);
+  if (abs === 0) return '0';
+  return value.toPrecision(2);
 }
 
 function clock(ts: number): string {
@@ -86,7 +89,7 @@ export function DomPanel({ symbol, timeframe, trades, depth, loading = false, on
       const d = Math.abs(row.price - last);
       if (d < best) { best = d; centre = i; }
     });
-    const wanted = 26;
+    const wanted = 14;
     const start = Math.max(0, Math.min(all.length - wanted, centre - Math.floor(wanted / 2)));
     return all.slice(start, start + wanted);
   }, [ladder, depth, trades]);
@@ -98,16 +101,16 @@ export function DomPanel({ symbol, timeframe, trades, depth, loading = false, on
   const range = rows.length ? { low: rows[rows.length - 1].price, high: rows[0].price } : null;
 
   return (
-    <section className="flex h-full min-h-0 flex-col border-b border-[#1c1f26] bg-[#0a0b0d]" aria-label="Depth of market">
-      <div className="flex h-[22px] shrink-0 items-center gap-1 border-b border-[#1c1f26] px-1.5">
-        <span className="font-mono text-[10px] font-bold text-[#e6e8ec]">{symbol}</span>
-        <span className="text-[8px] uppercase tracking-wide text-[#6b7280]">{timeframe} · dom</span>
+    <section className="flex h-full min-h-0 flex-col border-b border-[var(--ct-line)] bg-transparent" aria-label="Depth of market">
+      <div className="flex h-[22px] shrink-0 items-center gap-1 border-b border-[var(--ct-line)] px-1.5">
+        <span className="font-mono text-[10px] font-bold text-[var(--ct-text)]">{symbol}</span>
+        <span className="text-[8px] uppercase tracking-wide text-[var(--ct-dim)]">{timeframe} · dom</span>
         <span className="flex-1" />
-        {!depth?.available && <span className="text-[8px] text-[#6b7280]" title="The venue stores no book snapshot; only traded volume is shown">no book</span>}
-        <button type="button" onClick={onStudies} className="px-1 text-[8px] uppercase tracking-wide text-[#6b7280] hover:text-[#d1d4dc]">studies</button>
+        {!depth?.available && <span className="text-[8px] text-[var(--ct-dim)]" title="The venue stores no book snapshot; only traded volume is shown">no book</span>}
+        <button type="button" onClick={onStudies} className="px-1 text-[8px] uppercase tracking-wide text-[var(--ct-dim)] hover:text-[var(--ct-text)]">studies</button>
       </div>
 
-      <div className={cn('grid shrink-0 items-center border-b border-[#1c1f26] px-1 text-[8px] uppercase tracking-wide text-[#6b7280]', HEAD)}
+      <div className={cn('grid shrink-0 items-center border-b border-[var(--ct-line)] px-1 text-[8px] uppercase tracking-wide text-[var(--ct-dim)]', HEAD)}
         style={{ gridTemplateColumns: '1.05fr .8fr .8fr 1.15fr .8fr .8fr' }}>
         <span className="text-left">Vol</span>
         <span className="text-right">Bids</span>
@@ -119,9 +122,9 @@ export function DomPanel({ symbol, timeframe, trades, depth, loading = false, on
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         {loading && rows.length === 0 ? (
-          <p className="px-2 py-3 text-[10px] text-[#6b7280]">Loading the book…</p>
+          <p className="px-2 py-3 text-[10px] text-[var(--ct-dim)]">Loading the book…</p>
         ) : rows.length === 0 ? (
-          <p className="px-2 py-3 text-[10px] leading-relaxed text-[#6b7280]">
+          <p className="px-2 py-3 text-[10px] leading-relaxed text-[var(--ct-dim)]">
             No prints for this market. Enable the orderflow collector to fill the DOM and tape.
           </p>
         ) : (
@@ -131,29 +134,29 @@ export function DomPanel({ symbol, timeframe, trades, depth, loading = false, on
             return (
               <div
                 key={row.price}
-                className={cn('relative grid items-center px-1 font-mono text-[9px] tabular-nums', ROW, isLast && 'bg-[#2a2116]')}
+                className={cn('relative grid items-center px-1 font-mono text-[9px] tabular-nums', ROW, isLast && 'bg-amber-500/10')}
                 style={{ gridTemplateColumns: '1.05fr .8fr .8fr 1.15fr .8fr .8fr' }}
               >
                 <span className="relative flex h-full items-center">
-                  <span aria-hidden className="absolute inset-y-[2px] left-0 bg-[#4b5563]/30" style={{ width: `${maxVolume > 0 ? (row.volume / maxVolume) * 100 : 0}%` }} />
-                  <span className="relative text-[#9aa0aa]">{row.volume > 0 ? compact(row.volume) : ''}</span>
+                  <span aria-hidden className="absolute inset-y-[2px] left-0 bg-foreground/20" style={{ width: `${maxVolume > 0 ? (row.volume / maxVolume) * 100 : 0}%` }} />
+                  <span className="relative text-[var(--ct-dim)]">{row.volume > 0 ? compact(row.volume) : ''}</span>
                 </span>
-                <span className="text-right text-[#2ebd85]">{row.bid > 0 ? compact(row.bid) : ''}</span>
-                <span className="text-right text-[#f6465d]">{row.sold > 0 ? compact(row.sold) : ''}</span>
-                <span className={cn('text-center font-semibold', isLast ? 'text-[#f0b90b]' : side === 'bid' ? 'text-[#2ebd85]' : side === 'ask' ? 'text-[#f6465d]' : 'text-[#d1d4dc]')}>
+                <span className="text-right text-emerald-400">{row.bid > 0 ? compact(row.bid) : ''}</span>
+                <span className="text-right text-rose-400">{row.sold > 0 ? compact(row.sold) : ''}</span>
+                <span className={cn('text-center font-semibold', isLast ? 'text-amber-400' : side === 'bid' ? 'text-emerald-400' : side === 'ask' ? 'text-rose-400' : 'text-[var(--ct-text)]')}>
                   {fmtPrice(row.price)}
                 </span>
-                <span className="text-left text-[#2ebd85]">{row.bought > 0 ? compact(row.bought) : ''}</span>
-                <span className="text-left text-[#f6465d]">{row.ask > 0 ? compact(row.ask) : ''}</span>
+                <span className="text-left text-emerald-400">{row.bought > 0 ? compact(row.bought) : ''}</span>
+                <span className="text-left text-rose-400">{row.ask > 0 ? compact(row.ask) : ''}</span>
               </div>
             );
           })
         )}
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-0 border-t border-[#1c1f26] px-1.5 py-0.5 font-mono text-[8px] text-[#6b7280]">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-0 border-t border-[var(--ct-line)] px-1.5 py-0.5 font-mono text-[8px] text-[var(--ct-dim)]">
         <span><span className="uppercase">Vol</span> {compact(flow.buyVolume + flow.sellVolume)}</span>
-        <span><span className="uppercase">Δ</span> <span className={flow.delta >= 0 ? 'text-[#2ebd85]' : 'text-[#f6465d]'}>{flow.delta > 0 ? '+' : flow.delta < 0 ? '−' : ''}{compact(Math.abs(flow.delta))}</span></span>
+        <span><span className="uppercase">Δ</span> <span className={flow.delta >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{flow.delta > 0 ? '+' : flow.delta < 0 ? '−' : ''}{compact(Math.abs(flow.delta))}</span></span>
         {range && <span><span className="uppercase">Range</span> {fmtPrice(range.low)}–{fmtPrice(range.high)}</span>}
         <span><span className="uppercase">Spread</span> {bestBid != null && bestAsk != null ? fmtPrice(Math.max(0, bestAsk - bestBid)) : '—'}</span>
       </div>
@@ -170,32 +173,32 @@ export function TapePanel({ symbol, trades }: TapePanelProps) {
   const rows = useMemo(() => buildTape(trades, 200), [trades]);
   const maxNotional = rows.reduce((m, r) => Math.max(m, r.notional), 0);
   return (
-    <section className="flex h-full min-h-0 flex-col bg-[#0a0b0d]" aria-label="Time and sales">
-      <div className="flex h-[22px] shrink-0 items-center gap-1 border-b border-[#1c1f26] px-1.5">
-        <span className="font-mono text-[10px] font-bold text-[#e6e8ec]">{symbol}</span>
-        <span className="text-[8px] uppercase tracking-wide text-[#6b7280]">tape</span>
+    <section className="flex h-full min-h-0 flex-col bg-transparent" aria-label="Time and sales">
+      <div className="flex h-[22px] shrink-0 items-center gap-1 border-b border-[var(--ct-line)] px-1.5">
+        <span className="font-mono text-[10px] font-bold text-[var(--ct-text)]">{symbol}</span>
+        <span className="text-[8px] uppercase tracking-wide text-[var(--ct-dim)]">tape</span>
         <span className="flex-1" />
-        <span className="font-mono text-[8px] text-[#6b7280]">{rows.length ? `${rows.length} prints` : '—'}</span>
+        <span className="font-mono text-[8px] text-[var(--ct-dim)]">{rows.length ? `${rows.length} prints` : '—'}</span>
       </div>
-      <div className={cn('grid shrink-0 grid-cols-[1fr_1fr_.8fr] items-center border-b border-[#1c1f26] px-1 text-[8px] uppercase tracking-wide text-[#6b7280]', HEAD)}>
+      <div className={cn('grid shrink-0 grid-cols-[1fr_1fr_.8fr] items-center border-b border-[var(--ct-line)] px-1 text-[8px] uppercase tracking-wide text-[var(--ct-dim)]', HEAD)}>
         <span>Time</span>
         <span className="text-right">Price</span>
         <span className="text-right">Size</span>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {rows.length === 0 ? (
-          <p className="px-2 py-3 text-[10px] text-[#6b7280]">Waiting for the next print.</p>
+          <p className="px-2 py-3 text-[10px] text-[var(--ct-dim)]">Waiting for the next print.</p>
         ) : rows.map((row, i) => {
           const tier = maxNotional > 0 ? row.notional / maxNotional : 0;
           return (
             <div
               key={`${row.ts}-${i}`}
-              className={cn('grid grid-cols-[1fr_1fr_.8fr] items-center border-b border-[#14161b] px-1 font-mono text-[9px] tabular-nums', ROW)}
+              className={cn('grid grid-cols-[1fr_1fr_.8fr] items-center border-b border-[var(--ct-line)] px-1 font-mono text-[9px] tabular-nums', ROW)}
               style={{ backgroundColor: tier > 0.5 ? 'rgba(46,189,133,0.10)' : tier > 0.25 ? 'rgba(46,189,133,0.05)' : undefined }}
             >
-              <span className="text-[#6b7280]">{clock(row.ts)}</span>
-              <span className={cn('text-right', row.side === 'buy' ? 'text-[#2ebd85]' : 'text-[#f6465d]')}>{fmtPrice(row.price)}</span>
-              <span className={cn('text-right', tier > 0.5 ? 'font-bold text-[#e6e8ec]' : 'text-[#b8bcc4]')}>{compact(row.qty)}</span>
+              <span className="text-[var(--ct-dim)]">{clock(row.ts)}</span>
+              <span className={cn('text-right', row.side === 'buy' ? 'text-emerald-400' : 'text-rose-400')}>{fmtPrice(row.price)}</span>
+              <span className={cn('text-right', tier > 0.5 ? 'font-bold text-[var(--ct-text)]' : 'text-[var(--ct-text)]')}>{compact(row.qty)}</span>
             </div>
           );
         })}
