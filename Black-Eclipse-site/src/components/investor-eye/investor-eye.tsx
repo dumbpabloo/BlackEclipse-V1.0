@@ -333,7 +333,12 @@ export function InvestorEyeScreen() {
       reasons: s.reasons,
     })),
     portfolioCountries,
-  }), [scopedEvents, rows, signals, portfolioCountries]);
+    weights: [...portfolioWeights.entries()].map(([iso2, weight]) => ({
+      iso2,
+      name: countryByIso2(iso2)?.name ?? iso2,
+      weight,
+    })),
+  }), [scopedEvents, rows, signals, portfolioCountries, portfolioWeights]);
 
   const handleAskApply = useCallback((answer: AskAnswer) => {
     if (answer.layers.length > 0) {

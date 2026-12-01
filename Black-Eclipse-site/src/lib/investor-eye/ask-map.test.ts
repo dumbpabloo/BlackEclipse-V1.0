@@ -42,6 +42,10 @@ const ctx: AskContext = {
     { title: 'Red Sea shipping attack', country: 'EG', severity: 'high', reasons: ['two sources'] },
   ],
   portfolioCountries: 2,
+  weights: [
+    { iso2: 'US', name: 'United States', weight: 0.31 },
+    { iso2: 'EG', name: 'Egypt', weight: 0.042 },
+  ],
 };
 
 describe('Ask the Map', () => {
