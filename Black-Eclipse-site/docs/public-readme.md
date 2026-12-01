@@ -103,7 +103,7 @@ longer exists, the claim comes off the README.
 | Installers are unsigned; releases publish `SHA256SUMS.txt` | `.github/workflows/desktop-release.yml` (three-OS matrix), `scripts/desktop-installer.js` (writes the sums, prints the unsigned warning) |
 | Linux `.deb` and macOS `.dmg` artifacts | `.github/workflows/desktop-release.yml` (build + smoke-test steps per OS) |
 | `npm run desktop:doctor` exists | `Black-Eclipse-site/package.json` scripts |
-| Pine engine is a separate AGPL-3.0-only program | `Black-Eclipse-site/pine-engine/NOTICE.md`, root `LICENSE` |
+| The tree is MIT throughout (the former AGPL Pine engine was removed) | root `LICENSE` |
 
 ## 3. Screenshots
 

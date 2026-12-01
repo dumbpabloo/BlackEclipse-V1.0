@@ -388,13 +388,10 @@ financial AI environments.
 | Component | License |
 |---|---|
 | The application and this repository's original code | **MIT** — see [`LICENSE`](LICENSE) |
-| `Black-Eclipse-site/pine-engine/` — the isolated Pine Script engine | **AGPL-3.0-only**, because it depends on `pinets`. It is a separate program that talks to the app only through files — see [`NOTICE.md`](Black-Eclipse-site/pine-engine/NOTICE.md) |
 | The **name, wordmark and logo** | **Not licensed by MIT.** Fork it, rename it — see [`TRADEMARK.md`](TRADEMARK.md) |
-| Contributions | MIT/AGPL as above, plus the [`CLA`](CLA.md) |
+| Contributions | MIT, plus the [`CLA`](CLA.md) |
 
-If you redistribute the app, the MIT terms cover it. If you run the Pine engine as part of
-a network service, AGPL-3.0-only applies to **that component** and its obligations are
-described in its NOTICE.
+If you redistribute the app, the MIT terms cover it.
 
 The locked dependency trees are inventoried in
 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) (grouped by licence) and

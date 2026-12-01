@@ -38,12 +38,10 @@ advisory channel described in [`SECURITY.md`](SECURITY.md).
 
 ## Licensing
 
-The repository's original code is MIT (see [`LICENSE`](LICENSE)). The isolated
-Pine Script engine in `Black-Eclipse-site/pine-engine/` is a separate program
-under AGPL-3.0-only; see its
-[`NOTICE.md`](Black-Eclipse-site/pine-engine/NOTICE.md). By contributing you
-agree that your contribution is licensed under the licence that covers the files
-you change, and the DCO records that you have the right to submit it.
+The repository's original code is MIT (see [`LICENSE`](LICENSE)). By
+contributing you agree that your contribution is licensed under the licence
+that covers the files you change, and the DCO records that you have the right
+to submit it.
 
 You also agree to [`CLA.md`](CLA.md), which additionally lets the Project
 relicense your contribution in future — the mechanism that keeps a licence change

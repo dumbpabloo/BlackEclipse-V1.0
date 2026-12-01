@@ -68,7 +68,7 @@ its own grader (see `docs/harness/benchmarks.md` for that caveat).
 | Default shape | Hosted web app + desktop + channels; self-host via Docker | Native Windows desktop app; local runtimes bundled; no account |
 | User model | Multi-user, per-user data, shared workspaces | Single operator; auth optional for non-loopback only |
 | Runtime | FastAPI + LangGraph, Postgres + Redis + S3, multi-worker | FastAPI + LangGraph, SQLite (`jdds.db`, `agent-memory.db`, `eclipse-memory.db`), one process |
-| License | Apache-2.0 | MIT (the isolated `pine-engine/` is AGPL-3.0-only) |
+| License | Apache-2.0 | MIT |
 | Public signal | ~2.4k stars, 393 forks, 4,992 commits, 20 open issues, 16 open PRs | Public since 2026-11-17, 1,250 commits, v0.4.32 |
 | Docs shape | Public docs site (`docs.langalpha.ai`), product tour, CLI reference, demo links | 363 in-tree docs, landing page, README/QUICKSTART |
 

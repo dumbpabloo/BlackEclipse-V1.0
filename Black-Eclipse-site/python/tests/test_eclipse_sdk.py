@@ -105,8 +105,7 @@ def test_every_path_the_sdk_calls_exists_on_the_runtime():
     called = {
         "GET": ["/projects", "/research-data/series", "/projects/{project_id}",
                 "/projects/{project_id}/digest", "/projects/{project_id}/proposals"],
-        "POST": ["/research-data/market-data", "/quant/edge-report", "/quant/prop-firm",
-                 "/quant/pine", "/quant/pine/report"],
+        "POST": ["/research-data/market-data", "/quant/edge-report", "/quant/prop-firm"],
     }
     for method, paths in called.items():
         for path in paths:
