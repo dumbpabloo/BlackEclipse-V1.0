@@ -265,10 +265,10 @@ const RATCHET: Record<string, number> = {
   // finalised by the verdict. The message builders are pure
   // (`lib/harness/goal-transcript.ts`), the polling is
   // `lib/harness/use-goal-verdict-watch.ts`.
-  "src/components/screens/stock-chat.tsx": 1774,
-    // Re-pinned 1773→1774 for the Charts keep-alive mount (dynamic import +
-    // mount block between Dashboard and the market workspace). The page itself
-    // lives in `components/screens/charts/`. May only shrink from here.
+  "src/components/screens/stock-chat.tsx": 1784,
+    // Re-pinned 1774→1784 for the Investor Eye per-page header rule (TopBar
+    // hidden on that tab while the desktop tab strip/window controls remain).
+    // The page itself lives in `components/screens/`. May only shrink from here.
   // The Interactive Response contract is the ONE versioned zod boundary for every
   // inline block. The website-style visual blocks (stat_hero, gauge,
   // comparison_grid, ranked_list, badge_row, carousel) pushed it past the hard

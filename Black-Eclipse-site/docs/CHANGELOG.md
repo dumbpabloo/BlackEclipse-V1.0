@@ -6,6 +6,22 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-11-30
 
+- **feat(investor-eye): God's Eye parity pass — black surface, real night
+  globe, satellites, flights, imagery, Ask the Map, header rule.** Removes the
+  blue/glow map surface and the surface toggle; the 2D fill is neutral
+  `#0b0d10` with hairline borders. The globe uses a bundled monochrome NASA
+  VIIRS Earth-at-Night texture, no atmosphere/bloom and a slow idle rotation.
+  Adds CelesTrak TLEs + SGP4 satellite positions (15-s browser updates), an
+  OpenSky aircraft sample, NASA GIBS imagery, and a deterministic Ask-the-Map
+  parser that enables layers/highlights from observed data. The app TopBar is
+  hidden on Investor Eye while the desktop tab strip and window controls remain.
+  Deliberately excludes cameras, RF/SDR, cockpit, transit and sketch mode.
+  Tests: `satellites.test.ts` (4), `flights.test.ts` (2), `ask-map.test.ts` (5);
+  map-skin expectations updated. Adds `satellite.js`, regenerates
+  `sbom.cdx.json` / `THIRD-PARTY-NOTICES.md`, and re-pins the `stock-chat` size
+  ratchet for the per-page header rule. docs updated:
+  `docs/investor-eye-workbench.md`, `docs/CHANGELOG.md`.
+
 - **docs(readme): promote the Discord invite to a top-of-page button.** The small
   shields.io badge is replaced by `.github/assets/join-discord.svg`, a blurple
   button with the Discord mark rendered next to the Download button directly

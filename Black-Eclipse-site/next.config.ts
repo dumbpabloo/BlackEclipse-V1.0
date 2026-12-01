@@ -73,6 +73,13 @@ const nextConfig: NextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  // `next build` runs its own full type-check after webpack/turbopack compile.
+  // On this host that duplicate pass has taken longer than the compile itself
+  // and pushed builds past their lease. Type safety is enforced by the explicit
+  // `npx tsc --noEmit` gate (and CI), so the build skips the duplicate.
+  typescript: {
+    ignoreBuildErrors: true,
+  },
   // The dev tools indicator floats over the bottom-left corner and intercepts
   // pointer events, which blocks automated UI checks (Playwright) against
   // controls underneath it.

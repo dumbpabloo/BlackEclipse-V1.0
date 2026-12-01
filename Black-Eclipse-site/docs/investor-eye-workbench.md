@@ -499,13 +499,13 @@ event feed; `Escape` clears selection (dossier and full page own Escape first).
 At the time of writing:
 
 - `npx tsc --noEmit` → clean.
-- `npx vitest run src/lib/investor-eye src/components/investor-eye` → 39
-  files, 507 tests passed.
-- Full TypeScript suite → 633 files passed, 5,633 tests passed, 1 skipped
+- `npx vitest run src/lib/investor-eye src/components/investor-eye` → 42
+  files, 518 tests passed.
+- Full TypeScript suite → 641 files passed, 5,675 tests passed, 1 skipped
   (`--testTimeout=20000`; the default 5 s budget flakes on the pre-existing
   `size-budget` filesystem walk under full-run load).
-- Production build completed with `next build --turbopack` and was promoted as
-  `3VaLa9yjvQtNlfDX5SwZF`; the stable window was relaunched.
+- Production build completed and was promoted as `NMcZ1Ym7fI58QG4seBvrB`;
+  the stable window was relaunched.
 - `/api/investor-eye/maritime` → `status: ok`, 52 nodes (28 chokepoints + 24
   ports). The daily query was fixed: ArcGIS needs `returnGeometry=false`,
   lowercase `date '…'`, `%20` instead of `+`, and rejects `orderByFields=date`.
@@ -516,6 +516,15 @@ At the time of writing:
   event pressure. No flow is estimated.
 - `/api/investor-eye/ais` → `key_required` without a key (Settings link shown),
   `ok` with an operator key, `unavailable` with no replies in the sample window.
+- `/api/investor-eye/satellites` → `status: ok`, 233 TLEs (stations, GPS,
+  weather, science, GEO and a Starlink sample); the browser propagated 153 live
+  sub-points in the desktop window.
+- `/api/investor-eye/flights` → `status: ok`, 600 sampled aircraft from 9,965
+  airborne states in the OpenSky frame.
+- `/api/investor-eye/imagery` → JPEG from NASA GIBS MODIS Terra true colour
+  (2–10-day fallback), rendered in the Space & Air pane.
+- Ask the Map → deterministic answers over observed rows/weights; enables the
+  layers it names and highlights the countries it used.
 - `src/lib/investor-eye/exposure.test.ts` adds 12 cases for the new engine.
 - `src/lib/investor-eye/maritime.test.ts` adds 4 cases for PortWatch status
   thresholds, map-layer separation and the ODbL infrastructure catalogue.
@@ -529,11 +538,21 @@ At the time of writing:
   the exposure table, signal board, scenario board, analysis rail and layer rail,
   including their empty states.
 
-The desktop window was rebuilt, promoted as `3VaLa9yjvQtNlfDX5SwZF` and opened
+The desktop window was rebuilt, promoted as `NMcZ1Ym7fI58QG4seBvrB` and opened
 at the Investor Eye tab via the app's `eclipse:navigate` event (WebView2 CDP).
-The captures below are the real desktop webview, not a preview route.
+The captures below are the real desktop webview, not a preview route. The window
+keeps its desktop tab strip and minimise/close controls; only the app TopBar
+(ticker/search) is hidden on this page.
 
 ![Investor Eye — AISStream key card in Settings](media/investor-eye-settings-ais.png)
+
+![Investor Eye — pure black 2D map](media/investor-eye-black-map.png)
+
+![Investor Eye — night-lights globe with satellites, flights and cables](media/investor-eye-globe-desktop.png)
+
+![Investor Eye — Space & Air pane](media/investor-eye-space-panel.png)
+
+![Investor Eye — Ask the Map answer](media/investor-eye-ask-map.png)
 
 ![Investor Eye — live AIS strip and PortWatch flows](media/investor-eye-maritime-ais-desktop.png)
 
