@@ -65,6 +65,8 @@ interface AnalysisRailProps {
   satellitePositions: SatellitePosition[];
   flights: FlightsPayload | null;
   focus: { name: string; lon: number; lat: number } | null;
+  globeBrightness: 'dim' | 'standard' | 'bright';
+  onGlobeBrightness: (level: 'dim' | 'standard' | 'bright') => void;
   onSelectCountry: (iso2: string) => void;
   onSelectEvent: (event: NormalizedEvent) => void;
   onOpenEvent: (event: NormalizedEvent) => void;
@@ -80,7 +82,7 @@ export function AnalysisRail({
   portfolioCountries, radiusKm, radiusEventCount,
   maritime, maritimeLoading,
   ais, aisLoading,
-  satellites, satellitePositions, flights, focus,
+  satellites, satellitePositions, flights, focus, globeBrightness, onGlobeBrightness,
   onSelectCountry, onSelectEvent, onOpenEvent, onOpenDossier,
   embedded = false, onClose, className,
 }: AnalysisRailProps) {
@@ -293,6 +295,8 @@ export function AnalysisRail({
               positions={satellitePositions}
               flights={flights}
               focus={focus}
+              globeBrightness={globeBrightness}
+              onGlobeBrightness={onGlobeBrightness}
             />
           </div>
         )}

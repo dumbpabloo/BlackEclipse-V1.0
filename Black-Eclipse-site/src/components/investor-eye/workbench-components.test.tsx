@@ -124,6 +124,7 @@ describe('workbench components render without a browser', () => {  it('renders t
       maritime: null, maritimeLoading: false,
       ais: null, aisLoading: false,
       satellites: null, satellitePositions: [], flights: null, focus: null,
+      globeBrightness: 'standard' as const, onGlobeBrightness: () => {},
       onSelectCountry: () => {}, onSelectEvent: () => {}, onOpenEvent: () => {},
       onOpenDossier: () => {},
     };
