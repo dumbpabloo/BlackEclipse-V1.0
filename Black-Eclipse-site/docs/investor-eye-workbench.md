@@ -425,7 +425,7 @@ monochrome NASA composite of the VIIRS Earth-at-Night city lights and a darkened
 Blue Marble relief (public domain, `public/geo/earth-night*.jpg`). The relief is
 what makes continents readable without turning the planet into a grey ball; the
 ocean stays black. Three pre-baked exposures — **DIM / STANDARD / BRIGHT** — are
-selectable in Space & Air, with BRIGHT the default. An atmosphere shell and
+selectable in Space & Air, with STANDARD the default; BRIGHT is a modest lift for dark displays, DIM for bright rooms. An atmosphere shell and
 bloom remain off; the globe auto-rotates slowly and stops for 8 s after
 interaction.
 
