@@ -223,6 +223,7 @@ side panels and the bottom dock.
 | Satellites | CelesTrak GP (TLEs) | CelesTrak public GP data; SGP4 propagation via satellite.js | 2-hour server cache; browser recomputes every 15 s |
 | Live aircraft | OpenSky Network (ADS-B) | OpenSky Network terms; sampled, not radar | 5-minute server cache |
 | Recent imagery | NASA GIBS / VIIRS true colour | NASA GIBS, public domain | 1-hour cache, ~2-day composite |
+| Globe surface | NASA VIIRS City Lights + Blue Marble relief | NASA / GIBS, public domain | bundled pre-composited (dim/standard/bright) |
 | Datacenters | OpenStreetMap extract | © OpenStreetMap contributors, ODbL 1.0 | bundled static subset |
 | Hydro dams | OpenStreetMap / Open Infrastructure Map | © OpenStreetMap contributors, ODbL 1.0; Open Infrastructure Map | bundled static subset |
 | Submarine cables | Curated public landing records | Facts only, authored here; **no TeleGeography geometry** | bundled static subset |
@@ -355,7 +356,9 @@ second data stack.
 | `src/app/api/investor-eye/flights/route.ts` | keyless OpenSky global sample, 5-minute cache |
 | `src/app/api/investor-eye/imagery/route.ts` | NASA GIBS VIIRS true-colour regional snapshot |
 | `src/lib/investor-eye/ask-map.ts` | deterministic Ask-the-Map intent parser over observed rows |
-| `src/components/investor-eye/space-panel.tsx` | satellites, aircraft and recent imagery pane |
+| `src/lib/investor-eye/ask-ai.ts` | AI prompt, scoped event selection and citation validator |
+| `src/app/api/investor-eye/ask/route.ts` | read-only LLM analyst over server-built event context |
+| `src/components/investor-eye/space-panel.tsx` | satellites, aircraft, recent imagery and globe exposure |
 | `src/components/investor-eye/ask-map.tsx` | Ask-the-Map overlay |
 | `src/components/investor-eye/infrastructure-panel.tsx` | infrastructure + cable capex context in Deep |
 | `src/components/investor-eye/layer-stack.tsx` | searchable layer panel, group solo, presets, names/field, heat and economic metric |
@@ -417,11 +420,14 @@ is regional capex context, not a site survey; attribution stays on the panel.
 TeleGeography geometry is deliberately not used because it is NonCommercial.
 
 **Pure black surface.** The shipped map has no blue tint and no glow. The 2D
-country fill is `#0b0d10` with a neutral hairline border; the globe is a NASA
-VIIRS "Earth at Night" sphere (public-domain city lights, bundled at
-`public/geo/earth-night.jpg`) with neutral white country outlines and no
-atmosphere shell or bloom. The surface toggle was removed — black is the
-surface. Globe mode auto-rotates slowly and stops for 8 s after interaction.
+country fill is `#0b0d10` with a neutral hairline border; the globe is a
+monochrome NASA composite of the VIIRS Earth-at-Night city lights and a darkened
+Blue Marble relief (public domain, `public/geo/earth-night*.jpg`). The relief is
+what makes continents readable without turning the planet into a grey ball; the
+ocean stays black. Three pre-baked exposures — **DIM / STANDARD / BRIGHT** — are
+selectable in Space & Air, with BRIGHT the default. An atmosphere shell and
+bloom remain off; the globe auto-rotates slowly and stops for 8 s after
+interaction.
 
 **Space & Air.** The finance-appropriate half of God's Eye's orbital layer:
 - **Satellites** — public CelesTrak TLEs for stations, GPS, weather, science,
@@ -433,11 +439,23 @@ surface. Globe mode auto-rotates slowly and stops for 8 s after interaction.
 - **Recent imagery** — a NASA GIBS VIIRS true-colour crop around the selected
   country, with the imagery date and a "clouds are part of the image" caveat.
 
-**Ask the Map.** A deterministic natural-language surface over data already on
-the workbench: country names, channels, portfolio weights, layer requests and
-"what changed". It enables the layers and highlights the countries it used, and
-prints the observed counts behind every sentence. It does not call a model and
-never forecasts; the command palette exposes it as **Ask → Ask the map**.
+**Ask the Map.** Two modes share one overlay:
+- **MAP** — deterministic natural-language answers over data already on the
+  workbench. It enables the layers and highlights the countries it used and
+  prints the observed counts behind every sentence. No model, no forecast.
+- **AI ANALYST** — an on-demand LLM answer for open-ended conflict questions.
+  The server reloads the scoped events itself, ranks at most 30, and runs the
+  shared read-only agent (the same tools as the dossier explainer). The model
+  must separate OBSERVED from BACKGROUND/INFERENCE, cite `[E#]` records, and say
+  what is missing. Citations are resolved back to real event ids; invented
+  references are dropped. The answer is labelled **AI · not verified**, with
+  clickable event chips. No provider → a 503 and an inline Settings link; the
+  MAP mode keeps working.
+
+The deterministic path lives in `ask-map.ts`; the AI bridge and its prompt/
+citation validator live in `ask-ai.ts` + `/api/investor-eye/ask`. The API uses
+the configured vault provider and adds the gateway's required
+`x-opencode-session` header.
 
 **Deliberately not copied.** Public cameras, RF/SDR, cockpit view and transit
 tracking are surveillance or gimmick surfaces with no priced exposure. Director
@@ -499,12 +517,12 @@ event feed; `Escape` clears selection (dossier and full page own Escape first).
 At the time of writing:
 
 - `npx tsc --noEmit` → clean.
-- `npx vitest run src/lib/investor-eye src/components/investor-eye` → 42
-  files, 518 tests passed.
-- Full TypeScript suite → 641 files passed, 5,675 tests passed, 1 skipped
+- `npx vitest run src/lib/investor-eye src/components/investor-eye` → 43
+  files, 522 tests passed.
+- Full TypeScript suite → 642 files passed, 5,679 tests passed, 1 skipped
   (`--testTimeout=20000`; the default 5 s budget flakes on the pre-existing
   `size-budget` filesystem walk under full-run load).
-- Production build completed and was promoted as `NMcZ1Ym7fI58QG4seBvrB`;
+- Production build completed and was promoted as `TFkkzzFJvPjslbG129ZPY`;
   the stable window was relaunched.
 - `/api/investor-eye/maritime` → `status: ok`, 52 nodes (28 chokepoints + 24
   ports). The daily query was fixed: ArcGIS needs `returnGeometry=false`,
@@ -525,6 +543,10 @@ At the time of writing:
   (2–10-day fallback), rendered in the Space & Air pane.
 - Ask the Map → deterministic answers over observed rows/weights; enables the
   layers it names and highlights the countries it used.
+- Ask AI → live provider check + real answer: `mode: ai`, 30 scoped events,
+  5 tool calls, validated citations; prompt rejects invented `[E#]` sources.
+- Globe exposure presets → DIM / STANDARD / BRIGHT, default BRIGHT; texture is
+  a monochrome night-lights + Blue Marble composite (no blue, no bloom).
 - `src/lib/investor-eye/exposure.test.ts` adds 12 cases for the new engine.
 - `src/lib/investor-eye/maritime.test.ts` adds 4 cases for PortWatch status
   thresholds, map-layer separation and the ODbL infrastructure catalogue.
@@ -538,7 +560,7 @@ At the time of writing:
   the exposure table, signal board, scenario board, analysis rail and layer rail,
   including their empty states.
 
-The desktop window was rebuilt, promoted as `NMcZ1Ym7fI58QG4seBvrB` and opened
+The desktop window was rebuilt, promoted as `TFkkzzFJvPjslbG129ZPY` and opened
 at the Investor Eye tab via the app's `eclipse:navigate` event (WebView2 CDP).
 The captures below are the real desktop webview, not a preview route. The window
 keeps its desktop tab strip and minimise/close controls; only the app TopBar
@@ -549,6 +571,10 @@ keeps its desktop tab strip and minimise/close controls; only the app TopBar
 ![Investor Eye — pure black 2D map](media/investor-eye-black-map.png)
 
 ![Investor Eye — night-lights globe with satellites, flights and cables](media/investor-eye-globe-desktop.png)
+
+![Investor Eye — dark-Earth globe with exposure presets](media/investor-eye-globe-bright.png)
+
+![Investor Eye — Ask AI conflict answer with citations](media/investor-eye-ask-ai.png)
 
 ![Investor Eye — Space & Air pane](media/investor-eye-space-panel.png)
 
