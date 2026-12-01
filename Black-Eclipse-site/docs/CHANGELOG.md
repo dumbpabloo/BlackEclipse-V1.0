@@ -6,6 +6,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-01
 
+- **fix(globe): recalibrate the dark-Earth exposure.** The first relief composite
+  read too bright on a real display. All three pre-baked textures were re-graded
+  (darker land, preserved black ocean, city lights kept) and the default moved
+  from BRIGHT to STANDARD; BRIGHT is now a modest lift and DIM a true low-light
+  preset. No bloom or blue reintroduced. docs updated:
+  `docs/investor-eye-workbench.md`, `docs/CHANGELOG.md`.
+
 - **feat(mcp): authorization-code OAuth sign-in (Robinhood Agentic Trading).**
   `Sign in` was device-code-only, so servers that advertise just
   `authorization_code` (Robinhood's trading MCP) failed with
@@ -18,6 +25,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   the effect hint that `place_*`/`cancel_*` are external actions. Docs:
   `docs/harness/architecture.md` (OAuth grants + module table),
   `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **feat(charts): frosted-glass chart frames, square dock.** Each chart pane now
+  has the market-workspace glass recipe: a soft local aurora behind the canvas,
+  a 38% translucent black tint with `backdrop-filter: blur(18px) saturate(1.35)`,
+  and a 1px border, while the canvas stays transparent so the glow reads under
+  the candles. The DOM/tape dock and mode selector are square (radius 0); only
+  the chart frames are rounded. docs updated: `docs/CHANGELOG.md`.
 
 - **fix(charts): square dock borders.** The DOM/tape wrapper still carried
   `rounded-xl`, and the page glass override used a 2px radius. Both are now 0;
