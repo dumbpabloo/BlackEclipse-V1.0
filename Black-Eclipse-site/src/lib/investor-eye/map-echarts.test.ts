@@ -342,6 +342,9 @@ describe('map skin', () => {
     expect(globeFor('glow').layers).toHaveLength(1);
     // The night-lights sphere gets a country outline, but no additive bloom.
     expect(globeFor('black').postEffect.enable).toBe(false);
+    // The caller may still supply a border overlay; WorldMap no longer does for
+    // black (the 4096px vector pass delayed the first globe paint), but the
+    // option remains valid when one is provided.
     expect(globeFor('black').layers).toHaveLength(1);
     expect(globeFor('black').viewControl.autoRotate).toBe(true);
   });

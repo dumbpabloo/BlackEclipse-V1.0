@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import { DotGrid } from '@/components/ui/ascii-loader';
 import {
-  ensureWorldMapRegistered, iso2ForFeatureName, worldGlobeTexture, worldGlobeGlowTexture,
+  ensureWorldMapRegistered, iso2ForFeatureName, worldGlobeTexture,
   countryIsoForPoint, countryOutlineRings, type GeoFeature,
 } from '@/lib/investor-eye/app-geo';
 import {
@@ -141,8 +141,6 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
    * its own palette.
    */
   const globeTextureRef = useRef<{ key: string; url: string } | undefined>(undefined);
-  /** Neutral country-border overlay for the photographic night-lights sphere. */
-  const globeBorderRef = useRef<string | undefined>(undefined);
 
   const handleCountryClick = useMemo(
     () => (name: string) => {
@@ -196,14 +194,15 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
         const tex = await worldGlobeTexture(globeSkin);
         if (cancelled) return;
         globeTextureRef.current = { key: textureKey, url: tex };
-        if (globeSkin === 'black') {
-          globeBorderRef.current = await worldGlobeGlowTexture();
-        }
       } catch (err) {
         // A texture failure must not blank the globe — echarts-gl falls back to
         // its own default surface, which is at least visible.
         console.warn('[investor-eye] globe texture failed, using default surface:', err);
       }
+      // Mark the globe ready as soon as the surface URL is known. The optional
+      // border overlay is intentionally NOT awaited here: generating a 4096px
+      // vector overlay used to delay (and on one build stall) the first globe
+      // paint, while the night-lights photograph already carries the continents.
       if (!cancelled) {
         setGlReady(true);
         setTexVersion((v) => v + 1);
@@ -260,7 +259,6 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
           hoveredCountryIso: hoveredCountryIsoRef.current,
           mode, scheme, skin, showCountryLabels,
           globeTexture: globeTextureRef.current?.url,
-          globeGlowTexture: globeBorderRef.current,
           width: ref.current.clientWidth, height: ref.current.clientHeight,
         }));
         baseKeyRef.current = `${mode}|${scheme}|${showCountryLabels}`;
@@ -311,7 +309,6 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
     const option = buildMapOption({
       layers, highlightPoints, selectedEventKey, hoveredCountryIso, mode, scheme, skin, showCountryLabels,
       globeTexture: globeTextureRef.current?.url,
-          globeGlowTexture: globeBorderRef.current,
       width: box.width, height: box.height,
     }) as Record<string, unknown>;
     const baseKey = `${mode}|${scheme}|${showCountryLabels}`;
