@@ -460,6 +460,7 @@ class MCPServerConfig(BaseModel):
                     "name": (self.auth or {}).get("name"),
                     "prefix": (self.auth or {}).get("prefix"),
                     "secretRef": (self.auth or {}).get("secretRef"),
+                    "scope": (self.auth or {}).get("scope"),
                 }
                 if isinstance(self.auth, dict)
                 else None

@@ -141,7 +141,20 @@
       "auth": { "kind": "oauth" },
       "enabled": false,
       "selected_tools": [],
-      "description": "Remote OAuth 2.1 server. No vault secret is stored; use Sign in on the server card and complete the device flow."
+      "description": "Remote OAuth 2.1 server. No vault secret is stored; use Sign in on the server card and complete the browser or device flow."
+    },
+    {
+      "id": "robinhood_trading",
+      "name": "Robinhood Agentic Trading",
+      "transport": "http",
+      "url": "https://agent.robinhood.com/mcp/trading",
+      "auth": { "kind": "oauth", "scope": "internal" },
+      "enabled": false,
+      "selected_tools": [],
+      "trust": "untrusted",
+      "enabled_effects": ["read"],
+      "tool_effects": {},
+      "description": "Authorization-code + PKCE (no device grant): Sign in opens the browser and returns via http://127.0.0.1:8765/callback. Trades only in the dedicated funded MCP account. Order tools must be declared external_action; each call needs an approval."
     },
     {
       "id": "remote-example",

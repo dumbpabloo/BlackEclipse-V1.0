@@ -58,7 +58,7 @@ class IntegrationSpec:
     id: str
     label: str
     purpose: str
-    category: str  # spreadsheets | research | calendar | documents | decks | notes
+    category: str  # brokerage | spreadsheets | research | calendar | documents | decks | notes
     transport: str  # "stdio" | "http"
     # Suggested launch values for a stdio server (never including a token).
     command: Optional[str] = None
@@ -86,6 +86,9 @@ class IntegrationSpec:
     # True when the remote endpoint uses OAuth 2.1 (`auth: oauth`) — the server
     # manages the flow; no vault secret name is required.
     oauth: bool = False
+    # Optional OAuth scope to request at sign-in (stored on the config, never a
+    # secret). Servers that advertise a single fixed scope need it explicit.
+    oauth_scope: Optional[str] = None
     notes: str = ""
 
     def __post_init__(self) -> None:
@@ -235,6 +238,34 @@ INTEGRATIONS: list[IntegrationSpec] = [
         verified_at="2026-09-29",
         verified_against="Twelve Data MCP documentation (https://twelvedata.com/mcp)",
         notes="Remote OAuth server. Data is EXTERNAL and unverified; Eclipse's own retrieval stays authoritative.",
+    ),
+    IntegrationSpec(
+        id="robinhood_trading",
+        label="Robinhood Agentic Trading",
+        purpose=(
+            "Let an agent read the dedicated MCP account and place equities, options "
+            "or crypto orders inside its funded budget."
+        ),
+        category="brokerage",
+        transport="http",
+        url="https://agent.robinhood.com/mcp/trading",
+        oauth=True,
+        oauth_scope="internal",
+        read_tool_hints=[
+            "account", "portfolio", "position", "balance", "buying_power", "quote",
+            "history", "order", "watchlist", "get", "list", "search",
+        ],
+        write_tool_hints=[
+            "place", "cancel", "buy", "sell", "order", "trade", "exercise", "watchlist",
+        ],
+        notes=(
+            "TEMPLATE (UNVERIFIED tool catalog; endpoint and OAuth metadata confirmed "
+            "2026-12-01). Robinhood's trading MCP uses authorization-code + PKCE with "
+            "dynamic client registration — no device code. Sign in with a DEDICATED, "
+            "separately funded MCP account; the agent can only trade there. Order "
+            "tools are external actions: declare each one and expect a per-call "
+            "approval. Not Eclipse-verified data."
+        ),
     ),
     IntegrationSpec(
         id="web_search",
@@ -536,6 +567,8 @@ def integration_to_config(spec: IntegrationSpec) -> dict[str, Any]:
             config["url"] = spec.url
         if spec.oauth:
             config["auth"] = {"kind": "oauth"}
+            if spec.oauth_scope:
+                config["auth"]["scope"] = spec.oauth_scope
         elif spec.secret_ref:
             config["auth"] = {
                 "kind": "header", "name": "Authorization", "prefix": "Bearer ",
@@ -551,10 +584,16 @@ def classify_tool_effect_hint(tool_name: str) -> str:
     operator declaration / catalog confirmation in the manager.
     """
     name = tool_name.lower()
+    # Trading verbs are external actions, not ordinary writes: they move money
+    # and must go through a per-call approval. Checked before the generic write
+    # list so `place_order` is never pre-filled as a plain write.
+    trade_words = ("place_", "cancel_", "submit_order", "exercise_", "liquidate")
     write_words = ("write", "update", "create", "append", "delete", "remove", "upload",
                    "move", "set", "add", "edit", "post", "send", "execute", "run",
                    "export", "insert", "put", "patch", "publish", "share", "generate")
     read_words = ("read", "get", "list", "search", "retrieve", "fetch", "query", "download", "preview")
+    if any(w in name for w in trade_words):
+        return EFFECT_EXTERNAL
     if any(w in name for w in write_words):
         return EFFECT_WRITE
     if any(w in name for w in read_words):

@@ -496,10 +496,35 @@ class MCPConnection:
         )
         if not auth or auth.get("kind") != "oauth" or self._bridge_fetch is None:
             return None
-        from .oauth import build_oauth_provider
+        from .oauth import OAuthError, build_oauth_provider
 
         redirect = str(auth.get("redirectUri") or "http://127.0.0.1:8765/callback")
-        return build_oauth_provider(self.config.id, self.config.url or "", self._bridge_fetch, redirect)
+        scope = str(auth.get("scope") or "")
+
+        async def redirect_handler(_url: str) -> None:
+            # Interactive login is an explicit operator action (the server card's
+            # Sign in). A background connect must never silently block on a
+            # browser, so surface an actionable error instead.
+            raise OAuthError(
+                "sign in required: open this server's card in MCP Servers and click Sign in",
+                code="mcp_oauth_login_required",
+            )
+
+        async def callback_handler():
+            raise OAuthError(
+                "sign in required: open this server's card in MCP Servers and click Sign in",
+                code="mcp_oauth_login_required",
+            )
+
+        return build_oauth_provider(
+            self.config.id,
+            self.config.url or "",
+            self._bridge_fetch,
+            redirect,
+            redirect_handler=redirect_handler,
+            callback_handler=callback_handler,
+            scope=scope,
+        )
 
     def _client_cert_args(self):
         """mTLS `cert` argument: combined PEM, `[cert, key]`, or `[cert, key, pass]`."""
