@@ -433,7 +433,7 @@ disabled`) until enabled. See `python/harness/skills/project_skills.py` and
 | Work on engineering hardening (release gate, git hygiene, front-door tests, size/lint guards, docs) | `docs/harness/engineering-hardening-progress.md`; owning files: `scripts/{check-all,test-evals}.js`, `.githooks/commit-msg`, `src/lib/size-budget.test.ts`, `python/tests/test_size_budget.py`, `python/tests/test_router_seam.py` |
 | Work on the closeout (history hygiene, line endings, CHANGELOG forensics, CI) | `docs/harness/closeout-progress.md`; owning files: `.gitattributes`, `.github/workflows/ci.yml`, `src/lib/changelog-guard.test.ts` |
 | Work on the terminal cleanup (codex refs, filter remnant, line endings, CHANGELOG floor) | `docs/harness/terminal-cleanup-progress.md`; deleted `refs/codex/*` + `refs/original/*`; guards `src/lib/{changelog-guard,gitignore-guard}.test.ts` |
-| Work on the market-panel grid | `src/lib/market-workspace/`, `src/components/market-workspace/` |
+| Work on the market-panel grid (retired 2026-12-01; Charts tab is the terminal) | `src/components/screens/charts/` |
 | Work on Investor Eye (geospatial investment workbench) | `src/lib/investor-eye/` (incl. `exposure.ts`), `src/components/investor-eye/`; audit + contract: `docs/investor-eye-architecture.md`; REA + redesign: `docs/investor-eye-workbench.md` |
 | Add an Investor Eye source (GDELT/USGS/Ã¢â‚¬Â¦) | `src/lib/investor-eye/sources/` (`registry.ts` + one `EventSource` adapter) **and** a governance entry in `src/lib/investor-eye/source-catalog.ts` (a test fails without one) |
 | Declare a source's licence / attribution | `src/lib/investor-eye/source-catalog.ts` (surfaced by `/api/investor-eye/health` Ã¢â€ â€™ `source-health-panel.tsx`) |
@@ -524,7 +524,6 @@ disabled`) until enabled. See `python/harness/skills/project_skills.py` and
 | `fundamentals/` | Investor financial-analysis tier: provider abstraction (SEC/FMP/Yahoo), Eclipse schema normalization, derived metrics + data-driven risks, JDDS cache Ã¢â‚¬â€ see `ARCHITECTURE.md` Ã¢â‚¬Âº Fundamentals |
 | `investor-eye/` | World-state tier: event sources (GDELT/USGS/FIRMS/news), normalization/clustering, map layers, source governance catalog, geographic boundary lookup, risk/exposure/transmission analytics, ingestion + cache |
 | `journal/` | Journal data access, trade math, analytics suite, CSV import, broker projection (`broker/`) |
-| `market-workspace/` | The market-panel workspace engine |
 | `news/` | Background RSS ingestion |
 | `portfolio/` | Portfolio types + risk math |
 | `scraper/` | Price/universe scraping, scheduler, fetchers, CSV |
@@ -566,7 +565,6 @@ health).
 | Investor Eye relationship-graph contract | `src/lib/investor-eye/types.ts` (`RelationshipEdge`/`GraphNode`/`GraphLink`) |
 | Investor Eye server cache | `src/lib/investor-eye/cache.ts` (globalThis-anchored, window-keyed) |
 | Workspace layout ops | `src/lib/workspace/ops.ts` |
-| Market workspace ops | `src/lib/market-workspace/ops.ts` |
 | Agent provider interface | `src/lib/agent/types.ts` |
 | Agent tool contract | `src/lib/agent/tools.ts` (`ToolDefinition`) |
 | Harness front-door contracts | `src/lib/harness/types.ts` (proxy shapes + `DataCapability`) |
@@ -635,7 +633,7 @@ When a change touches one of these, update the listed doc in the same change:
 |---|---|
 | `src/instrumentation.ts`, `src/lib/scraper/`, `src/lib/news/` | `DATA-FLOW.md` |
 | `prisma/schema.prisma`, `src/lib/db.ts` | `ARCHITECTURE.md` (JDDS section), `DATA-FLOW.md` |
-| `src/lib/workspace/`, `src/lib/market-workspace/`, `src/lib/customize/` | `ARCHITECTURE.md` (workspaces), `DECISIONS.md` |
+| `src/lib/workspace/`, `src/lib/customize/` | `ARCHITECTURE.md` (workspaces), `DECISIONS.md` |
 | `src/lib/api-guard.ts`, auth/env behavior | `ARCHITECTURE.md`, `QUICKSTART.md` |
 | `src/lib/connectors/`, `src/lib/provider-keys.ts`, `src/app/api/data-sources/`, `src/app/api/provider-keys/`, `src/app/api/data/`, `src/app/api/datasets/`, `src/app/api/providers/` | `ARCHITECTURE.md` (connector layer + operator credentials), `DATA-FLOW.md`, `DECISIONS.md` |
 | `src/lib/investor-eye/`, `src/components/investor-eye/`, `src/app/api/investor-eye/` | `ARCHITECTURE.md` (Investor Eye), `investor-eye-architecture.md`, `DATA-FLOW.md`, `DECISIONS.md` |

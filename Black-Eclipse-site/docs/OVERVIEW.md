@@ -58,8 +58,8 @@ Three ideas carry most of the weight:
 ## What a new user actually sees
 
 The sidebar is user-reorderable with configurable function-key navigation.
-Defaults follow its shipped order: F1 ChatBot, F2 Dashboard, F3 Command Center,
-F4 Investor Eye, F5 Chart Workspace, F6 Market Screener, F7 Portfolio, F8 Journal,
+Defaults follow its shipped order: F1 Eclipse Agent, F2 Charts, F3 Dashboard,
+F4 Command Center, F5 Investor Eye, F6 Market Discover, F7 Portfolio, F8 Journal,
 F9 Market News, F10 Market Bubbles, F11 Economics, and F12 Price Alerts. Later
 sections (Skills, Eclipse Memory, Artifacts, Graph Studio) ship
 without a default function key. A menu that has never been customized is
@@ -88,7 +88,6 @@ selected mode still applies — use Alt+T / Alt+A to switch.
 |---|---|
 | Dashboard | The daily decision surface: market weather, leadership, portfolio trend health, review queue, watchlist radar, concentration and alerts. Global-first, with a market selector. |
 | Command Center | A customizable widget dashboard (see the workspace concept below) |
-| Chart Workspace | A customizable multi-panel chart/market grid (independent layout engine) |
 | Market Screener | The main stock screen across global markets |
 | Portfolio | Holdings, performance, allocation, transactions — plus per-fund heatmap, correlation matrix and risk decomposition |
 | Journal | SQLite-backed trading journal with analytics (ships labelled demo trades you can remove) |
@@ -122,13 +121,12 @@ they are not the same thing:
 - **`src/lib/workspace/`** — the *widget* workspace behind the **Command Center**
   dashboard. Sections → columns → widget cards, plus optional `left`/`right` side
   zones (Watchlist and Market).
-- **`src/lib/market-workspace/`** — a separate *panel* workspace behind the
-  **Chart Workspace** tab (chart panels and market panels). The folder and tab
-  id (`market-workspace`) keep the old name; only the user-facing label changed.
+- The separate market-panel engine behind the old **Chart Workspace** tab was
+  retired on 2026-12-01; the **Charts** tab is the market terminal now.
 
 The older `src/lib/customize/` kernel is **superseded**. Do not build on it.
 
-See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for how the two relate, and
+See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the widget workspace, and
 [`DECISIONS.md`](./DECISIONS.md) ADR-005 for why.
 
 ## Honesty invariants (never violate these)

@@ -50,7 +50,6 @@ export const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionDef[] = [
   { id: 'home', label: 'Dashboard', icon: Home, group: 'terminal' },
   { id: 'dashboard', label: 'Command Center', icon: LayoutDashboard, group: 'terminal' },
   { id: 'investor-eye', label: 'Investor Eye', icon: ScanEye, group: 'terminal' },
-  { id: 'market-workspace', label: 'Chart Workspace', icon: ChartCandlestick, group: 'terminal' },
   { id: 'discovery', label: 'Market Discover', icon: GlobeStand, group: 'terminal' },
   { id: 'portfolio', label: 'Portfolio', icon: ChartPie, group: 'terminal' },
   { id: 'journal', label: 'Journal', icon: BookOpen, group: 'terminal' },
@@ -166,8 +165,9 @@ function looksLikeDefaultShortcutSet(sections: SidebarSectionConfig[]): boolean 
 
 export const SIDEBAR_CONFIG_KEY = 'be_sidebar_config_v1';
 
-/** The order shipped before ChatBot was moved to the top (migration baseline). */
-const LEGACY_DEFAULT_ORDER: AppTab[] = [
+/** The order shipped before ChatBot was moved to the top (migration baseline).
+ *  Kept as plain ids because it includes `market-workspace`, since retired. */
+const LEGACY_DEFAULT_ORDER: string[] = [
   'dashboard', 'market-workspace', 'chat', 'discovery', 'portfolio',
   'journal', 'news', 'heatmap', 'economics', 'alerts',
 ];

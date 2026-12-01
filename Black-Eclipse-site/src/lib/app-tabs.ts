@@ -22,7 +22,6 @@ export const APP_TABS = [
   'settings',
   'alerts',
   'dashboard',
-  'market-workspace',
   'investor-eye',
   'skills',
   'memory',

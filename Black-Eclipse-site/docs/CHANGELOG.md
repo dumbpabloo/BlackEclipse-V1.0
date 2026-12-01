@@ -31,6 +31,16 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   docs updated: `docs/NAVIGATION.md`, `docs/ARCHITECTURE.md`,
   `docs/charting-and-orderflow.md`, `docs/pine.md`, `docs/CHANGELOG.md`.
 
+- **fix(charts): neutral chart background and remove the old Chart Workspace.**
+  The Charts page no longer tints the canvas green/blue: both the page sheen and
+  the chart-glass sheen are neutral white-on-black, so only the price action has
+  colour. Removed the redundant **Chart Workspace** surface (`market-workspace`
+  tab, panel engine, nav/search/deep-link/SDK entries and i18n keys); the Charts
+  tab is the market terminal. Default sidebar shortcuts shift up by one after the
+  removal (Journal F8, Alerts F12). docs updated: `docs/ARCHITECTURE.md`,
+  `docs/NAVIGATION.md`, `docs/OVERVIEW.md`, `docs/GLOSSARY.md`,
+  `docs/DECISIONS.md`, `docs/charting-and-orderflow.md`, `docs/CHANGELOG.md`.
+
 - **chore(licensing): finish the Pine removal across the SDK and notices.**
   Dropped `pine`/`pine_report` from the Python SDK (`sdk/eclipse_data/__init__.py`,
   `__all__`, pyproject description) and its route test, removed `pine-engine/`

@@ -39,7 +39,6 @@ export const APP_NAV_SECTIONS: readonly AppNavManifestSection[] = [
   { id: 'home', label: 'Dashboard', group: 'terminal' },
   { id: 'dashboard', label: 'Command Center', group: 'terminal' },
   { id: 'investor-eye', label: 'Investor Eye', group: 'terminal' },
-  { id: 'market-workspace', label: 'Chart Workspace', group: 'terminal' },
   { id: 'discovery', label: 'Market Discover', group: 'terminal' },
   { id: 'portfolio', label: 'Portfolio', group: 'terminal' },
   { id: 'journal', label: 'Journal', group: 'terminal' },

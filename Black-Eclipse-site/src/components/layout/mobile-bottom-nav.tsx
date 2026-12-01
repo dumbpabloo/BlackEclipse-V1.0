@@ -38,7 +38,6 @@ export const TAB_META: Partial<Record<AppTab, TabMeta>> = {
   discovery: { icon: GlobeStand },
   portfolio: { icon: ChartPie },
   'investor-eye': { icon: ScanEye },
-  'market-workspace': { icon: ChartCandlestick },
   journal: { icon: BookOpen },
   news: { icon: Newspaper },
   heatmap: { icon: Orbit },
@@ -62,7 +61,7 @@ export const TAB_META: Partial<Record<AppTab, TabMeta>> = {
 /** Tab order per menu mode. `bots` lists no sidebar sections, so its entries are
  *  declared here (bots first, then the shared agent surface). */
 export const MODE_TABS: Record<NavGroup, AppTab[]> = {
-  terminal: ['chat', 'charts', 'home', 'dashboard', 'discovery', 'portfolio', 'strategy-studio', 'investor-eye', 'market-workspace', 'journal', 'news', 'heatmap', 'economics', 'alerts'],
+  terminal: ['chat', 'charts', 'home', 'dashboard', 'discovery', 'portfolio', 'strategy-studio', 'investor-eye', 'journal', 'news', 'heatmap', 'economics', 'alerts'],
   agentic: ['chat', 'skills', 'memory', 'artifacts', 'tasks', 'pages'],
   bots: ['bots', 'chat', 'tasks', 'artifacts', 'memory', 'skills'],
   graph: ['chat', 'overview', 'tables'],

@@ -98,10 +98,6 @@ const HomeDashboardScreen = dynamic(() => import('./dashboard/home-dashboard').t
   ssr: false,
   loading: () => <ScreenSkeleton />,
 });
-const MarketWorkspaceScreen = dynamic(
-  () => import('@/components/market-workspace/market-workspace').then((m) => m.MarketWorkspace),
-  { ssr: false, loading: () => <ScreenSkeleton /> }
-);
 const ChartsScreen = dynamic(
   () => import('@/components/screens/charts/charts-screen').then((m) => m.ChartsScreen),
   { ssr: false, loading: () => <ScreenSkeleton /> }
@@ -1364,14 +1360,6 @@ function StockChatContent() {
                 <MarketViewsProvider>
                   <DashboardScreen active={activeTab === 'dashboard'} />
                 </MarketViewsProvider>
-              </div>
-            </div>
-          )}
-
-          {visited.has('market-workspace') && (
-            <div className={cn('w-full', activeTab === 'market-workspace' ? '' : 'hidden')}>
-              <div className="w-full px-3 md:px-5 py-4">
-                <MarketWorkspaceScreen />
               </div>
             </div>
           )}

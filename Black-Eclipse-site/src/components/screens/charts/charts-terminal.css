@@ -14,8 +14,9 @@
   isolation: isolate;
 }
 
-/* A soft aurora behind the terminal. Frosted panels need something colourful
-   underneath; a flat black page makes backdrop-blur read as a flat panel. */
+/* A soft neutral sheen behind the terminal. Frosted panels need something to
+   blur; a flat black page makes backdrop-blur read as a flat panel. No colour:
+   the chart and the data own the only hue on this page. */
 [data-charts-page]::before {
   content: '';
   position: absolute;
@@ -23,10 +24,9 @@
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(52rem 36rem at 6% -12%, rgba(16, 185, 129, 0.24), transparent 62%),
-    radial-gradient(46rem 32rem at 94% 6%, rgba(59, 130, 246, 0.22), transparent 66%),
-    radial-gradient(42rem 30rem at 46% 116%, rgba(168, 85, 247, 0.16), transparent 64%),
-    radial-gradient(30rem 24rem at 70% 60%, rgba(14, 165, 233, 0.08), transparent 70%);
+    radial-gradient(52rem 36rem at 6% -12%, rgba(255, 255, 255, 0.05), transparent 62%),
+    radial-gradient(46rem 32rem at 94% 6%, rgba(255, 255, 255, 0.035), transparent 66%),
+    radial-gradient(42rem 30rem at 46% 116%, rgba(255, 255, 255, 0.025), transparent 64%);
 }
 [data-charts-page] > * {
   position: relative;
@@ -48,8 +48,9 @@
   border-radius: 0;
 }
 
-/* Glass chart frame: a soft local aurora behind the canvas, blurred by a
-   translucent tint exactly like the market-workspace chart panel. */
+/* Glass chart frame: a neutral local sheen behind the canvas, blurred by a
+   translucent tint. No colour: the price action owns the only hue on the
+   chart. */
 [data-charts-page] .chart-glass {
   position: relative;
   isolation: isolate;
@@ -61,9 +62,7 @@
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(60% 80% at 8% 0%, rgba(16, 185, 129, 0.16), transparent 62%),
-    radial-gradient(55% 70% at 95% 8%, rgba(59, 130, 246, 0.14), transparent 66%),
-    radial-gradient(50% 65% at 55% 108%, rgba(168, 85, 247, 0.10), transparent 64%);
+    radial-gradient(70% 60% at 50% 0%, rgba(255, 255, 255, 0.035), transparent 70%);
 }
 [data-charts-page] .chart-glass::after {
   content: '';
