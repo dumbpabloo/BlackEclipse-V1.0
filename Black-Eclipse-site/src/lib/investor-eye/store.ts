@@ -237,7 +237,7 @@ function loadPersisted(): Partial<Persisted> {
       portfolioOverlay: parsed.portfolioOverlay ?? false,
       mapMode: parsed.mapMode === 'globe' ? 'globe' : '2d',
       mapSkin: 'black',
-      globeBrightness: parsed.globeBrightness === 'dim' || parsed.globeBrightness === 'standard' ? parsed.globeBrightness : 'bright',
+      globeBrightness: parsed.globeBrightness === 'dim' || parsed.globeBrightness === 'bright' ? parsed.globeBrightness : 'standard',
       showStars: typeof parsed.showStars === 'boolean' ? parsed.showStars : true,
       showCountryLabels: typeof parsed.showCountryLabels === 'boolean' ? parsed.showCountryLabels : false,
       radiusKm: Number.isFinite(Number(parsed.radiusKm))
@@ -299,7 +299,7 @@ export const useInvestorEyeStore = create<InvestorEyeStore>((set, get) => {
     timeRange: persisted.timeRange ?? '24h',
     mapMode: persisted.mapMode ?? '2d',
     mapSkin: 'black',
-    globeBrightness: persisted.globeBrightness ?? 'bright',
+    globeBrightness: persisted.globeBrightness ?? 'standard',
     showStars: persisted.showStars ?? true,
     showCountryLabels: persisted.showCountryLabels ?? false,
     fullPage: false,
