@@ -50,43 +50,51 @@ export async function GET(request: Request) {
     });
   }
 
-  const params = new URLSearchParams({
-    SERVICE: 'WMS',
-    VERSION: '1.1.1',
-    REQUEST: 'GetMap',
-    LAYERS: layer,
-    STYLES: '',
-    FORMAT: 'image/jpeg',
-    SRS: 'EPSG:4326',
-    BBOX: `${west},${south},${east},${north}`,
-    WIDTH: '900',
-    HEIGHT: '620',
-    TIME: date,
-  });
-
-  try {
-    const res = await fetch(`${GIBS}?${params.toString()}`, {
-      headers: { Accept: 'image/jpeg', 'User-Agent': 'BlackEclipse/0.4 (investor-eye)' },
-      signal: AbortSignal.timeout(30_000),
-      cache: 'no-store',
+  // VIIRS can be missing for a region on a given day (the service returns a
+  // near-empty tile). MODIS Terra is more consistently available, and we walk
+  // back a few days before giving up. A tiny body is treated as "no imagery",
+  // never rendered as a black rectangle.
+  const dates = [isoDate(2), isoDate(5), isoDate(10)];
+  for (const imageryDate of dates) {
+    const params = new URLSearchParams({
+      SERVICE: 'WMS',
+      VERSION: '1.1.1',
+      REQUEST: 'GetMap',
+      LAYERS: 'MODIS_Terra_CorrectedReflectance_TrueColor',
+      STYLES: '',
+      FORMAT: 'image/jpeg',
+      SRS: 'EPSG:4326',
+      BBOX: `${west},${south},${east},${north}`,
+      WIDTH: '900',
+      HEIGHT: '620',
+      TIME: imageryDate,
     });
-    const type = res.headers.get('content-type') ?? 'image/jpeg';
-    if (!res.ok || !type.startsWith('image/')) {
-      throw new Error(`GIBS HTTP ${res.status} (${type})`);
+    try {
+      const res = await fetch(`${GIBS}?${params.toString()}`, {
+        headers: { Accept: 'image/jpeg', 'User-Agent': 'BlackEclipse/0.4 (investor-eye)' },
+        signal: AbortSignal.timeout(30_000),
+        cache: 'no-store',
+      });
+      const type = res.headers.get('content-type') ?? 'image/jpeg';
+      if (!res.ok || !type.startsWith('image/')) continue;
+      const body = await res.arrayBuffer();
+      if (body.byteLength < 12_000) continue;
+      const actualKey = `${layer}:${imageryDate}:${west.toFixed(1)}:${south.toFixed(1)}:${east.toFixed(1)}:${north.toFixed(1)}`;
+      const meta = {
+        'Cache-Control': 'private, max-age=3600',
+        'X-Imagery-Date': imageryDate,
+        'X-Imagery-Layer': layer,
+        'X-Imagery-Source': 'NASA GIBS',
+      };
+      cache.set(actualKey, { at: Date.now(), body, contentType: type, meta });
+      return new NextResponse(body, { headers: { 'Content-Type': type, ...meta } });
+    } catch {
+      // Try the next date.
     }
-    const body = await res.arrayBuffer();
-    const meta = {
-      'Cache-Control': 'private, max-age=3600',
-      'X-Imagery-Date': date,
-      'X-Imagery-Layer': layer,
-      'X-Imagery-Source': 'NASA GIBS',
-    };
-    cache.set(key, { at: Date.now(), body, contentType: type, meta });
-    return new NextResponse(body, { headers: { 'Content-Type': type, ...meta } });
-  } catch (err) {
-    return NextResponse.json(
-      { error: String(err instanceof Error ? err.message : err) },
-      { status: 502 },
-    );
   }
+
+  return NextResponse.json(
+    { error: 'NASA GIBS returned no usable imagery for this region.' },
+    { status: 502 },
+  );
 }
