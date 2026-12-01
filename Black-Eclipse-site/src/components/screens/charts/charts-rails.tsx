@@ -301,7 +301,7 @@ export function ChartsStatusBar({
 }: ChartsStatusBarProps) {
   const ageSec = updatedAt != null ? Math.max(0, Math.round((Date.now() - updatedAt) / 1000)) : null;
   return (
-    <footer className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#1c1f26] bg-[#0c0e12] px-2 py-0.5 text-[8px] uppercase tracking-[0.06em] text-[#6b7280]">
+    <footer className="glass-card-subtle flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--ct-line)] px-2 py-0.5 text-[8px] uppercase tracking-[0.06em] text-[var(--ct-dim)]">
       <span className="font-mono uppercase tracking-wide">{source ?? 'source unknown'}</span>
       <span aria-hidden>·</span>
       <span>{timeframe}</span>

@@ -1249,7 +1249,7 @@ the user asked for, and every later phase only adds panes and chrome behind it.
 | Piece | Status | Evidence |
 |---|---|---|
 | `charts` tab under the Agent, above Dashboard | **Shipped** | `app-tabs.ts`, `sidebar/config.ts` (order), i18n `nav.charts`, palette `page-charts`, deep-link record, SDK nav + migration (`normalizeAppNav` inserts Charts after ChatBot for saved orders), mobile `MODE_TABS`/`TAB_META`, keep-alive in `stock-chat.tsx` |
-| Charts page (header, symbol rail, studies rail, status bar, templates, hotkeys) | **Shipped** | `src/components/screens/charts/{charts-screen,charts-header,charts-rails}.tsx` (+ 7 SSR tests); watchlist rows carry live price/% change; active indicators expose their numeric settings |
+| Charts page (header, symbol rail, studies rail, status bar, templates, hotkeys) | **Shipped** | `src/components/screens/charts/{charts-screen,charts-header,charts-rails}.tsx` (+ 7 SSR tests); watchlist rows carry live price/% change; active indicators expose their numeric settings; symbol search merges JDDS with `src/lib/chart/symbol-catalog.ts` and always shows popular/matches/fallback |
 | **Native canvas engine** (price/volume/indicator panes, grid/axes, crosshair tags, OHLC legend, live price, wheel zoom at cursor, drag pan, double-click reset, DPR sizing, drawing layer) | **Shipped; the Charts page renders through it** | `src/lib/chart/canvas/{scales,time-axis,geometry,renderer,engine,drawings,theme}.ts` + `src/components/chart/canvas-chart.tsx`; tests: engine math 13, renderer 4, host 3, drawings 5, storage 2 |
 | Visible-range **volume profile** (candle approximation, POC/VAH/VAL, `VP · candles` label, Profile toggle) | **Shipped** | `src/lib/chart/canvas/volume-profile.ts` (+ 5 tests); drawn by `renderer.ts`; `studies.profile` persisted in the layout |
 | **P0 orderflow storage + ingestion** (`TradeTick`, `DepthSnapshot`; ingest route; capabilities route; opt-in Binance collector) | **Shipped** | Prisma models; `src/app/api/orderflow/{ingest,capabilities}/route.ts`; `src/lib/orderflow/{normalize,binance-stream,binance-collector,store}.ts` (+ 8 tests); `BE_ORDERFLOW_COLLECTOR=1` starts the collector |
@@ -1304,7 +1304,8 @@ price axes, a **visible-range volume profile** (candle-volume approximation,
 POC/VAH/VAL, labelled `VP · candles`), **footprint clusters from stored prints**
 (bid/ask cells split by side, per-column POC, pixel-row coalescing when a tick is
 sub-pixel, text only when the column and row are big enough), and a **drawing
-layer** (trend/ray/level/time/box/fib/measure) with hit-test selection,
+layer** (trend/ray/arrow/level/time/box/fib/measure/note/long & short
+position) with hit-test selection,
 drag-to-move, Delete to remove and the same per-symbol document the ECharts
 chart uses. The right column is a two-mode panel (`charts-orderflow.tsx`): the
 **orderflow dock** — taker tape, price ladder (real book snapshot when stored,
@@ -1314,6 +1315,23 @@ Panes read `/api/orderflow/trades` (raw stored prints) and
 `/api/orderflow/depth` (latest book snapshot); the depth heatmap stays an
 explicit unavailable state until a depth-history store exists. Pure transforms
 live in `src/lib/orderflow/tape.ts`.
+
+The crosshair follows the pointer x exactly; drawing anchors interpolate between
+bars; panning is clamped so the oldest view is a full screen of history with only
+10% future space; zoom is an eased 120 ms animation that keeps the live edge
+pinned. The DOM/tape column, draw strip, status bar and rails use the global
+frosted-glass system (`glass-card` / `glass-card-subtle`) with rounded 12–14px
+corners; only the chart canvas stays opaque for candle contrast.
+
+**Workspace and remaining orderflow surfaces.** The header's `1 / 2 / 4` control
+persists `panes` in the layout; panes beyond the first run `ChartPane` with their
+own timeframe select and bars subscription while the primary keeps drawings and
+the shared zoom controls. The dock's **Values** tab derives POC/VAH/VAL and
+HVN/LVN from the same stored prints (`valueArea` in
+`src/lib/orderflow/tape.ts`); the **Liq** tab subscribes to Binance's public
+futures force-order WebSocket and normalizes events in
+`src/lib/orderflow/liquidations.ts`. Both show explicit empty/error states and
+never fabricate data.
 
 **Crypto candles.** Binance-listed symbols (`BTC`, `BTCUSDT`, `ETH-USD`) are
 resolved by `src/lib/chart/providers/binance-klines.ts` against Binance's public

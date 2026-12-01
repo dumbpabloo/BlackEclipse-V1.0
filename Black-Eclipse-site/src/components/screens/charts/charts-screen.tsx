@@ -32,28 +32,53 @@ import {
   writeCachedLayout,
 } from '@/lib/charts/layout-store';
 import { useWatchlist } from '@/lib/dashboard/watchlist-store';
+import {
+  ArrowUpRight,
+  ChartLine,
+  Minus,
+  MousePointer2,
+  Ruler,
+  Spline,
+  Square,
+  Target,
+  TrendingDown,
+  TrendingUp,
+  Type,
+} from '@/lib/icons';
 import type { StoredTrade } from '@/lib/orderflow/footprints';
+import { normalizeLiquidation, type Liquidation } from '@/lib/orderflow/liquidations';
 import { binanceSymbol } from '@/lib/chart/providers/binance-klines';
 import { ChartsHeader } from './charts-header';
 import './charts-terminal.css';
 import { ChartsStatusBar, StudiesRail, SymbolRail, type OrderflowCapability } from './charts-rails';
 import { OrderflowPanel, type DepthFeed, type OrderflowTab } from './charts-orderflow';
 import { DomPanel, TapePanel } from './charts-dom';
+import { ChartPane } from './charts-pane';
 
 const KEY_TIMEFRAMES: Timeframe[] = ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
 const EMPTY_BARS: never[] = [];
-const DRAW_TOOLS: Array<{ id: DrawingToolMode; label: string }> = [
-  { id: 'cursor', label: 'Cursor' },
-  { id: 'trendline', label: 'Trend' },
-  { id: 'horizontal', label: 'Level' },
-  { id: 'vertical', label: 'Time' },
-  { id: 'rectangle', label: 'Box' },
-  { id: 'fibonacci', label: 'Fib' },
-  { id: 'measure', label: 'Measure' },
+const DRAW_TOOLS: Array<{
+  id: DrawingToolMode;
+  label: string;
+  Icon: React.ComponentType<{ size?: number; className?: string }>;
+  rotate?: boolean;
+}> = [
+  { id: 'cursor', label: 'Cursor', Icon: MousePointer2 },
+  { id: 'trendline', label: 'Trend line', Icon: TrendingUp },
+  { id: 'ray', label: 'Ray', Icon: Spline },
+  { id: 'arrow', label: 'Arrow', Icon: ArrowUpRight },
+  { id: 'horizontal', label: 'Price level', Icon: Minus },
+  { id: 'vertical', label: 'Time line', Icon: Minus, rotate: true },
+  { id: 'rectangle', label: 'Box / zone', Icon: Square },
+  { id: 'fibonacci', label: 'Fibonacci retracement', Icon: ChartLine },
+  { id: 'measure', label: 'Measure', Icon: Ruler },
+  { id: 'text', label: 'Note', Icon: Type },
+  { id: 'long-position', label: 'Long position (2R)', Icon: Target },
+  { id: 'short-position', label: 'Short position (2R)', Icon: TrendingDown },
 ];
 
 /** Which persisted study a dock tab maps to. */
-const TAB_STUDY: Record<OrderflowTab, keyof ChartsStudies> = {
+const TAB_STUDY: Partial<Record<OrderflowTab, keyof ChartsStudies>> = {
   tape: 'tape',
   ladder: 'dom',
   tpo: 'tpo',
@@ -112,10 +137,14 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
   const [printsReason, setPrintsReason] = useState<string | null>(null);
   const [livePrints, setLivePrints] = useState<StoredTrade[]>([]);
   const [liveDepth, setLiveDepth] = useState<DepthFeed | null>(null);
+  const [liquidations, setLiquidations] = useState<Liquidation[]>([]);
+  const [liqError, setLiqError] = useState<string | null>(null);
   const [capability, setCapability] = useState<OrderflowCapability | null>(null);
   const [footprint, setFootprint] = useState<FootprintFeed | null>(null);
   const [corruptCache, setCorruptCache] = useState(initialCache.corrupt);
   const [isLive, setIsLive] = useState(true);
+  const [visibleBars, setVisibleBars] = useState<number | null>(null);
+  const [extraTfs, setExtraTfs] = useState<Timeframe[]>(['5m', '15m', '1H']);
   const [tool, setTool] = useState<DrawingToolMode>('cursor');
   const [drawings, setDrawings] = useState<ChartDrawing[]>(() => loadSavedDrawings(initialCache.layout?.symbol ?? 'AAPL'));
   const engineRef = useRef<ChartCanvasEngine | null>(null);
@@ -281,6 +310,40 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
     return () => { cancelled = true; clearInterval(timer); };
   }, [layout.symbol, layout.market]);
 
+  // Public Binance futures force orders (liquidations). No key, no polling:
+  // the stream pushes every liquidation across the venue; we keep the ones for
+  // this market. A blocked socket is stated, never replaced by fake events.
+  useEffect(() => {
+    setLiquidations([]);
+    setLiqError(null);
+    if (layout.market !== 'CRYPTO') return;
+    const ticker = binanceSymbol(layout.symbol);
+    if (!ticker) return;
+    let closed = false;
+    let socket: WebSocket | null = null;
+    try {
+      socket = new WebSocket('wss://fstream.binance.com/ws/!forceOrder@arr');
+    } catch {
+      setLiqError('Liquidations need a WebSocket connection; this environment blocked it.');
+      return;
+    }
+    socket.onopen = () => { if (!closed) setLiqError(null); };
+    socket.onmessage = (event) => {
+      if (closed) return;
+      try {
+        const liq = normalizeLiquidation(JSON.parse(String(event.data)), ticker);
+        if (liq) setLiquidations((prev) => [liq, ...prev].slice(0, 120));
+      } catch { /* unrelated frame */ }
+    };
+    socket.onerror = () => {
+      if (!closed) setLiqError('Liquidations stream unavailable (network or venue).');
+    };
+    return () => {
+      closed = true;
+      try { socket?.close(); } catch { /* already closed */ }
+    };
+  }, [layout.symbol, layout.market]);
+
   const patch = useCallback((next: Partial<ChartsLayout>) => {
     setLayout((prev) => ({ ...prev, ...next, templateId: next.templateId ?? null }));
     setCorruptCache(false);
@@ -342,8 +405,14 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
     setOrderflowTab(tab);
     setRightMode('orderflow');
     setRightOpen(true);
-    setLayout((prev) => ({ ...prev, studies: { ...prev.studies, [TAB_STUDY[tab]]: true } }));
+    const study = TAB_STUDY[tab];
+    if (study) setLayout((prev) => ({ ...prev, studies: { ...prev.studies, [study]: true } }));
   }, []);
+
+  const studyActive = useCallback((tab: OrderflowTab) => {
+    const study = TAB_STUDY[tab];
+    return study ? layout.studies[study] : false;
+  }, [layout.studies]);
 
   const applyTemplate = useCallback((id: string) => {
     setLayout((prev) => applyChartsTemplate(prev, id) ?? prev);
@@ -363,6 +432,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
   }, []);
 
   const handleViewport = useCallback((viewport: ChartViewport) => {
+    setVisibleBars(Math.max(1, Math.round(viewport.visibleBars)));
     if (viewport.live !== liveRef.current) {
       liveRef.current = viewport.live;
       setIsLive(viewport.live);
@@ -370,8 +440,8 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
   }, []);
 
   const goLive = useCallback(() => engineRef.current?.goToLive(), []);
-  const zoomIn = useCallback(() => engineRef.current?.zoomViewport(12), []);
-  const zoomOut = useCallback(() => engineRef.current?.zoomViewport(-12), []);
+  const zoomIn = useCallback(() => engineRef.current?.zoomBy(0.8), []);
+  const zoomOut = useCallback(() => engineRef.current?.zoomBy(1.25), []);
 
   // Page-level chart hotkeys. Ignored while typing or with modifiers.
   useEffect(() => {
@@ -388,10 +458,10 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
       }
       if (event.key === '+' || event.key === '=') {
         event.preventDefault();
-        engineRef.current?.zoomViewport(12);
+        engineRef.current?.zoomBy(0.8);
       } else if (event.key === '-') {
         event.preventDefault();
-        engineRef.current?.zoomViewport(-12);
+        engineRef.current?.zoomBy(1.25);
       } else if (event.key === '0') {
         event.preventDefault();
         engineRef.current?.resetZoom();
@@ -423,7 +493,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
   // and the indicator/study settings. Both share the same column.
   const sidePanel = (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 gap-px border-b border-[#1c1f26] bg-[#0c0e12]">
+      <div className="flex shrink-0 gap-px border-b border-[var(--ct-line)] bg-transparent">
         {([
           ['orderflow', 'Orderflow'],
           ['studies', 'Studies'],
@@ -436,8 +506,8 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
             className={cn(
               'flex-1 px-2 py-1 text-[8px] font-semibold uppercase tracking-[0.1em] transition-colors',
               rightMode === mode
-                ? 'bg-[#1a1d23] text-[#e6e8ec]'
-                : 'text-[#6b7280] hover:bg-[#14171c] hover:text-[#d1d4dc]',
+                ? 'bg-[var(--ct-hover)] text-[var(--ct-text)]'
+                : 'text-[var(--ct-dim)] hover:bg-[var(--ct-hover)] hover:text-[var(--ct-text)]',
             )}
           >
             {label}
@@ -447,7 +517,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
       <div className="min-h-0 flex-1">
         {rightMode === 'orderflow' ? (
           orderflowTab === 'tape' ? (
-            <div className="flex h-full min-h-0 flex-col border border-[#1c1f26] bg-[#0a0b0d]">
+            <div className="glass-card flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-[var(--ct-line)]">
               <div className="min-h-0 flex-[1.05]">
                 <DomPanel
                   symbol={layout.symbol}
@@ -468,6 +538,8 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
               timeframe={layout.timeframe}
               trades={feedPrints}
               depth={feedDepth}
+              liquidations={liquidations}
+              liqError={liqError}
               tab={orderflowTab}
               capability={feedCapability}
               loading={printsLoading}
@@ -494,22 +566,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
   );
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-[#070809] text-[#d1d4dc]" data-charts-page>
-      <div className="flex h-6 shrink-0 items-center gap-3 border-b border-[#1c1f26] bg-[#0c0e12] px-2 text-[8px] uppercase tracking-[0.08em] text-[#6b7280]">
-        <span className="font-mono text-[10px] font-bold tracking-normal text-[#e6e8ec]">ECLIPSE</span>
-        <span>terminal</span>
-        <span className="text-[#343941]">/</span>
-        <span className="text-[#b8bcc4]">charts</span>
-        <span className="flex-1" />
-        <span className="hidden lg:inline">a–z symbol</span>
-        <span className="hidden lg:inline">← → timeframe</span>
-        <span className="hidden lg:inline">/ commands</span>
-        <span className="hidden lg:inline">? help</span>
-        <span className="text-[#2ebd85]">server</span>
-        <span className="font-mono text-[9px] tracking-normal text-[#9aa0aa]">
-          {new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}
-        </span>
-      </div>
+    <div className="flex h-full min-h-0 w-full flex-col text-[var(--ct-text)]" data-charts-page>
       <ChartsHeader
         layout={layout}
         price={quote.found ? quote.price : lastClose}
@@ -525,13 +582,15 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
         onReset={resetChart}
         onToggleLeft={() => setLeftOpen((v) => !v)}
         onToggleRight={() => setRightOpen((v) => !v)}
+        onPanes={(panes) => patch({ panes })}
         onLive={goLive}
         onZoomIn={zoomIn}
         onZoomOut={zoomOut}
         isLive={isLive}
+        visibleBars={visibleBars}
       />
 
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-[#1c1f26] bg-[#0c0e12] px-2 py-1">
+      <div className="flex items-center gap-1 overflow-visible border-b border-[var(--ct-line)] bg-[var(--ct-bar)] px-2 py-1">
         <span className="mr-1 shrink-0 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60">
           Draw
         </span>
@@ -541,14 +600,16 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
             type="button"
             onClick={() => setTool(item.id)}
             aria-pressed={tool === item.id}
+            aria-label={item.label}
+            title={item.label}
             className={cn(
-              'shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors',
+              'flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] transition-colors',
               tool === item.id
                 ? 'bg-foreground/15 text-foreground'
                 : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
             )}
           >
-            {item.label}
+            <item.Icon size={13} className={item.rotate ? 'rotate-90' : undefined} />
           </button>
         ))}
         <span className="mx-1 h-3 w-px shrink-0 bg-border/50" aria-hidden />
@@ -595,16 +656,18 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
               ['ladder', 'Ladder'],
               ['tpo', 'TPO'],
               ['big', 'Big'],
+              ['values', 'Values'],
+              ['liq', 'Liq'],
             ] as Array<[OrderflowTab, string]>).map(([tab, label]) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => openOrderflow(tab)}
-                aria-pressed={rightOpen && rightMode === 'orderflow' && orderflowTab === tab && layout.studies[TAB_STUDY[tab]]}
+                aria-pressed={rightOpen && rightMode === 'orderflow' && orderflowTab === tab}
                 title={`Open the ${label} orderflow panel`}
                 className={cn(
                   'shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors',
-                  rightOpen && rightMode === 'orderflow' && orderflowTab === tab && layout.studies[TAB_STUDY[tab]]
+                  rightOpen && rightMode === 'orderflow' && orderflowTab === tab
                     ? 'bg-foreground/15 text-foreground'
                     : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
                 )}
@@ -625,7 +688,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
         </div>
       )}
 
-      <div className="relative flex min-h-0 flex-1 gap-px p-px">
+      <div className="relative flex min-h-0 flex-1 gap-1 bg-black p-1">
         {leftOpen && (
           <div className="hidden w-[200px] shrink-0 2xl:block">
             <SymbolRail
@@ -640,28 +703,67 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
           </div>
         )}
 
-        <main className="min-w-0 flex-1 overflow-hidden border border-[#1c1f26] bg-[#0a0b0d]">
-          <CanvasChart
-            symbol={layout.symbol}
-            timeframe={layout.timeframe}
-            market={layout.market}
-            currency={quote.found ? quote.currency : layout.market === 'CRYPTO' ? 'USDT' : '$'}
-            chartType={layout.chartType}
-            indicators={layout.indicators}
-            bars={chartBars}
-            livePrice={quote.found ? quote.price : null}
-            loading={barsEntry.loading}
-            error={barsEntry.error}
-            onViewport={handleViewport}
-            onReady={onCanvasReady}
-            tool={tool}
-            showProfile={layout.studies.profile}
-            footprint={footprint}
-            showFootprint={layout.studies.footprint && Boolean(footprint?.columns.length)}
-            drawings={drawings}
-            onDrawingsChange={onDrawingsChange}
-            className="h-full w-full"
-          />
+        <main className="min-w-0 flex-1 overflow-hidden rounded-xl border border-white/10 bg-black shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+          {layout.panes === 1 ? (
+            <CanvasChart
+              symbol={layout.symbol}
+              timeframe={layout.timeframe}
+              market={layout.market}
+              currency={quote.found ? quote.currency : layout.market === 'CRYPTO' ? 'USDT' : '$'}
+              chartType={layout.chartType}
+              indicators={layout.indicators}
+              bars={chartBars}
+              livePrice={quote.found ? quote.price : null}
+              loading={barsEntry.loading}
+              error={barsEntry.error}
+              onViewport={handleViewport}
+              onReady={onCanvasReady}
+              tool={tool}
+              showProfile={layout.studies.profile}
+              footprint={footprint}
+              showFootprint={layout.studies.footprint && Boolean(footprint?.columns.length)}
+              drawings={drawings}
+              onDrawingsChange={onDrawingsChange}
+              className="h-full w-full"
+            />
+          ) : (
+            <div
+              className={cn(
+                'grid h-full min-h-0 gap-1 bg-black p-1',
+                layout.panes === 4 ? 'grid-cols-2 grid-rows-2' : 'grid-rows-2',
+              )}
+            >
+              {Array.from({ length: layout.panes }, (_, i) => {
+                const timeframe = i === 0 ? layout.timeframe : extraTfs[i - 1] ?? '5m';
+                const primary = i === 0;
+                return (
+                  <ChartPane
+                    key={`pane-${i}`}
+                    symbol={layout.symbol}
+                    market={layout.market}
+                    currency={quote.found ? quote.currency : layout.market === 'CRYPTO' ? 'USDT' : '$'}
+                    timeframe={timeframe}
+                    chartType={layout.chartType}
+                    indicators={layout.indicators}
+                    primary={primary}
+                    livePrice={primary && quote.found ? quote.price : null}
+                    tool={primary ? tool : 'cursor'}
+                    drawings={primary ? drawings : []}
+                    onDrawingsChange={primary ? onDrawingsChange : undefined}
+                    showProfile={layout.studies.profile}
+                    footprint={primary ? footprint : null}
+                    showFootprint={primary && layout.studies.footprint && Boolean(footprint?.columns.length)}
+                    onReady={primary ? onCanvasReady : undefined}
+                    onViewport={primary ? handleViewport : undefined}
+                    onTimeframe={(next) => {
+                      if (primary) patch({ timeframe: next });
+                      else setExtraTfs((prev) => prev.map((tf, index) => (index === i - 1 ? next : tf)));
+                    }}
+                  />
+                );
+              })}
+            </div>
+          )}
         </main>
 
         {rightOpen && <div className="hidden w-[268px] shrink-0 md:block">{sidePanel}</div>}

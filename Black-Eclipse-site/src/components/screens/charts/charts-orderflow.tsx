@@ -16,9 +16,16 @@ import {
   buildTape,
   buildTpo,
   summarizeFlow,
+  valueArea,
+  type ValueArea,
 } from '@/lib/orderflow/tape';
+import {
+  summarizeLiquidations,
+  type Liquidation,
+  type LiquidationSummary,
+} from '@/lib/orderflow/liquidations';
 
-export type OrderflowTab = 'tape' | 'ladder' | 'tpo' | 'big' | 'depth';
+export type OrderflowTab = 'tape' | 'ladder' | 'tpo' | 'big' | 'values' | 'liq' | 'depth';
 
 export interface DepthLevel { price: number; qty: number }
 export interface DepthFeed {
@@ -37,6 +44,8 @@ export interface OrderflowPanelProps {
   timeframe: string;
   trades: StoredTrade[];
   depth: DepthFeed | null;
+  liquidations?: Liquidation[];
+  liqError?: string | null;
   tab: OrderflowTab;
   capability: { trades: boolean; depth: boolean } | null;
   loading?: boolean;
@@ -51,6 +60,8 @@ const TAB_LABELS: Array<{ id: OrderflowTab; label: string }> = [
   { id: 'ladder', label: 'Ladder' },
   { id: 'tpo', label: 'TPO' },
   { id: 'big', label: 'Big' },
+  { id: 'values', label: 'Values' },
+  { id: 'liq', label: 'Liq' },
   { id: 'depth', label: 'Depth' },
 ];
 
@@ -80,7 +91,7 @@ function fmtClock(ts: number): string {
 }
 
 export function OrderflowPanel({
-  symbol, timeframe, trades, depth, tab, capability, loading = false, reason = null,
+  symbol, timeframe, trades, depth, liquidations = [], liqError = null, tab, capability, loading = false, reason = null,
   onTab, onClose, onOpenStudies,
 }: OrderflowPanelProps) {
   const flow = useMemo(() => summarizeFlow(trades), [trades]);
@@ -88,6 +99,8 @@ export function OrderflowPanel({
   const ladder = useMemo(() => buildLadder(trades, { maxLevels: 40 }), [trades]);
   const tpo = useMemo(() => buildTpo(trades), [trades]);
   const big = useMemo(() => bigPrints(trades, 100_000, 40), [trades]);
+  const values = useMemo(() => valueArea(buildLadder(trades)), [trades]);
+  const liq = useMemo(() => summarizeLiquidations(liquidations), [liquidations]);
 
   return (
     <aside className="glass-card flex h-full min-h-0 flex-col rounded-xl border border-white/5">
@@ -141,7 +154,7 @@ export function OrderflowPanel({
         </div>
       </div>
 
-      <div className="flex items-center gap-0.5 px-2 pb-1" role="tablist" aria-label="Orderflow study">
+      <div className="flex flex-wrap items-center gap-0.5 px-2 pb-1" role="tablist" aria-label="Orderflow study">
         {TAB_LABELS.map((entry) => (
           <button
             key={entry.id}
@@ -150,7 +163,7 @@ export function OrderflowPanel({
             aria-selected={tab === entry.id}
             onClick={() => onTab(entry.id)}
             className={cn(
-              'flex-1 rounded-md px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide transition-colors',
+              'min-w-0 rounded-md px-1 py-0.5 text-[8px] font-semibold uppercase tracking-wide transition-colors',
               tab === entry.id
                 ? 'bg-foreground/15 text-foreground'
                 : 'text-muted-foreground/70 hover:bg-accent/50 hover:text-foreground'
@@ -174,6 +187,10 @@ export function OrderflowPanel({
           <TpoTable tpo={tpo} />
         ) : tab === 'big' ? (
           <BigTable rows={big} />
+        ) : tab === 'values' ? (
+          <ValuesTable value={values} />
+        ) : tab === 'liq' ? (
+          <LiquidationTable rows={liquidations} summary={liq} error={liqError} />
         ) : depth?.available ? (
           <div>
             <div className="flex items-center justify-between px-1 pb-1 text-[8px] uppercase tracking-wide text-muted-foreground/55">
@@ -362,5 +379,86 @@ function BigTable({ rows }: { rows: ReturnType<typeof bigPrints> }) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+function ValuesTable({ value }: { value: ValueArea }) {
+  if (value.levels.length === 0) return <Unavailable text="No prints to build value areas." />;
+  const max = value.levels.reduce((m, level) => Math.max(m, level.total), 0) || 1;
+  const hvn = new Set(value.hvn.map((level) => level.price));
+  const lvn = new Set(value.lvn.map((level) => level.price));
+  const rows = value.levels.slice().sort((a, b) => b.total - a.total).slice(0, 16);
+  return (
+    <div>
+      <div className="mx-1 mb-1 grid grid-cols-3 gap-1 rounded border border-white/5 bg-background/30 px-1.5 py-1 font-mono text-[9px]">
+        <span><span className="block text-[8px] uppercase text-muted-foreground/55">POC</span><span className="text-amber-300">{value.poc != null ? fmtPrice(value.poc) : '—'}</span></span>
+        <span className="text-center"><span className="block text-[8px] uppercase text-muted-foreground/55">VAH</span><span className="text-sky-300">{value.vah != null ? fmtPrice(value.vah) : '—'}</span></span>
+        <span className="text-right"><span className="block text-[8px] uppercase text-muted-foreground/55">VAL</span><span className="text-sky-300">{value.val != null ? fmtPrice(value.val) : '—'}</span></span>
+      </div>
+      <div className="flex items-center justify-between px-1 pb-1 text-[8px] uppercase tracking-wide text-muted-foreground/55">
+        <span>highest volume nodes</span>
+        <span>{fmtQty(value.total)} traded</span>
+      </div>
+      {rows.map((level) => {
+        const share = level.total / max;
+        const isPoc = value.poc != null && level.price === value.poc;
+        const tag = isPoc ? 'POC' : hvn.has(level.price) ? 'HVN' : lvn.has(level.price) ? 'LVN' : '';
+        return (
+          <div key={level.price} className="relative flex items-center justify-between px-1 py-[1px] font-mono text-[9px] tabular-nums">
+            <span aria-hidden className="absolute inset-y-0 left-0 bg-sky-400/15" style={{ width: `${share * 100}%` }} />
+            <span className={cn('relative w-8 shrink-0 text-[8px] uppercase', isPoc ? 'text-amber-300' : tag === 'HVN' ? 'text-emerald-400/80' : 'text-muted-foreground/45')}>{tag}</span>
+            <span className="relative flex-1 text-right text-emerald-400/80">{level.buy > 0 ? fmtQty(level.buy) : ''}</span>
+            <span className={cn('relative w-[62px] text-center', isPoc ? 'text-amber-300' : 'text-foreground/85')}>{fmtPrice(level.price)}</span>
+            <span className="relative w-12 text-right text-rose-400/80">{level.sell > 0 ? fmtQty(level.sell) : ''}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function LiquidationTable({
+  rows, summary, error,
+}: {
+  rows: Liquidation[];
+  summary: LiquidationSummary;
+  error: string | null;
+}) {
+  return (
+    <div>
+      <div className="mx-1 mb-1 flex items-center justify-between rounded border border-white/5 bg-background/30 px-1.5 py-1 font-mono text-[9px]">
+        <span className="text-emerald-400">L {fmtMoney(summary.longNotional)}</span>
+        <span className="text-[8px] uppercase text-muted-foreground/55">{summary.count} events</span>
+        <span className="text-rose-400">S {fmtMoney(summary.shortNotional)}</span>
+      </div>
+      {error ? (
+        <Unavailable text={error} />
+      ) : rows.length === 0 ? (
+        <Unavailable text="Waiting for the next liquidation on the public Binance futures stream. Nothing is simulated." />
+      ) : (
+        <table className="w-full border-collapse font-mono text-[9px] tabular-nums">
+          <thead className="sticky top-0 bg-background/80 text-muted-foreground/60 backdrop-blur">
+            <tr>
+              <th className="px-1 py-0.5 text-left font-medium">time</th>
+              <th className="px-1 py-0.5 text-left font-medium">side</th>
+              <th className="px-1 py-0.5 text-right font-medium">price</th>
+              <th className="px-1 py-0.5 text-right font-medium">notional</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, 80).map((row) => (
+              <tr key={row.id} className="border-t border-white/[0.03]">
+                <td className="px-1 py-[1px] text-muted-foreground/55">{fmtClock(row.ts)}</td>
+                <td className={cn('px-1 py-[1px]', row.side === 'long' ? 'text-emerald-400' : 'text-rose-400')}>
+                  {row.side === 'long' ? 'LONG' : 'SHORT'}
+                </td>
+                <td className="px-1 py-[1px] text-right text-foreground/80">{fmtPrice(row.price)}</td>
+                <td className="px-1 py-[1px] text-right text-foreground/80">{fmtMoney(row.notional)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
   );
 }
