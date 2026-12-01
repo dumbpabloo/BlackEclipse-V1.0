@@ -759,9 +759,10 @@ does not make users responsible for losses and does not protect you from
 negligence claims. It may, however, be appropriate for a separate hosted
 component if your goal is to keep a network service open.
 
-**Licence boundary:** the `pine-engine` already separates an AGPL dependency
-(`pinets`) into a standalone program. Keep that boundary. Do not link AGPL code
-into the MIT core without legal review.
+**Licence boundary:** the tree is MIT throughout; the former AGPL
+`pine-engine` boundary was removed with the Pine runtime on 2026-12-01. If
+AGPL code is ever introduced again, isolate it into a standalone program. Do
+not link AGPL code into the MIT core without legal review.
 
 ### 6.2 What the licence does and does not do
 

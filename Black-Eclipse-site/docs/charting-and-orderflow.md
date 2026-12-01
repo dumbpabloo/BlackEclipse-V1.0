@@ -26,9 +26,8 @@ This document is three things at once:
    phases, and the licence boundary that decides what may be copied and what
    must be re-implemented.
 
-Related: `docs/chart-engine.md` (the Python chat-chart engine), `docs/pine.md`
-(the isolated Pine runtime), `docs/DATA-FLOW.md`, `docs/ARCHITECTURE.md`,
-`docs/DECISIONS.md` (ADR-050).
+Related: `docs/chart-engine.md` (the Python chat-chart engine),
+`docs/DATA-FLOW.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` (ADR-050).
 
 ---
 
@@ -44,7 +43,7 @@ Eclipse today has **two** charting paths and neither is an orderflow terminal:
 There is **no trade-level data in the vault**, no footprints, no profiles, no
 DOM, no depth history, and no scripting runtime wired into the chart — only a
 TypeScript registry of closed-form functions (`src/lib/chart/indicators/registry.ts`,
-415 lines, 17 registered definitions) and an agent-only Pine tool.
+415 lines, 17 registered definitions) and no user-scripting runtime.
 
 flowsurface proves a specific, coherent design for all of it. The parts worth
 copying are not "draw more candles"; they are:
@@ -152,11 +151,9 @@ Properties, and limits, of this design:
 * **pane placement is a fraction of height**, not a resizable pane tree
   (`paneHeight: 0.22`).
 
-The isolated Pine runtime (`pine-engine/`, AGPL boundary via a child process;
-`python/harness/quant/pine.py`) can already evaluate arbitrary Pine scripts on
-bars the caller holds. It is **not wired into the live chart** — it is an agent
-tool/route today (`POST /quant/pine`), with plots returned as
-`{title, points:[{time, value}]}`.
+The isolated Pine runtime was removed on 2026-12-01; its engine, routes, tools
+and SDK methods are gone, so there is no external scripting runtime to wire into
+the live chart. The native TypeScript registry is the indicator language.
 
 ### 1.3 Drawings, annotations, structure
 
@@ -752,7 +749,7 @@ single-user iced terminal and do not fit Eclipse:
 | Bar-relative viewport (px/bar, exp zoom, tick bars) | ✅ | ❌ percent `dataZoom` | new `viewport.ts`, drive ECharts |
 | Time-axis tick algorithm | ✅ | ECharts default | port `ticks/x` rules |
 | Indicator panes (resizable tree) | ✅ | ✅ fixed grids | pane tree + height state |
-| Scriptable indicators | ✅ `.ind` | ⚠️ Pine (agent-only) | wire Pine into chart; warmup/preview |
+| Scriptable indicators | ✅ `.ind` | ❌ (Pine removed 2026-12-01) | native registry with warmup/preview |
 | Trade input (delta/CVD) | ✅ | ❌ | trade store + capability gate |
 | Footprint clusters | ✅ 4 kinds, 3 scaling | ❌ | Python bucketer + custom series |
 | POC / naked POC | ✅ | ❌ | profile engine |
@@ -925,29 +922,27 @@ scroll for the tape.
 The existing `panes` field in `ChartState` is the seam — extend it with
 `kind: 'main'|'volume'|'indicator'|'footprint'|'heatmap'|'ladder'|'tape'`.
 
-### 4.6 Indicator runtime: three options
+### 4.6 Indicator runtime: two options
 
 | Option | What | Cost | Risk |
 |---|---|---|---|
 | **A. Extend the TS registry** | add trade-aware inputs, incremental cache, warmup | low | re-implements a language eventually |
-| **B. Wire Pine into the chart** | `pine-engine/` already evaluates scripts on supplied bars; add live-bar preview, warmup, plot→layer mapping | medium | AGPL boundary must stay (child process) |
 | **C. Vendor `indicator-engine`** | Apache-2.0 Rust library; expose as a sidecar binary/CLI with JSON I/O | high | a third language in the product |
 
-**Recommendation: B for user scripts, A for built-ins.** Pine is the language
-traders already own, and the boundary already exists and is documented. Adopt
-flowsurface's *engine architecture* on top of it:
+**Recommendation: A for built-ins.** The Pine runtime was removed on
+2026-12-01, so B is no longer available; the native TypeScript registry is the
+indicator language. Adopt flowsurface's *engine architecture* on top of it:
 
-* request bars + `warmup` + inputs; run the script once over warmup+history,
-  then once per open bar (`preview_open` semantics);
-* map Pine plots to `IndicatorSeries` with an explicit `pane`, `mark`,
+* request bars + `warmup` + inputs; run once over warmup+history, then once per
+  open bar (`preview_open` semantics);
+* map registry outputs to `IndicatorSeries` with an explicit `pane`, `mark`,
   `dataKind`, and `format` — never infer the mark from the values;
-* cache by `(scriptHash, inputsHash, symbol, timeframe, lastClosedBarTime)` so
-  reopening a chart re-uses the last run;
-* meter work (time + output count + series length) and mark a script
+* cache by `(definitionHash, inputsHash, symbol, timeframe, lastClosedBarTime)`
+  so reopening a chart re-uses the last run;
+* meter work (time + output count + series length) and mark a definition
   `quarantined` on breach.
 
-Only if Pine's coverage proves insufficient for trade-aware indicators (Pine
-`request.security`-style data and arrays exist in PineTS but not footprints)
+Only if the registry's coverage proves insufficient for trade-aware indicators
 should we consider C.
 
 ### 4.7 Agent integration
@@ -979,7 +974,7 @@ a `dataSource`, so the model never re-types numbers.
 | **P2 — profiles** | visible/session/anchored volume profile, value area, POC/NPOC, TPO, big trades, studies sidebar | POC price equals the max-total-volume level; value area is exactly 70% ± one row; naked POC fills when a later bar covers it |
 | **P3 — DOM panels** | depth store + RLE, ladder, time & sales, multi-ticker merge, chase trail | ladder shows the exact book snapshot at t; tape pause buffers and drains without loss |
 | **P4 — heatmap** | grid builder, visible-window normalisation, Canvas2D painter, crosshair readout | 200×120 cells at 60 fps; a skipped bucket is carried forward, not blanked |
-| **P5 — indicator platform** | Pine wired to the chart, warmup, preview-open, plot→layer mapping, cache, metering | a Pine EMA script renders in a pane and updates the open bar without a full recompute |
+| **P5 — indicator platform** | native registry wired to the chart, warmup, preview-open, output→layer mapping, cache, metering | an EMA definition renders in a pane and updates the open bar without a full recompute |
 | **P6 — polish** | pane tree persistence in JDdS, templates, linked charts, keyboard nav, export | reopen the app: panes, symbols, indicators and drawings restored |
 
 Each phase ships behind a capability check, so a user on a symbol without
@@ -1033,16 +1028,16 @@ This matters more than any algorithm choice.
 | Bundled `.ind` indicators | GPL (see `data/indicators/LICENSE`) | No (write our own). |
 | Indicator catalog | Apache-2.0 | Yes, with attribution. |
 
-Eclipse is MIT (`LICENSE`). Two safe patterns already exist in this repo:
+Eclipse is MIT (`LICENSE`). Two safe patterns exist in this repo:
 
-* **separate program over files** (`pine-engine/` + `NOTICE.md`) — use this if
-  we ever run GPL/AGPL code;
+* **separate program over files** (an optional sidecar with its own `NOTICE.md`)
+  — use this if we ever run GPL/AGPL code;
 * **a library we can link** — only for Apache/MIT components.
 
 Therefore: **re-implement the orderflow maths in Python/TypeScript** (it is
-arithmetic, not invention), and, if we want a scriptable engine beyond Pine,
-**vendor `indicator-engine` as an Apache-2.0 sidecar** rather than port
-flowsurface's `data/` crate.
+arithmetic, not invention), and, if we want a scriptable engine beyond the
+native registry, **vendor `indicator-engine` as an Apache-2.0 sidecar** rather
+than port flowsurface's `data/` crate.
 
 ---
 
@@ -1053,9 +1048,10 @@ flowsurface's `data/` crate.
    list?
 2. **Retention.** 7 days of raw ticks is ~5–40 GB for a handful of liquid
    perps; confirm the disk budget before P0.
-3. **Pine in the chart** is an AGPL-boundary feature pack; packaging it as an
-   optional pack (the existing `charts` pack concept) keeps the core install
-   lean.
+3. **A scriptable engine** would be a new feature pack; the Pine runtime was
+   removed on 2026-12-01, so any future engine must be re-introduced explicitly
+   and kept inside a licence boundary (the existing `charts` pack concept keeps
+   the core install lean).
 4. **Tick bars** need a trade-driven bar builder in the collector, not the
    browser; decide whether tick bars are P1 or later.
 5. **Backfill source.** Binance's public archive covers crypto; no equivalent

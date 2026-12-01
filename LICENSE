@@ -23,8 +23,4 @@ SOFTWARE.
 ---
 
 Scope: unless a file or directory states otherwise, the original source in this
-repository is licensed under the MIT License above. The Pine Script engine in
-`Black-Eclipse-site/pine-engine/` is a separate program distributed under
-AGPL-3.0-only because it depends on `pinets` (see
-`Black-Eclipse-site/pine-engine/NOTICE.md`); that directory and its dependency
-keep their own licence.
+repository is licensed under the MIT License above.

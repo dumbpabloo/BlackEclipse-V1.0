@@ -17,8 +17,8 @@ decision follows from one rule: **never trade reach for a licence fee.** A
 restrictive licence kills adoption, and adoption is the entire marketing engine —
 the project has no ad budget, no sales team, and a single maintainer.
 
-The one exception is forced, not chosen: `Black-Eclipse-site/pine-engine/` is
-AGPL-3.0-only because it depends on `pinets`. Nothing there is for sale.
+There is no forced licence exception: the former `pine-engine/` AGPL carve-out
+was removed with the Pine runtime on 2026-12-01, so the tree is MIT throughout.
 
 ## What is sold
 
@@ -59,7 +59,7 @@ The full reasoning behind the licence/DCO/CLA choices lives in
    exception path is a commercial edition under a separate licence, which the
    [`CLA`](../../CLA.md) keeps possible.
 2. **No new Blocker-class dependency that forces copyleft into the core.** Keep
-   AGPL-shaped dependencies inside `pine-engine/` or another isolated program.
+   any future AGPL-shaped dependency inside an isolated program.
 3. **Monetized code lives behind a service boundary** — sync, cloud, teams, live
    feeds — so a paid surface can exist without relicensing the app.
 4. **Every paid surface must be labelled in the UI.** Simulated or stale data is

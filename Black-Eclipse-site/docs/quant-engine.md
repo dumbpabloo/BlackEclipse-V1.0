@@ -82,7 +82,6 @@ market data → indicator context → signal (rules) → risk → order
 | QuantBench | `quant_bench/` |
 | The Quant Figure Kit — deterministic chart specs from stored artifacts | `quant/visuals.py` |
 | The Quant Figure Kit's agent tool (`render_quant_figures`) | `quant/visual_tools.py` |
-| Pine Script runtime (a TradingView script on Eclipse's own bars) | `quant/pine.py` + `pine-engine/` |
 | Sensitivity + robustness + overfitting safeguards | `quant/robustness.py` |
 | Shared research-result envelope | `quant/research.py` |
 | Strategy + experiment persistence, artifacts | `quant/store.py` |
@@ -821,7 +820,6 @@ whether it can run, what it needs, and how to reach its engine:
 
 | Venue | Engine | State |
 |---|---|---|
-| `pine` | `pine-engine` (pinets), isolated | **runs** ? the bars come from Eclipse |
 | `ninjascript` | ? | named gap: *no NinjaScript engine is installed; the venue needs a C# runtime* |
 | `powerlanguage` | ? | named gap: *no PowerLanguage engine is installed* |
 | `easylanguage` | ? | named gap: *no EasyLanguage engine is installed* |

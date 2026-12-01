@@ -17,7 +17,7 @@ deployment gate:
 |---|---|
 | Is this build releasable, and what is still open for production? | [`PRODUCTION-READINESS.md`](./PRODUCTION-READINESS.md) |
 | What stops an accidental force-push or secret commit? | [`repository-guards.md`](./repository-guards.md) |
-| What is the licence, and what is different about `pine-engine/`? | [`../LICENSE`](../../LICENSE), [`../pine-engine/NOTICE.md`](../pine-engine/NOTICE.md) |
+| What is the licence? | [`../LICENSE`](../../LICENSE) |
 | What legal documents exist and what is still Draft? | [`legal/README.md`](./legal/README.md) |
 
 The app is **MIT**. The repository went **public on 2026-11-17** from a freshly
@@ -281,9 +281,9 @@ GitHub settings (all free once public):
 These are judgement calls for the owner, not code defects. They are listed so
 they are not discovered after launch.
 
-- **MIT + AGPL scoping.** Root `LICENSE` scopes the repository to MIT and carves
-  out `pine-engine/` as AGPL-3.0-only. Keep that carve-out in every public
-  mirror and in the release assets.
+- **MIT scope.** Root `LICENSE` scopes the repository to MIT. The former
+  `pine-engine/` AGPL carve-out was removed with the Pine runtime on
+  2026-12-01, so the whole tree is MIT again.
 - **Contract pack is Draft.** `docs/legal/*` is not legal advice and is not
   reviewed. A **source-only, self-hosted, single-operator** release can ship with
   the README saying so; a hosted service cannot (C11/C12 in
@@ -299,9 +299,10 @@ they are not discovered after launch.
 - **Market-data redistribution.** Do not ship a seeded `jdds.db`. The app
   fetches and stores data locally at runtime; that is a different act from
   redistributing a snapshot. This is the same reason O1 must be scrubbed.
-- **Third-party dependency licences.** `pine-engine/` is the only known copyleft
-  component. If a dependency audit is required, generate a notices file from the
-  locked tree rather than hand-writing claims.
+- **Third-party dependency licences.** The tree no longer ships a known
+  copyleft component (the AGPL `pine-engine/` was removed on 2026-12-01). If a
+  dependency audit is required, generate a notices file from the locked tree
+  rather than hand-writing claims.
 
 ---
 
