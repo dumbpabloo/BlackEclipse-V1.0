@@ -13,7 +13,7 @@ import { SymbolSelector } from '@/components/chart/symbol-selector';
 import { ToolbarMenu } from '@/components/chart/toolbar-menu';
 import { getAllIndicators } from '@/lib/chart/indicators/registry';
 import type { ChartType, Timeframe } from '@/lib/chart/types';
-import { CHARTS_TEMPLATES, type ChartsLayout } from '@/lib/charts/layout';
+import { CHARTS_TEMPLATES, type ChartsLayout, type ChartsPaneCount } from '@/lib/charts/layout';
 
 /** Only the styles the Eclipse provider actually renders (see priceSeries). */
 const RENDERED_TYPES: Array<{ id: ChartType; label: string }> = [
@@ -40,10 +40,13 @@ export interface ChartsHeaderProps {
   onReset: () => void;
   onToggleLeft: () => void;
   onToggleRight: () => void;
+  onPanes?: (panes: ChartsPaneCount) => void;
   onLive: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   isLive: boolean;
+  /** Bars currently in view, for the zoom readout. */
+  visibleBars?: number | null;
 }
 
 function fmtPrice(price: number | null): string {
@@ -58,7 +61,7 @@ const optionCls =
 export function ChartsHeader({
   layout, price, changePercent, currency, leftOpen, rightOpen,
   onPickSymbol, onTimeframe, onChartType, onToggleIndicator, onTemplate,
-  onReset, onToggleLeft, onToggleRight, onLive, onZoomIn, onZoomOut, isLive,
+  onReset, onToggleLeft, onToggleRight, onPanes, onLive, onZoomIn, onZoomOut, isLive, visibleBars = null,
 }: ChartsHeaderProps) {
   const active = new Set(layout.indicators.map((i) => i.id));
   const indicators = getAllIndicators();
@@ -66,7 +69,7 @@ export function ChartsHeader({
   const typeLabel = RENDERED_TYPES.find((t) => t.id === layout.chartType)?.label ?? 'Candles';
 
   return (
-    <header className="flex flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-[#1c1f26] bg-[#0c0e12] px-2 py-1">
+    <header className="flex flex-wrap items-center gap-1.5 border-b border-[var(--ct-line)] bg-[var(--ct-bar)] px-2 py-1">
       <button
         type="button"
         onClick={onToggleLeft}
@@ -86,6 +89,7 @@ export function ChartsHeader({
           value={layout.symbol}
           onPick={onPickSymbol}
           onSubmit={(symbol) => onPickSymbol(symbol, layout.market)}
+          marketHint={layout.market}
           className="w-[180px]"
         />
         <span className="rounded bg-accent/50 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wide text-muted-foreground">
@@ -102,7 +106,7 @@ export function ChartsHeader({
         </div>
       </div>
 
-      <div className="flex items-center gap-0.5 rounded-sm bg-[#14171c] p-0.5" role="group" aria-label="Timeframe">
+      <div className="flex items-center gap-0.5 rounded-sm bg-white/[0.03] p-0.5" role="group" aria-label="Timeframe">
         {HEADER_TIMEFRAMES.map((tf) => (
           <button
             key={tf}
@@ -112,32 +116,11 @@ export function ChartsHeader({
             className={cn(
               'rounded-md px-1.5 py-1 font-mono text-[10px] font-semibold transition-colors',
               layout.timeframe === tf
-                ? 'bg-foreground/15 text-foreground'
+                ? 'bg-white/10 text-foreground'
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {tf}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex items-center gap-0.5 rounded-sm bg-[#101318] p-0.5" role="group" aria-label="Crypto quick picks">
-        <span className="px-1 text-[8px] font-bold uppercase tracking-wide text-muted-foreground/60">Crypto</span>
-        {['BTCUSDT', 'ETHUSDT', 'SOLUSDT'].map((pair) => (
-          <button
-            key={pair}
-            type="button"
-            onClick={() => onPickSymbol(pair, 'CRYPTO')}
-            aria-pressed={layout.symbol === pair}
-            title={`${pair} candles from Binance (real volume)`}
-            className={cn(
-              'rounded-md px-1.5 py-1 font-mono text-[10px] font-semibold transition-colors',
-              layout.symbol === pair
-                ? 'bg-foreground/15 text-foreground'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {pair.replace('USDT', '')}
           </button>
         ))}
       </div>
@@ -214,7 +197,26 @@ export function ChartsHeader({
       </ToolbarMenu>
 
       <div className="ml-auto flex items-center gap-1">
-        <div className="flex items-center rounded-lg bg-accent/30 p-0.5" role="group" aria-label="Zoom">
+        <div className="flex items-center rounded-lg bg-white/[0.03] p-0.5" role="group" aria-label="Charts on screen">
+          {([1, 2, 4] as ChartsPaneCount[]).map((count) => (
+            <button
+              key={count}
+              type="button"
+              onClick={() => onPanes?.(count)}
+              aria-pressed={layout.panes === count}
+              title={`${count} chart${count === 1 ? '' : 's'} on screen`}
+              className={cn(
+                'rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold transition-colors',
+                layout.panes === count
+                  ? 'bg-white/10 text-foreground'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {count}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center rounded-lg bg-white/[0.03] p-0.5" role="group" aria-label="Zoom">
           <button
             type="button"
             onClick={onZoomOut}
@@ -223,6 +225,12 @@ export function ChartsHeader({
           >
             −
           </button>
+          <span
+            className="min-w-[26px] px-0.5 text-center font-mono text-[9px] tabular-nums text-muted-foreground/70"
+            title="Bars in view"
+          >
+            {visibleBars ? `${visibleBars}b` : '—'}
+          </span>
           <button
             type="button"
             onClick={onZoomIn}

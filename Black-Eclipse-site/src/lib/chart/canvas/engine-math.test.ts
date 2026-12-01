@@ -10,6 +10,7 @@ import {
   valueToPosition,
 } from './scales';
 import { chooseTimeStep, floorToStep, formatTimeTick, timeTicks, DAY, HOUR } from './time-axis';
+import { clampViewportOffset } from './geometry';
 import {
   candleWidths,
   computeLayout,
@@ -122,5 +123,36 @@ describe('chart geometry', () => {
     expect(candleWidths(0.6, 2).body).toBeGreaterThanOrEqual(1);
     expect(candleWidths(10, 1).body).toBeLessThanOrEqual(10);
     expect(candleWidths(10, 1).wick).toBe(1);
+  });
+});
+
+describe('indexAtX offset', () => {
+  const plot = { x: 0, y: 0, width: 1000, height: 400 };
+
+  it('inverts xForIndex for a panned viewport', () => {
+    expect(indexAtX(994, 100, plot, 10, -5)).toBeCloseTo(94, 6);
+    expect(indexAtX(994, 100, plot, 10, 5)).toBeCloseTo(104, 6);
+  });
+
+  it('shows the right slice of history when scrolled back', () => {
+    expect(visibleIndices(100, plot, 10, -50)).toEqual({ first: 0, last: 51 });
+    expect(visibleIndices(100, plot, 10, 5)).toEqual({ first: 3, last: 99 });
+  });
+});
+
+describe('clampViewportOffset', () => {
+  it('never lets dragging left run the series off into blank future', () => {
+    expect(clampViewportOffset(182, 90, 91)).toBe(9);
+    expect(clampViewportOffset(182, 90, 5000)).toBe(9);
+  });
+
+  it('walks back through history and stops at a full screen', () => {
+    expect(clampViewportOffset(182, 90, -91)).toBe(-91);
+    expect(clampViewportOffset(182, 90, -5000)).toBe(-91);
+  });
+
+  it('pins the live edge when the whole series fits', () => {
+    expect(clampViewportOffset(20, 90, -50)).toBe(0);
+    expect(clampViewportOffset(0, 90, 5)).toBe(0);
   });
 });

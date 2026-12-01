@@ -45,6 +45,30 @@ describe('orderflow panel', () => {
     expect(html).toContain('needs stored book snapshots');
   });
 
+  it('renders the values panel with POC and value area', () => {
+    const html = render({ tab: 'values' });
+    expect(html).toContain('POC');
+    expect(html).toContain('VAH');
+    expect(html).toContain('VAL');
+  });
+
+  it('waits honestly for liquidations', () => {
+    const html = render({ tab: 'liq' });
+    expect(html).toContain('Waiting for the next liquidation');
+  });
+
+  it('lists a real liquidation event', () => {
+    const html = render({
+      tab: 'liq',
+      liquidations: [{
+        id: 'BTCUSDT-1', ts: Date.parse('2026-11-30T15:30:00Z'), symbol: 'BTCUSDT',
+        side: 'long', price: 58000, qty: 0.5, notional: 29000,
+      }],
+    });
+    expect(html).toContain('LONG');
+    expect(html).toContain('$29.0k');
+  });
+
   it('is honest when the venue has no prints', () => {
     const html = render({ capability: { trades: false, depth: false }, trades: [] });
     expect(html).toContain('No stored prints');

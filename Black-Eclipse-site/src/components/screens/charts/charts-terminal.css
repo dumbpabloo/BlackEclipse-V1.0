@@ -1,39 +1,67 @@
-/* Charts terminal chrome — flat, dense, Tradoor-style.
-   Scoped to the Charts page so the rest of Eclipse keeps the frosted system. */
+/* Charts terminal chrome — dense Eclipse layout with the frosted-glass system.
+   Scoped to the Charts page so the rest of the app is untouched. */
 
 [data-charts-page] {
-  --chart-bg: #070809;
-  --panel-bg: #0a0b0d;
-  --bar-bg: #0c0e12;
-  --line: #1c1f26;
-  --text: #d1d4dc;
-  --dim: #6b7280;
+  --ct-bg: var(--background);
+  --ct-panel: var(--card);
+  --ct-bar: color-mix(in oklab, var(--card) 80%, var(--background));
+  --ct-hover: color-mix(in oklab, var(--card) 92%, var(--foreground));
+  --ct-line: var(--border);
+  --ct-text: var(--foreground);
+  --ct-dim: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
+  position: relative;
+  isolation: isolate;
+}
+
+/* A soft aurora behind the terminal. Frosted panels need something colourful
+   underneath; a flat black page makes backdrop-blur read as a flat panel. */
+[data-charts-page]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(52rem 36rem at 6% -12%, rgba(16, 185, 129, 0.24), transparent 62%),
+    radial-gradient(46rem 32rem at 94% 6%, rgba(59, 130, 246, 0.22), transparent 66%),
+    radial-gradient(42rem 30rem at 46% 116%, rgba(168, 85, 247, 0.16), transparent 64%),
+    radial-gradient(30rem 24rem at 70% 60%, rgba(14, 165, 233, 0.08), transparent 70%);
+}
+[data-charts-page] > * {
+  position: relative;
+  z-index: 1;
 }
 
 [data-charts-page] .glass-card,
+[data-charts-page] .glass-card-subtle {
+  background: color-mix(in oklab, var(--card) 44%, transparent);
+  backdrop-filter: blur(26px) saturate(1.5);
+}
+
+/* Glass surfaces keep the global recipe; the terminal is square except for the
+   chart workspace itself, which owns the rounded frame. */
+[data-charts-page] .glass-card,
 [data-charts-page] .glass-card-subtle,
 [data-charts-page] .glass-card-strong {
-  background: var(--bar-bg);
-  backdrop-filter: none;
-  box-shadow: none;
-  border-color: var(--line);
   border-radius: 2px;
 }
 
-[data-charts-page] header,
+[data-charts-page] header {
+  border-color: var(--ct-line);
+}
 [data-charts-page] footer {
-  background: var(--bar-bg);
-  border-color: var(--line);
+  border-color: var(--ct-line);
+  border-radius: 0;
 }
 
 [data-charts-page] button {
-  border-radius: 2px;
+  border-radius: 6px;
 }
 
 [data-charts-page] .rounded-lg,
 [data-charts-page] .rounded-xl {
-  border-radius: 2px;
+  border-radius: 12px;
 }
 
 [data-charts-page] ::-webkit-scrollbar {
@@ -41,7 +69,7 @@
   height: 6px;
 }
 [data-charts-page] ::-webkit-scrollbar-thumb {
-  background: #2a2e37;
+  background: color-mix(in oklab, var(--ct-line) 75%, var(--ct-text));
   border-radius: 0;
 }
 [data-charts-page] ::-webkit-scrollbar-track {

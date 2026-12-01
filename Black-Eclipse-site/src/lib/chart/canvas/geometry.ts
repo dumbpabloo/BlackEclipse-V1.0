@@ -108,7 +108,20 @@ export function indexAtX(
   offset: number
 ): number {
   const right = rightmostBarCenter(plot, spacing);
-  return barCount - 1 - (right - x) / Math.max(1e-6, spacing) - offset;
+  // Inverse of xForIndex: right - (barCount - 1 - index + offset) * spacing.
+  return barCount - 1 + offset - (right - x) / Math.max(1e-6, spacing);
+}
+
+/**
+ * Bound the viewport offset. Positive offset is blank future; negative walks
+ * back through history. A drag can never lose the series: only 10% future is
+ * allowed and history stops when the oldest screen is full.
+ */
+export function clampViewportOffset(barCount: number, visible: number, offset: number): number {
+  if (barCount <= 0) return 0;
+  if (visible >= barCount) return 0;
+  const history = Math.max(0, barCount - Math.ceil(visible) - 1);
+  return Math.max(-history, Math.min(Math.floor(visible * 0.1), offset));
 }
 
 /** Inclusive visible index range for a plot and world. */

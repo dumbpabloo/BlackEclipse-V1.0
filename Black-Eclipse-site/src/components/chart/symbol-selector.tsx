@@ -6,9 +6,11 @@
 // watchlist panel and the AI panel so symbol picking behaves identically
 // everywhere. Also the drag SOURCE for dragging a symbol onto a chart panel.
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from '@/lib/icons';
 import { cn } from '@/lib/utils';
+import { popularSymbols, searchLocalCatalog, type CatalogSuggestion } from '@/lib/chart/symbol-catalog';
+import { binanceSymbol } from '@/lib/chart/providers/binance-klines';
 
 export interface SymbolSuggestion {
   symbol: string;
@@ -33,6 +35,8 @@ export interface SymbolSelectorProps {
   className?: string;
   /** Render the results inline (no portal) — useful inside drawers. */
   inline?: boolean;
+  /** Market the chart is on, used when Enter charts a typed symbol. */
+  marketHint?: string;
 }
 
 /**
@@ -65,7 +69,7 @@ export function useSymbolSearch(query: string): { suggestions: SymbolSuggestion[
 
 export function SymbolSelector({
   compact = false, placeholder = 'Symbol', value = '', autoFocus, showMarket = true,
-  onPick, onSubmit, className, inline = false,
+  onPick, onSubmit, className, inline = false, marketHint = 'US',
 }: SymbolSelectorProps) {
   const [query, setQuery] = useState(value);
   const [open, setOpen] = useState(false);
@@ -74,13 +78,31 @@ export function SymbolSelector({
   // symbol, and searching it would cover the chart with a dropdown.
   const [touched, setTouched] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
-  const { suggestions, loading } = useSymbolSearch(query);
+  const { suggestions: remote, loading } = useSymbolSearch(query);
+  // JDDS first, then the local catalog, deduped. Crypto pairs and a fresh
+  // install's popular names stay findable even when the vault is thin.
+  const suggestions = useMemo(() => {
+    const local = searchLocalCatalog(query);
+    const seen = new Set<string>();
+    const merged: SymbolSuggestion[] = [];
+    for (const row of [...local, ...remote]) {
+      const key = `${row.symbol.toUpperCase()}|${row.marketId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(row as SymbolSuggestion);
+    }
+    return merged;
+  }, [query, remote]);
+  const popular = useMemo(() => popularSymbols(), []);
+  const rows: SymbolSuggestion[] = query.trim() ? suggestions : popular;
+  const rawSymbol = query.trim().toUpperCase();
+  const rawMarket = binanceSymbol(rawSymbol) ? 'CRYPTO' : marketHint;
 
-  useEffect(() => { setQuery(value); setTouched(false); }, [value]);
+  useEffect(() => { setQuery(value); setTouched(false); setOpen(false); }, [value]);
 
   useEffect(() => {
-    if (touched && suggestions.length > 0) { setOpen(true); setHighlight(0); }
-  }, [suggestions, touched]);
+    if (touched) { setOpen(true); setHighlight(0); }
+  }, [rows.length, touched]);
 
   useEffect(() => {
     if (inline) return;
@@ -98,12 +120,23 @@ export function SymbolSelector({
     setOpen(false);
   };
 
-  const results = open && suggestions.length > 0 && (
+  const chartTyped = () => {
+    if (!rawSymbol) return;
+    if (onSubmit) onSubmit(rawSymbol);
+    else onPick(rawSymbol, rawMarket);
+    setTouched(false);
+    setOpen(false);
+  };
+
+  const results = open && (
     <div className={cn(
-      'z-50 max-h-72 overflow-y-auto p-1 shadow-2xl',
-      inline ? 'rounded-xl border border-border/40 glass-card-subtle' : 'absolute left-0 top-full mt-1.5 w-72 rounded-xl border border-border/40 glass-card-strong',
+      'z-50 max-h-80 overflow-y-auto p-1 shadow-2xl',
+      inline ? 'rounded-xl border border-border/40 glass-card-subtle' : 'absolute left-0 top-full mt-1.5 w-80 rounded-xl border border-border/40 glass-card-strong',
     )}>
-      {suggestions.map((s, i) => (
+      <p className="px-2 pb-1 pt-0.5 text-[8px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60">
+        {query.trim() ? 'Matches' : 'Popular'}
+      </p>
+      {rows.map((s, i) => (
         <div
           key={`${s.symbol}-${s.marketId}`}
           onMouseEnter={() => setHighlight(i)}
@@ -125,6 +158,33 @@ export function SymbolSelector({
           </span>
         </div>
       ))}
+      {rows.length === 0 && !loading && (
+        <div className="px-2 py-1.5">
+          <p className="text-[10px] text-muted-foreground">No matches for “{query.trim()}”.</p>
+          {rawSymbol && (
+            <button
+              type="button"
+              onMouseDown={(e) => { e.preventDefault(); chartTyped(); }}
+              className="mt-1 w-full rounded-lg bg-primary/15 px-2 py-1.5 text-left text-[10px] text-foreground hover:bg-primary/25"
+            >
+              Chart <span className="font-mono font-bold">{rawSymbol}</span>
+              <span className="ml-1 text-muted-foreground">on {rawMarket}</span>
+            </button>
+          )}
+        </div>
+      )}
+      {loading && rows.length === 0 && (
+        <p className="px-2 py-1.5 text-[10px] text-muted-foreground">Searching…</p>
+      )}
+      {query.trim() && rows.length > 0 && (
+        <button
+          type="button"
+          onMouseDown={(e) => { e.preventDefault(); chartTyped(); }}
+          className="mt-0.5 w-full rounded-lg px-2 py-1 text-left text-[9px] text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+        >
+          Chart <span className="font-mono font-bold text-foreground">{rawSymbol}</span> on {rawMarket} ↵
+        </button>
+      )}
     </div>
   );
 
@@ -135,15 +195,15 @@ export function SymbolSelector({
         <input
           value={query}
           autoFocus={autoFocus}
-          onChange={(e) => { setTouched(true); setQuery(e.target.value); }}
-          onFocus={() => { if (touched && suggestions.length) setOpen(true); }}
+          onChange={(e) => { setTouched(true); setQuery(e.target.value); setOpen(true); }}
+          onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
-            if (e.key === 'ArrowDown') { e.preventDefault(); setHighlight((h) => Math.min(h + 1, suggestions.length - 1)); }
+            if (e.key === 'ArrowDown') { e.preventDefault(); setHighlight((h) => Math.min(h + 1, Math.max(0, rows.length - 1))); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); setHighlight((h) => Math.max(h - 1, 0)); }
             else if (e.key === 'Enter') {
               e.preventDefault();
-              if (open && suggestions[highlight]) choose(suggestions[highlight]);
-              else if (query.trim() && onSubmit) onSubmit(query.trim().toUpperCase());
+              if (open && rows[highlight]) choose(rows[highlight]);
+              else chartTyped();
               setOpen(false);
             } else if (e.key === 'Escape') { setOpen(false); }
           }}

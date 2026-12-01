@@ -43,6 +43,13 @@ describe('charts layout document', () => {
     expect(layout.studies.footprint).toBe(false);
   });
 
+  it('normalizes the pane count to one, two or four', () => {
+    expect(normalizeChartsLayout({ panes: 4 }).panes).toBe(4);
+    expect(normalizeChartsLayout({ panes: 2 }).panes).toBe(2);
+    expect(normalizeChartsLayout({ panes: 9 }).panes).toBe(1);
+    expect(normalizeChartsLayout({}).panes).toBe(1);
+  });
+
   it('normalizes hostile input without throwing', () => {
     const layout = normalizeChartsLayout({
       symbol: '  btcusdt  ',

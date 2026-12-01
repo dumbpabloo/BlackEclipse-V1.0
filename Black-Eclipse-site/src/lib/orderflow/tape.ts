@@ -240,6 +240,56 @@ export function bigPrints(trades: StoredTrade[], threshold = 100_000, limit = 50
     .slice(0, Math.max(1, limit));
 }
 
+export interface ValueArea {
+  poc: number | null;
+  vah: number | null;
+  val: number | null;
+  total: number;
+  /** Price levels, high to low. */
+  levels: LadderLevel[];
+  /** Highest-volume nodes (most traded prices). */
+  hvn: LadderLevel[];
+  /** Lowest-volume nodes between the traded range. */
+  lvn: LadderLevel[];
+}
+
+/**
+ * Value area around the POC (Tradoor's Values panel): expand outward to the
+ * heavier neighbour until `percent` of traded volume is covered. HVN/LVN are
+ * the fattest and thinnest price rows inside that range.
+ */
+export function valueArea(ladder: LadderProfile, percent = 0.7): ValueArea {
+  const levels = ladder.levels;
+  if (levels.length === 0) {
+    return { poc: null, vah: null, val: null, total: 0, levels: [], hvn: [], lvn: [] };
+  }
+  const total = levels.reduce((sum, level) => sum + level.total, 0);
+  const pocPrice = ladder.poc;
+  const pocIndex = levels.findIndex((level) => level.price === pocPrice);
+  let low = Math.max(0, pocIndex);
+  let high = low;
+  let covered = levels[low]?.total ?? 0;
+  const target = total * Math.min(1, Math.max(0.1, percent));
+  while (covered < target && (low > 0 || high < levels.length - 1)) {
+    const below = low > 0 ? levels[low - 1].total : -1;
+    const above = high < levels.length - 1 ? levels[high + 1].total : -1;
+    if (above >= below) {
+      high += 1;
+      covered += levels[high].total;
+    } else {
+      low -= 1;
+      covered += levels[low].total;
+    }
+  }
+  // levels are high → low, so the later index is the lower price.
+  const vah = levels[low]?.price ?? null;
+  const val = levels[high]?.price ?? null;
+  const traded = levels.filter((level) => level.total > 0);
+  const hvn = traded.slice().sort((a, b) => b.total - a.total).slice(0, 5);
+  const lvn = traded.slice().sort((a, b) => a.total - b.total).slice(0, 5);
+  return { poc: pocPrice, vah, val, total, levels, hvn, lvn };
+}
+
 export interface FlowSummary {
   buyVolume: number;
   sellVolume: number;
