@@ -6,6 +6,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-11-30
 
+- **docs(landing): Discord community link on the GitHub landing page.** The
+  GitHub Pages landing page is `site/index.html` (not the README), so the invite
+  is now a `Join the Discord` hero button (Discord mark, blurple), a footer link
+  and a footer sentence, plus a README badge/nav item/Open-source bullet — all
+  pointing at `https://discord.gg/vR6MPAYcuW`. `pages.yml` republishes only on a
+  push to `main` touching `site/**`. no doc change — landing-page copy only.
+
 - **feat(investor-eye): God's Eye parity pass — black surface, real night
   globe, satellites, flights, imagery, Ask the Map, header hidden.** Removes the
   blue/glow map surface and the surface toggle; the 2D fill is neutral
