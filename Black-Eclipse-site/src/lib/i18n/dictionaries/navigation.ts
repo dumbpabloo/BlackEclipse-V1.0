@@ -13,7 +13,6 @@ export const navigation = {
   'nav.home': 'Dashboard',
   'nav.dashboard': 'Command Center',
   'nav.investorEye': 'Investor Eye',
-  'nav.marketWorkspace': 'Chart Workspace',
   'nav.discovery': 'Market Discover',
   'nav.portfolio': 'Portfolio',
   'nav.journal': 'Journal',

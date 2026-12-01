@@ -193,7 +193,6 @@ src/components/
   chart/          the ECharts chart widget
   charts/         the chat chart surface — the Plotly view and the drawn-picture shell
   journal/        trading journal UI
-  market-workspace/  the multi-panel market grid UI
   workspace/      the customizable widget-grid UI
   graph-studio/   the visual workflow editor (React Flow over the Workflow IR)
 ```
@@ -217,7 +216,7 @@ Two mechanisms:
    - Provenance is explicit: `LIVE | CACHED | HISTORICAL | DEMO | ESTIMATED |
      UNAVAILABLE`.
 2. **Zustand stores** for UI state (sidebar config, dashboard layouts, search,
-   market-workspace, aurora palette, i18n/a11y, centralized theme) — persisted to
+   aurora palette, i18n/a11y, centralized theme) — persisted to
    `localStorage`, not the DB.
    **Exception — the centralized theme is app-wide, not per-origin.** Its source
    of truth is the JDDS `SystemConfig` table (key `eclipse_theme`, read/written by
@@ -940,16 +939,20 @@ default. Card layout on the News tab is the same `be_news_card_settings`
 surface, editable both inline and in Settings › News; `saveCardSettings`
 emits `be:news-card-settings` so a mounted News tab updates live.
 
-## The two workspace systems (read this twice)
+## The widget workspace system
 
-| | Widget workspace | Market workspace |
-|---|---|---|
-| Engine | `src/lib/workspace/` | `src/lib/market-workspace/` |
-| UI | `src/components/workspace/` | `src/components/market-workspace/` |
-| Powers | Command Center dashboard | Chart Workspace tab |
-| Unit | widget card in a column | chart/market panel |
-| Shape | track board: sections → columns (tracks) → widgets, packed masonry, + `left`/`right` zones | panels with presets/ops |
-| Persistence | `localStorage` via `use-workspace` | `localStorage` via `use-market-workspace` |
+| | Widget workspace |
+|---|---|
+| Engine | `src/lib/workspace/` |
+| UI | `src/components/workspace/` |
+| Powers | Command Center dashboard |
+| Unit | widget card in a column |
+| Shape | track board: sections → columns (tracks) → widgets, packed masonry, + `left`/`right` zones |
+| Persistence | `localStorage` via `use-workspace` |
+
+The separate market-panel engine (`src/lib/market-workspace/`, the **Chart
+Workspace** tab) was retired on 2026-12-01; the **Charts** tab is the market
+terminal now.
 
 ### Widget workspace zones (three-column shape)
 
@@ -1143,9 +1146,8 @@ rather than inventing its own bar. There is no dedicated full-width bar; a
 floating **Exit** button sits bottom-right. The overlay is **portaled to
 `<body>`**: the app shell is wrapped in a glass-card whose `backdrop-filter`
 establishes a containing block, so a plain `position: fixed` overlay would be
-trapped inside it and the global nav would stay on top — the same reason the
-Chart Workspace portals its full-page overlay. Body scroll is locked while open;
-the workspace owns the height and scrolls.
+trapped inside it and the global nav would stay on top. Body scroll is locked
+while open; the workspace owns the height and scrolls.
 
 Because the overlay sits ABOVE the app shell, the shell's Aurora (`z-0`) is
 covered — so fullscreen mounts its own **`<AuroraGlow>`**

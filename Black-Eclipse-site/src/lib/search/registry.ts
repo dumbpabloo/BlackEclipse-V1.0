@@ -94,7 +94,6 @@ export const LAUNCHER_ORDER = [
   'page-home',
   'page-dashboard',
   'page-investor-eye',
-  'page-market-workspace',
   'page-screener',
   'page-portfolio',
   'page-journal',
@@ -211,7 +210,6 @@ export function getAction(id: string): SearchAction | undefined {
 registerPage({ id: 'page-charts', kind: 'page', title: 'Charts', aliases: ['charts', 'chart', 'trading chart', 'charting', 'terminal', 'analysis'], keywords: ['chart', 'charts', 'candles', 'candlestick', 'indicators', 'drawings', 'timeframe', 'symbol', 'orderflow', 'footprint', 'volume profile'], icon: 'candlestick', tab: 'charts', rankBoost: 1.35 });
 registerPage({ id: 'page-home', kind: 'page', title: 'Dashboard', aliases: ['dashboard', 'daily brief', 'market dashboard', 'portfolio dashboard', 'overview'], keywords: ['dashboard', 'daily', 'brief', 'overview', 'market', 'portfolio', 'health', 'regime', 'breadth', 'watchlist'], icon: 'dashboard', tab: 'home', rankBoost: 1.28 });
 registerPage({ id: 'page-dashboard', kind: 'page', title: 'Command Center', aliases: ['command center', 'widgets', 'workspace'], keywords: ['command center', 'widgets', 'workspace'], icon: 'dashboard', tab: 'dashboard', rankBoost: 1.15 });
-registerPage({ id: 'page-market-workspace', kind: 'page', title: 'Chart Workspace', aliases: ['chart workspace', 'market workspace', 'multi chart', 'charts', 'terminal', 'workspace', 'trading terminal', 'grid'], keywords: ['chart workspace', 'market workspace', 'multi chart', 'charts', 'terminal', 'grid', 'layout', 'linked charts'], icon: 'candlestick', tab: 'market-workspace', rankBoost: 1.2 });
 registerPage({ id: 'page-investor-eye', kind: 'page', title: 'Investor Eye', aliases: ['investor eye', 'gods eye', 'god\'s eye', 'world map', 'geopolitical', 'geopolitics', 'global state', 'world state', 'events map'], keywords: ['investor eye', 'gods eye', 'world', 'map', 'geopolitical', 'events', 'global', 'geopolitics', 'intelligence'], icon: 'eye', tab: 'investor-eye', rankBoost: 1.25 });
 registerPage({ id: 'page-chat', kind: 'page', title: 'Eclipse Agent', aliases: ['chat', 'ai', 'assistant', 'ask ai', 'chatbot'], keywords: ['chatbot', 'chat', 'conversation', 'ai', 'agent'], icon: 'bot', tab: 'chat' });
 registerPage({ id: 'page-screener', kind: 'page', title: 'Market Discover', aliases: ['screener', 'discovery', 'stocks', 'discover', 'screen'], keywords: ['screener', 'market', 'stocks', 'discovery'], icon: 'screen', tab: 'discovery' });
@@ -501,14 +499,6 @@ registerAction({
   keywords: ['open heatmap', 'market bubbles', 'heatmap', 'bubbles'],
   icon: 'orbit',
   run: () => ({ tab: 'heatmap' }),
-});
-registerAction({
-  id: 'act-open-market-workspace',
-  verb: 'open',
-  title: 'Open Chart Workspace',
-  keywords: ['open chart workspace', 'open market workspace', 'multi chart', 'trading terminal', 'charts', 'workspace'],
-  icon: 'candlestick',
-  run: () => ({ tab: 'market-workspace' }),
 });
 registerAction({
   id: 'act-open-investor-eye',

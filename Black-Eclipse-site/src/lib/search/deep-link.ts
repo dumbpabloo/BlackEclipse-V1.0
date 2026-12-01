@@ -30,7 +30,6 @@ const ALL_TABS: Record<AppTab, true> = {
   settings: true,
   alerts: true,
   dashboard: true,
-  'market-workspace': true,
   'investor-eye': true,
   skills: true,
   memory: true,
