@@ -424,7 +424,7 @@ function drawPrice(
       continue;
     }
 
-    // Wick first, then the body on top (TradingView/flow surface order).
+    // Wick first, then the body on top (flow surface order).
     ctx.strokeStyle = color;
     ctx.lineWidth = Math.max(1, widths.wick);
     const mid = crisp(x);

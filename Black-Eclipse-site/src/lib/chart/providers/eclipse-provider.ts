@@ -5,7 +5,7 @@
 // volume pane, crosshair, zoom/pan, and a frosted terminal look. Phase 2 adds
 // the registry-driven indicator engine with multiple panes (overlay + separate).
 // It implements the ChartProvider contract so the ChartWidget can swap it for
-// TradingView without changing anything else.
+// the terminal without changing anything else.
 
 import * as echarts from 'echarts';
 import type { EChartsOption } from 'echarts';
@@ -110,7 +110,7 @@ export class EclipseChartProvider implements ChartProvider {
   private zoomStart = 0;
   private zoomEnd = 100;
   // False until the user pans/zooms. While false, new data loads show the most
-  // recent window (like TradingView) instead of the entire history, so there is
+  // recent window (terminal-style) instead of the entire history, so there is
   // room to pan left.
   private userAdjustedZoom = false;
   // Live last price from /api/quote — drawn as a dashed line + tag on the main pane.
@@ -142,7 +142,7 @@ export class EclipseChartProvider implements ChartProvider {
     this.state = { ...initial };
   }
 
-  /** Show the most recent ~90 bars on first load (TradingView-style). */
+  /** Show the most recent ~90 bars on first load (terminal-style). */
   private defaultZoom(bars: { length: number }): { start: number; end: number } {
     const total = bars.length;
     const visible = Math.min(90, total);
@@ -604,7 +604,7 @@ export class EclipseChartProvider implements ChartProvider {
     const volumes = bars.map((b) => b.volume ?? 0);
 
     // Fold the live quote into the currently-forming (last) candle so the last
-    // price line, tag, and candle body all sit at the same level — TradingView
+    // price line, tag, and candle body all sit at the same level — the terminal
     // does this. Without it the quote (fresher than the delayed candle) floats
     // above the last bar.
     if (this.livePrice != null && Number.isFinite(this.livePrice) && bars.length > 0) {
@@ -672,7 +672,7 @@ export class EclipseChartProvider implements ChartProvider {
       }
 
       if (pane.type === 'main') {
-        // Price axis sits on the RIGHT (TradingView convention) — the y-axis is
+        // Price axis sits on the RIGHT (terminal convention) — the y-axis is
         // positioned right and the grid's right gutter reserves room for it plus
         // the live-price tag.
         yAxes.push({
@@ -700,7 +700,7 @@ export class EclipseChartProvider implements ChartProvider {
         }
         series.push(...priceSeries);
         // Compare overlays — extra symbols rebased to the primary's first close
-        // so they share the main price axis (TradingView-style relative chart).
+        // so they share the main price axis (terminal-style relative chart).
         const primaryBase = bars[0]?.close ?? 0;
         if (primaryBase > 0) {
           for (const [index, cmp] of this.compareSeries.entries()) {
@@ -828,7 +828,7 @@ export class EclipseChartProvider implements ChartProvider {
   }
 
   /**
-   * TradingView-style live last-price line: a dashed horizontal line at the
+   * terminal-style live last-price line: a dashed horizontal line at the
    * latest price with a filled price tag on the right axis.
    */
   private livePriceMarkLine(closes: number[], up: string, down: string): Record<string, unknown> | null {
@@ -838,7 +838,7 @@ export class EclipseChartProvider implements ChartProvider {
     // against the previous bar to decide the up/down tint.
     const ref = closes.length >= 2 ? closes[closes.length - 2] : closes[closes.length - 1];
     const color = price >= ref ? up : down;
-    // TradingView-style axis tag: scheme-matched pill with green/red text +
+    // terminal-style axis tag: scheme-matched pill with green/red text +
     // border so the price stays readable against the bright fill.
     const chrome = chartChrome();
     return {

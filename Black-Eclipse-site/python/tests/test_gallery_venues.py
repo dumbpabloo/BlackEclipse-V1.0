@@ -106,7 +106,7 @@ async def test_publishing_without_a_strategy_is_refused(gallery):
 def test_every_venue_is_listed_with_its_real_availability():
     venues = list_venues()
     ids = [v["id"] for v in venues]
-    assert ids == ["pine", "ninjascript", "powerlanguage", "easylanguage"]
+    assert ids == ["ninjascript", "powerlanguage", "easylanguage"]
     for venue in venues:
         assert "language" in venue
         if not venue["available"]:
@@ -123,14 +123,6 @@ def test_an_unknown_venue_is_refused():
     with pytest.raises(KeyError):
         get_venue("klingon")
 
-
-def test_the_pine_venue_reports_the_engine_it_uses():
-    venue = get_venue("pine")
-    assert venue.engine == "pine-engine (pinets)"
-    assert venue.extension == ".pine"
-
-
-# ── the vault backfill ───────────────────────────────────────────────────────
 
 async def test_the_backfill_fills_the_vault_and_reports_it(tmp_path):
     from harness.market.history_cache import HistoryCache

@@ -45,7 +45,38 @@
 [data-charts-page] .glass-card,
 [data-charts-page] .glass-card-subtle,
 [data-charts-page] .glass-card-strong {
-  border-radius: 2px;
+  border-radius: 0;
+}
+
+/* Glass chart frame: a soft local aurora behind the canvas, blurred by a
+   translucent tint exactly like the market-workspace chart panel. */
+[data-charts-page] .chart-glass {
+  position: relative;
+  isolation: isolate;
+}
+[data-charts-page] .chart-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 80% at 8% 0%, rgba(16, 185, 129, 0.16), transparent 62%),
+    radial-gradient(55% 70% at 95% 8%, rgba(59, 130, 246, 0.14), transparent 66%),
+    radial-gradient(50% 65% at 55% 108%, rgba(168, 85, 247, 0.10), transparent 64%);
+}
+[data-charts-page] .chart-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: rgb(15 15 15 / 0.38);
+  backdrop-filter: blur(18px) saturate(1.35);
+}
+[data-charts-page] .chart-glass > * {
+  position: relative;
+  z-index: 1;
 }
 
 [data-charts-page] header {

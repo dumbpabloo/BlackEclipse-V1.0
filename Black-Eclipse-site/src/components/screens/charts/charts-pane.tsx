@@ -59,7 +59,7 @@ export function ChartPane({
   const change = close != null && prev?.close ? ((close - prev.close) / prev.close) * 100 : 0;
 
   return (
-    <div className={cn('flex min-h-0 flex-col overflow-hidden rounded-lg border bg-black', primary ? 'border-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]' : 'border-white/[0.04]')}>
+    <div className={cn('chart-glass flex min-h-0 flex-col overflow-hidden rounded-lg border bg-black', primary ? 'border-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]' : 'border-white/[0.04]')}>
       <div className="flex h-6 shrink-0 items-center gap-2 border-b border-[var(--ct-line)] px-2">
         <span className="font-mono text-[10px] font-semibold text-foreground">{symbol}</span>
         <select

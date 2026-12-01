@@ -19,7 +19,6 @@
     "postinstall": "prisma generate && node scripts/setup-python.js && node scripts/link-global.js && node scripts/install-git-hooks.js",
     "setup:python": "node scripts/setup-python.js",
     "lock:python": "uv pip compile python/requirements.txt -o python/requirements.lock --generate-hashes --universal --python-version 3.12",
-    "setup:pine": "npm --prefix pine-engine install --omit=dev --no-audit --no-fund",
     "setup:git": "node scripts/install-git-hooks.js",
     "clean:junk": "node scripts/clean-junk.js",
     "setup:desktop": "node scripts/desktop-shortcut.js",

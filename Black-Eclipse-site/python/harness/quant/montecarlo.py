@@ -198,7 +198,7 @@ class MonteCarloEngine:
     ) -> "MonteCarloEngine":
         """Analyse a run that was RECORDED rather than re-run.
 
-        A Pine strategy cannot be re-run with perturbed parameters, but its
+        A generated strategy cannot be re-run with perturbed parameters, but its
         realised trade sequence can still be resampled - so the same
         uncertainty machinery serves it. Only the families that need the
         strategy itself are unavailable, and they refuse with a named reason.

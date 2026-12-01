@@ -6,13 +6,10 @@
 
 import type { ChartProvider, ChartProviderId, ChartState } from '@/lib/chart/types';
 import { EclipseChartProvider } from '@/lib/chart/providers/eclipse-provider';
-import { TradingViewProvider } from '@/lib/chart/providers/tradingview-provider';
 
 export function createChartProvider(id: ChartProviderId, state: ChartState): ChartProvider {
   switch (id) {
     case 'eclipse':
       return new EclipseChartProvider(state);
-    case 'tradingview':
-      return new TradingViewProvider(state);
   }
 }

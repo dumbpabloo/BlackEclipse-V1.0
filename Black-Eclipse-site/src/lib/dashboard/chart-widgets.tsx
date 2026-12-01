@@ -12,7 +12,6 @@ import { useChartPalette } from '@/lib/chart-palette-store';
 import { baseChartOption, useEChart } from '@/components/screens/portfolio/use-echart';
 import { usePortfolioPerformance, useFundComparison } from './portfolio-store';
 import { useMarketLeadSymbol } from './market-views';
-import { getTradingViewSymbol } from '@/lib/utils';
 import { useDarkScheme } from '@/hooks/use-dark-scheme';
 import { defaultChartState, type ChartState } from '@/lib/chart/types';
 import type { WidgetPlacement } from '@/lib/workspace/types';
@@ -322,90 +321,7 @@ export function MacroSnapshotWidget() {
   );
 }
 
-// ── TradingView chart ─────────────────────────────────────────────────────────
-
-export function TradingViewChartWidget({ placement }: { placement?: WidgetPlacement }) {
-  const storageKey = `be_tv_symbol:${placement?.id ?? 'default'}`;
-  const { market, symbol: leadSymbol } = useMarketLeadSymbol(placement);
-  const [symbol, setSymbol] = React.useState((placement?.config?.symbol as string) || leadSymbol);
-  const [touched, setTouched] = React.useState(false);
-  // The embedded TradingView chart themes itself, so it must be told which
-  // scheme the app is in — otherwise it renders a black chart on a white page.
-  const isDark = useDarkScheme();
-  const containerRef = React.useRef<HTMLDivElement>(null);
-
-  // Restore the last-viewed symbol for this widget instance on mount — but only
-  // when the user has explicitly chosen one, so a market tab's chart defaults to
-  // that market's own lead instrument.
-  React.useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(storageKey);
-      if (saved) { setSymbol(saved); setTouched(true); }
-    } catch { /* ignore */ }
-  }, [storageKey]);
-
-  // Follow the active market tab until the user pins a symbol on this card.
-  React.useEffect(() => {
-    if (!touched) setSymbol((placement?.config?.symbol as string) || leadSymbol);
-  }, [leadSymbol, touched, placement?.config?.symbol]);
-
-  void market;
-
-  const chooseSymbol = (value: string) => {
-    const next = value.toUpperCase();
-    setTouched(true);
-    setSymbol(next);
-    try { window.localStorage.setItem(storageKey, next); } catch { /* ignore */ }
-  };
-
-  React.useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const tvSymbol = getTradingViewSymbol(symbol);
-    container.innerHTML = '';
-    const script = document.createElement('script');
-    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
-    script.async = true;
-    script.innerHTML = JSON.stringify({
-      autosize: true,
-      symbol: tvSymbol,
-      interval: 'D',
-      timezone: 'Etc/UTC',
-      theme: isDark ? 'dark' : 'light',
-      style: '1',
-      locale: 'en',
-      allow_symbol_change: true,
-      hide_side_toolbar: false,
-      hide_legend: false,
-      studies: ['STD;RSI'],
-    });
-    container.appendChild(script);
-    return () => { container.innerHTML = ''; };
-  }, [symbol, isDark]);
-
-  return (
-    <div className="flex h-full flex-col p-4">
-      <div className="flex items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
-        <h3 className="font-serif text-sm font-semibold text-foreground truncate">{symbol} — TradingView</h3>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <input
-            value={symbol}
-            onChange={e => chooseSymbol(e.target.value)}
-            placeholder="Symbol"
-            className="w-24 rounded-lg border border-white/10 dark:border-white/10 bg-background/60 px-2 py-1 text-[10px] font-mono text-foreground focus:ring-1 focus:ring-primary outline-none"
-          />
-          <span className="font-mono text-[9px] text-muted-foreground/70">{getTradingViewSymbol(symbol)}</span>
-        </div>
-      </div>
-      <div ref={containerRef} className="min-h-0 flex-1 overflow-hidden rounded-xl border border-border/10" />
-    </div>
-  );
-}
-
-// ── Eclipse Chart widget — the native provider-switchable chart ───────────────
-// Wraps the full ChartWidget (Eclipse + TradingView providers, indicators,
-// timeframes) so it can live inside the Command Center dashboard. Symbol is
-// configurable per-instance via the widget config panel.
+// ── Eclipse chart ─────────────────────────────────────────────────────────────
 
 export function EclipseChartWidget({ placement }: { placement?: WidgetPlacement }) {
   // Fully controlled chart state, persisted per widget instance so symbol,

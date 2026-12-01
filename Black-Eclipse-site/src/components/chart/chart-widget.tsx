@@ -3,7 +3,7 @@
 // ── Chart Widget — the top-level chart surface ────────────────────────────────
 // Owns the provider lifecycle, the toolbar (symbol / timeframe / chart type /
 // provider), and data fetching. It talks ONLY to the ChartProvider contract —
-// it never depends on Eclipse or TradingView internals. Switching providers
+// it never depends on provider internals. Switching providers
 // preserves shared state (symbol, timeframe, chart type).
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -627,7 +627,7 @@ export function ChartWidget({
 /**
  * On-chart candle countdown, pinned to the top-right of the chart as a black
  * frosted-glass pill (always with a backdrop blur). The live PRICE is shown on
- * the right price axis (TradingView-style tag) by the provider, so this overlay
+ * the right price axis by the provider, so this overlay
  * carries ONLY the time until the current candle closes.
  */
 function LivePriceOverlay({
@@ -1374,10 +1374,10 @@ function DrawingToolbar({
 function ProviderDropdown({ value, onChange }: { value: ChartProviderId; onChange: (p: ChartProviderId) => void }) {
   const options: Array<{ id: ChartProviderId; label: string; desc: string }> = [
     { id: 'eclipse', label: 'Eclipse Chart', desc: 'Native BlackEclipse engine' },
-    { id: 'tradingview', label: 'TradingView', desc: 'TradingView advanced chart' },
   ];
 
   const current = options.find((o) => o.id === value)!;
+  if (options.length < 2) return null;
 
   return (
     <ToolbarMenu

@@ -3,7 +3,7 @@
 // ── Compare data hook ─────────────────────────────────────────────────────────
 // Resolves each compare symbol's OHLCV series to the PRIMARY chart's bar axis so
 // they can be overlaid as relative-performance (% change) lines. Comparison
-// always rebases to the first bar of the compare series, matching TradingView.
+// always rebases to the first bar of the compare series, matching the native chart.
 //
 // All data flows through JDdS (/api/price-history) — never a third-party API.
 

@@ -2,7 +2,7 @@
 
 The point: history the runtime has already paid for is kept on the machine, and
 a later request for the same window is served from it - so the backtest, the
-regimes, the Monte-Carlo, Pine and the trade-log analysis all read the SAME
+regimes, the Monte-Carlo and the trade-log analysis all read the SAME
 local bars.
 """
 

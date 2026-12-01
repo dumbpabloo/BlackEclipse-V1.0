@@ -1,7 +1,7 @@
 // ── Symbol search catalog ────────────────────────────────────────────────────
 // A local, always-available fallback for the chart's symbol picker. JDDS covers
 // the equity universe, but a fresh install can be thin and crypto pairs are not
-// stored there at all; TradingView-class search still has to answer "BTC", "ETH"
+// stored there at all; a terminal-class search still has to answer "BTC", "ETH"
 // or "AAPL" instantly. These rows are names/markets, never prices.
 
 export interface CatalogSuggestion {

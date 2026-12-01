@@ -1,10 +1,12 @@
 ---
 title: Pine — running a TradingView script on Eclipse's own bars
-status: Current
-last-verified: 2026-10-20
+status: Stale
+last-verified: 2026-12-01
 ---
 
-# Pine — running a TradingView script on Eclipse's own bars
+# Pine — removed from Eclipse
+
+> **Removed 2026-12-01.** The Pine runtime (`pine-engine/`), its Python runner, tools and `/quant/pine` route are gone. This page is kept as history; do not use it as a setup guide. Eclipse indicators and strategies run on its own engines.
 
 **Who this is for:** anyone working on `python/harness/quant/pine.py` or
 `Black-Eclipse-site/pine-engine/`, or anyone asking "can I run the Pine

@@ -437,10 +437,6 @@ ECLIPSE_AGENT = AgentConfig(
     *PROJECT_TOOLS,
     *WORKSPACE_TOOLS,
     *GALLERY_TOOLS,
-        # The pine-script tools ride in through `*QUANT_TOOLS` (which now splats
-        # `PINE_TOOLS`), so they are declared EXACTLY ONCE. Splatting them here
-        # as well declared `run_pine_script` twice and broke the durable
-        # "a tool is declared twice" invariant.
         # Statistical Analysis & Feature Engineering Engine: fourteen
         # deterministic statistical tools (returns, volatility, correlation,
         # beta, drawdown, stationarity, cointegration, autocorrelation,
