@@ -1551,7 +1551,9 @@ change system instructions, enable a tool, or authorize a call.
 | `client.py` | the client over the maintained MCP Python SDK (`mcp`): argv launch with no shell (stdio), Streamable-HTTP and SSE for remote, bounded startup/catalog/call timeouts, serialized session access, cancellation propagation, clean process-tree shutdown, TLS/mTLS controls, structured redacted errors. Non-text content (image/audio) is reported as MIME type + decoded byte size, never an opaque omission. |
 | `runtime.py` | `_ServerRuntime` per-server state, the tool descriptor/status dataclasses, and the pure helpers (`_catalog_digest`, `_unsafe_url_reason`, `_allowed_uri`, `effective_resource_schemes`) — pure-extracted from `manager.py` (Phase 6.1). |
 | `introspection.py` | the `IntrospectionMixin`: `statuses`/`public_configs`/`summary`/`diagnostics`/`catalog_digest_for` (Phase 6.1 extraction). |
-| `oauth_flow.py` | the `OAuthFlowMixin`: `oauth_login`/`oauth_logout` and the device-flow HTTP helpers (Phase 6.1 extraction). |
+| `oauth_flow.py` | the `OAuthFlowMixin`: `oauth_login`/`oauth_logout`. Picks the grant from the server's metadata — device code (RFC 8628) when advertised, otherwise authorization-code + PKCE with a loopback callback. Dynamic client registration when advertised; the token is written only through the encrypted vault bridge. |
+| `oauth_authorization_code.py` | pure authorization-code helpers: PKCE S256 pair, state, authorization-URL builder (scope + RFC 8707 `resource`), RFC 7591 registration, code exchange, expiry conversion. Endpoints are re-checked with the same outbound-URL policy as the MCP URL. |
+| `oauth_callback.py` | the loopback redirect receiver (RFC 8252 §7.3): binds `127.0.0.1`, accepts one `code`/`state` callback, answers a human page, and always closes. A busy port falls back to an ephemeral one only for dynamically-registered clients. |
 | `execution.py` | the `ExecutionMixin`: result bounding/rendering, the honest session-expiry policy, and `provider_error_line` (continuation extraction). |
 | `verify.py` | the `VerifyMixin`: the operator-triggered credential Verify (one bounded read call; a content-free verdict). ADR-H78. |
 | `rediscovery.py` | the `RediscoveryMixin`: handles inbound `list_changed` by rediscovering ONE server through the existing path, under the lock, and emitting `mcp.catalog.changed`. ADR-H81. |
@@ -1559,6 +1561,18 @@ change system instructions, enable a tool, or authorize a call.
 | `supply_chain.py` | the spawn-path OSV malware query (fail-closed on a confirmed advisory, fail-open on a network error) with a TTL cache and an injectable fetcher. ADR-H83. |
 | `utilities.py` / `lifecycle_mixin.py` | pure extractions (resources/prompts utility tools; the manager keepalive/recycle loop) so `manager.py` stays under its size ratchet. |
 | `manager.py` | the `MCPManager` facade: discovery, per-tool selection, catalog-digest confirmation, the `ToolRegistry` adapter, per-call rechecks, the per-run call budget, the circuit-breaker check, bounded/redacted output, and `mcp.server.*` / `mcp.tool.*` events. |
+
+**OAuth grants.** `Sign in` is metadata-driven. A server that advertises
+`device_authorization_endpoint` uses the device grant and shows a user code. A
+server that advertises only `authorization_code` (Robinhood's trading MCP is the
+reference case) opens the system browser, receives the code on
+`http://127.0.0.1:8765/callback`, validates `state`, exchanges the code with the
+PKCE verifier, and stores the vault token. Scope comes from `auth.scope`
+(the Robinhood preset sets the single advertised scope, `internal`). A
+background connect never blocks on a browser: without a stored token the
+provider fails with `mcp_oauth_login_required`. Trading servers pair this with
+per-tool effects — order placement is `external_action`, so each order still
+needs its own approval even after sign-in.
 
 **Per-tool policy (W8).** Each discovered tool is independently
 `read` / `write` / `external_action` / `unknown` and selected or not. A selected

@@ -123,6 +123,7 @@ def build_oauth_provider(
     *,
     redirect_handler: Any = None,
     callback_handler: Any = None,
+    scope: str = "",
 ):
     """Build the SDK's OAuth provider with a bridge-backed token store.
 
@@ -139,6 +140,7 @@ def build_oauth_provider(
         grant_types=["authorization_code", "refresh_token"],
         response_types=["code"],
         token_endpoint_auth_method="none",
+        scope=scope or None,
     )
     store = BridgeTokenStore(server_id, fetch)
     return OAuthClientProvider(
