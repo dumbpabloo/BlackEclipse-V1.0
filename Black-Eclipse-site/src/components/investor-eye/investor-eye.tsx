@@ -73,6 +73,8 @@ export function InvestorEyeScreen() {
   const economicMetric = useInvestorEyeStore((s) => s.economicMetric);
   const mapMode = useInvestorEyeStore((s) => s.mapMode);
   const mapSkin = useInvestorEyeStore((s) => s.mapSkin);
+  const globeBrightness = useInvestorEyeStore((s) => s.globeBrightness);
+  const setGlobeBrightness = useInvestorEyeStore((s) => s.setGlobeBrightness);
   const showStars = useInvestorEyeStore((s) => s.showStars);
   const showCountryLabels = useInvestorEyeStore((s) => s.showCountryLabels);
   const fullPage = useInvestorEyeStore((s) => s.fullPage);
@@ -519,6 +521,7 @@ export function InvestorEyeScreen() {
         onHoverCountry={setHoveredIso}
         mode={mapMode}
         skin={mapSkin}
+        globeBrightness={globeBrightness}
         showStars={showStars}
         showCountryLabels={showCountryLabels}
         onModeUnavailable={() => setMapMode('2d')}
@@ -709,6 +712,8 @@ export function InvestorEyeScreen() {
             aisLoading={aisLoading}
             satellites={satellites ?? null}
             satellitePositions={satellitePositions}
+            globeBrightness={globeBrightness}
+            onGlobeBrightness={setGlobeBrightness}
             flights={flights ?? null}
             focus={focusCountry ? { name: focusCountry.name, lon: focusCountry.lon, lat: focusCountry.lat } : null}
             onSelectCountry={handleFocusCountry}
@@ -813,6 +818,9 @@ export function InvestorEyeScreen() {
         onClose={() => setAskOpen(false)}
         context={askContext}
         onApply={handleAskApply}
+        windowHours={hours}
+        iso2={selectedCountry}
+        onOpenEvent={handleOpenEvent}
       />
 
       {dossierOpen && <EventDossierOverlay />}

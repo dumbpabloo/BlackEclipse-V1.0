@@ -62,6 +62,8 @@ export type MapMode = '2d' | 'globe';
 
 /** Surface treatment for the map. `glow` is the lit-planet God's Eye look. */
 export type MapSkin = 'black' | 'glow';
+/** Pre-baked globe exposure: dim/standard/bright monochrome Earth textures. */
+export type GlobeBrightness = 'dim' | 'standard' | 'bright';
 
 /** The four jobs the right-hand analysis rail supports. */
 export const RAIL_TABS = [
@@ -87,6 +89,8 @@ interface InvestorEyeStore {
   mapMode: MapMode;
   /** Map surface: `glow` is the lit-planet look; `black` is flat terminal. */
   mapSkin: MapSkin;
+  /** Globe exposure preset. */
+  globeBrightness: GlobeBrightness;
   /** Draw the animated starfield behind the map. Purely decorative. */
   showStars: boolean;
   /** Draw country names on the map/globe. */
@@ -142,6 +146,7 @@ interface InvestorEyeStore {
   setTimeRange: (id: TimeRangeId) => void;
   setMapMode: (mode: MapMode) => void;
   setMapSkin: (skin: MapSkin) => void;
+  setGlobeBrightness: (level: GlobeBrightness) => void;
   setShowStars: (on: boolean) => void;
   setShowCountryLabels: (on: boolean) => void;
   setFullPage: (on: boolean) => void;
@@ -176,6 +181,7 @@ interface Persisted {
   portfolioOverlay: boolean;
   mapMode: MapMode;
   mapSkin: MapSkin;
+  globeBrightness: GlobeBrightness;
   showStars: boolean;
   showCountryLabels: boolean;
   radiusKm?: number;
@@ -231,6 +237,7 @@ function loadPersisted(): Partial<Persisted> {
       portfolioOverlay: parsed.portfolioOverlay ?? false,
       mapMode: parsed.mapMode === 'globe' ? 'globe' : '2d',
       mapSkin: 'black',
+      globeBrightness: parsed.globeBrightness === 'dim' || parsed.globeBrightness === 'standard' ? parsed.globeBrightness : 'bright',
       showStars: typeof parsed.showStars === 'boolean' ? parsed.showStars : true,
       showCountryLabels: typeof parsed.showCountryLabels === 'boolean' ? parsed.showCountryLabels : false,
       radiusKm: Number.isFinite(Number(parsed.radiusKm))
@@ -263,6 +270,7 @@ function persist(state: InvestorEyeStore) {
         portfolioOverlay: state.portfolioOverlay,
         mapMode: state.mapMode,
         mapSkin: state.mapSkin,
+        globeBrightness: state.globeBrightness,
         showStars: state.showStars,
         showCountryLabels: state.showCountryLabels,
         radiusKm: state.radiusKm,
@@ -291,6 +299,7 @@ export const useInvestorEyeStore = create<InvestorEyeStore>((set, get) => {
     timeRange: persisted.timeRange ?? '24h',
     mapMode: persisted.mapMode ?? '2d',
     mapSkin: 'black',
+    globeBrightness: persisted.globeBrightness ?? 'bright',
     showStars: persisted.showStars ?? true,
     showCountryLabels: persisted.showCountryLabels ?? false,
     fullPage: false,
@@ -337,6 +346,10 @@ export const useInvestorEyeStore = create<InvestorEyeStore>((set, get) => {
     },
     setMapSkin: (skin) => {
       set({ mapSkin: skin });
+      persist(get());
+    },
+    setGlobeBrightness: (level) => {
+      set({ globeBrightness: level });
       persist(get());
     },
     setShowStars: (on) => {

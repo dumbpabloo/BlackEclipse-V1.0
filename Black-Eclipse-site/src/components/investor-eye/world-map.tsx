@@ -44,6 +44,8 @@ interface WorldMapProps {
   /** `glow` is the lit-planet surface used by the HUD workbench. */
   skin?: MapSkin;
   /** Draw the animated starfield behind the map. Purely decorative. */
+  /** Globe exposure preset (pre-baked textures; no WebGL filter). */
+  globeBrightness?: 'dim' | 'standard' | 'bright';
   showStars?: boolean;
   /** Draw country names on the map/globe. */
   showCountryLabels?: boolean;
@@ -73,7 +75,7 @@ function ensureGlobeSupport(): Promise<boolean> {
 /** Hard ceiling on globe initialisation before falling back to the flat map. */
 const GLOBE_INIT_TIMEOUT_MS = 20_000;
 
-export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCountry, onHoverCountry, mode = '2d', skin = 'black', showStars = true, showCountryLabels = true, onModeUnavailable, className }: WorldMapProps) {
+export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCountry, onHoverCountry, mode = '2d', skin = 'black', globeBrightness = 'standard', showStars = true, showCountryLabels = true, onModeUnavailable, className }: WorldMapProps) {
   // The map is canvas/WebGL, so it cannot follow the app's CSS tokens. Observe
   // the `dark` class and drive the geo palette, backdrop, tooltip and globe
   // surface from the scheme, so a light-mode page gets a light map.
@@ -170,7 +172,7 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
     // so the light planet palette is used instead. The key includes the scheme
     // so toggling the theme rebuilds the texture.
     const globeSkin = scheme === 'light' ? 'light' : skin === 'glow' ? 'glow' : 'black';
-    const textureKey = `${scheme}:${globeSkin}`;
+    const textureKey = `${scheme}:${globeSkin}:${globeBrightness}`;
     if (mode !== 'globe' || globeTextureRef.current?.key === textureKey) return;
     let cancelled = false;
     // A hard ceiling on globe initialisation. `echarts-gl` is a large lazy
@@ -191,7 +193,7 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
         return;
       }
       try {
-        const tex = await worldGlobeTexture(globeSkin);
+        const tex = await worldGlobeTexture(globeSkin, globeBrightness);
         if (cancelled) return;
         globeTextureRef.current = { key: textureKey, url: tex };
       } catch (err) {
@@ -212,7 +214,7 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [mode, scheme, skin, onModeUnavailable]);
+  }, [mode, scheme, skin, globeBrightness, onModeUnavailable]);
 
   // Create the chart. Re-runs when the presentation changes, because a globe
   // and a geo map are different component sets: reusing the same instance across
