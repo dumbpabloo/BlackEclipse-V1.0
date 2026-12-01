@@ -6,6 +6,15 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-11-30
 
+- **polish(charts): quieter borders, square orderflow dock, richer search.** The
+  right dock is square (no rounded corners) with a 4% border; Orderflow/Studies
+  are underline tabs instead of a filled grey control. `--ct-line` is mixed at
+  55% opacity, chart frames use 6% white borders and the glass inset highlight is
+  removed, so edges read soft instead of bright. Symbol search now also suggests
+  BTC/ETH/SOL/BNB USDC/FDUSD/WBTC pairs, so typing `BTC` returns several
+  recommendations alongside the JDDS rows. Tests: 5 files / 22 targeted pass.
+  docs updated: `docs/CHANGELOG.md`.
+
 - **fix(charts): 1H panes on Binance and muted control chrome.** Chart timeframe
   `1H`/`2H`/`4H` request Yahoo's `60m`, which had no Binance mapping, so the 1H
   pane showed "No price data"; `binanceInterval('60m')` now maps to `1h` (+ test).

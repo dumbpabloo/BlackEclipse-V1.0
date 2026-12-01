@@ -504,10 +504,10 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
             onClick={() => setRightMode(mode)}
             aria-pressed={rightMode === mode}
             className={cn(
-              'flex-1 px-2 py-1 text-[8px] font-semibold uppercase tracking-[0.1em] transition-colors',
+              'flex-1 border-b-2 px-2 py-1 text-[8px] font-semibold uppercase tracking-[0.1em] transition-colors',
               rightMode === mode
-                ? 'bg-[var(--ct-hover)] text-[var(--ct-text)]'
-                : 'text-[var(--ct-dim)] hover:bg-[var(--ct-hover)] hover:text-[var(--ct-text)]',
+                ? 'border-white/25 text-[var(--ct-text)]'
+                : 'border-transparent text-[var(--ct-dim)] hover:text-[var(--ct-text)]',
             )}
           >
             {label}
@@ -703,7 +703,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
           </div>
         )}
 
-        <main className="min-w-0 flex-1 overflow-hidden rounded-xl border border-white/10 bg-black shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+        <main className="min-w-0 flex-1 overflow-hidden rounded-xl border border-white/[0.06] bg-black shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
           {layout.panes === 1 ? (
             <CanvasChart
               symbol={layout.symbol}

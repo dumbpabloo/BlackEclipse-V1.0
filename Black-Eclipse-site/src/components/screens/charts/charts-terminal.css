@@ -6,7 +6,7 @@
   --ct-panel: var(--card);
   --ct-bar: color-mix(in oklab, var(--card) 80%, var(--background));
   --ct-hover: color-mix(in oklab, var(--card) 92%, var(--foreground));
-  --ct-line: var(--border);
+  --ct-line: color-mix(in oklab, var(--border) 55%, transparent);
   --ct-text: var(--foreground);
   --ct-dim: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
@@ -37,6 +37,7 @@
 [data-charts-page] .glass-card-subtle {
   background: color-mix(in oklab, var(--card) 44%, transparent);
   backdrop-filter: blur(26px) saturate(1.5);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.28);
 }
 
 /* Glass surfaces keep the global recipe; the terminal is square except for the

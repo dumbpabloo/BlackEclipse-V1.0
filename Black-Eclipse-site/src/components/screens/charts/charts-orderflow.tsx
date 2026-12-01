@@ -103,7 +103,7 @@ export function OrderflowPanel({
   const liq = useMemo(() => summarizeLiquidations(liquidations), [liquidations]);
 
   return (
-    <aside className="glass-card flex h-full min-h-0 flex-col rounded-xl border border-white/5">
+    <aside className="glass-card flex h-full min-h-0 flex-col border border-white/[0.04]">
       <div className="flex items-center justify-between px-2.5 pb-1 pt-2">
         <div className="flex min-w-0 items-baseline gap-1.5">
           <h2 className="truncate font-mono text-[11px] font-semibold text-foreground">{symbol}</h2>
@@ -132,7 +132,7 @@ export function OrderflowPanel({
       </div>
 
       {/* Flow summary: cumulative delta + buy share, the panel's headline. */}
-      <div className="mx-2 mb-1.5 rounded-lg border border-white/5 bg-background/35 px-2 py-1.5">
+      <div className="mx-2 mb-1.5 rounded-sm border border-white/[0.04] bg-background/35 px-2 py-1.5">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Delta</span>
           <span
