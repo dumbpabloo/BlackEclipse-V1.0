@@ -5,9 +5,8 @@
 // minimal dock of controls remains. It is a VIEW of the same surface, not a
 // second screen — it reuses the same `MapLayer[]`, store selection and panels.
 //
-// Portaled to `document.body` for the same containing-block reason as the
-// market-workspace overlays (a transformed/animated ancestor would scope the
-// frosted glass and trap the fixed positioning).
+// Portaled to `document.body` so a transformed/animated ancestor cannot scope
+// the frosted glass and trap the fixed positioning.
 
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';

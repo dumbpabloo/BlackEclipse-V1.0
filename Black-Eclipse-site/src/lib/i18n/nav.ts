@@ -6,7 +6,7 @@
 import type { TranslationKey } from './types';
 
 export type NavTabId =
-  | 'chat' | 'charts' | 'home' | 'dashboard' | 'investor-eye' | 'market-workspace' | 'discovery'
+  | 'chat' | 'charts' | 'home' | 'dashboard' | 'investor-eye' | 'discovery'
   | 'portfolio' | 'journal' | 'news' | 'heatmap' | 'economics' | 'alerts'
   | 'skills' | 'memory' | 'artifacts' | 'tasks' | 'pages' | 'ui-builder' | 'backtest' | 'strategy-studio' | 'research-data' | 'graph-studio' | 'tables' | 'overview'
   | 'bots';
@@ -17,7 +17,6 @@ const NAV_KEY_BY_TAB: Record<NavTabId, TranslationKey> = {
   home: 'nav.home',
   dashboard: 'nav.dashboard',
   'investor-eye': 'nav.investorEye',
-  'market-workspace': 'nav.marketWorkspace',
   discovery: 'nav.discovery',
   portfolio: 'nav.portfolio',
   journal: 'nav.journal',

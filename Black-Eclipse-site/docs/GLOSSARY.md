@@ -55,10 +55,9 @@ labeled, never presented as live.
 `sections â†’ columns â†’ widget cards`, with optional **side zones** (`left` and
 `right`) flanking the centre `main` zone. Lives in `src/lib/workspace/`.
 
-**Market workspace** â€” a *separate* engine behind the **Chart Workspace** tab,
-based on panels rather than widget cards. Lives in `src/lib/market-workspace/`.
-Not the same as the widget workspace. The label was renamed Chart Workspace while
-the folder and tab id (`market-workspace`) stayed put.
+**Market workspace** — the retired panel engine that backed the **Chart
+Workspace** tab (`src/lib/market-workspace/`). Removed on 2026-12-01 together
+with the tab; the **Charts** tab is the market terminal now.
 
 **Zone** â€” a canvas column a widget workspace section belongs to: `main`
 (centre), `left`, or `right`. All render under one `DndContext`, so cards drag

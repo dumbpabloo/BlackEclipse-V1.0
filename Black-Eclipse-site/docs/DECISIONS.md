@@ -594,7 +594,8 @@ to an ADR if it gets challenged.
   because better-sqlite3 blocks the event loop.
 - **Separate market-workspace engine.** The Chart Workspace tab (tab id
   `market-workspace`) has its own panel engine rather than reusing the widget
-  workspace.
+  workspace. **Retired 2026-12-01:** the tab and engine were removed; the Charts
+  tab is the terminal.
 
 ---
 

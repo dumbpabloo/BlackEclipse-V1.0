@@ -122,9 +122,9 @@ overlays, the live-quote subscription (deduped through
 `DataSubscriptionManager`), and a next-candle countdown that refreshes the
 OHLCV exactly after a bar closes.
 
-The workspace (`src/components/market-workspace/chart-panel.tsx`) puts several
-of these in draggable panels with **linked crosshair/range** over an imperative
-bus (not React state), so one crosshair move doesn't re-render the workspace.
+The Charts page (`charts-pane.tsx` + `charts-screen.tsx`) puts several of these
+in resizable panes over an imperative canvas, so one crosshair move doesn't
+re-render the page.
 
 ### 1.2 The indicator registry
 
@@ -1077,7 +1077,7 @@ generic panel with a chart in it.
 | Sidebar position | immediately after `Eclipse Agent`, **before** `Dashboard` |
 | Deep link | `?tab=charts` (plus `&symbol=`, `&tf=`, `&layout=`) |
 | Icon | `ChartCandlestick` (already in the icon surface) |
-| Relationship to existing surfaces | *Charts* = one instrument, deep analysis (panes + orderflow + studies). *Chart Workspace* (`market-workspace`) stays the free-form many-panel board. *Company detail* (`asset-detail-chart.tsx`) keeps its embedded chart. All three use the same upgraded `ChartProvider`, so the UX work lands everywhere. |
+| Relationship to existing surfaces | *Charts* = one instrument, deep analysis (panes + orderflow + studies). *Company detail* (`asset-detail-chart.tsx`) keeps its embedded chart. Both use the same upgraded `ChartProvider`, so the UX work lands everywhere. |
 
 Why a new page rather than another panel type: the existing workspace kernel is
 a 12-column *board* (charts, news, fundamentals, AI…), and the dashboard is a
@@ -1163,7 +1163,7 @@ The page is new; almost everything else is reused or extended.
 | i18n | `src/lib/i18n/nav.ts`, `dictionaries/navigation.ts` | add `charts` → `nav.charts` |
 | Palette | `src/lib/search/registry.ts` (+ `LAUNCHER_ORDER`) | `page-charts`, aliases `chart, charts, terminal, analysis` |
 | Deep links | `src/lib/search/deep-link.ts`, `src/lib/app-screens.ts` | accept `tab=charts`, symbol/tf/layout params |
-| Shell | `src/components/screens/stock-chat.tsx` | lazy import + keep-alive block (same pattern as `market-workspace`) |
+| Shell | `src/components/screens/stock-chat.tsx` | lazy import + keep-alive block (same pattern as the dashboard) |
 | Mobile nav | `src/components/layout/mobile-bottom-nav.tsx` | add or intentionally omit (document which) |
 | SDK shell | `src/lib/sdk/app-shell-types.ts` | include the tab in the nav union |
 | Page | `src/components/screens/charts/charts-screen.tsx` | shell: rails, header, status bar, pane host |
@@ -1199,7 +1199,7 @@ ChartPageLayout v1
   `Scalping (footprint + CVD)`, `Swing (daily + volume profile)`, `Market
   profile (TPO + IB)`, `DOM + tape`. Templates are data; no code per template.
 * Corrupt payload → fall back to the default layout and **never overwrite** the
-  stored copy (the `market-workspace` persistence rule, kept).
+  stored copy (the workspace persistence rule, kept).
 * Pane ids derive from the study/indicator id + slot (`stable_hash`-style) so a
   reload restores the same pane, the same as flowsurface's `PanelId::indicator`.
 

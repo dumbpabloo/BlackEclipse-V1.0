@@ -33,7 +33,7 @@ function installWindow() {
 
 describe('commandShortcut', () => {
   it('returns the bound shortcut for a tab', () => {
-    expect(commandShortcut('journal', cfg)).toBe('F9');
+    expect(commandShortcut('journal', cfg)).toBe('F8');
   });
 
   it('ignores disabled sections and returns undefined when unbound', () => {
@@ -75,8 +75,8 @@ describe('paramCommandFor', () => {
     expect(cmd?.title).toBe('Set price alert for AAPL (±3%)');
     expect(cmd?.target).toBe('AAPL');
     expect(cmd?.destination?.tab).toBe('alerts');
-    // Only the first 12 sections carry a default key; Alerts sits past that.
-    expect(cmd?.shortcut).toBeUndefined();
+    // Alerts now sits in the first twelve, so it carries the F12 slot.
+    expect(cmd?.shortcut).toBe('F12');
   });
 
   it('builds a chart command with the symbol param', () => {
