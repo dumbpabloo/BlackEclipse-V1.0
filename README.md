@@ -21,11 +21,11 @@ sources, and keep a durable record of what they did — on your machine, with yo
 
 <br />
 
-![MIT](https://img.shields.io/badge/core-MIT-green) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python) ![Next.js 15](https://img.shields.io/badge/Next.js-15-black?logo=next.js) [![release](https://img.shields.io/github/v/release/dumbpabloo/BlackEclipse-V1.0?label=release)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)
+![MIT](https://img.shields.io/badge/core-MIT-green) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python) ![Next.js 15](https://img.shields.io/badge/Next.js-15-black?logo=next.js) [![release](https://img.shields.io/github/v/release/dumbpabloo/BlackEclipse-V1.0?label=release)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases) [![Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/vR6MPAYcuW)
 
 <br />
 
-[**Features**](#features) · [**Use**](#use) · [**Needs**](#needs) · [**Install**](#install) · [**How it works**](#how-it-works) · [**Proof**](#proof) · [**Trading**](#trading-is-gated) · [**Docs**](#documentation)
+[**Features**](#features) · [**Use**](#use) · [**Needs**](#needs) · [**Install**](#install) · [**How it works**](#how-it-works) · [**Proof**](#proof) · [**Trading**](#trading-is-gated) · [**Docs**](#documentation) · [**Discord**](https://discord.gg/vR6MPAYcuW)
 
 </div>
 
@@ -375,6 +375,7 @@ Black Eclipse is built as an open-source project for developers, researchers,
 quantitative traders and investors who want to build, extend and customize their own
 financial AI environments.
 
+- [**Discord**](https://discord.gg/vR6MPAYcuW) — ask questions, share setups and follow releases
 - [**Contributing**](Black-Eclipse-site/CONTRIBUTING.md) — setup, DCO, CLA, release gate
 - [**Security**](SECURITY.md) — private advisories, never a public issue
 - [**Code of conduct**](CODE_OF_CONDUCT.md)
