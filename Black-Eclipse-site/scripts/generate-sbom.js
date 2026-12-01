@@ -163,8 +163,6 @@ function buildNotices(components) {
   lines.push('');
   lines.push(`- Application: \`black-eclipse\` ${pkg.version} - MIT (see \`LICENSE\`).`);
   lines.push(`- Components: **${components.length}** (${npm.length} npm, ${py.length} Python).`);
-  lines.push('- The Pine Script engine in `Black-Eclipse-site/pine-engine/` is a');
-  lines.push('  separate program under **AGPL-3.0-only** (see its `NOTICE.md`).');
   lines.push('');
   lines.push('> Licence values are read from `package-lock.json`. Python packages do not');
   lines.push('> declare a licence in `python/requirements.lock`, so they are listed as');

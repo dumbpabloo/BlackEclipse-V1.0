@@ -53,9 +53,8 @@ to contribute it under this CLA.
 ## 4. What you get
 
 Your contribution stays available to everyone under the Project's current
-licence — today MIT for the application, AGPL-3.0-only for
-`Black-Eclipse-site/pine-engine/`. You are credited in the repository history,
-and the CLA gives you no obligation to provide support.
+licence (MIT). You are credited in the repository history, and the CLA gives
+you no obligation to provide support.
 
 ## 5. No warranty
 

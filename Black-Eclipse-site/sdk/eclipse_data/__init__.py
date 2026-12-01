@@ -37,8 +37,6 @@ __all__ = [
     "project_proposals",
     "edge_report",
     "prop_firm",
-    "pine",
-    "pine_report",
 ]
 
 DEFAULT_BASE_URL = "http://127.0.0.1:8765"
@@ -169,20 +167,6 @@ class EclipseData:
             "trades": trades, "firm": firm, "size": size, "simulations": simulations,
         })
 
-    def pine(self, source: str, bars: list[dict[str, Any]], *,
-             symbol: str = "UNKNOWN", timeframe: str = "1d") -> dict[str, Any]:
-        """Run a Pine Script on bars and get its plots and trades."""
-        return self._request("POST", "/quant/pine", {
-            "source": source, "bars": bars, "symbol": symbol, "timeframe": timeframe,
-        })
-
-    def pine_report(self, source: str, bars: list[dict[str, Any]], *,
-                    symbol: str = "UNKNOWN", timeframe: str = "1d") -> dict[str, Any]:
-        """Run a Pine Script and grade it with ECLIPSE's own machinery."""
-        return self._request("POST", "/quant/pine/report", {
-            "source": source, "bars": bars, "symbol": symbol, "timeframe": timeframe,
-        })
-
 
 _DEFAULT: Optional[EclipseData] = None
 
@@ -232,13 +216,3 @@ def edge_report(experiment_id: str, **kwargs: Any) -> dict[str, Any]:
 def prop_firm(trades: list[dict[str, Any]], **kwargs: Any) -> dict[str, Any]:
     """A trade log against a firm's real evaluation rules."""
     return _client().prop_firm(trades, **kwargs)
-
-
-def pine(source: str, bars: list[dict[str, Any]], **kwargs: Any) -> dict[str, Any]:
-    """Run a Pine Script on bars."""
-    return _client().pine(source, bars, **kwargs)
-
-
-def pine_report(source: str, bars: list[dict[str, Any]], **kwargs: Any) -> dict[str, Any]:
-    """Run a Pine Script and grade it with ECLIPSE's own machinery."""
-    return _client().pine_report(source, bars, **kwargs)

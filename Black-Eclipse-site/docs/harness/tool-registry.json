@@ -1,7 +1,7 @@
 {
-  "digest": "1767bda78c84ef60",
+  "digest": "5aad5b96b4de9e6a",
   "manifestVersion": "1",
-  "toolCount": 1144,
+  "toolCount": 1142,
   "tools": [
     {
       "deprecated": false,
@@ -17226,70 +17226,6 @@
     },
     {
       "deprecated": false,
-      "description": "Grade a Pine Script with ECLIPSE's own machinery: the run is translated into the engine's trade shape, the metrics engine computes the numbers, the bars are classified into market regimes, the trade sequence is resampled, and the Edge Verdict returns an A-F grade with the overfit tells - the same report an Eclipse strategy gets. Returns the report and the figures.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "bars": {
-            "description": "OHLCV bars: {time,o,h,l,c,v}",
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "datasetId": {
-            "description": "a stored research dataset to run on",
-            "type": "string"
-          },
-          "maxBars": {
-            "type": "integer"
-          },
-          "monteCarlo": {
-            "type": "boolean"
-          },
-          "monteCarloMethod": {
-            "enum": [
-              "regime_block_bootstrap",
-              "trade_reshuffle"
-            ],
-            "type": "string"
-          },
-          "seed": {
-            "type": "integer"
-          },
-          "simulations": {
-            "type": "integer"
-          },
-          "source": {
-            "description": "the Pine Script source",
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          },
-          "timeframe": {
-            "type": "string"
-          },
-          "timeoutS": {
-            "type": "number"
-          },
-          "version": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "source"
-        ],
-        "type": "object"
-      },
-      "name": "grade_pine_script",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
       "description": "Grade the evidence behind a strategy's edge from A to F across edge, robustness, risk and sample size, and name the overfit tells (a suspiciously smooth equity curve, P&L concentrated in a few trades, expectancy not positive, a sample too small to tell from luck). Reads a stored experiment or runs the backtest; optionally folds in a regime-block Monte-Carlo result.",
       "effect": null,
       "inputSchema": {
@@ -20816,7 +20752,7 @@
     },
     {
       "deprecated": false,
-      "description": "Every strategy language Eclipse knows, and whether it can run RIGHT NOW: Pine Script runs in an isolated engine; the other venues name exactly what is missing. Never claims a venue works when it does not.",
+      "description": "Every strategy language Eclipse knows, and whether it can run RIGHT NOW: Other strategy languages name exactly what is missing. Never claims a venue works when it does not.",
       "effect": null,
       "inputSchema": {
         "properties": {},
@@ -28526,64 +28462,6 @@
         "type": "object"
       },
       "name": "run_parameter_sweep",
-      "permission": "read",
-      "replacement": null,
-      "risk": "low",
-      "version": "1.0.0"
-    },
-    {
-      "deprecated": false,
-      "description": "Run a Pine Script (v5/v6) on Eclipse's own bars, in an isolated runtime that never touches the network. Returns the script's plots and the trades its strategy made, and draws the first plot through the chart engine. With `autoFix`, a failing script is handed to the run's own model to rewrite, and run again. A Pine runtime error is reported with the script's own message; a missing engine is a named refusal, never an empty result.",
-      "effect": null,
-      "inputSchema": {
-        "properties": {
-          "autoFix": {
-            "description": "when the script fails, let the run's own model rewrite it and run it again",
-            "type": "boolean"
-          },
-          "bars": {
-            "description": "OHLCV bars: {time,o,h,l,c,v}",
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "datasetId": {
-            "description": "a stored research dataset to run on",
-            "type": "string"
-          },
-          "maxBars": {
-            "type": "integer"
-          },
-          "maxFixAttempts": {
-            "type": "integer"
-          },
-          "renderChart": {
-            "type": "boolean"
-          },
-          "source": {
-            "description": "the Pine Script source",
-            "type": "string"
-          },
-          "symbol": {
-            "type": "string"
-          },
-          "timeframe": {
-            "type": "string"
-          },
-          "timeoutS": {
-            "type": "number"
-          },
-          "version": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "source"
-        ],
-        "type": "object"
-      },
-      "name": "run_pine_script",
       "permission": "read",
       "replacement": null,
       "risk": "low",

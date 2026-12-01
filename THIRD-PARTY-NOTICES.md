@@ -5,8 +5,6 @@ locked trees. Do not hand-edit; regenerate after a lockfile change.
 
 - Application: `black-eclipse` 0.4.32 - MIT (see `LICENSE`).
 - Components: **1238** (1088 npm, 150 Python).
-- The Pine Script engine in `Black-Eclipse-site/pine-engine/` is a
-  separate program under **AGPL-3.0-only** (see its `NOTICE.md`).
 
 > Licence values are read from `package-lock.json`. Python packages do not
 > declare a licence in `python/requirements.lock`, so they are listed as

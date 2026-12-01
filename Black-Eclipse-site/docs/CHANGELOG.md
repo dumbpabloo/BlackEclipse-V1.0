@@ -6,6 +6,19 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-01
 
+- **feat(mcp): authorization-code OAuth sign-in (Robinhood Agentic Trading).**
+  `Sign in` was device-code-only, so servers that advertise just
+  `authorization_code` (Robinhood's trading MCP) failed with
+  `mcp_oauth_device_unsupported`. The login mixin now selects the grant from
+  discovery metadata and, for auth-code, runs PKCE + dynamic client
+  registration, opens the system browser, receives the callback on a loopback
+  listener, validates `state`, exchanges the code, and writes the token only to
+  the encrypted vault. Added a `robinhood_trading` preset (scope `internal`,
+  dedicated-account warning, order tools hinted `external_action`) and taught
+  the effect hint that `place_*`/`cancel_*` are external actions. Docs:
+  `docs/harness/architecture.md` (OAuth grants + module table),
+  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
 - **feat(charts): remove the TradingView chart and Pine runtime.** Deleted the
   TradingView embed (`embedded-chart.tsx`), provider (`tradingview-provider.ts`),
   dashboard widget, provider option and `getTradingViewSymbol`; renamed the
@@ -17,6 +30,18 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   **market-scan data source** remains (it feeds prices, not charts).
   docs updated: `docs/NAVIGATION.md`, `docs/ARCHITECTURE.md`,
   `docs/charting-and-orderflow.md`, `docs/pine.md`, `docs/CHANGELOG.md`.
+
+- **chore(licensing): finish the Pine removal across the SDK and notices.**
+  Dropped `pine`/`pine_report` from the Python SDK (`sdk/eclipse_data/__init__.py`,
+  `__all__`, pyproject description) and its route test, removed `pine-engine/`
+  from the desktop payload prune list and SBOM generator, and deleted the AGPL
+  carve-out from `LICENSE`, `CLA.md`, `CONTRIBUTING.md`, `README.md`,
+  `TRADEMARK.md`, `THIRD-PARTY-NOTICES.md`, `docs/OPEN-SOURCE-READINESS.md`,
+  `docs/legal/LEGAL-COMPLIANCE-BLUEPRINT.md`, `docs/monetization.md`,
+  `docs/public-readme.md`, `docs/quant-engine.md` and
+  `docs/charting-and-orderflow.md`; regenerated `docs/harness/tool-registry.json`
+  (1142 tools, Pine tools gone), `THIRD-PARTY-NOTICES.md` and `sbom.cdx.json`.
+  docs updated: the files listed above, `docs/CHANGELOG.md`.
 
 - **fix(globe): grey-highlight land mask instead of a photo composite.** The
   photographic relief went from too dark to too bright depending on the ocean

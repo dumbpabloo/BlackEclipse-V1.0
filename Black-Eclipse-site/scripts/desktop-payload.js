@@ -102,7 +102,6 @@ const PRUNE_PATHS = [
   "desktop",
   "docs",
   "node_modules/.cache",
-  "pine-engine",
   "rust",
   "sdk",
   "src",

@@ -3,10 +3,8 @@
 **BlackEclipse** and the Black Eclipse name, wordmark, and logo are marks of
 **Rafay Ghauri** ("the Project").
 
-The code in this repository is licensed under **MIT** (see [`LICENSE`](LICENSE));
-the isolated Pine Script engine is **AGPL-3.0-only** (see its
-[`NOTICE.md`](Black-Eclipse-site/pine-engine/NOTICE.md)). **Those code licences
-do not grant any right to the name or the logo.**
+The code in this repository is licensed under **MIT** (see [`LICENSE`](LICENSE)).
+**That code licence does not grant any right to the name or the logo.**
 
 ## What this means in practice
 
