@@ -6,6 +6,17 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-02
 
+- **fix(updates): never send `cache-control: no-cache` when fetching the
+  manifest.** GitHub answers 302 to a signed
+  `release-assets.githubusercontent.com` URL, and that URL returns **404** when
+  the request carries this header — same asset, 200 without it (measured twice
+  each way). A 404 is indistinguishable from "no update available", so the
+  desktop and `black update` could silently report up to date forever.
+  `scripts/lib/update-verify.js` and its mirror `src/lib/updates/core.ts` now
+  rely on the existing `?ts=` cache-buster (plus `cache: "no-store"`) alone.
+  docs updated: `docs/UPDATES.md` (check path + release state),
+  `docs/CHANGELOG.md`.
+
 - **fix(release): build the release archive with webpack and refuse a tag
   release without it.** `release-build` used `next build --turbopack` and on the
   hosted runner that **hangs**: v0.4.33 sat at "Creating an optimized production
