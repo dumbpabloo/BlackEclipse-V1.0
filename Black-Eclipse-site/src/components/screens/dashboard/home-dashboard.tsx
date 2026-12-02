@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Settings2, Shield } from '@/lib/icons';
-import { useCommandStore } from '@/lib/search/store';
 import { createQuickAlert } from '@/lib/alerts/quick-alert';
 import { navigateTo } from '@/lib/sdk/navigate';
 import { cn } from '@/lib/utils';
@@ -91,15 +90,14 @@ export function HomeDashboardScreen({ active = true }: { active?: boolean }) {
   }, [data.actionList, data.holdings]);
 
   useEffect(() => {
+    // The Dashboard stays mounted after its first visit, so its single-key
+    // commands must only run while it is the visible screen. `/` deliberately
+    // has no handler here: it belongs to the chat composer alone.
+    if (!active) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === '/') {
-        event.preventDefault();
-        useCommandStore.getState().setOpen(true);
-        return;
-      }
       if (event.key.toLowerCase() === 'r') {
         data.refresh();
         return;
@@ -123,7 +121,7 @@ export function HomeDashboardScreen({ active = true }: { active?: boolean }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [data, selected, symbols]);
+  }, [active, data, selected, symbols]);
 
   const sections: Record<SectionKey, React.ReactNode> = {
     brief: <DailyBriefCard data={data} />,

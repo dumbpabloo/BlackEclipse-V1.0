@@ -59,10 +59,12 @@ describe('isHelpShortcut', () => {
 });
 
 describe('chords with an AltGr / layout fallback', () => {
-  it('matches Ctrl/Cmd + Alt + N even when AltGr changes event.key', () => {
+  it('accepts Ctrl/Cmd + N and keeps Ctrl/Cmd + Alt + N as an alias', () => {
+    expect(isNewChatShortcut(key({ key: 'n', code: 'KeyN', ctrlKey: true }))).toBe(true);
+    expect(isNewChatShortcut(key({ key: 'n', code: 'KeyN', metaKey: true }))).toBe(true);
     expect(isNewChatShortcut(key({ key: 'n', code: 'KeyN', ctrlKey: true, altKey: true }))).toBe(true);
     expect(isNewChatShortcut(key({ key: 'ń', code: 'KeyN', ctrlKey: true, altKey: true }))).toBe(true);
-    expect(isNewChatShortcut(key({ key: 'n', code: 'KeyN', ctrlKey: true }))).toBe(false);
+    expect(isNewChatShortcut(key({ key: 'n', code: 'KeyN', ctrlKey: true, shiftKey: true }))).toBe(false);
   });
 
   it('matches Ctrl + Alt + X with the same fallback', () => {

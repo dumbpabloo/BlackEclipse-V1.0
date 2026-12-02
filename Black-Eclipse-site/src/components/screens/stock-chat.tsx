@@ -200,6 +200,7 @@ import {
 } from '@/lib/harness/goal-transcript';
 import { destinationToQuery, parseDeepLink } from '@/lib/search/deep-link';
 import { canHandleKeyboardEvent } from '@/lib/keyboard';
+import { hasDesktopShell } from '@/lib/desktop/window-glass';
 import { isFocusModeShortcut, isNewChatShortcut, isSettingsShortcut, isThemeShortcut } from '@/lib/shortcuts';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { TopLoader } from '@/components/ui/top-loader';
@@ -1177,9 +1178,10 @@ function StockChatContent() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
-  // Ctrl/Cmd+Alt+N starts a new chat from ANY tab: switch to the ChatBot page,
-  // clear the transcript, then drop the caret in the composer via `be:focus-chat`.
-  // Ctrl+N is NOT usable — browsers reserve it and ignore `preventDefault`.
+  // Ctrl/Cmd+N (and the Ctrl/Cmd+Alt+N alias) starts a new agent tab. Inside
+  // the desktop shell the tab strip owns that chord, because the new session
+  // needs its own tab. The browser/dev fallback below still switches to the
+  // ChatBot page, clears the transcript, and focuses the composer.
   // It also matches AltGr's physical KeyN, so skip text fields while typing.
   const newChatRef = useRef(handleNewChat);
   newChatRef.current = handleNewChat;
@@ -1187,6 +1189,8 @@ function StockChatContent() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isNewChatShortcut(event) || !canHandleKeyboardEvent(event)) return;
       if (useKeyboardShortcutsStore.getState().helpOpen) return;
+      // DesktopTabBar handles both chords and appends a fresh agent tab.
+      if (hasDesktopShell()) return;
       event.preventDefault();
       setActiveTab('chat');
       newChatRef.current();
