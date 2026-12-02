@@ -542,7 +542,23 @@ export function DesktopTabBar({
     });
   }, [tabs]);
 
+  // The strip is a horizontal scroller once the compressed tabs hit their
+  // minimum width. Keep the tab in front reachable when a switch or a new tab
+  // would otherwise land outside the visible slice.
+  useEffect(() => {
+    if (!desktop) return;
+    tabListRef.current
+      ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [desktop, activeId, tabs.length]);
+
   if (!desktop) return null;
+
+  // Past ten open tabs the strip is full on any normal window, so switch to a
+  // denser layout and let the tabs compress (down to a readable minimum) before
+  // the row falls back to horizontal scrolling. Without this every tab stayed
+  // at its full 220px and the last ones were pushed out of view.
+  const dense = tabs.length > 10;
 
   return (
     <div
@@ -561,7 +577,10 @@ export function DesktopTabBar({
         ref={tabListRef}
         role="tablist"
         aria-label="Open tabs"
-        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scrollbar-hide py-1.5 pr-2"
+        className={cn(
+          'flex min-w-0 flex-1 items-center overflow-x-auto scrollbar-hide py-1.5 pr-2',
+          dense ? 'gap-0.5' : 'gap-1',
+        )}
       >
         {tabs.map((tab) => {
           const meta = metaFor(tab.page);
@@ -691,7 +710,8 @@ export function DesktopTabBar({
                 suppressClickRef.current = false;
               }}
               className={cn(
-                'group/tab flex h-7 min-w-0 max-w-[220px] shrink-0 items-center gap-1.5 rounded-md pl-2.5 pr-1 text-[11.5px] font-medium outline-none transition-[color,background-color,box-shadow,opacity] duration-150 focus-visible:ring-1 focus-visible:ring-white/20',
+                'group/tab flex h-7 max-w-[220px] shrink items-center gap-1.5 rounded-md text-[11.5px] font-medium outline-none transition-[color,background-color,box-shadow,opacity] duration-150 focus-visible:ring-1 focus-visible:ring-white/20',
+                dense ? 'min-w-[64px] pl-2 pr-0.5' : 'min-w-[88px] pl-2.5 pr-1',
                 dragging === tab.id &&
                   'z-10 bg-white/[0.10] text-foreground opacity-80 shadow-[0_6px_18px_rgba(0,0,0,0.45)] ring-1 ring-white/15',
                 active
@@ -708,7 +728,7 @@ export function DesktopTabBar({
                     className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-primary"
                   />
                 )}
-              <span className="truncate">{label}</span>
+              <span className="min-w-0 truncate">{label}</span>
               <button
                 type="button"
                 aria-label={`Close ${label}`}

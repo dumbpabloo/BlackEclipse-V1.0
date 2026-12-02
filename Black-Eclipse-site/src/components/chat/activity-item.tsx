@@ -98,14 +98,14 @@ export function ActivityItemRow({ item, change, showDiffs = true, compact = fals
   };
 
   return (
-    <div className={cn('group/act rounded-lg transition-colors', latest && 'bg-primary/[0.05]', compact ? 'text-[11px]' : 'text-[12px]')}>
+    <div className={cn('group/act transition-colors', latest && 'bg-primary/[0.05]', compact ? 'text-[11px]' : 'text-[12px]')}>
       <button
         type="button"
         onClick={toggle}
         aria-expanded={hasDetails ? open : undefined}
         disabled={!hasDetails}
         className={cn(
-          'flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left transition-colors',
+          'flex w-full items-center gap-2 px-1.5 py-1 text-left transition-colors',
           hasDetails && 'cursor-pointer hover:bg-accent/50',
         )}
       >
@@ -197,7 +197,7 @@ export function ActivityItemRow({ item, change, showDiffs = true, compact = fals
                     )}
                   </dd>
                 </div>
-                <pre className="mt-1 max-h-64 overflow-auto rounded border border-border/20 bg-black/15 p-2 text-[10.5px] leading-relaxed text-foreground/80">
+                <pre className="mt-1 max-h-64 overflow-auto border border-border/20 bg-black/15 p-2 text-[10.5px] leading-relaxed text-foreground/80">
                   <code>{preview.text}</code>
                 </pre>
               </div>
