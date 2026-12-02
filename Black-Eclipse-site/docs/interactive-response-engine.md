@@ -1,7 +1,7 @@
 ---
 title: Interactive Response Engine
 status: Current
-last-verified: 2026-11-29
+last-verified: 2026-12-02
 ---
 
 # Interactive Response Engine
@@ -1201,8 +1201,12 @@ a bounded projection:
 message, so reopening a thread shows the same cards. `src/lib/agent/tool-cards.ts`
 validates and bounds the card again on the client; a malformed or empty card is
 dropped, never partially rendered. The transcript renders up to six cards per
-turn. A shape the registry does not recognise falls back to the generic card (or
-no card when there is nothing to show), so a schema change cannot break the UI.
+turn. A shape the registry does not recognise still produces the generic card (or
+no card when there is nothing to show), so a schema change cannot break the UI —
+but the **transcript does not render generic cards**: a dump of match counts,
+totals and a payload sha beside the answer is tool diagnostics, not a figure the
+user asked for. `isDisplayableToolCard` filters them client-side, so past turns
+lose them too, while the typed cards (quote, screener, filing, ...) stay.
 
 The model may still add a `metric_grid` for synthesis, but the card is the
 primary figure: a number on it came from the tool, not from prose.
