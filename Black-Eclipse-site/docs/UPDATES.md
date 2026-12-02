@@ -1,7 +1,7 @@
 ---
 title: Updates & Release Signing
 status: Current
-last-verified: 2026-11-23
+last-verified: 2026-12-02
 ---
 
 # Updates & Release Signing
@@ -135,13 +135,26 @@ Updates are **published**: the repository is
 `"published": true`. A live check verifies the newest signed manifest and offers
 it as soon as it is newer than the running build.
 
-**v0.4.32 is published** (2026-11-29, signed with key id `47e545f302249385`) and
-carries both `builds` (`any` — `BlackEclipse-Build-0.4.32.zip`, 80,548,731 bytes, buildId
+**v0.4.33 is published** (2026-12-02, signed with key id `47e545f302249385`).
+It carries `installers` (`win32-x64` — `BlackEclipse-Setup-0.4.33.exe`,
+197,359,113 bytes, sha256 `72d3a243…`) and, for now, **no `builds` entry**: its
+tag run cancelled the `release build artifact` job at the old 60-minute timeout
+mid `next build --turbopack`, so no `BlackEclipse-Build-0.4.33.zip` exists yet.
+The manifest was signed and published installer-only so packaged users get the
+release immediately; a checkout falls back to checkout + build (which a dirty
+tree blocks) until the archive is attached and the manifest is re-signed with
+`--build-*`. The job ceiling is now 120 minutes
+(`.github/workflows/desktop-release.yml`) so the next tag does not lose the
+archive. `node scripts/update.js --check` reports `latest signed release:
+v0.4.33`, and the desktop's `/api/updates` answers `available: true` from
+v0.4.32.
+
+**v0.4.32** (2026-11-29, key id `47e545f302249385`) carried both `builds`
+(`any` — `BlackEclipse-Build-0.4.32.zip`, 80,548,731 bytes, buildId
 `Dna4KAwWm_TMFZT6P8coY`, lockHash `f0ab9c19…`) and `installers` (`win32-x64` —
-`BlackEclipse-Setup-0.4.32.exe`, 195,557,182 bytes, sha256 `ffa5a4bd…`), so a checkout
-updates by download + verified promotion and a packaged install by the signed installer.
-The public `stable.json` verifies against the committed key and
-`node scripts/update.js --check` reports `latest signed release: v0.4.32`.
+`BlackEclipse-Setup-0.4.32.exe`, 195,557,182 bytes, sha256 `ffa5a4bd…`), so a
+checkout updates by download + verified promotion and a packaged install by the
+signed installer.
 **Every later release must sign `--build-*`** (see *Release builds* and
 *Publishing a release*); the release workflow builds and attaches the archive
 but never holds the signing key, so **sign and upload `stable.json` while the

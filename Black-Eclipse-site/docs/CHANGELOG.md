@@ -6,6 +6,17 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-02
 
+- **release: v0.4.33 published (installer manifest).** The tag run cancelled
+  `release build artifact` at its old 60-minute ceiling, so the draft had only
+  the installers. `stable.json` was signed offline (key id `47e545f302249385`)
+  against `BlackEclipse-Setup-0.4.33.exe` (197,359,113 bytes, sha256
+  `72d3a243…`), uploaded to the draft and published; `update.js --check` reports
+  `latest signed release: v0.4.33` and the live desktop `/api/updates` answers
+  `available: true`. **No `builds` entry yet** — a checkout falls back to
+  checkout + build until the archive is attached and the manifest is re-signed
+  with `--build-*`. docs updated: `docs/UPDATES.md` (release state),
+  `docs/CHANGELOG.md`.
+
 - **fix(release): raise the `release-build` job ceiling to 120 minutes.** The
   v0.4.33 tag run cancelled that job at the 60-minute timeout mid
   `next build --turbopack`, so the draft carried the Windows installer but no
