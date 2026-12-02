@@ -186,5 +186,11 @@ sec/
 # Scratch Next build dir used by the globe experiments; never product output.
 .next-iso/
 
-# One-off local scripts (throwaway diagnostics).
+# One-off local scripts (throwaway diagnostics, screenshot and texture
+# harnesses). They live beside the app but are never source; if git sees them,
+# `git status` is not clean and the in-app updater refuses the checkout+build
+# path for a reason that has nothing to do with the user's real edits.
 .tmp-globe*.cjs
+.tmp-*.cjs
+.tmp-*.py
+.tmp-*.png

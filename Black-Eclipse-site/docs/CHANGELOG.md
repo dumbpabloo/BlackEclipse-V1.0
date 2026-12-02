@@ -6,6 +6,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-02
 
+- **chore(repo): ignore one-off `.tmp-*` scratch scripts.** Only
+  `.tmp-globe*.cjs` was ignored, so the ten throwaway diagnostics/screenshot
+  scripts beside the app made `git status` dirty. The in-app updater's
+  checkout+build fallback refuses a dirty tree, so every update on this machine
+  failed with "10 uncommitted change(s)" for files that are not source.
+  `.tmp-*.cjs`, `.tmp-*.py` and `.tmp-*.png` are now ignored. no doc change —
+  ignore rules only, no contract or workflow change.
+
 - **release: v0.4.33 published (installer manifest).** The tag run cancelled
   `release build artifact` at its old 60-minute ceiling, so the draft had only
   the installers. `stable.json` was signed offline (key id `47e545f302249385`)
