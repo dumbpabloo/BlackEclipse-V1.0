@@ -103,6 +103,19 @@ function coerceTable(value: unknown): ToolCardTable | null {
   return rows.length ? { columns, rows } : null;
 }
 
+/**
+ * Whether a card belongs in the chat transcript.
+ *
+ * `generic` is the fallback projection: a dump of whatever scalar fields and
+ * rows a tool returned when no known shape matched. It is useful for debugging
+ * a tool and noise in an answer — counts, totals and a payload sha next to the
+ * prose the user asked for. The typed cards (quote, screener, filing, ...) each
+ * carry a figure the user came for, so they stay.
+ */
+export function isDisplayableToolCard(card: ToolCard): boolean {
+  return card.kind !== "generic";
+}
+
 export function coerceToolCard(value: unknown): ToolCard | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Record<string, unknown>;

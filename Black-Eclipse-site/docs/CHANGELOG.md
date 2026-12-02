@@ -6,6 +6,18 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-02
 
+- **fix(chat): links in an assistant answer are clickable, and a link-only line
+  renders as a card.** Models often write `https://…`, `www.…` or
+  `<https://…>` as plain text, which the chat Markdown parser left as dead
+  text; only `[label](url)` became an anchor. The inline parser now autolinks
+  bare and angle-bracket URLs (trimming prose punctuation and keeping balanced
+  brackets), accepts a CommonMark title after the destination
+  (`[x](url "Title")`), gives a scheme-less web destination an `https:` origin,
+  and refuses non-web schemes. A paragraph that contains nothing but links is
+  rendered as a frosted-glass link card (host + destination + external icon)
+  so sources are visibly openable; ordinary prose keeps inline links.
+  docs updated: `docs/CHANGELOG.md`.
+
 - **fix(shortcuts): `/` no longer opens global search from another screen, and
   the desktop tab strip gains management chords.** The Dashboard's single-key
   handler stayed live after its first visit, so `/` opened the command center
@@ -15,6 +27,16 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   alias; the strip also handles **Ctrl/Cmd+T**, **Ctrl/Cmd+W**,
   **Ctrl/Cmd+Tab / Shift+Tab**, **Ctrl/Cmd+1…8 / 9** and Ctrl+Page Up/Down.
   docs updated: `docs/OVERVIEW.md`, `docs/CHANGELOG.md`.
+
+- **fix(chat): stop rendering generic tool-result cards.** When a tool matched
+  no known shape the runtime still projected a `generic` card — a dump of
+  whatever scalars/rows came back (`MATCHCOUNT 155`, `RETURNED 12`, a payload
+  sha) — and the transcript put it under the answer. That is tool diagnostics,
+  not a figure the user asked for. `isDisplayableToolCard` drops `generic` at
+  render time, so existing threads lose them too; the typed cards (quote, price
+  history, screener, options, filing, web search) are unchanged, and the runtime
+  still builds the card. docs updated: `docs/interactive-response-engine.md`
+  (Deterministic tool cards), `docs/CHANGELOG.md`.
 
 - **fix(updates): never send `cache-control: no-cache` when fetching the
   manifest.** GitHub answers 302 to a signed

@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import type { ActivityItem } from "@/lib/agent/response-model";
-import type { ToolCard } from "@/lib/agent/tool-cards";
+import { isDisplayableToolCard, type ToolCard } from "@/lib/agent/tool-cards";
 
 const KIND_LABEL: Record<ToolCard["kind"], string> = {
   quote: "Quote",
@@ -133,15 +133,19 @@ export function ToolCardView({ card, compact = false }: { card: ToolCard; compac
 
 /**
  * Cards for one assistant turn. They come from the persisted activity list, so
- * reopening a thread shows the same payload-derived figures.
+ * reopening a thread shows the same payload-derived figures. Generic
+ * "tool result" dumps are dropped here (see `isDisplayableToolCard`), so past
+ * turns lose them too instead of only new ones.
  */
 export function ToolCards({ activities, compact = false }: { activities?: ActivityItem[]; compact?: boolean }) {
-  const cards = (activities ?? []).filter((item) => item.card).slice(0, 6);
+  const cards = (activities ?? [])
+    .filter((item): item is ActivityItem & { card: ToolCard } => Boolean(item.card) && isDisplayableToolCard(item.card!))
+    .slice(0, 6);
   if (cards.length === 0) return null;
   return (
     <div className={cn("mt-2 grid min-w-0 gap-2", compact ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2")}>
       {cards.map((item) => (
-        <ToolCardView key={item.id} card={item.card!} compact={compact} />
+        <ToolCardView key={item.id} card={item.card} compact={compact} />
       ))}
     </div>
   );
