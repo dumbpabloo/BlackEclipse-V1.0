@@ -135,19 +135,36 @@ Updates are **published**: the repository is
 `"published": true`. A live check verifies the newest signed manifest and offers
 it as soon as it is newer than the running build.
 
-**v0.4.33 is published** (2026-12-02, signed with key id `47e545f302249385`).
-It carries `installers` (`win32-x64` — `BlackEclipse-Setup-0.4.33.exe`,
-197,359,113 bytes, sha256 `72d3a243…`) and, for now, **no `builds` entry**: its
-tag run cancelled the `release build artifact` job at the old 60-minute timeout
-mid `next build --turbopack`, so no `BlackEclipse-Build-0.4.33.zip` exists yet.
-The manifest was signed and published installer-only so packaged users get the
-release immediately; a checkout falls back to checkout + build (which a dirty
-tree blocks) until the archive is attached and the manifest is re-signed with
-`--build-*`. The job ceiling is now 120 minutes
-(`.github/workflows/desktop-release.yml`) so the next tag does not lose the
-archive. `node scripts/update.js --check` reports `latest signed release:
-v0.4.33`, and the desktop's `/api/updates` answers `available: true` from
-v0.4.32.
+**v0.4.33 is published** (2026-12-02, signed with key id `47e545f302249385`). It
+carries both `builds` (`any` — `BlackEclipse-Build-0.4.33.zip`, 24,200,495 bytes,
+buildId `zLll_JxdWUvEs6dx0VhAi`, lockHash `dbeed3b2…`) and `installers`
+(`win32-x64` — `BlackEclipse-Setup-0.4.33.exe`, 197,362,139 bytes, sha256
+`3ca7a7d5…`), so a checkout updates by download + verified promotion and a
+packaged install by the signed installer. `node scripts/update.js --check`
+reports `latest signed release: v0.4.33`.
+
+Two failures from that release are now fixed in the pipeline, and both were
+invisible in the release page:
+
+1. **`release-build` hangs under Turbopack in CI.** The job compiled with
+   `next build --turbopack` and sat at "Creating an optimized production build…"
+   for the entire timeout — twice, at 60 then 120 minutes — while the `payload`
+   job built the same tree with plain `next build` in ~4 minutes. The job now
+   sets `BE_BUILD_WEBPACK=1`, so the archive a checkout promotes uses the same
+   bundler as the installers. The timeout stays at 120 minutes as headroom.
+2. **A tag release could ship without the archive.** The `release` job runs with
+   `if: always()`, so it published v0.4.33 green while `release-build` was
+   cancelled. A tag-only guard (`Require the release build archive`) now fails
+   the run instead. Backfill dispatches are exempt because they build one
+   platform.
+
+A third failure was in the **check path**, not the release: `fetchManifest`
+sent `cache-control: no-cache`, and GitHub's signed
+`release-assets.githubusercontent.com` URL answers **404** when that header is
+present (same asset: 200 without it). `scripts/lib/update-verify.js` and its
+TypeScript mirror `src/lib/updates/core.ts` no longer send it — `?ts=` plus
+`cache: "no-store"` already defeat the CDN cache. A check that 404s looks
+exactly like "no update available", so do not re-add the header.
 
 **v0.4.32** (2026-11-29, key id `47e545f302249385`) carried both `builds`
 (`any` — `BlackEclipse-Build-0.4.32.zip`, 80,548,731 bytes, buildId

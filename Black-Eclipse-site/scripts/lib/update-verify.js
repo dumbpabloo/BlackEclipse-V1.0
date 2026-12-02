@@ -342,7 +342,12 @@ async function fetchManifest(channel, cfg) {
   let res;
   try {
     res = await fetch(url, {
-      headers: { accept: "application/json", "cache-control": "no-cache" },
+      // Do NOT send `cache-control: no-cache`. GitHub answers 302 to a signed
+      // `release-assets.githubusercontent.com` URL, and that URL returns 404
+      // when the request carries this header (measured 2026-12-02: 200 without
+      // it, 404 with it, same asset). The `?ts=` cache-buster below is what
+      // actually defeats the CDN cache.
+      headers: { accept: "application/json" },
       redirect: "follow",
       // GitHub redirects to release-assets; a cold connection has measured
       // 6.4 s, so 8 s used to turn a slow check into a false "unreachable".

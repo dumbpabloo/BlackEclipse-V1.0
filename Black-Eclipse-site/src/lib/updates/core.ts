@@ -423,7 +423,10 @@ async function fetchManifest(channel: UpdateChannel, config: UpdateConfig): Prom
   let response: Response;
   try {
     response = await fetch(url, {
-      headers: { accept: "application/json", "cache-control": "no-cache" },
+      // No `cache-control: no-cache`: GitHub's signed release-asset URL 404s
+      // when the request carries it (2026-12-02, same asset, 200 without).
+      // `?ts=` plus `cache: "no-store"` are what bypass caching here.
+      headers: { accept: "application/json" },
       redirect: "follow",
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       cache: "no-store",
