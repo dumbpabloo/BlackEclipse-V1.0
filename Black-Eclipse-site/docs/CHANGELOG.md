@@ -6,6 +6,36 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-01
 
+- **fix(desktop): stop exporting `HARNESS_PY_URL` from the channel env.** Each
+  desktop channel exported its own loopback harness URL, but
+  `shouldSpawnLocalRuntime()` reads any explicit URL as an operator-declared
+  remote target and refuses to spawn — so the desktop never started Python and
+  every request answered `RUNTIME_UNAVAILABLE`. Host + port already resolve to
+  the same target, and leaving the variable unset lets a real remote override
+  survive. Covered by `channels.contract.test.ts` and a new
+  `src/lib/harness/channel-env.test.ts`. no doc change — bug fix, env contract
+  unchanged.
+
+- **test(oss): keep the SBOM notice check in sync with the licence set.** The
+  notices test still required `AGPL-3.0-only`, but the only AGPL component was
+  the Pine/TradingView runtime removed in `542f5274`, so the assertion failed on
+  every run. It now requires `LGPL-3.0-or-later` as the copyleft family that
+  must stay listed. no doc change — test-only fix.
+
+- **style(chat): square off the activity rows and inline diff cards.** The
+  chat activity feed's step rows, expandable code block and diff/diagnostics
+  panels carried `rounded-*` corners; they are now square so long diffs read as
+  a plain terminal block instead of a floating card. Visual only — the activity
+  data contract is unchanged. no doc change — styling only.
+
+- **fix(tabs): shrink the desktop tab strip instead of overflowing.** Tabs were
+  `shrink-0` at a fixed 220px, so once the row filled (around ten tabs on a
+  normal window) the later tabs were pushed out of view. Tabs now flex-shrink
+  toward a readable minimum, the strip switches to tighter gaps/padding above
+  ten tabs, labels truncate inside the smaller pills, and the active tab is
+  scrolled back into view when the row does have to scroll. no doc change — UI
+  density bug fix, tab data contract unchanged.
+
 - **feat(mcp): authorization-code OAuth sign-in (Robinhood Agentic Trading).**
   `Sign in` was device-code-only, so servers that advertise just
   `authorization_code` (Robinhood's trading MCP) failed with

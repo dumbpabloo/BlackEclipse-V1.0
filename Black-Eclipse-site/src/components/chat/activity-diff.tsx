@@ -72,7 +72,7 @@ export function ActivityDiff({
     <div className="min-w-0">
       <div
         className={cn(
-          'max-h-72 overflow-auto rounded-md border border-border/30 bg-black/15 font-mono leading-[1.55] text-[10.5px]',
+          'max-h-72 overflow-auto border border-border/30 bg-black/15 font-mono leading-[1.55] text-[10.5px]',
           'overscroll-y-auto overscroll-x-contain',
         )}
         data-slot="activity-diff"
@@ -125,7 +125,7 @@ export function ChangeDiagnosticsList({ diagnostics }: { diagnostics: ChangeDiag
   );
   if (shown.length === 0) return null;
   return (
-    <ul className="m-0 grid list-none gap-1 rounded-md border border-amber-500/20 bg-amber-500/[0.04] p-1.5 pl-2 text-[10.5px]">
+    <ul className="m-0 grid list-none gap-1 border border-amber-500/20 bg-amber-500/[0.04] p-1.5 pl-2 text-[10.5px]">
       {shown.slice(0, 5).map((item, index) => (
         <li key={`${item.line ?? 0}:${item.column ?? 0}:${index}`} className="flex min-w-0 gap-1.5">
           <span className={cn('shrink-0 font-mono uppercase', SEVERITY_TONE[item.severity])}>
