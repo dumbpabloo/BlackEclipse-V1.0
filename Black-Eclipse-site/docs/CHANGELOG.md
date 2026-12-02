@@ -4,6 +4,18 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-02
+
+- **fix(release): raise the `release-build` job ceiling to 120 minutes.** The
+  v0.4.33 tag run cancelled that job at the 60-minute timeout mid
+  `next build --turbopack`, so the draft carried the Windows installer but no
+  `BlackEclipse-Build-0.4.33.zip`. The build archive is the update path for a
+  checkout (verified download + promote), and a release without it silently
+  degrades every user to checkout + build — which a dirty tree blocks. The
+  artifact is now rebuilt and attached before the manifest is signed.
+  docs updated: `.github/workflows/desktop-release.yml` (comment),
+  `docs/UPDATES.md` (release state), `docs/CHANGELOG.md`.
+
 ## 2026-12-01
 
 - **release: v0.4.33.** Ships the authorization-code OAuth sign-in (Robinhood

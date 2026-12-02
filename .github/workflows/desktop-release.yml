@@ -115,7 +115,13 @@ jobs:
   release-build:
     name: release build artifact
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 120, not 60. A cold `next build --turbopack` for the full app passed the
+    # old ceiling on v0.4.33 and the job was cancelled mid-compile, so the
+    # draft shipped without the build archive the updater needs. The artifact is
+    # the update path for a checkout: a missing one silently degrades every user
+    # to checkout+build. Generous ceiling, because a timeout here is invisible
+    # in the release itself.
+    timeout-minutes: 120
     env:
       NODE_OPTIONS: --max-old-space-size=6144
       NEXT_TELEMETRY_DISABLED: "1"
