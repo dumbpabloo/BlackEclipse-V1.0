@@ -20,7 +20,7 @@ A deterministic script replaces the model, so this measures the
 - run: `evalrun-1795822528204`
 - dataset: `eclipse-benchmark` @ `1` (checksum `ea086f46b491f84fdd3b7a87220d5533`)
 - tier: 0
-- agent version: `0.4.32`
+- agent version: `0.4.33`
 - git commit: `4e415cfe44bcad94918e281b322699ae7a2bddab`
 - grader version: `1`
 - config: `{'trials': 1, 'tier': 0, 'split': 'validation', 'graderVersion': 1}`
