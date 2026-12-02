@@ -6,6 +6,18 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-02
 
+- **fix(release): build the release archive with webpack and refuse a tag
+  release without it.** `release-build` used `next build --turbopack` and on the
+  hosted runner that **hangs**: v0.4.33 sat at "Creating an optimized production
+  build…" for the entire ceiling, twice (60 then 120 minutes), while the
+  `payload` job compiled the same tree with plain `next build` in ~4 minutes. The
+  job now sets `BE_BUILD_WEBPACK=1`, so the archive a checkout promotes is the
+  same bundler a packaged install runs. Added a tag-only guard in the release job
+  that fails when no `BlackEclipse-Build-*.zip` is among the artifacts — the
+  v0.4.33 run went green while shipping exactly that gap. docs updated:
+  `.github/workflows/desktop-release.yml` (comments), `docs/UPDATES.md`,
+  `docs/CHANGELOG.md`.
+
 - **chore(repo): ignore one-off `.tmp-*` scratch scripts.** Only
   `.tmp-globe*.cjs` was ignored, so the ten throwaway diagnostics/screenshot
   scripts beside the app made `git status` dirty. The in-app updater's
