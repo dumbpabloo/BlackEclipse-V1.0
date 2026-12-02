@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coerceToolCard } from './tool-cards';
+import { coerceToolCard, isDisplayableToolCard } from './tool-cards';
 
 function valid(overrides: Record<string, unknown> = {}) {
   return {
@@ -67,5 +67,19 @@ describe('coerceToolCard', () => {
     expect(coerceToolCard(null)).toBeNull();
     expect(coerceToolCard('card')).toBeNull();
     expect(coerceToolCard({})).toBeNull();
+  });
+});
+
+describe('isDisplayableToolCard', () => {
+  it('hides the generic tool-result dump', () => {
+    const card = coerceToolCard(valid({ kind: 'generic', title: 'search' }));
+    expect(card && isDisplayableToolCard(card)).toBe(false);
+  });
+
+  it('keeps the typed data cards', () => {
+    for (const kind of ['quote', 'price_history', 'screener', 'options_chain', 'sec_filing', 'web_search']) {
+      const card = coerceToolCard(valid({ kind }));
+      expect(card && isDisplayableToolCard(card)).toBe(true);
+    }
   });
 });
