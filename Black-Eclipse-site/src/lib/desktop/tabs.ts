@@ -8,6 +8,7 @@
 // framework-free so it can be tested without a DOM.
 
 import { APP_TABS, type AppTab } from '@/lib/app-tabs';
+import { matchesShortcut } from '@/lib/keyboard';
 import { isNavGroup, type NavGroup } from '@/lib/sidebar/config';
 
 const STORAGE_KEY = 'be_desktop_tabs_v2';
@@ -158,6 +159,63 @@ export function moveTabBy(tabs: DesktopTab[], id: string, delta: number): Deskto
 /** Move the tab with `id` to the first or last slot. */
 export function moveTabToEdge(tabs: DesktopTab[], id: string, edge: 'first' | 'last'): DesktopTab[] {
   return moveTabBy(tabs, id, edge === 'first' ? -tabs.length : tabs.length);
+}
+
+export type DesktopTabCommand =
+  | { type: 'new-tab' }
+  | { type: 'new-agent-tab' }
+  | { type: 'close' }
+  | { type: 'next' }
+  | { type: 'previous' }
+  | { type: 'select'; index: number };
+
+type TabShortcutEvent = Pick<
+  KeyboardEvent,
+  'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'
+>;
+
+/**
+ * Translate a keydown into a tab-strip command. Kept pure so the React strip
+ * and its tests share one definition. Only desktop chords live here; the
+ * browser lane is gone, so Ctrl/Cmd+N/T/W are available to the app.
+ */
+export function desktopTabCommand(event: TabShortcutEvent): DesktopTabCommand | null {
+  if (matchesShortcut(event, 'mod+n') || matchesShortcut(event, 'mod+alt+n')) {
+    return { type: 'new-agent-tab' };
+  }
+  if (matchesShortcut(event, 'mod+t')) return { type: 'new-tab' };
+  if (matchesShortcut(event, 'mod+w')) return { type: 'close' };
+  if (matchesShortcut(event, 'mod+shift+tab')) return { type: 'previous' };
+  if (matchesShortcut(event, 'mod+tab')) return { type: 'next' };
+  // Some WebViews consume Ctrl+Tab; Page Up / Down stays available.
+  if (matchesShortcut(event, 'ctrl+pageup')) return { type: 'previous' };
+  if (matchesShortcut(event, 'ctrl+pagedown')) return { type: 'next' };
+  for (let position = 1; position <= 9; position += 1) {
+    if (matchesShortcut(event, `mod+${position}`)) {
+      return { type: 'select', index: position - 1 };
+    }
+  }
+  return null;
+}
+
+/** The tab a positional command means. Index 8 is the `9` slot (last tab);
+ *  anything past the end clamps to the final tab, matching browser behaviour. */
+export function tabAtPosition(tabs: readonly DesktopTab[], index: number): DesktopTab | undefined {
+  if (tabs.length === 0) return undefined;
+  const target = index === 8 ? tabs.length - 1 : Math.min(index, tabs.length - 1);
+  return tabs[target];
+}
+
+/** The tab one slot after / before `activeId`, wrapping at both ends. */
+export function cycleTab(
+  tabs: readonly DesktopTab[],
+  activeId: string,
+  direction: 1 | -1,
+): DesktopTab | undefined {
+  if (tabs.length < 2) return undefined;
+  const current = tabs.findIndex((tab) => tab.id === activeId);
+  if (current === -1) return undefined;
+  return tabs[(current + direction + tabs.length) % tabs.length];
 }
 
 /** Recover stored tabs, dropping malformed entries and duplicate ids. */

@@ -6,6 +6,16 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-02
 
+- **fix(shortcuts): `/` no longer opens global search from another screen, and
+  the desktop tab strip gains management chords.** The Dashboard's single-key
+  handler stayed live after its first visit, so `/` opened the command center
+  while the Eclipse Agent tab was in front; it is now gated on the visible
+  screen and no longer owns `/` (that chord belongs to the chat composer).
+  **Ctrl/Cmd+N** now opens a fresh agent tab, with **Ctrl/Cmd+Alt+N** kept as an
+  alias; the strip also handles **Ctrl/Cmd+T**, **Ctrl/Cmd+W**,
+  **Ctrl/Cmd+Tab / Shift+Tab**, **Ctrl/Cmd+1…8 / 9** and Ctrl+Page Up/Down.
+  docs updated: `docs/OVERVIEW.md`, `docs/CHANGELOG.md`.
+
 - **fix(updates): never send `cache-control: no-cache` when fetching the
   manifest.** GitHub answers 302 to a signed
   `release-assets.githubusercontent.com` URL, and that URL returns **404** when

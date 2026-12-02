@@ -54,9 +54,9 @@ export const GLOBAL_SHORTCUTS: readonly GlobalShortcutDef[] = [
   },
   {
     id: 'chat-new',
-    label: 'New chat',
-    keys: 'Ctrl / Cmd + Alt + N',
-    context: 'Switches to the Eclipse Agent and starts a blank conversation.',
+    label: 'New agent tab',
+    keys: 'Ctrl / Cmd + N',
+    context: 'Opens a fresh Eclipse Agent tab with a blank conversation. Ctrl / Cmd + Alt + N also works.',
     group: 'essentials',
   },
   {
@@ -94,6 +94,34 @@ export const GLOBAL_SHORTCUTS: readonly GlobalShortcutDef[] = [
     label: 'Toggle the Agent Workspace sidebar',
     keys: 'Ctrl / Cmd + Shift + E',
     context: 'The VS Code “toggle Explorer” chord.',
+    group: 'navigation',
+  },
+  {
+    id: 'tab-new',
+    label: 'Open a new tab',
+    keys: 'Ctrl / Cmd + T',
+    context: 'Desktop app tab strip. Starts on the Eclipse Agent with a fresh chat.',
+    group: 'navigation',
+  },
+  {
+    id: 'tab-close',
+    label: 'Close the active tab',
+    keys: 'Ctrl / Cmd + W',
+    context: 'Desktop app tab strip. The last tab always stays open.',
+    group: 'navigation',
+  },
+  {
+    id: 'tab-cycle',
+    label: 'Next / previous tab',
+    keys: 'Ctrl / Cmd + Tab  /  Shift + Tab',
+    context: 'Desktop app tab strip. Ctrl + Page Up / Page Down also works.',
+    group: 'navigation',
+  },
+  {
+    id: 'tab-select',
+    label: 'Select a tab by position',
+    keys: 'Ctrl / Cmd + 1…8  or  9',
+    context: 'Desktop app tab strip; 9 selects the last tab.',
     group: 'navigation',
   },
   {
@@ -243,9 +271,12 @@ export function isHelpShortcut(event: ShortcutEvent): boolean {
   return !event.altKey && event.key === '?';
 }
 
-/** Ctrl/Cmd + Alt + N, with a physical-key fallback for AltGr layouts. */
+/** Ctrl/Cmd + N opens a new agent tab. Ctrl/Cmd + Alt + N stays as a
+ *  compatibility alias for layouts where the plain chord is awkward. Both use
+ *  the physical-key fallback so AltGr's `ń` cannot defeat the match. */
 export function isNewChatShortcut(event: ShortcutEvent): boolean {
-  return matchesShortcutOrCode(event, 'mod+alt+n', 'KeyN');
+  return matchesShortcutOrCode(event, 'mod+n', 'KeyN')
+    || matchesShortcutOrCode(event, 'mod+alt+n', 'KeyN');
 }
 
 /** Ctrl + Alt + X, with a physical-key fallback for AltGr layouts. */
