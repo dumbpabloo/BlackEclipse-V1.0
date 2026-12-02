@@ -71,12 +71,15 @@ keyboards need Fn, and browser/OS interception may require choosing a different
 key in Settings.
 
 Press **Ctrl+/ (Cmd+/ on Mac)** outside text fields and other dialogs for
-searchable shortcut help. Page groups appear as screens are visited. Common
-contextual actions include **Shift+E** customization, **Shift+W** widget/panel
-library, **Shift+N** creation/new layout, **S** local search and **R** refresh
-where those actions exist. On the ChatBot tab, **Ctrl+N (Cmd+N on Mac)** opens a
-new chat page. Help marks the current scopes; hidden screens and text entry do
-not receive page commands.
+searchable shortcut help. Page groups appear as screens as they are visited.
+Common contextual actions include **Shift+E** customization, **Shift+W**
+widget/panel library, **Shift+N** creation/new layout, **S** local search and
+**R** refresh where those actions exist. On the ChatBot tab, **Ctrl+N (Cmd+N on
+Mac)** opens a new agent tab with a fresh conversation; **Ctrl+Alt+N** remains an
+alias. The desktop tab strip also supports **Ctrl+T** (new tab), **Ctrl+W**
+(close), **Ctrl+Tab / Shift+Tab** (next / previous) and **Ctrl+1…8 / 9** (jump to
+a tab; 9 is the last). Page shortcuts only run on the visible screen, and text
+entry never receives them.
 
 The sidebar ships with these tabs, split across two top-level modes —
 **Terminal** (market tools) and **Agentic** (the AI runtime). A segmented

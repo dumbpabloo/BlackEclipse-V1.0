@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   appendTab,
   createTab,
+  cycleTab,
+  desktopTabCommand,
   moveTab,
   moveTabBy,
   moveTabToEdge,
@@ -11,11 +13,23 @@ import {
   setTabConversation,
   setTabMode,
   setTabPage,
+  tabAtPosition,
   type DesktopTab,
 } from './tabs';
 import type { AppTab } from '@/lib/app-tabs';
 
 const tab = (id: string, page: AppTab = 'chat'): DesktopTab => ({ id, page });
+
+function key(overrides: Partial<KeyboardEvent> = {}): KeyboardEvent {
+  return {
+    key: '',
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...overrides,
+  } as KeyboardEvent;
+}
 
 describe('desktop tabs', () => {
   it('appends tab instances, including duplicate pages', () => {
@@ -92,6 +106,32 @@ describe('desktop tabs', () => {
     expect(moveTabToEdge(tabs, 'c', 'first').map((item) => item.id)).toEqual(['c', 'a', 'b']);
     expect(moveTabToEdge(tabs, 'a', 'last').map((item) => item.id)).toEqual(['b', 'c', 'a']);
     expect(moveTabToEdge(tabs, 'a', 'first')).toBe(tabs);
+  });
+
+  it('maps the tab management chords', () => {
+    expect(desktopTabCommand(key({ key: 'n', ctrlKey: true }))).toEqual({ type: 'new-agent-tab' });
+    expect(desktopTabCommand(key({ key: 'n', ctrlKey: true, altKey: true }))).toEqual({ type: 'new-agent-tab' });
+    expect(desktopTabCommand(key({ key: 't', metaKey: true }))).toEqual({ type: 'new-tab' });
+    expect(desktopTabCommand(key({ key: 'w', ctrlKey: true }))).toEqual({ type: 'close' });
+    expect(desktopTabCommand(key({ key: 'Tab', ctrlKey: true }))).toEqual({ type: 'next' });
+    expect(desktopTabCommand(key({ key: 'Tab', ctrlKey: true, shiftKey: true }))).toEqual({ type: 'previous' });
+    expect(desktopTabCommand(key({ key: 'PageDown', ctrlKey: true }))).toEqual({ type: 'next' });
+    expect(desktopTabCommand(key({ key: '3', ctrlKey: true }))).toEqual({ type: 'select', index: 2 });
+    expect(desktopTabCommand(key({ key: '9', ctrlKey: true }))).toEqual({ type: 'select', index: 8 });
+    expect(desktopTabCommand(key({ key: 'n', ctrlKey: true, shiftKey: true }))).toBeNull();
+    expect(desktopTabCommand(key({ key: 'n' }))).toBeNull();
+  });
+
+  it('resolves positional and cycling targets', () => {
+    const tabs = [tab('a'), tab('b', 'home'), tab('c', 'news')];
+    expect(tabAtPosition(tabs, 1)?.id).toBe('b');
+    expect(tabAtPosition(tabs, 8)?.id).toBe('c');
+    expect(tabAtPosition([], 0)).toBeUndefined();
+    expect(cycleTab(tabs, 'a', 1)?.id).toBe('b');
+    expect(cycleTab(tabs, 'c', 1)?.id).toBe('a');
+    expect(cycleTab(tabs, 'a', -1)?.id).toBe('c');
+    expect(cycleTab(tabs, 'missing', 1)).toBeUndefined();
+    expect(cycleTab([tab('a')], 'a', 1)).toBeUndefined();
   });
 
   it('moves the active tab when its page changes', () => {

@@ -42,15 +42,19 @@ import { DEFAULT_SIDEBAR_SECTIONS } from '@/lib/sidebar/config';
 import { navLabelKey } from '@/lib/i18n/nav';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { canHandleKeyboardEvent } from '@/lib/keyboard';
+import { canHandleKeyboardEvent, hasBlockingKeyboardDialog, isKeyboardEventAvailable } from '@/lib/keyboard';
+import { useKeyboardShortcutsStore } from '@/hooks/use-page-shortcuts';
 import { useWindowGlass } from '@/lib/desktop/window-glass';
 import {
   appendTab,
   createTab,
+  cycleTab,
+  desktopTabCommand,
   moveTab,
   moveTabBy,
   moveTabToEdge,
   newChatNeedsFreshTab,
+  tabAtPosition,
   readStoredActiveId,
   readStoredTabs,
   removeTab,
@@ -511,6 +515,44 @@ export function DesktopTabBar({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [desktop, tabs, activeId]);
+
+  // Tab management chords: new agent tab, new tab, close, cycle and jump by
+  // position. Desktop-only (this component only mounts in the native shell), so
+  // Ctrl/Cmd+N/T/W are free; the WebView guard leaves them alone. The browser
+  // reserves most of these, which is why they never lived here before.
+  useEffect(() => {
+    if (!desktop) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const command = desktopTabCommand(event);
+      // These are modified app chords, not typed characters, so they work with
+      // the composer focused too. A modal still owns the keyboard.
+      if (!command || !isKeyboardEventAvailable(event) || hasBlockingKeyboardDialog()) return;
+      if (useKeyboardShortcutsStore.getState().helpOpen) return;
+      event.preventDefault();
+      switch (command.type) {
+        case 'new-tab':
+        case 'new-agent-tab':
+          newTab();
+          break;
+        case 'close':
+          close(activeId);
+          break;
+        case 'next':
+        case 'previous': {
+          const target = cycleTab(tabs, activeId, command.type === 'next' ? 1 : -1);
+          if (target) select(target);
+          break;
+        }
+        case 'select': {
+          const target = tabAtPosition(tabs, command.index);
+          if (target) select(target);
+          break;
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeId, close, desktop, newTab, select, tabs]);
 
   // Slide every tab that changed slot after a reorder (pointer drag OR the
   // keyboard chords). Runs before paint, so there is no flash of the new order.
