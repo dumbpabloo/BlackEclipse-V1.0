@@ -94,6 +94,67 @@ function tableAlign(cell: string): TableAlign {
   return null;
 }
 
+// GFM autolinks (`<https://…>`, `<mailto:…>`) and bare URLs. Models frequently
+// answer with a raw URL — or a list of them — instead of `[label](url)`, and
+// without this the transcript showed dead text that could not be opened.
+const ANGLE_AUTOLINK_RE = /^<((?:https?:\/\/|mailto:)[^\s<>]+)>/i;
+const BARE_URL_RE = /^(?:https?:\/\/[^\s/<>"'`]|www\.[^\s/<>"'`])[^\s<>"'`]*/i;
+const URL_TRAILING_PUNCT_RE = /[.,;:!?'"*_~]+$/;
+
+/** Trim the prose punctuation a bare URL picks up, keeping balanced brackets. */
+function trimUrlTail(raw: string): string {
+  let url = raw.replace(URL_TRAILING_PUNCT_RE, '');
+  // `…/Foo_(bar)` keeps its final `)`, but `see (https://x.com/a)` must not.
+  for (const [close, open] of [
+    [')', '('],
+    [']', '['],
+  ] as const) {
+    while (url.endsWith(close)) {
+      const closes = url.split(close).length - 1;
+      const opens = url.split(open).length - 1;
+      if (closes <= opens) break;
+      url = url.slice(0, -1);
+    }
+  }
+  return url;
+}
+
+// A scheme-less host in `[label](host/path)` is an absolute web target, not an
+// app-relative route, so it must open externally instead of 404ing in-app.
+const DOMAIN_RE = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[/?#]|$)/i;
+
+function isSafeHref(href: string): boolean {
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href);
+  return !scheme || /^(?:https?|mailto)$/i.test(scheme[1]);
+}
+
+function normalizeHref(dest: string): string {
+  if (/^www\./i.test(dest)) return `https://${dest}`;
+  if (!/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(dest) && DOMAIN_RE.test(dest)) {
+    return `https://${dest}`;
+  }
+  return dest;
+}
+
+// Reads a link destination `(…)`, balancing nested parentheses so a URL such
+// as `https://en.wikipedia.org/wiki/Foo_(bar)` keeps its closing bracket.
+function findLinkDestinationEnd(src: string, openParen: number): number {
+  let depth = 1;
+  for (let i = openParen + 1; i < src.length; i += 1) {
+    const ch = src[i];
+    if (ch === '\\') {
+      i += 1;
+      continue;
+    }
+    if (ch === '(') depth += 1;
+    else if (ch === ')') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
 // Finds the closing delimiter of an inline span starting at `open`, skipping
 // backtick runs so `**a `code` b**` nests correctly. Returns -1 when
 // unterminated, letting the caller leave the marker as literal text — which is
@@ -206,13 +267,54 @@ function matchInlineAt(src: string, open: number): InlineMatch | null {
     return { kind: 'code', end: close + run.length, value };
   }
 
+  if (ch === '<') {
+    const auto = ANGLE_AUTOLINK_RE.exec(src.slice(open));
+    if (!auto) return null;
+    const href = auto[1];
+    return {
+      kind: 'link',
+      end: open + auto[0].length,
+      href,
+      children: [{ type: 'text', value: href.replace(/^mailto:/i, '') }],
+    };
+  }
+
+  // A bare URL is only a link when it starts at a word boundary, so text such
+  // as `foohttps://…` is never silently turned into a link.
+  if (ch === 'h' || ch === 'H' || ch === 'w' || ch === 'W') {
+    const isHttp = (ch === 'h' || ch === 'H') && /^https?:\/\//i.test(src.slice(open, open + 8));
+    const isWww = (ch === 'w' || ch === 'W') && /^www\./i.test(src.slice(open, open + 4));
+    if (isHttp || isWww) {
+      const before = open > 0 ? src[open - 1] : '';
+      const atBoundary = !before || !/[A-Za-z0-9@._\-/]/.test(before);
+      if (atBoundary) {
+        const raw = BARE_URL_RE.exec(src.slice(open))?.[0];
+        const display = raw ? trimUrlTail(raw) : '';
+        if (display.length > 0 && display !== 'www.') {
+          return {
+            kind: 'link',
+            end: open + display.length,
+            href: isWww ? `https://${display}` : display,
+            children: [{ type: 'text', value: display }],
+          };
+        }
+      }
+    }
+  }
+
   if (ch === '[') {
     const labelEnd = findClose(src, ']', open);
     if (labelEnd === -1 || src[labelEnd + 1] !== '(') return null;
-    const destEnd = findClose(src, ')', labelEnd + 1);
+    const destEnd = findLinkDestinationEnd(src, labelEnd + 1);
     if (destEnd === -1) return null;
-    const href = src.slice(labelEnd + 2, destEnd).trim().replace(/^<|>$/g, '');
-    if (!href || /\s/.test(href)) return null;
+    let dest = src.slice(labelEnd + 2, destEnd).trim();
+    // CommonMark allows a title after the destination: `[x](url "Title")`.
+    const titled = /^(\S+)\s+(?:"[^"]*"|'[^']*'|\([^)]*\))$/.exec(dest);
+    if (titled) dest = titled[1];
+    dest = dest.replace(/^<|>$/g, '');
+    if (!dest || /\s/.test(dest)) return null;
+    if (!isSafeHref(dest)) return null;
+    const href = normalizeHref(dest);
     return {
       kind: 'link',
       end: destEnd + 1,
@@ -690,6 +792,34 @@ export function collectLinks(nodes: InlineNode[]): { href: string; label: string
   };
   walk(nodes);
   return out;
+}
+
+// Separators a model may put between links on one line ("a · b", "a | b").
+const LINK_ONLY_SEPARATOR_RE = /^[\s·•|,;/&+\-–—]*$/;
+const PURE_URL_RE = /^(?:https?:\/\/|www\.)\S+$/i;
+
+/** True when an inline-code span is literally just a web address. */
+export function isUrlText(text: string): boolean {
+  return PURE_URL_RE.test(text.trim());
+}
+
+/**
+ * True when an inline tree is nothing but link destinations (and separators).
+ * Such a paragraph/list item is rendered as clickable cards instead of prose —
+ * a bare URL line in an answer should be an obvious place to click.
+ */
+export function isLinkOnly(nodes: InlineNode[]): boolean {
+  let links = 0;
+  for (const n of nodes) {
+    if (n.type === 'link') {
+      if (!inlineText(n.children).trim()) return false;
+      links += 1;
+      continue;
+    }
+    if (n.type === 'text' && LINK_ONLY_SEPARATOR_RE.test(n.value)) continue;
+    return false;
+  }
+  return links > 0;
 }
 
 export { splitTableRow };

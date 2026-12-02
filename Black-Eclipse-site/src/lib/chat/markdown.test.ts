@@ -3,6 +3,7 @@ import {
   collectLinks,
   extractHost,
   inlineText,
+  isLinkOnly,
   isNegativeValue,
   isNumericText,
   isSourceHeading,
@@ -150,6 +151,113 @@ describe('parseInline', () => {
     expect(parseInline('[site](not a url)')).toEqual([
       { type: 'text', value: '[site](not a url)' },
     ]);
+  });
+
+  it('accepts a CommonMark link title after the destination', () => {
+    expect(parseInline('[site](https://example.com "Example")')).toEqual([
+      {
+        type: 'link',
+        href: 'https://example.com',
+        children: [{ type: 'text', value: 'site' }],
+      },
+    ]);
+  });
+
+  it('gives a scheme-less web destination an https origin', () => {
+    expect(parseInline('[Reuters](reuters.com/markets)')).toEqual([
+      {
+        type: 'link',
+        href: 'https://reuters.com/markets',
+        children: [{ type: 'text', value: 'Reuters' }],
+      },
+    ]);
+    // An app-relative route is left alone.
+    expect(parseInline('[Settings](/settings)')).toEqual([
+      {
+        type: 'link',
+        href: '/settings',
+        children: [{ type: 'text', value: 'Settings' }],
+      },
+    ]);
+  });
+
+  it('keeps nested parentheses inside a markdown link destination', () => {
+    expect(parseInline('[Wiki](https://en.wikipedia.org/wiki/Black_(color))')).toEqual([
+      {
+        type: 'link',
+        href: 'https://en.wikipedia.org/wiki/Black_(color)',
+        children: [{ type: 'text', value: 'Wiki' }],
+      },
+    ]);
+  });
+
+  it('never turns a dangerous scheme into a link', () => {
+    expect(parseInline('[x](javascript:alert(1))')).toEqual([
+      { type: 'text', value: '[x](javascript:alert(1))' },
+    ]);
+  });
+
+  it('autolinks bare URLs the model writes as plain text', () => {
+    expect(parseInline('see https://example.com/report for detail')).toEqual([
+      { type: 'text', value: 'see ' },
+      {
+        type: 'link',
+        href: 'https://example.com/report',
+        children: [{ type: 'text', value: 'https://example.com/report' }],
+      },
+      { type: 'text', value: ' for detail' },
+    ]);
+  });
+
+  it('autolinks www hosts and keeps the display form', () => {
+    expect(parseInline('www.sec.gov/edgar')).toEqual([
+      {
+        type: 'link',
+        href: 'https://www.sec.gov/edgar',
+        children: [{ type: 'text', value: 'www.sec.gov/edgar' }],
+      },
+    ]);
+  });
+
+  it('drops prose punctuation from a bare URL and balances brackets', () => {
+    expect(parseInline('(https://example.com/a).')).toEqual([
+      { type: 'text', value: '(' },
+      {
+        type: 'link',
+        href: 'https://example.com/a',
+        children: [{ type: 'text', value: 'https://example.com/a' }],
+      },
+      { type: 'text', value: ').' },
+    ]);
+    expect(parseInline('https://en.wikipedia.org/wiki/Black_(color)')).toEqual([
+      {
+        type: 'link',
+        href: 'https://en.wikipedia.org/wiki/Black_(color)',
+        children: [{ type: 'text', value: 'https://en.wikipedia.org/wiki/Black_(color)' }],
+      },
+    ]);
+  });
+
+  it('parses GFM angle autolinks', () => {
+    expect(parseInline('<https://example.com/x>')).toEqual([
+      {
+        type: 'link',
+        href: 'https://example.com/x',
+        children: [{ type: 'text', value: 'https://example.com/x' }],
+      },
+    ]);
+  });
+
+  it('does not autolink a URL embedded inside a word', () => {
+    expect(parseInline('foohttps://example.com')).toEqual([
+      { type: 'text', value: 'foohttps://example.com' },
+    ]);
+  });
+
+  it('treats a paragraph of only links as link-only (so it can render as cards)', () => {
+    expect(isLinkOnly(parseInline('https://a.example · https://b.example'))).toBe(true);
+    expect(isLinkOnly(parseInline('[SEC](https://sec.gov)'))).toBe(true);
+    expect(isLinkOnly(parseInline('Read [SEC](https://sec.gov) now'))).toBe(false);
   });
 
   it('leaves an unterminated marker as literal text', () => {

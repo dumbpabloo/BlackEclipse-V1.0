@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, ReactNode, memo, useMemo, useRef } from 'react';
-import { ExternalLink } from '@/lib/icons';
+import { ExternalLink, Globe } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import {
   BlockNode,
@@ -9,10 +9,12 @@ import {
   collectLinks,
   extractHost,
   inlineText,
+  isLinkOnly,
   isNegativeValue,
   isNumericText,
   isSourceHeading,
   isUnavailableText,
+  isUrlText,
   parseMarkdown,
   parseMarkdownStream,
   type MarkdownParseCache,
@@ -94,6 +96,25 @@ export function renderInline(nodes: InlineNode[]): ReactNode[] {
           </del>
         );
       case 'code':
+        // A code span that is ONLY a web address is still a destination the
+        // reader wants to open (models often fence a URL in backticks).
+        if (isUrlText(node.value)) {
+          const text = node.value.trim();
+          const href = /^www\./i.test(text) ? `https://${text}` : text;
+          return (
+            <a
+              key={i}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={href}
+              className="inline-flex items-baseline gap-0.5 break-all rounded-md border border-white/10 bg-accent/40 px-1.5 py-0.5 font-mono text-[0.85em] text-primary underline underline-offset-2 hover:opacity-80 dark:border-white/5"
+            >
+              {text}
+              <ExternalLink size="0.8em" className="translate-y-px shrink-0 opacity-60" />
+            </a>
+          );
+        }
         return (
           <code
             key={i}
@@ -111,13 +132,13 @@ export function renderInline(nodes: InlineNode[]): ReactNode[] {
             target="_blank"
             rel="noopener noreferrer"
             title={host ? `${node.href}` : node.href}
-            className="group/link inline-flex items-baseline gap-0.5 text-primary underline underline-offset-2 hover:opacity-80"
+            className="group/link inline-flex items-baseline gap-0.5 break-words text-primary underline underline-offset-2 transition-opacity hover:opacity-80"
           >
             {renderInline(node.children)}
             {host && (
               <ExternalLink
                 size="0.8em"
-                className="translate-y-px opacity-0 transition-opacity group-hover/link:opacity-70"
+                className="translate-y-px shrink-0 opacity-60 transition-opacity group-hover/link:opacity-100"
               />
             )}
           </a>
@@ -125,6 +146,54 @@ export function renderInline(nodes: InlineNode[]): ReactNode[] {
       }
     }
   });
+}
+
+/**
+ * A paragraph that is just one or more destinations (a bare URL line, a
+ * `[title](url)` on its own, or a row of links) renders as a card, so every
+ * source in an answer is visibly clickable instead of a run of plain text.
+ */
+function LinkCards({ links, compact }: { links: { href: string; label: string }[]; compact: boolean }) {
+  return (
+    <div className={cn('my-1 grid gap-2', links.length > 1 && !compact ? 'sm:grid-cols-2' : 'grid-cols-1')}>
+      {links.map((link, i) => {
+        const host = extractHost(link.href);
+        const label = link.label.trim() || host || link.href;
+        return (
+          <a
+            key={i}
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={link.href}
+            className={cn(
+              'glass-card group/link flex items-start gap-3 rounded-xl border border-white/10 text-left transition-colors hover:border-primary/40 hover:bg-primary/[0.04]',
+              compact ? 'p-2.5' : 'p-3',
+            )}
+          >
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Globe size="1em" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-medium text-foreground group-hover/link:text-primary">
+                {label}
+              </span>
+              {host && (
+                <span className="block truncate text-[11px] text-muted-foreground/70">{host}</span>
+              )}
+              <span className="mt-0.5 block truncate font-mono text-[10.5px] text-muted-foreground/50">
+                {link.href}
+              </span>
+            </span>
+            <ExternalLink
+              size="0.9em"
+              className="mt-1 shrink-0 text-muted-foreground/50 transition-colors group-hover/link:text-primary"
+            />
+          </a>
+        );
+      })}
+    </div>
+  );
 }
 
 /**
@@ -176,6 +245,9 @@ const Block = memo(function Block({
 }) {
   switch (block.type) {
     case 'paragraph':
+      if (isLinkOnly(block.children)) {
+        return <LinkCards links={collectLinks(block.children)} compact={compact} />;
+      }
       return <p className="whitespace-pre-wrap">{renderInline(block.children)}</p>;
 
     case 'math':
@@ -402,7 +474,7 @@ const Block = memo(function Block({
                         {host && l.label && (
                           <span className="shrink-0 text-[0.8em] text-muted-foreground/60">{host}</span>
                         )}
-                        <ExternalLink size="0.75em" className="shrink-0 opacity-0 transition-opacity group-hover/src:opacity-70" />
+                        <ExternalLink size="0.75em" className="shrink-0 opacity-60 transition-opacity group-hover/src:opacity-100" />
                       </a>
                     );
                   })}
