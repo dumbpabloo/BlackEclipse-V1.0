@@ -51,7 +51,11 @@ describe("public SBOM artifact", () => {
     const text = fs.readFileSync(noticesPath, "utf8");
 
     expect(text).toContain(`Components: **${bom.components.length}**`);
-    expect(text).toContain("AGPL-3.0-only");
+    // Copyleft licences must stay visible, not folded into a permissive bucket.
+    // This used to assert AGPL-3.0-only, but the only AGPL component was the
+    // Pine/TradingView runtime removed in 542f5274; LGPL is now the copyleft
+    // family the notices must keep listing.
+    expect(text).toContain("LGPL-3.0-or-later");
     // Python packages declare no licence in the lockfile; the file says so
     // rather than guessing, and that caveat is part of the contract.
     expect(text).toContain("NOASSERTION");

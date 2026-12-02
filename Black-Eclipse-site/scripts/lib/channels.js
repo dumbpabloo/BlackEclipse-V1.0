@@ -88,7 +88,13 @@ function channelEnv(channel, { dataDir, buildDir } = {}) {
     BE_DESKTOP_CHANNEL: ch.id,
     BE_PROFILE: ch.id,
     PORT: String(ch.appPort),
-    HARNESS_PY_URL: `http://127.0.0.1:${ch.harnessPort}`,
+    // Do NOT set HARNESS_PY_URL here. `shouldSpawnLocalRuntime()` treats an
+    // explicit URL as an operator-declared remote target and refuses to spawn
+    // (the split-brain guard). Setting it to the channel's own loopback port
+    // therefore told the desktop its local runtime was remote, so no Python
+    // process was ever started and every request answered RUNTIME_UNAVAILABLE.
+    // Host + port below already resolve to the same URL; leaving HARNESS_PY_URL
+    // unset also lets an operator's real override (a remote host) survive.
     HARNESS_PY_HOST: "127.0.0.1",
     HARNESS_PY_PORT: String(ch.harnessPort),
     HARNESS_CALLBACK_URL: `http://127.0.0.1:${ch.appPort}`,

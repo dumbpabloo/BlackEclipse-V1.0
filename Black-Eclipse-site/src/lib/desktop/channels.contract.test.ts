@@ -43,7 +43,10 @@ describe("desktop channel contract", () => {
     const env = channels.channelEnv(channels.DEV);
     expect(env.PORT).toBe(String(channels.DEV.appPort));
     expect(env.HARNESS_PY_PORT).toBe(String(channels.DEV.harnessPort));
-    expect(env.HARNESS_PY_URL).toBe(`http://127.0.0.1:${channels.DEV.harnessPort}`);
+    // MUST stay unset: `shouldSpawnLocalRuntime()` refuses to spawn whenever an
+    // explicit URL is present, so exporting the channel's own loopback URL
+    // disabled the local harness and left the desktop at RUNTIME_UNAVAILABLE.
+    expect(env.HARNESS_PY_URL).toBeUndefined();
     expect(env.HARNESS_CALLBACK_URL).toBe(`http://127.0.0.1:${channels.DEV.appPort}`);
     expect(env.NEXT_DIST_DIR).toBe(channels.DEV.buildDir);
     expect(env.BE_DATA_DIR).toBe(channels.DEV.dataDir);
