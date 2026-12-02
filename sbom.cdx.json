@@ -4,7 +4,7 @@
   "serialNumber": "urn:uuid:dd0f7288-dfa3-4615-8828-343092ad79d8",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-01T18:15:30.685Z",
+    "timestamp": "2026-12-02T04:04:02.885Z",
     "tools": [
       {
         "vendor": "BlackEclipse",
@@ -13,9 +13,9 @@
     ],
     "component": {
       "type": "application",
-      "bom-ref": "pkg:npm/black-eclipse@0.4.32",
+      "bom-ref": "pkg:npm/black-eclipse@0.4.33",
       "name": "black-eclipse",
-      "version": "0.4.32",
+      "version": "0.4.33",
       "licenses": [
         {
           "license": {

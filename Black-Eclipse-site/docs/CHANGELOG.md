@@ -6,6 +6,19 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-01
 
+- **release: v0.4.33.** Ships the authorization-code OAuth sign-in (Robinhood
+  Agentic Trading), the neutral chart background and Chart Workspace removal, the
+  TradingView/Pine removal across the app, SDK and notices, the dark-Earth globe
+  recalibration, the desktop channel-env fix that restored the local Python
+  runtime, the tab-strip density fix and the square chat activity rows. Versions
+  bumped in `package.json`, `pyproject.toml`, `python/harness/__init__.py` and
+  `docs/harness/benchmarks.md`; `README.md`, `sbom.cdx.json` and
+  `THIRD-PARTY-NOTICES.md` regenerated. The tag drives `desktop-release.yml`
+  (Windows installer + `BlackEclipse-Build-0.4.33.zip`), and `stable.json` is
+  signed offline with key id `47e545f302249385` and uploaded to the draft before
+  publishing. docs updated: `docs/CHANGELOG.md`, `docs/UPDATES.md` (release
+  state).
+
 - **fix(desktop): stop exporting `HARNESS_PY_URL` from the channel env.** Each
   desktop channel exported its own loopback harness URL, but
   `shouldSpawnLocalRuntime()` reads any explicit URL as an operator-declared
