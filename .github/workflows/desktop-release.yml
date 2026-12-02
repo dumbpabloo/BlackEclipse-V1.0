@@ -115,16 +115,21 @@ jobs:
   release-build:
     name: release build artifact
     runs-on: ubuntu-latest
-    # 120, not 60. A cold `next build --turbopack` for the full app passed the
-    # old ceiling on v0.4.33 and the job was cancelled mid-compile, so the
-    # draft shipped without the build archive the updater needs. The artifact is
-    # the update path for a checkout: a missing one silently degrades every user
-    # to checkout+build. Generous ceiling, because a timeout here is invisible
-    # in the release itself.
+    # 120, not 60: the v0.4.33 tag run cancelled this job mid-compile at the old
+    # ceiling and shipped a draft with no build archive. The archive is the update
+    # path for a checkout, and a missing one is invisible in the release.
     timeout-minutes: 120
     env:
       NODE_OPTIONS: --max-old-space-size=6144
       NEXT_TELEMETRY_DISABLED: "1"
+      # webpack, not Turbopack. Turbopack is what a developer machine uses, but
+      # on the hosted runner it HANGS: v0.4.33 sat at "Creating an optimized
+      # production build…" for the whole 120-minute ceiling, twice (60, then
+      # 120), while the `payload` job builds the same tree with plain
+      # `next build` in ~4 minutes. Both the installer payload and this archive
+      # now come from webpack, so a checkout promotes the same bundle a packaged
+      # install runs.
+      BE_BUILD_WEBPACK: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -452,6 +457,19 @@ jobs:
         run: |
           count=$(find artifacts -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.dmg' \) | wc -l)
           echo "installer files: $count"
+          test "$count" -gt 0
+
+      # A tag release MUST carry the build archive: the signed manifest has a
+      # `builds` entry pointing at it, and without it every checkout falls back to
+      # checkout + build (which a dirty tree blocks). v0.4.33 shipped that way
+      # because `release-build` was cancelled and this step still went green.
+      # Only tag pushes are checked, so the documented macOS/Linux backfill
+      # dispatches (which build one platform and no archive) still work.
+      - name: Require the release build archive
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          count=$(find artifacts -type f -name 'BlackEclipse-Build-*.zip' | wc -l)
+          echo "build archives: $count"
           test "$count" -gt 0
 
       - name: Publish the GitHub Release
