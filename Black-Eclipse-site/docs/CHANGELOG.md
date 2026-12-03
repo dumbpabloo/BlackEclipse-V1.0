@@ -6,15 +6,17 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-02
 
-- **docs(download): add macOS and Linux (Browser Version) buttons beside the
-  installer downloads on the README and the Pages landing page.** Linux desktop
-  remains opt-in and is not a supported installer path, so both Browser Version
-  buttons open the latest GitHub Release in the browser — they work from macOS,
-  Linux, ChromeOS, a phone or any other device and never point at a `.deb` that
-  a tag release may not carry. The README install table and the Pages install
-  section now list the same choices, and `download-linux.svg` was
-  widened/relabelled plus a matching `download-macos-browser.svg` was added.
-  docs updated: `README.md`, `site/index.html`, `docs/CHANGELOG.md`.
+- **docs(download): make the browser-version buttons the macOS/Linux path.**
+  Linux desktop remains opt-in and is not a supported installer path, so both
+  Browser Version buttons open the latest GitHub Release in the browser — they
+  work from macOS, Linux, ChromeOS, a phone or any other device and never point
+  at a `.deb` that a tag release may not carry. The redundant direct macOS
+  installer button was removed from the README and the Pages landing page (the
+  `.dmg` is still attached to every release and reachable from the browser
+  button). The README install table and Pages install section now list Windows
+  plus the two browser buttons, and `download-linux.svg` was widened/relabelled
+  while a matching `download-macos-browser.svg` was added. docs updated:
+  `README.md`, `site/index.html`, `docs/CHANGELOG.md`.
 - **fix(trading): a trade turn on a code-first agent advertises the whole trade
   surface, not only the three effect tools.** `bound_surface` collapses a
   `code_first` run's read-only schemas behind `tool_code` / `tool_search` +
