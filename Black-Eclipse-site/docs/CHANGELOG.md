@@ -6,6 +6,17 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-02
 
+- **fix(python): use the vendored interpreter on macOS/Linux, not the system
+  one.** `setup-python.js` hardcoded `vendor/python/python.exe`, so on a
+  macOS/Linux host (and the new macOS release lane) it never saw the portable
+  runtime installed by `setup-portable-python.js` and fell through to the
+  runner's Homebrew `python3`. That interpreter is PEP 668 "externally
+  managed", so pip refused the installs, the chart stack stayed missing, and
+  the release job exited 1. The vendored path is now platform-aware
+  (`python.exe` on Windows, `bin/python3` elsewhere), matching `doctor.js` and
+  `setup-portable-python.js`, and a non-Windows host with no vendored runtime
+  provisions the portable one instead of silently using the system Python.
+  docs updated: `docs/UPDATES.md`, `docs/CHANGELOG.md`.
 - **release: v0.4.34.** Version bumped in `package.json` and
   `package-lock.json`; the `v0.4.34` tag drives `desktop-release.yml`. Ships
   the trade-turn execution guard (`TRADE_NOT_ATTEMPTED`), the code-first trade
