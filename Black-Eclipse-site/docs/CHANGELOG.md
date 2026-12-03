@@ -6,6 +6,15 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-02
 
+- **docs(download): add the Linux (Browser Version) button next to Windows and
+  macOS on the README and the Pages landing page.** Linux desktop remains opt-in
+  and is not a supported installer path, so the button opens the latest GitHub
+  Release in the browser — it works from Linux, ChromeOS, a phone or any other
+  device and never points at a `.deb` that a tag release may not carry. The
+  README install table and the Pages install section now list the same three
+  choices, and the existing `download-linux.svg` was widened/relabelled for the
+  longer text. docs updated: `README.md`, `site/index.html`,
+  `docs/CHANGELOG.md`.
 - **fix(trading): a trade turn on a code-first agent advertises the whole trade
   surface, not only the three effect tools.** `bound_surface` collapses a
   `code_first` run's read-only schemas behind `tool_code` / `tool_search` +
