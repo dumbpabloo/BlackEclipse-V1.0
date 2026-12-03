@@ -1,7 +1,7 @@
 ---
 title: Updates & Release Signing
 status: Current
-last-verified: 2026-12-02
+last-verified: 2026-12-03
 ---
 
 # Updates & Release Signing
@@ -135,16 +135,37 @@ Updates are **published**: the repository is
 `"published": true`. A live check verifies the newest signed manifest and offers
 it as soon as it is newer than the running build.
 
-**v0.4.33 is published** (2026-12-02, signed with key id `47e545f302249385`). It
-carries both `builds` (`any` — `BlackEclipse-Build-0.4.33.zip`, 24,200,495 bytes,
-buildId `zLll_JxdWUvEs6dx0VhAi`, lockHash `dbeed3b2…`) and `installers`
-(`win32-x64` — `BlackEclipse-Setup-0.4.33.exe`, 197,362,139 bytes, sha256
-`3ca7a7d5…`), so a checkout updates by download + verified promotion and a
-packaged install by the signed installer. `node scripts/update.js --check`
-reports `latest signed release: v0.4.33`.
+**v0.4.34 is published** (2026-12-03, signed with key id `47e545f302249385`)
+and is the first release to carry a macOS asset on the tag build. It ships
+`builds` (`any` — `BlackEclipse-Build-0.4.34.zip`, 24,205,516 bytes, buildId
+`WxRo9P6aV8fXVCSun-Ggg`, lockHash `7e8f5149…`) and `installers` (`win32-x64` —
+`BlackEclipse-Setup-0.4.34.exe`, 197,372,179 bytes, sha256 `3db0eefd…`). The
+draft also attached `BlackEclipse-mac-arm64.dmg` (253,164,733 bytes) and
+`BlackEclipse-Setup-0.4.34-full.exe`; macOS is a download, not a signed
+`installers` entry, because the packaged updater is Windows-only.
+`node scripts/update.js --check` reports `latest signed release: v0.4.34`.
 
-Two failures from that release are now fixed in the pipeline, and both were
-invisible in the release page:
+**The macOS lane's first tag failed in Python provisioning.** `setup-python.js`
+looked only for `scripts/vendor/python/python.exe`, so on the macOS runner it
+never saw the portable runtime `setup-portable-python.js` had just installed
+and fell through to Homebrew's `python3`. That interpreter is PEP 668
+"externally managed", pip refused, the chart stack stayed missing, and the job
+exited 1. The vendored path is now platform-aware (`python.exe` on Windows,
+`bin/python3` elsewhere), matching `doctor.js`, and a non-Windows host with no
+vendored runtime provisions the portable one. The publish job still goes red on
+`Not Found: update-a-release-asset` when the two platform payloads both carry
+`packs/manifest.json`; that failure does not withhold assets, and the draft was
+published by hand after `stable.json` was uploaded.
+
+**v0.4.33** (2026-12-02, key id `47e545f302249385`) carried both `builds`
+(`any` — `BlackEclipse-Build-0.4.33.zip`, 24,200,495 bytes, buildId
+`zLll_JxdWUvEs6dx0VhAi`, lockHash `dbeed3b2…`) and `installers` (`win32-x64` —
+`BlackEclipse-Setup-0.4.33.exe`, 197,362,139 bytes, sha256 `3ca7a7d5…`), so a
+checkout updated by download + verified promotion and a packaged install by the
+signed installer.
+
+Two failures from the v0.4.33 release are now fixed in the pipeline, and both
+were invisible in the release page:
 
 1. **`release-build` hangs under Turbopack in CI.** The job compiled with
    `next build --turbopack` and sat at "Creating an optimized production build…"
@@ -212,7 +233,7 @@ would fail with "Could not reach the update service", which is worse than an
 honest "not published yet".
 
 Because the manifest is a release asset, it must be re-signed and re-uploaded for
-**every** release. The current published one describes v0.4.32 - bump, re-sign,
+**every** release. The current published one describes v0.4.34 — bump, re-sign,
 re-upload, then publish the draft, in that order.
 
 > Keeping the **source** private forever means there is nothing for `black update`
