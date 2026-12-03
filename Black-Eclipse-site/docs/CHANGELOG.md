@@ -17,8 +17,15 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   `run_bae712ca…` / `run_59b82d97…`, 2026-12-03, 0 tool calls). `bound_surface`
   now skips collapsing when the surface keeps none of the reachability bridges,
   so the read-only tools stay visible; `CODE_FIRST_REACHABILITY` names the
-  contract. Test: `test_bound_surface_never_hides_reads_the_surface_cannot_reach`.
-  docs updated: `docs/trading.md`, `docs/CHANGELOG.md`.
+  contract. A second guard covers the model-behavior half: a trade/close/modify
+  turn that answers with **zero tool calls** now gets one bounded recovery
+  directive from `final_answer.maybe_recover` (`trade_recovery_instruction`),
+  naming only tools already bound and telling it an earlier surface claim is not
+  evidence. Previously the generic recovery skipped this case because it
+  required at least one tool to have run. Tests:
+  `test_bound_surface_never_hides_reads_the_surface_cannot_reach`,
+  `test_trade_recovery.py`, `test_trading_intent.py`. docs updated:
+  `docs/trading.md`, `docs/CHANGELOG.md`.
 - **fix(quant): make the strategy-finder pipeline resolve, validate and refuse
   stale data instead of failing on SPY/QQQ and silently accepting a 2023 series.**
   Four independent breaks were reproduced: (1) the instrument registry shipped
