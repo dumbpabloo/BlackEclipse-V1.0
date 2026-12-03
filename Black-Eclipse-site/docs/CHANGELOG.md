@@ -1,24 +1,11 @@
 # Change Log
 
 Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/)
-— one file per month. This file keeps the newest seven dated sections;
+â€” one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
 ## 2026-12-02
 
-- **fix(trading): a trade turn on a code-first agent advertises the whole trade
-  surface, not only the three effect tools.** `bound_surface` collapses a
-  `code_first` run's read-only schemas behind `tool_code` / `tool_search` +
-  `tool_invoke`, but the trade surface (`TRADE_SURFACE_TOOLS`) contains none of
-  those bridges. The result was exactly `order_submit`, `position_close` and
-  `position_modify` in the model's schema while the run's published surface still
-  said 18 allowed: the model could not see `broker_quote`, `broker_bars` or
-  `order_preview` and refused a trade it was able to execute (runs
-  `run_bae712ca…` / `run_59b82d97…`, 2026-12-03, 0 tool calls). `bound_surface`
-  now skips collapsing when the surface keeps none of the reachability bridges,
-  so the read-only tools stay visible; `CODE_FIRST_REACHABILITY` names the
-  contract. Test: `test_bound_surface_never_hides_reads_the_surface_cannot_reach`.
-  docs updated: `docs/trading.md`, `docs/CHANGELOG.md`.
 - **fix(quant): make the strategy-finder pipeline resolve, validate and refuse
   stale data instead of failing on SPY/QQQ and silently accepting a 2023 series.**
   Four independent breaks were reproduced: (1) the instrument registry shipped
@@ -52,35 +39,9 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   docs updated: `docs/install.md`, `docs/UPDATES.md`,
   `docs/desktop-cross-platform-plan.md`, `docs/CHANGELOG.md`.
 
-- **fix(runtime): stop the code index from indexing generated build/release
-  trees, which wedged the Python runtime.** The CIUE walker only ignored exact
-  `.next`/`.next-dev` names, so it descended into `.runtime/` (staged releases +
-  `deps-previous`, ~14.7k files) and every `.next-*` desktop/live build. One
-  workspace's index had grown to 2.6 GB (6.7M references, 2.4M call edges), and
-  `_delete_file_rows` did a full table scan of `call_edges` per changed file,
-  holding the index lock long enough that `/health` never answered and every chat
-  turn reported "Python agent runtime is not available". Fix: a reusable
-  `is_ignored_dir` prunes `.runtime` and all `.next-*` variants at the directory
-  level; the schema now has the `(project_id, rel)` / `(project_id, source)`
-  indexes those deletes and `/health` counts need; a full scan yields the GIL
-  every 32 files. Rebuilt the (generated, disposable) workspace index cleanly.
-  no doc change — bug fix; the ignore set and index schema are internal.
-- **docs(trading): design + ADR for multi-account Prop Desk baskets.** Prop-fund
-  traders run several funded/evaluation accounts and expect one decision to
-  reach all of them. The design defines a `TradeBasket` over existing
-  `BrokerConnection`s (allocation selectable per basket, `equal_volume` default),
-  one single-use `trade_basket` approval, per-leg sizing from each broker's own
-  contract, sequential fan-out into normal `BrokerOrder` rows (parent
-  `basketId`), all-or-nothing by default, group risk/margin budgets, and basket
-  arm/kill. Manual picker + per-leg preview and agent tools
-  (`basket_list`/`basket_preview`/`basket_submit`, demo-only unattended) are
-  scoped; no code exists yet. docs updated: `docs/trading-prop-desk.md` (new),
-  `docs/trading.md`, `docs/NAVIGATION.md`, `docs/DECISIONS.md`,
-  `skills/ARCHITECT.md` (ADR-086), `docs/CHANGELOG.md`.
-
 - **fix(chat): links in an assistant answer are clickable, and a link-only line
-  renders as a card.** Models often write `https://…`, `www.…` or
-  `<https://…>` as plain text, which the chat Markdown parser left as dead
+  renders as a card.** Models often write `https://â€¦`, `www.â€¦` or
+  `<https://â€¦>` as plain text, which the chat Markdown parser left as dead
   text; only `[label](url)` became an anchor. The inline parser now autolinks
   bare and angle-bracket URLs (trimming prose punctuation and keeping balanced
   brackets), accepts a CommonMark title after the destination
@@ -97,13 +58,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   screen and no longer owns `/` (that chord belongs to the chat composer).
   **Ctrl/Cmd+N** now opens a fresh agent tab, with **Ctrl/Cmd+Alt+N** kept as an
   alias; the strip also handles **Ctrl/Cmd+T**, **Ctrl/Cmd+W**,
-  **Ctrl/Cmd+Tab / Shift+Tab**, **Ctrl/Cmd+1…8 / 9** and Ctrl+Page Up/Down.
+  **Ctrl/Cmd+Tab / Shift+Tab**, **Ctrl/Cmd+1â€¦8 / 9** and Ctrl+Page Up/Down.
   docs updated: `docs/OVERVIEW.md`, `docs/CHANGELOG.md`.
 
 - **fix(chat): stop rendering generic tool-result cards.** When a tool matched
-  no known shape the runtime still projected a `generic` card — a dump of
+  no known shape the runtime still projected a `generic` card â€” a dump of
   whatever scalars/rows came back (`MATCHCOUNT 155`, `RETURNED 12`, a payload
-  sha) — and the transcript put it under the answer. That is tool diagnostics,
+  sha) â€” and the transcript put it under the answer. That is tool diagnostics,
   not a figure the user asked for. `isDisplayableToolCard` drops `generic` at
   render time, so existing threads lose them too; the typed cards (quote, price
   history, screener, options, filing, web search) are unchanged, and the runtime
@@ -113,7 +74,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 - **fix(updates): never send `cache-control: no-cache` when fetching the
   manifest.** GitHub answers 302 to a signed
   `release-assets.githubusercontent.com` URL, and that URL returns **404** when
-  the request carries this header — same asset, 200 without it (measured twice
+  the request carries this header â€” same asset, 200 without it (measured twice
   each way). A 404 is indistinguishable from "no update available", so the
   desktop and `black update` could silently report up to date forever.
   `scripts/lib/update-verify.js` and its mirror `src/lib/updates/core.ts` now
@@ -124,11 +85,11 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 - **fix(release): build the release archive with webpack and refuse a tag
   release without it.** `release-build` used `next build --turbopack` and on the
   hosted runner that **hangs**: v0.4.33 sat at "Creating an optimized production
-  build…" for the entire ceiling, twice (60 then 120 minutes), while the
+  buildâ€¦" for the entire ceiling, twice (60 then 120 minutes), while the
   `payload` job compiled the same tree with plain `next build` in ~4 minutes. The
   job now sets `BE_BUILD_WEBPACK=1`, so the archive a checkout promotes is the
   same bundler a packaged install runs. Added a tag-only guard in the release job
-  that fails when no `BlackEclipse-Build-*.zip` is among the artifacts — the
+  that fails when no `BlackEclipse-Build-*.zip` is among the artifacts â€” the
   v0.4.33 run went green while shipping exactly that gap. docs updated:
   `.github/workflows/desktop-release.yml` (comments), `docs/UPDATES.md`,
   `docs/CHANGELOG.md`.
@@ -138,16 +99,16 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   scripts beside the app made `git status` dirty. The in-app updater's
   checkout+build fallback refuses a dirty tree, so every update on this machine
   failed with "10 uncommitted change(s)" for files that are not source.
-  `.tmp-*.cjs`, `.tmp-*.py` and `.tmp-*.png` are now ignored. no doc change —
+  `.tmp-*.cjs`, `.tmp-*.py` and `.tmp-*.png` are now ignored. no doc change â€”
   ignore rules only, no contract or workflow change.
 
 - **release: v0.4.33 published (installer manifest).** The tag run cancelled
   `release build artifact` at its old 60-minute ceiling, so the draft had only
   the installers. `stable.json` was signed offline (key id `47e545f302249385`)
   against `BlackEclipse-Setup-0.4.33.exe` (197,359,113 bytes, sha256
-  `72d3a243…`), uploaded to the draft and published; `update.js --check` reports
+  `72d3a243â€¦`), uploaded to the draft and published; `update.js --check` reports
   `latest signed release: v0.4.33` and the live desktop `/api/updates` answers
-  `available: true`. **No `builds` entry yet** — a checkout falls back to
+  `available: true`. **No `builds` entry yet** â€” a checkout falls back to
   checkout + build until the archive is attached and the manifest is re-signed
   with `--build-*`. docs updated: `docs/UPDATES.md` (release state),
   `docs/CHANGELOG.md`.
@@ -157,7 +118,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   `next build --turbopack`, so the draft carried the Windows installer but no
   `BlackEclipse-Build-0.4.33.zip`. The build archive is the update path for a
   checkout (verified download + promote), and a release without it silently
-  degrades every user to checkout + build — which a dirty tree blocks. The
+  degrades every user to checkout + build â€” which a dirty tree blocks. The
   artifact is now rebuilt and attached before the manifest is signed.
   docs updated: `.github/workflows/desktop-release.yml` (comment),
   `docs/UPDATES.md` (release state), `docs/CHANGELOG.md`.
@@ -180,31 +141,31 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 - **fix(desktop): stop exporting `HARNESS_PY_URL` from the channel env.** Each
   desktop channel exported its own loopback harness URL, but
   `shouldSpawnLocalRuntime()` reads any explicit URL as an operator-declared
-  remote target and refuses to spawn — so the desktop never started Python and
+  remote target and refuses to spawn â€” so the desktop never started Python and
   every request answered `RUNTIME_UNAVAILABLE`. Host + port already resolve to
   the same target, and leaving the variable unset lets a real remote override
   survive. Covered by `channels.contract.test.ts` and a new
-  `src/lib/harness/channel-env.test.ts`. no doc change — bug fix, env contract
+  `src/lib/harness/channel-env.test.ts`. no doc change â€” bug fix, env contract
   unchanged.
 
 - **test(oss): keep the SBOM notice check in sync with the licence set.** The
   notices test still required `AGPL-3.0-only`, but the only AGPL component was
   the Pine/TradingView runtime removed in `542f5274`, so the assertion failed on
   every run. It now requires `LGPL-3.0-or-later` as the copyleft family that
-  must stay listed. no doc change — test-only fix.
+  must stay listed. no doc change â€” test-only fix.
 
 - **style(chat): square off the activity rows and inline diff cards.** The
   chat activity feed's step rows, expandable code block and diff/diagnostics
   panels carried `rounded-*` corners; they are now square so long diffs read as
-  a plain terminal block instead of a floating card. Visual only — the activity
-  data contract is unchanged. no doc change — styling only.
+  a plain terminal block instead of a floating card. Visual only â€” the activity
+  data contract is unchanged. no doc change â€” styling only.
 
 - **fix(tabs): shrink the desktop tab strip instead of overflowing.** Tabs were
   `shrink-0` at a fixed 220px, so once the row filled (around ten tabs on a
   normal window) the later tabs were pushed out of view. Tabs now flex-shrink
   toward a readable minimum, the strip switches to tighter gaps/padding above
   ten tabs, labels truncate inside the smaller pills, and the active tab is
-  scrolled back into view when the row does have to scroll. no doc change — UI
+  scrolled back into view when the row does have to scroll. no doc change â€” UI
   density bug fix, tab data contract unchanged.
 
 - **feat(mcp): authorization-code OAuth sign-in (Robinhood Agentic Trading).**
@@ -296,7 +257,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 - **feat(investor-eye): AI Analyst in Ask, brighter dark-Earth globe.** The Ask
   overlay gains **MAP** (deterministic, instant) and **AI ANALYST** modes. AI
-  uses the shared read-only agent over server-selected events (≤30), requires
+  uses the shared read-only agent over server-selected events (â‰¤30), requires
   `[E#]` citations, separates observed/background/inferred, and resolves
   citations back to real event ids (invented refs dropped). 503 + Settings link
   when no provider. `OpenAICompatibleProvider` now sends the gateway's
@@ -330,7 +291,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   button with the Discord mark rendered next to the Download button directly
   under the logo, so the invite is above the fold and carries the same weight as
   the primary CTA. Link unchanged: `https://discord.gg/vR6MPAYcuW`.
-  no doc change — landing-page copy only.
+  no doc change â€” landing-page copy only.
 
 - **style(charts): black workspace, glass frame only around the charts.**
   The chart workspace row and grid are now black, so the page aurora no longer
@@ -344,9 +305,9 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 - **docs(landing): Discord community link on the GitHub landing page.** The
   GitHub Pages landing page is `site/index.html` (not the README), so the invite
   is now a `Join the Discord` hero button (Discord mark, blurple), a footer link
-  and a footer sentence, plus a README badge/nav item/Open-source bullet — all
+  and a footer sentence, plus a README badge/nav item/Open-source bullet â€” all
   pointing at `https://discord.gg/vR6MPAYcuW`. `pages.yml` republishes only on a
-  push to `main` touching `site/**`. no doc change — landing-page copy only.
+  push to `main` touching `site/**`. no doc change â€” landing-page copy only.
 
 - **feat(charts): multi-timeframe workspace, Values and Liquidations panels.**
   The header now switches between 1, 2 and 4 charts (`panes` persisted in the
@@ -356,25 +317,25 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   and **Liq** (public Binance futures `!forceOrder@arr` WebSocket, normalized
   live, notional summary, honest empty/error states). No key, no simulated
   events. Tests: values/liquidations 6, orderflow panel 8, layout panes.
-  docs updated: `docs/charting-and-orderflow.md` §8.10, `docs/CHANGELOG.md`.
+  docs updated: `docs/charting-and-orderflow.md` Â§8.10, `docs/CHANGELOG.md`.
 
 - **fix(charts): pointer-aligned crosshair, bounded pan, eased zoom, frosted panels.**
   The crosshair vertical line now sits at the pointer x (the time label still
   names the nearest bar), and drawing anchors interpolate between bars so lines
   track the pointer. Panning is clamped so the oldest view is a full screen of
-  history and only 10% future space is allowed — the chart can no longer be
+  history and only 10% future space is allowed â€” the chart can no longer be
   dragged into an empty future or past. Zoom is an interruptible 120 ms eased
   animation (reduced-motion aware), wheel ticks accumulate against the animation
   target, and the live edge stays pinned. The viewport inverse (`indexAtX`) now
   matches `xForIndex` for non-zero offsets, so panned/future slices render their
   real candles instead of a blank plot. The DOM/tape column, draw strip, status
   bar and rails use the Eclipse frosted-glass classes again (translucent tint +
-  blur) with rounded 12–14px corners, and the page is translucent over the app
+  blur) with rounded 12â€“14px corners, and the page is translucent over the app
   background so the frost is visible; only the canvas stays opaque for contrast.
   Tests: canvas 13, charts 22, catalog 4. docs updated:
-  `docs/charting-and-orderflow.md` §8.10, `docs/CHANGELOG.md`.
+  `docs/charting-and-orderflow.md` Â§8.10, `docs/CHANGELOG.md`.
 
-- **fix(desktop): RUNTIME_UNAVAILABLE — the desktop no longer marks its own
+- **fix(desktop): RUNTIME_UNAVAILABLE â€” the desktop no longer marks its own
   harness as remote.** `channelEnv()` exported `HARNESS_PY_URL` pointing at the
   channel's loopback port, but the runtime-target rule added the same day
   treats ANY explicit URL as an operator-declared target and refuses to spawn
@@ -384,7 +345,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   same URL), so the runtime spawns again and a real operator `HARNESS_PY_URL`
   override still survives. Verified on Stable 0.4.32: harness 8767 boots and
   serves. Tests: `src/lib/harness/channel-env.test.ts` (1) plus the updated
-  `src/lib/desktop/channels.contract.test.ts` contract. no doc change — bug
+  `src/lib/desktop/channels.contract.test.ts` contract. no doc change â€” bug
   fix, contracts unchanged.
 
 - **feat(charts): themed terminal chrome, usable drawing rail, searchable symbols.**
@@ -394,15 +355,15 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   redundant brand/clock strip and the Crypto quick-pick group were removed. The
   draw rail is now icon-only and adds **ray, arrow, note, long position and short
   position** (2R auto-target) to trend/level/time/box/fib/measure; the canvas
-  engine creates and renders all of them. +/− and wheel zoom now use fixed
+  engine creates and renders all of them. +/âˆ’ and wheel zoom now use fixed
   factors, keep the live edge pinned while at the live edge, show the bars-in-view
   readout, and the wheel keeps the cursor anchor when scrolled back. Symbol search
   merges JDDS with a local crypto/equity catalogue and shows popular/matches, a
-  "Chart <SYM>" fallback and an empty state — so typing `BTC`, `AAPL` or an
+  "Chart <SYM>" fallback and an empty state â€” so typing `BTC`, `AAPL` or an
   unknown ticker always produces recommendations. Tests: `symbol-catalog.test.ts`
-  (4). docs updated: `docs/charting-and-orderflow.md` §8.10, `docs/CHANGELOG.md`.
+  (4). docs updated: `docs/charting-and-orderflow.md` Â§8.10, `docs/CHANGELOG.md`.
 
-- **feat(investor-eye): God's Eye parity pass — black surface, real night
+- **feat(investor-eye): God's Eye parity pass â€” black surface, real night
   globe, satellites, flights, imagery, Ask the Map, header hidden.** Removes the
   blue/glow map surface and the surface toggle; the 2D fill is neutral
   `#0b0d10` with hairline borders. The globe now uses a bundled NASA VIIRS
@@ -423,7 +384,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 - **feat(charts): Tradoor-style DOM + tape terminal, live Binance book/tape.**
   The Charts right column is now a flat, dense terminal panel: a six-column DOM
   ladder (traded volume, bids, sold, price, bought, asks) with a footer
-  (Vol / Δ / Range / Spread) and a time & sales tape underneath, 16px rows and
+  (Vol / Î” / Range / Spread) and a time & sales tape underneath, 16px rows and
   1px separators. A new `/api/orderflow/live` proxies Binance's public
   `/api/v3/trades` and `/api/v3/depth` for crypto pairs, so the DOM and tape are
   populated on a fresh install without the collector (polled every 4s); stored
@@ -431,14 +392,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   Tradoor-style terminal strip (brand / charts / hotkeys / server / clock), and
   uses flat `#0a0b0d` panels with square corners via a page-scoped stylesheet.
   Layout and interaction are reimplemented from the Tradoor terminal's public
-  UI (AGPL-3.0) — no code was copied. Also stubs satellite.js's WASM barrel in
+  UI (AGPL-3.0) â€” no code was copied. Also stubs satellite.js's WASM barrel in
   `next.config.ts` so the webpack build no longer pulls `node:module` /
   `node:worker_threads`; the pure-JS SGP4 path is all Investor Eye uses.
   Tests: `charts-dom.test.tsx` (4). docs updated:
-  `docs/charting-and-orderflow.md` §8.10, `docs/CHANGELOG.md`.
+  `docs/charting-and-orderflow.md` Â§8.10, `docs/CHANGELOG.md`.
 
 - **feat(charts): Binance candles + a true full-window terminal page.** Crypto
-  symbols (`BTC`, `BTCUSDT`, `ETH-USD`, …) now resolve through Binance's public
+  symbols (`BTC`, `BTCUSDT`, `ETH-USD`, â€¦) now resolve through Binance's public
   `/api/v3/klines` (no key) before Yahoo, so intraday candles carry real base-
   asset volume instead of Yahoo's zero-volume rows
   (`src/lib/chart/providers/binance-klines.ts`, wired into `/api/price-history`
@@ -447,23 +408,23 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   the chart owns the whole window, the page chrome is tighter (1px gutters,
   smaller radii), and the header offers BTC/ETH/SOL quick picks that switch the
   market to CRYPTO. Tests: `binance-klines.test.ts` (8). docs updated:
-  `docs/charting-and-orderflow.md` §8.10, `docs/CHANGELOG.md`.
+  `docs/charting-and-orderflow.md` Â§8.10, `docs/CHANGELOG.md`.
 
 - **feat(charts): flowsurface-style orderflow dock (tape/ladder/TPO/big/depth).**
-  The Charts page's right column is now a two-mode panel — the orderflow dock
-  (the flowsurface pane) and the indicator/study settings — inline from `lg` and
+  The Charts page's right column is now a two-mode panel â€” the orderflow dock
+  (the flowsurface pane) and the indicator/study settings â€” inline from `lg` and
   an overlay below it. The dock reads real stored prints from the new
   `GET /api/orderflow/trades` and computes a taker tape, price ladder, 30-minute
-  TPO profile (POC + 70% value area), big prints (≥ $100k notional) and a flow
+  TPO profile (POC + 70% value area), big prints (â‰¥ $100k notional) and a flow
   summary (delta, buy share) in the pure `src/lib/orderflow/tape.ts`. The ladder
   prefers a real book from the new `GET /api/orderflow/depth` and states when the
   venue stores none; the Depth tab is explicitly unavailable without snapshots.
   Draw-strip buttons (Tape/Ladder/TPO/Big) and the Studies rail now open the
-  matching tab; every empty state names what is missing. Also: header +/− now
+  matching tab; every empty state names what is missing. Also: header +/âˆ’ now
   keeps the live edge pinned instead of scrolling the newest bars away, and the
   Reset button resets the viewport only (it no longer wipes timeframe/studies).
   Tests: `tape.test.ts` (8). docs updated: `docs/charting-and-orderflow.md`
-  §8.10, `docs/CHANGELOG.md`.
+  Â§8.10, `docs/CHANGELOG.md`.
 
 - **feat(investor-eye): opt-in live AIS, curated submarine cables, and a working
   PortWatch date query.** Adds an AISStream provider (key stored in the existing
@@ -477,7 +438,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   literals, and rejects `orderByFields=date`; the proxy now fetches daily rows in
   chunked id queries ordered by `ObjectId DESC`, trims locally, and falls back to
   per-id queries only for missed ids. The AIS key is editable inline in
-  Settings → Investor Eye (`InvestorEyeKeyProviders`), not only via env. Tests:
+  Settings â†’ Investor Eye (`InvestorEyeKeyProviders`), not only via env. Tests:
   `ais.test.ts` (4), `cables.test.ts` (4). docs updated:
   `docs/investor-eye-workbench.md`, `docs/CHANGELOG.md`.
 
@@ -545,7 +506,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 - **feat(investor-eye): rebuild the surface as a full-bleed God's Eye HUD.**
   The previous workbench still read as a dashboard: a framed map, card panels,
   and a side column squeezing the globe. This pass replaces the page shell with
-  a sensor-console grammar taken from the shipped GEV screenshots — full-bleed
+  a sensor-console grammar taken from the shipped GEV screenshots â€” full-bleed
   glow map, vertical icon rails, floating glass panels, HUD reticle/corner
   brackets/edge ticks, live UTC and event telemetry, and a bottom command dock
   with a real severity histogram. Panels now retire each other below 1180px so
@@ -592,7 +553,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   the current budget keeps ~15, so the first attempt fit and the retry path was
   never exercised. Threshold 14 sits between the base (~15) and tightened (~11)
   budgets, so the test again proves `context.retry` fires once and succeeds.
-  No product change — test-only. docs updated: `docs/CHANGELOG.md`.
+  No product change â€” test-only. docs updated: `docs/CHANGELOG.md`.
 
 - **feat(investor-eye): rebuild the page as a geospatial investment workbench.**
   REA'd `bilawalsidhu/gods-eye-view` (v0.3.0, 34-layer manifest, pure analyst
@@ -604,7 +565,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   rail (Brief / Exposure / Selection / Deep / Sources). New deterministic engines:
   country exposure rows, ranked explainable signals, six observed channel
   scenarios, portfolio-country weights, focus-radius filtering and a geodesic
-  map ring. Added a ⌘K command palette over layers, countries, events, scope and
+  map ring. Added a âŒ˜K command palette over layers, countries, events, scope and
   view. No fabricated data: quiet/unavailable states remain explicit and the
   composite's inputs are printed in the table. Tests: 11 new exposure cases,
   focus-ring/heat-intensity map cases, and server-rendered component cases;
@@ -615,12 +576,12 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 - **feat(charts): flowsurface-style rails and settings on the Charts page.** The
   symbol rail now shows live prices and % change for every watchlist item
   (batched quotes, deduped), the header carries the market badge, and the studies
-  rail exposes the active indicator's numeric inputs (period, std-dev, …) so
+  rail exposes the active indicator's numeric inputs (period, std-dev, â€¦) so
   indicators are configurable instead of fixed defaults. Both rails remain
   overlay drawers below `2xl`/`xl`. Tests: charts rails/header (7) still pass.
   docs updated: `docs/charting-and-orderflow.md`, `docs/CHANGELOG.md`.
 - **feat(charts): footprints from stored prints (query + canvas clusters).**
-  Adds `GET /api/orderflow/footprints` (symbol/timeframe/window → bucketed
+  Adds `GET /api/orderflow/footprints` (symbol/timeframe/window â†’ bucketed
   columns via the shared orderflow core, tick derived from observed prints,
   bounded at 120k trades / 400 columns) and a capability-gated **Footprint**
   toggle in the Draw strip. The canvas draws per-candle bid/ask cells split by
@@ -629,19 +590,19 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   enough), and fades candle bodies to keep the clusters readable. Short series
   now fit the plot width instead of hugging the right edge. Tests: footprint
   query 6, renderer cluster 1. Docs updated:
-  `docs/charting-and-orderflow.md` §8.9/§8.10, `docs/CHANGELOG.md`.
+  `docs/charting-and-orderflow.md` Â§8.9/Â§8.10, `docs/CHANGELOG.md`.
 - **feat(charts): visible-range volume profile + the orderflow data pipeline (P0).**
   The canvas engine now draws a visible-range **volume profile** from candle
   volume (the approximation flowsurface documents): volume spread across each
-  bar's low..high, buy/sell by direction, POC + 70% value area → VAH/VAL, labelled
-  `VP · candles`, with a persisted **Profile** toggle in the Draw strip. Adds the
+  bar's low..high, buy/sell by direction, POC + 70% value area â†’ VAH/VAL, labelled
+  `VP Â· candles`, with a persisted **Profile** toggle in the Draw strip. Adds the
   orderflow storage the footprint/DOM/tape panes need: `TradeTick` +
   `DepthSnapshot` Prisma models (pushed), `POST /api/orderflow/ingest` (bounded,
   deduped), `GET /api/orderflow/capabilities` (the rail's honest gate), pure
   Binance normalizers/stream framing, and an **opt-in** collector
-  (`BE_ORDERFLOW_COLLECTOR=1`, `BE_ORDERFLOW_SYMBOLS=…`) that batches prints/books
+  (`BE_ORDERFLOW_COLLECTOR=1`, `BE_ORDERFLOW_SYMBOLS=â€¦`) that batches prints/books
   into JDdS. Tests: profile 5, orderflow normalize/stream 8. Docs updated:
-  `docs/charting-and-orderflow.md` §8.9/§8.10, `docs/CHANGELOG.md`.
+  `docs/charting-and-orderflow.md` Â§8.9/Â§8.10, `docs/CHANGELOG.md`.
 - **feat(charts): replace the Charts page renderer with a native canvas engine.**
   The page no longer uses ECharts. `src/lib/chart/canvas/` now owns the pixels:
   pure scales (linear/log/percent, nice ticks, precision formatting), a
@@ -650,7 +611,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   candles/OHLC/line/area, volume, indicator panes + overlays, live price line and
   pill tag, crosshair with price/time tags, hovered-bar OHLC legend) and an
   imperative engine (DPR sizing, wheel zoom anchored at the cursor, drag pan,
-  double-click reset, `+ − 0 L`, viewport/pane callbacks). `CanvasChart` hosts it
+  double-click reset, `+ âˆ’ 0 L`, viewport/pane callbacks). `CanvasChart` hosts it
   with ResizeObserver, splitters and honest loading/empty states. Tests: engine
   math 13, renderer 4, host 3. The same engine now also has a drawing layer
   (trend/ray/level/time/box/fib/measure) with hit-test select, drag-to-move,
@@ -659,19 +620,19 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   the symbol combobox no longer auto-opens over the chart, the floating chat
   dock is hidden on this page, crowded time labels are thinned and the live tag
   follows the candle direction.
-  docs updated: `docs/charting-and-orderflow.md` §8.9/§8.10, `docs/CHANGELOG.md`.
+  docs updated: `docs/charting-and-orderflow.md` Â§8.9/Â§8.10, `docs/CHANGELOG.md`.
 - **feat(charts): wire the bar-unit viewport and resizable panes (C1).**
   `EclipseChartProvider` now owns a `HorizontalWorld`: `getViewport`,
   `setViewport`, `zoomViewport`, `goToLive` and `onViewport`; every `dataZoom`
-  converts percent↔world through `src/lib/chart/viewport.ts`, a **resize keeps
+  converts percentâ†”world through `src/lib/chart/viewport.ts`, a **resize keeps
   px-per-bar** instead of stretching the window, and zoom is exponential. The
-  page gains Live / + / − controls and `+ − 0 L` hotkeys. Panes are resizable:
+  page gains Live / + / âˆ’ controls and `+ âˆ’ 0 L` hotkeys. Panes are resizable:
   `getPaneLayout`/`setPaneHeight`/`onPanesChanged` plus a draggable splitter
   overlay in `ChartWidget`, with shared clamps and boundary maths in
   `src/lib/chart/panes.ts`. Tests: viewport 9, panes 5, header/rails 7.
   Remaining: horizontal split tree for multi-chart (C4), orderflow panes
-  (C3–C5, needs P0).
-  docs updated: `docs/charting-and-orderflow.md` §8.9, `docs/CHANGELOG.md`.
+  (C3â€“C5, needs P0).
+  docs updated: `docs/charting-and-orderflow.md` Â§8.9, `docs/CHANGELOG.md`.
 - **feat(charts): ship the Terminal Charts page (C0 + C1/C2 slice).** New
   `charts` tab placed directly under the Agent and above Dashboard, with a
   saved-order migration so existing navs get it in the right place. The page
@@ -679,8 +640,8 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   watchlist), header (search, quote, timeframes, chart type, indicators,
   templates), sticky O/H/L/C legend, drawing strip (cursor/trend/level/box/fib/
   measure/text), studies rail (indicators always; orderflow studies only when
-  `/orderflow/capabilities` reports trades/depth — no dead toggles), status bar
-  (source, bars, last bar, update age, errors) and `1–7` timeframe hotkeys.
+  `/orderflow/capabilities` reports trades/depth â€” no dead toggles), status bar
+  (source, bars, last bar, update age, errors) and `1â€“7` timeframe hotkeys.
   Layout persists to localStorage immediately and to JDdS via
   `GET/PUT /api/charts/layout`. Adds the bar-unit viewport maths
   (`src/lib/chart/viewport.ts`) ready to drive the provider, and the Python
@@ -688,7 +649,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   viewport (7), layout/store (8), header/rails SSR (7), shell migration (2), Python
   orderflow (12). Remaining: resizable pane tree + provider viewport wiring
   (C1), orderflow panes (C3+, needs the trade/depth engine).
-  docs updated: `docs/charting-and-orderflow.md` §8.9, `docs/NAVIGATION.md`,
+  docs updated: `docs/charting-and-orderflow.md` Â§8.9, `docs/NAVIGATION.md`,
   `docs/CHANGELOG.md`.
 - **docs(charting): plan the Terminal Charts page and the chart UX overhaul.**
   New `charts` tab in Terminal placed directly after the Agent and before
@@ -697,15 +658,15 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   grounded in flowsurface methods, the exact wire-up checklist (`app-tabs`,
   `sidebar/config`, i18n, palette, deep links, keep-alive, SDK/mobile nav,
   guards), a persisted layout/template document, performance budgets, and
-  phases C0–C5. C0 (tab + page skeleton + one chart) is independently shippable.
-  docs updated: `docs/charting-and-orderflow.md` §8, `docs/NAVIGATION.md`,
+  phases C0â€“C5. C0 (tab + page skeleton + one chart) is independently shippable.
+  docs updated: `docs/charting-and-orderflow.md` Â§8, `docs/NAVIGATION.md`,
   `docs/CHANGELOG.md`.
 - **docs(charting): analyse flowsurface end-to-end and specify Eclipse's
   orderflow build.** Read the whole of `flowsurface-rs/flowsurface` (221 Rust
   files, 110,672 lines: `indicator-engine` Apache-2.0, `exchange` MIT, `data`
-  and `src` GPL) and recorded the transferable methods — tick-safe units,
+  and `src` GPL) and recorded the transferable methods â€” tick-safe units,
   bar-unit viewport (`HorizontalWorld`/`XAxis`, exponential cursor zoom),
-  tick-axis stride selection, trade→bucket aggregation, footprints
+  tick-axis stride selection, tradeâ†’bucket aggregation, footprints
   (nearest-vs-side binning, per-kind cluster scaling, diagonal imbalance),
   POC/naked-POC lifecycle, volume profile/value area, TPO, historical-DOM RLE +
   grid ring, ladder/tape retention, the committed/working indicator runtime
@@ -716,15 +677,15 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   `src/lib/chart/orderflow/` (`units.ts`, `footprint.ts`, `profile.ts` + 21
   vitest cases) so the Python engine has one definition of "identical numbers".
   docs updated: `docs/charting-and-orderflow.md`, `docs/NAVIGATION.md`,
-  `docs/CHANGELOG.md`; no behavioural doc change elsewhere — no existing
+  `docs/CHANGELOG.md`; no behavioural doc change elsewhere â€” no existing
   contract, route or schema changed.
 - **fix(canvas): use the client-safe automation client in the dock panels.**
   `dock-panels.tsx` imported `automation-client`, which pulls the server-only
-  `python-runtime` → `settings` → `db` → `better-sqlite3` chain into the client
+  `python-runtime` â†’ `settings` â†’ `db` â†’ `better-sqlite3` chain into the client
   bundle; the live desktop UI failed to compile with `Module not found: Can't
   resolve 'fs'`. It now uses `automation-browser.ts` (fetch-only), which
   unblocked the running-window verification of the inline diff rows. No doc
-  change — internal import fix.
+  change â€” internal import fix.
 
 - **fix(charts): unblock the advertised `chart_annotate` tool.** The agent
   surface declared `chart_annotate` twice (one stray line) and no authorizer
@@ -750,7 +711,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 - **feat(chat): inline edit diffs and diagnostics in the tool row.** A file
   edit now opens with its bounded red/green diff in the row that made it
-  (Hermes-style), with `+N/−M`, `N errors` and the diagnostics list; the turn's
+  (Hermes-style), with `+N/âˆ’M`, `N errors` and the diagnostics list; the turn's
   change card is a compact summary. Every code event carries the executing
   `toolCallId` (task-local `ContextVar`), `code_edit` finally publishes its
   change as `fs.code_edit.applied`, `fs.*` previews may carry bounded redacted
@@ -765,9 +726,9 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   stops producing two identical CI runs (one `push`, one `pull_request`) and
   therefore two sets of check marks per commit. No gate was removed and no step
   made advisory: the PR run still reports both required contexts
-  (`typecheck · lint · unit · python · evals`, `python suite (windows)`) and the
-  `protect-main` ruleset still enforces them, so a real failure — the size-budget
-  overrun, SBOM drift, the flaky Windows test — still fails the merge. docs
+  (`typecheck Â· lint Â· unit Â· python Â· evals`, `python suite (windows)`) and the
+  `protect-main` ruleset still enforces them, so a real failure â€” the size-budget
+  overrun, SBOM drift, the flaky Windows test â€” still fails the merge. docs
   updated: `docs/DEPLOYMENT.md` (drift-watch triggers), `docs/OPEN-SOURCE-READINESS.md`,
   `docs/harness/failure-recovery.md`, `docs/CHANGELOG.md`.
 
@@ -793,12 +754,12 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   marks exactly one guarantee per figure, dashed outline is a scope or the
   rejected path, mono gutter annotations argue rather than label. New
   `scripts/make-readme-diagrams.js` + `npm run docs:readme-diagrams[:check]`
-  author the SVG and export the PNG with sharp — never a hand-edited bitmap.
+  author the SVG and export the PNG with sharp â€” never a hand-edited bitmap.
   Copy moves from the LangAlpha README: duelling convictions in "What it is",
   quoted prompts in the Use table, bold benefit-first lead-ins, alt text as the
   thesis sentence, and a Demo-vs-Armed comparison table that replaces four
   paragraphs of trading rules. Deleted `.github/assets/readme-hero.{svg,png}`.
-  docs updated: `docs/public-readme.md` (§1 order, §3 header rule, new §3a figure
+  docs updated: `docs/public-readme.md` (Â§1 order, Â§3 header rule, new Â§3a figure
   grammar, claim rows, copy rules 8-9), `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
 
 - **feat(context): widen compaction presets to eight window bands.** The preset
@@ -833,8 +794,8 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 - **feat(market): explicit live / delayed / unavailable source labels.** Every
   provider descriptor now derives `dataStatus` + `dataStatusReason` from adapter
   availability, credential state and declared timeliness (`market/providers.py::
-  data_status`): `realtime` → live, `delayed`/`eod`/`reference` → delayed, and
-  missing adapter/credential/declared cadence → unavailable (never guessed live).
+  data_status`): `realtime` â†’ live, `delayed`/`eod`/`reference` â†’ delayed, and
+  missing adapter/credential/declared cadence â†’ unavailable (never guessed live).
   Tests: `python/tests/test_market_data_status_w21.py` (5). docs updated:
   `docs/data-sources.md`, `docs/harness/langalpha-improvement-plan.md`,
   `docs/NAVIGATION.md`, `docs/CHANGELOG.md`; size pin raised.
@@ -906,7 +867,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   button on the history chart lists the symbol's annotations with comment counts;
   selecting one opens `annotation-thread.tsx`, which lists the thread and adds a
   comment under the same source-or-opinion rule, then refreshes the mark label
-  (`label · N`). It reuses the existing
+  (`label Â· N`). It reuses the existing
   `GET/POST /charts/annotations/{id}/comments` routes. Tests:
   `src/components/charts/annotation-thread.test.tsx` (3) and
   `annotation-picker.test.ts` (6). docs updated: `docs/chart-engine.md`,
@@ -932,7 +893,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   annotation (`ChartAnnotationComment`), with the same source-or-opinion rule;
   `chart_annotate` gains `comment`/`comments`, the runtime exposes
   `GET/POST /charts/annotations/{id}/comments`, and `ChartAnnotation.commentCount`
-  is returned with the list so the ECharts mark label shows `label · N`.
+  is returned with the list so the ECharts mark label shows `label Â· N`.
   Tests: `python/tests/test_chart_annotations.py` (10) and
   `src/lib/charts/annotations.test.ts` (7). docs updated:
   `docs/chart-engine.md`, `docs/harness/langalpha-improvement-plan.md`,
@@ -1022,7 +983,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   and an explicit argument still wins. `ContextBudget.compaction_warning` reports
   pressure and what will be folded before truncation. `run.timings` records
   `promptTokens`/`cachedTokens`/`cachedRatio` from `model.completed`, and the graph
-  emits `cachedTokens` from provider usage details — never an invented ratio.
+  emits `cachedTokens` from provider usage details â€” never an invented ratio.
   Tests: `python/tests/test_context_presets.py` (6), `test_run_timings.py` (+3),
   updated `test_context_budget.py`. ADR-H377. docs updated:
   `docs/harness/decisions.md`, `docs/harness/langalpha-comparison.md`,
@@ -1087,10 +1048,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   New runtime routes serve page metadata, one page raster at a bounded scale and
   one page's text lines with normalized boxes
   (`python/harness/artifacts/pdf_viewer.py`, `pypdfium2`). The viewer
-  (`src/components/artifacts/pdf-viewer.tsx`) loads only the current page ±1, has
-  prev/next + page field + page rail, 50–300% zoom, native text selection, and a
+  (`src/components/artifacts/pdf-viewer.tsx`) loads only the current page Â±1, has
+  prev/next + page field + page rail, 50â€“300% zoom, native text selection, and a
   "Quote in chat" action that hands the chat composer a bounded quote carrying
-  `name · p. N` and switches to chat. Corrupt/non-PDF/out-of-range are named
+  `name Â· p. N` and switches to chat. Corrupt/non-PDF/out-of-range are named
   errors. Tests: `python/tests/test_pdf_viewer.py` (9),
   `src/lib/artifacts/pdf-viewer.test.ts` (7),
   `src/components/artifacts/pdf-viewer.test.tsx` (5). ADR-H373. docs updated:
@@ -1128,7 +1089,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   never a pass. Tests:
   `python/tests/test_workbooks.py` (10: DCF, typed value, swapped formula, missing
   named range, broken grid, unavailable recalc, ranges/named refs, lazy IF,
-  registration, create→verify artifact round-trip). Registry 1,141 tools.
+  registration, createâ†’verify artifact round-trip). Registry 1,141 tools.
   ADR-H371. The `artifact-spreadsheet` skill now routes model spreadsheets to
   `workbook_create`/`workbook_verify` instead of a plain table.
   docs updated: `docs/harness/financial-modeling.md`, `docs/harness/decisions.md`,
@@ -1275,8 +1236,8 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   The budget check has been red since the portfolio/routers work landed without a
   pin; today's answer-first prompt split added `prompt_guides.py` and
   `answer_shape.py` on top (while `prompts.py` itself lost ~340 lines). Re-pinned
-  `scripts/size-budget.json` to the measured tree — total 575,973, `.` 43,938,
-  code 23,880, routers 25,579, portfolio 10,130 — so the next line over any of
+  `scripts/size-budget.json` to the measured tree â€” total 575,973, `.` 43,938,
+  code 23,880, routers 25,579, portfolio 10,130 â€” so the next line over any of
   those fails. `v0.4.32` is published (draft signed, `stable.json` uploaded, then
   released; `update.js --check` reports `latest signed release: v0.4.32`).
   docs updated: `docs/UPDATES.md` (release state), `docs/CHANGELOG.md`.
@@ -1327,7 +1288,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   coding turn gets `## Coding turn boundaries` while a finance turn does not.
   The QA pass found two real misroutes, fixed in `code/request_intent.py`:
   "how does my auth middleware work?" was `not_code` (missing concrete code
-  nouns: middleware/codebase/repository/useEffect/…), and a READ-ONLY directive
+  nouns: middleware/codebase/repository/useEffect/â€¦), and a READ-ONLY directive
   ("read the codebase or the README and explain it") was `code_change`, which
   granted the write profile for a read. A write verb paired with an object, a
   strong acquire verb, a symptom or a "bug" anywhere in the turn still keeps the
@@ -1340,7 +1301,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   in every open chat and desktop tab. They are now keyed by conversation id
   (`src/lib/agent/scoped-mode.ts`, with the landing `__new__` slot adopted by the
   first conversation); the selected values travel with the run
-  (`StartRunArgs` → provider options) instead of being re-read globally.
+  (`StartRunArgs` â†’ provider options) instead of being re-read globally.
   Tests: `src/lib/agent/scoped-mode.test.ts`. docs updated:
   `docs/ARCHITECTURE.md`, `docs/harness/multi-session-concurrency.md`.
 
@@ -1351,7 +1312,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   was never cancelled client-side; it was simply left without a visible tab.
   Tests: `src/lib/desktop/tabs.test.ts`. docs updated: `docs/ARCHITECTURE.md`.
 
-- **fix(bots): the "…" menu next to "+" opened an empty menu / threw.** Base UI
+- **fix(bots): the "â€¦" menu next to "+" opened an empty menu / threw.** Base UI
   requires a `Menu.Group` ancestor for `Menu.GroupLabel`; the Bots sidebar menu
   (and the bot text-size and Graph assistant menus) put a label directly in the
   popup, so mounting it threw `MenuGroupContext is missing`. Labels now live in
@@ -1387,7 +1348,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 - **test(python): isolate the runtime-lock directory.** `npm test` failed
   `test_main_allows_explicit_insecure_acknowledgement` whenever the desktop app
   was running, because the test tried to claim the live runtime's port-8765 lock.
-  The runner now points `BE_RUNTIME_DIR` at its existing temp dir. no doc change —
+  The runner now points `BE_RUNTIME_DIR` at its existing temp dir. no doc change â€”
   test-only harness isolation.
 
 - **refactor(ui): remove the Sources page and the always-on right rail.** The
@@ -1400,9 +1361,9 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 ## 2026-11-27
 
 - **docs(updates): record the published v0.4.31 manifest.** `desktop-release.yml`
-  built the Windows installer (`195,555,083` bytes, sha256 `622d4216…`) and the
-  prebuilt archive (`80,522,912` bytes, sha256 `60c3f211…`, buildId
-  `O858p8KbVNOQMn_Mme_xm`, lockHash `78c740b8…`) into a draft; `stable.json` was
+  built the Windows installer (`195,555,083` bytes, sha256 `622d4216â€¦`) and the
+  prebuilt archive (`80,522,912` bytes, sha256 `60c3f211â€¦`, buildId
+  `O858p8KbVNOQMn_Mme_xm`, lockHash `78c740b8â€¦`) into a draft; `stable.json` was
   signed locally with key id `47e545f302249385`, uploaded to the draft, and the
   release published. `node scripts/update.js --check` reports
   `latest signed release: v0.4.31`. docs updated: `docs/UPDATES.md` (release
@@ -1417,10 +1378,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   `stable.json` is uploaded to the draft before publishing.
   docs updated: `docs/CHANGELOG.md`, `docs/UPDATES.md` (release state).
 
-- **feat(rsl): Self-Improvement Memory (SIM) — the harness optimizer's own
+- **feat(rsl): Self-Improvement Memory (SIM) â€” the harness optimizer's own
   problem-keyed ledger.** RSL kept per-candidate attempt rows
   (`EvolutionStore.save_attempt`) but not *why* each edit existed, what it
-  predicted, or what it observed in another setting — so a model or benchmark
+  predicted, or what it observed in another setting â€” so a model or benchmark
   change forced the proposer to rediscover the same root causes. New
   `self_improvement/improvement_memory.py` implements the mechanism from
   arXiv:2611.18856: append-only problems keyed by normalised root cause text
@@ -1447,7 +1408,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   moved out of Startup to `%LOCALAPPDATA%\BlackEclipse\legacy-startup\` and the
   stray `OpenWithList` entry is removed; Startup holds only `Hermes_Gateway.vbs`.
   Nothing referenced the moved files (the proxy lane is deleted, and no
-  scheduled task / `Run` key ever pointed at them). no doc change — the lane's
+  scheduled task / `Run` key ever pointed at them). no doc change â€” the lane's
   removal is already documented in `docs/local-hostname.md` and
   `docs/environments.md`; this only finishes a machine-level leftover.
 
@@ -1459,18 +1420,18 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   `main`, and live at `https://dumbpabloo.github.io/BlackEclipse-V1.0/`. The
   repository description now carries the positioning sentence, the homepage points
   at the Pages site, and twelve finance/AI topics replace an empty topic list.
-  `pages.yml` and `public-readme.md` no longer tell the reader to enable Pages —
+  `pages.yml` and `public-readme.md` no longer tell the reader to enable Pages â€”
   they record that it is enabled and that a README-only push does not redeploy it.
-  docs updated: `docs/public-readme.md` (§8 publish path); `.github/workflows/pages.yml`
+  docs updated: `docs/public-readme.md` (Â§8 publish path); `.github/workflows/pages.yml`
   comment.
 
 - **docs(readme): the hero banner drops its logo lockup.** The first version repeated
   the eclipse mark and wordmark inside the banner, directly under the repository name
-  GitHub already renders. The banner is now purely typographic — eyebrow, the
-  positioning sentence, and the scope/version strip — so the headline carries the
+  GitHub already renders. The banner is now purely typographic â€” eyebrow, the
+  positioning sentence, and the scope/version strip â€” so the headline carries the
   page and the artwork no longer competes with the page chrome. Regenerated
   `.github/assets/readme-hero.png` from the SVG.
-  docs updated: `docs/public-readme.md` (§3 banner rule).
+  docs updated: `docs/public-readme.md` (Â§3 banner rule).
 
 - **docs(readme): the public front door is rebuilt around one positioning
   sentence, with Features / Use / Needs.** The README led with "the open-source
@@ -1488,14 +1449,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   (`site/index.html`) mirrors the same hero and sections, and every
   `dumbpabloo/black-eclipse` link (which 404s) is corrected to
   `BlackEclipse-V1.0`. Social card regenerated with the new tagline and `v0.4.30`.
-  docs updated: `docs/public-readme.md` (§1 order, §2 claim evidence, §3 figures,
-  §4 rule 6, §6 L2, new §8 landing page), `docs/OVERVIEW.md` (product definition),
+  docs updated: `docs/public-readme.md` (Â§1 order, Â§2 claim evidence, Â§3 figures,
+  Â§4 rule 6, Â§6 L2, new Â§8 landing page), `docs/OVERVIEW.md` (product definition),
   `docs/NAVIGATION.md` (public surface row), `docs/CHANGELOG.md`.
 
 - **fix(desktop): the taskbar badge shows the unread count, not a bare dot.**
   Windows painted one red disc from `SetOverlayIcon`, so the operator could not
   tell one waiting reply from twelve. `overlay_unread_image` now rasterizes the
-  count with a 3×5 bitmap font (3×/2× glyph scale for two digits and `99+`) on
+  count with a 3Ã—5 bitmap font (3Ã—/2Ã— glyph scale for two digits and `99+`) on
   the same red disc, sharing the supersampled circle and rim. The settings copy
   and the emitted `count` are unchanged, and the count still survives hide/show
   via `AppState`. Tests: `taskbar_icon_tests`.
@@ -1521,7 +1482,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   died during COLLECTION with `duplicate column name: recoveredCall` (exit 2)
   before running a test. `pytest-parallel.js` now accepts a per-worker env
   factory and `test-python.js` gives each worker its own DB pair.
-  no doc change — test-runner infrastructure.
+  no doc change â€” test-runner infrastructure.
 
 - **feat(harness): cooperative drain, activity heartbeat, retention and honest
   wait/reconnect state.** Completes the parallel-chat reliability work: the
@@ -1530,10 +1491,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   event (transient deltas included) and the watchdog treats fresh activity as
   live; `model.queued`/`model.rate_limited` are persisted per run via
   `model_runtime/run_events.py` and the chat shows "Waiting for provider
-  capacity…" / "Connection lost — reconnecting…" instead of a bare spinner; the
+  capacityâ€¦" / "Connection lost â€” reconnectingâ€¦" instead of a bare spinner; the
   desktop tab strip marks a tab whose conversation still has a live run.
   `python/harness/retention.py` + `npm run memory:prune` prune terminal-run child
-  rows (dry run by default) and checkpoint the WAL — a live dry run against the
+  rows (dry run by default) and checkpoint the WAL â€” a live dry run against the
   multi-GB store reported 800 terminal runs / 36,583 events eligible at 30 days
   (no deletion performed). Tests: `test_run_activity.py`, `test_retention.py`,
   `test_runtime_drain.py`, `test_model_run_events.py`, the watchdog/parallel-tool
@@ -1564,13 +1525,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   re-pin. `test_phase_s_stabilization.py` updated for the new `main.py`
   measurement. Also made the port-ownership child test inject the package root
   into `sys.path` (the vendored interpreter ignores `PYTHONPATH`).
-  no doc change — test-only.
+  no doc change â€” test-only.
 
 - **test(runner): make the port-ownership child see `harness` under the vendored
   interpreter.** The full suite runs from the repo root with the vendored
   Python, whose `_pth` ignores `PYTHONPATH`; the test now injects the package
   root into the child's `sys.path` (same launcher pattern as the test runner).
-  no doc change — test-only.
+  no doc change â€” test-only.
 
 - **test(registry): regenerate the published tool manifest.** The webhook
   trigger and external-agent action changed the tool schema, so
@@ -1620,7 +1581,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   `/api/bots/rooms`, so a cleared snapshot no longer orphans transcripts.
   Adds a real minimal **ACP client** (`python/harness/acp_client.py`): a
   `run_external_agent` action launches an external agent over stdio JSON-RPC
-  (`initialize → session/new → session/prompt`), streams text, denies
+  (`initialize â†’ session/new â†’ session/prompt`), streams text, denies
   permission requests unless explicitly allowed, and exposes command/args on the
   bot detail page (operator-only; not exposed to `bot_create`/`bot_update`).
   The full ACP SDK surface is intentionally not implemented.
@@ -1675,7 +1636,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 - **feat(portfolio): the Funds UI reads the authoritative engine, preserves
   every transaction type, persists cost basis, and reports tax lots.** Adds a
-  pure `engine-stats.ts` mapper (`POST /portfolio/{id}/query` → widget stats) and
+  pure `engine-stats.ts` mapper (`POST /portfolio/{id}/query` â†’ widget stats) and
   `use-engine-fund-stats.ts` for the fund list, so workspace and cards show the
   engine's positions/cost basis/realized P&L instead of a second TypeScript lot
   engine; the client FIFO/LIFO path is now a labelled `PREVIEW` fallback. Adds
@@ -1712,8 +1673,8 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   Adds `LedgerAttachment` (artifact id + checksum + note, no copied bytes) and
   `ledger_attach_document` / `ledger_list_attachments` /
   `ledger_detach_document` / `ledger_verify_attachment`, plus
-  `GET|POST /ledger/{id}/attachments`, `DELETE …/attachments/{id}` and
-  `GET …/attachments/{id}/verify`. `get_entry` now returns `attachments`.
+  `GET|POST /ledger/{id}/attachments`, `DELETE â€¦/attachments/{id}` and
+  `GET â€¦/attachments/{id}/verify`. `get_entry` now returns `attachments`.
   Attach refuses a missing/unhashed artifact (`ARTIFACT_NOT_FOUND` /
   `ARTIFACT_UNHASHED`); verify reports `MATCHED`, `CHANGED` or `MISSING`.
   Attach/detach are audited and therefore sealed by the hash chain. Tests:
@@ -1754,11 +1715,11 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 - **feat(ledger): year-end closing entries and retained-earnings roll-forward.**
   Adds `ledger_year_end_preview` / `ledger_close_fiscal_year` and
-  `GET /ledger/{id}/year-end/preview` + `POST …/year-end/close`. The closing
+  `GET /ledger/{id}/year-end/preview` + `POST â€¦/year-end/close`. The closing
   entry is dated the first day of the next fiscal year, zeroes every revenue/
   expense account, and posts the balancing net income to the active
   `EQUITY/RETAINED` account (a net loss debits it). It is idempotent
-  (`source=year_end_close`, `externalId=ye:<yearEnd>`; retry → `ALREADY_CLOSED`),
+  (`source=year_end_close`, `externalId=ye:<yearEnd>`; retry â†’ `ALREADY_CLOSED`),
   and P&L readers (`income_statement`, indirect cash flow) omit closing rows
   while the trial balance / balance sheet include them. A year with no activity
   is `YEAR_END_NOT_READY`; a chart without a retained account is
@@ -1772,7 +1733,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   by `ledger_dimension_summary` / `GET /ledger/{id}/dimensions/{dimension}`
   (cash lines excluded, unassigned explicit). Adds `LedgerBudget` +
   `LedgerBudgetLine`, `ledger_budget_create/list/variance` and
-  `GET|POST /ledger/{id}/budgets` + `…/variance`: actuals are journal movements,
+  `GET|POST /ledger/{id}/budgets` + `â€¦/variance`: actuals are journal movements,
   assigned to the most specific account+dimension budget line, signed in the
   account's natural direction, with `favorable` and an explicit `unbudgeted`
   bucket. Adds `ledger_cash_runway` / `GET /ledger/{id}/runway`: trailing
@@ -1797,7 +1758,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 - **feat(portfolio): per-account cash and lot separation on PortfolioAccount.**
   Wires the existing table: `portfolio_create_account/list/update/delete` tools
-  and `GET|POST /portfolio/{id}/accounts` + `PATCH|DELETE …/{accountId}`;
+  and `GET|POST /portfolio/{id}/accounts` + `PATCH|DELETE â€¦/{accountId}`;
   `account_id` on transactions, tax lots and add/remove/update position. `read`
   returns `accounts[]` with cash/net deposits/dividends/open positions/open lots
   plus an explicit synthetic `Unassigned` bucket, and reconciles
