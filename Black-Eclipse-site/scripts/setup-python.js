@@ -8,18 +8,34 @@ const { execSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
-const vendored = path.join(__dirname, "vendor", "python", "python.exe");
+// Windows ships the embeddable zip (`python.exe`); macOS/Linux ship a
+// python-build-standalone tree (`bin/python3`) from setup-portable-python.js.
+// This must match `doctor.js` / `setup-portable-python.js`: hardcoding
+// `python.exe` made macOS/Linux fall through to the system python3, which is
+// PEP 668 "externally managed" on CI runners — pip refused, the chart stack
+// stayed missing, and the release job exited 1 after the portable runtime had
+// already been installed correctly.
+const vendored = path.join(
+  __dirname,
+  "vendor",
+  "python",
+  process.platform === "win32" ? "python.exe" : path.join("bin", "python3")
+);
 const requirements = path.join(__dirname, "..", "python", "requirements.txt");
 const analysisRequirements = path.join(__dirname, "..", "python", "analysis-requirements.txt");
 
-// The SANDBOX runs in the vendored interpreter (`interpreter_path()` resolves
-// `scripts/vendor/python/python.exe`), never in whatever Python happens to be
-// on PATH. So on Windows the vendored one is provisioned FIRST and used for
-// every install — a system Python cannot serve the sandbox.
-if (process.platform === "win32" && !fs.existsSync(vendored)) {
+// The SANDBOX runs in the vendored interpreter, never in whatever Python
+// happens to be on PATH. So the vendored one is provisioned FIRST and used for
+// every install — a system Python cannot serve the sandbox. Windows uses the
+// embedded zip; macOS/Linux use the portable build, which is also what a
+// packaged install ships.
+const supportsVendored = ["win32", "darwin", "linux"].includes(process.platform);
+if (supportsVendored && !fs.existsSync(vendored)) {
+  const provisioner =
+    process.platform === "win32" ? "setup-embedded-python.js" : "setup-portable-python.js";
   console.log("[setup] Provisioning the vendored Python the sandbox runs in...");
   try {
-    execSync(`node "${path.join(__dirname, "setup-embedded-python.js")}"`, { stdio: "inherit" });
+    execSync(`node "${path.join(__dirname, provisioner)}"`, { stdio: "inherit" });
   } catch {
     console.warn("[setup] Could not provision the vendored Python. The analysis sandbox");
     console.warn("         will report SANDBOX_UNAVAILABLE until it exists.");
