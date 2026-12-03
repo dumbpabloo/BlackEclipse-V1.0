@@ -15,9 +15,9 @@ sources, and keep a durable record of what they did — on your machine, with yo
 
 <br />
 
-[![Download for Windows](.github/assets/download-windows.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) [![Download for macOS](.github/assets/download-macos.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-mac-arm64.dmg) [![macOS (Browser Version)](.github/assets/download-macos-browser.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest) [![Linux (Browser Version)](.github/assets/download-linux.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest) [![Join the Discord](.github/assets/join-discord.svg)](https://discord.gg/vR6MPAYcuW)
+[![Download for Windows](.github/assets/download-windows.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) [![macOS (Browser Version)](.github/assets/download-macos-browser.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest) [![Linux (Browser Version)](.github/assets/download-linux.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest) [![Join the Discord](.github/assets/join-discord.svg)](https://discord.gg/vR6MPAYcuW)
 
-<sub>Windows 10/11 x64 · macOS Apple silicon (M-series) · **macOS/Linux Browser Version** buttons open the latest GitHub Release in your browser, so they work on any device · Linux desktop is opt-in (not a supported installer yet) · unsigned installers — [verify the SHA-256](#install) first · [all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)</sub>
+<sub>Windows 10/11 x64 · **macOS/Linux Browser Version** buttons open the latest GitHub Release in your browser, so they work on any device · Linux desktop is opt-in (not a supported installer yet) · unsigned installer — [verify the SHA-256](#install) first · [all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)</sub>
 
 <br />
 
@@ -147,7 +147,6 @@ capability instead of blocking the install.
 | Platform | File |
 |---|---|
 | Windows 10/11 (x64) | [BlackEclipse-Setup.exe](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) |
-| macOS (Apple silicon) | [BlackEclipse-mac-arm64.dmg](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-mac-arm64.dmg) |
 | macOS / Linux (Browser Version) | [All releases in your browser](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest) |
 
 [all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases). Linux
