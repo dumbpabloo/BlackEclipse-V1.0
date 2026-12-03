@@ -1,7 +1,7 @@
 ---
 title: Install
 status: Current
-last-verified: 2026-11-21
+last-verified: 2026-12-02
 ---
 
 # Install
@@ -35,9 +35,8 @@ irm https://raw.githubusercontent.com/dumbpabloo/BlackEclipse-V1.0/main/Black-Ec
 
 Files: [`scripts/install-release.ps1`](../scripts/install-release.ps1),
 [`scripts/install-release.sh`](../scripts/install-release.sh). The `.sh` script
-still handles Linux/macOS, but **those builds are not published yet**, so there is
-no advertised one-command install for them — see
-[macOS and Linux](#macos-and-linux-not-published-yet).
+handles macOS (Apple silicon) and Linux; macOS is published, Linux is not — see
+[macOS](#macos-apple-silicon) and [Linux](#linux-not-published-yet).
 
 | Flag (`.ps1` / `.sh`) | Effect |
 |---|---|
@@ -49,9 +48,9 @@ no advertised one-command install for them — see
 | `-Repo <owner/name>` / `--repo <owner/name>` | Override the release repository |
 
 Windows installs per-user to `%LOCALAPPDATA%\Programs\BlackEclipse` (no
-administrator prompt). Linux installs the `.deb` through `apt-get`/`dpkg`, and
-macOS copies `Black Eclipse.app` to `/Applications` — both paths work in the
-scripts but are dormant until those artifacts are published.
+administrator prompt). macOS mounts the `.dmg` and copies `Black Eclipse.app` to
+`/Applications`. Linux installs the `.deb` through `apt-get`/`dpkg`, but that path
+is dormant until the artifact is published.
 
 The Windows setup window reports a few **coarse phases** — removing the previous
 version, installing application files, offline packs — instead of one line per
@@ -80,8 +79,9 @@ stronger chain: the Ed25519-signed update manifest that the app itself verifies
 enabled (`config/updates.json` `published: false`), so no install path claims
 signature verification today.
 
-Windows is the only platform that currently publishes `SHA256SUMS.txt`; the
-scripts say so and continue with the printed digest when it is absent.
+Windows is the only platform that currently generates `SHA256SUMS.txt`; the
+scripts say so and continue with the printed digest when it is absent (today
+that includes macOS).
 
 ## After install
 
@@ -116,37 +116,50 @@ installer, which already contains every pack.
 Removing the app does not delete your data directory; delete it yourself if you
 want a truly clean slate.
 
-## macOS and Linux (not published yet)
+## macOS (Apple silicon)
 
-The release workflow still produces both — a `.dmg` (Apple silicon) and a `.deb`
-(amd64) — but neither is published or advertised: only Windows has a download
-button and a release asset. That is a scope decision, not a missing build.
+The `.dmg` is **published and advertised**: every tag push builds
+`macos-latest`, and the release body carries a row for
+`BlackEclipse-mac-arm64.dmg`. The README button resolves
+`releases/latest/download/BlackEclipse-mac-arm64.dmg`.
 
-**Turning macOS on later:**
+**Only Apple silicon is produced** (`macos-latest` is an arm64 runner). An Intel
+Mac cannot launch the arm64 binary, so there is no Intel download; do not add an
+`x64` button without a matching build.
 
-1. Join the Apple Developer Program and add `APPLE_ID`, `APPLE_TEAM_ID` and
-   `APPLE_APP_PASSWORD` as repository secrets. The workflow's notarisation step
-   (C5) is already written and stays skipped until they exist. An unsigned
-   `.dmg` still installs, but Gatekeeper blocks the first launch until the user
-   right-clicks → **Open** (or runs
-   `xattr -dr com.apple.quarantine "/Applications/Black Eclipse.app"`) — a poor
-   first impression for a fund or a home user.
-2. Run the workflow by hand: `tag: vX.Y.Z`, `only: macos-latest`,
-   `upload_release: true`. It attaches the `.dmg` to the same release, without
-   re-drafting or unpublishing it.
-3. Restore the macOS button in `README.md`
-   (`releases/latest/download/BlackEclipse-mac-arm64.dmg`), and re-add its row to
-   the signing/checksum table.
+**First open is blocked by Gatekeeper.** The build is ad-hoc signed, not
+notarised (phase **C5**). The user sees "Apple cannot check it for malicious
+software", which reads as a failed download but is a signature warning:
 
-Linux is the same minus notarisation: run `only: ubuntu-latest` and restore the
-button.
+1. Open the `.dmg` and drag **Black Eclipse** into **Applications**.
+2. In **Applications**, right-click the app → **Open** → **Open**. A
+   double-click the first time only offers to move it to the Trash.
+3. If it still refuses, `xattr -dr com.apple.quarantine "/Applications/Black Eclipse.app"`.
 
-**How those users update later.** Exactly like Windows today: a packaged install
-has no git checkout, so the in-app updater cannot rebuild it — they install the
-new `.dmg`/`.deb`. The release page is the download page; re-running the backfill
-is what publishes the new build. True in-app updates for packaged installs on
-every platform would mean adopting Tauri's updater plugin — a separate, larger
-change.
+The `.sh` one-command install avoids step 2: a `curl` download carries no
+quarantine flag. It still prints the digest, but re-checks it against
+`SHA256SUMS.txt` only when that file exists — macOS does not generate one yet.
+
+**Removing the warning for everyone** needs the Apple Developer Program ($99/yr):
+
+1. Add `APPLE_ID`, `APPLE_TEAM_ID` and `APPLE_APP_PASSWORD` as repository
+   secrets. The notarisation step (C5) is already written and stays skipped until
+   they exist.
+2. The next tag notarises and staples the `.dmg`; no other change is needed.
+
+## Linux (not published yet)
+
+The workflow builds `BlackEclipse-linux-amd64.deb` on request
+(`only: ubuntu-latest`, `upload_release: true`) but it is not published or
+advertised: no README button and no release-body row. Publishing it is the same
+three-step change as macOS, minus notarisation.
+
+## How packaged installs update
+
+Exactly like Windows: a packaged install has no git checkout, so the in-app
+updater cannot rebuild it — the user installs the new `.dmg`/`.deb`. The release
+page is the download page. True in-app updates for packaged installs on every
+platform would mean adopting Tauri's updater plugin — a separate, larger change.
 
 ## Changing the delivery path
 

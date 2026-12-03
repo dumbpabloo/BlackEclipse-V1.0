@@ -15,9 +15,9 @@ sources, and keep a durable record of what they did — on your machine, with yo
 
 <br />
 
-[![Download for Windows](.github/assets/download-windows.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) [![Join the Discord](.github/assets/join-discord.svg)](https://discord.gg/vR6MPAYcuW)
+[![Download for Windows](.github/assets/download-windows.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) [![Download for macOS](.github/assets/download-macos.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-mac-arm64.dmg) [![Join the Discord](.github/assets/join-discord.svg)](https://discord.gg/vR6MPAYcuW)
 
-<sub>Windows 10/11 x64 · unsigned installer — [verify the SHA-256](#install) first · [all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)</sub>
+<sub>Windows 10/11 x64 · macOS Apple silicon (M-series) · unsigned installers — [verify the SHA-256](#install) first · [all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)</sub>
 
 <br />
 
@@ -120,8 +120,8 @@ seeded market-data vault.
 
 | Need | Detail |
 |---|---|
-| **Operating system** | Windows 10/11 (x64). macOS and Linux builds exist but are not published yet |
-| **Administrator rights** | **None** — per-user install to `%LOCALAPPDATA%\Programs\BlackEclipse` |
+| **Operating system** | Windows 10/11 (x64) or macOS on Apple silicon (M1/M2/M3/M4). Intel Macs and Linux are not supported yet |
+| **Administrator rights** | **None** — Windows installs per-user to `%LOCALAPPDATA%\Programs\BlackEclipse`; macOS copies one app to `Applications` |
 | **Node.js, Python, SQLite** | **Not required** — all three ship inside the payload |
 | **Account, sign-in, telemetry** | **None** — the app runs entirely on your machine |
 | **Download size** | ~141 MB for the core; optional feature packs download on demand |
@@ -142,9 +142,27 @@ capability instead of blocking the install.
 
 ## Install
 
-**Download the app.** Windows 10/11 (x64):
-[BlackEclipse-Setup.exe](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) ·
+**Download the app.**
+
+| Platform | File |
+|---|---|
+| Windows 10/11 (x64) | [BlackEclipse-Setup.exe](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) |
+| macOS (Apple silicon) | [BlackEclipse-mac-arm64.dmg](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-mac-arm64.dmg) |
+
 [all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases).
+
+**On macOS, first open needs one extra step.** The `.dmg` is not notarised yet,
+so Gatekeeper says it cannot verify the developer. That is expected, not a
+corrupt download:
+
+1. Open the `.dmg` and drag **Black Eclipse** into **Applications**.
+2. In **Applications**, **right-click** the app → **Open** → **Open**.
+   Double-clicking the first time only offers to move it to the Trash.
+3. If macOS still refuses, run
+   `xattr -dr com.apple.quarantine "/Applications/Black Eclipse.app"` in
+   Terminal, then open it normally.
+
+The macOS build is Apple silicon only; an Intel Mac cannot run it.
 
 **Or install from a terminal** — the same artifact, verified and installed:
 
@@ -154,8 +172,18 @@ irm https://raw.githubusercontent.com/dumbpabloo/BlackEclipse-V1.0/main/Black-Ec
 ./install-release.ps1
 ```
 
-The script resolves `releases/latest`, compares the download against the release's
-SHA-256, and can pin an exact version (`-Version`) or digest (`-Sha256`). Details:
+```bash
+# macOS Apple silicon — fetches the .dmg, verifies it and copies the app
+curl -fsSL https://raw.githubusercontent.com/dumbpabloo/BlackEclipse-V1.0/main/Black-Eclipse-site/scripts/install-release.sh -o install-release.sh
+bash install-release.sh
+```
+
+The script download does not carry the browser's quarantine flag, so it usually
+opens without the right-click step.
+
+The scripts resolve `releases/latest`, compare the download against the release's
+SHA-256 when it publishes one, and can pin an exact version
+(`-Version` / `--version`) or digest (`-Sha256` / `--sha256`). Details:
 [docs/install.md](Black-Eclipse-site/docs/install.md).
 
 **From source** — for contributors:
@@ -166,8 +194,9 @@ npm install              # also provisions the Python agent runtime
 npm run desktop:refresh  # build + open the desktop app (port 3100)
 ```
 
-**Verify before you run it.** The installer is unsigned and Windows will warn. Releases
-publish `SHA256SUMS.txt`; to check by hand:
+**Verify before you run it.** The installers are unsigned; Windows SmartScreen and
+macOS Gatekeeper both warn. Releases publish `SHA256SUMS.txt` for the Windows
+installer — check it by hand:
 
 ```powershell
 Get-FileHash .\BlackEclipse-Setup.exe -Algorithm SHA256

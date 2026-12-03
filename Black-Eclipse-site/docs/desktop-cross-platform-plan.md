@@ -1,7 +1,7 @@
 ---
 title: Desktop Cross-Platform Plan
 status: Proposed
-last-verified: 2026-11-11
+last-verified: 2026-12-02
 ---
 
 # Cross-platform plan
@@ -15,10 +15,16 @@ without forking the application or rewriting the UI.
 | --- | --- |
 | **C0** shell portability | **verified** — compiles for Linux in CI; six call sites guarded |
 | **C1** Linux packaging | **verified** — `black-eclipse-linux` artifact (133 MB) produced by `ubuntu-latest` |
-| **C2** macOS packaging | **verified** — `black-eclipse-macos` artifact (147 MB) produced by `macos-latest` |
+| **C2** macOS packaging | **published** — `BlackEclipse-mac-arm64.dmg` ships on every tag push since 2026-12-02 (Apple silicon only, ad-hoc signed) |
 | **C3** per-platform packs | **done** — manifest carries `target`; archives are per-platform |
 | **C4** CI matrix | **verified** — run `43066805555`: **windows ✅ macOS ✅ linux ✅** |
 | **C5** notarisation | **skeleton, gated on secrets** — `notarytool` + `stapler` skip cleanly without them |
+
+**Decision taken (2026-12-02):** ship the unsigned Apple-silicon `.dmg` on every
+tag and document the Gatekeeper right-click step, rather than wait for C5. This
+answers §9 question 2 ("acceptable for v1 with right-click instructions"). Intel
+Macs stay unsupported until a separate x64 build exists; C5 remains the fix for
+the warning itself.
 
 ### CI evidence (run 43084460874, commit 9180767) — builds **and runs**
 
