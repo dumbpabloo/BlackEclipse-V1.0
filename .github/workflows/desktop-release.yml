@@ -355,9 +355,10 @@ jobs:
         run: |
           npm run desktop:bundle
           ls -l dist/BlackEclipse-linux-*.deb
-          # The README button is pinned to this exact name. If the runner arch
-          # ever changes, fail here rather than publish a release whose button
-          # 404s - update download-linux.svg and the README link together.
+          # The direct-download alias a backfilled Linux release attaches. The
+          # README's Linux (Browser Version) button opens the releases page, so a
+          # normal tag release is not required to carry this file. If the runner
+          # arch ever changes, fail here rather than ship a misnamed asset.
           test -f dist/BlackEclipse-linux-amd64.deb
 
       - name: Build the macOS app and dmg

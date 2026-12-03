@@ -24,11 +24,12 @@
 
 const DEFAULT_REPO = process.env.BLACK_ECLIPSE_REPO || "dumbpabloo/BlackEclipse-V1.0";
 
-// The aliases the README buttons point at. The release workflow asserts the
-// Windows asset exists before it publishes, so a name here that 404s on a public
-// repo is a publication problem, not a naming one. macOS is built by every tag
-// push and must be present too; the release job fails a tag when the macOS build
-// went green but uploaded no `.dmg`.
+// The aliases the README's direct-download buttons point at. The release workflow
+// asserts the Windows asset exists before it publishes, so a name here that 404s
+// on a public repo is a publication problem, not a naming one. macOS is built by
+// every tag push and must be present too; the release job fails a tag when the
+// macOS build went green but uploaded no `.dmg`. The Linux README button opens the
+// releases page (browser version), so it is not checked as a direct alias here.
 const ASSETS = ["BlackEclipse-Setup.exe", "BlackEclipse-mac-arm64.dmg"];
 
 // Built on request, not published and not advertised (docs/install.md). Check
