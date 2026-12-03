@@ -1,5 +1,5 @@
 {
-  "digest": "5aad5b96b4de9e6a",
+  "digest": "c25a9c1341ed43b2",
   "manifestVersion": "1",
   "toolCount": 1142,
   "tools": [
@@ -9988,7 +9988,7 @@
             "type": "string"
           },
           "strategy": {
-            "description": "The strategy spec. id and name are required; every other block has defaults. universe.symbols = the instruments; timeframes.primary = the bar size (e.g. '1d'); indicators = [{id, type, params}] where type is a registered indicator (sma, ema, rsi, macd, roc, atr, bollinger); rules.entry/rules.exit = the entry and exit conditions; risk = the exposure limits (max_position_pct, max_gross_exposure, max_open_positions, allow_long/allow_short); position_sizing = {type: 'percent_equity', value: 1.0}; execution = the cost assumptions (commission, slippage, spread). A minimal working spec: {id: 'mom', name: 'Momentum', universe: {symbols: ['SPY']}, indicators: [{id: 'f', type: 'sma', params: {period: 50}}], rules: {entry: {indicator: 'f', comparison: 'gt', value: 0}, exit: {indicator: 'f', comparison: 'lt', value: 0}}}.",
+            "description": "The strategy spec. id and name are required; every other block has defaults. universe.symbols = the instruments; timeframes.primary = the bar size (e.g. '1d'); indicators = [{id, type, params}] where type is a registered indicator (sma, ema, rsi, macd, roc, atr, bollinger); rules.entry/rules.exit = the entry and exit conditions, nested per side as rules.entry.long / rules.entry.short with {conditions: [{left, op, right}]} (a flat rules.entry is rejected with the expected path); risk = the exposure limits (max_position_pct, max_gross_exposure, max_open_positions, allow_long/allow_short); position_sizing = {type: 'percent_equity', value: 1.0}; execution = the cost assumptions (commission, slippage, spread — an object, or a plain number as shorthand for a fixed per-trade cost). A minimal working spec: {\"id\":\"mom\",\"name\":\"Momentum\",\"universe\":{\"symbols\":[\"SPY\"]},\"indicators\":[{\"id\":\"f\",\"type\":\"sma\",\"params\":{\"period\":50}}],\"rules\":{\"entry\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_above\",\"right\":{\"ref\":\"f\"}}]}},\"exit\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_below\",\"right\":{\"ref\":\"f\"}}]}}}}.",
             "properties": {
               "asset_class": {
                 "type": "string"
@@ -10041,9 +10041,39 @@
               "rules": {
                 "properties": {
                   "entry": {
+                    "description": "Nested per side: {long: {conditions: [...]}, short: ...}.",
+                    "properties": {
+                      "long": {
+                        "type": "object"
+                      },
+                      "short": {
+                        "type": "object"
+                      }
+                    },
                     "type": "object"
                   },
                   "exit": {
+                    "description": "Nested per side, plus stop_loss/take_profit/trailing_stop.",
+                    "properties": {
+                      "long": {
+                        "type": "object"
+                      },
+                      "short": {
+                        "type": "object"
+                      },
+                      "stop_loss": {
+                        "type": "object"
+                      },
+                      "take_profit": {
+                        "type": "object"
+                      },
+                      "time_stop_bars": {
+                        "type": "integer"
+                      },
+                      "trailing_stop": {
+                        "type": "object"
+                      }
+                    },
                     "type": "object"
                   }
                 },
@@ -35965,7 +35995,7 @@
       "inputSchema": {
         "properties": {
           "strategy": {
-            "description": "The strategy spec. id and name are required; every other block has defaults. universe.symbols = the instruments; timeframes.primary = the bar size (e.g. '1d'); indicators = [{id, type, params}] where type is a registered indicator (sma, ema, rsi, macd, roc, atr, bollinger); rules.entry/rules.exit = the entry and exit conditions; risk = the exposure limits (max_position_pct, max_gross_exposure, max_open_positions, allow_long/allow_short); position_sizing = {type: 'percent_equity', value: 1.0}; execution = the cost assumptions (commission, slippage, spread). A minimal working spec: {id: 'mom', name: 'Momentum', universe: {symbols: ['SPY']}, indicators: [{id: 'f', type: 'sma', params: {period: 50}}], rules: {entry: {indicator: 'f', comparison: 'gt', value: 0}, exit: {indicator: 'f', comparison: 'lt', value: 0}}}.",
+            "description": "The strategy spec. id and name are required; every other block has defaults. universe.symbols = the instruments; timeframes.primary = the bar size (e.g. '1d'); indicators = [{id, type, params}] where type is a registered indicator (sma, ema, rsi, macd, roc, atr, bollinger); rules.entry/rules.exit = the entry and exit conditions, nested per side as rules.entry.long / rules.entry.short with {conditions: [{left, op, right}]} (a flat rules.entry is rejected with the expected path); risk = the exposure limits (max_position_pct, max_gross_exposure, max_open_positions, allow_long/allow_short); position_sizing = {type: 'percent_equity', value: 1.0}; execution = the cost assumptions (commission, slippage, spread — an object, or a plain number as shorthand for a fixed per-trade cost). A minimal working spec: {\"id\":\"mom\",\"name\":\"Momentum\",\"universe\":{\"symbols\":[\"SPY\"]},\"indicators\":[{\"id\":\"f\",\"type\":\"sma\",\"params\":{\"period\":50}}],\"rules\":{\"entry\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_above\",\"right\":{\"ref\":\"f\"}}]}},\"exit\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_below\",\"right\":{\"ref\":\"f\"}}]}}}}.",
             "properties": {
               "asset_class": {
                 "type": "string"
@@ -36018,9 +36048,39 @@
               "rules": {
                 "properties": {
                   "entry": {
+                    "description": "Nested per side: {long: {conditions: [...]}, short: ...}.",
+                    "properties": {
+                      "long": {
+                        "type": "object"
+                      },
+                      "short": {
+                        "type": "object"
+                      }
+                    },
                     "type": "object"
                   },
                   "exit": {
+                    "description": "Nested per side, plus stop_loss/take_profit/trailing_stop.",
+                    "properties": {
+                      "long": {
+                        "type": "object"
+                      },
+                      "short": {
+                        "type": "object"
+                      },
+                      "stop_loss": {
+                        "type": "object"
+                      },
+                      "take_profit": {
+                        "type": "object"
+                      },
+                      "time_stop_bars": {
+                        "type": "integer"
+                      },
+                      "trailing_stop": {
+                        "type": "object"
+                      }
+                    },
                     "type": "object"
                   }
                 },
