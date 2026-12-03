@@ -176,21 +176,27 @@ def trade_recovery_instruction(
     allowed = {str(name) for name in (available or ())}
     if block.startswith("# Close request"):
         needed = ["position_close"]
-        action = "Close the named ticket (or all exposure) with `position_close`."
+        steps = ["Close the named ticket (or all exposure) with `position_close`."]
     elif block.startswith("# Modify request"):
         needed = ["position_modify"]
-        action = "Move the stop/target with `position_modify` using the real ticket."
+        steps = ["Move the stop/target with `position_modify` using the real ticket."]
     else:
         needed = ["broker_quote", "broker_bars", "order_preview"]
-        action = (
-            "1. `broker_quote` for the live price (report as-of and session state).\n"
-            "2. `broker_bars` (H1 or D1, ~120 bars) for the broker's own ATR(14).\n"
-            "3. `order_preview` once with the exact intent."
-        )
+        steps = []
+        if "broker_quote" in allowed:
+            steps.append("`broker_quote` for the live price (report as-of and session state).")
+        if "broker_bars" in allowed:
+            steps.append("`broker_bars` (H1 or D1, ~120 bars) for the broker's own ATR(14).")
+        if "order_preview" in allowed:
+            steps.append("`order_preview` once with the exact intent.")
     bound = [name for name in needed if name in allowed]
     if not bound:
         return None
     listed = ", ".join(f"`{name}`" for name in bound)
+    action = (
+        steps[0] if len(steps) == 1
+        else "\n".join(f"{index}. {step}" for index, step in enumerate(steps, start=1))
+    )
     lines = [
         "## Act now: the bound trade tools are available",
         "You have not called a tool this turn. A previous reply that named a "
