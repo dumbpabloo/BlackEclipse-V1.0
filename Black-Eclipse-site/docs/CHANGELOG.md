@@ -6,6 +6,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-02
 
+- **release: v0.4.34.** Version bumped in `package.json` and
+  `package-lock.json`; the `v0.4.34` tag drives `desktop-release.yml`. Ships
+  the trade-turn execution guard (`TRADE_NOT_ATTEMPTED`), the code-first trade
+  surface fix, the quant SPY/QQQ + stale-data regressions, macOS releases on
+  every tag, clickable chat links, dashboard shortcuts, and the browser-version
+  download buttons. Signed manifest uploaded while the release was a draft
+  (order: sign → upload → publish). docs updated: `docs/UPDATES.md` (release
+  state), `docs/CHANGELOG.md`.
 - **docs(download): make the browser-version buttons the macOS/Linux path.**
   Linux desktop remains opt-in and is not a supported installer path, so both
   Browser Version buttons open the latest GitHub Release in the browser — they
