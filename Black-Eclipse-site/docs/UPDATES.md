@@ -295,28 +295,30 @@ The app reads `stable.json` from the release's stable asset URL
 manifest on a `beta` release/tag and use the `beta` URL in
 `config/updates.json`; the wire format is identical.
 
-### Windows-first tags
+### Windows + macOS tags
 
-A tag push builds **Windows only**, so the draft release is ready in ~15 minutes
-instead of waiting for the slowest runner. Sign and publish it as usual, then
-attach the other platforms by running the workflow again:
+A tag push builds **Windows and macOS**. Both are advertised, so both must ship:
+the release body has a row for each and the README has a button for each. Window
+is still the first artifact to finish; the draft is complete once the macOS job
+attaches the `.dmg`.
 
 | Run | Inputs | Result |
 |---|---|---|
-| Tag push | — | Windows installer + `SHA256SUMS.txt`, as a draft |
+| Tag push | — | Windows installer + `SHA256SUMS.txt` + `BlackEclipse-mac-arm64.dmg`, as a draft |
 | Backfill | `tag: v0.4.16`, `only: macos-latest`, `upload_release: true` | `.dmg` attached to the same release |
 | Backfill | `tag: v0.4.16`, `only: ubuntu-latest`, `upload_release: true` | `.deb` attached |
 | Re-tag | `tag: v0.4.16`, `upload_release: true` (blank `only`) | Windows only — name an OS for anything else |
 
 A backfill preserves the release's existing state — `action-gh-release` updates
 with `draft: existingRelease.draft`, so it never re-drafts or unpublishes what
-you already shipped. macOS and Linux are not advertised (no README button and no
-link in the release body) until you decide to publish them; verify a backfill
-with `npm run check:downloads -- --all`.
+you already shipped. A tag whose macOS job failed still publishes the platforms
+that succeeded (with a warning); a tag whose macOS job succeeded but uploaded no
+`.dmg` fails the release step, because the README button would 404. Linux is not
+advertised; verify a backfill with `npm run check:downloads -- --all`.
 
 ### Iterating on a release build
 
-A tag push builds Windows only; a manual run builds one named OS. While
+A tag push builds Windows and macOS; a manual run builds one named OS. While
 iterating, run the workflow by hand (`workflow_dispatch`) instead:
 
 - `tag: v0.4.16` names the release and checks out exactly that commit. A

@@ -6,6 +6,20 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-02
 
+- **feat(release): macOS is published, with a download button and install
+  instructions.** Mac users had no release asset (a tag built Windows only) and,
+  if they found a `.dmg`, Gatekeeper blocked the first launch with no explanation.
+  Every tag now builds `windows-latest` + `macos-latest`, the release body and
+  README carry a `BlackEclipse-mac-arm64.dmg` button, and both spell out the
+  right-click -> Open (or `xattr -dr com.apple.quarantine`) step. The release
+  job fails a tag when the macOS job went green but uploaded no `.dmg` (a 404
+  button), and warns rather than blocking when the macOS job failed, so a red
+  Mac runner cannot withhold a Windows fix. `check:downloads` now treats the
+  `.dmg` as an advertised asset. Notarisation (C5) is still off until Apple
+  secrets exist; Intel Macs remain unsupported (arm64 only).
+  docs updated: `docs/install.md`, `docs/UPDATES.md`,
+  `docs/desktop-cross-platform-plan.md`, `docs/CHANGELOG.md`.
+
 - **fix(chat): links in an assistant answer are clickable, and a link-only line
   renders as a card.** Models often write `https://…`, `www.…` or
   `<https://…>` as plain text, which the chat Markdown parser left as dead
