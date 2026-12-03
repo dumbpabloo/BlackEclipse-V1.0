@@ -214,6 +214,25 @@ async def finish_turn(
         )
         return recovered_state
 
+    # A trade turn that still made no tool call after its recovery turns is an
+    # execution failure, not a finished answer. Never silently accept prose that
+    # says "not done" for an explicit execution request.
+    if not finalizing:
+        from .trading_intent import trade_not_attempted_message  # noqa: PLC0415
+
+        failure = trade_not_attempted_message(
+            request.input.query,
+            allowed,
+            list(state.get("tools_used") or []),
+            recoveries=int(state.get("answer_recoveries", 0) or 0),
+            max_recoveries=MAX_ANSWER_RECOVERIES,
+        )
+        if failure:
+            error = {"code": "TRADE_NOT_ATTEMPTED", "message": failure}
+            await emitter.emit("run.failed", {"error": error})
+            await emit_step_completed(step, status="failed", error=error)
+            return {**state, **usage_state, "step": step, "error": error}
+
     # Answer-shape recovery: a generic preamble ("great question", "there are
     # several factors") is not an answer. Narrow, bounded, and skipped when a
     # forced final turn can no longer call a tool.

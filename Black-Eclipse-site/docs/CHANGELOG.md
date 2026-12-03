@@ -33,7 +33,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   directive from `final_answer.maybe_recover` (`trade_recovery_instruction`),
   naming only tools already bound and telling it an earlier surface claim is not
   evidence. Previously the generic recovery skipped this case because it
-  required at least one tool to have run. Tests:
+  required at least one tool to have run. If the bound is spent and the turn
+  still made no tool call, the run now ends as a named
+  `TRADE_NOT_ATTEMPTED` failure instead of accepting the prose as the answer.
+  Tests:
   `test_bound_surface_never_hides_reads_the_surface_cannot_reach`,
   `test_trade_recovery.py`, `test_trading_intent.py`. docs updated:
   `docs/trading.md`, `docs/CHANGELOG.md`.
