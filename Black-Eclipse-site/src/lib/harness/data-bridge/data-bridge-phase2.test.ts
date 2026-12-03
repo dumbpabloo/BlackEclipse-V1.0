@@ -158,6 +158,20 @@ describe("fetchCapability — market_snapshot live fallback", () => {
     const result = await fetchCapability("market_snapshot", { symbol: "ZZZZ", market: "US" });
     expect(result.status).toBe("UNAVAILABLE");
   });
+
+  it("returns the registry identity for a shipped instrument with no vault row or live quote", async () => {
+    // SPY is in the shipped registry but not in this fake vault, and the live
+    // quote is down. Identity is still known, so history can proceed instead of
+    // failing with SYMBOL_NOT_FOUND for an instrument the provider serves.
+    assetFindMany.mockResolvedValue([]);
+    fetchQuoteWithFallback.mockResolvedValue({ status: "empty", error: "no quote", source: "yfinance" });
+    const result = await fetchCapability("market_snapshot", { symbol: "SPY", market: "US" });
+    expect(result.status).toBe("OK");
+    expect(result.served).toBe("identity");
+    expect(result.identityOnly).toBe(true);
+    expect(result.assetClass).toBe("etf");
+    expect(result.currency).toBe("USD");
+  });
 });
 
 describe("fetchCapability — price_history", () => {

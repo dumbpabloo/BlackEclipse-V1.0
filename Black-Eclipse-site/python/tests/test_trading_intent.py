@@ -10,6 +10,7 @@ from __future__ import annotations
 from harness.trading_intent import (
     is_trade_turn,
     narrow_trade_surface,
+    trade_recovery_instruction,
     trading_intent_block as _trading_intent_block,
 )
 
@@ -131,3 +132,37 @@ def test_a_non_trade_surface_is_left_untouched():
 def test_a_surface_without_an_effect_tool_is_untouched():
     allowed = {"broker_quote", "broker_bars", "response_block_schema"}
     assert narrow_trade_surface(allowed) == allowed
+
+
+def test_a_trade_turn_with_no_tool_call_asks_for_the_execution_path():
+    allowed = {
+        "broker_quote", "broker_bars", "order_preview", "order_submit",
+        "position_close", "position_modify",
+    }
+    text = trade_recovery_instruction(
+        "Analyze XAU and place a trade", allowed, tools_used=[],
+    )
+    assert text is not None
+    assert "broker_quote" in text and "broker_bars" in text
+    assert "order_preview" in text
+    assert "not evidence" in text.lower()
+
+
+def test_trade_recovery_never_names_an_unbound_tool_or_reruns_after_a_call():
+    allowed = {"broker_quote", "order_preview"}
+    text = trade_recovery_instruction("Place a trade", allowed, tools_used=[])
+    assert "broker_bars" not in text
+    assert trade_recovery_instruction(
+        "Place a trade", allowed, tools_used=["broker_quote"],
+    ) is None
+    assert trade_recovery_instruction(
+        "Place a trade", {"get_quote"}, tools_used=[],
+    ) is None
+
+
+def test_a_close_turn_recovers_with_position_close():
+    text = trade_recovery_instruction(
+        "Close all my trades", {"position_close", "broker_quote"}, tools_used=[],
+    )
+    assert text is not None
+    assert "position_close" in text

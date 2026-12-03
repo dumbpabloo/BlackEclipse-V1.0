@@ -144,6 +144,17 @@ CREATE INDEX IF NOT EXISTS idx_calls_callee ON call_edges(callee);
 CREATE INDEX IF NOT EXISTS idx_calls_caller_name ON call_edges(caller_name);
 CREATE INDEX IF NOT EXISTS idx_calls_callee_name ON call_edges(callee_name);
 CREATE INDEX IF NOT EXISTS idx_diag_rel ON diagnostics(rel);
+-- Hot paths are scoped by (project_id, rel): `_delete_file_rows` runs once per
+-- changed/removed file and `status()` counts per project. Without the composite
+-- indexes, the DELETE ... WHERE project_id=? AND rel=? on call_edges/imports was
+-- a full table scan (2.4M rows per file), which held the shared connection lock
+-- long enough to starve `/health` and every chat turn (measured 2026-12-02).
+CREATE INDEX IF NOT EXISTS idx_symbols_project_rel ON symbols(project_id, rel);
+CREATE INDEX IF NOT EXISTS idx_refs_project_rel ON references_(project_id, rel);
+CREATE INDEX IF NOT EXISTS idx_imports_project_rel ON imports(project_id, rel);
+CREATE INDEX IF NOT EXISTS idx_deps_project_source ON dependencies(project_id, source);
+CREATE INDEX IF NOT EXISTS idx_calls_project_rel ON call_edges(project_id, rel);
+CREATE INDEX IF NOT EXISTS idx_diag_project_rel ON diagnostics(project_id, rel);
 """
 
 

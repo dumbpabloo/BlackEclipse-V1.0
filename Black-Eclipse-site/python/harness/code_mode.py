@@ -183,6 +183,14 @@ CODE_FIRST_KEEP = frozenset({
     "read_tool_output",
 })
 
+#: The kept tools that can actually REACH a hidden read-only tool: a program
+#: bridge (`tool_code`) or the discovery pair (`tool_search` -> `tool_invoke`).
+#: `harness_inspect`, `load_tool_schema` and `read_tool_output` only describe or
+#: display; they cannot call the hidden tool themselves. If a surface keeps none
+#: of these, collapsing it would make every read-only tool unreachable, so
+#: `bound_surface` leaves the surface intact instead.
+CODE_FIRST_REACHABILITY = frozenset({"tool_code", "tool_search", "tool_invoke"})
+
 
 def capability_enabled(agent_id: str) -> bool:
     """Whether the Code Mode capability is on for this agent id.
@@ -218,6 +226,11 @@ def bound_surface(agent: Any, allowed: list[str], registry: Any) -> list[str]:
     the bridge) but keeps `CODE_FIRST_KEEP` and every effectful tool, so an
     approval still happens in the normal tool turn. Dispatch keeps the full
     allowlist; this only narrows what is advertised.
+
+    If the surface keeps no REACHABILITY bridge (`tool_code`, `tool_search`,
+    `tool_invoke`), nothing could call a hidden tool: the surface is returned
+    intact. This is what keeps an intent-narrowed trade turn (effect tools +
+    broker reads, no discovery pair) fully visible.
     """
     names = list(allowed or [])
     if execution_profile(agent) != "code_first":
@@ -225,6 +238,13 @@ def bound_surface(agent: Any, allowed: list[str], registry: Any) -> list[str]:
     if not capability_enabled(str(getattr(agent, "id", "") or "")):
         return names
     if not collapsed_tool_menu_enabled():
+        return names
+    # Collapsing is only reversible when the run can still REACH what it hides.
+    # An intent-narrowed surface (the trade surface is the live example) may
+    # contain effectful tools and read-only tools but none of the bridges, so
+    # hiding the reads would leave e.g. `broker_quote`/`order_preview` with no
+    # schema and no way to invoke one. Advertise that surface in full instead.
+    if not (CODE_FIRST_REACHABILITY & set(names)):
         return names
     readonly = registry.readonly_names(set(names))
     return [name for name in names if name not in readonly or name in CODE_FIRST_KEEP]
@@ -590,6 +610,8 @@ def register_code_mode_tool(registry: Any) -> None:
 
 __all__ = [
     "CodeModeResult",
+    "CODE_FIRST_KEEP",
+    "CODE_FIRST_REACHABILITY",
     "DATA_FETCH_KINDS",
     "DEFAULT_ENABLED_AGENTS",
     "DEFAULT_TIMEOUT_S",

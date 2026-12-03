@@ -1,7 +1,7 @@
 ---
 title: Market Data Layer
 status: Current
-last-verified: 2026-10-28
+last-verified: 2026-12-02
 ---
 
 # Market Data Layer
@@ -46,6 +46,24 @@ hardened (`src/lib/connectors/security.ts#safeGet`, SSRF-guarded). The Python
 runtime owns routing/quality/provenance/streaming and reaches providers through
 one bridge capability, `market_data`. This keeps ONE transport, ONE secret
 store, and ONE instrument master (the bridge's `market_snapshot`).
+
+### One canonical instrument registry
+
+Identity is decided once, in `src/lib/harness/data-bridge.ts` via
+`resolveInstrument`, against the JDdS master **plus**
+`src/lib/scraper/markets.ts::MARKET_SEEDS` (the shipped registry). Registry
+rows are merged into the candidate set by `seedInstrumentRows(symbol, market)`
+so a liquid instrument resolves even before the vault has been seeded, and the
+same list seeds JDdS on boot. `SPY`, `QQQ`, `IWM`, `DIA` (plus core single
+names) are in that registry; adding a symbol is one entry, not a per-call
+special case.
+
+A registry-known symbol whose vault row/price is absent is still a valid
+identity: `market_snapshot` returns `status: OK`, `price: null`,
+`served: identity`, `identityOnly: true` when no live quote answers. That lets
+`get_historical_prices` / `get_market_data` / the backtest data loader proceed
+through the provider chain instead of surfacing `SYMBOL_NOT_FOUND` for an
+instrument the data layer can actually serve.
 
 ## Tools
 

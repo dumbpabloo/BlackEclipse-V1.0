@@ -137,6 +137,19 @@ class Rules(BaseModel):
     entry: EntryRules = Field(default_factory=EntryRules)
     exit: ExitRules = Field(default_factory=ExitRules)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _accept_flat_rule_sides(cls, values: Any) -> Any:
+        """Accept the older flat `entry: {indicator, comparison, value}` shape.
+
+        Alias for the canonical nested contract: a flat entry/exit is a LONG
+        condition. Persisted strategies and older prompts keep loading; new
+        docs and errors always show `rules.entry.long`.
+        """
+        if isinstance(values, dict):
+            return _normalize_rules(values)
+        return values
+
 
 SizingType = Literal[
     "fixed_quantity", "fixed_dollar", "percent_equity", "percent_risk", "atr",
@@ -238,6 +251,30 @@ class ExecutionAssumptions(BaseModel):
     fill_model: FillModel = Field(default_factory=FillModel)
     latency_bars: int = 0
     fill_at: Literal["next_open", "close"] = "next_open"
+
+    @field_validator("commission", mode="before")
+    @classmethod
+    def _coerce_commission(cls, value: Any) -> Any:
+        """A plain number is shorthand for a fixed per-trade commission."""
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return {"type": "fixed", "value": float(value)}
+        return value
+
+    @field_validator("slippage", mode="before")
+    @classmethod
+    def _coerce_slippage(cls, value: Any) -> Any:
+        """A plain number is shorthand for a fixed price-unit slippage."""
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return {"type": "fixed", "value": float(value)}
+        return value
+
+    @field_validator("spread", mode="before")
+    @classmethod
+    def _coerce_spread(cls, value: Any) -> Any:
+        """A plain number is shorthand for a fixed price-unit spread."""
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return {"type": "fixed", "value": float(value)}
+        return value
 
     def is_frictionless(self) -> bool:
         return (
@@ -410,6 +447,56 @@ def _normalize_rule_node(node: Any) -> Any:
     return node
 
 
+_COMPARISON_ALIASES = {
+    "gt": ">", "gte": ">=", "lt": "<", "lte": "<=", "eq": "==", "ne": "!=",
+    ">": ">", ">=": ">=", "<": "<", "<=": "<=", "==": "==", "!=": "!=",
+    "cross_above": "cross_above", "cross_below": "cross_below",
+}
+
+
+def _flat_condition(node: Any) -> Any:
+    """Turn the flat rule shorthand into a canonical Condition dict.
+
+    Accepts `{indicator: 'f', comparison: 'gt', value: 0}` and the mixed
+    `{left, op, right}` form. Returns None when the node is not a flat
+    condition, so callers can leave structures (groups/stops) untouched.
+    """
+    if not isinstance(node, dict):
+        return None
+    has_condition = any(
+        key in node for key in ("indicator", "comparison", "left", "op", "right")
+    )
+    if not has_condition or "conditions" in node or "type" in node:
+        return None
+    left = node.get("left")
+    indicator = node.get("indicator")
+    if indicator is not None:
+        left = {"ref": str(indicator)}
+    comparison = node.get("comparison") or node.get("op")
+    if comparison is None:
+        comparison = ">"
+    right = node.get("right")
+    if right is None:
+        if "value" in node:
+            right = {"value": node.get("value")}
+        else:
+            return None
+    if left is None:
+        return None
+    op = _COMPARISON_ALIASES.get(str(comparison).strip().lower())
+    if op is None:
+        op = _COMPARISON_ALIASES.get(str(comparison).strip(), str(comparison))
+    return {"left": left, "op": op, "right": right}
+
+
+def _normalize_rule_side(node: Any) -> Any:
+    """Normalize one side, converting a flat condition into the long group."""
+    flat = _flat_condition(node)
+    if flat is not None:
+        return _normalize_rule_node({"conditions": [flat]})
+    return _normalize_rule_node(node)
+
+
 def _normalize_rules(rules: Any) -> Any:
     if not isinstance(rules, dict):
         return rules
@@ -418,9 +505,15 @@ def _normalize_rules(rules: Any) -> Any:
         sec = out.get(section)
         if isinstance(sec, dict):
             sec = dict(sec)
+            # A flat entry/exit (or a bare conditions list) is a LONG rule.
+            # This is the shape the tool description used to document; it keeps
+            # loading while the canonical form is nested per side.
+            if "long" not in sec and "short" not in sec:
+                if _flat_condition(sec) is not None or "conditions" in sec:
+                    sec = {"long": sec}
             for side in ("long", "short"):
                 if sec.get(side) is not None:
-                    sec[side] = _normalize_rule_node(sec[side])
+                    sec[side] = _normalize_rule_side(sec[side])
             out[section] = sec
     return out
 
@@ -604,9 +697,13 @@ def validate_strategy(spec: StrategySpec) -> list[ValidationIssue]:
     # Rules.
     rules = spec.rules
     if rules.entry.long is None and rules.entry.short is None:
-        issues.append(ValidationIssue("NO_ENTRY_RULES",
-                                      "at least one of entry.long / entry.short is required",
-                                      "rules.entry"))
+        issues.append(ValidationIssue(
+            "NO_ENTRY_RULES",
+            "at least one of entry.long / entry.short is required — expected "
+            "rules.entry.long (e.g. {conditions: [{left, op, right}]}), not a "
+            "flat rules.entry",
+            "rules.entry",
+        ))
     if rules.entry.long is not None:
         _validate_group(rules.entry.long, "rules.entry.long", known_refs, issues)
     if rules.entry.short is not None:

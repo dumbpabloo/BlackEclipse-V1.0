@@ -6,6 +6,38 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-02
 
+- **fix(trading): a trade turn on a code-first agent advertises the whole trade
+  surface, not only the three effect tools.** `bound_surface` collapses a
+  `code_first` run's read-only schemas behind `tool_code` / `tool_search` +
+  `tool_invoke`, but the trade surface (`TRADE_SURFACE_TOOLS`) contains none of
+  those bridges. The result was exactly `order_submit`, `position_close` and
+  `position_modify` in the model's schema while the run's published surface still
+  said 18 allowed: the model could not see `broker_quote`, `broker_bars` or
+  `order_preview` and refused a trade it was able to execute (runs
+  `run_bae712ca…` / `run_59b82d97…`, 2026-12-03, 0 tool calls). `bound_surface`
+  now skips collapsing when the surface keeps none of the reachability bridges,
+  so the read-only tools stay visible; `CODE_FIRST_REACHABILITY` names the
+  contract. Test: `test_bound_surface_never_hides_reads_the_surface_cannot_reach`.
+  docs updated: `docs/trading.md`, `docs/CHANGELOG.md`.
+- **fix(quant): make the strategy-finder pipeline resolve, validate and refuse
+  stale data instead of failing on SPY/QQQ and silently accepting a 2023 series.**
+  Four independent breaks were reproduced: (1) the instrument registry shipped
+  no liquid US ETFs and identity resolution required a live quote, so
+  `SPY`/`QQQ` were `SYMBOL_NOT_FOUND` for `get_historical_prices`,
+  `get_market_data` and `run_backtest` while the provider served bars; (2) the
+  `create_strategy` schema documented a flat `rules.entry` the validator
+  rejected; (3) float `commission`/`slippage` were rejected as non-dicts; (4)
+  the backtest loader accepted a series that ended years before the requested
+  window. Fixes: the shipped `MARKET_SEEDS` registry now includes SPY/QQQ/IWM/
+  DIA (+VTI/VOO), is merged into identity resolution by `(market, symbol)`, and
+  `market_snapshot` can return a registry identity with `price: null` so history
+  can proceed; the schema example is a real parsed spec and flat entry/exit is
+  normalised to `rules.entry.long`; cost models accept a float as fixed-cost
+  shorthand; `quant/datasets.py` raises `DATA_STALE` when the newest bar is
+  older than the window (default 7 days). Tests:
+  `python/tests/test_quant_pipeline_regressions.py`,
+  `src/lib/scraper/markets.test.ts`. docs updated:
+  `docs/quant-engine.md`, `docs/harness/market-data.md`, `docs/CHANGELOG.md`.
 - **feat(release): macOS is published, with a download button and install
   instructions.** Mac users had no release asset (a tag built Windows only) and,
   if they found a `.dmg`, Gatekeeper blocked the first launch with no explanation.
@@ -19,6 +51,32 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   secrets exist; Intel Macs remain unsupported (arm64 only).
   docs updated: `docs/install.md`, `docs/UPDATES.md`,
   `docs/desktop-cross-platform-plan.md`, `docs/CHANGELOG.md`.
+
+- **fix(runtime): stop the code index from indexing generated build/release
+  trees, which wedged the Python runtime.** The CIUE walker only ignored exact
+  `.next`/`.next-dev` names, so it descended into `.runtime/` (staged releases +
+  `deps-previous`, ~14.7k files) and every `.next-*` desktop/live build. One
+  workspace's index had grown to 2.6 GB (6.7M references, 2.4M call edges), and
+  `_delete_file_rows` did a full table scan of `call_edges` per changed file,
+  holding the index lock long enough that `/health` never answered and every chat
+  turn reported "Python agent runtime is not available". Fix: a reusable
+  `is_ignored_dir` prunes `.runtime` and all `.next-*` variants at the directory
+  level; the schema now has the `(project_id, rel)` / `(project_id, source)`
+  indexes those deletes and `/health` counts need; a full scan yields the GIL
+  every 32 files. Rebuilt the (generated, disposable) workspace index cleanly.
+  no doc change — bug fix; the ignore set and index schema are internal.
+- **docs(trading): design + ADR for multi-account Prop Desk baskets.** Prop-fund
+  traders run several funded/evaluation accounts and expect one decision to
+  reach all of them. The design defines a `TradeBasket` over existing
+  `BrokerConnection`s (allocation selectable per basket, `equal_volume` default),
+  one single-use `trade_basket` approval, per-leg sizing from each broker's own
+  contract, sequential fan-out into normal `BrokerOrder` rows (parent
+  `basketId`), all-or-nothing by default, group risk/margin budgets, and basket
+  arm/kill. Manual picker + per-leg preview and agent tools
+  (`basket_list`/`basket_preview`/`basket_submit`, demo-only unattended) are
+  scoped; no code exists yet. docs updated: `docs/trading-prop-desk.md` (new),
+  `docs/trading.md`, `docs/NAVIGATION.md`, `docs/DECISIONS.md`,
+  `skills/ARCHITECT.md` (ADR-086), `docs/CHANGELOG.md`.
 
 - **fix(chat): links in an assistant answer are clickable, and a link-only line
   renders as a card.** Models often write `https://…`, `www.…` or

@@ -16,13 +16,84 @@ absent (the engine then warns and disables the indicators that needed them).
 
 from __future__ import annotations
 
+import os
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from ..market.errors import MarketError
 from .custom_source import fetch_custom_series, normalize_data_source
 from .data import BarSeries, MarketDataset, series_from_historical, series_from_rows
-from .errors import InvalidSymbol, MissingData, UnsupportedTimeframe
+from .errors import InvalidSymbol, MissingData, StaleData, UnsupportedTimeframe
 from .strategy import StrategySpec
+
+#: How old the newest bar may be, relative to the requested window end, before a
+#: backtest refuses to run. Seven days covers a long weekend plus a holiday; any
+#: larger gap means the series does not describe the window the caller asked for.
+MAX_DATA_AGE_DAYS = float(os.environ.get("HARNESS_QUANT_MAX_DATA_AGE_DAYS", "7") or 7)
+
+
+def _parse_moment(value: Optional[str]) -> Optional[datetime]:
+    if not value:
+        return None
+    text = str(value).strip().replace("Z", "+00:00")
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        try:
+            moment = datetime.strptime(text[:10], "%Y-%m-%d")
+        except ValueError:
+            return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc)
+
+
+def _assert_fresh(
+    series: BarSeries,
+    *,
+    symbol: str,
+    interval: str,
+    end: Optional[str],
+    data_source: Optional[dict[str, Any]],
+) -> None:
+    """Refuse a series that does not reach the requested window.
+
+    The vault/cache is a source, not an authority. A 2023 series returned for a
+    2026 run must fail loudly instead of producing a confidently wrong equity
+    curve. Operator-declared custom datasets and synthetic fixtures are exempt:
+    they are explicitly labelled by the caller and documented as such.
+    """
+    if not series.length or data_source:
+        return
+    if (series.source or "").lower() == "synthetic":
+        return
+    newest = _parse_moment(series.timestamps[-1])
+    if newest is None:
+        return
+    now = datetime.now(timezone.utc)
+    deadline = _parse_moment(end) or now
+    # A future end cannot require future bars; the observability limit is now.
+    if deadline > now:
+        deadline = now
+    age_days = (deadline - newest).total_seconds() / 86400.0
+    if age_days <= MAX_DATA_AGE_DAYS:
+        return
+    raise StaleData(
+        f"{symbol} {interval} data ends {series.timestamps[-1][:10]}, "
+        f"{age_days:.0f} days before the requested window end "
+        f"({deadline.date().isoformat()}). Refusing to backtest stale data "
+        f"(limit {MAX_DATA_AGE_DAYS:.0f} days). Refresh the provider / history "
+        f"cache, choose a window ending on or before that date, or pin an "
+        f"explicit dataSource.",
+        detail={
+            "symbol": symbol,
+            "interval": interval,
+            "newestBar": series.timestamps[-1],
+            "requestedEnd": deadline.date().isoformat(),
+            "ageDays": round(age_days, 1),
+            "maxAgeDays": MAX_DATA_AGE_DAYS,
+        },
+    )
 
 
 async def fetch_series(
@@ -55,6 +126,8 @@ async def fetch_series(
         if cached:
             series = series_from_rows(symbol, interval, cached, source="cache")
             if series.length:
+                _assert_fresh(series, symbol=symbol, interval=interval,
+                              end=end, data_source=data_source)
                 return series
 
     result = await gateway.get_historical_prices(
@@ -74,6 +147,8 @@ async def fetch_series(
     if series.length == 0:
         raise MissingData(f"{symbol} returned no bars at {interval}",
                           detail={"symbol": symbol, "interval": interval})
+    _assert_fresh(series, symbol=symbol, interval=interval,
+                  end=end, data_source=data_source)
     # Keep what we just fetched, so the next request for this window is a hit.
     if cache is not None and getattr(cache, "available", False):
         bars = getattr(result, "bars", None) or []
