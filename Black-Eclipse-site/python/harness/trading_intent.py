@@ -157,19 +157,15 @@ TRADE_SURFACE_TOOLS = frozenset({
 _EFFECT_TOOLS = frozenset({"order_submit", "position_close", "position_modify"})
 
 
-def trade_recovery_instruction(
-    query: str, available: Any, tools_used: Any, *, attempt: int = 1,
-) -> str | None:
-    """A one-shot directive when a trade turn answered without calling a tool.
+def _trade_execution_target(
+    query: str, available: Any,
+) -> tuple[list[str], list[str]] | None:
+    """The bound tools and ordered steps for this execution turn, or None.
 
-    The model may answer a trade request from memory and describe a surface it
-    did not inspect (or repeat an earlier turn's obsolete refusal). That is not
-    a trade and not an answer. This names ONLY tools already on the run's
-    allowlist and asks for the execution path the directive already specifies.
-    It grants nothing and is skipped once any tool has run.
+    One detector for both the recovery directive and the final failure, so a
+    refusal can never be recovered (or failed) with a tool the run does not
+    actually bind.
     """
-    if list(tools_used or ()):
-        return None
     block = trading_intent_block(query)
     if not block:
         return None
@@ -192,6 +188,26 @@ def trade_recovery_instruction(
     bound = [name for name in needed if name in allowed]
     if not bound:
         return None
+    return bound, steps
+
+
+def trade_recovery_instruction(
+    query: str, available: Any, tools_used: Any, *, attempt: int = 1,
+) -> str | None:
+    """A one-shot directive when a trade turn answered without calling a tool.
+
+    The model may answer a trade request from memory and describe a surface it
+    did not inspect (or repeat an earlier turn's obsolete refusal). That is not
+    a trade and not an answer. This names ONLY tools already on the run's
+    allowlist and asks for the execution path the directive already specifies.
+    It grants nothing and is skipped once any tool has run.
+    """
+    if list(tools_used or ()):
+        return None
+    target = _trade_execution_target(query, available)
+    if target is None:
+        return None
+    bound, steps = target
     listed = ", ".join(f"`{name}`" for name in bound)
     action = (
         steps[0] if len(steps) == 1
@@ -213,6 +229,32 @@ def trade_recovery_instruction(
             "no tool call will be reported as an execution failure, not a result."
         )
     return "\n".join(lines)
+
+
+def trade_not_attempted_message(
+    query: str, available: Any, tools_used: Any, *,
+    recoveries: int, max_recoveries: int,
+) -> str | None:
+    """The named failure once a toolless trade turn has spent its recovery turns.
+
+    Accepting the model's prose here would report "not done" as the finished
+    answer for an execution request. A trade request that never called a tool
+    is an execution failure, and the run says so with the tools it never used.
+    """
+    if recoveries < max_recoveries:
+        return None
+    if list(tools_used or ()):
+        return None
+    target = _trade_execution_target(query, available)
+    if target is None:
+        return None
+    bound, _ = target
+    listed = ", ".join(f"`{name}`" for name in bound)
+    return (
+        "TRADE_NOT_ATTEMPTED: the trade request made no tool call after "
+        f"{recoveries} forced attempts, so no order was previewed or sent. "
+        f"Bound tools that were never called: {listed}."
+    )
 
 
 def is_trade_turn(query: str) -> bool:
@@ -252,6 +294,7 @@ __all__ = [
     "apply_trade_surface",
     "is_trade_turn",
     "narrow_trade_surface",
+    "trade_not_attempted_message",
     "trade_recovery_instruction",
     "trading_intent_block",
 ]
