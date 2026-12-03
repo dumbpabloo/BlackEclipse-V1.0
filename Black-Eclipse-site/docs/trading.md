@@ -1,7 +1,7 @@
 ---
 title: Broker Connectivity
 status: Current
-last-verified: 2026-11-29
+last-verified: 2026-12-02
 ---
 
 # Broker Connectivity
@@ -940,6 +940,14 @@ submit/close/modify is left untouched. In the historical demo run on a refused g
 order the narrowing held: `allowedTools` fell from 721 to **18** and prompt tokens
 for the 3-step run were **47k** instead of ~228k.
 
+The trade surface is advertised **in full** even on a `code_first` agent. The
+collapsed read-only menu normally hides read schemas behind `tool_code` /
+`tool_search` + `tool_invoke`; the trade surface contains none of those bridges,
+so `bound_surface` leaves it intact. Collapsing it is what once advertised
+exactly `order_submit`, `position_close` and `position_modify` and made the
+model report `broker_quote` / `broker_bars` / `order_preview` as unbound while
+the run's `allowedTools` still said 18.
+
 **The mandate cap sees this order's margin, not the account total.**
 `order_check().margin` is the account margin *after* the order, so with other
 positions open a 0.01 XAUUSD lot reported 113.74 against a 100 cap while adding
@@ -1132,6 +1140,34 @@ the Gateway/Graph dialogs. Demo mandates and per-order approvals remain in
 Settings → Broker connection; the dialog's live arm and kill switch reuse the
 exact same operator routes.
 
+## Multi-account execution (Prop Desk)
+
+Prop-fund traders often run several funded/evaluation accounts and want one
+decision to reach all of them. That is designed as a **basket**, not as repeated
+calls to the single-connection endpoint. See `docs/trading-prop-desk.md` for the
+full design; the summary:
+
+- A `TradeBasket` references existing `BrokerConnection` ids and carries an
+  allocation policy (`equal_volume` by default, plus `risk_pct`,
+  `balance_weighted`, `multiplier`).
+- `basket_preview` sizes every leg on that leg's own broker (contract, tick
+  value, volume limits, quote, equity), reuses the existing preview/policy/risk
+  pipeline, and creates **one** single-use `trade_basket` approval.
+- `basket_submit` consumes that approval once and sends legs sequentially
+  through the same single-send core, recording one `BrokerOrder` per leg with a
+  parent `basketId`. `requireAllLegs` defaults true, so a leg that cannot size
+  refuses the whole basket and the accounts stay mirrored.
+- Live remains per-connection (each member armed, per-leg mandates). A basket
+  arm/kill fans out the existing routes.
+- A group risk/margin budget and the portfolio supervisor gate the aggregate,
+  because the same trade on three accounts is three times the exposure.
+- A leg whose send is ambiguous is `unknown` and is never retried.
+
+Manual surfaces get an account picker and a per-leg preview table; the agent
+gets `basket_list`/`basket_preview`/`basket_submit` (demo-only for unattended
+runs); bots can bind a `basketId` instead of one `connectionId`. Planned only -
+see the build order in `docs/trading-prop-desk.md`.
+
 ## Roadmap
 
 | Phase | Adds | Gate |
@@ -1147,6 +1183,7 @@ exact same operator routes.
 | **P5 (available, operator-gated)** | unattended live mandates | L2 + proof (out-of-sample + demo fills) + ramp stage + armed live connection + pinned live mandate <= 24 h + supervisor day/week stops |
 | **P6 (done)** | live Graph Studio orders under an `allowLiveTrading` grant + workflow-pinned live mandate | compiler grant + armed connection + pinned mandate <= 24 h |
 | **P9 (done)** | execution on every declared kind (19 brokers) through the same `TradingAdapter` contract | per-venue named capabilities; see *Execution across REST venues* |
+| **P10 (planned)** | Prop Desk account baskets: one decision fanned out to N accounts, sized per leg, one authorization, group risk budget, basket arm/kill | `docs/trading-prop-desk.md`; all-or-nothing by default; live needs every member armed |
 
 **Autonomous live trading is enabled, and it is earned.** An operator who wants a bot
 to trade live without a card must satisfy ALL of these, in order - there is no setting

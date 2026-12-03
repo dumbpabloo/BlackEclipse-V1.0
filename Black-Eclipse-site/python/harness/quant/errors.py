@@ -104,6 +104,18 @@ class InvalidSymbol(QuantError):
     code = "INVALID_SYMBOL"
 
 
+class StaleData(QuantError):
+    """The series does not reach the requested window and is too old to run.
+
+    A backtest must never silently accept an old series: doing so produces
+    confidently wrong numbers. The caller is told which symbol, how old, and
+    what to do.
+    """
+
+    code = "DATA_STALE"
+    http_status = 422
+
+
 class InsufficientHistory(QuantError):
     """Not enough bars to satisfy indicator warm-up / the requested window."""
 

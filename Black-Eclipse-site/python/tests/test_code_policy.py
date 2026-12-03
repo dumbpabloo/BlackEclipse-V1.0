@@ -132,6 +132,13 @@ def test_is_ignored_refuses_generated_and_generated_dirs():
     assert is_ignored("node_modules/react/index.js")
     assert is_ignored("src/generated/client.ts")
     assert is_ignored("build/app.zip")
+    # Staged releases/deps copies and every `.next-*` build variant are generated.
+    assert is_ignored(".runtime/deps-previous/@prisma/client/index.js")
+    assert is_ignored("app/.runtime/updates/stage-1/.next/server/page.js")
+    assert is_ignored(".next-desktop/server/app/page.js")
+    assert is_ignored(".next-live-stable/static/chunk.js")
+    # A source file that merely starts with `.next-` is not a generated directory.
+    assert not is_ignored("src/.next-thing.ts")
 
 
 def test_decide_write_refuses_an_ignored_path(tmp_path):

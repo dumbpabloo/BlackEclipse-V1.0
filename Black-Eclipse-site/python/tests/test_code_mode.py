@@ -223,6 +223,42 @@ def test_bound_surface_hides_read_only_schemas_but_keeps_the_program_entry():
     assert "market_get_quote" in allowed
 
 
+def test_bound_surface_never_hides_reads_the_surface_cannot_reach():
+    """The trade surface must keep its quote/bars/preview schemas.
+
+    A trade turn is narrowed to effect tools + read-only broker tools and has
+    no `tool_code`/`tool_search`/`tool_invoke`. Collapsing its read-only half
+    advertised exactly `order_submit`/`position_close`/`position_modify`, so
+    the model could not see `broker_quote`, `broker_bars` or `order_preview`
+    and refused a trade it was able to execute.
+    """
+    from harness.agents import get_agent
+    from harness.code_mode import bound_surface
+    from harness.tools import ToolDefinition, ToolRegistry
+
+    registry = ToolRegistry()
+
+    async def _handler(args, ctx):
+        return "ok", {}
+
+    allowed = [
+        "broker_quote", "broker_bars", "broker_positions", "order_ledger",
+        "order_preview", "order_submit", "position_close", "position_modify",
+    ]
+    for name in allowed:
+        registry.register(ToolDefinition(
+            name=name, description=name, input_schema={"type": "object"},
+            handler=_handler, permission="read",
+            effect="trading" if name in {
+                "order_submit", "position_close", "position_modify",
+            } else None,
+        ))
+
+    surface = bound_surface(get_agent("eclipse-agent"), allowed, registry)
+    assert surface == allowed
+    assert {"broker_quote", "broker_bars", "order_preview"} <= set(surface)
+
+
 def test_full_menu_and_disabled_capability_restore_every_tool(monkeypatch):
     from harness.agents import get_agent
     from harness.code_mode import bound_surface

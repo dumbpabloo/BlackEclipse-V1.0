@@ -74,12 +74,19 @@ IGNORED_DIRS: tuple[str, ...] = (
     # `.next` is the production build; `.next-dev` is the `next dev` build
     # (see next.config.ts distDir). Both are generated bundles and must never be
     # indexed/searched — a dev build here is hundreds of multi-MB files, and
-    # parsing them wedged the runtime.
+    # parsing them wedged the runtime. Every `.next-*` sibling (desktop channel
+    # builds, live builds, chart builds) is generated too; see `is_ignored_dir`.
     ".next", ".next-dev", "_backups", ".black-eclipse", "scripts/vendor",
+    # `.runtime` holds staged releases and a copy of the previous dependency tree
+    # (`deps-previous/`), i.e. tens of thousands of generated files. Indexing it
+    # grew one workspace's index to 2.6 GB and wedged the runtime; it is never
+    # source (measured 2026-12-02).
+    ".runtime",
     # Generated / build output that is never source (the CIUE §25 ignore set). A
     # build directory is excluded from indexing, searching and the walk.
     "dist", "build", "target", "coverage", "out", "vendor", "generated", ".cache",
     ".turbo", ".parcel-cache", "bin", "obj", ".venv", "venv",
+    ".pytest_cache", ".tmp-tests",
 )
 
 IGNORED_GLOBS: tuple[str, ...] = ("*.db", "*.sqlite", "*.png", "*.jpg", "*.woff2", "*.zip")
@@ -218,10 +225,29 @@ def is_protected(rel_path: str) -> bool:
     return any(_matches(rel_path, pattern) for pattern in PROTECTED_PATHS)
 
 
+def is_ignored_dir(name: str) -> bool:
+    """Whether a directory NAME is generated/bulky and must be pruned from walks.
+
+    Matching by bare name (not a path) lets `os.walk` prune at the directory
+    level, so a generated tree is never descended into in the first place. Every
+    `.next-*` sibling (`next.config.ts` distDir variants: desktop channels, live
+    builds, chart builds) is generated; a plain `.next-foo.ts` SOURCE file is
+    safe because `is_ignored` only applies this helper to directory segments.
+    """
+    base = name.strip().casefold()
+    if base == ".runtime" or base.startswith(".next-"):
+        return True
+    return any(base == directory.casefold() for directory in IGNORED_DIRS if "/" not in directory)
+
+
 def is_ignored(rel_path: str) -> bool:
     """Whether a workspace-relative path is generated/bulky and never written."""
     rel = _normalize(rel_path)
     parts = rel.split("/")
+    # Directory segments only: a generated tree nested anywhere (`app/.runtime/`)
+    # is ignored, while a source file named `.next-thing.ts` stays visible.
+    if any(is_ignored_dir(part) for part in parts[:-1]):
+        return True
     for directory in IGNORED_DIRS:
         if directory in parts:
             return True
@@ -932,6 +958,7 @@ __all__ = [
     "is_automation_effect",
     "is_code_write",
     "is_ignored",
+    "is_ignored_dir",
     "is_protected",
     "is_scheduling_effect",
     "resolve_within",

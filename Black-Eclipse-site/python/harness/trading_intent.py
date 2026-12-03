@@ -157,6 +157,58 @@ TRADE_SURFACE_TOOLS = frozenset({
 _EFFECT_TOOLS = frozenset({"order_submit", "position_close", "position_modify"})
 
 
+def trade_recovery_instruction(
+    query: str, available: Any, tools_used: Any, *, attempt: int = 1,
+) -> str | None:
+    """A one-shot directive when a trade turn answered without calling a tool.
+
+    The model may answer a trade request from memory and describe a surface it
+    did not inspect (or repeat an earlier turn's obsolete refusal). That is not
+    a trade and not an answer. This names ONLY tools already on the run's
+    allowlist and asks for the execution path the directive already specifies.
+    It grants nothing and is skipped once any tool has run.
+    """
+    if list(tools_used or ()):
+        return None
+    block = trading_intent_block(query)
+    if not block:
+        return None
+    allowed = {str(name) for name in (available or ())}
+    if block.startswith("# Close request"):
+        needed = ["position_close"]
+        action = "Close the named ticket (or all exposure) with `position_close`."
+    elif block.startswith("# Modify request"):
+        needed = ["position_modify"]
+        action = "Move the stop/target with `position_modify` using the real ticket."
+    else:
+        needed = ["broker_quote", "broker_bars", "order_preview"]
+        action = (
+            "1. `broker_quote` for the live price (report as-of and session state).\n"
+            "2. `broker_bars` (H1 or D1, ~120 bars) for the broker's own ATR(14).\n"
+            "3. `order_preview` once with the exact intent."
+        )
+    bound = [name for name in needed if name in allowed]
+    if not bound:
+        return None
+    listed = ", ".join(f"`{name}`" for name in bound)
+    lines = [
+        "## Act now: the bound trade tools are available",
+        "You have not called a tool this turn. A previous reply that named a "
+        "different surface is not evidence: the schemas bound right now are "
+        f"authoritative, and this run binds {listed}.",
+        action,
+        "Call at least one bound tool before answering. Report its actual result; "
+        "if the broker refuses, report that exact refusal. Do not end on a "
+        "surface claim you did not verify.",
+    ]
+    if attempt > 1:
+        lines.append(
+            "This is the final recovery attempt: a trade turn that still makes "
+            "no tool call will be reported as an execution failure, not a result."
+        )
+    return "\n".join(lines)
+
+
 def is_trade_turn(query: str) -> bool:
     """Whether the per-run trading directive applies to this turn."""
     return bool(trading_intent_block(query))
@@ -194,5 +246,6 @@ __all__ = [
     "apply_trade_surface",
     "is_trade_turn",
     "narrow_trade_surface",
+    "trade_recovery_instruction",
     "trading_intent_block",
 ]

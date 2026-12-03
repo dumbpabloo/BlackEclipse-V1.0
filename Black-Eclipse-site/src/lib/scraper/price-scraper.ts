@@ -45,12 +45,19 @@ export async function seedUniverse(markets: string[] = ["US", "CRYPTO"]) {
       try {
         await prisma.asset.upsert({
           where: { marketId_symbol: { marketId: market.id, symbol: s.symbol } },
-          update: { name: s.name, sector: s.sector, industry: s.industry, isActive: true },
+          update: {
+            name: s.name,
+            sector: s.sector,
+            industry: s.industry,
+            securityType: s.securityType ?? undefined,
+            isActive: true,
+          },
           create: {
             symbol: s.symbol,
             name: s.name,
             sector: s.sector,
             industry: s.industry,
+            securityType: s.securityType ?? null,
             marketId: market.id,
           },
         });
