@@ -23,7 +23,7 @@ on:
         type: string
         default: ""
       only:
-        description: "Build one OS (windows-latest | ubuntu-latest | macos-latest). Blank = Windows only, same as a tag push."
+        description: "Build one OS (windows-latest | ubuntu-latest | macos-latest). Blank = Windows only (a tag push builds Windows + macOS)."
         type: string
         default: ""
       offline_installer:
@@ -188,16 +188,17 @@ jobs:
       # filtered-out OS would add that OS back.
       #
       #   workflow_dispatch with `only`  -> exactly that OS
-      #   tag push                      -> Windows only
-      #   workflow_dispatch, no `only`  -> Windows only (never all three by
-      #                                    accident: a backfill must name its OS)
+      #   tag push                      -> Windows + macOS (both are advertised)
+      #   workflow_dispatch, no `only`  -> Windows only (a backfill must name
+      #                                    its OS; never all three by accident)
       #
-      # Windows-first is deliberate: Windows is where the installed user base
-      # is, and a fix's draft release is ready in ~15 minutes instead of waiting
-      # for the slowest runner. macOS and Linux attach to the same release from a
-      # manual run that passes `only` (see docs/UPDATES.md, "Windows-first tags").
+      # macOS is part of every tag because the README now has a macOS download
+      # button: a tag that built only Windows would publish a release whose
+      # `BlackEclipse-mac-arm64.dmg` link 404s. The macOS runner produces the
+      # Apple-silicon build only (see docs/install.md). Linux stays opt-in — it
+      # has no button and no release-body row yet.
       matrix:
-        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.only != '') && format('["{0}"]', inputs.only) || '["windows-latest"]') }}
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.only != '') && format('["{0}"]', inputs.only) || ((github.event_name == 'push') && '["windows-latest","macos-latest"]' || '["windows-latest"]')) }}
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -472,6 +473,23 @@ jobs:
           echo "build archives: $count"
           test "$count" -gt 0
 
+      # The README has a macOS button now, so a tag release must carry the .dmg
+      # or that button 404s. If the macOS job failed, warn instead of blocking:
+      # a red macOS runner must not withhold the Windows security fix. A green
+      # macOS build with no .dmg is a packaging regression, and that does fail.
+      - name: Check the advertised macOS asset
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          if [ "${{ needs.build.result }}" = "success" ]; then
+            if ! find artifacts -type f -name '*.dmg' | grep -q .; then
+              echo "::error::The macOS build succeeded but no .dmg was uploaded."
+              exit 1
+            fi
+            echo "macOS dmg present."
+          else
+            echo "::warning::The macOS job did not succeed; the macOS download button will 404 for this release."
+          fi
+
       - name: Publish the GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
@@ -489,14 +507,24 @@ jobs:
 
             | Platform | File |
             |---|---|
-            | **Windows 10/11** | [BlackEclipse-Setup.exe](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) |
+            | **Windows 10/11 (x64)** | [BlackEclipse-Setup.exe](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) |
+            | **macOS (Apple silicon)** | [BlackEclipse-mac-arm64.dmg](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-mac-arm64.dmg) |
 
-            This is the same file the README button serves. The versioned
+            These are the same files the README buttons serve. The versioned
             `BlackEclipse-Setup-<version>*.exe` is an identical copy.
 
-            macOS and Linux builds are not published yet. When one is built on
-            request it is attached here as `BlackEclipse-mac-arm64.dmg` /
-            `BlackEclipse-linux-amd64.deb`.
+            **macOS: first open.** The `.dmg` is not notarised yet, so Gatekeeper
+            blocks it once. Open the `.dmg`, drag **Black Eclipse** into
+            **Applications**, then **right-click the app → Open → Open** (not a
+            double-click the first time). If macOS still refuses, run
+
+            ```bash
+            xattr -dr com.apple.quarantine "/Applications/Black Eclipse.app"
+            ```
+
+            The macOS build is **Apple silicon only** (M1/M2/M3/M4). Intel Macs
+            cannot run it. Linux is not published yet; a build made on request is
+            attached as `BlackEclipse-linux-amd64.deb`.
 
             - `BlackEclipse-Setup-<version>-full.exe` — offline Windows edition,
               for a machine with no network.
@@ -510,8 +538,8 @@ jobs:
             the SHA-256 recorded in its build; you never download a pack by hand.
             The `-full` installer already contains every pack.
 
-            **First open.** The build is not code-signed, so Windows asks once:
-            SmartScreen → **More info → Run anyway**.
+            **Windows first open.** The build is not code-signed, so Windows asks
+            once: SmartScreen → **More info → Run anyway**.
 
             Your data lives in the platform data directory and survives uninstall.
             MT5 and computer-control are Windows-only.

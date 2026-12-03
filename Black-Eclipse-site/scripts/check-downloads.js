@@ -18,23 +18,22 @@
 //
 //   npm run check:downloads
 //   npm run check:downloads -- --version 0.4.0 --repo owner/name
-//   npm run check:downloads -- --all          # include macOS/Linux (backfill)
+//   npm run check:downloads -- --all          # include Linux (backfill)
 //
 // Exit 0 = every checked button serves a file. Exit 1 = at least one does not.
 
 const DEFAULT_REPO = process.env.BLACK_ECLIPSE_REPO || "dumbpabloo/BlackEclipse-V1.0";
 
-// The alias the README button points at. The release workflow asserts it exists
-// before it publishes, so a name here that 404s on a public repo is a
-// publication problem, not a naming one.
-const ASSETS = ["BlackEclipse-Setup.exe"];
+// The aliases the README buttons point at. The release workflow asserts the
+// Windows asset exists before it publishes, so a name here that 404s on a public
+// repo is a publication problem, not a naming one. macOS is built by every tag
+// push and must be present too; the release job fails a tag when the macOS build
+// went green but uploaded no `.dmg`.
+const ASSETS = ["BlackEclipse-Setup.exe", "BlackEclipse-mac-arm64.dmg"];
 
 // Built on request, not published and not advertised (docs/install.md). Check
-// them with `--all` after a backfill; a missing one is not a broken button.
-const UNPUBLISHED_ASSETS = [
-  "BlackEclipse-linux-amd64.deb",
-  "BlackEclipse-mac-arm64.dmg",
-];
+// it with `--all` after a backfill; a missing one is not a broken button.
+const UNPUBLISHED_ASSETS = ["BlackEclipse-linux-amd64.deb"];
 
 const TIMEOUT_MS = 20000;
 
