@@ -10,6 +10,7 @@ from __future__ import annotations
 from harness.trading_intent import (
     is_trade_turn,
     narrow_trade_surface,
+    trade_not_attempted_message,
     trade_recovery_instruction,
     trading_intent_block as _trading_intent_block,
 )
@@ -166,3 +167,20 @@ def test_a_close_turn_recovers_with_position_close():
     )
     assert text is not None
     assert "position_close" in text
+
+
+def test_a_toolless_trade_turn_becomes_a_named_failure_at_the_bound():
+    allowed = {"broker_quote", "broker_bars", "order_preview", "order_submit"}
+    assert trade_not_attempted_message(
+        "Place a trade", allowed, [], recoveries=1, max_recoveries=2,
+    ) is None
+    message = trade_not_attempted_message(
+        "Place a trade", allowed, [], recoveries=2, max_recoveries=2,
+    )
+    assert message is not None
+    assert "TRADE_NOT_ATTEMPTED" in message
+    assert "broker_quote" in message
+    # A tool that actually ran is never a failure — even if it refused.
+    assert trade_not_attempted_message(
+        "Place a trade", allowed, ["broker_quote"], recoveries=2, max_recoveries=2,
+    ) is None

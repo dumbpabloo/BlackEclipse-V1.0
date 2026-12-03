@@ -953,7 +953,10 @@ back once by `final_answer.maybe_recover` (`trade_recovery_instruction`), not
 accepted as an answer. It names only the bound tools and says an earlier surface
 claim is not evidence. The generic answer recovery deliberately required at
 least one tool to have run, so it could not catch a model that refused without
-trying; this guard closes that hole and is skipped the moment any tool runs.
+trying; this guard closes that hole and is skipped the moment any tool runs. If
+both recovery turns are spent with still zero tool calls, the run ends as
+`TRADE_NOT_ATTEMPTED` — an explicit execution failure naming the tools that were
+bound and never called — rather than reporting the refusal as a finished answer.
 
 **The mandate cap sees this order's margin, not the account total.**
 `order_check().margin` is the account margin *after* the order, so with other
