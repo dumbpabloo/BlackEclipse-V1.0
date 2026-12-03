@@ -948,6 +948,13 @@ exactly `order_submit`, `position_close` and `position_modify` and made the
 model report `broker_quote` / `broker_bars` / `order_preview` as unbound while
 the run's `allowedTools` still said 18.
 
+A trade/close/modify turn that answers with **no tool call at all** is also sent
+back once by `final_answer.maybe_recover` (`trade_recovery_instruction`), not
+accepted as an answer. It names only the bound tools and says an earlier surface
+claim is not evidence. The generic answer recovery deliberately required at
+least one tool to have run, so it could not catch a model that refused without
+trying; this guard closes that hole and is skipped the moment any tool runs.
+
 **The mandate cap sees this order's margin, not the account total.**
 `order_check().margin` is the account margin *after* the order, so with other
 positions open a 0.01 XAUUSD lot reported 113.74 against a 100 cap while adding
