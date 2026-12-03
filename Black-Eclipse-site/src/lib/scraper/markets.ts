@@ -9,7 +9,14 @@ export interface MarketSeed {
   openHour: number; // 24h local
   closeHour: number;
   isCrypto: boolean;
-  symbols: { symbol: string; name: string; sector?: string; industry?: string }[];
+  symbols: {
+    symbol: string;
+    name: string;
+    sector?: string;
+    industry?: string;
+    /** Instrument class persisted to the vault (`ETF`, `Stock`, …). */
+    securityType?: string;
+  }[];
 }
 
 export const MARKET_SEEDS: MarketSeed[] = [
@@ -22,6 +29,16 @@ export const MARKET_SEEDS: MarketSeed[] = [
     closeHour: 16,
     isCrypto: false,
     symbols: [
+      // Core liquid US ETFs. These are the instruments a strategy finder reaches
+      // for first (market beta, size, style), so they are part of the canonical
+      // universe rather than an ad-hoc per-call seed. The instrument registry
+      // below resolves them even before the vault has been seeded.
+      { symbol: "SPY", name: "SPDR S&P 500 ETF Trust", sector: "Index Fund", industry: "Broad Market", securityType: "ETF" },
+      { symbol: "QQQ", name: "Invesco QQQ Trust", sector: "Index Fund", industry: "Large Growth", securityType: "ETF" },
+      { symbol: "IWM", name: "iShares Russell 2000 ETF", sector: "Index Fund", industry: "Small Blend", securityType: "ETF" },
+      { symbol: "DIA", name: "SPDR Dow Jones Industrial Average ETF", sector: "Index Fund", industry: "Large Value", securityType: "ETF" },
+      { symbol: "VTI", name: "Vanguard Total Stock Market ETF", sector: "Index Fund", industry: "Broad Market", securityType: "ETF" },
+      { symbol: "VOO", name: "Vanguard S&P 500 ETF", sector: "Index Fund", industry: "Broad Market", securityType: "ETF" },
       { symbol: "AAPL", name: "Apple Inc.", sector: "Technology", industry: "Consumer Electronics" },
       { symbol: "MSFT", name: "Microsoft Corp.", sector: "Technology", industry: "Software - Infrastructure" },
       { symbol: "NVDA", name: "NVIDIA Corp.", sector: "Technology", industry: "Semiconductors" },
@@ -134,4 +151,53 @@ export const MARKET_SEEDS: MarketSeed[] = [
 
 export function getMarketSeed(country: string): MarketSeed | undefined {
   return MARKET_SEEDS.find((m) => m.id === country);
+}
+
+/** One instrument row as the canonical registry knows it. */
+export interface SeedInstrumentRow {
+  symbol: string;
+  market: string;
+  name: string;
+  securityType?: string | null;
+  assetClass?: string | null;
+}
+
+/**
+ * The canonical instrument registry.
+ *
+ * `MARKET_SEEDS` is the ONE list of instruments Eclipse ships. Every consumer
+ * that needs to know whether a ticker exists (identity resolution, the backtest
+ * data loader, the scraper) reads it through these helpers instead of keeping a
+ * private symbol list. That is what stops a symbol resolving in one layer and
+ * failing in another.
+ *
+ * `market` is a canonical JDDS market id (`US`, `PK`, …), not a venue label.
+ */
+export function seedInstrumentRows(
+  symbol: string,
+  market?: string | null,
+): SeedInstrumentRow[] {
+  const ticker = symbol.trim().toUpperCase();
+  if (!ticker) return [];
+  const wantedMarket = market?.trim().toUpperCase() || null;
+  const rows: SeedInstrumentRow[] = [];
+  for (const seed of MARKET_SEEDS) {
+    if (wantedMarket && seed.id.toUpperCase() !== wantedMarket) continue;
+    for (const entry of seed.symbols) {
+      if (entry.symbol.toUpperCase() !== ticker) continue;
+      rows.push({
+        symbol: entry.symbol.toUpperCase(),
+        market: seed.id,
+        name: entry.name,
+        securityType: entry.securityType ?? null,
+        assetClass: null,
+      });
+    }
+  }
+  return rows;
+}
+
+/** True when `symbol` belongs to `market` in the shipped registry. */
+export function isRegistryInstrument(symbol: string, market?: string | null): boolean {
+  return seedInstrumentRows(symbol, market).length > 0;
 }

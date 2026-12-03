@@ -38,6 +38,12 @@ import {
 } from "@/lib/harness/health-key";
 import { resolveMacroSeries } from "@/lib/harness/macro-identity";
 import { MARKET_FULL_NAME, resolveMarketId, splitExchangeSuffix } from "@/lib/markets";
+import {
+  isRegistryIdentity,
+  registryIdentitySnapshot,
+  statementIdentityFallback,
+  withRegistryCandidates,
+} from "@/lib/harness/data-bridge/data-bridge-identity-registry";
 import { unavailable, unavailableClass } from "@/lib/harness/data-bridge/data-bridge-result";
 import { capabilityMatrix, providerKeyStatus, researchHealth } from "@/lib/harness/data-bridge/data-bridge-health";
 import {
@@ -168,7 +174,7 @@ async function resolveVaultInstrument(
     exchange: r.market.exchange,
   }));
 
-  const result = resolveInstrument(sym, { raw: rawMarket }, candidates);
+  const result = resolveInstrument(sym, { raw: rawMarket }, withRegistryCandidates(sym, rawMarket, candidates));
   if (!result.ok) {
     // A miss in the vault is only a hard failure when a row was required; some
     // callers (live_quote) can still try a live provider for a known market.
@@ -341,39 +347,6 @@ function identityFailureResult(failure: IdentityFailure): DataBridgeResult {
     failureClass: cls,
     error: failure.message || f.message,
     ...(failure.candidates?.length ? { candidates: failure.candidates } : {}),
-  };
-}
-
-/**
- * Build a best-effort statement identity when the vault has NO row but the
- * market is known and covered (Harness closeout Phase 4.4). Statements resolve
- * through the provider chain with the vault as a CACHE, so a vault miss is not a
- * hard failure. Returns null for a genuinely unresolvable request (unknown
- * venue, ambiguous bare ticker, uncovered venue) so the honest identity failure
- * still stands.
- */
-function statementIdentityFallback(
-  symbol: string,
-  rawMarket: unknown,
-  failure: IdentityFailure,
-): InstrumentIdentity | null {
-  // Only the "not in the vault" reason is recoverable here; a not_covered venue,
-  // an unknown market or an ambiguous bare ticker must stay an identity failure.
-  if (failure.reason !== "not_found") return null;
-  const market = resolveMarketId(
-    typeof rawMarket === "string" && rawMarket.trim() ? rawMarket.trim() : "",
-  );
-  if (!market) return null;
-  if (!isCovered(market, "equity")) return null;
-  const entry = coverageFor(market);
-  if (!entry) return null;
-  return {
-    market,
-    symbol: symbol.trim().toUpperCase(),
-    currency: entry.currency || "USD",
-    assetClass: "equity",
-    securityType: null,
-    name: null,
   };
 }
 
@@ -605,7 +578,12 @@ async function marketSnapshot(params: Record<string, unknown>): Promise<DataBrid
     }
   }
 
-  if (!asset) return identityFailureResult({ ok: false, reason: "not_found", message: `${symbol} not found in JDdS and no live provider answered.` });
+  if (!asset) {
+    // A registry identity is still an answer: it lets the caller fetch history
+    // through the provider chain. Only an unknown instrument fails here.
+    if (isRegistryIdentity(identity)) return registryIdentitySnapshot(identity);
+    return identityFailureResult({ ok: false, reason: "not_found", message: `${symbol} not found in JDdS and no live provider answered.` });
+  }
 
   return {
     status: "OK",

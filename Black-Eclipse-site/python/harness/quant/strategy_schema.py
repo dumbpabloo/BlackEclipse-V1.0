@@ -11,7 +11,36 @@ Kept in its own module so `quant/tools.py` stays under the size ceiling.
 
 from __future__ import annotations
 
+import json
 from typing import Any
+
+#: The minimal working spec, exactly as the agent must write it.
+#:
+#: This is a real, executable example — not prose. The conformance test parses
+#: it through the same `parse_strategy`/`validate_strategy` path the tool uses,
+#: so the documentation and the validator can never disagree again.
+MINIMAL_STRATEGY_EXAMPLE: dict[str, Any] = {
+    "id": "mom",
+    "name": "Momentum",
+    "universe": {"symbols": ["SPY"]},
+    "indicators": [{"id": "f", "type": "sma", "params": {"period": 50}}],
+    "rules": {
+        "entry": {
+            "long": {
+                "conditions": [
+                    {"left": {"ref": "close"}, "op": "cross_above", "right": {"ref": "f"}}
+                ]
+            }
+        },
+        "exit": {
+            "long": {
+                "conditions": [
+                    {"left": {"ref": "close"}, "op": "cross_below", "right": {"ref": "f"}}
+                ]
+            }
+        },
+    },
+}
 
 #: The strategy spec, as the agent must write it.
 STRATEGY_SCHEMA: dict[str, Any] = {
@@ -21,15 +50,16 @@ STRATEGY_SCHEMA: dict[str, Any] = {
         "defaults. universe.symbols = the instruments; timeframes.primary = the "
         "bar size (e.g. '1d'); indicators = [{id, type, params}] where type is a "
         "registered indicator (sma, ema, rsi, macd, roc, atr, bollinger); "
-        "rules.entry/rules.exit = the entry and exit conditions; risk = the "
-        "exposure limits (max_position_pct, max_gross_exposure, "
+        "rules.entry/rules.exit = the entry and exit conditions, nested per side "
+        "as rules.entry.long / rules.entry.short with {conditions: [{left, op, "
+        "right}]} (a flat rules.entry is rejected with the expected path); "
+        "risk = the exposure limits (max_position_pct, max_gross_exposure, "
         "max_open_positions, allow_long/allow_short); position_sizing = "
         "{type: 'percent_equity', value: 1.0}; execution = the cost assumptions "
-        "(commission, slippage, spread). A minimal working spec: {id: 'mom', "
-        "name: 'Momentum', universe: {symbols: ['SPY']}, indicators: [{id: 'f', "
-        "type: 'sma', params: {period: 50}}], rules: {entry: {indicator: 'f', "
-        "comparison: 'gt', value: 0}, exit: {indicator: 'f', comparison: 'lt', "
-        "value: 0}}}."
+        "(commission, slippage, spread — an object, or a plain number as "
+        "shorthand for a fixed per-trade cost). A minimal working spec: "
+        + json.dumps(MINIMAL_STRATEGY_EXAMPLE, separators=(",", ":"))
+        + "."
     ),
     "properties": {
         "id": {"type": "string", "description": "Stable id, e.g. 'momentum-50'."},
@@ -67,8 +97,26 @@ STRATEGY_SCHEMA: dict[str, Any] = {
         "rules": {
             "type": "object",
             "properties": {
-                "entry": {"type": "object"},
-                "exit": {"type": "object"},
+                "entry": {
+                    "type": "object",
+                    "description": "Nested per side: {long: {conditions: [...]}, short: ...}.",
+                    "properties": {
+                        "long": {"type": "object"},
+                        "short": {"type": "object"},
+                    },
+                },
+                "exit": {
+                    "type": "object",
+                    "description": "Nested per side, plus stop_loss/take_profit/trailing_stop.",
+                    "properties": {
+                        "long": {"type": "object"},
+                        "short": {"type": "object"},
+                        "stop_loss": {"type": "object"},
+                        "take_profit": {"type": "object"},
+                        "trailing_stop": {"type": "object"},
+                        "time_stop_bars": {"type": "integer"},
+                    },
+                },
             },
         },
         "risk": {"type": "object"},
@@ -80,4 +128,4 @@ STRATEGY_SCHEMA: dict[str, Any] = {
 }
 
 
-__all__ = ["STRATEGY_SCHEMA"]
+__all__ = ["MINIMAL_STRATEGY_EXAMPLE", "STRATEGY_SCHEMA"]

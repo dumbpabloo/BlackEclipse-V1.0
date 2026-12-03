@@ -1,7 +1,7 @@
 ---
 title: Quant Engine — Trading, Backtesting & Research
 status: Current
-last-verified: 2026-11-18
+last-verified: 2026-12-02
 ---
 
 # Quant Engine — Trading, Backtesting & Research
@@ -159,6 +159,12 @@ the parameter.
   (tiered is marginal on notional).
 - Slippage: `none | fixed | percentage | volatility | volume | randomized`
   (randomized is seeded for reproducibility).
+- **Float shorthand:** `commission: 0.0005` / `slippage: 0.0005` / `spread:
+  0.0005` are accepted and coerced to a fixed per-trade (price-unit) model, so
+  a caller does not need the model taxonomy to add friction. The object form is
+  unchanged; percentages are expressed explicitly as
+  `{type: percentage, value: 0.05}` (percent per side) and basis points as a
+  `bps` spread.
 - Spread: `none | fixed | percentage | bps | historical`. `historical` uses the
   bar's own absolute spread when the dataset carries a `spread` column; if it
   does not, the cost is zero **with a recorded `HISTORICAL_SPREAD_UNAVAILABLE`
@@ -190,6 +196,24 @@ The strategy contract (`StrategySpec`) is the canonical **Strategy Intermediate
 Representation**; the visual builder, the Python lab and the AI copilot all
 converge on it, and it is the source of truth — never the graph.
 
+- **Rules shape** (`strategy.py`): entry/exit rules are nested per side —
+  `rules.entry.long` / `rules.entry.short`, with `exit` accepting the same sides
+  plus `stop_loss` / `take_profit` / `trailing_stop` / `time_stop_bars`. The
+  minimal shape the agent sees is
+  `{conditions: [{left, op, right}]}`. The legacy flat
+  `rules.entry: {indicator, comparison, value}` is normalised to
+  `rules.entry.long` so already-persisted specs keep loading; an empty entry is
+  rejected with the expected path (`rules.entry.long`), never a silent empty
+  rule. `quant/strategy_schema.py::MINIMAL_STRATEGY_EXAMPLE` is parsed and
+  validated by a conformance test, so the documented example and the model
+  cannot drift apart.
+- **Staleness is a refusal, not a warning.** `quant/datasets.py` rejects a
+  series whose newest bar is more than `HARNESS_QUANT_MAX_DATA_AGE_DAYS`
+  (default 7) before the requested window end. The error is `DATA_STALE` and
+  names the symbol, the last bar, the age and the fix. Synthetic fixtures and an
+  explicit operator `dataSource` are exempt because they are labelled sources,
+  not market data. There is no path where a 2023 series silently backs a 2026
+  backtest.
 - **Schema identity** (`schema.py`): `STRATEGY_SCHEMA_VERSION` names the wire
   format. `schema_compatible` accepts any same-major version (additive changes
   stay loadable) and refuses a different major. `migrate` applies an ordered,

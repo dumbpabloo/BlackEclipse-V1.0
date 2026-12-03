@@ -77,7 +77,7 @@ class IncrementalIndexer:
     def iter_source_files(self) -> Iterator[tuple[str, Path]]:
         for dirpath, dirnames, filenames in os.walk(self.root, followlinks=False):
             current = Path(dirpath)
-            dirnames[:] = [d for d in dirnames if d not in policy.IGNORED_DIRS]
+            dirnames[:] = [d for d in dirnames if not policy.is_ignored_dir(d)]
             for name in filenames:
                 full = current / name
                 try:
@@ -108,6 +108,11 @@ class IncrementalIndexer:
                 stats.truncated = True
                 break
             stats.scanned += 1
+            if stats.scanned % 32 == 0:
+                # Yield the GIL periodically: a full workspace scan is CPU-bound
+                # and must not starve the runtime's event loop (health probes and
+                # chat turns) while it parses.
+                time.sleep(0)
             seen.add(rel)
             try:
                 st = full.stat()

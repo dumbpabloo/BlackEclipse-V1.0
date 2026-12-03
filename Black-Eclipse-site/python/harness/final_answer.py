@@ -48,6 +48,29 @@ async def maybe_recover(
     recoveries = int(state.get("answer_recoveries", 0) or 0)
     tools_used = list(state.get("tools_used") or [])
     unavailable_tools = list(state.get("unavailable_tools") or [])
+
+    # A trade/close/modify turn that answered WITHOUT calling a tool is not a
+    # result: the model either answered from memory or repeated an obsolete
+    # surface claim. Ask for the execution path once (or twice at the bound),
+    # naming only tools already on this run's surface. Never fires after a tool
+    # has run — then the generic recovery/gap paths own the outcome.
+    if recoveries < MAX_ANSWER_RECOVERIES and step < max_steps:
+        from .trading_intent import trade_recovery_instruction  # noqa: PLC0415
+
+        trade_instruction = trade_recovery_instruction(
+            request.input.query, allowed, tools_used, attempt=recoveries + 1,
+        )
+        if trade_instruction:
+            await emitter.emit(
+                "answer.recovery_started",
+                {
+                    "attempt": recoveries + 1,
+                    "reason": "trade_no_tool_call",
+                    "answerChars": len(str(final_text or "")),
+                },
+            )
+            return trade_instruction, recoveries + 1
+
     reason = recovery_reason(
         query=request.input.query,
         answer=final_text,
