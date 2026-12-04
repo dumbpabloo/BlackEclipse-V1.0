@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from ..deps import require_operator, service
 from ..automation import trading_policy
 from ..quant.live import LiveStrategyService
+from ..trading_team.apply import ApplyError, apply_candidate, create_candidate
 from .automation import _svc
 
 router = APIRouter(tags=["automations"])
@@ -45,6 +46,35 @@ class PrepareBody(BaseModel):
     confirmation: str = ""
     note: str = ""
     live: bool = False
+    #: Optional trading window stored on the bot and enforced before a run
+    #: (strategy AND agent bots). Shape: {timezone, weekdays, start, end}.
+    session: Optional[dict[str, Any]] = None
+
+
+class CandidateBody(BaseModel):
+    strategyId: str = ""  # noqa: N815
+    baseVersion: str = ""  # noqa: N815
+    updates: dict[str, Any] = Field(default_factory=dict)
+    bump: str = "patch"
+
+
+class ApplyCandidateBody(BaseModel):
+    strategyId: str = ""  # noqa: N815
+    candidateVersion: str = ""  # noqa: N815
+    mode: str = "shadow"
+    symbols: list[str] = Field(default_factory=list)
+    timeframe: str = ""
+    confirmation: str = ""
+    requireResearch: bool = False  # noqa: N815
+
+
+def _apply_error(exc: Exception) -> None:
+    if isinstance(exc, ApplyError):
+        raise HTTPException(status_code=400, detail=exc.to_dict()) from exc
+    code = str(getattr(exc, "code", "") or "")
+    if code:
+        raise HTTPException(status_code=400, detail={"code": code, "message": str(exc)}) from exc
+    raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 def _required_phrase(body: PrepareBody, live: LiveStrategyService) -> str:
@@ -166,7 +196,12 @@ def _prepare_agent(
         code = str(getattr(exc, "code", "") or "MANDATE_REFUSED")
         raise HTTPException(status_code=400, detail={"code": code, "message": str(exc)}) from exc
     consent = _consent(definition, body, stored, auto)
-    updated = _svc().attach_trading(definition.id, trial_id="", consent=consent)
+    updated = _svc().attach_trading(
+        definition.id, trial_id="", consent=consent,
+        # Carry the trading window on the bot so the dispatcher can gate every
+        # scheduled agent run. Absent means "no window" (runs any time).
+        config_patch=({"session": body.session} if body.session is not None else None),
+    )
     return {
         "success": True,
         "mandate": mandate,
@@ -313,6 +348,7 @@ def prepare_trading(
                 "takeProfitPoints": body.takeProfitPoints,
                 "maxOrdersPerDay": body.maxOrders,
                 "dryRun": False,
+                **({"session": body.session} if body.session is not None else {}),
             },
         )
     except Exception as exc:  # noqa: BLE001
@@ -325,6 +361,69 @@ def prepare_trading(
         "automation": updated.public(),
         "requiredPhrase": _required_phrase(body, live),
     }
+
+
+@router.post("/automations/{automation_id}/trading/candidate")
+def create_strategy_candidate(
+    automation_id: str, body: CandidateBody, _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """Create a new immutable candidate version from a bounded spec patch.
+
+    This is safe: it only stores a version. It does not approve, bind or trade.
+    """
+    store = getattr(service, "quant_store", None)
+    if store is None:
+        raise HTTPException(status_code=503, detail="the strategy store is not available")
+    definition = _definition(automation_id)
+    config = definition.action.config if isinstance(definition.action.config, dict) else {}
+    strategy_id = body.strategyId or str(config.get("strategyId") or "")
+    base_version = body.baseVersion or str(config.get("strategyVersion") or "")
+    try:
+        candidate = create_candidate(
+            store, strategy_id, base_version, body.updates, bump=body.bump,
+        )
+        return {
+            "success": True,
+            "candidate": candidate,
+            "next": "run the backtest gate, approve the version, then apply-candidate",
+        }
+    except Exception as exc:  # noqa: BLE001
+        _apply_error(exc)
+
+
+@router.post("/automations/{automation_id}/trading/apply-candidate")
+def apply_strategy_candidate(
+    automation_id: str, body: ApplyCandidateBody, _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """Bind an approved, backtested candidate to a SHADOW bot and re-prepare it.
+
+    The typed phrase (`APPLY SHADOW <strategyId> <candidateVersion>`) is the
+    operator's explicit consent. Demo/live is refused here; promotion stays the
+    existing prepare flow.
+    """
+    store = getattr(service, "quant_store", None)
+    if store is None:
+        raise HTTPException(status_code=503, detail="the strategy store is not available")
+    definition = _definition(automation_id)
+    config = definition.action.config if isinstance(definition.action.config, dict) else {}
+    try:
+        result = apply_candidate(
+            store=store,
+            automations=_svc(),
+            live=_live(),
+            bot_id=automation_id,
+            strategy_id=body.strategyId or str(config.get("strategyId") or ""),
+            candidate_version=body.candidateVersion,
+            mode=body.mode,
+            symbols=body.symbols or None,
+            timeframe=body.timeframe,
+            confirmation=body.confirmation,
+            actor="operator",
+            require_research=bool(body.requireResearch),
+        )
+        return {"success": True, **result}
+    except Exception as exc:  # noqa: BLE001
+        _apply_error(exc)
 
 
 @router.get("/automations/{automation_id}/trading")
