@@ -1,7 +1,7 @@
 ---
 title: Data & Privacy — where your personal data lives and how it is protected
 status: Current
-last-verified: 2026-11-17
+last-verified: 2026-12-03
 ---
 
 # Data & privacy
@@ -105,23 +105,35 @@ this only if you accept that trade-off; it requires no app configuration.
 
 ## Keeping conversations on the machine
 
+Turn on **Settings › AI › Privacy › “Use models on this computer only”**.
+
+The switch is stored in the settings vault (`SystemConfig.privacy_config`) and
+is applied immediately — no restart. `ECLIPSE_PRIVACY=local-models` in `.env`
+is only the **machine default**, used until an operator makes an explicit choice
+in the app; that choice wins from then on (the card says when it is overriding
+the environment). This matters because an operator whose desktop inherited the
+variable used to see “local-only is on” with no way to change it.
+
 ```ini
-# .env
+# .env — optional machine default
 ECLIPSE_PRIVACY=local-models
 ```
 
 - Refuses every remote model endpoint **before a request is built**, in
   `python/harness/models.py` (all agent runs, jobs, automations, vision
   fallbacks) and in `src/lib/privacy.ts` (settings save, connectivity test, TS
-  chat provider).
+  chat provider). The resolved mode travels with every run's model settings, so
+  the Python runtime follows the app choice rather than a stale process env.
 - Allows Ollama / LM Studio / any loopback endpoint and the offline `mock`
   provider.
-- A blocked call is an error, never a silent fallback to the cloud.
+- A blocked call is an error, never a silent fallback to the cloud. The error
+  names the fix and the Settings card shows an “Allow cloud models” action when
+  the saved provider is remote.
 
 **Scope:** this governs *model* traffic. Web search/fetch, brokers and MCP
 servers still contact their own endpoints. For a true air gap, disable those
-integrations or disconnect the network; `ECLIPSE_PRIVACY=local-models` will not
-pretend otherwise.
+integrations or disconnect the network; local-only mode will not pretend
+otherwise.
 
 ## Resetting vs deleting everything
 
@@ -173,7 +185,7 @@ the files are gone and the volume is re-encrypted, only ciphertext remains.
 | Malware running as you | Exposed while unlocked | **Exposed** |
 | A leaked git clone / public repo | Protected (data never tracked) | Protected (data never tracked) |
 | An installer you build and hand to someone | Protected (payload scrubbed at package time; the build fails if runtime state survives) | Protected |
-| A cloud model provider | Protected with `ECLIPSE_PRIVACY=local-models` | Provider sees prompts |
+| A cloud model provider | Protected with local-only mode (Settings › AI › Privacy, or `ECLIPSE_PRIVACY=local-models`) | Provider sees prompts |
 | A stolen backup file | Protected on the vault; otherwise **exposed** | **Exposed** |
 
 The app cannot defend against an attacker who already controls your Windows

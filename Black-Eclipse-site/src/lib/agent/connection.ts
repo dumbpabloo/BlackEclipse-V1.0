@@ -20,7 +20,8 @@ import {
 } from "@/lib/providers/registry";
 import { saveProviderKey, storedProviderKey } from "@/lib/provider-keys";
 import { llmKeyEnvVar, setLLMConfig, type LLMProviderName } from "@/lib/settings";
-import { assertModelAllowed } from "@/lib/privacy";
+import { assertModelAllowed, PrivacyViolationError } from "@/lib/privacy";
+import { ensurePrivacyConfigLoaded } from "@/lib/privacy-store";
 import {
   authForConnection,
   customConnectionKeyEnvVar,
@@ -35,6 +36,7 @@ export type ConnectionErrorCode =
   | "KEY_REJECTED"
   | "RATE_LIMITED"
   | "UNREACHABLE"
+  | "PRIVACY_BLOCKED"
   | "MODEL_REJECTED"
   | "REQUEST_REJECTED"
   | "UNVERIFIED"
@@ -460,11 +462,15 @@ export async function testConnection(input: TestConnectionInput): Promise<ProbeR
     };
   }
   try {
+    // Resolve the operator's saved privacy choice (env is only the default).
+    await ensurePrivacyConfigLoaded();
     assertModelAllowed(target.baseUrl, target.provider.id);
   } catch (err) {
     return {
       ok: false,
-      code: "UNREACHABLE",
+      // A policy refusal is not a network failure: say so, and keep the message
+      // that points at Settings › AI › Privacy.
+      code: err instanceof PrivacyViolationError ? "PRIVACY_BLOCKED" : "UNREACHABLE",
       message: err instanceof Error ? err.message : String(err),
       models: [],
     };

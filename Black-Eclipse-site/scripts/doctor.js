@@ -561,8 +561,8 @@ if (py) {
   const localModels = /local/i.test(privacy);
   console.log(
     localModels
-      ? "[setup] privacy: local-models (remote model endpoints are refused)"
-      : "[setup] privacy: any configured provider (set ECLIPSE_PRIVACY=local-models to block cloud models)",
+      ? "[setup] privacy: local-models by env default (Settings > AI > Privacy can override; remote endpoints are refused while on)"
+      : "[setup] privacy: cloud models allowed (Settings > AI > Privacy, or ECLIPSE_PRIVACY=local-models, blocks remote endpoints)",
   );
   const vault = process.env.BE_VAULT_PATH || readDotEnvValue("BE_VAULT_PATH");
   console.log(

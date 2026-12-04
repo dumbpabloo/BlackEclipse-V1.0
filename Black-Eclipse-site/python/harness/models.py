@@ -436,14 +436,29 @@ def build_chat_model(settings: ModelSettings) -> Any:
     if spec is None:
         raise ValueError(f"Unknown model provider '{settings.provider}'")
 
-    if privacy_local_models():
+    # The app setting (sent per run) wins over the process env, so a user who
+    # turns local-only off in Settings is not left blocked by a stale
+    # ECLIPSE_PRIVACY the runtime inherited when it was spawned.
+    privacy_mode = settings.privacy_mode or (
+        "local-models" if privacy_local_models() else "off"
+    )
+    # Make the SAVED mode visible to vision/decisions, which run inside this same
+    # request but do not receive the model settings payload. Only an explicit
+    # payload value is recorded: a caller that omits the field must not overwrite
+    # a saved choice with the env default.
+    if settings.privacy_mode is not None:
+        from .privacy import set_app_privacy_mode  # noqa: PLC0415 - avoids a cycle
+
+        set_app_privacy_mode(settings.privacy_mode)
+    if privacy_mode == "local-models":
         endpoint = settings.base_url or spec.default_base_url
         if not _is_loopback_url(endpoint):
             raise ValueError(
                 "PRIVACY_LOCAL_MODELS_ONLY: local-only privacy mode is on "
-                "(ECLIPSE_PRIVACY=local-models) and the configured provider "
-                f"'{settings.provider}' is remote. Point it at a local server "
-                "(Ollama / LM Studio) or unset ECLIPSE_PRIVACY to allow cloud models."
+                "(ECLIPSE_PRIVACY=local-models or the saved privacy setting) and "
+                f"the configured provider '{settings.provider}' is remote. Turn it "
+                "off in Settings > AI > Privacy, point the provider at a local "
+                "server (Ollama / LM Studio), or unset ECLIPSE_PRIVACY."
             )
 
     api_key = _resolve_key(settings, spec)
@@ -466,7 +481,7 @@ def build_chat_model(settings: ModelSettings) -> Any:
         try:
             base_url = validate_endpoint(
                 base_url,
-                allow_private=privacy_local_models() or _is_loopback_url(base_url),
+                allow_private=privacy_mode == "local-models" or _is_loopback_url(base_url),
             )
         except EndpointBlocked as exc:
             raise ValueError(f"ENDPOINT_NOT_ALLOWED: {exc.message}") from exc

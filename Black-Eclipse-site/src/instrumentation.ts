@@ -39,6 +39,15 @@ export async function register() {
     } catch (err) {
       console.error("[startup] deployment exposure check failed:", err);
     }
+    // Hydrate the operator's privacy choice (Settings › AI) before anything can
+    // build a model call. `ECLIPSE_PRIVACY` is only the machine default now, so
+    // the running app must know the saved override even when the env var is set.
+    try {
+      const { ensurePrivacyConfigLoaded } = await import("@/lib/privacy-store");
+      await ensurePrivacyConfigLoaded();
+    } catch (err) {
+      console.error("[startup] privacy config load failed (env default applies):", err);
+    }
     // Expose whether a real LLM provider is configured so the client registry
     // (which cannot read server env from a bundled build) can pick the right
     // provider without shipping server code to the browser.

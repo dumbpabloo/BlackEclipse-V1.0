@@ -57,6 +57,11 @@ export interface RunRequestPayload {
     apiKeyPrefix?: string;
     /** Stable per-conversation id for gateways that require one. */
     sessionId?: string;
+    /**
+     * The effective local-only privacy mode (saved Settings choice, else
+     * ECLIPSE_PRIVACY). The runtime enforces it ahead of a stale process env.
+     */
+    privacyMode?: "off" | "local-models";
     model: string;
     temperature?: number;
     /** Optional max output tokens for one response; absent = provider default. */

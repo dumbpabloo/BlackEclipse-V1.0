@@ -18,12 +18,15 @@ import {
   Check,
   ChevronDown,
   CircleDashed,
+  Cloud,
   Cpu,
   KeyRound,
   Loader2,
   Plug,
   Ruler,
   Server,
+  ShieldAlert,
+  ShieldCheck,
   SlidersHorizontal,
   Trash2,
 } from "@/lib/icons";
@@ -42,7 +45,7 @@ import { notifyLlmConfigChanged } from "@/lib/agent/llm-config-events";
 import { REASONING_OPTIONS, type ReasoningLevel } from "@/lib/agent/reasoning";
 import { loadModelCatalog, type ModelCatalog } from "@/lib/agent/model-catalog";
 import { ModelPicker } from "./model-picker";
-import type { LLMConfig } from "./settings";
+import type { LLMConfig, PrivacyStatus } from "./settings";
 
 interface KeyStatus {
   envVar: string;
@@ -530,6 +533,129 @@ const TEMPERATURE_PRESETS: { label: string; value: number | null; hint: string }
   { label: "Creative", value: 1.2, hint: "More varied wording — not for financial analysis." },
 ];
 
+/**
+ * The local-only privacy switch, in the place a blocked user actually looks.
+ *
+ * The mode used to be changeable only through the `ECLIPSE_PRIVACY` environment
+ * variable, so a saved remote provider could be refused with no fix available in
+ * the app. This card states the current mode, lets the operator change it
+ * without a restart, and — when the saved provider conflicts — explains exactly
+ * why chat is blocked and offers the one-click way out.
+ */
+function PrivacySettings({
+  llm,
+  privacy,
+  onChange,
+}: {
+  llm: LLMConfig;
+  privacy: PrivacyStatus;
+  onChange: (localModelsOnly: boolean) => Promise<boolean>;
+}) {
+  const [busy, setBusy] = useState(false);
+  // `mock` is the offline stub; any other non-loopback URL is a remote call.
+  const remote = llm.provider !== "mock" && Boolean(llm.baseUrl) && !isLocalBaseUrl(llm.baseUrl);
+  const blocked = privacy.localModelsOnly && remote;
+  const providerName =
+    presetForBaseUrl(llm.baseUrl)?.name ?? getProvider(llm.provider)?.name ?? llm.provider;
+
+  const set = async (next: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await onChange(next);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section
+      className={cn(
+        "rounded-2xl border p-5",
+        blocked ? "border-amber-500/30 bg-amber-500/[0.05]" : "border-white/10 glass-card",
+      )}
+    >
+      <div className="flex items-start gap-3">
+        <IconBadge icon={privacy.localModelsOnly ? ShieldCheck : Cloud} size="sm" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary">Privacy</p>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold",
+                privacy.localModelsOnly
+                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                  : "border-white/12 bg-white/[0.04] text-muted-foreground",
+              )}
+            >
+              {privacy.localModelsOnly ? "Local models only" : "Cloud models allowed"}
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+            {privacy.localModelsOnly
+              ? "Prompts may only go to Ollama / LM Studio (or the offline provider). Remote providers are refused before any data leaves this machine."
+              : "Prompts may be sent to the provider you configure, including hosted ones. Turn this on to keep every conversation on this machine."}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={privacy.localModelsOnly}
+          aria-label="Use models on this computer only"
+          disabled={busy}
+          onClick={() => void set(!privacy.localModelsOnly)}
+          className={cn(
+            "relative mt-0.5 h-5 w-9 shrink-0 cursor-pointer rounded-full border transition-colors disabled:opacity-50",
+            privacy.localModelsOnly
+              ? "border-emerald-400/60 bg-emerald-500/70"
+              : "border-white/15 bg-white/[0.06]",
+          )}
+        >
+          <span
+            className={cn(
+              "absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-all",
+              privacy.localModelsOnly ? "left-[18px]" : "left-0.5",
+            )}
+          />
+        </button>
+      </div>
+
+      {blocked && (
+        <div className="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3">
+          <p className="flex items-start gap-2 text-[11px] leading-relaxed text-amber-100/90">
+            <ShieldAlert size={13} className="mt-0.5 shrink-0 text-amber-300" />
+            <span>
+              Your saved provider ({providerName}) is remote, so chat, research and agent runs are
+              blocked until you either allow cloud models or switch to a local server.
+            </span>
+          </p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <Button size="sm" onClick={() => void set(false)} disabled={busy}>
+              {busy ? <Loader2 size={12} className="animate-spin" /> : <Cloud size={12} />}
+              Allow cloud models
+            </Button>
+            <span className="text-[10px] text-muted-foreground">
+              or connect Ollama / LM Studio below
+            </span>
+          </div>
+        </div>
+      )}
+
+      {privacy.source === "environment" && privacy.envDefault === "local-models" && (
+        <p className="mt-2.5 text-[10px] leading-relaxed text-muted-foreground">
+          This machine defaults to local-only through <code className="font-mono">ECLIPSE_PRIVACY</code>.
+          Changing the switch here overrides that default — no restart needed.
+        </p>
+      )}
+      {privacy.source === "setting" && privacy.envDefault === "local-models" && !privacy.localModelsOnly && (
+        <p className="mt-2.5 text-[10px] leading-relaxed text-muted-foreground">
+          This overrides the machine default (<code className="font-mono">ECLIPSE_PRIVACY</code>).
+        </p>
+      )}
+    </section>
+  );
+}
+
 function AdvancedSettings({
   llm,
   updateLlm,
@@ -741,10 +867,14 @@ export function AIProviderSettings({
   llm,
   updateLlm,
   modelCatalog,
+  privacy,
+  onPrivacyChange,
 }: {
   llm: LLMConfig;
   updateLlm: (patch: Partial<LLMConfig>, debounce?: number) => void;
   modelCatalog: ModelCatalog;
+  privacy: PrivacyStatus;
+  onPrivacyChange: (localModelsOnly: boolean) => Promise<boolean>;
 }) {
   const { keys, reload } = useKeyStatuses();
   const { connections, reload: reloadConnections } = useCustomConnections();
@@ -953,6 +1083,8 @@ export function AIProviderSettings({
         onReplaceKey={replaceActiveKey}
         onRemoveKey={() => void removeActiveKey()}
       />
+
+      <PrivacySettings llm={llm} privacy={privacy} onChange={onPrivacyChange} />
 
       {connectTarget !== null && (
         <div className="rounded-2xl border border-primary/25 bg-primary/[0.03] p-4 sm:p-5">
