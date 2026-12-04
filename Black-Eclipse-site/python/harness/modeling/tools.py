@@ -11,7 +11,7 @@ from ..documents.authoring import FORMAT_MIME, slug_filename
 from ..tools import ToolContext, ToolDefinition, ToolRegistry
 from .contracts import ModelError
 from .engine import build_model, build_summary
-from .report_export import build_model_report
+from .report_export import build_model_report, build_model_report_async
 from .xlsx_export import build_workbook_bytes
 
 _MODEL_MIME = {
@@ -147,10 +147,12 @@ async def _build(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
             base = f"{result.company}-{result.kind}"
         artifacts = []
         summary = build_summary(result)
-        payloads = [
-            (fmt, build_workbook_bytes(spec, result) if fmt == "xlsx" else build_model_report(fmt, spec, result))
-            for fmt in clean_formats
-        ]
+        payloads = []
+        for fmt in clean_formats:
+            if fmt == "xlsx":
+                payloads.append((fmt, build_workbook_bytes(spec, result)))
+            else:
+                payloads.append((fmt, await build_model_report_async(fmt, spec, result)))
         for fmt, payload in payloads:
             artifact = service.register_bytes(
                 payload,

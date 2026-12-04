@@ -119,6 +119,8 @@ def _card(ax: Any, region: dict[str, float], theme: dict[str, Any]) -> None:
 
 def _metrics(ax: Any, region: dict[str, float], metrics: list[dict[str, Any]],
              fonts: dict[str, int], theme: dict[str, Any]) -> None:
+    from matplotlib.patches import Rectangle  # noqa: PLC0415
+
     count = max(1, len(metrics))
     gap = 0.22
     card_w = (region["w"] - gap * (count - 1)) / count
@@ -126,19 +128,24 @@ def _metrics(ax: Any, region: dict[str, float], metrics: list[dict[str, Any]],
         x = region["x"] + index * (card_w + gap)
         card = {"x": x, "y": region["y"], "w": card_w, "h": region["h"]}
         _card(ax, card, theme)
-        _text(ax, {"x": x + 0.16, "y": region["y"] + 0.22, "w": card_w - 0.32, "h": 0.9},
+        ax.add_patch(Rectangle(
+            (x + 0.16, region["y"] + 0.10), min(0.55, card_w - 0.32), 0.035,
+            facecolor=_rgb(theme["accent"]), edgecolor="none", zorder=3,
+        ))
+        start = region["y"] + max(0.24, (region["h"] - 1.55) / 2)
+        _text(ax, {"x": x + 0.16, "y": start, "w": card_w - 0.32, "h": 0.9},
               str(metric.get("value") or ""), pt=fonts.get("metric_value", 30),
               color=theme["text"], family=theme["font_heading"], bold=True)
-        _text(ax, {"x": x + 0.16, "y": region["y"] + 1.18, "w": card_w - 0.32, "h": 0.4},
+        _text(ax, {"x": x + 0.16, "y": start + 0.92, "w": card_w - 0.32, "h": 0.4},
               str(metric.get("label") or ""), pt=fonts.get("metric_label", 12),
               color=theme["muted"], family=theme["font_body"])
-        y = 1.58
+        delta_y = start + 1.28
         for key, color in (("delta", theme["accent"]), ("note", theme["muted"])):
             if metric.get(key):
-                _text(ax, {"x": x + 0.16, "y": region["y"] + y, "w": card_w - 0.32, "h": 0.6},
+                _text(ax, {"x": x + 0.16, "y": delta_y, "w": card_w - 0.32, "h": 0.6},
                       str(metric[key]), pt=fonts.get("metric_note", 11), color=color,
                       family=theme["font_body"], max_lines=2)
-                y += 0.42
+                delta_y += 0.42
 
 
 def _table(ax: Any, region: dict[str, float], table: dict[str, Any], *,
@@ -152,6 +159,26 @@ def _table(ax: Any, region: dict[str, float], table: dict[str, Any], *,
         _text(ax, region, table.get("caption") or "No table data", pt=14,
               color=theme["muted"], family=theme["font_body"])
         return
+    def _numeric(text: str) -> bool:
+        value = text.strip().replace(",", "")
+        if not value:
+            return False
+        if value.endswith("%"):
+            value = value[:-1]
+        elif value.endswith(("x", "×")):
+            value = value[:-1]
+        try:
+            float(value)
+        except ValueError:
+            return False
+        return True
+
+    numeric = [
+        bool(rows) and all(
+            _numeric(str(row[col])) for row in rows if col < len(row)
+        )
+        for col in range(columns)
+    ]
     row_h = min(region["h"] / (len(rows) + 1), 0.42)
     col_w = region["w"] / columns
     for row_index, values in enumerate([headers, *rows]):
@@ -165,10 +192,13 @@ def _table(ax: Any, region: dict[str, float], table: dict[str, Any], *,
                 edgecolor=_rgb(theme["border"]), linewidth=0.4,
             ))
             cell = values[col] if col < len(values) else ""
-            ax.text(x + 0.06, y + row_h / 2, cell, fontsize=pt,
-                    color=_rgb(theme["text"]), family=theme["font_body"],
-                    fontweight="bold" if row_index == 0 else "normal",
-                    ha="left", va="center", clip_on=True)
+            right = row_index > 0 and col < len(numeric) and numeric[col]
+            ax.text(
+                x + (col_w - 0.06 if right else 0.06), y + row_h / 2, cell, fontsize=pt,
+                color=_rgb(theme["text"]), family=theme["font_body"],
+                fontweight="bold" if row_index == 0 else "normal",
+                ha="right" if right else "left", va="center", clip_on=True,
+            )
 
 
 def _placeholder(ax: Any, region: dict[str, float], reason: str, theme: dict[str, Any]) -> None:
@@ -281,6 +311,11 @@ def _draw_slide(fig: Any, model: dict[str, Any], theme: dict[str, Any],
               color=theme["text"], family=theme["font_heading"], bold=True,
               align=align.get("title", "left"),
               valign="middle" if model["layout"] in ("title", "closing") else "top")
+        rule_y = regions["title"]["y"] + regions["title"]["h"] + 0.02
+        ax.add_patch(Rectangle(
+            (regions["title"]["x"], rule_y), 0.85, 0.045,
+            facecolor=_rgb(theme["accent"]), edgecolor="none", zorder=3,
+        ))
     if regions.get("subtitle") and model.get("subtitle"):
         _text(ax, regions["subtitle"], str(model["subtitle"]), pt=fonts.get("subtitle", 18),
               color=theme["muted"], family=theme["font_body"], align=align.get("subtitle", "left"))

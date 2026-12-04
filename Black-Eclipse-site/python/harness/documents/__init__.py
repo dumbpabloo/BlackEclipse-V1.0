@@ -36,7 +36,7 @@ from .authoring import (
     slug_filename,
 )
 from .report_tools import register_report_tools
-from .reporting import PDF_MIME, REPORT_FORMATS, build_pdf, build_report
+from .reporting import PDF_MIME, REPORT_FORMATS, build_pdf, build_report, build_report_async
 from .tools import register_document_authoring_tools
 
 __all__ = [
@@ -54,6 +54,7 @@ __all__ = [
     "build_pdf",
     "build_pptx",
     "build_report",
+    "build_report_async",
     "build_txt",
     "build_xlsx",
     "canonical_format",
