@@ -706,6 +706,14 @@ class AgenticService:
             from .acquire.tools import register_acquire_tools  # noqa: PLC0415
 
             register_acquire_tools(self.registry)
+            # Trading team: the deterministic health/change engine used by the
+            # bundled trading-firm desk. Read-only computation; optional.
+            from .trading_team.tools import (  # noqa: PLC0415
+                register_trading_team_tools, set_trading_team_service,
+            )
+
+            set_trading_team_service(self)
+            register_trading_team_tools(self.registry)
         except Exception:  # noqa: BLE001 - bot tools are optional; never block boot
             log.warning("automation tools wiring skipped", exc_info=True)
         # Observability platform: ONE process-wide hub fed by this service's
