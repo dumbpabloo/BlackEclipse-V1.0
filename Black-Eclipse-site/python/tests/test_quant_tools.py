@@ -78,6 +78,27 @@ async def test_invalid_strategy_reports_issues(env):
     assert any(i["code"] == "UNKNOWN_REFERENCE" for i in r.data["issues"])
 
 
+async def test_catalog_conditional_refuses_create_when_it_is_not_empty(env):
+    registry, ctx, store = env
+    first = await _call(registry, ctx, "create_strategy", {"strategy": SPEC})
+    assert first.data["status"] == "OK"
+    ctx.user_message = "what strategies do we already have? If none, propose one."
+    second_spec = json.loads(json.dumps(SPEC))
+    second_spec["strategy"]["id"] = "ema_cross_extra"
+    r = await _call(registry, ctx, "create_strategy", {"strategy": second_spec})
+    assert r.data["status"] == "REFUSED"
+    assert r.data["code"] == "STRATEGY_CATALOG_NOT_EMPTY"
+    assert r.data["count"] >= 1
+    assert "Report the existing inventory" in r.text
+
+
+async def test_catalog_conditional_allows_create_when_it_is_empty(env):
+    registry, ctx, _ = env
+    ctx.user_message = "what strategies do we already have? If none, propose one."
+    r = await _call(registry, ctx, "create_strategy", {"strategy": SPEC})
+    assert r.data["status"] == "OK"
+
+
 async def test_run_backtest_and_inspect(env):
     registry, ctx, store = env
     await _call(registry, ctx, "create_strategy", {"strategy": SPEC})

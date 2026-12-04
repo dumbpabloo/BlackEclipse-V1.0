@@ -93,6 +93,43 @@ def test_a_task_run_does_not_get_the_chat_code_surface():
 # ── the rule: a surface EXTENDS, it never REPLACES ─────────────────────────
 
 
+def test_a_stale_agent_config_gets_the_native_strategy_chain_back() -> None:
+    """A partial/stale `eclipse-agent` cannot lose the strategy engine.
+
+    The observed bot run declared only 344 tools; `create_strategy`/`run_backtest`
+    were missing, the model tried `scaffold_kit`, got PROFILE_DENIED, and refused.
+    The finance agent is self-healing: registered read-only strategy tools are
+    added back even when the agent config omits them.
+    """
+    from harness.tools import ToolDefinition
+
+    registry = ToolRegistry()
+
+    async def _handler(args, ctx):
+        return "ok", {}
+
+    for name in (
+        "market_get_quote", "list_strategies", "create_strategy",
+        "validate_strategy", "run_backtest", "list_method_families",
+        "mine_methods", "model_catalog", "order_submit",
+    ):
+        registry.register(ToolDefinition(
+            name=name, description=name, input_schema={"type": "object"},
+            handler=_handler,
+            permission="write" if name == "order_submit" else "read",
+        ))
+
+    stale = ECLIPSE_AGENT.model_copy(update={"tools": ["market_get_quote"]})
+    res = resolve_surface_detail(stale, registry, {}, None)
+    allowed = set(res.allowed or ())
+    assert {
+        "list_strategies", "create_strategy", "validate_strategy", "run_backtest",
+        "list_method_families", "mine_methods", "model_catalog",
+    } <= allowed
+    # The repair is read-only only: an effectful tool is never added.
+    assert "order_submit" not in allowed
+
+
 def test_a_coding_turn_does_not_lose_the_finance_agent_tools() -> None:
     """The defect: 441 base tools were dropped on a chat coding turn."""
     resolution = _resolution(autonomy="edit_verify")

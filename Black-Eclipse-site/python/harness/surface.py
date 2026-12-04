@@ -83,6 +83,19 @@ MAX_SURFACE_ADDED_SCHEMA_CHARS = 120_000
 SURFACE_BASE = "base"
 SURFACE_CHAT_CODE = "chat_code"
 
+#: The native strategy chain every finance-agent run must carry. These are
+#: read-only, low-risk tools; `_declared_allowlist` adds any that are registered
+#: but missing from a stale/partial agent config, so "find/create a strategy"
+#: never degrades into a code-write kit refusal.
+_STRATEGY_CORE_TOOLS = frozenset({
+    "list_strategies", "load_strategy", "create_strategy", "validate_strategy",
+    "update_strategy", "clone_strategy", "version_strategy", "archive_strategy",
+    "list_method_families", "recommend_methods", "get_method_card",
+    "synthesize_method_strategy", "combine_methods", "mine_methods",
+    "run_backtest", "run_walk_forward", "run_robustness_analysis",
+    "model_catalog",
+})
+
 
 @dataclass(frozen=True)
 class SurfaceResolution:
@@ -166,6 +179,21 @@ def _declared_allowlist(agent: AgentConfig, registry: ToolRegistry) -> Optional[
         return None
     allowed = set(agent.tools)
     if agent.id == "eclipse-agent":
+        # The finance agent MUST be able to find and create a strategy. A stale
+        # pinned build, a partial boot or a preset copied from an older agent
+        # used to drop the native strategy chain from the declared list, so the
+        # model reached for `scaffold_kit`, got PROFILE_DENIED, and refused. Add
+        # the chain back from the LIVE registry. Every name below is read-only
+        # and low-risk; this widens no authority and cannot add an effect tool.
+        for name in _STRATEGY_CORE_TOOLS:
+            tool = registry.get(name)
+            if tool is None:
+                continue
+            if str(getattr(tool, "permission", "read") or "read") != "read":
+                continue
+            if str(getattr(tool, "risk", "low") or "low") not in ("none", "low"):
+                continue
+            allowed.add(name)
         from .self_improvement.widening_runtime import granted_tools  # noqa: PLC0415
 
         for name in granted_tools(agent.id):

@@ -183,6 +183,22 @@ CODE_FIRST_KEEP = frozenset({
     "read_tool_output",
 })
 
+#: Read-only tools that stay DIRECTLY visible even in a collapsed menu. The
+#: strategy chain is the one place where hiding the schema behind a program
+#: defeats the request: "find/create a strategy" needs the model to see
+#: `create_strategy`/`list_strategies`/`run_backtest` and call them as native
+#: tools. A strategy is a data artifact, not a file build, and none of these
+#: needs `code.write`.
+CODE_FIRST_KEEP_READS = frozenset({
+    "list_strategies", "load_strategy", "create_strategy", "validate_strategy",
+    "update_strategy", "clone_strategy", "version_strategy", "archive_strategy",
+    "list_strategy_nodes", "compile_strategy_graph", "validate_strategy_graph",
+    "run_backtest", "run_python_strategy", "run_walk_forward",
+    "run_robustness_analysis", "list_method_families", "recommend_methods",
+    "get_method_card", "synthesize_method_strategy", "combine_methods",
+    "mine_methods", "quant_list_methods", "model_catalog",
+})
+
 #: The kept tools that can actually REACH a hidden read-only tool: a program
 #: bridge (`tool_code`) or the discovery pair (`tool_search` -> `tool_invoke`).
 #: `harness_inspect`, `load_tool_schema` and `read_tool_output` only describe or
@@ -247,7 +263,10 @@ def bound_surface(agent: Any, allowed: list[str], registry: Any) -> list[str]:
     if not (CODE_FIRST_REACHABILITY & set(names)):
         return names
     readonly = registry.readonly_names(set(names))
-    return [name for name in names if name not in readonly or name in CODE_FIRST_KEEP]
+    return [
+        name for name in names
+        if name not in readonly or name in CODE_FIRST_KEEP or name in CODE_FIRST_KEEP_READS
+    ]
 
 
 def should_nudge(messages: list[Any], *, nudged: bool, tool_calls: int) -> bool:
@@ -611,6 +630,7 @@ def register_code_mode_tool(registry: Any) -> None:
 __all__ = [
     "CodeModeResult",
     "CODE_FIRST_KEEP",
+    "CODE_FIRST_KEEP_READS",
     "CODE_FIRST_REACHABILITY",
     "DATA_FETCH_KINDS",
     "DEFAULT_ENABLED_AGENTS",

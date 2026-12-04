@@ -1,7 +1,7 @@
 ---
 title: Quant Engine — Trading, Backtesting & Research
 status: Current
-last-verified: 2026-12-02
+last-verified: 2026-12-03
 ---
 
 # Quant Engine — Trading, Backtesting & Research
@@ -348,6 +348,45 @@ Two things used to make "build me a quant model" unreachable:
   (`id`, `name`, `universe.symbols`, `timeframes.primary`, `indicators[]`,
   `rules.entry`/`rules.exit`, `risk`, `position_sizing`, `execution`) with a
   minimal working example.
+
+### A strategy request must not end in a refusal
+
+A second failure class was provisioning, not vocabulary. A bot run resolved a
+344-tool surface (the healthy interactive run resolved 899), so the native
+`create_strategy`/`run_backtest` tools were not in the advertised schema. The
+quant protocol still told the model to use `list_method_families`/`mine_methods`,
+and the generic prompt pointed at `scaffold_kit`; the model called the code-write
+kit, got `PROFILE_DENIED` (bot runs have no `code.write`), and answered that it
+could not find or build a strategy.
+
+Three guards now make that outcome impossible on a healthy registry:
+
+- `surface._declared_allowlist` adds the read-only `_STRATEGY_CORE_TOOLS` back to
+  an `eclipse-agent` surface when a stale/partial config omits them. Only
+  registered, read-permission, low-risk names are added.
+- `quant_intent.quant_intent_block` names only bound discovery tools and states
+  explicitly that the native chain is read-only, needs no `code.write`, and is
+  not `scaffold_kit`.
+- `code_mode.bound_surface` keeps the strategy chain (`CODE_FIRST_KEEP_READS`)
+  directly visible in a collapsed code-first menu, `tool_disclosure` keeps it in
+  `FOCUS_READ_TOOLS`, `final_answer` sends a strategy turn that skipped the
+  engine through one bounded recovery directive naming only bound tools, and the
+  system prompt states a strategy is not a code-build task.
+
+### Explicit constraints the agent must honour
+
+Two follow-up failures were behavioural, not provisioning:
+
+- **"No code" was ignored.** `quant_intent.explicit_no_code` / `apply_no_code_surface`
+  now remove `tool_code`, `scaffold_kit`, `capability_build`,
+  `run_python_strategy`, shell/terminal tools and file writers from the surface,
+  and the run context states that only native tools may be used. The strategy
+  engine stays bound.
+- **"What exists? If none, propose one" created an extra candidate anyway.**
+  `catalog_only_turn` detects the conditional inventory request. The protocol
+  tells the model to list and stop when the catalog is non-empty, and
+  `create_strategy` refuses with `STRATEGY_CATALOG_NOT_EMPTY` if a create is
+  still attempted while strategies exist.
 
 ## Indicators, expressions & benchmark metrics
 
