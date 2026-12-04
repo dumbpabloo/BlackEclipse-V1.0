@@ -93,18 +93,19 @@ def _config_file_overrides() -> dict[str, Any]:
 
 
 def _app_privacy_default() -> str:
-    """The app-wide privacy switch (`ECLIPSE_PRIVACY`) as a vision mode.
+    """The app-wide privacy switch as a vision mode.
 
     Vision used to have its OWN default (`cloud_allowed`) that ignored the
-    app-wide switch, so `ECLIPSE_PRIVACY=local-models` still sent screenshots to
-    a cloud vendor. There is one privacy story: local-models means local-only,
-    everywhere. `HARNESS_VISION_PRIVACY` (or `vision.json`) may still be set
+    app-wide switch, so local-only mode still sent screenshots to a cloud
+    vendor. There is one privacy story: local-only means local-only, everywhere.
+    The effective switch is the operator's saved choice (recorded from the run's
+    model settings — see `harness/privacy.py`), else the `ECLIPSE_PRIVACY` machine
+    default. `HARNESS_VISION_PRIVACY` (or `vision.json`) may still be set
     explicitly, but it can never be looser than the app-wide switch below.
     """
-    raw = (os.environ.get("ECLIPSE_PRIVACY") or "").strip().lower()
-    if raw in ("local-models", "local_models", "local", "local-only", "local_only"):
-        return "local_only"
-    return "cloud_allowed"
+    from ..privacy import app_privacy_local_models  # noqa: PLC0415 - avoids a cycle
+
+    return "local_only" if app_privacy_local_models() else "cloud_allowed"
 
 
 @dataclass

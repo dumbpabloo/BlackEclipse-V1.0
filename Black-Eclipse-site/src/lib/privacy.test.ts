@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   assertModelAllowed,
+  currentPrivacyMode,
   localModelsOnly,
   privacyMode,
   PrivacyViolationError,
+  setPrivacyModeOverride,
 } from "./privacy";
 
 const LOCAL = "http://127.0.0.1:11434/v1";
@@ -43,5 +45,28 @@ describe("privacy mode", () => {
     const env = { ECLIPSE_PRIVACY: "local-models" };
     expect(() => assertModelAllowed("http://localhost.evil.example/v1", "custom", env)).toThrow();
     expect(() => assertModelAllowed("https://10.0.0.5/v1", "custom", env)).toThrow();
+  });
+});
+
+describe("saved privacy choice", () => {
+  afterEach(() => setPrivacyModeOverride(null));
+
+  it("lets the operator turn local-only off despite an env default", () => {
+    const env = { ECLIPSE_PRIVACY: "local-models" };
+    setPrivacyModeOverride("off");
+    expect(currentPrivacyMode(env)).toBe("off");
+    expect(() => assertModelAllowed(CLOUD, "openai", env)).not.toThrow();
+  });
+
+  it("lets the operator turn local-only on without any env var", () => {
+    setPrivacyModeOverride("local-models");
+    expect(currentPrivacyMode({})).toBe("local-models");
+    expect(() => assertModelAllowed(CLOUD, "openai", {})).toThrow(PrivacyViolationError);
+  });
+
+  it("falls back to the environment when no explicit choice exists", () => {
+    setPrivacyModeOverride(null);
+    expect(currentPrivacyMode({ ECLIPSE_PRIVACY: "local-models" })).toBe("local-models");
+    expect(currentPrivacyMode({})).toBe("off");
   });
 });

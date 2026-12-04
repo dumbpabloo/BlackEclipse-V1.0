@@ -190,6 +190,11 @@ class ModelSettings(BaseModel):
     # endpoint). Never fabricated: absent/None leaves the window unknown and the
     # conservative ceiling applies. Additive, so old callers are unaffected.
     context_window: Optional[int] = Field(default=None, ge=1, le=10_000_000)
+    # The operator's effective privacy mode, resolved by the TS front door from
+    # Settings › AI › Privacy (falling back to ECLIPSE_PRIVACY). Absent means an
+    # older caller: `build_chat_model` then uses the process env, exactly as
+    # before. "off" must be sent explicitly to override a stale env default.
+    privacy_mode: Optional[Literal["off", "local-models"]] = None
     # Which OpenAI wire protocol to use. "chat" is chat-completions (the default
     # for every OpenAI-compatible endpoint); "responses" opts into the native
     # Responses API, which carries reasoning effort and encrypted reasoning

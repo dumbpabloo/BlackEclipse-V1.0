@@ -106,6 +106,19 @@ interface LLMConfig {
 
 export type { LLMConfig };
 
+/**
+ * The effective privacy mode (server-resolved). `source` says whether the
+ * operator chose it in Settings, it came from the machine's `ECLIPSE_PRIVACY`
+ * default, or nothing is set. Shown in Settings › AI so the switch is never an
+ * invisible env var again.
+ */
+export interface PrivacyStatus {
+  localModelsOnly: boolean;
+  mode: "off" | "local-models";
+  source: "setting" | "environment" | "default";
+  envDefault: "off" | "local-models";
+}
+
 interface NewsFeed {
   id: string;
   url: string;
@@ -304,15 +317,26 @@ export function Settings({
     settingsCache?.integrations ?? null,
   );
 
+  // Privacy mode (server-backed). Optimistically starts "off"; `/api/settings`
+  // fills the real value immediately, and the AI pane shows a blocked-provider
+  // banner when the saved provider conflicts with it.
+  const [privacy, setPrivacy] = useState<PrivacyStatus>({
+    localModelsOnly: false,
+    mode: "off",
+    source: "default",
+    envDefault: "off",
+  });
+
   // Settings and markets are fetched independently: `/api/markets` can be slow
   // on a cold JDDS cache and its SQLite work used to queue ahead of the settings
   // read, making the modal sit on a skeleton. Settings is the critical path and
   // now starts first; markets fill in afterwards (and only warm the Market tab).
   const applySettings = (s: {
     llm?: LLMConfig; newsFeeds?: NewsFeed[]; preferences?: AppPreferences;
-    integrations?: IntegrationStatus;
+    integrations?: IntegrationStatus; privacy?: PrivacyStatus;
   }) => {
     if (s.llm) setLlm({ ...s.llm, apiKey: "" });
+    if (s.privacy) setPrivacy(s.privacy);
     if (s.newsFeeds) setFeeds(s.newsFeeds);
     if (s.preferences) {
       setPrefs(s.preferences);
@@ -400,6 +424,7 @@ export function Settings({
         return false;
       }
       if (data.llm) setLlm({ ...data.llm, apiKey: "" });
+      if (data.privacy) setPrivacy(data.privacy as PrivacyStatus);
       if (Array.isArray(data.newsFeeds)) setFeeds(data.newsFeeds);
       if (data.preferences) setPrefs(data.preferences);
       // The saved LLM config changed. Broadcast AFTER the server confirmed it so
@@ -475,6 +500,13 @@ export function Settings({
     });
   };
 
+  /**
+   * Persist the local-only privacy switch. Unlike the debounced provider fields
+   * this is a single explicit click, so it saves immediately and the response
+   * (including `source`) replaces the local state.
+   */
+  const updatePrivacy = (localModelsOnly: boolean) => persist({ privacy: { localModelsOnly } });
+
   // Auto-dismiss a success toast after a beat; keep errors until replaced.
   useEffect(() => {
     if (!toast || toast.kind === "error") return;
@@ -508,7 +540,7 @@ export function Settings({
     { id: "voice", label: "Voice", desc: "Read aloud & dictation", icon: Volume2, group: "Personalize", terms: ["voice", "tts", "text to speech", "text-to-speech", "read aloud", "read out loud", "speak", "speech", "narration", "audio", "rate", "pitch", "auto speak", "accessibility", "dictation", "microphone", "mic", "whisper", "transcribe", "transcription", "voice input"] },
     { id: "sidebar", label: "Sidebar & Navigation", desc: "Menu & shortcuts", icon: PanelLeft, group: "Personalize", terms: ["sidebar", "navigation", "menu", "shortcuts", "keys", "reorder"] },
 
-    { id: "ai", label: "AI / LLM", desc: "Models, keys & testing", icon: Bot, group: "Intelligence", terms: ["ai", "llm", "agent", "model", "openai", "anthropic", "ollama", "groq", "gemini", "api key", "base url", "chat"] },
+    { id: "ai", label: "AI / LLM", desc: "Models, keys & testing", icon: Bot, group: "Intelligence", terms: ["ai", "llm", "agent", "model", "openai", "anthropic", "ollama", "groq", "gemini", "api key", "base url", "chat", "privacy", "local-only", "local only", "offline", "cloud", "blocked"] },
     { id: "agents", label: "Agents", desc: "Custom agent presets", icon: Bot, group: "Intelligence", terms: ["agent", "agents", "preset", "presets", "prompt", "system prompt", "tools", "workflow", "graph"] },
     { id: "investor-eye", label: "Investor Eye", desc: "World-state sources", icon: EyeIcon, group: "Intelligence", terms: ["investor eye", "world state", "gdelt", "usgs", "firms", "events", "geopolitics", "map", "sources"] },
     { id: "economics", label: "Economics", desc: "Macro & calendar providers", icon: Activity, group: "Intelligence", terms: ["economics", "macro", "fred", "bea", "bls", "calendar", "indicators", "yield", "inflation"] },
@@ -782,7 +814,13 @@ export function Settings({
                   description="Choose the model provider that powers Chat, Research and the Investor Eye analyst. Keys, base URLs and model selection all live here — never mixed with financial/data APIs."
                 />
 
-                <AIProviderSettings llm={llm} updateLlm={updateLlm} modelCatalog={modelCatalog} />
+                <AIProviderSettings
+                  llm={llm}
+                  updateLlm={updateLlm}
+                  modelCatalog={modelCatalog}
+                  privacy={privacy}
+                  onPrivacyChange={updatePrivacy}
+                />
               </div>
             )}
 
