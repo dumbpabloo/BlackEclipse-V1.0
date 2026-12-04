@@ -6,6 +6,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-03
 
+- **docs(quant): publish the end-to-end strategy prompt test log.** The 13
+  prompts, their real results, the two partial cases and the regression fixes are
+  now in `docs/strategy-prompt-test-log.md`, linked from `docs/NAVIGATION.md`, so
+  users can review what was tested without re-running 16 model turns.
+  docs updated: `docs/strategy-prompt-test-log.md` (new), `docs/NAVIGATION.md`,
+  `docs/CHANGELOG.md`.
+
 - **feat(trading-team): a deterministic Monitor → Strategy → Risk → Auditor →
   Manager improvement loop with "KEEP" as the default.** Added
   `python/harness/trading_team/` (`health.py`: metrics, six health verdicts,
