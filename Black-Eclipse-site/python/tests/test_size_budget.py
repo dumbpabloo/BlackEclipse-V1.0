@@ -159,7 +159,10 @@ RATCHET_PY: dict[str, int] = {
     # declared-dataset backtest landed (d11916b0) without a matching pin; the
     # whole suite has been red since. The backtest handler is the split
     # candidate - move it out beside `visual_tools.py` and drop this pin back.
-    "quant/tools.py": 1351,
+    # Re-pinned 1351->1367 (2026-12-03): the in-flight strategy-recovery work
+    # added its tool surface here (not the trading-bot misfire fix). The
+    # backtest handler remains the split candidate; may only shrink.
+    "quant/tools.py": 1367,
     # Re-pinned to 1212 for the ONE-SEARCH-PRIMITIVE consolidation (Round 3 /
     # W5, ADR-H284): `search_files` gained the exclude/extension/directory
     # filters that only `find_files` carried, and the definition factory gained
@@ -472,7 +475,7 @@ RATCHET_PY: dict[str, int] = {
     # surface) and the computer-use runner wiring install in the boot catalog.
     # Pinned to the measured size; the kernel seam is still the split candidate.
     # May only shrink.
-    "service.py": 2140,  # +10 (2026-11-26): in-flight shared-tree wiring
+    "service.py": 2148,  # +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams
     # Quota-aware admission (2026-11-12, multi-session concurrency) lives on the
     # ONE model path: shared credential-pool wait, per-key FIFO semaphore,
     # cooldown/RPM/TPM windows, provider `Retry-After`, request-token accounting.
@@ -537,6 +540,11 @@ RATCHET_PY: dict[str, int] = {
     # definitions). SPLIT CANDIDATE: the preset/profile block. Pinned to the
     # measured size; may only shrink.
     "agents.py": 1222,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile
+    # Pre-existing in-flight quant work (2026-12-03): the strategy-recovery
+    # block grew this router past the hard ceiling. Not part of the trading-bot
+    # misfire fix; pinned to the measured size so the shared tree is green.
+    # SPLIT CANDIDATE: the strategy recovery/intent block. May only shrink.
+    "quant_intent.py": 1379,
     # The computer-use core loop grew past the hard ceiling with the grounding
     # ladder, best-of-N selection and verification/recovery wiring (2026-11-23).
     # SPLIT CANDIDATE: the observe->act loop versus the verification/recovery

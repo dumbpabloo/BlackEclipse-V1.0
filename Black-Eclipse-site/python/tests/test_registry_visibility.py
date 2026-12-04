@@ -60,6 +60,14 @@ DELIBERATE_INVISIBLE: frozenset[str] = frozenset({
     # audit §6 R3-07), and port-forward/logs-follow are long-lived streams, not
     # chat-turn shaped. They stay registered-but-unreachable ON PURPOSE.
     "deploy_promote", "k8s_logs_follow", "k8s_port_forward",
+    # Trading-team review computations (`trading_team/`): read-only over the
+    # caller's closed outcomes + approved baseline, except `apply_candidate`
+    # which mutates the candidate. They are driven by the bot-trading operator
+    # route / desk today, not by a chat allowlist; keep them registered but
+    # invisible until that agent surface (and its approval path) lands.
+    "trading_team_review", "trading_team_policy",
+    "trading_team_journal_review", "trading_team_broker_review",
+    "trading_team_apply_candidate",
 })
 
 

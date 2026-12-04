@@ -130,6 +130,21 @@ async def test_the_quant_fetch_is_served_from_the_cache(tmp_path):
         provider = "yahoo"
         bars = [_Bar(i) for i in range(20)]
 
+    class _FreshBar:
+        def model_dump(self):
+            return {"timestamp": self.timestamp, "open": self.open, "high": self.high,
+                    "low": self.low, "close": self.close, "volume": self.volume}
+
+        def __init__(self, i):
+            self.timestamp = (datetime.now(timezone.utc) - timedelta(hours=2)
+                              + timedelta(minutes=i)).isoformat().replace("+00:00", "Z")
+            self.open = self.high = self.low = self.close = 100.0
+            self.volume = 1000.0
+
+    class _FreshResult:
+        provider = "yahoo"
+        bars = [_FreshBar(i) for i in range(20)]
+
     calls = {"n": 0}
 
     class _Gateway:
@@ -137,7 +152,10 @@ async def test_the_quant_fetch_is_served_from_the_cache(tmp_path):
 
         async def get_historical_prices(self, *_a, **_k):
             calls["n"] += 1
-            return _Result()
+            # The unpinned refetch asks the provider for the CURRENT tail; return
+            # fresh bars so the freshness guard (which is tested elsewhere) does
+            # not turn this cache-behaviour test into a time bomb.
+            return _Result() if calls["n"] == 1 else _FreshResult()
 
     gateway = _Gateway()
     bars = [_Bar(i) for i in range(20)]
