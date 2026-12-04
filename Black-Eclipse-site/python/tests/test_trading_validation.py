@@ -157,3 +157,40 @@ def test_the_appetite_band_caps_orders_and_positions():
     bot.execution_authority.max_open_positions = 3  # conservative band = 1
     issues = validate_automation(bot, strategy_lookup=lookup)
     assert "POSITIONS_ABOVE_BAND" in codes(issues)
+
+
+def _agent_trading(misfire: str = "run_once", config=None) -> AutomationDefinition:
+    return AutomationDefinition(
+        id="aut_agent_trade",
+        name="Agent trader",
+        state="active",
+        trigger={"type": "cron", "cron": "0 9 * * *", "timezone": "UTC"},
+        action={
+            "type": "run_agent",
+            "objective": "trade the trend",
+            "config": {"mode": "demo"} if config is None else config,
+        },
+        execution={"misfire": misfire},
+        created_at=NOW,
+        updated_at=NOW,
+    )
+
+
+def test_misfire_catch_up_is_refused_for_an_agent_trading_bot_too():
+    """The old rule only covered run_strategy; an agent that can place orders
+    must obey the same never-catch-up safety rule."""
+    issues = validate_automation(_agent_trading())
+    assert "MISTRADE_RISK" in codes(issues)
+
+    # `skip` is accepted, and a plain (non-trading) agent is unaffected.
+    assert "MISTRADE_RISK" not in codes(validate_automation(_agent_trading(misfire="skip")))
+    plain = _agent_trading(config={})
+    assert "MISTRADE_RISK" not in codes(validate_automation(plain))
+
+
+def test_an_agent_trading_session_timezone_is_validated():
+    bot = _agent_trading(
+        misfire="skip",
+        config={"mode": "demo", "session": {"timezone": "Not/AZone"}},
+    )
+    assert "INVALID_TIMEZONE" in codes(validate_automation(bot))

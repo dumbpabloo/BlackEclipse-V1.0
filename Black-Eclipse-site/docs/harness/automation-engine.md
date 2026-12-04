@@ -270,7 +270,17 @@ problem it fixes.
   (`scheduledFor`), so repeated restarts cannot spam the same skipped run.
   Existing automations saved under the old `skip` default are upgraded once to
   `run_once` by a guarded migration in `AutomationStore`; a later, deliberate
-  `skip` is preserved.
+  `skip` is preserved, and the migration leaves a trading bot's mandatory `skip`
+  alone.
+  **A trading bot never catches up.** For every trading bot — a strategy bot
+  (`run_strategy`) *and* an agent bot prepared for trading (`run_agent` with
+  `config.mode`/`trialId`/`consent`) — a missed fire is always `skip`: a late
+  order is worse than none. The UI policy builder locks the control, `attach_trading`
+  normalizes a legacy `run_once`, validation reports `MISTRADE_RISK`, and
+  `_apply_misfire` refuses a catch-up at recovery even if the stored policy says
+  otherwise. The same check runs on a **late due tick** (`_due_tick`): a sleeping
+  PC that wakes at 11:00 keeps the process alive, so recovery never runs — the
+  trading bot's 09:00 slot is still recorded `skipped`, not executed late.
 - **Manual runs never move the schedule** — only a scheduling trigger type advances
   `nextRunAt`; `run_now`, a webhook, or a recovery re-run leave it untouched.
 - **Breaker** — repeated failures open a breaker (reusing `mcp/circuit.py`

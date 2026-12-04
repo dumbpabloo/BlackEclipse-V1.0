@@ -384,6 +384,24 @@ class AutomationDefinition(BaseModel):
     breaker_opened_at: Optional[str] = None
     breaker_reset_by: Optional[str] = None
 
+    def is_trading(self) -> bool:
+        """Whether this bot may place orders (strategy OR prepared agent).
+
+        A strategy bot is trading by action type. An AGENT trading bot keeps
+        `action.type == "run_agent"`; trading is turned on by `prepare`, which
+        stores `config.mode`/`trialId`/`consent`. Both kinds are bound by the
+        same safety rule: a missed fire is never caught up.
+        """
+        action = self.action
+        if action.type == "run_strategy":
+            return True
+        if action.type != "run_agent":
+            return False
+        config = action.config if isinstance(action.config, dict) else {}
+        if config.get("trialId") or config.get("consent"):
+            return True
+        return str(config.get("mode") or "").strip().lower() in {"shadow", "demo", "live"}
+
     def public(self) -> dict[str, Any]:
         """The operator wire view (camelCase).
 

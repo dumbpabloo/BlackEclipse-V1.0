@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildLearningPolicy,
+  buildSessionWindow,
   buildTradingAction,
   buildTradingAuthority,
   buildTradingConfig,
@@ -287,6 +288,25 @@ describe("reading a stored bot back", () => {
     expect(reopened.sessionEnabled).toBe(true);
     expect(reopened.sessionStart).toBe("07:00");
     expect(reopened.consent?.kind).toBe("standing");
+  });
+
+  it("builds the session window for both strategy and agent bots", () => {
+    const off = draft({ sessionEnabled: false });
+    expect(buildSessionWindow(off)).toBeNull();
+
+    const on = draft({
+      sessionEnabled: true,
+      sessionTimezone: "Europe/London",
+      sessionStart: "08:00",
+      sessionEnd: "20:00",
+      sessionWeekdays: [5, 1, 3],
+    });
+    expect(buildSessionWindow(on)).toEqual({
+      timezone: "Europe/London",
+      weekdays: [1, 3, 5],
+      start: "08:00",
+      end: "20:00",
+    });
   });
 
   it("survives a malformed stored action", () => {

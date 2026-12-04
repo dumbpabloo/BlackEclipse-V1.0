@@ -276,6 +276,18 @@ class AutomationEngine:
     async def _due_tick(self) -> None:
         now = self._now()
         for definition in self._store.due_automations(to_utc_iso(now)):
+            due = parse_iso(definition.next_run_at)
+            # A suspended/blocked process can resume hours after the fire time
+            # WITHOUT a restart, so `_recover` never ran. A trading bot must not
+            # act on that late slot: apply the misfire policy (which forces
+            # `skip` for every trading bot). Non-trading bots still run now.
+            if (
+                definition.is_trading()
+                and due is not None
+                and (now - due).total_seconds() > MISFIRE_GRACE_S
+            ):
+                await self._apply_misfire(definition, due)
+                continue
             await self._launch(
                 definition, trigger_type=definition.trigger.type,
                 trigger_ref=None, scheduled_for=to_utc_iso(now),
@@ -858,6 +870,13 @@ class AutomationEngine:
 
     async def _apply_misfire(self, definition: AutomationDefinition, due: _dt.datetime) -> None:
         policy = definition.execution.misfire
+        # Defence in depth: a trading bot never catches up a missed fire, even if
+        # a legacy row or a direct API edit left `run_once`/`catch_up` stored.
+        # A late order is worse than no order; validation and the UI builder also
+        # force `skip`, this makes the engine itself refuse.
+        trading_catch_up = definition.is_trading() and policy != "skip"
+        if trading_catch_up:
+            policy = "skip"
         scheduled_for = to_utc_iso(due)
         # Idempotency: this exact slot may already have been handled by an earlier
         # recovery pass (the app can restart several times). Never record the same
@@ -884,11 +903,16 @@ class AutomationEngine:
                 scheduled_for=scheduled_for, snapshot=self._snapshot(definition), state="skipped",
             )
             self._store.append_execution_event(
-                execution["id"], "skipped", {"reason": "missed while Eclipse was closed"}
+                execution["id"], "skipped", {"reason": "missed while Eclipse could not run it"}
+            )
+            reason = (
+                "A trading bot never catches up a missed fire: a late order is worse than none."
+                if trading_catch_up
+                else "Eclipse was not running when this was due, so it was skipped."
             )
             self._store.finish_execution(
                 execution["id"], state="skipped",
-                outcome_reason="Eclipse was closed when this was due, so it was skipped.",
+                outcome_reason=reason,
             )
             self._store.set_next_run(definition.id, self._compute_next_run(definition, after=self._now()))
 

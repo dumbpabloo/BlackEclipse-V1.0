@@ -53,12 +53,17 @@ function NumberField({
 
 export function RunBehaviourEditor({ draft, onChange }: RunBehaviourEditorProps) {
   const t = useT();
+  // A trading bot can never catch up a missed fire (a late order is worse than
+  // none). The engine and validation enforce it; lock the control so the UI
+  // cannot present a choice that would be silently overridden on save.
+  const trading = draft.trading.enabled;
   return (
     <div className="space-y-2.5">
       <div className="space-y-1">
         <div className="text-[11px] font-medium text-muted-foreground">{t('bots.behaviour.misfire')}</div>
         <Select
-          value={draft.misfire}
+          value={trading ? 'skip' : draft.misfire}
+          disabled={trading}
           onValueChange={(v) => onChange({ misfire: (v ?? draft.misfire) as MisfireChoice })}
         >
           <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
@@ -68,9 +73,14 @@ export function RunBehaviourEditor({ draft, onChange }: RunBehaviourEditorProps)
             ))}
           </SelectContent>
         </Select>
+        {trading && (
+          <p className="text-[10px] text-muted-foreground">
+            {t('bots.behaviour.misfire.tradingLocked')}
+          </p>
+        )}
       </div>
 
-      {draft.misfire === 'catch_up' && (
+      {!trading && draft.misfire === 'catch_up' && (
         <NumberField
           label={t('bots.behaviour.catchUpMax')}
           value={draft.catchUpMax}

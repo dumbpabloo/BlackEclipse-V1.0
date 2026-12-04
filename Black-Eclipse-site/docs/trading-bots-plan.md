@@ -132,7 +132,7 @@ Field rules:
 | `symbols` | non-empty; every symbol must be tradable on the connection (broker symbol list) for demo/live |
 | `timeframe` | one of the strategy's supported timeframes; v1 bar-close only |
 | `maxOrdersPerDay` | 1–20; becomes the mandate's `maxOrders` |
-| `session` | optional; closing the window never closes a position |
+| `session` | optional; closing the window never closes a position. Enforced for strategy bots (runner) AND prepared agent bots (dispatcher `SESSION_CLOSED`). |
 | `trialId` | `demo`/`live` only; the mandate lives on the trial |
 
 Shared tooling (not new): `ExecutionAuthority` on the definition.
@@ -318,8 +318,10 @@ if action.type == "run_strategy":
 
 Plus two cross-cutting rules:
 
-- **Misfire must be skip** for trading bots:
-  `if action.type == "run_strategy" and definition.execution.misfire != "skip": ERROR MISTRADE_RISK`.
+- **Misfire must be skip** for trading bots (strategy OR prepared agent):
+  `if definition.is_trading() and definition.execution.misfire != "skip": ERROR MISTRADE_RISK`.
+  `is_trading()` covers `run_strategy` and a `run_agent` with
+  `config.mode`/`trialId`/`consent`; the engine also refuses a late due tick.
 - **Tier vs mode**: `mode == "live" and authority.tier != "l2"` → `ERROR LIVE_TIER_REQUIRED`
   (the broker would refuse anyway; fail at save, with the field named).
 - **Strategy existence**: `validate_automation` gains an optional
@@ -621,7 +623,11 @@ Additions, all pure and tested:
 - `buildAction(draft)`: `strategy` → `run_strategy`; agent/workflow unchanged.
 - Defaults when trading is enabled: H1, `maxOrdersPerDay 2`, `maxOpenPositions 1`,
   `cooldownS 900`, `requireStop true`, tier `l0`, mode `shadow`.
-- Trading bots force `misfire: "skip"` in `buildPolicies`.
+- Trading bots force `misfire: "skip"` in `buildPolicies` — for **both** a
+  strategy bot and an agent bot with trading prepared (`isTradingAction`). The
+  same rule is enforced server-side: `AutomationDefinition.is_trading()`,
+  `validate_automation` (`MISTRADE_RISK`), `attach_trading` normalization and
+  `AutomationEngine._apply_misfire`. A missed fire is never caught up.
 
 ### WP10 — Creation: the Trading tab
 

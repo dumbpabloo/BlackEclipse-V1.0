@@ -232,6 +232,73 @@ def test_a_live_mandate_requires_l2_at_creation(monkeypatch):
     assert excinfo.value.code == "BOT_TIER_INSUFFICIENT"
 
 
+def test_prepare_stores_the_session_window_on_an_agent_bot(wiring):
+    definition, _brokers, svc = wiring
+    session = {
+        "timezone": "Europe/London",
+        "weekdays": [1, 2, 3, 4, 5],
+        "start": "08:00",
+        "end": "20:00",
+    }
+    prepare_trading(definition.id, _body(session=session), _=True)
+    assert svc.attached[0]["configPatch"]["session"] == session
+
+
+def _agent_trading_definition(config):
+    from harness.automation.model import AutomationDefinition
+
+    return AutomationDefinition(
+        id="aut_agent_trade",
+        name="Agent trader",
+        state="active",
+        trigger={"type": "cron", "cron": "0 9 * * *", "timezone": "UTC"},
+        action={"type": "run_agent", "objective": "trade", "config": config},
+        created_at="2026-12-01T08:00:00+00:00",
+        updated_at="2026-12-01T08:00:00+00:00",
+    )
+
+
+@pytest.mark.asyncio
+async def test_an_agent_trading_bot_is_skipped_outside_its_session():
+    from harness.automation.dispatcher import Dispatcher
+
+    definition = _agent_trading_definition({
+        "mode": "demo",
+        # An unknown zone is a deterministic closed window (never a guess).
+        "session": {"timezone": "Not/AZone", "start": "08:00", "end": "20:00"},
+    })
+    result = await Dispatcher(SimpleNamespace()).dispatch(
+        definition, execution_id="exec_1", run_id="run_1",
+    )
+    assert result.state == "skipped"
+    assert result.detail["decision"]["code"] == "SESSION_CLOSED"
+    assert "unknown timezone" in result.detail["decision"]["reason"]
+
+
+def test_an_open_session_does_not_gate_an_agent_trading_bot(monkeypatch):
+    from harness.automation import trading_policy
+    from harness.automation.dispatcher import Dispatcher
+
+    monkeypatch.setattr(
+        trading_policy, "session_state",
+        lambda *_args, **_kwargs: {"open": True, "reason": None},
+    )
+    definition = _agent_trading_definition({
+        "mode": "demo",
+        "session": {"timezone": "UTC", "start": "08:00", "end": "20:00"},
+    })
+    assert Dispatcher(SimpleNamespace())._trading_session_skip(definition) is None
+
+
+def test_a_plain_agent_with_a_session_config_is_not_gated():
+    from harness.automation.dispatcher import Dispatcher
+
+    definition = _agent_trading_definition({
+        "session": {"timezone": "Not/AZone", "start": "08:00", "end": "20:00"},
+    })
+    assert Dispatcher(SimpleNamespace())._trading_session_skip(definition) is None
+
+
 # ── The live fence ───────────────────────────────────────────────────────────
 
 def _fence_definition(tier="l2"):

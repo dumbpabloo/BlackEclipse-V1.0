@@ -26,7 +26,7 @@ import { createAutomation, prepareBotTrading, updateAutomation, type AutomationV
 import { listWorkflows, type WorkflowSummary } from '@/lib/graph-studio/persistence-client';
 import { TradingSetupPanel } from '@/components/bots/trading/trading-setup-panel';
 import {
-  buildTradingAction, buildTradingAuthority, parseSymbols, validateTradingDraft,
+  buildSessionWindow, buildTradingAction, buildTradingAuthority, parseSymbols, validateTradingDraft,
   type TradingConsent, type TradingContext,
 } from '@/lib/bots/trading';
 import { useBotAvatarStore } from '@/lib/bots/avatar-store';
@@ -364,6 +364,9 @@ export function CreateBotDialog({
                     ? {
                         mode: nextDraft.trading.mode,
                         visuals: nextDraft.trading.visuals,
+                        // The same window a strategy bot gets; the dispatcher
+                        // gates the agent's scheduled runs on it.
+                        session: buildSessionWindow(nextDraft.trading),
                       }
                     : {}),
                 },
@@ -389,6 +392,7 @@ export function CreateBotDialog({
             maxOrders: trading.maxOrdersPerDay,
             maxMargin: trading.maxMarginPerOrder,
             confirmation: trading.mode === 'shadow' ? '' : trading.consentPhrase,
+            session: buildSessionWindow(trading),
           });
           bot = prepared.automation;
           if (!cloneScheduled) {

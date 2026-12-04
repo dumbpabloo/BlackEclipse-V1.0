@@ -20,6 +20,7 @@ import {
   isLiveExecution,
   isTerminalExecution,
   isBotAutomation,
+  isTradingAction,
   needsAttention,
   scheduleSummary,
   summarizeDraft,
@@ -298,6 +299,43 @@ describe('run behaviour policies', () => {
       concurrency: { maxConcurrentRuns: 2, onConflict: 'cancel_previous' },
       retry: { maxAttempts: 3 },
     });
+  });
+
+  it('forces skip for a trading bot even when the draft says run_once', () => {
+    const draft = {
+      ...emptyBotDraft(),
+      misfire: 'run_once' as const,
+      trading: { ...emptyBotDraft().trading, enabled: true },
+    };
+    expect(buildPolicies(draft).execution.misfire).toBe('skip');
+  });
+});
+
+describe('trading bot detection', () => {
+  it('treats a strategy action as trading', () => {
+    expect(isTradingAction({ type: 'run_strategy', config: {} })).toBe(true);
+  });
+
+  it('treats a prepared agent action as trading', () => {
+    expect(isTradingAction({ type: 'run_agent', config: { mode: 'shadow' } })).toBe(true);
+    expect(isTradingAction({ type: 'run_agent', config: { consent: { kind: 'standing' } } })).toBe(true);
+    expect(isTradingAction({ type: 'run_agent', config: { trialId: 'live_1' } })).toBe(true);
+  });
+
+  it('does not treat a plain agent bot as trading', () => {
+    expect(isTradingAction({ type: 'run_agent', config: {} })).toBe(false);
+    expect(isTradingAction({ type: 'execute_workflow', config: {} })).toBe(false);
+  });
+
+  it('hydrates an agent trading bot as a trading draft and forces skip', () => {
+    const b = bot({
+      action: { ...bot().action, type: 'run_agent', config: { mode: 'live', consent: { kind: 'standing' } } },
+      execution: { maxRuntimeS: 900, misfire: 'run_once', catchUpMax: 1, timeoutS: null },
+    });
+    const draft = draftFromBot(b);
+    expect(draft.trading.enabled).toBe(true);
+    expect(draft.trading.mode).toBe('live');
+    expect(buildPolicies(draft).execution.misfire).toBe('skip');
   });
 });
 

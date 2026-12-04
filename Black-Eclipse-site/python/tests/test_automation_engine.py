@@ -374,6 +374,47 @@ async def test_misfire_default_runs_a_missed_fire_once(env):
     )
 
 
+async def test_an_agent_trading_bot_never_catches_up_a_missed_fire(env):
+    # Regression: the engine only forced `skip` for `run_strategy`, so an AGENT
+    # trading bot saved with `run_once` would fire hours late and could place a
+    # stale order. The engine now refuses the catch-up for every trading bot.
+    _save(
+        env, id="auto_agent_trade",
+        action={"type": "run_agent", "objective": "trade", "config": {"mode": "demo"}},
+        execution={"misfire": "run_once"},
+        trigger={"type": "cron", "cron": "0 9 * * *", "timezone": "UTC"},
+        last_run_at="2026-09-01T00:00:00+00:00",
+    )
+    env.clock.now = _dt.datetime(2026, 12, 3, 11, 0, tzinfo=_dt.timezone.utc)
+    before = env.dispatcher.calls
+    await env.engine._recover()
+    await env.engine.wait_idle()
+    assert env.dispatcher.calls == before
+    executions = env.auto_store.list_executions("auto_agent_trade")
+    assert [e["state"] for e in executions] == ["skipped"]
+    assert "never catches up" in (executions[0].get("outcomeReason") or "")
+
+
+async def test_a_suspended_loop_skips_a_late_trading_fire(env):
+    # Sleep/resume keeps the process alive, so `_recover` is not called. A due
+    # tick hours late must not run a trading bot: `_due_tick` applies the misfire
+    # policy for a late trading slot instead of launching it.
+    _save(
+        env, id="auto_trade_tick",
+        action={"type": "run_agent", "objective": "trade", "config": {"mode": "demo"}},
+        execution={"misfire": "run_once"},
+    )
+    late = (env.clock() - _dt.timedelta(hours=2)).isoformat()
+    env.auto_store.set_next_run("auto_trade_tick", late)
+    before = env.dispatcher.calls
+    await env.engine._tick()
+    await env.engine.wait_idle()
+    assert env.dispatcher.calls == before
+    executions = env.auto_store.list_executions("auto_trade_tick")
+    assert [e["state"] for e in executions] == ["skipped"]
+    assert "never catches up" in (executions[0].get("outcomeReason") or "")
+
+
 async def test_recovery_does_not_repeat_a_missed_slot(env):
     # A missed slot is recorded ONCE even if the process restarts several times.
     _save(env, id="auto_dup", execution={"misfire": "skip"},
@@ -397,6 +438,19 @@ async def test_misfire_default_migration_upgrades_stored_skip(env):
     env.auto_store._db.execute("DELETE FROM AutomationMaintenance")
     env.auto_store._migrate_misfire_default()
     assert env.auto_store.get_automation("auto_old").execution.misfire == "run_once"
+
+
+async def test_misfire_migration_preserves_a_trading_bots_mandatory_skip(env):
+    # `skip` is the old default AND the mandatory policy for a trading bot. The
+    # one-time upgrade must not turn a trading bot into a catch-up bot.
+    _save(
+        env, id="auto_trade_old",
+        action={"type": "run_agent", "objective": "trade", "config": {"mode": "shadow"}},
+        execution={"misfire": "skip"},
+    )
+    env.auto_store._db.execute("DELETE FROM AutomationMaintenance")
+    env.auto_store._migrate_misfire_default()
+    assert env.auto_store.get_automation("auto_trade_old").execution.misfire == "skip"
 
 
 async def test_lease_lock_prevents_double_processing(env):

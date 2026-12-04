@@ -315,6 +315,21 @@ class AutomationStore:
                 continue
             execution = data.get("execution")
             if isinstance(execution, dict) and execution.get("misfire") == "skip":
+                # A trading bot's `skip` is mandatory, not the old default:
+                # upgrading it would let a missed fire place a late order.
+                action = data.get("action") if isinstance(data.get("action"), dict) else {}
+                config = action.get("config") if isinstance(action.get("config"), dict) else {}
+                trading = action.get("type") == "run_strategy" or (
+                    action.get("type") == "run_agent"
+                    and (
+                        bool(config.get("trialId"))
+                        or bool(config.get("consent"))
+                        or str(config.get("mode") or "").strip().lower()
+                        in {"shadow", "demo", "live"}
+                    )
+                )
+                if trading:
+                    continue
                 execution["misfire"] = "run_once"
                 self._db.execute(
                     "UPDATE Automation SET definitionJson=?, updatedAt=? WHERE id=?",
