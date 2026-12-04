@@ -1,7 +1,7 @@
 ---
 title: Reports (PDF, Word, Excel and computed deliverables)
 status: Current
-last-verified: 2026-11-29
+last-verified: 2026-12-04
 ---
 
 # Reports
@@ -22,7 +22,7 @@ Supported formats:
 
 | Format | Writer |
 |---|---|
-| `pdf` | `documents/reporting.py::build_pdf` â€” paginated Matplotlib PDF backend (vendored, no new dependency). |
+| `pdf` | `documents/reporting.py::build_report_async` â€” the designed HTML printed by `documents/pdf_print.py` (Playwright Chromium, with a Chromium/Chrome/Edge CLI fallback). `build_pdf` (Matplotlib) remains the deterministic fallback when no browser exists. |
 | `docx` | `documents/authoring.py::build_docx` (`python-docx`). |
 | `xlsx` | `documents/authoring.py::build_xlsx` (`openpyxl`). |
 | `pptx` | `documents/authoring.py::build_pptx` (`python-pptx`). |
@@ -60,14 +60,40 @@ renders them.
 - `bullets` / `numbers` (`items`)
 - `table` (`headers`, `rows`, optional `caption`)
 - `chart` (`kind` `bar`/`line`, `labels`, `values`, optional `title`, `unit`, `caption`) â€” inline SVG, no chart library
-- `metrics` (`items`: `{label, value, delta?, tone?}`) â€” HTML only
-- `sources` (`items`: `{label, url?, asOf?, note?}`) â€” HTML only
-- `quote` (`text`) â€” HTML only
+- `metrics` (`items`: `{label, value, delta?, tone?}`)
+- `sources` (`items`: `{label, url?, asOf?, note?}`)
+- `quote` (`text`)
 - `page_break`
 
 PDF pages are paginated automatically; tables are bounded and long cell text is
-truncated. Word/Excel/PowerPoint use the existing authoring builders, so their
-content rules are unchanged.
+truncated. The Matplotlib fallback also draws `chart`, `metrics`, `sources` and
+`quote` blocks, so no block is silently dropped. Word/Excel/PowerPoint use the
+existing authoring builders, so their content rules are unchanged.
+
+## PDF reports
+
+A PDF is a print of the same designed HTML report, not a second layout engine:
+
+```
+build_report_async("pdf", ...)
+  -> html_report.build_html_report(...)      one self-contained document
+  -> pdf_print.html_to_pdf_async(...)        Chromium print, offline
+  -> Artifact Center + readable copy
+```
+
+`pdf_print.py` uses Playwright Chromium when the package is importable, then a
+direct `chrome`/`chromium`/`msedge` `--print-to-pdf` invocation when it is not.
+Both paths render escaped, script-free HTML with network requests blocked; the
+browser's footer carries the footer text and `page / total`. If neither engine is
+present, the report is still produced by `build_pdf` (plain but real) and the
+renderer status is reported honestly. `renderer_description()` names the engine
+that actually ran.
+
+Consequences: charts print as vector SVG, numeric table columns are right
+aligned with tabular figures, and `metrics`/`sources` appear in the PDF. The
+`@media print` stylesheet supplies the printed palette and page-break rules; the
+browser's page margins and footer replace CSS `@page` margin boxes, which
+Chromium does not implement.
 
 ## HTML reports
 

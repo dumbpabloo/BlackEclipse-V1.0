@@ -57,7 +57,7 @@ REGIONS: dict[str, dict[str, tuple[float, float, float, float]]] = {
     },
     "metric_row": {
         "title": (0.06, 0.07, 0.88, 0.13),
-        "metrics": (0.06, 0.24, 0.88, 0.54),
+        "metrics": (0.06, 0.30, 0.88, 0.34),
         "source": (0.06, 0.92, 0.88, 0.05),
     },
     "table": {
@@ -146,7 +146,7 @@ def layout_slide(slide: Slide, *, size: str = DeckSize.WIDE.value) -> dict[str, 
             slide.subtitle, regions["subtitle"]["w"], regions["subtitle"]["h"],
             TYPE_SCALE["subtitle"], min_pt=12,
         )[0]
-        align["subtitle"] = "center" if slide.layout in (SlideLayout.TITLE, SlideLayout.CLOSING) else "left"
+        align["subtitle"] = "left"
     if "eyebrow" in regions:
         fonts["eyebrow"] = TYPE_SCALE["eyebrow"]
         align["eyebrow"] = "left"

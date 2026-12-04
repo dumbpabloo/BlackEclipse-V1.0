@@ -7,7 +7,7 @@ from typing import Any, Optional
 from ..tools import ToolContext, ToolDefinition, ToolRegistry
 from .authoring import DocumentError, block_headings, report_authored_document
 from .outputs import publish_copy
-from .reporting import REPORT_FORMATS, build_report, report_extension, report_mime
+from .reporting import REPORT_FORMATS, build_report_async, report_extension, report_mime
 from .tools import _owner, _service, _with_extension
 
 
@@ -26,7 +26,7 @@ async def _report(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
     if not title:
         return _err(DocumentError("REPORT_TITLE_REQUIRED", "a report title is required"))
     raw_format = str(args.get("format") or "pdf").strip().casefold()
-    if raw_format == "htm":
+    if raw_format in ("htm", "site", "website", "web"):
         raw_format = "html"
     if raw_format not in REPORT_FORMATS and raw_format not in ("md", "text"):
         return _err(DocumentError("DOCUMENT_FORMAT_UNSUPPORTED", f"unsupported report format {raw_format!r}"))
@@ -35,7 +35,7 @@ async def _report(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
     if not blocks and not sheets:
         return _err(DocumentError("REPORT_EMPTY", "a report needs content blocks or sheets"))
     try:
-        data = build_report(
+        data = await build_report_async(
             raw_format,
             title=title,
             subtitle=str(args.get("subtitle") or ""),
@@ -112,8 +112,12 @@ def register_report_tools(registry: ToolRegistry) -> list[str]:
             "PowerPoint, HTML, Markdown or plain text. Give a title and `blocks` "
             "(heading/paragraph/bullets/numbers/table/chart/metrics/sources/page_break) "
             "or `sheets` for Excel. An HTML report is one self-contained file: inline "
-            "CSS + print stylesheet, escaped text, no scripts and no external assets; "
-            "`data` is embedded as inert JSON (10MB cap) and `asOf` dates the report. "
+            "CSS + print stylesheet, escaped text, no scripts and no external assets, "
+            "with a contents list, metric cards, vector charts and right-aligned "
+            "numeric tables; `data` is embedded as inert JSON (10MB cap) and `asOf` "
+            "dates the report. `format=\"pdf\"` prints that same designed HTML through "
+            "a headless browser (metrics, charts and sources included), falling back "
+            "to a plain writer only when no browser exists. "
             "Computed values must be labelled as computed, with their inputs "
             "and method. The file is registered in the Artifact Center AND written "
             "to a real folder (Documents/Eclipse by default, or `saveTo`); the "
@@ -125,7 +129,7 @@ def register_report_tools(registry: ToolRegistry) -> list[str]:
             "properties": {
                 "title": {"type": "string"},
                 "subtitle": {"type": "string"},
-                "format": {"type": "string", "enum": ["pdf", "docx", "xlsx", "pptx", "html", "markdown", "md", "txt", "text"]},
+                "format": {"type": "string", "enum": ["pdf", "docx", "xlsx", "pptx", "html", "site", "website", "markdown", "md", "txt", "text"]},
                 "filename": {"type": "string"},
                 "asOf": {"type": "string", "description": "The data as-of date shown under the title (HTML and presentational formats)."},
                 "allowCdn": {"type": "boolean", "description": "Allow allowlisted HTTPS source links in an HTML report (default false; the report never loads an external asset either way)."},

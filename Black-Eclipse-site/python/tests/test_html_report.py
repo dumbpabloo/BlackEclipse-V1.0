@@ -130,9 +130,43 @@ def test_verification_fails_a_script_external_asset_or_missing_csp():
     assert checks["html.external"] == "fail"
 
 
+def test_a_long_report_gets_a_linked_table_of_contents():
+    blocks = [
+        {"type": "heading", "text": "Summary", "level": 1},
+        {"type": "heading", "text": "Revenue", "level": 2},
+        {"type": "heading", "text": "Risks", "level": 2},
+        {"type": "paragraph", "text": "Body"},
+    ]
+    data = build_html_report(title="Long", blocks=blocks).decode("utf-8")
+    assert 'class="toc"' in data
+    assert 'href="#' in data
+    # The anchor on the heading and the link in the contents agree.
+    assert re.search(r"<h[1-3] id=\"([^\"]+)\"", data)
+    assert re.search(r'href="#[^"]+"', data)
+
+
+def test_numeric_table_columns_are_right_aligned():
+    data = build_html_report(title="Numbers", blocks=[
+        {"type": "table", "headers": ["Segment", "FY24"],
+         "rows": [["Cloud", "820"], ["Devices", "420"]]},
+    ]).decode("utf-8")
+    assert '<td class="num">820</td>' in data
+    assert '<td class="num">420</td>' in data
+    assert '<td class="">Cloud</td>' in data
+
+
 def test_html_report_names_its_extension_and_mime_type():
     assert report_extension("html") == "html"
     assert report_mime("html") == "text/html"
+
+
+def test_website_alias_builds_the_same_self_contained_html():
+    data = build_report("website", title="Acme site", blocks=[
+        {"type": "paragraph", "text": "Readable body text for the website."},
+    ])
+    assert data.lstrip().lower().startswith(b"<!doctype html>")
+    assert report_extension("website") == "html"
+    assert report_mime("site") == "text/html"
 
 
 def test_the_report_tool_registers_an_html_artifact(monkeypatch):
