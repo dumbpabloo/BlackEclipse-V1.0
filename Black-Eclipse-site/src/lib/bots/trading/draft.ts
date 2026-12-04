@@ -156,6 +156,23 @@ export function buildLearningPolicy(draft: TradingDraft): LearningPolicy {
   };
 }
 
+/**
+ * The session window a draft describes, or `null` when disabled.
+ *
+ * Shared by strategy bots and AGENT trading bots: the dispatcher gates every
+ * trading bot on this window, so both brains must persist the same shape.
+ */
+export function buildSessionWindow(draft: TradingDraft): TradingConfig["session"] {
+  return draft.sessionEnabled
+    ? {
+        timezone: draft.sessionTimezone || browserTimezone(),
+        weekdays: draft.sessionWeekdays.slice().sort(),
+        start: draft.sessionStart,
+        end: draft.sessionEnd,
+      }
+    : null;
+}
+
 export function buildTradingConfig(
   draft: TradingDraft,
   consent: TradingConfig["consent"] = draft.consent,
@@ -179,14 +196,7 @@ export function buildTradingConfig(
       MAX_MAX_ORDERS_PER_DAY,
       2,
     ),
-    session: draft.sessionEnabled
-      ? {
-          timezone: draft.sessionTimezone || browserTimezone(),
-          weekdays: draft.sessionWeekdays.slice().sort(),
-          start: draft.sessionStart,
-          end: draft.sessionEnd,
-        }
-      : null,
+    session: buildSessionWindow(draft),
     trialId: draft.trialId,
     dryRun: draft.dryRun,
     consent,
