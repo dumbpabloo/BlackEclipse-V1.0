@@ -16,6 +16,12 @@ vi.mock("@/lib/settings", () => ({
 }));
 vi.mock("@/lib/privacy", () => ({
   assertModelAllowed: vi.fn(() => undefined),
+  PrivacyViolationError: class PrivacyViolationError extends Error {
+    readonly code = "PRIVACY_LOCAL_MODELS_ONLY";
+  },
+}));
+vi.mock("@/lib/privacy-store", () => ({
+  ensurePrivacyConfigLoaded: vi.fn(async () => undefined),
 }));
 vi.mock("./custom-connections", () => ({
   getCustomConnection: vi.fn(async () => null),

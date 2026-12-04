@@ -6,6 +6,7 @@
 // There is deliberately NO agent loop, tool registry or model adapter here.
 
 import { getLLMConfig } from "@/lib/settings";
+import { currentPrivacyMode } from "@/lib/privacy";
 import { resolveLLMProviderId } from "@/lib/agent/presets";
 import { assertChatAutonomy, assertRunInput, validateWorkspaceRef } from "./validation";
 import { resolveChatCodeProfile } from "./chat-capability";
@@ -232,6 +233,11 @@ async function resolveModelSettings(
     provider,
     baseUrl: cfg.baseUrl,
     apiKey: cfg.apiKey,
+    // The operator's effective privacy mode (Settings › AI › Privacy, else
+    // ECLIPSE_PRIVACY). Sent on every run so the Python chokepoint
+    // (`build_chat_model`) follows the app setting instead of a stale process
+    // env copied at spawn time.
+    privacyMode: currentPrivacyMode(),
     // Named custom connections may want the key in x-api-key / api-key / a
     // custom header instead of Authorization. The runtime maps these fields to
     // ChatOpenAI's `default_headers`.

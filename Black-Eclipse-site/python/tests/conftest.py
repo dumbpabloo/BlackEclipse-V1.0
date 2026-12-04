@@ -31,6 +31,15 @@ atexit.register(shutil.rmtree, _INDEX_SCRATCH, True)
 
 @pytest.fixture(autouse=True)
 def _isolate_model_circuits():
+    # The privacy mode is process-wide by design (one app setting for every run)
+    # but each test must start from the env default, not a mode a previous test
+    # recorded through `build_chat_model(privacy_mode=…)`.
+    try:
+        from harness.privacy import clear_app_privacy_mode
+
+        clear_app_privacy_mode()
+    except Exception:  # noqa: BLE001 - pure module, but never fail isolation
+        pass
     try:
         from harness.model_runtime import get_runtime
         from harness.model_runtime.health import CircuitBreaker, HealthManager, RateLimitManager

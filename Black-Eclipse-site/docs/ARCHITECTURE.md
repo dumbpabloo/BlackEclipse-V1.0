@@ -1,7 +1,7 @@
 ---
 title: Architecture
 status: Current
-last-verified: 2026-11-28
+last-verified: 2026-12-03
 ---
 
 # Architecture
@@ -1355,6 +1355,14 @@ protocol, auth style, base URL, default model, vault env var and key prefixes.
   `modelSettings`, and `python/harness/models.py` maps them to
   `ChatOpenAI(default_headers=…)` with a placeholder API key so the real key is
   not also sent as a Bearer token.
+- **Privacy mode is an app setting, not only a process env.** The effective mode
+  is `SystemConfig.privacy_config.localModelsOnly` (Settings › AI › Privacy) when
+  an operator has chosen one, otherwise the `ECLIPSE_PRIVACY` machine default
+  (`src/lib/privacy-store.ts` mirrors the result into the sync
+  `src/lib/privacy.ts` cache). Every runtime `modelSettings` also carries
+  `privacyMode`, so `python/harness/models.py` enforces the app choice ahead of a
+  stale process env. Refused calls fail closed with `PRIVACY_LOCAL_MODELS_ONLY`;
+  connectivity tests report `PRIVACY_BLOCKED`.
 - **Named providers keep their own key.** `llmKeyEnvVar` prefers the named
   provider over the base URL, so editing the URL to a regional endpoint/proxy
   still resolves `OPENAI_API_KEY`; only `provider: custom` uses

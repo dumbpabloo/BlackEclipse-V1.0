@@ -10,6 +10,7 @@ import {
 } from "@/lib/settings";
 import { guardMutation, checkOutboundUrl } from "@/lib/api-guard";
 import { PrivacyViolationError } from "@/lib/privacy";
+import { getPrivacyConfig, setPrivacyConfig, type PrivacyConfig } from "@/lib/privacy-store";
 import {
   getSettingsCache,
   setSettingsCache,
@@ -31,20 +32,23 @@ interface SettingsPayload {
   newsFeeds: Awaited<ReturnType<typeof getNewsFeeds>>;
   preferences: Awaited<ReturnType<typeof getPreferences>>;
   integrations: Awaited<ReturnType<typeof getIntegrationsStatus>>;
+  privacy: PrivacyConfig;
 }
 
 async function buildSettingsPayload(): Promise<SettingsPayload> {
-  const [llm, feeds, prefs, integrations] = await Promise.all([
+  const [llm, feeds, prefs, integrations, privacy] = await Promise.all([
     getLLMConfig(),
     getNewsFeeds(),
     getPreferences(),
     getIntegrationsStatus(),
+    getPrivacyConfig(),
   ]);
   return {
     llm: maskLLMConfig(llm),
     newsFeeds: feeds,
     preferences: prefs,
     integrations,
+    privacy,
   };
 }
 
@@ -124,6 +128,22 @@ export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
 
+    // Apply the privacy choice FIRST: a request that turns local-only off and
+    // saves a remote provider in the same call must not be refused by the old
+    // mode (that ordering trap is why the UI sends both together from the
+    // "Allow cloud models" action).
+    let privacy: PrivacyConfig | undefined;
+    if (body.privacy && typeof body.privacy === "object") {
+      const localModelsOnly = (body.privacy as { localModelsOnly?: unknown }).localModelsOnly;
+      if (typeof localModelsOnly !== "boolean") {
+        return NextResponse.json(
+          { error: "privacy.localModelsOnly must be a boolean" },
+          { status: 400 },
+        );
+      }
+      privacy = await setPrivacyConfig(localModelsOnly);
+    }
+
     if (body.llm) {
       const incoming = { ...body.llm };
       if (!incoming.apiKey) delete incoming.apiKey; // keep stored key
@@ -148,15 +168,17 @@ export async function POST(request: Request) {
       await setPreferences(body.preferences);
     }
 
-    const [llm, feeds, prefs] = await Promise.all([
+    const [llm, feeds, prefs, resolvedPrivacy] = await Promise.all([
       getLLMConfig(),
       getNewsFeeds(),
       getPreferences(),
+      privacy ? Promise.resolve(privacy) : getPrivacyConfig(),
     ]);
     const payload = {
       llm: maskLLMConfig(llm),
       newsFeeds: feeds,
       preferences: prefs,
+      privacy: resolvedPrivacy,
     };
     // Keep the GET cache coherent with what was just written.
     const cached = getSettingsCache();
@@ -166,6 +188,7 @@ export async function POST(request: Request) {
         llm: payload.llm,
         newsFeeds: payload.newsFeeds,
         preferences: payload.preferences,
+        privacy: payload.privacy,
       });
     }
     return NextResponse.json({ success: true, ...payload });

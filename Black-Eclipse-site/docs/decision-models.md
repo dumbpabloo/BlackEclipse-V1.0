@@ -90,9 +90,10 @@ There is no "assume yes" path. A low-confidence answer only ever gets weaker.
 A provider is resolved by `DecisionRegistry` in registration order, with an
 optional caller preference. An explicit preference is **never silently
 substituted**: if that provider is missing or blocked, the request is
-`unavailable`. **Privacy is enforced before a provider is called:** under
-`ECLIPSE_PRIVACY=local-models`, a provider whose `local` flag is `False` is
-never selected, even if it is the only one installed.
+`unavailable`. **Privacy is enforced before a provider is called:** in local-only
+mode (the saved Settings › AI › Privacy choice, else `ECLIPSE_PRIVACY`), a
+provider whose `local` flag is `False` is never selected, even if it is the only
+one installed.
 
 The rule provider is the honest zero-model path, not a Jev imitation. A question
 without a declared rule, a missing fact, or a type mismatch raises

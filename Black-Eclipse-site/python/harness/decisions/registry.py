@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Optional
 
-from ..models import privacy_local_models
+from ..privacy import app_privacy_local_models
 from .providers.base import DecisionProvider
 
 
@@ -45,7 +45,7 @@ class DecisionRegistry:
 
     # ── Resolution ───────────────────────────────────────────────────────────
     def remote_allowed(self) -> bool:
-        return not privacy_local_models()
+        return not app_privacy_local_models()
 
     def resolve(
         self, preferred: Optional[str] = None

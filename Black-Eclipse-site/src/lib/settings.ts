@@ -8,7 +8,8 @@
 
 import { prisma } from "@/lib/db";
 import { isLocalBaseUrl, getLLMPreset, presetForBaseUrl, CATALOG_ENV_VARS } from "@/lib/agent/presets";
-import { assertModelAllowed } from "@/lib/privacy";
+import { assertModelAllowed, currentPrivacyMode } from "@/lib/privacy";
+import { ensurePrivacyConfigLoaded } from "@/lib/privacy-store";
 import { storedProviderKey } from "@/lib/provider-keys";
 import { customConnectionKeyEnvVar } from "@/lib/agent/custom-key";
 import { authForConnection, getCustomConnection } from "@/lib/agent/custom-connections";
@@ -248,6 +249,9 @@ async function readLLMConfigRaw(): Promise<LLMConfig> {
  * bug).
  */
 export async function getLLMConfig(): Promise<LLMConfig> {
+  // Hydrate the operator's privacy choice before any caller builds a runtime
+  // payload. Every model-config read is guaranteed to see the same mode.
+  await ensurePrivacyConfigLoaded();
   const cfg = await readLLMConfigRaw();
   const hasRealKey = Boolean(cfg.apiKey) && cfg.apiKey !== LOCAL_KEY_SENTINEL;
   if (hasRealKey) return cfg;
@@ -277,17 +281,23 @@ export async function getLLMConfig(): Promise<LLMConfig> {
 }
 
 /**
- * The non-secret auth-routing fields to include in a runtime `modelSettings`
- * payload. Every surface that builds one from `getLLMConfig` must spread this,
- * otherwise a named custom connection would send its key as a Bearer token to a
- * gateway that expects `x-api-key`/`api-key`/a custom header.
+ * The non-secret runtime fields to include in a `modelSettings` payload. Every
+ * surface that builds one from `getLLMConfig` must spread this, otherwise:
+ *
+ * - a named custom connection would send its key as a Bearer token to a gateway
+ *   that expects `x-api-key`/`api-key`/a custom header, and
+ * - the Python runtime would fall back to the process env for the privacy mode
+ *   instead of the operator's saved choice (`Settings › AI › Privacy`).
  */
 export function modelAuthFields(
   llm: Pick<LLMConfig, "apiKeyHeader" | "apiKeyPrefix">,
-): { apiKeyHeader?: string; apiKeyPrefix?: string } {
+): { apiKeyHeader?: string; apiKeyPrefix?: string; privacyMode: ReturnType<typeof currentPrivacyMode> } {
   return {
     ...(llm.apiKeyHeader ? { apiKeyHeader: llm.apiKeyHeader } : {}),
     ...(llm.apiKeyPrefix ? { apiKeyPrefix: llm.apiKeyPrefix } : {}),
+    // Always sent (including "off") so an explicit choice overrides a stale
+    // ECLIPSE_PRIVACY default in the long-lived Python process.
+    privacyMode: currentPrivacyMode(),
   };
 }
 
@@ -356,7 +366,9 @@ export async function setLLMConfig(
   // a switch to a remote endpoint and be sent as the credential.
   if (merged.apiKey === LOCAL_KEY_SENTINEL) merged.apiKey = "";
 
-  // Fail closed before persisting a provider that local-only mode forbids.
+  // Fail closed before persisting a provider the EFFECTIVE privacy mode forbids
+  // (operator setting when present, otherwise ECLIPSE_PRIVACY).
+  await ensurePrivacyConfigLoaded();
   assertModelAllowed(merged.baseUrl, merged.provider);
 
   // IMPORTANT: a configuration is allowed to exist before its credential does.
