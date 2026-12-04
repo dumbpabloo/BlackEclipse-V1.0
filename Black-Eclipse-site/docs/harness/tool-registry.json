@@ -1,5 +1,5 @@
 {
-  "digest": "7dedbac7fcb6cbd3",
+  "digest": "3a94798adcd348dc",
   "manifestVersion": "1",
   "toolCount": 1147,
   "tools": [
@@ -12030,7 +12030,7 @@
     },
     {
       "deprecated": false,
-      "description": "Assemble and save a real report the user asked for: PDF, Word, Excel, PowerPoint, HTML, Markdown or plain text. Give a title and `blocks` (heading/paragraph/bullets/numbers/table/chart/metrics/sources/page_break) or `sheets` for Excel. An HTML report is one self-contained file: inline CSS + print stylesheet, escaped text, no scripts and no external assets; `data` is embedded as inert JSON (10MB cap) and `asOf` dates the report. Computed values must be labelled as computed, with their inputs and method. The file is registered in the Artifact Center AND written to a real folder (Documents/Eclipse by default, or `saveTo`); the result names its ABSOLUTE path — give that path to the user. A missing writer or storage layer is reported honestly, never replaced by a fake file.",
+      "description": "Assemble and save a real report the user asked for: PDF, Word, Excel, PowerPoint, HTML, Markdown or plain text. Give a title and `blocks` (heading/paragraph/bullets/numbers/table/chart/metrics/sources/page_break) or `sheets` for Excel. An HTML report is one self-contained file: inline CSS + print stylesheet, escaped text, no scripts and no external assets, with a contents list, metric cards, vector charts and right-aligned numeric tables; `data` is embedded as inert JSON (10MB cap) and `asOf` dates the report. `format=\"pdf\"` prints that same designed HTML through a headless browser (metrics, charts and sources included), falling back to a plain writer only when no browser exists. Computed values must be labelled as computed, with their inputs and method. The file is registered in the Artifact Center AND written to a real folder (Documents/Eclipse by default, or `saveTo`); the result names its ABSOLUTE path — give that path to the user. A missing writer or storage layer is reported honestly, never replaced by a fake file.",
       "effect": null,
       "inputSchema": {
         "properties": {
@@ -12129,6 +12129,8 @@
               "xlsx",
               "pptx",
               "html",
+              "site",
+              "website",
               "markdown",
               "md",
               "txt",

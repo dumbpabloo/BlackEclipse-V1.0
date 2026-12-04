@@ -1,7 +1,7 @@
 ---
 title: Document Intelligence Subsystem
 status: Current
-last-verified: 2026-11-25
+last-verified: 2026-12-04
 ---
 
 # Document Intelligence Subsystem
@@ -86,8 +86,10 @@ Excel (`.xlsx`) and PowerPoint (`.pptx`) files â€” plus Markdown, CSV, JSON
 `.txt` â€” from a neutral content vocabulary (`blocks` for docx/markdown/txt,
 `sheets` for xlsx, `slides` for pptx, `rows` for csv/json) and records the bytes
 in the **Artifact Center** (`artifacts/`, ADR-H160) for preview and download.
-`eclipse_report` adds paginated PDF reports via the vendored Matplotlib PDF
-backend (`documents/reporting.py`), using the same block vocabulary. See
+`eclipse_report` adds paginated PDF reports by printing the same self-contained
+HTML design through a headless browser (`documents/pdf_print.py`, ADR-H381), so
+charts, metric cards and sources survive into the PDF; the vendored Matplotlib
+writer in `documents/reporting.py` remains the deterministic fallback. See
 `docs/harness/reports.md`.
 
 Every produced document also gets a **readable copy** in a real folder â€”

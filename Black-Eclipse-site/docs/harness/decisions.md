@@ -12097,3 +12097,26 @@ as data: a picture nobody captured is not evidence.
 **Consequences.** The site is dependency-free and opens offline; pages are listed
 twice (manifest + source) by design. Live captures and a prompt gallery remain
 open (W23 partial).
+
+## ADR-H381 - PDF reports print the designed HTML; Matplotlib is the fallback
+
+**Decision.** `build_report_async("pdf")` renders the same self-contained HTML as
+`format="html"` and prints it with `documents/pdf_print.py`: Playwright Chromium
+first, then a direct Chromium/Chrome/Edge `--print-to-pdf` invocation. Chromium
+is the renderer; there is no ReportLab/WeasyPrint second layout engine. The
+Matplotlib `build_pdf` writer stays as the deterministic fallback (and is taught
+to draw `chart`, `metrics`, `sources` and `quote` blocks so nothing is dropped).
+
+**Why.** ADR-H227 chose Matplotlib to avoid a new stack, but Matplotlib draws
+text at coordinates: it cannot express the design system the HTML writer already
+implements, and it silently omitted rich blocks, so a report with charts and KPI
+cards produced a near-empty PDF. Chromium is already the app's browser engine and
+is pinned in `python/requirements.txt`; printing the HTML makes the PDF and the
+website one design, keeps charts vector, and preserves the text layer.
+
+**Consequences.** A packaged install needs the shared Chromium build (the same
+`ms-playwright` cache the Node app uses); when it is absent the report still
+renders through Matplotlib and the renderer is reported honestly. Page numbers
+come from the browser footer template, not CSS `@page` counters. Tests:
+`python/tests/test_pdf_print.py`, `test_reports.py`, `test_html_report.py`; docs
+`docs/harness/reports.md`, `docs/deliverable-design.md`.

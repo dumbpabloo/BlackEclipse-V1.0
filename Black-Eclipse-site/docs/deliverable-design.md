@@ -1,7 +1,7 @@
 ---
 title: Deliverable Design Standard
 status: Current
-last-verified: 2026-11-29
+last-verified: 2026-12-04
 ---
 
 # Deliverable Design Standard
@@ -156,8 +156,8 @@ the colour was carrying too much.
 |---|---|
 | Decks | `python/harness/presentations/themes.py` (four presets), `layout.py`, `fit.py`; `docs/harness/presentations.md` |
 | Charts | `python/harness/charts/theme.py` (light theme is real, not an inversion) |
-| PDF reports | `python/harness/documents/reporting.py` (neutral blocks, Letter, margins, tables) |
-| HTML reports | `python/harness/documents/html_report.py` (fixed template: inline print stylesheet, palette above, escaped text, no scripts) |
+| PDF reports | `python/harness/documents/pdf_print.py` (Chromium prints the HTML template: metrics, charts, right-aligned numbers, footer page numbers); `reporting.py::build_pdf` (Matplotlib) is the deterministic fallback |
+| HTML reports | `python/harness/documents/html_report.py` (fixed template: serif/sans hierarchy, contents list, metric cards, vector charts, right-aligned numeric tables, inline print stylesheet, escaped text, no scripts) |
 | Verification | `python/harness/documents/verify.py` (`deliverable_verify`) |
 | Live workbooks | `python/harness/workbooks/` (`workbook_create`/`workbook_verify`; deterministic formula evaluator) |
 | Artifact skills | `artifact-report`, `artifact-pdf`, `artifact-presentation` reference this standard |
