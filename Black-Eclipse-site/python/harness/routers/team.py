@@ -18,6 +18,7 @@ from pydantic import BaseModel
 
 from ..deps import require_operator, service
 from ..institution.preset import bot_specs, build_team, descriptor as preset_descriptor
+from ..team import preset_library as preset_lib
 from ..team.model import TeamDefinition
 from ..team.service import TeamError, TeamService
 
@@ -67,6 +68,19 @@ class InstitutionRunBody(BaseModel):
     modelSettings: Optional[dict[str, Any]] = None  # noqa: N815
 
 
+class LibraryPresetRunBody(BaseModel):
+    variables: dict[str, str] = {}
+    modelSettings: Optional[dict[str, Any]] = None  # noqa: N815
+
+
+class LibraryPresetDeskBody(BaseModel):
+    variables: dict[str, str] = {}
+    name: str = ""
+    description: str = ""
+    state: str = "active"
+    trigger: dict[str, Any] = {"type": "manual"}
+
+
 @router.get("/team/presets")
 async def list_presets(_: Any = Depends(require_operator)) -> dict[str, Any]:
     """The stable preset catalogue (no objective required)."""
@@ -106,6 +120,80 @@ async def run_institution_preset(
     try:
         run = await _team().run(team, model_settings=body.modelSettings)
         return {"success": True, "teamRun": run.model_dump(by_alias=True)}
+    except Exception as exc:  # noqa: BLE001
+        _raise(exc)
+
+
+@router.get("/team/presets/library")
+async def list_library_presets(_: Any = Depends(require_operator)) -> dict[str, Any]:
+    """The bundled, validated collaboration patterns (data, not code)."""
+    return {"success": True, "presets": preset_lib.list_presets()}
+
+
+@router.get("/team/presets/library/{preset_id}")
+async def get_library_preset(
+    preset_id: str, _: Any = Depends(require_operator),
+) -> dict[str, Any]:
+    """One bundled preset, with its compiled definition and declared variables."""
+    preset = preset_lib.get_preset(preset_id)
+    if preset is None:
+        raise HTTPException(status_code=404, detail=f"No bundled preset {preset_id!r}.")
+    return {
+        "success": True,
+        "preset": preset.to_dict(),
+        "team": preset.definition.model_dump(by_alias=True),
+    }
+
+
+@router.post("/team/presets/library/{preset_id}/run")
+async def run_library_preset(
+    preset_id: str, body: LibraryPresetRunBody, _: Any = Depends(require_operator),
+) -> dict[str, Any]:
+    """Render one bundled preset and start it through the ONE team service."""
+    preset = preset_lib.get_preset(preset_id)
+    if preset is None:
+        raise HTTPException(status_code=404, detail=f"No bundled preset {preset_id!r}.")
+    try:
+        team = preset_lib.render_preset(preset, **body.variables)
+        run = await _team().run(team, model_settings=body.modelSettings)
+        return {"success": True, "teamRun": run.model_dump(by_alias=True)}
+    except Exception as exc:  # noqa: BLE001
+        _raise(exc)
+
+
+@router.post("/team/presets/library/{preset_id}/desk")
+def create_library_desk(
+    preset_id: str, body: LibraryPresetDeskBody, _: Any = Depends(require_operator),
+) -> dict[str, Any]:
+    """Create a saved, schedulable desk from one bundled preset.
+
+    Mirrors the Bots "New desk" payload: `action.type = run_team` with the
+    rendered `config.team`. The state defaults to active with a MANUAL trigger,
+    so it never runs on its own until the operator adds a schedule.
+    """
+    preset = preset_lib.get_preset(preset_id)
+    if preset is None:
+        raise HTTPException(status_code=404, detail=f"No bundled preset {preset_id!r}.")
+    try:
+        team = preset_lib.render_preset(preset, **body.variables)
+        state = body.state if body.state in ("draft", "active", "paused", "disabled") else "active"
+        payload = {
+            "name": body.name or team.name,
+            "description": body.description or team.objective,
+            "state": state,
+            "trigger": body.trigger or {"type": "manual"},
+            "action": {
+                "type": "run_team",
+                "objective": team.objective,
+                "config": {
+                    "teamId": team.id,
+                    "team": team.model_dump(by_alias=True),
+                },
+            },
+            "tags": ["bot", "desk"],
+        }
+        saved = service.automation_service().create(payload, created_by="operator")
+        return {"success": True, "automation": saved.public()}
     except Exception as exc:  # noqa: BLE001
         _raise(exc)
 

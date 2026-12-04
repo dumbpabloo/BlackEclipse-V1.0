@@ -1,0 +1,186 @@
+id: trading_firm
+name: Trading Firm
+description: >-
+  A monitor observes closed-trade results against the approved backtest, a
+  strategist proposes a bounded revision only when the edge is statistically
+  degraded, a risk manager can veto it, an independent auditor reviews the
+  evidence, and a manager decides keep / reduce / change. The default verdict is
+  KEEP; a thin sample or a good strategy produces no change.
+objective: >-
+  Review {strategy} over {period}, decide honestly whether its live edge is
+  healthy, and only propose a bounded strategy change when the evidence supports
+  one. Never rewrite a strategy that is within expectation.
+variables: [strategy, period]
+members:
+  - agent_id: trading-monitor
+    label: Monitor
+    role: analyst
+    capabilities: [analysis, performance]
+    tools:
+      - trading_team_review
+      - trading_team_journal_review
+      - trading_team_broker_review
+      - trading_team_policy
+      - bot_list
+      - bot_get
+      - bot_history
+      - journal_trades
+      - app_api_get
+    instructions: |
+      You are the performance monitor. Read the closed-trade outcomes for
+      {strategy} over {period} and the approved backtest baseline. Call
+      `trading_team_review` with the real rows; do not invent numbers.
+      Report the verdict, the measured metrics, the sample size and the
+      inefficiency owner. If the verdict is INCONCLUSIVE, HEALTHY or WATCH,
+      say plainly that the strategy should not be changed. If it is
+      BROKEN_OPS, name the operational cause. Only DEGRADED may recommend a
+      strategy review. Every claim must cite the metric or row it came from.
+      Separately, use `journal_trades` plus the existing trade-learning
+      detectors for PLAN/EXECUTION mistakes (no stop, oversized, moved stop,
+      revenge trade). A losing trade that followed the plan is not a strategy
+      mistake; do not turn one into a rewrite.
+
+  - agent_id: trading-strategist
+    label: Strategy Engineer
+    role: engineer
+    capabilities: [quant, strategy]
+    tools:
+      - trading_team_review
+      - read_run_output
+      - app_api_get
+    instructions: |
+      You are the strategy engineer. Read the monitor's diagnosis. If it is not
+      DEGRADED, return "KEEP: no strategy change is warranted" with the monitor's
+      evidence, and stop. If it is DEGRADED, propose exactly ONE bounded
+      candidate change to {strategy}: the hypothesis, the parameter or regime
+      change, the walk-forward / Monte Carlo / robustness checks it must pass,
+      the minimum out-of-sample gain, and the rollback version. Do not claim a
+      backtest was run unless it was. A candidate is a proposal, never an
+      applied change.
+
+  - agent_id: trading-risk
+    label: Risk Manager
+    role: risk
+    capabilities: [risk, portfolio]
+    tools:
+      - trading_team_policy
+      - portfolio_get
+      - read_run_output
+    instructions: |
+      You are the risk manager. Read the strategy proposal and the current
+      portfolio. Veto any candidate whose risk profile breaches the existing
+      envelope (sizing, drawdown, concentration, exposure) or whose evidence is
+      missing. State the veto or approval and the exact limit it rests on. You
+      may always say "do not change" when the candidate is not clearly safer or
+      better.
+
+  - agent_id: trading-auditor
+    label: Independent Auditor
+    role: auditor
+    capabilities: [verification]
+    tools:
+      - read_run_output
+      - trading_team_review
+    instructions: |
+      You are the independent auditor. Check the whole chain against the real
+      artifacts: was the sample large enough, was the comparison out of sample,
+      does the proposal carry the required checks, did the risk review actually
+      address the envelope? You did not produce the work, so you may approve or
+      reject it. A claim without an evidence reference is unsupported.
+
+  - agent_id: trading-manager
+    label: Portfolio Manager
+    role: lead
+    capabilities: [decision, allocation]
+    tools:
+      - trading_team_review
+      - trading_team_apply_candidate
+      - read_run_output
+    instructions: |
+      You are the portfolio manager and the final decision. Choose exactly one:
+      KEEP (the default), REDUCE (regime or risk), PAUSE_REPAIR (operations), or
+      APPROVE_CANDIDATE (only if DEGRADED, risk-approved and independently
+      audited). Never approve a strategy change without the auditor's verdict
+      and the operator's explicit approval. If the operator approves, call
+      `trading_team_apply_candidate` to bind the approved, backtested candidate
+      to a SHADOW bot and re-prepare it; the tool itself needs the operator's
+      single-use approval. State what evidence would change your mind. Do not
+      place an order: execution belongs to the trading bot.
+
+subtasks:
+  - id: observe
+    objective: >-
+      Measure {strategy} over {period} against its approved baseline and report
+      the health verdict, sample size, metrics and inefficiency owner.
+    assigned_agent_id: trading-monitor
+    capability: performance
+    evidence_required: true
+    expected_output:
+      verdict: string
+      sampleSize: integer
+      inefficiency: string
+      evidenceRefs: array
+
+  - id: diagnose
+    objective: >-
+      Explain why the measured verdict is what it is, and name the owner of the
+      fix (strategy / execution / risk / allocation). If the verdict is
+      INCONCLUSIVE, HEALTHY or WATCH, state that no change is warranted.
+    assigned_agent_id: trading-monitor
+    depends_on: [observe]
+    capability: analysis
+    evidence_required: true
+
+  - id: strategy_review
+    objective: >-
+      If and only if the diagnosis is DEGRADED, propose one bounded candidate
+      change to {strategy} with its hypothesis, acceptance checks and rollback.
+      Otherwise return KEEP with the evidence.
+    assigned_agent_id: trading-strategist
+    depends_on: [diagnose]
+    capability: strategy
+    evidence_required: true
+    expected_output:
+      decision: string
+      change: object
+      acceptance: object
+
+  - id: risk_review
+    objective: >-
+      Audit the candidate against the risk envelope and the portfolio. Veto it
+      or approve it, naming the exact limit.
+    assigned_agent_id: trading-risk
+    depends_on: [strategy_review]
+    capability: risk
+    evidence_required: true
+
+  - id: audit
+    objective: >-
+      Independently verify the sample, the out-of-sample comparison, the
+      acceptance checks and the risk verdict. Approve only what the evidence
+      supports.
+    assigned_agent_id: trading-auditor
+    depends_on: [risk_review]
+    capability: verification
+    evidence_required: true
+    review: true
+
+  - id: decision
+    objective: >-
+      Make the final call: KEEP, REDUCE, PAUSE_REPAIR or APPROVE_CANDIDATE.
+      Require the auditor's verdict and the operator's approval for any change.
+      Never place an order.
+    assigned_agent_id: trading-manager
+    depends_on: [audit]
+    capability: decision
+    evidence_required: true
+    review: true
+
+policy:
+  delegation_enabled: true
+  max_depth: 2
+  max_concurrency: 3
+  max_runtime_ms: 900000
+  require_review: true
+  review_strictness: STRICT
+  optional_failure_policy: ALLOW_PARTIAL
