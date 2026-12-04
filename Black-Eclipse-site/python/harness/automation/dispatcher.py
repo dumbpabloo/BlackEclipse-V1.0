@@ -382,6 +382,12 @@ class Dispatcher:
             if action.type == "run_external_agent":
                 return await self._run_external_agent(definition, run_id)
             if action.type in ("execute_task", "run_agent", "generate_report", "delegate_agent"):
+                # An AGENT trading bot is an automation too: it must honor the
+                # same session window a strategy bot does. A closed window is a
+                # recorded skip, never a silent no-op or a late order.
+                session_skip = self._trading_session_skip(definition)
+                if session_skip is not None:
+                    return session_skip
                 if action.config.get("tasks"):
                     return await self._run_parallel(definition, run_id)
                 return await self._run_agent(definition, run_id, execution_id)
@@ -406,6 +412,48 @@ class Dispatcher:
         except Exception as exc:  # noqa: BLE001 - a runtime failure is recorded, never raised
             return DispatchResult(state=FAILED, run_id=run_id, error=str(exc)[:2000],
                                   error_class=_classify(exc))
+
+    def _trading_session_skip(self, definition: AutomationDefinition) -> Optional["DispatchResult"]:
+        """Skip an agent trading bot run outside its configured session window.
+
+        Strategy bots already gate in `trading_runner`; an agent bot decides with
+        its tools, so the gate lives at the ONE dispatch seam every action passes
+        through. A bot with no session configured (or a non-trading bot) is
+        unaffected.
+        """
+        if not definition.is_trading():
+            return None
+        action = definition.action
+        config = action.config if isinstance(action.config, dict) else {}
+        session = config.get("session")
+        if not isinstance(session, dict) or not session:
+            return None
+        from datetime import datetime, timezone  # noqa: PLC0415
+
+        from . import trading_policy as policy  # noqa: PLC0415
+
+        state = policy.session_state(datetime.now(timezone.utc), session)
+        if state.get("open"):
+            return None
+        reason = state.get("reason") or "outside the session window"
+        authority = definition.execution_authority
+        decision = policy.decision(
+            bot_id=str(definition.id),
+            bot_version=int(definition.version or 1),
+            strategy_id=str(config.get("strategyId") or ""),
+            strategy_version=str(config.get("strategyVersion") or ""),
+            mode=str(config.get("mode") or "shadow"),
+            tier=str(getattr(authority, "tier", "l0") or "l0"),
+            reason=reason,
+            outcome="skipped",
+            code="SESSION_CLOSED",
+        )
+        line = policy.format_decision_line(decision)
+        return DispatchResult(
+            state="skipped",
+            output=f"{line}: {reason}",
+            detail={"decision": decision},
+        )
 
     def _tasks(self) -> Any:
         return getattr(self._service, "tasks", None)

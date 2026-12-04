@@ -72,6 +72,18 @@ server checks the approval + backtest, creates a bounded trial/mandate and store
 the operator's standing consent on the bot. Only then is it activated.
 
 - **Modes**: `shadow` (decide, send nothing), `demo`, `live`.
+- **Session window**: a trading window (IANA timezone + weekdays + start/end) is
+  stored on the bot and enforced for **both** brains. A strategy bot checks it in
+  `trading_runner`; a prepared agent bot checks it at the dispatcher seam before
+  any run. Outside the window the run is a recorded `SESSION_CLOSED` skip, never
+  a silent no-op or a late order. Closing the window never closes a position.
+- **Never catches up a missed fire**: a trading bot — strategy *or* a prepared
+  agent bot — is forced to `misfire: "skip"`. Opening Eclipse at 11:00 for a
+  09:00 fire records `skipped`; it never places a late order. This holds after a
+  restart AND after a sleep/resume (a late due tick), not just at boot. The UI
+  locks the run-behaviour control, `attach_trading` normalizes a legacy
+  `run_once`, validation returns `MISTRADE_RISK`, and the engine refuses the
+  catch-up itself.
 - **Auto mode**: the operator types the consent phrase ONCE. `action.config.consent`
   is a standing grant (modes, symbols, orders/day, margin, positions, expiry); the
   bot renews its own bounded mandate while it is valid. Revoking is one PATCH; an

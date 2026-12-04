@@ -470,6 +470,23 @@ export function buildModelConfig(draft: BotDraft): Record<string, unknown> {
   return { modelSettings };
 }
 
+/**
+ * Whether an action is a trading bot: a strategy bot, or an AGENT bot that was
+ * prepared for trading (`prepare` stores mode/trialId/consent on its config).
+ * Both share the never-catch-up safety rule.
+ */
+export function isTradingAction(
+  action: Pick<AutomationView['action'], 'type' | 'config'> | null | undefined,
+): boolean {
+  if (!action) return false;
+  if (action.type === 'run_strategy') return true;
+  if (action.type !== 'run_agent') return false;
+  const config = action.config ?? {};
+  const mode = typeof config.mode === 'string' ? config.mode : '';
+  return Boolean(config.trialId || config.consent) ||
+    ['shadow', 'demo', 'live'].includes(mode);
+}
+
 /** The engine policy objects a draft describes (execution/concurrency/retry). */
 export function buildPolicies(draft: BotDraft): {
   execution: { misfire: MisfireChoice; catchUpMax: number; maxRuntimeS: number };
@@ -478,7 +495,10 @@ export function buildPolicies(draft: BotDraft): {
 } {
   return {
     execution: {
-      misfire: draft.misfire,
+      // A trading bot must never catch up a missed fire: a late order is worse
+      // than none. Forced here (not merely defaulted) so an old draft or a
+      // direct edit cannot save `run_once` on a trading bot.
+      misfire: draft.trading.enabled ? 'skip' : draft.misfire,
       catchUpMax: Math.max(1, draft.catchUpMax),
       maxRuntimeS: Math.max(1, draft.maxRuntimeS),
     },
@@ -795,7 +815,9 @@ export function draftFromBot(bot: AutomationView): BotDraft {
           ? bot.action.config.graphWorkflowId
           : bot.action.workflowId ?? '')
       : '',
-    trading: bot.action.type === 'run_strategy'
+    // A strategy bot AND a prepared agent bot both hydrate the trading panel;
+    // the latter used to be missed, so its `misfire` policy was never forced.
+    trading: isTradingAction(bot.action)
       ? draftFromTradingAction(bot.action.config, bot.executionAuthority, base.trading)
       : base.trading,
     agentId: bot.action.agentId ?? 'eclipse-agent',

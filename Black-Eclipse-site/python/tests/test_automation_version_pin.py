@@ -64,3 +64,28 @@ def test_a_semantic_edit_still_bumps_the_version(service):
     bot = _create(service)
     renamed = service.update(bot.id, {"name": "renamed"})
     assert renamed.version == bot.version + 1
+
+
+def test_preparing_trading_forces_skip_without_bumping_the_version(service):
+    """A legacy agent trading bot saved with `run_once` is normalized at prepare.
+
+    This must not bump the version: the mandate is pinned to it.
+    """
+    from harness.automation.model import AutomationDefinition
+
+    legacy = AutomationDefinition(
+        id="aut_legacy_trader",
+        name="Legacy agent trader",
+        state="draft",
+        trigger={"type": "cron", "cron": "0 9 * * *", "timezone": "UTC"},
+        action={"type": "run_agent", "objective": "trade", "config": {"mode": "shadow"}},
+        execution={"misfire": "run_once"},
+        created_at="2026-11-01T08:00:00+00:00",
+        updated_at="2026-11-01T08:00:00+00:00",
+    )
+    service._store.save_automation(legacy)
+
+    updated = service.attach_trading("aut_legacy_trader", trial_id="", consent=None)
+
+    assert updated.execution.misfire == "skip"
+    assert updated.version == 1, "normalizing safety policy must not stale the mandate"

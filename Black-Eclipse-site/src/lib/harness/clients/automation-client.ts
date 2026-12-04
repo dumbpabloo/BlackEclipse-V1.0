@@ -398,6 +398,16 @@ export interface PrepareTradingInput {
   /** The exact phrase the server computes. Typed once; stored as proof. */
   confirmation?: string;
   note?: string;
+  /**
+   * Optional trading window persisted on the bot. Enforced for strategy AND
+   * prepared agent bots (outside it a run is `SESSION_CLOSED`).
+   */
+  session?: {
+    timezone: string;
+    weekdays: number[];
+    start: string;
+    end: string;
+  } | null;
 }
 
 export interface TradingTrialView {

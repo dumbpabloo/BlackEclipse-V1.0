@@ -164,11 +164,6 @@ def _validate_trading(
         error("BOT_TIER_REQUIRED", "executionAuthority.tier",
               "tier L0 only proposes; use preview or raise the tier to L1")
 
-    # Misfire catching up on a trading bot would place a late order.
-    if definition.execution.misfire != "skip":
-        error("MISTRADE_RISK", "execution.misfire",
-              "a trading bot must skip a missed fire, never catch up")
-
     trial_id = str(config.get("trialId") or "").strip()
     if not trial_id:
         message = "prepare trading (create the trial) before enabling this bot"
@@ -188,16 +183,6 @@ def _validate_trading(
                 check["status"], "CONSENT_REQUIRED")
             error(code, "action.config.consent",
                   check["reason"] or "grant standing trading consent")
-
-    session = config.get("session")
-    if isinstance(session, dict) and session:
-        try:
-            from zoneinfo import ZoneInfo  # noqa: PLC0415
-
-            ZoneInfo(str(session.get("timezone") or "UTC"))
-        except Exception:  # noqa: BLE001
-            error("INVALID_TIMEZONE", "action.config.session.timezone",
-                  "that timezone is not available on this machine")
 
     return issues
 
@@ -364,6 +349,31 @@ def validate_automation(
     # ── Trading action (run_strategy) ─────────────────────────────────────────
     if action.type == "run_strategy":
         issues.extend(_validate_trading(definition, strategy_lookup))
+
+    # ── Trading safety (BOTH strategy and prepared agent bots) ────────────────
+    # Catching up a missed fire would place a late order. The UI builder and
+    # `attach_trading` force `skip`; this is the save-time enforcement, and the
+    # engine independently refuses a catch-up for a trading definition.
+    if definition.is_trading() and definition.execution.misfire != "skip":
+        issues.append(ValidationIssue(
+            ERROR, "MISTRADE_RISK", "execution.misfire",
+            "a trading bot must skip a missed fire, never catch up",
+        ))
+    # The session window is enforced for BOTH trading brains, so validate it at
+    # save time (an unreadable zone would only fail closed at run time).
+    if definition.is_trading():
+        trading_config = action.config if isinstance(action.config, dict) else {}
+        session = trading_config.get("session")
+        if isinstance(session, dict) and session:
+            try:
+                from zoneinfo import ZoneInfo  # noqa: PLC0415
+
+                ZoneInfo(str(session.get("timezone") or "UTC"))
+            except Exception:  # noqa: BLE001
+                issues.append(ValidationIssue(
+                    ERROR, "INVALID_TIMEZONE", "action.config.session.timezone",
+                    "that timezone is not available on this machine",
+                ))
 
     # ── Desk (run_team) ───────────────────────────────────────────────────────
     if action.type == "run_team":

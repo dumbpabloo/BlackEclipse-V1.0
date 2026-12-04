@@ -227,6 +227,7 @@ export const en = {
   'bots.behaviour.misfire.skip': 'Skip it',
   'bots.behaviour.misfire.run_once': 'Run once on catch-up',
   'bots.behaviour.misfire.catch_up': 'Catch up',
+  'bots.behaviour.misfire.tradingLocked': 'Trading bots always skip a missed fire — a late order is worse than none.',
   'bots.behaviour.catchUpMax': 'Catch-up runs',
   'bots.behaviour.onConflict': 'If the previous run is still going',
   'bots.behaviour.conflict.skip_if_running': 'Skip the new run',
@@ -1320,8 +1321,8 @@ export const en = {
   'modelRuntime.routing.fallbackOff': 'staying on one model',
   'modelRuntime.routing.preferences': 'Your preferences',
   'modelRuntime.routing.preferencesHint':
-    'These override the automatic choice. Leave both off for Eclipse to pick each time.',
-  'modelRuntime.routing.localOnly': 'Use models on this computer only',
+    'These override the automatic choice. Leave both off for Eclipse to pick each time. To block remote providers entirely, use Settings › AI › Privacy.',
+  'modelRuntime.routing.localOnly': 'Prefer models on this computer',
   'modelRuntime.routing.avoidPaid': 'Avoid models that cost money',
   'modelRuntime.routing.saved': 'Saved',
   'modelRuntime.weight.capability': 'Able to do it',

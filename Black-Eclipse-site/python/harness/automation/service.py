@@ -264,6 +264,13 @@ class AutomationService:
             config.update(config_patch)
         action = current.action.model_copy(update={"config": config})
         candidate = current.model_copy(update={"action": action, "updated_at": now_iso()})
+        # Preparing trading is the moment the bot becomes a trading bot, so the
+        # never-catch-up rule is applied here even for a legacy agent bot that
+        # was saved with `run_once`. This is not a semantic edit (no version
+        # bump) — it is the same safety policy `attach_trading` is validating.
+        if candidate.is_trading() and candidate.execution.misfire != "skip":
+            execution = candidate.execution.model_copy(update={"misfire": "skip"})
+            candidate = candidate.model_copy(update={"execution": execution})
         candidate = self._retype(candidate, {"action": action})
         self._assert_valid(candidate)
         saved = self._store.save_automation(candidate, snapshot=False)
