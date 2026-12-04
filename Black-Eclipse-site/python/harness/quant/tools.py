@@ -274,6 +274,25 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
                 {"status": "INVALID", "issues": [i.to_dict() for i in issues]},
             )
         store = _store(ctx)
+        # A conditional inventory request ("what strategies do we have? If none,
+        # propose one.") is not permission to add a candidate when the catalog is
+        # already populated. Refuse the write and send the model back to the list.
+        from ..quant_intent import catalog_only_turn  # noqa: PLC0415
+
+        if catalog_only_turn(str(getattr(ctx, "user_message", "") or "")):
+            existing = store.list_strategies()
+            if existing:
+                return (
+                    f"Refused: the strategy catalog already has {len(existing)} "
+                    "strategies, and the request made creation conditional on it "
+                    "being empty. Report the existing inventory and stop; do not "
+                    "create a new strategy on this turn.",
+                    {
+                        "status": "REFUSED",
+                        "code": "STRATEGY_CATALOG_NOT_EMPTY",
+                        "count": len(existing),
+                    },
+                )
         record = store.save_strategy(spec)
         return (
             f"Strategy {spec.id!r} v{spec.version} saved.",

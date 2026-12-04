@@ -223,6 +223,42 @@ def test_bound_surface_hides_read_only_schemas_but_keeps_the_program_entry():
     assert "market_get_quote" in allowed
 
 
+def test_bound_surface_keeps_the_native_strategy_chain_directly_visible():
+    """A code-first turn must SEE the strategy tools, not hide them behind code.
+
+    The refusal reproduced on the Strategy Finder bot: `create_strategy` and
+    `run_backtest` were bound but the code-first menu hid their schemas, so the
+    model reached for `scaffold_kit`, got PROFILE_DENIED, and refused. The
+    strategy chain is read-only and does not need `code.write`, so it stays
+    directly visible even when the rest of the read surface collapses.
+    """
+    from harness.agents import get_agent
+    from harness.code_mode import bound_surface
+    from harness.tools import ToolDefinition, ToolRegistry
+
+    registry = ToolRegistry()
+
+    async def _handler(args, ctx):
+        return "ok", {}
+
+    strategy = [
+        "list_strategies", "create_strategy", "validate_strategy", "run_backtest",
+        "list_method_families", "recommend_methods", "mine_methods",
+    ]
+    allowed = [*strategy, "market_get_quote", "tool_code", "tool_search", "tool_invoke"]
+    for name in allowed:
+        registry.register(ToolDefinition(
+            name=name, description=name, input_schema={"type": "object"},
+            handler=_handler, permission="read",
+        ))
+
+    surface = bound_surface(get_agent("eclipse-agent"), allowed, registry)
+    assert set(strategy) <= set(surface)
+    assert {"tool_code", "tool_search", "tool_invoke"} <= set(surface)
+    # The unrelated read-only long tail is still collapsed behind the bridge.
+    assert "market_get_quote" not in surface
+
+
 def test_bound_surface_never_hides_reads_the_surface_cannot_reach():
     """The trade surface must keep its quote/bars/preview schemas.
 

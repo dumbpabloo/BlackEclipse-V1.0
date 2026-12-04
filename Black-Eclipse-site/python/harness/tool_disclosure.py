@@ -76,6 +76,14 @@ FOCUS_READ_TOOLS = frozenset({
     "analysis_run", "finance_calc", "finance_metrics", "finance_growth",
     "finance_series", "finance_valuation", "memory", "session_search",
     "skill_list", "skill_view",
+    # The native strategy chain must never need a discovery round-trip: a
+    # "find/create a strategy" turn keeps these visible even when query ranking
+    # would otherwise hide the read-only tail.
+    "list_strategies", "load_strategy", "create_strategy", "validate_strategy",
+    "list_method_families", "recommend_methods", "get_method_card",
+    "synthesize_method_strategy", "combine_methods", "mine_methods",
+    "run_backtest", "run_walk_forward", "run_robustness_analysis",
+    "model_catalog",
 })
 
 #: The coding counterpart of FOCUS_READ_TOOLS. A coding turn must never lose its

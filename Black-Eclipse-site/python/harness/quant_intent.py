@@ -575,14 +575,137 @@ def classify_quant_intent(
     return _none("no quantitative signal", signals)
 
 
+def strategy_recovery_instruction(
+    query: str,
+    allowed: Optional[set[str]],
+    tools_used: list[str],
+    *,
+    attempt: int = 1,
+) -> str:
+    """A bounded directive for a strategy turn that never called the engine.
+
+    It names ONLY tools already on the run's surface. It exists because the model
+    would try `scaffold_kit` (a code-write kit), get `PROFILE_DENIED`, and answer
+    that it cannot find or build a strategy while `create_strategy` and
+    `run_backtest` sat bound and unused.
+    """
+    try:
+        intent = classify_quant_intent(query)
+    except Exception:  # noqa: BLE001 - guidance must never break a run
+        return ""
+    if intent.tier not in ("standard", "deep") or intent.kind not in ("strategy", "discovery"):
+        return ""
+    bound = None if allowed is None else set(allowed)
+    native = [
+        name for name in (
+            "list_strategies", "create_strategy", "validate_strategy", "run_backtest",
+        )
+        if bound is None or name in bound
+    ]
+    if not native:
+        return ""
+    used = {str(name) for name in tools_used if name}
+    # Any real use of the discovery/strategy engine counts as an attempt. A
+    # method card or a strategy list is a legitimate "find" answer; only a turn
+    # that skipped the whole engine is sent back.
+    engine = {
+        "list_strategies", "create_strategy", "validate_strategy", "run_backtest",
+        "list_method_families", "recommend_methods", "get_method_card",
+        "synthesize_method_strategy", "combine_methods", "mine_methods",
+        "quant_list_methods", "model_catalog",
+    }
+    if used.intersection(engine):
+        return ""
+    # A single clarifying question is a legitimate first move; do not force a
+    # tool call before the user answers it.
+    if "clarify" in used:
+        return ""
+    # One attempt is enough to correct a wrong route; the generic recovery owns
+    # the rest, so this can never loop.
+    if attempt > 1:
+        return ""
+    chain = " -> ".join(f"`{name}`" for name in native)
+    return (
+        "This is a strategy request and the native engine is bound. You have not "
+        f"used it yet. Call {chain} now. These are read-only data tools: they do "
+        "NOT need `code.write`, a workspace or `scaffold_kit`. Do not answer that "
+        "you cannot find or build a strategy. For a discovery request, start with "
+        "`list_strategies` when it is bound (an empty list is a valid empty "
+        "registry), then use the bound chain above in order. If an input is "
+        "genuinely missing, ask ONE short question and name it; do not refuse. After "
+        "the engine returns, report the real result, or UNAVAILABLE with the exact "
+        "tool error if it failed."
+    )
+
+
 def _has_tool(available: Optional[set[str]], name: str) -> bool:
     return available is None or name in available
+
+
+_NO_CODE_PHRASES = (
+    "no code", "no coding", "without code", "without any code",
+    "do not write code", "don't write code", "dont write code",
+    "do not use code", "don't use code", "dont use code",
+    "do not use scaffold_kit", "don't use scaffold_kit", "dont use scaffold_kit",
+    "without scaffold_kit", "no scaffold_kit",
+)
+
+#: Tools that must leave the surface when the user explicitly asks for no code.
+#: The native strategy engine is read-only and stays bound.
+NO_CODE_TOOLS = frozenset({
+    "tool_code", "scaffold_kit", "capability_build", "run_python_strategy",
+    "terminal_run", "execute_command", "shell_run", "command_run",
+    "write_file", "create_file", "code_edit", "apply_diff",
+    "shell_spawn", "start_process",
+})
+
+CATALOG_CONDITIONALS = (
+    "if none", "if there are none", "if there is none", "if no strategy",
+    "if no strategies", "if empty", "if it is empty", "if the list is empty",
+    "if there are no strategies", "if there isn't", "if there aren't",
+)
+
+
+def explicit_no_code(query: str) -> bool:
+    """True when the user explicitly ruled out code execution/writes."""
+    text = _norm(query)
+    return any(_has(text, phrase) for phrase in _NO_CODE_PHRASES)
+
+
+def catalog_only_turn(query: str) -> bool:
+    """True for "what strategies exist? If none, propose one" style turns.
+
+    The creation is CONDITIONAL on the inventory being empty. When it is not
+    empty, the correct action is to report it and stop — not to mine or build an
+    extra candidate.
+    """
+    text = _norm(query)
+    asks_inventory = any(_has(text, phrase) for phrase in (
+        "what strategies", "which strategies", "list strategies",
+        "existing strategies", "strategy library", "strategies do we have",
+        "strategies do i have", "strategies we already have",
+    ))
+    return asks_inventory and any(_has(text, phrase) for phrase in CATALOG_CONDITIONALS)
+
+
+def apply_no_code_surface(allowed: Optional[set[str]], resolution: Any):
+    """Remove every code-execution/write tool for an explicit no-code turn."""
+    if not allowed:
+        return allowed, resolution
+    kept = {name for name in allowed if name not in NO_CODE_TOOLS}
+    if kept == allowed:
+        return allowed, resolution
+    from dataclasses import replace  # noqa: PLC0415
+
+    return kept, replace(resolution, allowed=frozenset(kept), boundTools=len(kept))
+
 
 
 def quant_intent_block(
     intent: QuantIntent,
     *,
     available: Optional[set[str]] = None,
+    query: str = "",
 ) -> str:
     """The per-turn quant protocol, or "" when the turn is not quantitative.
 
@@ -600,6 +723,44 @@ def quant_intent_block(
         "developer: frame it, get the data, compute with tools, validate, and "
         "deliver an artifact. Do not stop at commentary.",
     ]
+
+    if intent.kind in ("strategy", "discovery"):
+        # The native strategy engine is a read-only surface. Say so explicitly:
+        # the model used to reach for `scaffold_kit` (which needs `code.write`),
+        # get `PROFILE_DENIED`, and conclude it could not build a strategy at all.
+        native = [
+            name for name in (
+                "list_strategies", "create_strategy", "validate_strategy",
+                "run_backtest", "run_walk_forward", "run_robustness_analysis",
+            )
+            if _has_tool(available, name)
+        ]
+        if native:
+            chain = " -> ".join(f"`{name}`" for name in native)
+            lines.append(
+                "The native strategy engine is bound to this run: " + chain + ".\n"
+                "These are read-only tools. They do NOT require `code.write` and do "
+                "NOT need a code workspace. Build or reuse the strategy with the "
+                "bound chain above, validate it, then backtest it. "
+                "Do not use `scaffold_kit` for a trading strategy, and do not refuse "
+                "because a code-write route is unavailable."
+            )
+
+    if query and catalog_only_turn(query):
+        lines.append(
+            "This is an INVENTORY-FIRST request: the user asked what already "
+            "exists and made creation conditional on the answer being empty. "
+            "Call `list_strategies` first. If it returns any strategy, report the "
+            "inventory and STOP — do not mine, synthesize, create or backtest a "
+            "new candidate. Only propose one when the list is genuinely empty."
+        )
+    if query and explicit_no_code(query):
+        lines.append(
+            "The user explicitly asked for NO CODE. Use only native tools. Do not "
+            "run a program, write files, or use a code-write kit. The native "
+            "strategy engine is read-only and remains the correct route."
+        )
+
 
     if intent.kind == "literature_review":
         lines.append(
@@ -653,23 +814,56 @@ def quant_intent_block(
             "negative and inconclusive results — including failed trials."
         )
     elif intent.kind == "discovery":
+        # Name ONLY the discovery tools this run actually has. Advertising a tool
+        # the surface does not carry is what made a strategy request end in a
+        # refusal: the model was told to call `list_method_families`/`mine_methods`
+        # while the bound schema held only the native strategy engine.
+        steps: list[str] = []
+        if _has_tool(available, "list_method_families"):
+            steps.append(
+                "check the method library (`list_method_families`) and recommend "
+                "by asset, horizon, risk, data and regime (`recommend_methods`)"
+                if _has_tool(available, "recommend_methods")
+                else "check the method library (`list_method_families`)"
+            )
+        if _has_tool(available, "scan_market_structure"):
+            steps.append(
+                "scan the actual series (`scan_market_structure`) and explain what "
+                "the data looks like before proposing anything"
+            )
+        if _has_tool(available, "generate_method_hypotheses"):
+            steps.append(
+                "turn the structure into falsifiable hypotheses "
+                "(`generate_method_hypotheses`) — statement, test, acceptance rule, "
+                "invalidation"
+            )
+        if _has_tool(available, "synthesize_method_strategy"):
+            steps.append(
+                "synthesize a valid spec (`synthesize_method_strategy`)"
+                + (
+                    " or compose two methods (`combine_methods`)"
+                    if _has_tool(available, "combine_methods") else ""
+                )
+                + " for something new"
+            )
+        if _has_tool(available, "mine_methods"):
+            steps.append(
+                "run a bounded search (`mine_methods`) with a real trial count and "
+                "IS/OOS evidence, then the normal validation suite"
+            )
+        steps.append(
+            "tell the user, in plain language, HOW to trade it: entry, exit, "
+            "sizing, regime, what would invalidate it, and what is still unproven"
+        )
+        letters = "abcdefghij"
+        ordered = "\n".join(
+            f"   {letters[index]}. {step};"
+            for index, step in enumerate(steps)
+        ).rstrip(";")
         lines.append(
             "This is a METHOD DISCOVERY turn. The user wants quantitative methods "
             "they can understand and trade, and potentially new ones. Work in this "
-            "order:\n"
-            "   a. check the method library (`list_method_families`) and recommend "
-            "by asset, horizon, risk, data and regime (`recommend_methods`);\n"
-            "   b. scan the actual series (`scan_market_structure`) and explain what "
-            "the data looks like before proposing anything;\n"
-            "   c. turn the structure into falsifiable hypotheses "
-            "(`generate_method_hypotheses`) — statement, test, acceptance rule, "
-            "invalidation;\n"
-            "   d. synthesize a valid spec (`synthesize_method_strategy`) or compose "
-            "two methods (`combine_methods`) for something new;\n"
-            "   e. run a bounded search (`mine_methods`) with a real trial count and "
-            "IS/OOS evidence, then the normal validation suite;\n"
-            "   f. tell the user, in plain language, HOW to trade it: entry, exit, "
-            "sizing, regime, what would invalidate it, and what is still unproven.\n"
+            "order:\n" + ordered + "\n"
             "Never present a method card, a recommendation or a mined candidate as "
             "a validated edge. Discovery produces candidates; evidence promotes them."
         )
@@ -684,10 +878,18 @@ def quant_intent_block(
             "validation. Do not present a raw correlation as an alpha."
         )
     elif intent.kind == "strategy":
-        lines.append(
-            "Use the strategy engine (spec -> validate -> backtest -> costs -> "
-            "walk-forward -> robustness). Do not hand-roll a backtest in prose."
-        )
+        if _has_tool(available, "create_strategy") or _has_tool(available, "run_backtest"):
+            lines.append(
+                "Use the strategy engine (spec -> validate -> backtest -> costs -> "
+                "walk-forward -> robustness). Do not hand-roll a backtest in prose "
+                "and do not use a code-write kit for it."
+            )
+        else:
+            lines.append(
+                "State plainly which native strategy tool is missing from this run, "
+                "and give the closest answer the bound tools support. Do not use a "
+                "code-write kit as a substitute."
+            )
     elif intent.kind == "model":
         lines.append(
             "Use the ML/statistical lab or a tested capability. A model must be "
@@ -852,8 +1054,14 @@ _QUANT_SURFACE_EXTRA = frozenset({
     # Compute, artifacts, synthesis and response contract
     "analysis_run", "python_chart", "eclipse_report", "deliverable_verify", "clarify", "memory",
     "response_block_schema", "response_style_guide", "response_validate",
-    "scaffold_kit", "financial_model_build", "financial_model_audit",
+    "financial_model_build", "financial_model_audit",
     "model_catalog",
+    # Code-first reachability. A quant turn narrows the surface; without these
+    # bridges a code-first run can neither search for nor invoke a hidden tool,
+    # and `bound_surface` treats the surface as unreachable. Keeping them is what
+    # lets "find me a strategy" discover the native engine on any agent build.
+    "tool_search", "tool_invoke", "tool_code", "load_tool_schema",
+    "harness_inspect", "read_tool_output",
     # Stats tools that do not share a prefix
     "run_statistical_analysis", "submit_statistical_analysis",
     "stats_capabilities", "stats_analysis_status", "stats_cancel_analysis",
@@ -935,6 +1143,8 @@ def apply_intent_surfaces(
     task_run = bool(context.get("taskRun")) if isinstance(context, dict) else False
     if not task_run:
         allowed, resolution = apply_trade_surface(query, allowed, resolution)
+    if explicit_no_code(query):
+        allowed, resolution = apply_no_code_surface(allowed, resolution)
     mode = context.get("quantMode") if isinstance(context, dict) else None
     return apply_quant_surface(
         query, allowed, resolution,
@@ -1131,11 +1341,19 @@ async def apply_quant_context(
         intent = classify_quant_intent(
             request.input.query, getattr(request.input, "history", None), mode=mode,
         )
+        no_code = explicit_no_code(request.input.query)
+        no_code_block = (
+            "\n\n# No-code request\nThe user explicitly asked for NO CODE. Use only "
+            "native tools; do not run a program, write files, or use a code-write kit."
+        )
         if intent.tier == "none":
-            return runtime_context
+            return runtime_context + no_code_block if no_code else runtime_context
         block = quant_intent_block(
             intent, available=set(allowed) if allowed else None,
+            query=request.input.query,
         )
+        if no_code and "NO CODE" not in block:
+            block = f"{block}{no_code_block}"
         await emitter.emit("quant.plan", intent.to_dict())
         return f"{runtime_context}\n\n{block}" if block else runtime_context
     except Exception:  # noqa: BLE001 - guidance must never break the run
@@ -1147,11 +1365,15 @@ __all__ = [
     "QuantKind",
     "QuantTier",
     "apply_intent_surfaces",
+    "apply_no_code_surface",
     "apply_quant_context",
     "apply_quant_surface",
+    "catalog_only_turn",
     "classify_quant_intent",
     "evaluate_quant_outcome",
+    "explicit_no_code",
     "finalize_quant_text",
     "is_deep_quant_turn",
     "quant_intent_block",
+    "strategy_recovery_instruction",
 ]

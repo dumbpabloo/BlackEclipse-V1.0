@@ -14,11 +14,15 @@ import pytest
 
 from harness.quant_intent import (
     apply_intent_surfaces,
+    apply_no_code_surface,
     apply_quant_context,
     apply_quant_surface,
+    catalog_only_turn,
     classify_quant_intent,
     evaluate_quant_outcome,
+    explicit_no_code,
     quant_intent_block,
+    strategy_recovery_instruction,
 )
 
 
@@ -151,6 +155,139 @@ def test_block_omits_a_tool_line_when_the_tool_is_not_bound() -> None:
     )
     assert "research plan" not in without
     assert "research plan" in with_plan
+
+
+def test_strategy_block_names_the_native_engine_and_rules_out_scaffold_kit() -> None:
+    intent = classify_quant_intent("find me a new strategy")
+    block = quant_intent_block(
+        intent,
+        available={
+            "create_strategy", "validate_strategy", "run_backtest",
+            "list_strategies", "model_catalog",
+        },
+    )
+    assert "The native strategy engine is bound" in block
+    assert "`create_strategy`" in block
+    assert "`run_backtest`" in block
+    assert "do NOT require `code.write`" in block
+    assert "Do not use `scaffold_kit` for a trading strategy" in block
+
+
+def test_strategy_block_never_names_a_discovery_tool_that_is_not_bound() -> None:
+    intent = classify_quant_intent("find me a new strategy")
+    block = quant_intent_block(
+        intent,
+        available={"create_strategy", "run_backtest", "list_strategies"},
+    )
+    for absent in (
+        "list_method_families", "recommend_methods", "scan_market_structure",
+        "generate_method_hypotheses", "synthesize_method_strategy",
+        "combine_methods", "mine_methods",
+    ):
+        assert absent not in block
+
+
+def test_strategy_block_names_discovery_tools_only_when_bound() -> None:
+    intent = classify_quant_intent("find me a new strategy")
+    block = quant_intent_block(
+        intent,
+        available={
+            "list_method_families", "recommend_methods", "scan_market_structure",
+            "generate_method_hypotheses", "synthesize_method_strategy",
+            "mine_methods", "create_strategy", "run_backtest",
+        },
+    )
+    assert "`list_method_families`" in block
+    assert "`mine_methods`" in block
+
+
+def test_explicit_no_code_removes_code_tools_but_keeps_the_strategy_engine() -> None:
+    assert explicit_no_code("find me a strategy but do not use scaffold_kit or write any code")
+    assert explicit_no_code("find a strategy without code")
+    assert not explicit_no_code("find me a new strategy")
+    allowed = {
+        "create_strategy", "run_backtest", "tool_code", "scaffold_kit",
+        "write_file", "run_python_strategy", "tool_search", "tool_invoke",
+    }
+    kept, _ = apply_no_code_surface(allowed, _resolution(allowed))
+    assert {"create_strategy", "run_backtest", "tool_search", "tool_invoke"} <= kept
+    assert not ({"tool_code", "scaffold_kit", "write_file", "run_python_strategy"} & kept)
+
+
+def test_no_code_query_gets_an_explicit_protocol_line() -> None:
+    query = "find me a strategy but do not use scaffold_kit or write any code"
+    block = quant_intent_block(
+        classify_quant_intent(query),
+        available={"create_strategy", "run_backtest", "tool_code"},
+        query=query,
+    )
+    assert "explicitly asked for NO CODE" in block
+    assert "native tool" in block
+
+
+def test_apply_intent_surfaces_removes_code_tools_on_a_no_code_turn() -> None:
+    query = "find me a strategy but do not use scaffold_kit or write any code"
+    allowed = {
+        "create_strategy", "run_backtest", "tool_code", "scaffold_kit",
+        "write_file", "tool_search", "tool_invoke",
+    }
+    kept, _ = apply_intent_surfaces(_request(query), allowed, _resolution(allowed))
+    assert {"create_strategy", "run_backtest", "tool_search", "tool_invoke"} <= kept
+    assert not ({"tool_code", "scaffold_kit", "write_file"} & kept)
+
+
+def test_catalog_conditional_is_detected_and_forbids_a_new_candidate() -> None:
+    query = "what strategies do we already have? If none, propose one."
+    assert catalog_only_turn(query)
+    assert not catalog_only_turn("find me a new strategy")
+    block = quant_intent_block(
+        classify_quant_intent(query),
+        available={"list_strategies", "create_strategy", "run_backtest"},
+        query=query,
+    )
+    assert "INVENTORY-FIRST" in block
+    assert "do not mine, synthesize, create or backtest a new candidate" in block
+
+
+def test_strategy_recovery_fires_only_when_the_engine_was_not_called() -> None:
+    allowed = {"create_strategy", "validate_strategy", "run_backtest", "list_strategies"}
+    instruction = strategy_recovery_instruction(
+        "find me a strategy and backtest it", allowed, ["scaffold_kit"],
+    )
+    assert "`create_strategy`" in instruction
+    assert "`run_backtest`" in instruction
+    assert "scaffold_kit" in instruction
+    assert "Do not answer that you cannot find or build a strategy" in instruction
+    # Once the engine has run, no recovery is needed.
+    assert strategy_recovery_instruction(
+        "find me a strategy and backtest it", allowed, ["create_strategy", "run_backtest"],
+    ) == ""
+    # A discovery answer (a method card or a strategy list) is also a real answer.
+    assert strategy_recovery_instruction(
+        "find me a new strategy", allowed, ["list_method_families", "get_method_card"],
+    ) == ""
+    # A single clarifying question is respected.
+    assert strategy_recovery_instruction(
+        "find me a new strategy", allowed, ["clarify"],
+    ) == ""
+    # No native tool bound: do not invent one.
+    assert strategy_recovery_instruction(
+        "find me a strategy and backtest it", {"analysis_run"}, [],
+    ) == ""
+
+
+def test_quant_surface_keeps_the_discovery_bridges() -> None:
+    allowed = {
+        "create_strategy", "run_backtest", "get_historical_prices",
+        "tool_search", "tool_invoke", "tool_code", "harness_inspect",
+        "ui_get_application_map", "video_render",
+    }
+    kept, _ = apply_quant_surface(
+        "find me a new strategy", allowed, _resolution(allowed)
+    )
+    assert {"tool_search", "tool_invoke", "tool_code", "harness_inspect"} <= kept
+    assert "create_strategy" in kept
+    assert "ui_get_application_map" not in kept
 
 
 def test_plan_record_is_json_safe() -> None:

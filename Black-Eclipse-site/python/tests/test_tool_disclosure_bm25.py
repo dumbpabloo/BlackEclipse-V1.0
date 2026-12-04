@@ -166,6 +166,31 @@ def test_coding_read_tools_stay_bound_on_a_coding_surface(monkeypatch):
         assert name in (plan.allowed or ()), name
 
 
+def test_strategy_tools_stay_bound_on_a_strategy_surface(monkeypatch):
+    """A strategy turn keeps the native engine without a discovery hop.
+
+    The bot refusal happened when the advertised schema lacked the engine even
+    though the run could call it. Disclosure must never hide this chain.
+    """
+    monkeypatch.setenv("HARNESS_TOOL_DISCLOSURE", "on")
+    reg = _registry()
+    for name in (
+        "list_strategies", "create_strategy", "validate_strategy", "run_backtest",
+        "list_method_families", "mine_methods", "model_catalog",
+    ):
+        reg.register(_tool(name, f"Native strategy engine tool: {name}.", domain="quant"))
+    allowed = set(reg.names())
+    plan = resolve_disclosure(
+        allowed, reg, window=128_000, query="find me a new strategy and backtest it",
+    )
+    assert plan.enabled
+    for name in (
+        "list_strategies", "create_strategy", "validate_strategy", "run_backtest",
+        "list_method_families", "mine_methods", "model_catalog",
+    ):
+        assert name in (plan.allowed or ()), name
+
+
 def test_auto_activates_above_the_threshold_and_reports_the_reason(monkeypatch):
     monkeypatch.setenv("HARNESS_TOOL_DISCLOSURE", "auto")
     reg = _registry()

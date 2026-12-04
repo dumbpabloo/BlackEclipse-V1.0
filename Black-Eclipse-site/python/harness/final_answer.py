@@ -49,6 +49,29 @@ async def maybe_recover(
     tools_used = list(state.get("tools_used") or [])
     unavailable_tools = list(state.get("unavailable_tools") or [])
 
+    # A strategy/discovery turn that never called the native engine is the same
+    # class of failure: the model tried a code-write kit, got PROFILE_DENIED, and
+    # refused while `create_strategy`/`run_backtest` were bound. Ask once, naming
+    # only the bound tools. This precedes the generic refusal recovery because
+    # the wrong route (scaffold_kit) already ran, so the generic path would call
+    # the answer "finished work".
+    if recoveries < MAX_ANSWER_RECOVERIES and step < max_steps:
+        from .quant_intent import strategy_recovery_instruction  # noqa: PLC0415
+
+        strategy_instruction = strategy_recovery_instruction(
+            request.input.query, allowed, tools_used, attempt=recoveries + 1,
+        )
+        if strategy_instruction:
+            await emitter.emit(
+                "answer.recovery_started",
+                {
+                    "attempt": recoveries + 1,
+                    "reason": "strategy_no_engine_call",
+                    "answerChars": len(str(final_text or "")),
+                },
+            )
+            return strategy_instruction, recoveries + 1
+
     # A trade/close/modify turn that answered WITHOUT calling a tool is not a
     # result: the model either answered from memory or repeated an obsolete
     # surface claim. Ask for the execution path once (or twice at the bound),

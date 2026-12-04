@@ -1,7 +1,7 @@
 {
-  "digest": "c25a9c1341ed43b2",
+  "digest": "7dedbac7fcb6cbd3",
   "manifestVersion": "1",
-  "toolCount": 1142,
+  "toolCount": 1147,
   "tools": [
     {
       "deprecated": false,
@@ -34875,6 +34875,340 @@
         "type": "object"
       },
       "name": "trade_plan",
+      "permission": "read",
+      "replacement": null,
+      "risk": "none",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Bind an already approved, backtested strategy candidate to a SHADOW bot and re-prepare it. Requires a single-use operator approval; refuses demo/live, an unbacktested version and an unapproved version. This never places an order.",
+      "effect": "external_action",
+      "inputSchema": {
+        "properties": {
+          "botId": {
+            "type": "string"
+          },
+          "candidateVersion": {
+            "type": "string"
+          },
+          "strategyId": {
+            "type": "string"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "timeframe": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "botId",
+          "strategyId",
+          "candidateVersion"
+        ],
+        "type": "object"
+      },
+      "name": "trading_team_apply_candidate",
+      "permission": "write",
+      "replacement": null,
+      "risk": "high",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Read the broker ledger for one bot and judge its closed, R-recorded positions against the approved baseline. Broker orders are attributed by the bot id already stamped on the one order path. Read-only.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "baseline": {
+            "description": "The approved backtest expectation for this strategy version.",
+            "properties": {
+              "expectedAvgR": {
+                "type": "number"
+              },
+              "expectedAvgRByRegime": {
+                "type": "object"
+              },
+              "expectedProfitFactor": {
+                "type": "number"
+              },
+              "expectedSlippage": {
+                "type": "number"
+              },
+              "expectedStdR": {
+                "type": "number"
+              },
+              "expectedWinRate": {
+                "type": "number"
+              },
+              "outOfSample": {
+                "type": "boolean"
+              },
+              "source": {
+                "type": "string"
+              },
+              "strategyId": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "botId": {
+            "type": "string"
+          },
+          "changesInWindow": {
+            "type": "integer"
+          },
+          "connectionId": {
+            "type": "string"
+          },
+          "lastChangeAt": {
+            "type": "string"
+          },
+          "now": {
+            "type": "string"
+          },
+          "policy": {
+            "description": "Optional threshold overrides (the agreed policy is the default).",
+            "type": "object"
+          },
+          "strategyId": {
+            "type": "string"
+          },
+          "strategyVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "botId"
+        ],
+        "type": "object"
+      },
+      "name": "trading_team_broker_review",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Read the user's Journal trades and judge the closed, R-recorded trades for one strategy against its approved baseline. Same verdicts and change gate as trading_team_review, with no manual row copying. Read-only.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "baseline": {
+            "description": "The approved backtest expectation for this strategy version.",
+            "properties": {
+              "expectedAvgR": {
+                "type": "number"
+              },
+              "expectedAvgRByRegime": {
+                "type": "object"
+              },
+              "expectedProfitFactor": {
+                "type": "number"
+              },
+              "expectedSlippage": {
+                "type": "number"
+              },
+              "expectedStdR": {
+                "type": "number"
+              },
+              "expectedWinRate": {
+                "type": "number"
+              },
+              "outOfSample": {
+                "type": "boolean"
+              },
+              "source": {
+                "type": "string"
+              },
+              "strategyId": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "botId": {
+            "type": "string"
+          },
+          "changesInWindow": {
+            "type": "integer"
+          },
+          "lastChangeAt": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "now": {
+            "type": "string"
+          },
+          "policy": {
+            "description": "Optional threshold overrides (the agreed policy is the default).",
+            "type": "object"
+          },
+          "strategyId": {
+            "type": "string"
+          },
+          "strategyVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "name": "trading_team_journal_review",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "The agreed trading-team thresholds: minimum sample, degraded/watch expectancy ratios, z threshold, execution-cost ceiling, and the change budget. Read-only.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "trading_team_policy",
+      "permission": "read",
+      "replacement": null,
+      "risk": "none",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Judge a closed-trade sample against an approved backtest baseline. Returns a health verdict (INCONCLUSIVE / HEALTHY / WATCH / REGIME_OUT / BROKEN_OPS / DEGRADED), the inefficiency owner, the next action, and a bounded change proposal ONLY when the edge is statistically degraded. Read-only: it changes nothing.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "baseline": {
+            "description": "The approved backtest expectation for this strategy version.",
+            "properties": {
+              "expectedAvgR": {
+                "type": "number"
+              },
+              "expectedAvgRByRegime": {
+                "type": "object"
+              },
+              "expectedProfitFactor": {
+                "type": "number"
+              },
+              "expectedSlippage": {
+                "type": "number"
+              },
+              "expectedStdR": {
+                "type": "number"
+              },
+              "expectedWinRate": {
+                "type": "number"
+              },
+              "outOfSample": {
+                "type": "boolean"
+              },
+              "source": {
+                "type": "string"
+              },
+              "strategyId": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "changesInWindow": {
+            "type": "integer"
+          },
+          "lastChangeAt": {
+            "type": "string"
+          },
+          "now": {
+            "type": "string"
+          },
+          "outcomes": {
+            "description": "Closed trades attributed to one bot/strategy version.",
+            "items": {
+              "properties": {
+                "botId": {
+                  "type": "string"
+                },
+                "decisionId": {
+                  "type": "string"
+                },
+                "entryTs": {
+                  "type": "string"
+                },
+                "exitTs": {
+                  "type": "string"
+                },
+                "fees": {
+                  "type": "number"
+                },
+                "mode": {
+                  "type": "string"
+                },
+                "rMultiple": {
+                  "type": "number"
+                },
+                "realizedPnl": {
+                  "type": "number"
+                },
+                "regime": {
+                  "type": "string"
+                },
+                "side": {
+                  "type": "string"
+                },
+                "slippage": {
+                  "type": "number"
+                },
+                "strategyId": {
+                  "type": "string"
+                },
+                "strategyVersion": {
+                  "type": "string"
+                },
+                "symbol": {
+                  "type": "string"
+                },
+                "tradeId": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "policy": {
+            "description": "Optional threshold overrides (the agreed policy is the default).",
+            "type": "object"
+          }
+        },
+        "required": [
+          "outcomes"
+        ],
+        "type": "object"
+      },
+      "name": "trading_team_review",
       "permission": "read",
       "replacement": null,
       "risk": "none",
