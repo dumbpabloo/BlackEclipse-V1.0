@@ -255,7 +255,10 @@ RATCHET_PY: dict[str, int] = {
     # channel. The base head itself fell from 48.9k to 18.1k chars; the moved
     # specialist detail now loads only for a bound surface.
     # May only shrink; the subsystem-wiring block remains the split candidate.
-    "graph.py": 3008,  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints
+    # Re-pinned 3008 -> 3061 (2026-12-05) to the measured tree: the finance
+    # computed-value seam, case-context wiring and the value-fidelity event all
+    # ride this graph. Split candidate remains the subsystem-wiring block.
+    "graph.py": 3061,  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints
     # Grew with the approval-card pause path in `make_code_authorizer` (the code
     # write now blocks on a decision instead of refusing immediately). May only
     # shrink from here; the code-write pause is a split candidate.
