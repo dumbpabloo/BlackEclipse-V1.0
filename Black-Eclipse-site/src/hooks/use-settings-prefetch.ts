@@ -10,7 +10,9 @@
 import { useCallback, useEffect } from "react";
 import { prefetchSettingsData } from "@/lib/settings-cache";
 
-const CHUNK_WARM_MS = 12000;
+// The shell chunk is now small (each Settings pane is its own on-demand chunk),
+// so warming it after a short settle is cheap and removes the first-open wait.
+const CHUNK_WARM_MS = 4000;
 
 export function useSettingsPrefetch(): () => void {
   const prefetch = useCallback(() => {

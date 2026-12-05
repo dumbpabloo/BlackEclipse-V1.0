@@ -6,6 +6,22 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-04
 
+- **perf(settings): the Settings modal opens without waiting for every pane, and
+  AI / LLM paints its model picker instantly.** Each Settings section is now an
+  on-demand `next/dynamic` chunk instead of a static import on one giant modal
+  chunk, so the shell + rail paint first and only the active pane streams in
+  behind a spinner. The model catalog is no longer fetched on every Settings
+  open: the `useModelCatalog` hook lives in the AI pane, hydrates synchronously
+  from a new localStorage snapshot (`eclipse_model_catalog_v1`) and revalidates
+  in the background, so a repeat visit shows the real list immediately. The
+  shell chunk is warmed after 4 s instead of 12 s. **Added Settings › Updates**:
+  a full check → stage → restart surface (shared `useUpdateStatus` /
+  `useUpdateApply`, signed-manifest status, version/channel/date, progress,
+  skip, download-only fallback, auto-check toggle, copyable `black update`),
+  replacing the old read-only General › Updates block. Tests:
+  `src/lib/agent/model-catalog.test.ts` (+2 cache cases), size budget green.
+  docs updated: `docs/UPDATES.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
 - **feat(deliverables): PDFs are printed from the designed HTML, and reports
   stay designed.** Added `documents/pdf_print.py` (Playwright Chromium with a
   Chromium/Chrome/Edge CLI fallback, offline, footer page numbers) and

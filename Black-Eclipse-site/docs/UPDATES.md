@@ -1,7 +1,7 @@
 ---
 title: Updates & Release Signing
 status: Current
-last-verified: 2026-12-03
+last-verified: 2026-12-04
 ---
 
 # Updates & Release Signing
@@ -104,7 +104,7 @@ key-order/whitespace ambiguity: change one byte and verification fails.
 | Staged-job reader (spent-job filtering) | `src/lib/updates/job.ts` (tests in `job.test.ts`) |
 | Restart into the promoted build | `src/lib/desktop/update-bridge.ts` (Tauri event `be-update`) → `main.rs` listener → `scripts/desktop-promote.js --restart-only` |
 | Dismiss/skip/enable prefs | `src/lib/updates/prefs.ts` (`be_update_prefs_v1`) |
-| Settings UI | `src/components/screens/general-settings.tsx` → General › Updates |
+| Settings UI | `src/components/screens/updates-settings.tsx` → Settings › Updates (also reachable from the title bar and banner) |
 | Tests | `src/lib/updates/core.test.ts` |
 
 ## Checkout detection (never test `<app>/.git`)
@@ -225,7 +225,7 @@ repo. While it is false:
 
 - the local server makes **no network request** — it cannot learn anything, and
   users see no notice;
-- Settings › General › Updates reports **"Updates are not published yet."**;
+- Settings › Updates reports **"Updates are not published yet."**;
 - `black update` says the same and changes nothing.
 
 Do **not** flip it to true before a manifest is actually hosted: every check
@@ -402,8 +402,9 @@ every platform, not only Windows.
   promoted release is already newer than the running one, the runner answers
   "Restart Eclipse to switch to it" instead of staging the same release again —
   the "it keeps telling me to update" loop.
-- Settings › General › Updates has the on/off toggle, a manual **Check now**,
-  and honest result text (up to date / available / could not check).
+- Settings › Updates has the on/off toggle, a manual **Check now**, the full
+  stage → restart flow, and honest result text (up to date / available / could
+  not check).
 - The title-bar download button shows the same answer with a dot, and stages the
   release — see [In-app updates](#in-app-updates-title-bar-download-button).
 - Prefs are local only (`be_update_prefs_v1`). There is no install ID, no
