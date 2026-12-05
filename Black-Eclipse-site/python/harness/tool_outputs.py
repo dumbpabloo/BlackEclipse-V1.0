@@ -98,6 +98,19 @@ class ToolOutputStore:
             "createdAt": row["createdAt"],
         }
 
+    def has_outputs(self, run_id: str) -> bool:
+        """Whether this run has at least one durable output handle.
+
+        Used by the dependency preflight: a call that references a handle (e.g.
+        `read_tool_output`) cannot be valid before ANY handle exists.
+        """
+        if not run_id:
+            return False
+        row = self._db.execute(
+            "SELECT 1 FROM ToolOutput WHERE runId=? LIMIT 1", (run_id,),
+        ).fetchone()
+        return row is not None
+
     def read(
         self, run_id: str, output_id: str, *, offset: int = 0, limit: int = DEFAULT_READ_CHARS,
     ) -> Optional[dict[str, Any]]:
@@ -205,6 +218,12 @@ def register_tool_output_tools(registry: Any) -> None:
         permission="read",
         risk="none",
         timeout_ms=5_000,
+        # A handle id is engine-generated: before ANY output handle exists in this
+        # run, the call cannot be valid. The `$tool_output` sentinel is satisfied
+        # by the run's first persisted handle; the handler still validates the
+        # specific id. This is the one production tool with a provably safe
+        # static prerequisite.
+        requires=("$tool_output",),
     ))
 
 
