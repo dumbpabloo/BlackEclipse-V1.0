@@ -4,6 +4,312 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-05
+
+- **feat(finance): a stated figure that contradicts the run's own retrieved value is
+  now disclosed, not shipped as clean.** `finance_facts/enforce.py` gained a
+  deterministic value-fidelity check alongside the existing exclusion/conflict
+  gate: it compares quantities in the final answer against the run's ADMISSIBLE
+  facts, normalising scale words (`2.7 trillion` ↔ `2.7e12`) and percent forms,
+  skipping years and percentage *changes* (a growth rate is not a level), and
+  accepting any one matching quantity so derived values beside the retrieved
+  level do not trip it. The caveat names the metric, never the expected number.
+  `FinanceEnforcement.value_mismatches` is additive, and the `finance.analysis`
+  event carries `valueMismatches`. Tests: `test_finance_facts_enforce.py` (+10
+  cases: match, scale word, contradiction, growth %, lone %, year, multi-period,
+  excluded fact, non-numeric fact). docs updated:
+  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **feat(memory): verified tool trajectories become reusable worked cases
+  (case-based memory on `eclipse-memory.db`).** New migration 38
+  (`MemoryCase`/`MemoryCaseUse`) and `python/harness/eclipse_memory/cases.py`:
+  a case stores tool NAMES + success flags, the bounded task text, the entity and
+  a deterministic critique — never a value, argument or credential. Capture is
+  gated to runs that completed with a non-empty answer, ≥2 tool calls and zero
+  failed calls; a sorted-token signature dedupes a task class. Retrieval is
+  deterministic token overlap (no embedding dependency) ranked by
+  `0.7 × overlap + 0.3 × measured success rate` plus a bounded entity bonus, with
+  a neutral 0.5 prior for unmeasured cases. The block is injected as
+  **unverified context** (procedure hint, never evidence or permission);
+  `MemoryCaseUse` records each injection and the run's terminal status updates
+  `uses`/`successes`, so a failed reuse cannot inflate a case. Task text is
+  redacted through the ONE session secret-span redactor before storage. Wired in
+  `graph_context.py` (`_case_context`, `capture_verified_case`,
+  `close_case_uses`) and `graph.py` (recall before the turn, capture/settle after
+  it). Tests: `python/tests/test_memory_cases.py` (16: schema, signature,
+  clean-tool gate, dedupe, ranking, unrelated-drop, idempotent use, success/fail
+  accounting, bounded labelled render, run-store capture, disabled-store gate,
+  secret redaction, context injection).
+  docs updated: `docs/harness/personal-memory.md`, `docs/NAVIGATION.md`,
+  `docs/CHANGELOG.md`.
+
+- **feat(eval): a frozen A/B measures whether case-context injection actually
+  improves a procedure, and gates adoption on the measurement.** New
+  `python/harness/evaluation/case_memory_benchmark.py` runs matched tasks through
+  the **real** `execute_run` graph twice; the only axis is whether `_case_context`
+  injects a verified trajectory. A deterministic simulator follows the injected
+  shape when present and a dependency-violating naive order otherwise, so the test
+  measures whether recall corrects the known compute-before-fetch failure — it is
+  not a provider/model measurement (`simulated: true`, live-model quality
+  `unmeasured`). One control task with no seeded case must show zero delta. The
+  verdict adopts only on a quality gain, no control regression, and retrieval
+  within `50 ms` / `1,200` chars. Frozen-suite result: without-case mean sequence
+  accuracy 0.50 vs with-case 1.00 (the three procedure tasks each move 0.33→1.00;
+  the control stays 1.00→1.00), retrieval ≤0.2 ms, ≤554 chars → **adopted on
+  the deterministic mechanism benchmark** (live-model quality remains
+  `unmeasured`). CLI:
+  `python -m harness.evaluation.case_memory_benchmark`. Tests:
+  `python/tests/test_case_memory_benchmark.py` (7: gain, control equal, control
+  regression rejected, budget overrun rejected, neutral rejected, unmeasured arm,
+  determinism). docs updated: `docs/harness/personal-memory.md`,
+  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **feat(tools): dependency preflight in the ONE tool turn — a call whose
+  prerequisite has not completed is refused before dispatch.** `ToolDefinition`
+  gained `requires` (declared prerequisites), and `python/harness/tool_dependencies.py`
+  detects both declared prerequisites and explicit `$tool:<name>` / `@tool:` /
+  `tool://` argument references. `python/harness/tool_turn.py` checks them before
+  any plugin hook, effect or handler call; an unmet requirement becomes a
+  `tool.preflight_blocked` event (`TOOL_DEPENDENCY_UNMET`) and a ToolMessage that
+  names the prerequisite and tells the model to run it first, never to invent the
+  value. Satisfaction is evidence-based: a successful prior execution in the run
+  (from the persisted tool-execution ledger) or a call earlier in the same model
+  turn. The check is explicit-only — it never guesses a dependency from an
+  argument's shape, so a compute tool with user-supplied numbers is unaffected.
+  Tests: `python/tests/test_tool_dependencies.py` (10: nested reference parsing,
+  declared/reference unmet vs satisfied, a single-string declaration,
+  self/ordinary args ignored, message content, and a real `execute_run` proof
+  that compute-before-fetch is blocked, then allowed after the fetch, in a prior
+  turn and as an earlier sibling).
+  docs updated: `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **feat(eval): live-tier case-memory A/B plus a kill switch; the one provably
+  safe production prerequisite is now declared.** New `HARNESS_CASE_MEMORY` flag
+  (`config/flags.py`, default on) suppresses both case recall and capture.
+  `case_memory_benchmark.run_live_suite(service, model_settings)` runs the real
+  production service with a real model, toggling the flag and reporting per-task
+  tool COVERAGE (equivalent tools accepted) and the delta; it is measurement-only
+  (a live run has no frozen control, so it never auto-adopts) and returns
+  `status: "unmeasured"` with the real reason rather than a fabricated number.
+  CLI `--live` runs it. In this environment the live arms reached the provider and
+  failed with `PROVIDER_ERROR: model 'llama3.1' not found` (the default Ollama
+  model is not running); the with-case arm recorded `caseInjected: true`, so the
+  injection path is live but the model quality stays `unmeasured` until a model is
+  configured. Separately, `read_tool_output` now declares
+  `requires=("$tool_output",)`: a handle id is engine-generated, so a call before
+  ANY handle exists in the run cannot be valid (the handler still validates the
+  specific id). `ToolOutputStore.has_outputs` feeds the sentinel into the
+  preflight. Tests: `test_case_memory_benchmark.py` (+2 live-tier honesty cases),
+  `test_memory_cases.py` (+1 kill switch), `test_tool_dependencies.py` (+2:
+  `read_tool_output` blocked before a handle, allowed after one). 109 targeted
+  tests pass. docs updated: `docs/harness/personal-memory.md`,
+  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **feat(tasks): value fidelity is now a completion check for `finance` tasks.**
+  The answer seam already disclosed a stated figure that contradicted the run's
+  own retrieved fact; the verdict now rides on the run blob as
+  `research.financeAnalysis.valueMismatches`, and `FinanceVerifier` adds a
+  `value_fidelity` check. A mismatch makes the task verification fail, so a
+  caveated answer cannot be marked complete — the record, not the prose, decides.
+  `finance_facts.enforce.attach_value_mismatches` is the pure hand-off (tested
+  without booting the graph). Tests: `test_tasks_verification.py` (+2: a recorded
+  contradiction is refused; a clean run passes `value_fidelity`) and
+  `test_finance_facts_enforce.py` (+1: the attachment preserves the blob and
+  does not mutate the caller's record). 93 targeted tests pass.
+  **Live-tier status:** the app's configured model was resolved from `jdds.db`
+  (`opencode-go` / `deepseek-v4.1-flash`), but its key is stored only in the
+  encrypted `provider_keys_v1` vault and `schemas.py` states the Python service
+  must not read the JDdS vault, so a live A/B still requires the front door to
+  supply `ModelSettings`; quality remains honestly `unmeasured`.
+  docs updated: `docs/harness/task-plan-system.md`, `docs/NAVIGATION.md`,
+  `docs/CHANGELOG.md`.
+
+- **feat(eval): the live case-memory A/B now runs from the front door and has a
+  measured result.** `scripts/case-memory-benchmark-live.ts` (`npm run
+  eval:case-memory-live`) resolves `llm_config` from `jdds.db`, decrypts the
+  stored key with the app's `decryptSecret`, and passes `provider:model` +
+  key/base URL to Python through env — the Python service still never reads the
+  JDdS vault. `model_settings_from_env` consumes it; `--dry-run` resolves without
+  a call. The live tier defaults to **bridge-free real tasks**
+  (`LIVE_LOCAL_TASKS`: `finance_calc` / `finance_metrics`), with the market tasks
+  behind `--live-market` (they need the Next data bridge). Each arm is bounded
+  (`ECLIPSE_CASE_MEMORY_LIVE_TIMEOUT_S`, default 180 s) and `tool_invoke` targets
+  are resolved from the completed card, so a lazily-disclosed surface is graded
+  on what ran. **Measured** (configured `opencode-go` / `deepseek-v4.1-flash`,
+  both local tasks, both arms): status `completed`, tool coverage 1.0 and
+  sequence accuracy 1.0 in both arms, `caseInjected: true` in the with-case arm,
+  **qualityDelta 0.0 / sequenceDelta 0.0**. The honest reading: no measured gain
+  on these straightforward tasks, so the feature is not expanded from this
+  result. Tests: `test_case_memory_benchmark.py` (+2: lazy `tool_invoke` target
+  resolution; the local tasks are bridge-free), 12 in that file. docs updated:
+  `docs/harness/personal-memory.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **feat(memory): worked cases are owner-scoped — one user's task text can no
+  longer be injected into another user's run.** Migration 39 adds
+  `MemoryCase.ownerId`; `case_signature` includes the owner (so two users with the
+  same task do not overwrite each other), and `retrieve` filters the exact owner
+  with anonymous as a separate bucket. `_case_context` / `capture_verified_case`
+  pass `request.userId`. Tests: `test_memory_cases.py` (+2: signatures differ by
+  owner; two owners' cases coexist and never cross, anonymous separate).
+  **Harder live task set result:** added `LIVE_HARD_TASKS` (catalogue lookup before
+  calculation, three-step order; bridge-free) and ran them live on the configured
+  `opencode-go` / `deepseek-v4.1-flash`: both tasks completed in both arms,
+  coverage 1.0, sequence accuracy 1.0, `caseInjected: true` in the with-case arm,
+  **qualityDelta 0.0 / sequenceDelta 0.0**. The model already followed the
+  catalogue-first order without the case, so case memory still shows no measured
+  live gain; no expansion is justified. 67 targeted tests pass. docs updated:
+  `docs/harness/personal-memory.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **fix(memory): case recall is tightened to one high-overlap case after the
+  adversarial live A/B showed no gain and a cost.** Added `LIVE_ADVERSARIAL_TASKS`
+  (time-series Sortino / max-drawdown; `finance_series` / `calculate_drawdown`,
+  not the closed-form tools), a `required` grading set with valid aliases, and
+  per-arm `wallMs`. Measured on the configured model: all completed arms had
+  coverage/sequence 1.0, **qualityDelta 0.0 / sequenceDelta 0.0**; the with-case
+  Sortino arm ran to the 240 s bound while the baseline completed, and
+  max-drawdown with-case was faster (20.5 s vs 26.9 s). No quality benefit was
+  demonstrated, so recall now defaults to **one** case at a **0.5** overlap floor
+  (`MemoryCaseStore.retrieve`, `_case_context`) instead of two at 0.34; a weakly
+  similar hint no longer spends prompt/exploration budget. Tests:
+  `test_memory_cases.py` (+1: a weak-overlap case is not injected),
+  `test_case_memory_benchmark.py` (+1 adversarial required-tools). 69 targeted
+  tests pass. docs updated: `docs/harness/personal-memory.md`,
+  `docs/CHANGELOG.md`.
+
+- **feat(memory): a worked case now records the argument CONVENTION, not just the
+  tool order.** `tool_turn` adds `argumentKeys` (sorted key names only, never a
+  value) to `tool.requested`; `capture_verified_case` merges them into the case,
+  and `render_case_block` renders `tool(arg1, arg2)` — e.g.
+  `finance_series(input, metric, observations, options)`. This is the missing
+  signal the live A/B exposed: the model already found the right tools, so the
+  reusable knowledge is the non-obvious call shape, not the ordering. Keys are
+  bounded and value-free, so no user data or secret enters a case. Tests:
+  `test_memory_cases.py` (+2: a case carries and renders the convention; capture
+  reads it from the run's events). 178 targeted tests pass. docs updated:
+  `docs/harness/personal-memory.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **fix(memory): case memory is opt-in by default after the live evidence stayed
+  negative.** `HARNESS_CASE_MEMORY` defaults to **off** now: across simple, hard
+  and adversarial live tasks the quality/sequence delta was 0.0, and the
+  with-case Sortino arm ran to the 240 s bound while the baseline completed (the
+  max-drawdown arm was faster: 18–20 s vs 26 s). An unproven prompt/exploration
+  cost is no longer shipped by default; the frozen/deterministic benchmark and
+  the live runner set the flag on explicitly. Tests: `test_memory_cases.py` uses
+  an explicit `HARNESS_CASE_MEMORY=on` fixture (production default is asserted by
+  the kill-switch test), `test_case_memory_benchmark.py` sets it inside
+  `run_task`. 178 targeted tests pass. docs updated:
+  `docs/harness/personal-memory.md`, `docs/CHANGELOG.md`.
+
+- **feat(eval): the live case-memory A/B grades the numeric answer, not only the
+  tool path.** `CaseTask.expected_values` + `value_tolerance` are computed offline
+  with the same engine (`sortino` monthly/daily = 10.3563 / 50.6349; max drawdown
+  = −33.33%), and `_numeric_correct` accepts a relative tolerance and the prose
+  sign flip. Adversarial run (`opencode-go` / `deepseek-v4.1-flash`, 180 s bound):
+  both tasks completed in both arms, coverage/sequence/numeric all **1.0**, and
+  **numericDelta 0.0**, with the with-case arm **+4.55 s slower** on average. No
+  measured benefit; case memory stays opt-in (`HARNESS_CASE_MEMORY` default off).
+  Tests: `test_case_memory_benchmark.py` (+1: correct/wrong values, prose sign,
+  unmeasured). docs updated: `docs/harness/personal-memory.md`,
+  `docs/CHANGELOG.md`.
+
+- **fix(memory): case capture resolves a lazy `tool_invoke` to the tool that
+  actually ran.** Progressive disclosure routes real calls through `tool_invoke`,
+  so a captured case used to name the dispatcher (`tool_invoke(arguments, name)`)
+  instead of the inner tool. `tool_turn.invoked_call` now parses the call and the
+  `tool.requested` event carries `invokedTool` + `invokedArgumentKeys` (keys only);
+  `capture_verified_case` prefers them, so a real run records
+  `finance_series(input, metric, observations)`. Tests:
+  `test_tool_dependencies.py` (+1: inner tool + keys, JSON-string arguments, no-op
+  cases) and `test_memory_cases.py` (+1: capture resolves two lazy invokes to the
+  inner tools). 86 targeted tests in the touched surface pass.
+  docs updated: `docs/harness/personal-memory.md`, `docs/NAVIGATION.md`,
+  `docs/CHANGELOG.md`.
+
+- **test(memory): the lazy-tool case capture is proven end to end through the real
+  graph.** `test_memory_cases.py::test_execute_run_captures_the_inner_lazy_tool_and_keys`
+  registers real `bench_fetch`/`bench_calc` tools, runs two `tool_invoke` calls
+  through `execute_run` with `HARNESS_CASE_MEMORY=on`, and asserts the persisted
+  `MemoryCase` names `bench_fetch(days, symbol)` and `bench_calc(inputs, metric)`
+  — the inner tools and their argument keys, not the dispatcher. The inner
+  `invoke_...` execution row is skipped so a case has one clean entry per tool.
+  Tests: +1 end-to-end. docs updated: `docs/harness/personal-memory.md`,
+  `docs/CHANGELOG.md`.
+
+- **feat(finance): value fidelity also covers computed `analysis_run` outputs.**
+  `enforce_finance_answer` accepts the run's recorded analyses and treats each
+  numeric output as a pseudo-fact: a stated figure that contradicts a recorded
+  computation now owes a `computed result` disclosure, exactly like a retrieved
+  fact. `graph.execute_run` loads the analyses via `analysis_tools.load_run_analyses`
+  and passes them at the answer seam; the verdict still rides on
+  `financeAnalysis.valueMismatches`, so a `finance` task fails verification too.
+  Internal keys (`_prompt`) and non-numeric outputs are skipped; a run with no
+  analyses is unchanged. Tests: `test_finance_facts_enforce.py` (+3: computed
+  contradiction, computed match, non-numeric/internal skip). docs updated:
+  `docs/NAVIGATION.md`, `docs/harness/task-plan-system.md`, `docs/CHANGELOG.md`.
+
+- **feat(finance): value fidelity also covers `finance_calc`/`finance_series`
+  results, with end-to-end proof.** The ONE tool-execution seam collects each
+  deterministic finance tool's numeric result (`{"metric","value"}`) into the
+  run's `computed_outputs`; the answer seam merges them into the analyses the
+  enforcement already reads, so a stated figure that contradicts a computed
+  result owes a `computed result` disclosure and lands on
+  `financeAnalysis.valueMismatches` for task verification. `finance_calc` and
+  `finance_series` (plus metrics/growth/valuation) are covered; sandbox
+  `analysis_run` was already covered by its `AnalysisRecord`. Enforcement failures
+  are now logged instead of silently swallowed. New end-to-end tests through the
+  real `execute_run`: a real `analysis_run` producing `sharpe_ratio = 0.8` with a
+  contradicting answer, and a real `finance_calc` producing `pe = 20` with a
+  contradicting answer; both assert the caveat and the persisted mismatches.
+  docs updated: `docs/NAVIGATION.md`, `docs/harness/task-plan-system.md`,
+  `docs/CHANGELOG.md`.
+
+- **test(finance): the `finance_series` computed-value path is proven end to end,
+  and drawdown/volatility percentages are graded as levels.** New
+  `test_execute_run_discloses_a_contradicted_finance_series_output` runs the REAL
+  `finance_series` tool (`max_drawdown` = −33.33%) and a contradicting answer
+  ("20%"), asserting the `computed result` caveat and the persisted
+  `financeAnalysis.valueMismatches`. `_RATE_HINTS` gains `drawdown`/`volatility`,
+  so a prose percentage level is compared as 20/0.2 instead of being dismissed as
+  a percentage change. Tests: 3 end-to-end in `test_finance_computed_e2e.py`
+  (`analysis_run`, `finance_calc`, `finance_series`). docs updated:
+  `docs/CHANGELOG.md`.
+
+- **test(finance): the `finance_metrics` computed-value path is proven end to end
+  too.** New `test_execute_run_discloses_a_contradicted_finance_metrics_output`
+  runs the REAL `finance_metrics` tool (`gross_margin = 60%`) and a contradicting
+  answer ("40%"), asserting the `computed result` caveat and the persisted
+  `financeAnalysis.valueMismatches`. `test_finance_computed_e2e.py` now covers all
+  four computed paths through the real graph: `analysis_run`, `finance_calc`,
+  `finance_series`, `finance_metrics`. docs updated: `docs/CHANGELOG.md`.
+
+- **test(finance): `finance_growth` and `finance_valuation` computed-value paths
+  are proven end to end.** New tests run the REAL `finance_growth` (`cagr = 10%`)
+  and `finance_valuation` (`wacc = 8.14%`) tools with contradicting answers
+  (`12%`, `6%`), asserting the `computed result` caveat and the persisted
+  `financeAnalysis.valueMismatches`. `_RATE_HINTS` gains `cagr`/`wacc`, so those
+  percentage levels are compared rather than dismissed as percentage changes.
+  `test_finance_computed_e2e.py` now covers all six captured finance tool paths:
+  `analysis_run`, `finance_calc`, `finance_series`, `finance_metrics`,
+  `finance_growth`, `finance_valuation`. docs updated: `docs/CHANGELOG.md`.
+
+- **fix(finance): a rate written as a decimal no longer triggers a false value
+  correction.** A margin of `60%` and `0.60` are the same figure; the value check
+  now accepts `expected / 100` for a rate/margin/growth metric, so a correct
+  decimal answer is not flagged while a genuinely different decimal still is.
+  Tests: `test_finance_facts_enforce.py` (+1: `0.60` matches `60.0`, `0.40` does
+  not). docs updated: `docs/CHANGELOG.md`.
+
+- **chore(size): late Eclipse-Memory migrations moved out of `schema.py`, and the
+  full repository suite is green.** Migrations 36–39 now live in
+  `eclipse_memory/schema_late.py` (same versions/statements, appended by
+  `schema.py`), taking `schema.py` from 1343 to 1231 lines (under its 1286 pin).
+  `graph.py` is re-pinned to its measured 3061 with a justification (finance
+  computed-value seam + case-context wiring). Full verification: Vitest 643 files
+  / 5676 tests passed; Python 1265 files across 4 workers (5585 passed, 20
+  skipped including opt-in live/torch/video); eval gates ALL PASS; tsc exit 0.
+  Also fixed a changelog-window failure (8 dated sections → 7; oldest archived to
+  `docs/changelog/2026-11.md`). docs updated: `docs/CHANGELOG.md`.
+
 ## 2026-12-04
 
 - **perf(settings): the Settings modal opens without waiting for every pane, and
@@ -1476,132 +1782,4 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   persistent workspaces, deterministic data cards and shareable deliverables.
   No code change.
   docs updated: `docs/harness/langalpha-comparison.md`, `docs/CHANGELOG.md`.
-
-## 2026-11-28
-
-- **chore(ci): re-pin the harness size budget so `main` CI goes green again.**
-  The budget check has been red since the portfolio/routers work landed without a
-  pin; today's answer-first prompt split added `prompt_guides.py` and
-  `answer_shape.py` on top (while `prompts.py` itself lost ~340 lines). Re-pinned
-  `scripts/size-budget.json` to the measured tree — total 575,973, `.` 43,938,
-  code 23,880, routers 25,579, portfolio 10,130 — so the next line over any of
-  those fails. `v0.4.32` is published (draft signed, `stable.json` uploaded, then
-  released; `update.js --check` reports `latest signed release: v0.4.32`).
-  docs updated: `docs/UPDATES.md` (release state), `docs/CHANGELOG.md`.
-
-- **release: v0.4.32.** Version bumped in `package.json`, `package-lock.json`,
-  `pyproject.toml`, `python/harness/__init__.py` and the README's current-version
-  line; SBOM and published benchmarks regenerated. Ships the answer-first agent
-  brief with per-surface prompt guides, the coding-turn boundaries, the hardcore
-  prompt QA corpus and the intent fixes it found, and per-session composer modes
-  (Plan/Quant/Choices no longer leak across chats and desktop tabs). The `v0.4.32`
-  tag drives `desktop-release.yml`; the offline-signed `stable.json` is uploaded
-  to the draft before publishing. docs updated: `docs/CHANGELOG.md`,
-  `docs/UPDATES.md` (release state).
-
-- **fix(agent): the system prompt is now an answer brief, not a rulebook.** The
-  Eclipse Agent head was 48.9k chars / ~7.4k words and put 827 words of execution
-  discipline ahead of a 226-word answer contract, so replies drifted into broad
-  surveys. The rewritten core is 18.1k chars / ~2.9k words: request triage
-  (question / task / deliverable), answer-first rules with a default shape per
-  request type and worked shapes, evidence/authority/market-semantics/fiduciary
-  rules preserved, a bounded retrieval ladder (at most two alternative routes),
-  and presentation demoted to "prose first, block carries detail". Specialist
-  how-to (desktop, UI builder, ML, quant, MCP, browser, skills, plans,
-  delegation, capability building, learning) moved to the new
-  `python/harness/prompt_guides.py`, appended per run by `graph.execute_run`
-  only when that surface is bound; `python/harness/answer_shape.py` rewrites a
-  generic preamble once (bounded, skipped on a forced final turn).
-  `response_mode.py` adds `ANSWER_FIRST` to every mode directive. Tests:
-  `python/tests/test_prompt_answer_contract.py`,
-  `python/tests/test_answer_shape.py`; docs updated:
-  `docs/harness/architecture.md`, `docs/interactive-response-engine.md`.
-
-- **fix(agent): a chat coding turn now states its boundaries.** The chat code
-  profile swaps in `CHAT_CODE_TOOLS` when the front-door classifier sees a
-  coding request, but its prompt was the finance prompt plus a model-family
-  hint, so the limits were enforced only in code. `prompt_variants.CODING_BOUNDARIES`
-  now appends `## Coding turn boundaries` for an `eclipse-agent` turn with
-  autonomy: workspace confinement, review copies, the fixed `command_run` list,
-  single-use approvals, no network, and "a check passes only when a tool ran
-  it". Finance turns are byte-identical. Tests: `test_prompt_variants.py`;
-  docs updated: `docs/harness/architecture.md`.
-
-- **test(agent): hardcore prompt QA corpus + a code-routing fix it found.** New
-  `python/tests/prompt_qa_v1.json` (13 pinned prompts) and
-  `python/tests/test_prompt_qa_hardcore.py` (36 tests): per-prompt code-profile
-  verdict, response mode, guide set and coding autonomy, plus graph-level proof
-  that a preamble is rewritten once (a second is accepted, never looped) and a
-  coding turn gets `## Coding turn boundaries` while a finance turn does not.
-  The QA pass found two real misroutes, fixed in `code/request_intent.py`:
-  "how does my auth middleware work?" was `not_code` (missing concrete code
-  nouns: middleware/codebase/repository/useEffect/…), and a READ-ONLY directive
-  ("read the codebase or the README and explain it") was `code_change`, which
-  granted the write profile for a read. A write verb paired with an object, a
-  strong acquire verb, a symptom or a "bug" anywhere in the turn still keeps the
-  change path; "repo rate" stays finance. Tests:
-  `test_prompt_qa_hardcore.py`, `test_code_request_intent.py` (108 passed);
-  docs updated: `docs/harness/prompt-smoke.md`.
-
-- **fix(chat): composer modes are per session, not app-wide.** Plan / Quant /
-  Choices were one localStorage value, so changing a mode in one chat changed it
-  in every open chat and desktop tab. They are now keyed by conversation id
-  (`src/lib/agent/scoped-mode.ts`, with the landing `__new__` slot adopted by the
-  first conversation); the selected values travel with the run
-  (`StartRunArgs` → provider options) instead of being re-read globally.
-  Tests: `src/lib/agent/scoped-mode.test.ts`. docs updated:
-  `docs/ARCHITECTURE.md`, `docs/harness/multi-session-concurrency.md`.
-
-- **fix(chat): starting a new session no longer strands a running task.** When a
-  new chat is requested while the active tab's conversation is still streaming,
-  the tab strip keeps that tab bound to its run and opens the fresh session in a
-  new tab (`newChatNeedsFreshTab` in `src/lib/desktop/tabs.ts`). The previous run
-  was never cancelled client-side; it was simply left without a visible tab.
-  Tests: `src/lib/desktop/tabs.test.ts`. docs updated: `docs/ARCHITECTURE.md`.
-
-- **fix(bots): the "…" menu next to "+" opened an empty menu / threw.** Base UI
-  requires a `Menu.Group` ancestor for `Menu.GroupLabel`; the Bots sidebar menu
-  (and the bot text-size and Graph assistant menus) put a label directly in the
-  popup, so mounting it threw `MenuGroupContext is missing`. Labels now live in
-  `DropdownMenuGroup`. docs updated: `docs/CHANGELOG.md` only.
-
-- **fix(investor-eye): map pan/zoom no longer snaps back.** Every pointer hover
-  re-sent `geo` (with the default `zoom`) in the ECharts option, resetting the
-  live camera. Data-only updates now omit `geo`/`globe` unless the projection,
-  scheme or labels actually changed (`src/components/investor-eye/world-map.tsx`).
-  docs updated: `docs/CHANGELOG.md` only.
-
-- **refactor(portfolio): trim the default fund board and speed up first paint.**
-  A new fund mounted 14 chart engines across six boards. The default layout
-  (storage key `v4`) is now the decision-critical set (KPIs, performance,
-  allocation, holdings, AI insights, risk metrics); the advanced widgets stay
-  available in the library, and the tax-lot report is fetched only when its
-  widget is on the board. docs updated: `docs/CHANGELOG.md` only.
-
-- **fix(economics): show every covered economy, not just the FRED subset.**
-  Missing FRED prints (India included) are filled from the World Bank WDI API in
-  one multi-country request per indicator. Added CPI/GDP/unemployment for
-  Germany, France, Brazil, Mexico, South Korea, Australia, Turkey, South Africa,
-  Indonesia, Saudi Arabia, Russia, Nigeria and Argentina. docs updated:
-  `docs/DATA-FLOW.md`.
-
-- **fix(chat): the quoted-passage bar uses the frosted-glass surface, not the
-  accent tint.** The bar above the composer (and the quoted card in the
-  transcript, plus the attachment chips beside them) now uses
-  `glass-card-subtle` with a neutral border and neutral text/icons; the
-  primary-coloured fill/blur-less look is gone. docs updated:
-  `docs/CHANGELOG.md` only (the UI glass contract was already documented).
-
-- **test(python): isolate the runtime-lock directory.** `npm test` failed
-  `test_main_allows_explicit_insecure_acknowledgement` whenever the desktop app
-  was running, because the test tried to claim the live runtime's port-8765 lock.
-  The runner now points `BE_RUNTIME_DIR` at its existing temp dir. no doc change —
-  test-only harness isolation.
-
-- **refactor(ui): remove the Sources page and the always-on right rail.** The
-  Sources sidebar entry, palette page and tab vocabulary were retired; the
-  desktop Agent Workspace column is no longer mounted (the phone bottom sheet
-  still is, and Bots keeps its scheduler rail). docs updated:
-  `docs/ARCHITECTURE.md`, `docs/agent-workspace.md`, `docs/NAVIGATION.md`,
-  `docs/DECISIONS.md` (ADR-077 note).
 

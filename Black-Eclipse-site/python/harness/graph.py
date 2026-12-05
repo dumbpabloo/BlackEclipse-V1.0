@@ -787,6 +787,7 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         model_settings=request.modelSettings,
         bus=bus,
         tool_registry=registry,
+        computed_outputs=scope.computed_outputs,
         task_manager=task_manager,
         authorize_effect=effect_authorizer,
         mcp_manager=mcp_manager,
@@ -1537,6 +1538,9 @@ async def execute_run(
         except Exception:  # noqa: BLE001 - a bad activation must never break a run
             pass
     emitter = RunEmitter(request.runId, store, bus)
+    # Collected by the ONE tool-execution seam, read by the answer seam below.
+    # Declared HERE so the nested run closure and the answer seam share one list.
+    computed_outputs: list[dict[str, Any]] = []
     # C4: an explicit `input.context.c4Plan` binds this run to a durable goal
     # step. No context => None and the run is unchanged.
     try:
@@ -1694,6 +1698,13 @@ async def execute_run(
     # and bounded by a character budget; a retrieval failure must never block the
     # run (it is recorded in the retrieval audit instead).
     memory_block = await _memory_context(request, memory_service, emitter, agent=agent)
+
+    # Case-based memory (verified tool trajectories reused as worked shapes).
+    # Appended as a SECOND labelled block so the prompt keeps one cache-stable
+    # memory slot; the budget accounting below sees the combined text.
+    case_block = await _case_context(request, memory_service, emitter, agent=agent)
+    if case_block:
+        memory_block = f"{memory_block}\n\n{case_block}" if memory_block else case_block
 
     # The always-available compact profile is materialized ONCE here, at run
     # start: a memory saved during this run is visible to LATER runs, never to
@@ -2178,6 +2189,7 @@ async def execute_run(
             }
         scope = RunScope(
             registry=registry, data_bridge=data_bridge, store=store,
+            computed_outputs=computed_outputs,
             runtime_id=runtime_id,
             bus=bus, cancel_event=cancel_event,
             retrieval_cache=retrieval_cache, memory_service=memory_service,
@@ -2301,6 +2313,11 @@ async def execute_run(
             await emitter.emit("run.failed", {"error": err})
         else:
             fenced_update_run(store, request.runId, runtime_id=runtime_id, status="failed", error=err, finishedAt=now_iso())
+        # A failed run cannot count as a successful reuse of a case it was shown.
+        try:
+            close_case_uses(request, memory_service, ok=False)
+        except Exception:  # noqa: BLE001 - settling must never break the terminal path
+            pass
         await _post_run_analysis(request.runId, store, memory_service, skill_registry)
         result = _result(request.runId, "failed", store, err)
         result.context = context_blob
@@ -2352,17 +2369,34 @@ async def execute_run(
     # disclosure rather than silently presenting an unverified figure as clean.
     # Deterministic, no model call; a no-op when the run retrieved no finance facts.
     finance_disclosures: list[str] = []
+    finance_value_mismatches: list[str] = []
     finance_presentable = True
     finance_excluded: list[str] = []
     try:
+        from .analysis_tools import load_run_analyses  # noqa: PLC0415
         from .finance_facts.enforce import disclosure_note, enforce_finance_answer  # noqa: PLC0415
 
         finance_analysis = source_collector.finance_analysis()
-        if finance_analysis:
-            verdict = enforce_finance_answer(output, finance_analysis)
+        # Recorded sandbox computations are evidence too: a stated figure that
+        # contradicts `analysis_run` output owes the same disclosure as a
+        # retrieved fact. Best-effort; a missing table is no evidence.
+        try:
+            analyses_blob = load_run_analyses(store, request.runId)
+        except Exception:  # noqa: BLE001 - analyses are additive
+            analyses_blob = None
+        if computed_outputs:
+            records = list((analyses_blob or {}).get("records") or [])
+            records.extend(
+                {"outputs": {entry["metric"]: entry["value"]}}
+                for entry in computed_outputs
+            )
+            analyses_blob = {"records": records, "count": len(records)}
+        if finance_analysis or analyses_blob:
+            verdict = enforce_finance_answer(output, finance_analysis, analyses_blob)
             finance_disclosures = verdict.required_disclosures
-            finance_presentable = bool(finance_analysis.get("presentable", True))
-            finance_excluded = list(finance_analysis.get("excluded") or [])
+            finance_value_mismatches = list(verdict.value_mismatches)
+            finance_presentable = bool((finance_analysis or {}).get("presentable", True))
+            finance_excluded = list((finance_analysis or {}).get("excluded") or [])
             if finance_disclosures:
                 note = disclosure_note(finance_disclosures)
                 output = f"{output}\n\n{note}" if output.strip() else note
@@ -2370,9 +2404,12 @@ async def execute_run(
                 "presentable": finance_presentable,
                 "excluded": finance_excluded,
                 "disclosures": finance_disclosures,
+                "valueMismatches": list(verdict.value_mismatches),
+                "computedResults": int((analyses_blob or {}).get("count") or 0),
             })
-    except Exception:  # noqa: BLE001 - enforcement is additive, never fatal
-        pass
+    except Exception as exc:  # noqa: BLE001 - enforcement is additive, never fatal
+        # Additive, but not silent: a broken gate must be diagnosable in the log.
+        log.warning("finance-fact enforcement failed: %s", exc, exc_info=True)
     # Evidence release gate (ordinary runs): a cited link with no runtime
     # provenance is disclosed as unverified (`research/release_gate.py`).
     from .research import release_gate  # noqa: PLC0415
@@ -2419,6 +2456,12 @@ async def execute_run(
     # Attach the advisory verdict to the run blob so the panel can show which
     # recommendations were computed/sourced vs. disclosed as unverified.
     research_blob = advisory_seam.attach(research_blob, advisory_verdict)
+    # Persist the value-fidelity verdict on the run blob: task verification reads
+    # records, not the model's prose, so a contradicted retrieved value must be
+    # visible there or a `finance` task could complete on a caveated answer.
+    from .finance_facts.enforce import attach_value_mismatches  # noqa: PLC0415
+
+    research_blob = attach_value_mismatches(research_blob, finance_value_mismatches)
     # Vision results collected from this run's `vision_*` tool calls (None when no
     # vision tool ran), shaped for the right sidebar.
     vision_blob = vision_collector.to_blob()
@@ -2512,6 +2555,13 @@ async def execute_run(
     # index so later sessions can ask "what did we decide?". Best-effort; never
     # affects this result.
     await _index_session(request, store, memory_service, emitter)
+    # Case-based memory: a clean completed run becomes a reusable worked shape,
+    # and every case this run was shown is settled against its real outcome.
+    # Best-effort; capture can only add an inert context record.
+    try:
+        capture_verified_case(request, store, memory_service, output, agent=agent)
+    except Exception:  # noqa: BLE001 - capture must never break a completed run
+        pass
     # A run that names a project records itself and its artifacts in that
     # project, so the project fills itself up with what was actually made.
     from .projects.attach import attach_run_to_project_for_run  # noqa: PLC0415
@@ -2905,7 +2955,10 @@ from .trading_intent import (  # noqa: E402,F401
 from .graph_context import (  # noqa: E402,F401
     _agent_tool_names,
     _apply_memory_intent,
+    _case_context,
     _create_explicit_skill_draft,
+    capture_verified_case,
+    close_case_uses,
     _is_recurring_statement,
     _learning_eligibility,
     _lesson_manifest_context,

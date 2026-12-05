@@ -246,8 +246,13 @@ between `begin_verification` and `complete_task`:
   recorded evidence, and the uncertainty RECORDED (a partial answer that names
   no open gap is refused). `document` ⇒ a delivered artifact AND every section
   the contract required. `workflow` ⇒ observed steps AND an observable state
-  change (the run id is not a result). `finance` ⇒ provenance, freshness and
-  claim-to-evidence, deferring to the Evidence Engine's own verdict.
+  change (the run id is not a result). `finance` ⇒ provenance, freshness,
+  claim-to-evidence and **value fidelity**, deferring to the Evidence Engine's own
+  verdict. Value fidelity fails when the run's answer seam recorded a stated value
+  that contradicts an admissible retrieved fact OR a recorded computation
+  (`analysis_run` output, or a `finance_calc`/`finance_series` result collected in
+  the tool-execution seam; carried on `financeAnalysis.valueMismatches` by
+  `finance_facts.enforce`); the verifier reads the record, never the prose.
   `data` ⇒ a reproducible calculation: a recorded formula with its inputs, or an
   analysis that pinned the program it ran and the inputs it read.
   `general` ⇒ a completed run with a recorded result reference or artifact.
