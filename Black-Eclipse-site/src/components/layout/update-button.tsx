@@ -190,7 +190,7 @@ export function UpdateButton() {
                             : status?.ok
                               ? `You're up to date (v${status.currentVersion}).`
                               : !prefs.enabled
-                                ? 'Update checks are off — enable them in Settings › General › Updates.'
+                                ? 'Update checks are off — enable them in Settings › Updates.'
                                 : 'No update check has completed yet.'}
               </p>
             </div>

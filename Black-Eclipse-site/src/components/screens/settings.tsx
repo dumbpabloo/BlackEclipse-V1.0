@@ -9,6 +9,7 @@
 // chart-settings, sidebar-settings, alert-notifications-settings,
 // provider-registry-panel, data-sources-panel).
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { confirmDialog } from "@/lib/ui/confirm-dialog";
 import { notifyLlmConfigChanged } from "@/lib/agent/llm-config-events";
@@ -17,38 +18,13 @@ import {
   Trash2, RotateCcw, Check, Activity, ShieldCheck,
   ChevronRight, Cpu,
   CircleDashed, RefreshCcw, Boxes, PanelLeft, Eye as EyeIcon,
-  Loader2, Search, AlertCircle, Volume2, BarChart3,
+  Loader2, Search, AlertCircle, Volume2, BarChart3, Download,
   GitBranch, Plug, Handshake, ChatsCircle, Wallet, UsersThree,
 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
-import { GitPanel } from "./git-panel";
 import { cn } from "@/lib/utils";
-import { AlertNotificationsPanel } from "./alert-notifications-settings";
-import { AnalyticsSettingsPanel } from "./analytics-settings";
-import { SidebarSettingsPanel } from "./sidebar-settings";
-import { DataSourcesPanel } from "./data-sources-panel";
-import { SetupDangerZone } from "./setup-danger-zone";
-import { FeaturePacksSettings } from "@/components/settings/feature-packs-settings";
-import { FinancialDataConsole } from "./financial-data-console";
-import { MCPSettingsPanel } from "./mcp-settings";
-import { SecuritySettingsPanel } from "./security-settings";
-import { MoneyGuardrailsSettings } from "./money-guardrails-settings";
-import { TradingSettingsPanel } from "./trading-settings";
-import { ConnectionsSettingsPanel } from "./connections-settings";
-import { CustomizationSettingsPanel } from "./customization-settings";
-import { GeneralSettingsPanel } from "./general-settings";
-import { RiskAiSettingsPanel } from "./risk-ai-settings";
 import { Panel, SectionHeader, SubSection } from "./settings-ui";
 import { IconBadge } from "@/components/layout/page-header";
-import { SoundSettingsPanel } from "./sound-settings";
-import { VoiceSettingsPanel } from "./voice-settings";
-import { ProviderRegistry, InvestorEyeFeatureMap, InvestorEyeSources, InvestorEyeKeyProviders } from "./provider-registry-panel";
-import { AIProviderSettings } from "./ai-provider-settings";
-import { AgentsSettingsPanel } from "@/components/settings/agents-settings";
-import { PersonaSettingsPanel } from "@/components/settings/personas-settings";
-import { NewsFeedsPanel } from "./news-feeds-panel";
-import { NewsSettingsPanel } from "./news-settings-panel";
-import { SearchRetrievalSettings } from "./search-retrieval-settings";
 import { useModelCatalog } from "@/lib/agent/model-catalog";
 import { getUserMarket, setUserMarket } from "@/lib/user-market";
 import { sound } from "@/lib/sounds";
@@ -57,6 +33,49 @@ import {
   type GeneralPrefs,
 } from "@/lib/general-prefs";
 import { getSettingsSnapshot, saveSettingsSnapshot } from "@/lib/settings-cache";
+
+// ── Section panels are code-split ───────────────────────────────────────────
+// Every settings pane used to be a static import, so opening the modal waited
+// for ONE chunk containing General, Customization, AI, Market, News, MCP,
+// Security and every provider registry — even though only one pane renders at a
+// time. Each panel now loads on demand, so the shell + nav paint immediately and
+// the active pane streams in behind a small spinner. This is the standing
+// "settings modal takes a moment" fix; keep new panes on `dynamic()`.
+const PanelFallback = () => (
+  <div className="flex items-center justify-center py-16" aria-label="Loading settings section">
+    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+  </div>
+);
+
+const GitPanel = dynamic(() => import("./git-panel").then((m) => m.GitPanel), { ssr: false, loading: PanelFallback });
+const AlertNotificationsPanel = dynamic(() => import("./alert-notifications-settings").then((m) => m.AlertNotificationsPanel), { ssr: false, loading: PanelFallback });
+const AnalyticsSettingsPanel = dynamic(() => import("./analytics-settings").then((m) => m.AnalyticsSettingsPanel), { ssr: false, loading: PanelFallback });
+const SidebarSettingsPanel = dynamic(() => import("./sidebar-settings").then((m) => m.SidebarSettingsPanel), { ssr: false, loading: PanelFallback });
+const DataSourcesPanel = dynamic(() => import("./data-sources-panel").then((m) => m.DataSourcesPanel), { ssr: false, loading: PanelFallback });
+const SetupDangerZone = dynamic(() => import("./setup-danger-zone").then((m) => m.SetupDangerZone), { ssr: false, loading: PanelFallback });
+const FeaturePacksSettings = dynamic(() => import("@/components/settings/feature-packs-settings").then((m) => m.FeaturePacksSettings), { ssr: false, loading: PanelFallback });
+const FinancialDataConsole = dynamic(() => import("./financial-data-console").then((m) => m.FinancialDataConsole), { ssr: false, loading: PanelFallback });
+const MCPSettingsPanel = dynamic(() => import("./mcp-settings").then((m) => m.MCPSettingsPanel), { ssr: false, loading: PanelFallback });
+const SecuritySettingsPanel = dynamic(() => import("./security-settings").then((m) => m.SecuritySettingsPanel), { ssr: false, loading: PanelFallback });
+const MoneyGuardrailsSettings = dynamic(() => import("./money-guardrails-settings").then((m) => m.MoneyGuardrailsSettings), { ssr: false, loading: PanelFallback });
+const TradingSettingsPanel = dynamic(() => import("./trading-settings").then((m) => m.TradingSettingsPanel), { ssr: false, loading: PanelFallback });
+const ConnectionsSettingsPanel = dynamic(() => import("./connections-settings").then((m) => m.ConnectionsSettingsPanel), { ssr: false, loading: PanelFallback });
+const CustomizationSettingsPanel = dynamic(() => import("./customization-settings").then((m) => m.CustomizationSettingsPanel), { ssr: false, loading: PanelFallback });
+const GeneralSettingsPanel = dynamic(() => import("./general-settings").then((m) => m.GeneralSettingsPanel), { ssr: false, loading: PanelFallback });
+const RiskAiSettingsPanel = dynamic(() => import("./risk-ai-settings").then((m) => m.RiskAiSettingsPanel), { ssr: false, loading: PanelFallback });
+const SoundSettingsPanel = dynamic(() => import("./sound-settings").then((m) => m.SoundSettingsPanel), { ssr: false, loading: PanelFallback });
+const VoiceSettingsPanel = dynamic(() => import("./voice-settings").then((m) => m.VoiceSettingsPanel), { ssr: false, loading: PanelFallback });
+const ProviderRegistry = dynamic(() => import("./provider-registry-panel").then((m) => m.ProviderRegistry), { ssr: false, loading: PanelFallback });
+const InvestorEyeFeatureMap = dynamic(() => import("./provider-registry-panel").then((m) => m.InvestorEyeFeatureMap), { ssr: false, loading: PanelFallback });
+const InvestorEyeSources = dynamic(() => import("./provider-registry-panel").then((m) => m.InvestorEyeSources), { ssr: false, loading: PanelFallback });
+const InvestorEyeKeyProviders = dynamic(() => import("./provider-registry-panel").then((m) => m.InvestorEyeKeyProviders), { ssr: false, loading: PanelFallback });
+const AIProviderSettings = dynamic(() => import("./ai-provider-settings").then((m) => m.AIProviderSettings), { ssr: false, loading: PanelFallback });
+const AgentsSettingsPanel = dynamic(() => import("@/components/settings/agents-settings").then((m) => m.AgentsSettingsPanel), { ssr: false, loading: PanelFallback });
+const PersonaSettingsPanel = dynamic(() => import("@/components/settings/personas-settings").then((m) => m.PersonaSettingsPanel), { ssr: false, loading: PanelFallback });
+const NewsFeedsPanel = dynamic(() => import("./news-feeds-panel").then((m) => m.NewsFeedsPanel), { ssr: false, loading: PanelFallback });
+const NewsSettingsPanel = dynamic(() => import("./news-settings-panel").then((m) => m.NewsSettingsPanel), { ssr: false, loading: PanelFallback });
+const SearchRetrievalSettings = dynamic(() => import("./search-retrieval-settings").then((m) => m.SearchRetrievalSettings), { ssr: false, loading: PanelFallback });
+const UpdatesSettingsPanel = dynamic(() => import("./updates-settings").then((m) => m.UpdatesSettingsPanel), { ssr: false, loading: PanelFallback });
 
 
 // ─── Types ──────────────────────────────────────────────────────────────
@@ -215,13 +234,13 @@ let settingsCache: SettingsSnapshot | null = readCachedSnapshot();
 export type SectionId =
   | "general" | "persona" | "sound" | "voice" | "ai" | "agents" | "investor-eye" | "economics" | "market" | "news"
   | "analytics" | "sidebar" | "alerts" | "data" | "git" | "mcp" | "system" | "security"
-  | "money-guardrails" | "connections" | "trading" | "risk";
+  | "money-guardrails" | "connections" | "trading" | "risk" | "updates";
 
 /** Valid settings sub-view ids, for the palette's settings sub-pages. */
 export const SETTINGS_SECTIONS: readonly SectionId[] = [
   "general", "persona", "sound", "voice", "ai", "agents", "investor-eye", "economics", "market", "news",
   "analytics", "sidebar", "alerts", "data", "git", "mcp", "system", "security",
-  "money-guardrails", "connections", "trading", "risk",
+  "money-guardrails", "connections", "trading", "risk", "updates",
 ] as const;
 
 /**
@@ -267,6 +286,35 @@ function StatusDot({ ok }: { ok: boolean | undefined }) {
 
 // ─── Main Component ─────────────────────────────────────────────────────
 
+/**
+ * The AI pane owns the model-catalog hook so the Python probe only starts when
+ * the operator actually opens AI / LLM — not on every Settings open. The catalog
+ * is hydrated from its local cache first (see `model-catalog.ts`), so a repeat
+ * visit paints the picker immediately and revalidates in the background.
+ */
+function AIConnectionSettings({
+  llm,
+  updateLlm,
+  privacy,
+  onPrivacyChange,
+}: {
+  llm: LLMConfig;
+  updateLlm: (patch: Partial<LLMConfig>, debounce?: number) => void;
+  privacy: PrivacyStatus;
+  onPrivacyChange: (localModelsOnly: boolean) => Promise<boolean>;
+}) {
+  const modelCatalog = useModelCatalog();
+  return (
+    <AIProviderSettings
+      llm={llm}
+      updateLlm={updateLlm}
+      modelCatalog={modelCatalog}
+      privacy={privacy}
+      onPrivacyChange={onPrivacyChange}
+    />
+  );
+}
+
 export function Settings({
   initialSection,
   initialAnchor,
@@ -284,9 +332,6 @@ export function Settings({
 
   // LLM
   const [llm, setLlm] = useState<LLMConfig>(settingsCache?.llm ?? DEFAULT_LLM);
-  // Declared model ids per provider, from the Python runtime catalog (a
-  // convenience list, never an allowlist — a custom id is always typeable).
-  const modelCatalog = useModelCatalog();
 
   // News
   const [feeds, setFeeds] = useState<NewsFeed[]>(settingsCache?.feeds ?? []);
@@ -558,6 +603,7 @@ export function Settings({
     { id: "trading", label: "Broker connection", desc: "MetaTrader 5 broker & execution", icon: Handshake, group: "System", terms: ["trading", "broker", "connection", "mt5", "metatrader", "forex", "cfd", "account", "positions", "orders", "live", "demo", "arm", "kill", "sync", "fills"] },
     { id: "risk", label: "Risk & AI", desc: "Not advice, agent limits & acknowledgment", icon: ShieldCheck, group: "System", terms: ["risk", "disclaimer", "advice", "ai", "agent", "acknowledgement", "terms", "legal", "responsibility", "trading", "loss"] },
     { id: "system", label: "System", desc: "Health & integrations", icon: Cpu, group: "System", terms: ["system", "health", "database", "jdds", "integrations", "status", "diagnostics"] },
+    { id: "updates", label: "Updates", desc: "Update Eclipse & release channel", icon: Download, group: "System", terms: ["update", "updates", "upgrade", "version", "release", "install", "restart", "check", "channel", "stable", "beta", "what's new", "changelog"] },
   ];
 
   const GROUPS: Array<"Personalize" | "Intelligence" | "System"> = ["Personalize", "Intelligence", "System"];
@@ -814,10 +860,9 @@ export function Settings({
                   description="Choose the model provider that powers Chat, Research and the Investor Eye analyst. Keys, base URLs and model selection all live here — never mixed with financial/data APIs."
                 />
 
-                <AIProviderSettings
+                <AIConnectionSettings
                   llm={llm}
                   updateLlm={updateLlm}
-                  modelCatalog={modelCatalog}
                   privacy={privacy}
                   onPrivacyChange={updatePrivacy}
                 />
@@ -1104,6 +1149,16 @@ export function Settings({
             {section === "trading" && <TradingSettingsPanel />}
             {section === "risk" && <RiskAiSettingsPanel />}
             {section === "connections" && <ConnectionsSettingsPanel />}
+            {section === "updates" && (
+              <div className="animate-fade-in-up">
+                <SectionHeader
+                  icon={Download}
+                  title="Eclipse Updates"
+                  description="Check for a newer signed release, download and verify it, then restart into the new build. Update checks are optional and send no account, install ID or local data."
+                />
+                <UpdatesSettingsPanel />
+              </div>
+            )}
             {section === "system" && (
               <div className="animate-fade-in-up">
                 <SectionHeader
