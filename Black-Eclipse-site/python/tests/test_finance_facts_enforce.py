@@ -7,16 +7,25 @@ never silently strips a number. All synthetic; no ticker-specific logic.
 
 from __future__ import annotations
 
-from harness.finance_facts.enforce import disclosure_note, enforce_finance_answer
+from harness.finance_facts.enforce import (
+    attach_value_mismatches,
+    disclosure_note,
+    enforce_finance_answer,
+)
 
 
-def _analysis(excluded=None, notes=None, conflicts=None, presentable=True):
+def _analysis(excluded=None, notes=None, conflicts=None, presentable=True, facts=None):
     return {
         "presentable": presentable,
         "excluded": excluded or [],
         "notes": notes or [],
         "conflicts": conflicts or [],
+        "facts": facts or [],
     }
+
+
+def _fact(metric, value, admissible=True):
+    return {"metric": metric, "value": value, "admissible": admissible}
 
 
 def test_a_clean_answer_owes_nothing():
@@ -74,6 +83,132 @@ def test_a_metric_named_without_a_value_is_not_treated_as_asserted():
         _analysis(excluded=["revenue"], presentable=False),
     )
     assert verdict.presented_excluded == []
+
+
+def test_a_matching_stated_value_owes_nothing():
+    verdict = enforce_finance_answer(
+        "The price is 240.10 USD as of 2026-01-05.",
+        _analysis(facts=[_fact("price", 240.0)]),
+    )
+    assert verdict.value_mismatches == []
+
+
+def test_a_retrieved_value_written_with_a_scale_word_matches():
+    # The fact is stored as a raw amount; the prose uses the scale word.
+    verdict = enforce_finance_answer(
+        "Revenue was 2.7 trillion TRY.",
+        _analysis(facts=[_fact("revenue", 2_700_000_000_000)]),
+    )
+    assert verdict.value_mismatches == []
+
+
+def test_a_contradicting_stated_value_owes_a_disclosure():
+    verdict = enforce_finance_answer(
+        "The price is 210 USD.",
+        _analysis(facts=[_fact("price", 240.0)]),
+    )
+    assert verdict.value_mismatches
+    assert any("price" in d for d in verdict.required_disclosures)
+    # The caveat must not repeat the retrieved number.
+    assert not any("240" in d for d in verdict.value_mismatches)
+
+
+def test_a_percentage_change_is_not_a_level_mismatch():
+    # `revenue` is a level fact; a growth percentage in the same sentence must
+    # not be mistaken for a contradicting level, and the level itself matches.
+    verdict = enforce_finance_answer(
+        "Revenue grew 12% to 2.7 trillion TRY.",
+        _analysis(facts=[_fact("revenue", 2_700_000_000_000)]),
+    )
+    assert verdict.value_mismatches == []
+
+
+def test_a_lone_percentage_change_is_not_flagged_as_a_level():
+    verdict = enforce_finance_answer(
+        "Revenue grew 12% year over year.",
+        _analysis(facts=[_fact("revenue", 2_700_000_000_000)]),
+    )
+    assert verdict.value_mismatches == []
+
+
+def test_a_year_is_not_read_as_a_value():
+    verdict = enforce_finance_answer(
+        "The revenue figure is for FY2025.",
+        _analysis(facts=[_fact("revenue", 2_700_000_000_000)]),
+    )
+    assert verdict.value_mismatches == []
+
+
+def test_any_of_several_retrieved_period_values_matches():
+    verdict = enforce_finance_answer(
+        "Revenue was 2.7 trillion TRY in FY2025.",
+        _analysis(facts=[
+            _fact("revenue", 2_400_000_000_000),
+            _fact("revenue", 2_700_000_000_000),
+        ]),
+    )
+    assert verdict.value_mismatches == []
+
+
+def test_an_excluded_fact_does_not_drive_the_value_check():
+    # Excluded facts already owe an exclusion disclosure; the value check only
+    # uses admissible facts, so a contradicted excluded value does not double up.
+    verdict = enforce_finance_answer(
+        "Revenue was 1.1 trillion TRY.",
+        _analysis(
+            excluded=["revenue"], presentable=False,
+            facts=[_fact("revenue", 2.7e12, admissible=False)],
+        ),
+    )
+    assert verdict.value_mismatches == []
+    assert any("revenue" in d for d in verdict.required_disclosures)
+
+
+def test_a_non_numeric_fact_is_skipped():
+    verdict = enforce_finance_answer(
+        "The sector is Technology.",
+        _analysis(facts=[_fact("sector", "Technology")]),
+    )
+    assert verdict.value_mismatches == []
+
+
+def test_a_computed_output_that_contradicts_the_answer_owes_a_disclosure():
+    analyses = {"records": [{"outputs": {"sharpe_ratio": 0.8}}]}
+    verdict = enforce_finance_answer("The Sharpe ratio is 1.2.", None, analyses)
+    assert any("computed result" in d and "sharpe" in d.lower()
+               for d in verdict.value_mismatches)
+
+
+def test_a_matching_computed_output_owes_nothing():
+    analyses = {"records": [{"outputs": {"sharpe_ratio": 0.8}}]}
+    verdict = enforce_finance_answer("The Sharpe ratio is 0.8.", None, analyses)
+    assert verdict.value_mismatches == []
+
+
+def test_a_rate_stated_as_a_decimal_matches_the_percentage_value():
+    analyses = {"records": [{"outputs": {"gross_margin": 60.0}}]}
+    assert enforce_finance_answer("The gross margin is 0.60.", None, analyses).value_mismatches == []
+    assert enforce_finance_answer("The gross margin is 0.40.", None, analyses).value_mismatches
+
+
+def test_non_numeric_and_internal_computed_outputs_are_skipped():
+    analyses = {"records": [{"outputs": {
+        "_prompt": "internal", "label": "not a number", "sharpe": 0.8,
+    }}]}
+    verdict = enforce_finance_answer("The Sharpe ratio is 1.2.", None, analyses)
+    assert all("_prompt" not in d and "label" not in d for d in verdict.value_mismatches)
+    assert any("sharpe" in d.lower() for d in verdict.value_mismatches)
+
+
+def test_attach_value_mismatches_keeps_the_record_for_task_verification():
+    assert attach_value_mismatches(None, []) is None
+    original = {"financeAnalysis": {"facts": [{"metric": "price"}]}, "other": 1}
+    updated = attach_value_mismatches(original, ["price: mismatch"])
+    assert updated["other"] == 1
+    assert updated["financeAnalysis"]["facts"] == [{"metric": "price"}]
+    assert updated["financeAnalysis"]["valueMismatches"] == ["price: mismatch"]
+    # The input is not mutated (the run blob is shared with the panel).
+    assert "valueMismatches" not in original["financeAnalysis"]
 
 
 def test_disclosure_note_is_a_plain_sentence():

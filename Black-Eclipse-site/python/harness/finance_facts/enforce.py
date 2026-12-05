@@ -4,9 +4,17 @@ A parallel of `code/verify.enforce_run_answer`: before the run is marked complet
 the answer is checked against the validated finance facts the run actually
 retrieved. The rule is NOT "strip the number" — suppression hides a real, sourced
 value. The rule is **honesty**: when the run's own data-quality analysis excluded a
-metric (an ambiguous definition, no period, a superseded value), or found a
-cross-source conflict, the answer must say so; otherwise an unqualified answer
-would present an ambiguous figure as clean.
+metric (an ambiguous definition, no period, a superseded value), found a
+cross-source conflict, or the answer states a figure that contradicts an
+admissible retrieved value, the answer must say so; otherwise an unqualified
+answer would present an ambiguous or wrong figure as clean.
+
+The value check is deliberately conservative: it uses only admissible facts,
+needs the metric named in the same sentence, ignores years and percentage
+*changes* (a growth rate is not a level), and accepts any one matching quantity
+so derived values beside the retrieved level do not trip it. The disclosure names
+the metric, never the expected number — a caveat must not itself leak a value the
+run did not present.
 
 It is deterministic and makes no model call. A run that retrieved no finance facts
 and asserted nothing yields no blob — never a fabricated caveat.
@@ -25,6 +33,171 @@ _HONESTY_MARKERS = (
     "stale", "not comparable", "saved snapshot", "unavailable",
 )
 
+# Scale words a prose answer (or a provider string) may put after a quantity.
+_SCALES = {
+    "k": 1e3, "thousand": 1e3,
+    "m": 1e6, "mn": 1e6, "million": 1e6,
+    "b": 1e9, "bn": 1e9, "billion": 1e9,
+    "t": 1e12, "tn": 1e12, "trillion": 1e12,
+    "lakh": 1e5, "lakhs": 1e5, "crore": 1e7, "crores": 1e7,
+}
+
+# A quantity as it appears in prose: grouped digits, optional decimal and sign,
+# optional scale word or percent sign. The look-behind keeps tickers and periods
+# (`Q3`, `FY2025`) from being read as values.
+_QUANTITY_RE = re.compile(
+    r"(?<![\w.])(-?\d[\d,]*(?:\.\d+)?)\s*"
+    r"(%|k|m|b|t|mn|bn|tn|thousand|million|billion|trillion|lakhs?|crores?)?"
+    r"(?![\w])",
+    re.IGNORECASE,
+)
+
+# Metrics where a percentage is a legitimate LEVEL, so `12%` may match 0.12/12.
+_RATE_HINTS = (
+    "rate", "yield", "margin", "growth", "return", "percent", "pct", "ratio", "share",
+    # Percentage LEVELS, so a prose `20%` is compared as 20/0.2 rather than
+    # being dismissed as a percentage change.
+    "drawdown", "volatility", "cagr", "wacc",
+)
+
+# Relative tolerance for "the answer states the retrieved figure". A source may
+# round (383.3 vs 383.29); 2% is inside that and far outside a different figure.
+_VALUE_TOLERANCE = 0.02
+
+
+@dataclass(frozen=True)
+class _Quantity:
+    """One numeric surface form, normalised (scale applied, percent kept as both)."""
+
+    value: float
+    percent: bool = False
+
+
+def _quantities(text: str) -> list[_Quantity]:
+    """Every quantity in `text`, with scale words applied and years dropped.
+
+    A percent form yields both the bare number and its fraction (`12%` → 12 and
+    0.12) so an answer may match a fact stored either way. Dates and periods
+    (`2025`, `Q3`) are not quantities and are skipped.
+    """
+    found: list[_Quantity] = []
+    for match in _QUANTITY_RE.finditer(text):
+        raw = match.group(1).replace(",", "").rstrip(".")
+        try:
+            number = float(raw)
+        except ValueError:
+            continue
+        suffix = (match.group(2) or "").lower()
+        if not suffix and number.is_integer() and 1900 <= number <= 2100:
+            continue  # a year, not a value
+        if suffix == "%":
+            found.append(_Quantity(number, percent=True))
+            found.append(_Quantity(number / 100.0, percent=True))
+        elif suffix in _SCALES:
+            found.append(_Quantity(number * _SCALES[suffix]))
+        else:
+            found.append(_Quantity(number))
+    return found
+
+
+def _fact_quantities(value: Any) -> list[_Quantity]:
+    """The quantities a retrieved fact may legitimately be stated as."""
+    if isinstance(value, bool) or value is None:
+        return []
+    if isinstance(value, (int, float)):
+        return [_Quantity(float(value))]
+    if isinstance(value, str):
+        return _quantities(value)
+    return []
+
+
+def _close(stated: float, expected: float) -> bool:
+    """Within the value tolerance, relative to the expected magnitude."""
+    return abs(stated - expected) <= _VALUE_TOLERANCE * max(abs(expected), 1e-9)
+
+
+def _computed_facts(analyses: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    """Pseudo-facts from a run's recorded sandbox `analyses` outputs.
+
+    The verifier treats a computed output exactly like a retrieved fact: the
+    answer may not state a different value for the same label. Internal keys
+    (`_prompt`, `_digest`) are skipped, and a non-numeric output is ignored.
+    """
+    if not isinstance(analyses, dict):
+        return None
+    facts: list[dict[str, Any]] = []
+    for record in analyses.get("records") or []:
+        if not isinstance(record, dict):
+            continue
+        outputs = record.get("outputs")
+        if not isinstance(outputs, dict):
+            continue
+        for key, value in outputs.items():
+            label = str(key or "").strip()
+            if not label or label.startswith("_"):
+                continue
+            if _fact_quantities(value):
+                facts.append({"metric": label, "value": value, "admissible": True})
+    return {"facts": facts} if facts else None
+
+
+def _value_mismatches(
+    answer: str, analysis: dict[str, Any], *, source: str = "retrieved figure",
+) -> list[str]:
+    """Answers that state a figure contradicting the run's own retrieved fact.
+
+    Only ADMISSIBLE facts are used (an excluded fact already owes a disclosure
+    through the exclusion path), only metrics actually named in the sentence, and
+    only quantities that read as a level — a percentage CHANGE ("revenue grew
+    12%") is not compared against a level fact. One matching quantity is enough:
+    the prose may legitimately carry derived values beside the retrieved level.
+    """
+    expected: dict[str, list[float]] = {}
+    labels: dict[str, str] = {}
+    for fact in analysis.get("facts") or []:
+        if not isinstance(fact, dict) or fact.get("admissible") is False:
+            continue
+        metric = str(fact.get("metric") or "").strip()
+        numbers = _fact_quantities(fact.get("value"))
+        if not metric or not numbers:
+            continue
+        key = metric.lower()
+        expected.setdefault(key, []).extend(q.value for q in numbers)
+        labels.setdefault(key, metric)
+    if not expected:
+        return []
+
+    mismatches: list[str] = []
+    for sentence in re.split(r"(?<=[.!?])\s+", answer):
+        lowered = sentence.lower()
+        quantities = _quantities(sentence)
+        if not quantities:
+            continue
+        for key, values in expected.items():
+            label = labels[key]
+            if not _metric_named(lowered, label):
+                continue
+            rate_like = any(hint in label.lower() for hint in _RATE_HINTS)
+            pool = [q.value for q in quantities if rate_like or not q.percent]
+            if not pool:
+                continue  # only a percentage change; not a level assertion
+            # A rate/margin may be written as a percentage (60) or a decimal
+            # (0.60). Both are the same figure; flagging the decimal form would
+            # be a false correction.
+            if any(
+                _close(stated, expected_value)
+                or (rate_like and _close(stated, expected_value / 100.0))
+                for stated in pool
+                for expected_value in values
+            ):
+                continue
+            mismatches.append(
+                f"{label}: the stated value does not match the {source}"
+            )
+
+    seen: set[str] = set()
+    return [m for m in mismatches if not (m in seen or seen.add(m))]
+
 
 @dataclass
 class FinanceEnforcement:
@@ -33,6 +206,7 @@ class FinanceEnforcement:
     required_disclosures: list[str] = field(default_factory=list)
     presented_excluded: list[str] = field(default_factory=list)
     missing_disclosures: list[str] = field(default_factory=list)
+    value_mismatches: list[str] = field(default_factory=list)
 
 
 def _answer_discloses(answer: str, marker_scope: str) -> bool:
@@ -74,16 +248,24 @@ def _mentions_metric(answer_lowered: str, metric: str) -> bool:
     return False
 
 
-def enforce_finance_answer(answer: str, analysis: Optional[dict[str, Any]]) -> FinanceEnforcement:
-    """Check an answer against the run's accumulated finance analysis.
+def enforce_finance_answer(
+    answer: str,
+    analysis: Optional[dict[str, Any]],
+    analyses: Optional[dict[str, Any]] = None,
+) -> FinanceEnforcement:
+    """Check an answer against the run's retrieved AND computed financial results.
 
-    Returns the disclosures the answer OWES and the ones it is missing. This does
-    not rewrite the answer; the caller decides how to surface a missing disclosure
-    (append a note, or flag the run). Pure and testable.
+    `analysis` is the retrieval gate (excluded metrics, conflicts, facts);
+    `analyses` is the run's recorded sandbox computations (`analysis_run`). Both
+    are records the runtime wrote, never prose. A stated figure that contradicts
+    either owes a disclosure. Pure and testable; the caller decides how to surface
+    a missing disclosure (append a note, or flag the run).
     """
     result = FinanceEnforcement()
-    if not analysis:
+    computed = _computed_facts(analyses)
+    if not analysis and not computed:
         return result
+    analysis = analysis or {}
 
     excluded = [str(x) for x in (analysis.get("excluded") or [])]
     notes = [str(x) for x in (analysis.get("notes") or [])]
@@ -111,6 +293,16 @@ def enforce_finance_answer(answer: str, analysis: Optional[dict[str, Any]]) -> F
                 f"{metric}: its accounting definition or provenance is unresolved"
             )
 
+    # 4. A stated figure that contradicts the run's own admissible fact is not a
+    #    clean value. The wording names the metric, not the expected number, so a
+    #    caveat cannot itself leak a value the run did not present.
+    result.value_mismatches = _value_mismatches(answer, analysis)
+    if computed:
+        result.value_mismatches.extend(
+            _value_mismatches(answer, computed, source="computed result")
+        )
+    result.required_disclosures.extend(result.value_mismatches)
+
     # Deduplicate while preserving order.
     seen: set[str] = set()
     result.required_disclosures = [
@@ -120,6 +312,25 @@ def enforce_finance_answer(answer: str, analysis: Optional[dict[str, Any]]) -> F
     return result
 
 
+def attach_value_mismatches(
+    research: Optional[dict[str, Any]], mismatches: list[str],
+) -> Optional[dict[str, Any]]:
+    """Copy the value-fidelity verdict onto the run's research blob.
+
+    Task verification reads RECORDS, not the answer prose, so a contradicted
+    value must be visible on `financeAnalysis` or a caveated answer could still
+    complete a `finance` task. Pure; returns the blob unchanged for no verdict.
+    """
+    cleaned = [str(m) for m in mismatches or [] if str(m).strip()]
+    if not cleaned:
+        return research
+    blob = dict(research or {})
+    analysis = dict(blob.get("financeAnalysis") or {})
+    analysis["valueMismatches"] = cleaned
+    blob["financeAnalysis"] = analysis
+    return blob
+
+
 def disclosure_note(required: list[str]) -> str:
     """A plain sentence an answer can append when it owes a disclosure."""
     if not required:
@@ -127,4 +338,9 @@ def disclosure_note(required: list[str]) -> str:
     return "Data caveat: " + "; ".join(required) + "."
 
 
-__all__ = ["FinanceEnforcement", "disclosure_note", "enforce_finance_answer"]
+__all__ = [
+    "FinanceEnforcement",
+    "attach_value_mismatches",
+    "disclosure_note",
+    "enforce_finance_answer",
+]

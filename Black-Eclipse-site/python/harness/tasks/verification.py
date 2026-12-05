@@ -318,6 +318,18 @@ def _finance_facts(blob: dict[str, Any]) -> list[dict[str, Any]]:
     return [f for f in analysis.get("facts") or [] if isinstance(f, dict)]
 
 
+def _finance_value_mismatches(blob: dict[str, Any]) -> list[str]:
+    """Values the final answer stated that contradicted the run's own facts.
+
+    Written by the answer seam (`finance_facts.enforce` → `financeAnalysis.
+    valueMismatches`). The verifier reads the RECORD; it never re-derives a value.
+    """
+    analysis = blob.get("financeAnalysis")
+    if not isinstance(analysis, dict):
+        return []
+    return [str(m) for m in analysis.get("valueMismatches") or [] if str(m).strip()]
+
+
 def _document_records(documents: Any) -> list[dict[str, Any]]:
     """Every document the run recorded (processed + authored); failures aside."""
     if not isinstance(documents, dict):
@@ -720,6 +732,16 @@ class FinanceVerifier:
             ))
             if not sourced:
                 missing.append("a financial fact carries no source")
+
+        mismatches = _finance_value_mismatches(blob)
+        checks.append(VerificationCheck(
+            "value_fidelity", not mismatches,
+            f"{len(mismatches)} stated value(s) contradict a retrieved fact"
+            if mismatches else "stated values agree with the retrieved facts",
+            evidence={"mismatches": mismatches[:10]},
+        ))
+        if mismatches:
+            missing.append("the answer states a value that contradicts a retrieved fact")
 
         claims = _recorded_claims(blob)
         if isinstance(blob.get("validation"), dict):
