@@ -429,6 +429,11 @@ class ToolContext:
     # UI_UNAVAILABLE rather than inventing UI state. Also reachable via the boot
     # singleton so tools work even when the run context pre-dates the UI layer.
     ui_service: Any = None
+    # Deterministic finance-tool outputs collected in the ONE execute seam
+    # (`{"metric", "value"}`), so the answer's value-fidelity check covers a
+    # computed figure that never became a retrieved fact or sandbox analysis.
+    # Bounded at the seam; the run owns the list.
+    computed_outputs: list[dict[str, Any]] = field(default_factory=list)
 
 
 class DataBridge:
@@ -496,6 +501,12 @@ class ToolDefinition:
     # schema; `tags` are synonyms/task words, `domain` groups the catalogue.
     tags: tuple[str, ...] = ()
     domain: str = ""
+    # Declared prerequisites (dependency preflight). A tool that cannot work
+    # until another tool has SUCCEEDED names that tool here; the tool turn
+    # refuses the call with an instruction instead of dispatching it. Empty for
+    # the ordinary self-sufficient tool. An explicit `$tool:<name>` reference in
+    # an argument is honored the same way without a declaration.
+    requires: tuple[str, ...] = ()
 
 
 def _args_model(name: str, schema: dict[str, Any]) -> type[BaseModel]:
@@ -782,6 +793,15 @@ class ToolRegistry:
             )
         except Exception:  # noqa: BLE001 - provenance is additive
             pass
+        # Value fidelity for COMPUTED finance results. `finance_calc` and friends
+        # return a number that never becomes a retrieved fact or a sandbox
+        # AnalysisRecord; collect it here so the answer seam can catch a stated
+        # figure that contradicts it. Numeric result only; no inputs or secrets.
+        if name in _COMPUTED_FINANCE_TOOLS:
+            metric, value = _computed_metric_value(name, data)
+            outputs = getattr(ctx, "computed_outputs", None)
+            if metric and value is not None and isinstance(outputs, list) and len(outputs) < 50:
+                outputs.append({"metric": metric, "value": value})
         # Fiduciary Gate provenance: record every `portfolio_*` call (a computation
         # or a consult) so the answer seam can verify actionable advice against
         # what the run actually did. Additive and best-effort — it never changes
@@ -856,6 +876,30 @@ class ToolRegistry:
             error=HarnessError(code=code, message=message),  # type: ignore[arg-type]
             duration_ms=int((time.monotonic() - started) * 1000),
         )
+
+
+#: Deterministic finance tools whose numeric result is worth a value-fidelity
+#: check even though it is not a retrieved fact. Sandbox `analysis_run` is
+#: covered separately by its `AnalysisRecord`.
+_COMPUTED_FINANCE_TOOLS = frozenset({
+    "finance_calc", "finance_series", "finance_metrics",
+    "finance_growth", "finance_valuation",
+})
+
+
+def _computed_metric_value(name: str, data: Any) -> tuple[str, Optional[float]]:
+    """(metric label, numeric value) from a finance tool's result payload."""
+    if not isinstance(data, dict):
+        return "", None
+    payload = data.get("result") if isinstance(data.get("result"), dict) else data
+    value = payload.get("value") if isinstance(payload, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return "", None
+    metric = str(
+        (payload.get("metric") if isinstance(payload, dict) else None)
+        or data.get("metric") or name
+    ).strip()
+    return metric, float(value)
 
 
 def _warn_deprecated(registry: "ToolRegistry", tool: ToolDefinition, ctx: ToolContext) -> None:

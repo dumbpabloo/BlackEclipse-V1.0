@@ -335,6 +335,35 @@ def test_finance_rejects_a_fact_without_a_source():
     assert "a financial fact carries no source" in verdict.missing
 
 
+def test_finance_rejects_a_value_that_contradicts_a_retrieved_fact():
+    contract = GoalContract(objective="f", acceptance=["financial claims carry provenance"])
+    evidence = _gated_research()
+    evidence["research"]["financeAnalysis"] = {
+        "facts": [{"metric": "price", "period": "2026-01-05", "source": "JDdS"}],
+        "valueMismatches": [
+            "price: the stated value does not match the retrieved figure",
+        ],
+    }
+    verdict = verify_task(
+        _task(task_type=TaskType.FINANCE, contract=contract), status="completed",
+        evidence=evidence,
+    )
+    assert not verdict.ok
+    assert "the answer states a value that contradicts a retrieved fact" in verdict.missing
+    check = next(c for c in verdict.checks if c.name == "value_fidelity")
+    assert check.ok is False
+
+
+def test_finance_value_fidelity_is_a_passing_check_when_clean():
+    contract = GoalContract(objective="f", acceptance=["financial claims carry provenance"])
+    verdict = verify_task(
+        _task(task_type=TaskType.FINANCE, contract=contract), status="completed",
+        evidence=_gated_research(),
+    )
+    check = next(c for c in verdict.checks if c.name == "value_fidelity")
+    assert check.ok is True
+
+
 def test_finance_defers_to_the_evidence_engine_verdict():
     contract = GoalContract(objective="f", acceptance=["financial claims carry provenance"])
     verdict = verify_task(

@@ -55,6 +55,9 @@ class RunScope:
     artifact_service: Any = None
     ui_service: Any = None
     task_manager: Any = None
+    # Deterministic finance-tool outputs (`{"metric", "value"}`) for the answer's
+    # value-fidelity check. One list per run, shared with the ToolContext.
+    computed_outputs: list[Any] = field(default_factory=list)
 
 
 @dataclass
