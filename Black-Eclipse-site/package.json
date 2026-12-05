@@ -68,6 +68,7 @@
     "eval:registry": "node scripts/generate-tool-registry.js",
     "eval:benchmarks": "node scripts/generate-benchmarks.js",
     "eval:live": "node scripts/run-live-evals.js",
+    "eval:case-memory-live": "tsx scripts/case-memory-benchmark-live.ts",
     "check:adr": "node scripts/check-adr-numbers.js",
     "check:size": "node scripts/size-budget.js",
     "harness:scorecard": "node scripts/harness-scorecard.js",
