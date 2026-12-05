@@ -858,8 +858,205 @@ def _learning_eligibility(
     )
 
 
+def _case_store(memory_service: Optional[Any]) -> Optional[Any]:
+    """The case store over the ONE Eclipse-Memory connection, or None."""
+    from .eclipse_memory.cases import MemoryCaseStore  # noqa: PLC0415
+
+    store = getattr(memory_service, "store", None)
+    if store is None:
+        return None
+    try:
+        return MemoryCaseStore(store)
+    except Exception:  # noqa: BLE001 - case memory is optional
+        return None
+
+
+async def _case_context(
+    request: RunRequest,
+    memory_service: Optional[Any],
+    emitter: RunEmitter,
+    agent: Optional[AgentConfig] = None,
+) -> str:
+    """A bounded block of verified prior tool trajectories (worked shapes).
+
+    Recall is deterministic token overlap, scoped to the user's turn, and
+    injected as UNVERIFIED CONTEXT: it can suggest a procedure but can never
+    supply a figure or grant a tool. Every injection is recorded against this
+    run so the run's terminal status can update the case's success rate. A
+    failure here is diagnostics and never blocks the run.
+    """
+    if memory_service is None:
+        return ""
+    from .config import flags  # noqa: PLC0415
+
+    if not flags.get_bool("HARNESS_CASE_MEMORY"):
+        return ""
+    if getattr(agent, "memoryPolicy", None) in ("off", "profile_only"):
+        return ""
+    try:
+        if memory_service.policy.get("memory_enabled") is False:
+            return ""
+    except Exception:  # noqa: BLE001 - fail closed to no recall
+        return ""
+    from .eclipse_memory.is_trivial import is_trivial_turn  # noqa: PLC0415
+
+    if is_trivial_turn(request.input.query) and not getattr(request, "command", None):
+        return ""
+    cases = _case_store(memory_service)
+    if cases is None:
+        return ""
+    try:
+        rows = cases.retrieve(
+            request.input.query, entity=request.input.ticker,
+            owner_id=getattr(request, "userId", None), limit=1,
+        )
+    except Exception as exc:  # noqa: BLE001 - recall must never break a run
+        try:
+            await emitter.emit("case.retrieval_failed", {"error": str(exc)[:200]})
+        except Exception:  # noqa: BLE001
+            pass
+        return ""
+    if not rows:
+        return ""
+    injected: list[str] = []
+    for row in rows:
+        try:
+            if cases.record_use(str(row.get("id")), request.runId):
+                injected.append(str(row.get("id")))
+        except Exception:  # noqa: BLE001 - recording is best-effort
+            pass
+    from .eclipse_memory.cases import render_case_block  # noqa: PLC0415
+
+    block = render_case_block(rows)
+    try:
+        await emitter.emit("case.retrieved", {
+            "count": len(rows),
+            "caseIds": injected,
+            "chars": len(block),
+            "scores": [
+                {"id": row.get("id"), "uses": row.get("uses"), "successRate": row.get("successRate")}
+                for row in rows
+            ],
+        })
+    except Exception:  # noqa: BLE001
+        pass
+    return block
+
+
+def capture_verified_case(
+    request: RunRequest,
+    store: Optional[AgentMemoryStore],
+    memory_service: Optional[Any],
+    output: str,
+    *,
+    agent: Optional[AgentConfig] = None,
+) -> Optional[dict[str, Any]]:
+    """Capture a CLEAN, completed run as a reusable case; close injected uses.
+
+    A case is stored only when the run completed with a non-empty answer, at
+    least two tool calls, and no failed call. The gate is intentionally
+    stricter than "the run completed": a trajectory with a failure is not a
+    worked shape. Injected cases are always settled against the real terminal
+    status, so a run that used a case but failed cannot inflate its rate.
+    """
+    if memory_service is None or store is None:
+        return None
+    from .config import flags  # noqa: PLC0415
+
+    if not flags.get_bool("HARNESS_CASE_MEMORY"):
+        return None
+    if agent is not None:
+        if agent.id.startswith("skill:"):
+            return None
+        if getattr(agent, "memoryPolicy", None) in ("off", "profile_only"):
+            return None
+    try:
+        if memory_service.policy.get("memory_enabled") is False:
+            return None
+    except Exception:  # noqa: BLE001 - a policy read failure fails closed
+        return None
+    cases = _case_store(memory_service)
+    if cases is None:
+        return None
+    run_id = request.runId
+    try:
+        run = store.get_run(run_id) or {}
+        completed = run.get("status") == "completed"
+        # Settle every case this run was shown, whether or not it is captured.
+        cases.record_outcome_for_run(run_id, ok=completed)
+        if not completed or not str(output or "").strip():
+            return None
+        executions = store.list_tool_executions(run_id)
+        # The run's own event records: the INNER tool name (a lazy `tool_invoke`
+        # names its target) and the argument KEY names (never values). A case
+        # then teaches the call shape, not just the dispatcher or the order.
+        event_calls: dict[str, dict[str, Any]] = {}
+        try:
+            for event in store.list_events(run_id):
+                if event.get("type") != "tool.requested":
+                    continue
+                data = event.get("data") or {}
+                call_id = str(data.get("toolCallId") or "")
+                if not call_id:
+                    continue
+                keys = data.get("invokedArgumentKeys") or data.get("argumentKeys") or []
+                event_calls[call_id] = {
+                    "name": str(data.get("invokedTool") or data.get("name") or "").strip(),
+                    "argumentKeys": [str(key) for key in keys][:20] if isinstance(keys, list) else [],
+                }
+        except Exception:  # noqa: BLE001 - event metadata is additive
+            event_calls = {}
+        tools = []
+        for row in executions:
+            call_id = str(row.get("toolCallId") or "")
+            # `tool_invoke` executes the inner tool with an `invoke_...` call id.
+            # The OUTER call's event already maps to that inner tool with its
+            # argument keys, so the inner row would duplicate it without keys.
+            if call_id.startswith("invoke_"):
+                continue
+            meta = event_calls.get(call_id) or {}
+            entry: dict[str, Any] = {
+                "name": meta.get("name") or row.get("name"),
+                "ok": bool(row.get("ok")),
+            }
+            if meta.get("argumentKeys"):
+                entry["argumentKeys"] = meta["argumentKeys"]
+            tools.append(entry)
+        return cases.capture(
+            query=request.input.query,
+            entity=request.input.ticker,
+            tools=tools,
+            outcome="verified",
+            run_id=run_id,
+            owner_id=getattr(request, "userId", None),
+        )
+    except Exception:  # noqa: BLE001 - capture must never break a run
+        return None
+
+
+def close_case_uses(
+    request: RunRequest,
+    memory_service: Optional[Any],
+    *,
+    ok: bool = False,
+) -> int:
+    """Settle a non-success terminal path against injected cases. Best-effort."""
+    if memory_service is None:
+        return 0
+    cases = _case_store(memory_service)
+    if cases is None:
+        return 0
+    try:
+        return cases.record_outcome_for_run(request.runId, ok=ok)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 __all__ = [
     "_agent_tool_names",
+    "_case_context",
+    "capture_verified_case",
+    "close_case_uses",
     "_repo_map_context",
     "_apply_memory_intent",
     "_create_explicit_skill_draft",

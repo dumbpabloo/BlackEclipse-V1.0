@@ -1,22 +1,104 @@
 ---
-title: Harness — Personal Memory (facts, transcript search, learned preferences)
+title: Harness — Personal Memory (facts, transcript search, learned preferences, worked cases)
 status: Current
-last-verified: 2026-11-08
+last-verified: 2026-12-05
 ---
 
 # Personal Memory
 
-Eclipse exposes one personal-memory product with three distinct pillars:
+Eclipse exposes one personal-memory product with four distinct pillars:
 
 | Pillar | What it is | Owning module |
 |---|---|---|
 | **Durable facts** | Small, scoped, provenance-labelled declarative facts injected every turn. | `python/harness/eclipse_memory/{service,decision,retrieval,profile}.py` |
 | **Transcript search** | On-demand search over prior sessions. Never injected; cited when used. | `python/harness/session_index.py` + `SessionMessage`/`SessionMessageFts` |
 | **Learned preferences** | Style/format preferences inferred only from repeated, consistent behaviour; confirmed by the user before recall. | `python/harness/eclipse_memory/preferences.py` |
+| **Worked cases** | A clean completed run's tool trajectory, injected as a similar-task procedure hint. Never evidence. | `python/harness/eclipse_memory/cases.py` |
 
-All three share one database (`eclipse-memory.db`) and one write gate
+All four share one database (`eclipse-memory.db`) and one write gate
 (`eclipse_memory/decision.py`). There is no second memory engine, no second
 database and no new agent runtime.
+
+## Worked cases
+
+`MemoryCase` stores the *procedure* a run used, never its values: tool names,
+success flags, **argument key names** (no values), the task text, the entity, and
+a deterministic critique. The keys are read from the run's `tool.requested`
+events and rendered as `tool(arg1, arg2)`, so a case teaches the call shape (for
+example `finance_series(input, metric, observations, options)`) instead of only
+the tool order. When progressive disclosure routes the call through `tool_invoke`,
+the event records the **inner** tool and its keys, so the captured case names what
+actually ran rather than the dispatcher. `test_memory_cases.py` proves this end to
+end through a real `execute_run`: two lazy `tool_invoke` calls persist a
+`MemoryCase` naming `bench_fetch(days, symbol)` and `bench_calc(inputs, metric)`,
+not `tool_invoke(arguments, name)`. A case is
+captured only when the run **completed with a non-empty answer, at least two tool
+calls, and no failed call** — a trajectory with a failure is not a worked shape.
+The signature (sorted query tokens + the owner) dedupes one task class per user,
+so a repeat updates the existing row instead of creating a duplicate and two
+users with the same task never overwrite each other. Cases are **owner-scoped**
+(migration 39 adds `ownerId`): retrieval filters the exact owner, and anonymous
+cases are a separate bucket, so one user's task text can never be injected into
+another's run. The bounded task text is redacted through the session secret-span
+redactor before storage.
+
+Retrieval is deterministic token overlap (no embedding dependency). The floor is
+high (`0.5` of the query's tokens) and the default is ONE case, because the live
+A/B showed no quality gain and a weakly-similar hint can add exploration cost.
+Ranking is `0.7 × overlap + 0.3 × measured success rate` plus a bounded entity
+bonus. An unmeasured case carries a neutral 0.5 prior, never a fabricated 1.0.
+
+The block is injected as **unverified context**: it may suggest a tool order, but
+it can never supply a figure, a source or a permission. Every injection is
+recorded in `MemoryCaseUse` against the run, and the run's terminal status is
+written back to the case (`successes`/`uses`), so a case that is shown and then
+followed by a failed run cannot inflate its rate. Cases are never auto-enabled as
+skills; procedural promotion stays the existing operator-gated skill path.
+
+Policy: `memory_enabled=false` or an agent `memoryPolicy` of `off`/`profile_only`
+suppresses retrieval and capture entirely.
+
+### Measurement
+
+`python/harness/evaluation/case_memory_benchmark.py` is the frozen A/B for the
+feature. Matched tasks run through the **real** `execute_run` graph twice; the
+only axis that changes is whether `_case_context` injects a verified trajectory.
+A deterministic simulator follows the injected shape when present and a naive
+(dependency-violating) order otherwise, so the comparison measures whether recall
+corrects a known procedure failure — it is **not** a provider/model measurement
+(live-model quality is reported `unmeasured`). One control task has no seeded
+case and must show zero delta. The adoption verdict requires a quality gain, no
+control regression, and retrieval within `50 ms` / `1,200` injected chars; a
+neutral or over-budget result is `adopted: false`. Run it with
+`python -m harness.evaluation.case_memory_benchmark`.
+
+`run_live_suite(service, model_settings)` is the live tier: the same matched
+tasks through the production service with a real model, toggling
+`HARNESS_CASE_MEMORY` and reporting tool COVERAGE (equivalent tools accepted) and
+the per-task delta. It is **measurement only** — a live run has no frozen control,
+so it never auto-adopts. It returns `status: "unmeasured"` with the real reason
+(`PROVIDER_ERROR`, no service, an incomplete arm) rather than a fabricated
+delta. The front door runs it with the app's configured model:
+`npm run eval:case-memory-live`. `scripts/case-memory-benchmark-live.ts` resolves
+`llm_config` from `jdds.db`, decrypts the stored key with the app's
+`decryptSecret`, and passes `provider:model` + key/base URL to Python through
+env — the Python service itself never reads the JDdS vault. `--dry-run` resolves
+and reports the provider/model/key source without making a call. The default live
+tasks are **bridge-free real tools** (`finance_calc` / `finance_metrics`); the
+market tasks are behind `--live-market` because they need the Next data bridge.
+Each arm is bounded (`ECLIPSE_CASE_MEMORY_LIVE_TIMEOUT_S`, default 180 s), and a
+`tool_invoke` target is read from its completed card so progressive disclosure is
+graded on what actually ran. The live tier also grades the **numeric answer** against the engine's own offline
+value (`expected_values` + a relative tolerance; a prose sign flip is accepted).
+Latest measured run (`opencode-go` / `deepseek-v4.1-flash`, adversarial set):
+both tasks completed in both arms, coverage/sequence/numeric all **1.0**, and
+**numericDelta 0.0**, with the with-case arm ~4.5 s slower on average. Simple and
+harder catalogue-first sets earlier also showed 0.0. **No measured quality gain,
+so recall stays at one high-overlap case and the feature is opt-in.** `HARNESS_CASE_MEMORY` now
+defaults **off**: the live A/B shows no quality gain and the with-case Sortino arm
+timed out while the baseline completed, so an unproven prompt/exploration cost is
+not shipped by default. Set it `on` (or run the benchmark, which does so
+explicitly) to enable recall and capture.
 
 ## Learned preferences
 
