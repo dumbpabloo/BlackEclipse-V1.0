@@ -68,6 +68,28 @@ def _prune_media_messages(messages: list[BaseMessage], keep: int = 8) -> list[Ba
     return [message for i, message in enumerate(messages) if i not in drop]
 
 
+def invoked_call(name: str, args: dict[str, Any]) -> Optional[tuple[str, list[str]]]:
+    """The INNER tool a `tool_invoke` call reaches, plus its argument keys.
+
+    Progressive disclosure routes real calls through `tool_invoke`; recording the
+    dispatcher would teach `tool_invoke(arguments, name)` instead of
+    `finance_series(metric, observations, ...)`. Keys only, never values.
+    """
+    if name != "tool_invoke" or not isinstance(args, dict):
+        return None
+    target = str(args.get("name") or "").strip()
+    if not target or target == "tool_invoke":
+        return None
+    raw = args.get("arguments")
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw) if raw.strip() else {}
+        except ValueError:
+            raw = {}
+    keys = sorted(str(key) for key in raw)[:20] if isinstance(raw, dict) else []
+    return target, keys
+
+
 def resolve_parallel_safe(registry: Any, name: str) -> bool:
     """Whether this call may share a batch. Explicit opt-in only."""
     tool = registry.get(name) if hasattr(registry, "get") else None
@@ -203,6 +225,28 @@ class ToolTurn:
         # retry after new evidence). See the original loop's contract.
         seen_calls: dict[str, int] = {}
 
+        # Dependency preflight evidence: a SUCCESSFUL prior execution in this run,
+        # plus calls earlier in this same model turn (the turn dispatches in the
+        # order the model issued them). A blocked call is never added.
+        prior_tools: set[str] = set()
+        try:
+            for row in d.store.list_tool_executions(d.request.runId):
+                if row.get("ok"):
+                    prior_tools.add(str(row.get("name") or "").lower())
+        except Exception:  # noqa: BLE001 - a missing ledger disables prior evidence only
+            prior_tools = set()
+        # `read_tool_output` declares the `$tool_output` sentinel: a handle id is
+        # engine-generated, so the call is invalid until this run has one.
+        try:
+            from .tool_outputs import _store_for  # noqa: PLC0415
+
+            _outputs = _store_for(d.ctx)
+            if _outputs is not None and _outputs.has_outputs(d.request.runId):
+                prior_tools.add("$tool_output")
+        except Exception:  # noqa: BLE001 - no store means the sentinel stays unmet
+            pass
+        earlier_names: list[str] = []
+
         slots: list[_Slot] = []
         halted: Optional[GuardrailDecision] = None
         for index, call in enumerate(calls):
@@ -254,9 +298,18 @@ class ToolTurn:
             safe_args = slot.args if isinstance(slot.args, dict) else {}
             detail = tool_detail(slot.name, safe_args)
             code_preview = tool_code_preview(slot.name, safe_args)
+            invoked = invoked_call(slot.name, safe_args)
             await d.emitter.emit("tool.requested", {
                 "name": slot.name, "toolCallId": slot.call_id,
                 "step": state.get("step"),
+                # Names only, never a value: a worked case can teach the argument
+                # CONVENTION (e.g. `finance_series(input=...)`) without storing
+                # the user's data or a secret.
+                "argumentKeys": sorted(str(key) for key in safe_args)[:20],
+                # A lazy `tool_invoke` is recorded as the INNER tool, so a captured
+                # case names what actually ran and its call shape.
+                **({"invokedTool": invoked[0], "invokedArgumentKeys": invoked[1]}
+                   if invoked else {}),
                 **({"detail": detail} if detail else {}),
                 **({"codePreview": code_preview} if code_preview else {}),
             })
@@ -287,6 +340,8 @@ class ToolTurn:
                     tool_call_id=slot.call_id, name=slot.name, ok=bool(already["ok"]),
                     text=already["text"],
                 )
+                if already["ok"]:
+                    earlier_names.append(slot.name)
                 continue
             if already is not None and already_state in ("started", "unknown"):
                 if slot.effectful:
@@ -323,6 +378,32 @@ class ToolTurn:
                 failure_details.append({"name": slot.name, "code": "TOOL_FORBIDDEN"})
                 continue
             seen_calls[slot.key] = seen_calls.get(slot.key, 0) + 1
+
+            # Dependency preflight (compute-before-fetch): a declared prerequisite
+            # or an explicit `$tool:<name>` argument reference must already have
+            # completed — or appear earlier in this turn. Refuse BEFORE any hook,
+            # effect or dispatch, and tell the model exactly what to run first.
+            from .tool_dependencies import preflight_message, unmet_requirements  # noqa: PLC0415
+
+            unmet = unmet_requirements(
+                d.registry, slot.name, safe_args, prior_tools | set(earlier_names),
+            )
+            if unmet:
+                slot.mode = "preflight"
+                slot.result_text = preflight_message(slot.name, unmet)
+                await d.emitter.emit(
+                    "tool.preflight_blocked",
+                    {
+                        "name": slot.name, "toolCallId": slot.call_id,
+                        "code": "TOOL_DEPENDENCY_UNMET", "unmet": unmet,
+                    },
+                )
+                tool_errors += 1
+                failure_details.append(
+                    {"name": slot.name, "code": "TOOL_DEPENDENCY_UNMET"}
+                )
+                continue
+            earlier_names.append(slot.name)
 
             veto = await d.hook(
                 "before_tool_call",
@@ -450,7 +531,7 @@ class ToolTurn:
                     ToolMessage(content=slot.result_text, tool_call_id=slot.call_id)
                 )
                 continue
-            if slot.mode in ("halted", "skipped"):
+            if slot.mode in ("halted", "skipped", "preflight"):
                 out_messages.append(
                     ToolMessage(content=slot.result_text, tool_call_id=slot.call_id)
                 )
@@ -806,6 +887,7 @@ __all__ = [
     "GUARDRAIL_EVENT",
     "ToolTurn",
     "ToolTurnDeps",
+    "invoked_call",
     "resolve_parallel_safe",
     "stable_key",
 ]
