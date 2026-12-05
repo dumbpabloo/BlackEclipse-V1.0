@@ -197,6 +197,13 @@ FLAG_SPECS: dict[str, FlagSpec] = {
         minimum=1, maximum=50, owner="W3",
         description="Advertised-schema budget before disclosure activates",
     ),
+    "HARNESS_CASE_MEMORY": _spec(
+        "HARNESS_CASE_MEMORY", "bool", "off", owner="W3",
+        description="Inject verified prior tool trajectories as unverified context "
+                    "(case-based memory) and capture clean runs as cases. OFF by "
+                    "default: the live A/B shows no quality gain yet and one arm "
+                    "timed out with the case injected; opt in only with new evidence",
+    ),
     # W4 — autonomy. `HARNESS_AUTONOMY` predates W4 and is the GLOBAL
     # unattended-action kill switch (read by recovery/envelope.py; absent = on).
     # W4's engine has its own mode flag so enabling the goal loop cannot silently
