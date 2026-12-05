@@ -28,6 +28,43 @@ export interface CatalogProvider {
 
 export type ModelCatalog = Record<string, CatalogProvider>;
 
+// ── Local catalog cache ─────────────────────────────────────────────────────
+// The runtime catalog changes only when the operator installs/pulls a model, so
+// a cold Python probe on every Settings visit made the AI pane feel slow. Keep
+// the last successful catalog in localStorage: the hook paints it synchronously
+// on mount and revalidates in the background. It is a convenience list, never an
+// allowlist — nothing here gates a typed model id.
+const CATALOG_STORAGE_KEY = "eclipse_model_catalog_v1";
+
+function isCatalog(value: unknown): value is ModelCatalog {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  return Object.values(value as Record<string, unknown>).every(
+    (provider) => provider && typeof provider === "object" && typeof (provider as { id?: unknown }).id === "string",
+  );
+}
+
+/** Last-known catalog, for an instant first paint. Never throws. */
+export function readCachedModelCatalog(): ModelCatalog {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(CATALOG_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    return isCatalog(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeCachedModelCatalog(catalog: ModelCatalog): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(catalog));
+  } catch {
+    /* quota / private mode — the in-memory promise still serves this session */
+  }
+}
+
 let cached: Promise<ModelCatalog> | null = null;
 
 async function loadCatalog(): Promise<ModelCatalog> {
@@ -38,6 +75,9 @@ async function loadCatalog(): Promise<ModelCatalog> {
   for (const provider of body.providers ?? []) {
     if (provider?.id) map[provider.id] = provider;
   }
+  // Only a non-empty answer is worth persisting; a cold runtime returns nothing
+  // and must not erase the list a previous session already proved.
+  if (Object.keys(map).length > 0) writeCachedModelCatalog(map);
   return map;
 }
 
@@ -62,7 +102,7 @@ const CATALOG_RETRY_MS = 1500;
 const CATALOG_MAX_ATTEMPTS = 3;
 
 export function useModelCatalog(): ModelCatalog {
-  const [catalog, setCatalog] = useState<ModelCatalog>({});
+  const [catalog, setCatalog] = useState<ModelCatalog>(() => readCachedModelCatalog());
   useEffect(() => {
     let live = true;
     const timers: ReturnType<typeof setTimeout>[] = [];

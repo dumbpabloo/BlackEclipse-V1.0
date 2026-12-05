@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { loadModelCatalog, modelsForProvider, type ModelCatalog } from "./model-catalog";
+import {
+  loadModelCatalog,
+  modelsForProvider,
+  readCachedModelCatalog,
+  type ModelCatalog,
+} from "./model-catalog";
 
 describe("model-catalog helpers", () => {
   const catalog: ModelCatalog = {
@@ -48,6 +53,39 @@ describe("loadModelCatalog", () => {
       const retried = await loadModelCatalog();
       expect(retried.ollama.models).toEqual(["kimi-k3:cloud"]);
       expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("hydrates the last successful catalog synchronously (instant AI paint)", () => {
+    const store = new Map<string, string>();
+    store.set(
+      "eclipse_model_catalog_v1",
+      JSON.stringify({ openai: { id: "openai", models: ["gpt-4o"] } }),
+    );
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => store.set(key, value),
+      },
+    });
+    try {
+      expect(readCachedModelCatalog().openai.models).toEqual(["gpt-4o"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("ignores a corrupt or malformed cached catalog", () => {
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: () => "{not json",
+        setItem: () => undefined,
+      },
+    });
+    try {
+      expect(readCachedModelCatalog()).toEqual({});
     } finally {
       vi.unstubAllGlobals();
     }
