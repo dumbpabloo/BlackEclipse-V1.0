@@ -52,7 +52,11 @@ describe('share panel pieces', () => {
 
   it('renders a link with its state, opens and revoke action', () => {
     const html = renderToStaticMarkup(
-      <ShareLinkRow share={link()} onRevoke={() => {}} onOpenComments={() => {}} />,
+      <ShareLinkRow
+        share={link({ expiresAt: new Date(Date.now() + 7.5 * 86_400_000).toISOString() })}
+        onRevoke={() => {}}
+        onOpenComments={() => {}}
+      />,
     );
     expect(html).toContain('shr_abc123');
     expect(html).toContain('Expires in');
