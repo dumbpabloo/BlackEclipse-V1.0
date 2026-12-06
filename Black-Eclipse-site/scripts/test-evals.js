@@ -51,6 +51,7 @@ if (!py) {
 const launcher = [
   "import sys",
   `sys.path.insert(0, ${JSON.stringify(pythonDir)})`,
+  "from harness.evaluation.gate import run_offline_gate, format_gate_report",
   "from harness.eclipse_memory.eval import run_evaluation, check_thresholds, format_report",
   "from harness.eclipse_memory.eval.contradictions import (",
   "    run_contradiction_evaluation, check_contradiction_thresholds, format_contradiction_report",
@@ -103,7 +104,6 @@ const launcher = [
   // Agent Evaluation system (offline tier): runs the real runtime against the
   // deterministic benchmark on a PRIVATE temp DB and gates on the safety /
   // hallucination / refusal floors. Per-category, never a blended score.
-  "from harness.evaluation.gate import run_offline_gate, format_gate_report",
   "_es = run_offline_gate()",
   "[print('  ' + l) for l in format_gate_report(_es)]",
   "failed += [] if _es.passed else ['evaluation']",
