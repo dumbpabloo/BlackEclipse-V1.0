@@ -114,7 +114,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                               handleSymbolClick(stock.symbol, stock.name, stock, e);
                             }}
                             title="Ctrl+click to open in new tab"
-                            className="py-1 px-2 border border-border/30 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap"
+                            className="py-3 px-4 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap"
                           >
                             {stock.symbol}
                           </td>
@@ -148,7 +148,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                             )}
                           </td>
                           <td className={cn(
-                            "py-1 px-2 border border-border/30 text-right font-mono font-bold whitespace-nowrap",
+                            "py-3 px-4 text-right font-mono font-bold whitespace-nowrap",
                             isPositive ? 'text-emerald-400' : 'text-rose-400'
                           )}>
                             {stock.priceMissing || !stock.price || stock.price <= 0 ? (
@@ -325,7 +325,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                                   handleSymbolClick(stock.symbol, stock.name, stock, e);
                                 }}
                                 title="Ctrl+click to open in new tab"
-                                className="py-2 px-2 border border-border/30 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap"
+                                className="py-3 px-4 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap"
                               >
                                 {stock.symbol}
                               </td>
@@ -335,7 +335,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                                   handleSymbolClick(stock.symbol, stock.name, stock, e);
                                 }}
                                 title="Ctrl+click to open in new tab"
-                                className="py-2 px-2 border border-border/30 text-foreground/85 truncate max-w-[130px] whitespace-nowrap hover:underline"
+                                className="py-3 px-4 text-foreground/85 truncate max-w-[130px] whitespace-nowrap hover:underline"
                               >
                                 {stock.name}
                               </td>
@@ -364,7 +364,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                                 )}
                               </td>
                               <td className={cn(
-                                "py-2 px-2 border border-border/30 text-right font-mono font-bold whitespace-nowrap",
+                                "py-3 px-4 text-right font-mono font-bold whitespace-nowrap",
                                 isPositive ? 'text-emerald-400' : 'text-rose-400'
                               )}>
                                 {stock.priceMissing || !stock.price || stock.price <= 0 ? (
@@ -373,7 +373,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                                   `${isPositive ? '+' : ''}${stock.changePercent.toFixed(2)}%`
                                 )}
                               </td>
-                              <td className="py-3 px-4 font-mono text-foreground/75 whitespace-nowrap">
+                              <td className="py-3 px-4 text-right font-mono text-foreground/75 whitespace-nowrap">
                                 <div className="flex flex-col gap-1 w-24 ml-auto">
                                   <div className="text-right">{stock.marketCap}</div>
                                   <div className="w-full h-1 bg-accent/40 rounded-full overflow-hidden">

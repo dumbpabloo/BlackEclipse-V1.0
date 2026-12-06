@@ -88,7 +88,7 @@ export function MarketTables(props: MarketTablesProps) {
                           <td
                             onClick={(e) => handleSymbolClick(pair.symbol, pair.name, { price: pair.price, changePercent: pair.changePct }, e)}
                             title="Ctrl+click to open in new tab"
-                            className="py-1 px-2 border border-border/30 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
+                            className="py-3 px-4 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
                           >
                             {pair.symbol.replace('=X', '')}
                           </td>
@@ -99,7 +99,7 @@ export function MarketTables(props: MarketTablesProps) {
                             {pair.found ? formatUsdPrice(pair.symbol, pair.price) : '—'}
                           </td>
                           <td className={cn(
-                            "py-1 px-2 border border-border/30 text-right font-mono font-bold whitespace-nowrap",
+                            "py-3 px-4 text-right font-mono font-bold whitespace-nowrap",
                             isPositive ? 'text-emerald-400' : 'text-rose-400'
                           )}>
                             {pair.found ? `${isPositive ? '+' : ''}${pair.changePct.toFixed(2)}%` : '—'}
@@ -157,7 +157,7 @@ export function MarketTables(props: MarketTablesProps) {
                           <td
                             onClick={(e) => handleSymbolClick(c.symbol, c.name, { price: c.price, changePercent: c.changePct }, e)}
                             title="Ctrl+click to open in new tab"
-                            className="py-1 px-2 border border-border/30 font-bold text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
+                            className="py-3 px-4 font-bold text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
                           >
                             {c.name}
                           </td>
@@ -167,7 +167,7 @@ export function MarketTables(props: MarketTablesProps) {
                             {c.found ? formatUsdPrice(c.symbol, c.price) : '—'}
                           </td>
                           <td className={cn(
-                            "py-1 px-2 border border-border/30 text-right font-mono font-bold whitespace-nowrap",
+                            "py-3 px-4 text-right font-mono font-bold whitespace-nowrap",
                             isPositive ? 'text-emerald-400' : 'text-rose-400'
                           )}>
                             {c.found ? `${isPositive ? '+' : ''}${c.changePct.toFixed(2)}%` : '—'}
