@@ -42,6 +42,13 @@ _FIELD_ENV: dict[str, str] = {
     "lessonRetire": "HARNESS_RSL_LESSON_RETIRE",
     "lessonTransfer": "HARNESS_RSL_LESSON_TRANSFER",
     "modelProposer": "HARNESS_RSL_MODEL_PROPOSER",
+    # Diagnosis: read recorded failures before proposing (DGM's self-modify
+    # step). Off by default; the deterministic recurrence path is unchanged.
+    "diagnose": "HARNESS_RSL_DIAGNOSE",
+    "diagnoseMaxEvidence": "HARNESS_RSL_DIAGNOSE_MAX_EVIDENCE",
+    # Transfer probe: check a lift on a held-out set / other model at promotion.
+    "transferProbe": "HARNESS_RSL_TRANSFER_PROBE",
+    "transferMinTasks": "HARNESS_RSL_TRANSFER_MIN_TASKS",
     "codeBenchmark": "HARNESS_RSL_CODE_BENCHMARK",
     "canary": "HARNESS_RSL_CANARY",
     "canarySplit": "HARNESS_RSL_CANARY_SPLIT",
@@ -162,6 +169,10 @@ class RSLConfig:
     lesson_retire: bool = False
     lesson_transfer: bool = False
     model_proposer: bool = False
+    diagnose: bool = False
+    diagnose_max_evidence: int = 8
+    transfer_probe: bool = False
+    transfer_min_tasks: int = 5
     code_benchmark: bool = False
     canary: bool = False
     canary_split: str = 'held_out'
@@ -249,6 +260,14 @@ class RSLConfig:
             lesson_retire=_env_bool(env, "HARNESS_RSL_LESSON_RETIRE", False),
             lesson_transfer=_env_bool(env, "HARNESS_RSL_LESSON_TRANSFER", False),
             model_proposer=_env_bool(env, "HARNESS_RSL_MODEL_PROPOSER", False),
+            diagnose=_env_bool(env, "HARNESS_RSL_DIAGNOSE", False),
+            diagnose_max_evidence=_env_int(
+                env, "HARNESS_RSL_DIAGNOSE_MAX_EVIDENCE", 8, 1, 8,
+            ),
+            transfer_probe=_env_bool(env, "HARNESS_RSL_TRANSFER_PROBE", False),
+            transfer_min_tasks=_env_int(
+                env, "HARNESS_RSL_TRANSFER_MIN_TASKS", 5, 2, 200,
+            ),
             code_benchmark=_env_bool(env, "HARNESS_RSL_CODE_BENCHMARK", False),
             canary=_env_bool(env, "HARNESS_RSL_CANARY", False),
             canary_split=str(env.get("HARNESS_RSL_CANARY_SPLIT", "held_out")),
@@ -339,6 +358,10 @@ class RSLConfig:
             "lessonRetire": self.lesson_retire,
             "lessonTransfer": self.lesson_transfer,
             "modelProposer": self.model_proposer,
+            "diagnose": self.diagnose,
+            "diagnoseMaxEvidence": self.diagnose_max_evidence,
+            "transferProbe": self.transfer_probe,
+            "transferMinTasks": self.transfer_min_tasks,
             "codeBenchmark": self.code_benchmark,
             "canary": self.canary,
             "canarySplit": self.canary_split,
