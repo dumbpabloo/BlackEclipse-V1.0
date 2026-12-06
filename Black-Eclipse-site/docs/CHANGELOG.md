@@ -6,6 +6,34 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-05
 
+- **feat(self-improvement): DGM borrowings — diagnosis from failures, two fitness
+  axes, a transfer probe, an instrumentation guard and an archive tree.** New
+  `python/harness/self_improvement/{diagnosis,loop_diagnosis,fitness,transfer,evidence,instrumentation}.py`.
+  `RSLLoop.diagnose` reads `EvaluationStore.list_failures`, derives ONE inert
+  capability proposal, and validates it through the existing frozen-target,
+  evidence-integrity and `propose_ops` guards; the propose tick falls back to it
+  only when `HARNESS_RSL_DIAGNOSE=on`. `fitness.py` keeps the general corpus and
+  the `code/selfbuild_eval` axis separate (`blended: None`) and names `overfit`
+  when general rises while self-build regresses. `transfer.py` runs the existing
+  paired bootstrap on optimization/held-out/cross-model arms and returns
+  `transfers|overfit|no_optimization_lift|inconclusive`. `instrumentation.py`
+  refuses ops that write an evidence path or drop a named marker, wired into
+  `proposer._validated_proposal`/`propose_from_ops` (the paper's node-114 attack).
+  `archive.build_tree` + `src/lib/harness/rsl-lineage.ts` +
+  `rsl-lineage-tree.tsx` render the archive lineage (depth, best path, dips,
+  null utility) inside `rsl-control-panel.tsx`. Verified in the desktop window:
+  the webpack `next build` succeeded (BUILD_ID `dPZ2dBlJd8MbsUKOk9eC0`, 14.5 min)
+  and was promoted to Stable; the Skills → Operations → Experiments panel renders
+  "How Eclipse got here" with its legend and honest empty state. Config:
+  `HARNESS_RSL_DIAGNOSE[_MAX_EVIDENCE]`, `HARNESS_RSL_TRANSFER_PROBE[_MIN_TASKS]`,
+  accepted by the hot-config route. Best-of-N stays an explicit non-goal:
+  `propose_many(k)` + `recursion.py` + `selection.py` already are that pipeline,
+  and a second ranker would duplicate selection (recorded in the doc).
+  Tests: `test_rsl_{diagnosis,fitness,transfer,evidence,instrumentation,archive_tree}.py`
+  (+40) and `rsl-lineage.test.ts` (+6); existing RSL/size suites still pass.
+  docs updated: `docs/self-improvement/dgm-borrowings.md` (new),
+  `docs/harness/decisions.md` (ADR-H382), `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
 - **feat(finance): a stated figure that contradicts the run's own retrieved value is
   now disclosed, not shipped as clean.** `finance_facts/enforce.py` gained a
   deterministic value-fidelity check alongside the existing exclusion/conflict

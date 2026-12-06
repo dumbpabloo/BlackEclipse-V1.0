@@ -378,3 +378,11 @@ approved.
 
 See ADR-H316 for the decision and `docs/harness/architecture.md` for the module
 map.
+
+## v4.1 — DGM borrowings
+
+The gaps this plan left open (a diagnosis step, a self-build fitness axis, a
+transfer probe, an instrumentation guard and an archive tree) are specified and
+implemented in `docs/self-improvement/dgm-borrowings.md` (ADR-H382). They add no
+new loop, store or evaluator; `HARNESS_RSL_DIAGNOSE` and
+`HARNESS_RSL_TRANSFER_PROBE` are off by default.
