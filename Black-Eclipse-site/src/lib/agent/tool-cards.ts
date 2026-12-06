@@ -18,7 +18,7 @@ export interface ToolCardField {
 export interface ToolCardColumn {
   key: string;
   label: string;
-  align?: "left" | "right";
+  align?: "left" | "center" | "right";
 }
 
 export interface ToolCardTable {
