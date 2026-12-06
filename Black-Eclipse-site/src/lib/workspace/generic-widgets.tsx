@@ -149,7 +149,7 @@ export function DataTableWidget({ placement }: { placement: WidgetPlacement }) {
                       className={cn(
                         'border-b border-white/10 px-3 text-[9px] font-mono font-semibold uppercase tracking-widest text-muted-foreground/80 whitespace-nowrap',
                         dense ? 'py-1.5' : 'py-2.5',
-                        col.align === 'right' ? 'text-right' : 'text-left',
+                        col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left',
                       )}
                     >
                       {col.label}
@@ -166,7 +166,7 @@ export function DataTableWidget({ placement }: { placement: WidgetPlacement }) {
                         className={cn(
                           'border-b border-white/5 px-3 tabular-nums text-muted-foreground whitespace-nowrap',
                           dense ? 'py-1.5' : 'py-2.5',
-                          col.align === 'right' ? 'text-right' : 'text-left',
+                          col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left',
                         )}
                       >
                         {row[col.key] == null ? '—' : String(row[col.key])}
