@@ -96,6 +96,8 @@ export interface PromptLabBinding {
   rollbackTo: string;
   activatedBy: string;
   activatedAt: string;
+  target?: PromptLabTarget;
+  variantText?: string;
 }
 
 export interface PromptLabOpportunityInput {
@@ -122,6 +124,11 @@ export interface PromptLabSessionInput {
   stageSplit?: string;
   opportunityId?: string;
   agent?: string;
+  /** Server-side only: resolve the stored provider key; never sent to Python. */
+  useStoredModel?: boolean;
+  provider?: string;
+  model?: string;
+  baseUrl?: string;
 }
 
 export interface PromptLabSessionResult {
