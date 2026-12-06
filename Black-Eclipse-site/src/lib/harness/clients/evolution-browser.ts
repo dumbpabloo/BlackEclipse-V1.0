@@ -43,6 +43,14 @@ import type {
   EvolutionSurfaceExperimentResult,
   EvolutionSurfacePreview,
 } from "./evolution-client";
+import type {
+  PromptLabBinding,
+  PromptLabOpportunity,
+  PromptLabOpportunityInput,
+  PromptLabSession,
+  PromptLabSessionInput,
+  PromptLabSessionResult,
+} from "./prompt-lab-client";
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, {
@@ -442,4 +450,79 @@ export async function applyEvolutionAutonomyBrowser(
     `/api/evolution/states/${encodeURIComponent(stateId)}/autonomy-apply`,
     { method: "POST", body: "{}" },
   );
+}
+
+export async function listPromptLabOpportunitiesBrowser(
+  input: { status?: string; limit?: number } = {},
+): Promise<PromptLabOpportunity[]> {
+  const params = new URLSearchParams();
+  if (input.status) params.set("status", input.status);
+  params.set("limit", String(input.limit ?? 50));
+  const body = await api<{ opportunities: PromptLabOpportunity[] }>(
+    `/api/evolution/prompt-lab/opportunities?${params.toString()}`,
+  );
+  return body.opportunities ?? [];
+}
+
+export async function createPromptLabOpportunityBrowser(
+  input: PromptLabOpportunityInput,
+): Promise<PromptLabOpportunity> {
+  const body = await api<{ opportunity: PromptLabOpportunity }>(
+    "/api/evolution/prompt-lab/opportunities",
+    { method: "POST", body: JSON.stringify(input) },
+  );
+  return body.opportunity;
+}
+
+export async function listPromptLabSessionsBrowser(limit = 50): Promise<PromptLabSession[]> {
+  const body = await api<{ sessions: PromptLabSession[] }>(
+    `/api/evolution/prompt-lab/sessions?limit=${encodeURIComponent(String(limit))}`,
+  );
+  return body.sessions ?? [];
+}
+
+export async function getPromptLabSessionBrowser(id: string): Promise<PromptLabSession> {
+  const body = await api<{ session: PromptLabSession }>(
+    `/api/evolution/prompt-lab/sessions/${encodeURIComponent(id)}`,
+  );
+  return body.session;
+}
+
+export async function startPromptLabSessionBrowser(
+  input: PromptLabSessionInput,
+): Promise<PromptLabSessionResult> {
+  return api<PromptLabSessionResult>("/api/evolution/prompt-lab/sessions", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function stagePromptLabSessionBrowser(
+  id: string,
+  input: { baseSnapshot?: Record<string, unknown>; taskIds?: string[]; split?: string; scope?: string; agent?: string } = {},
+): Promise<{ success: boolean; staged: Record<string, unknown> }> {
+  return api<{ success: boolean; staged: Record<string, unknown> }>(
+    `/api/evolution/prompt-lab/sessions/${encodeURIComponent(id)}/stage`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+
+export async function listPromptLabBindingsBrowser(
+  targetId?: string,
+): Promise<PromptLabBinding[]> {
+  const query = targetId ? `?targetId=${encodeURIComponent(targetId)}` : "";
+  const body = await api<{ bindings: PromptLabBinding[] }>(
+    `/api/evolution/prompt-lab/bindings${query}`,
+  );
+  return body.bindings ?? [];
+}
+
+export async function savePromptLabBindingBrowser(
+  input: PromptLabBinding,
+): Promise<PromptLabBinding> {
+  const body = await api<{ binding: PromptLabBinding }>(
+    "/api/evolution/prompt-lab/bindings",
+    { method: "POST", body: JSON.stringify(input) },
+  );
+  return body.binding;
 }

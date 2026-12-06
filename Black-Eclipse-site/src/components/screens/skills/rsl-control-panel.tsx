@@ -50,6 +50,7 @@ import {
 import { SurfaceActivationCard } from "./surface-activation-card";
 import { RslWeeklyCard } from "./rsl-weekly-card";
 import { RslLabCard } from "./rsl-lab-card";
+import { PromptLabCard } from "./prompt-lab-card";
 import { RslCorpusCard } from "./rsl-corpus-card";
 import { RslLineageTree } from "./rsl-lineage-tree";
 import { RslAutonomyCard } from "./rsl-autonomy-card";
@@ -457,6 +458,7 @@ export function RslControlPanel({
     <section className="glass-card-subtle p-4">
       <RslWeeklyCard className="mb-3" />
       <RslLabCard className="mb-3" />
+      <PromptLabCard className="mb-3" />
       <RslCorpusCard className="mb-3" />
       <RslAutonomyCard className="mb-3" />
       <div className="flex flex-wrap items-start justify-between gap-2">

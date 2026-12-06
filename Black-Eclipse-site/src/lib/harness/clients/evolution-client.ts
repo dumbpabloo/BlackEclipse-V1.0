@@ -1195,3 +1195,5 @@ export function evolutionStateKey(status: EvolutionStatus): string {
 export function metricLabel(value: number | "UNKNOWN"): string {
   return value === "UNKNOWN" ? "not measured yet" : String(value);
 }
+
+export { request as evolutionRequest };
