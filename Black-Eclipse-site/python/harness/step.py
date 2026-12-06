@@ -31,16 +31,42 @@ from .retry_policy import RetryPolicy, RunDeadline, is_retryable, retry_async
 MODEL_CALL_TIMEOUT_CEILING_S = 300.0
 
 
+def _cache_hint_target(model: Any) -> Any:
+    """The chat model that actually owns `extra_body`.
+
+    `bind_tools` wraps the model in a `RunnableBinding` (langchain-core 1.x
+    names the subclass `_ChatModelBinding`). Attribute READS forward to the
+    bound model, but a write on the wrapper is refused by pydantic
+    ("object has no field 'extra_body'"). Unwrap the binding chain first.
+    """
+    seen: set[int] = set()
+    target = model
+    while id(target) not in seen:
+        seen.add(id(target))
+        bound = getattr(target, "bound", None)
+        if bound is None:
+            break
+        target = bound
+    return target
+
+
 def _drop_prompt_cache_key(model: Any) -> bool:
     """Remove an OpenAI `prompt_cache_key` hint from a built model, once.
 
     Returns True only when a hint was actually present, so the caller cannot
     loop: a second call finds nothing to drop.
     """
-    extra = getattr(model, "extra_body", None)
+    target = _cache_hint_target(model)
+    extra = getattr(target, "extra_body", None)
     if isinstance(extra, dict) and extra.get("prompt_cache_key"):
         remaining = {key: value for key, value in extra.items() if key != "prompt_cache_key"}
-        model.extra_body = remaining or None
+        try:
+            target.extra_body = remaining or None
+        except Exception:  # noqa: BLE001 - a future wrapper must not mask the provider error
+            # The hint could not be removed: report "not dropped" so the caller
+            # re-raises the provider's original rejection instead of retrying an
+            # unchanged request (or, worse, surfacing a pydantic error).
+            return False
         return True
     return False
 
