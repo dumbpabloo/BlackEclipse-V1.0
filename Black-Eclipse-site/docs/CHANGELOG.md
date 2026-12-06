@@ -6,6 +6,37 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-06
 
+- **fix(model): a rejected prompt-cache hint no longer crashes the run.** Tool
+  binding returns a langchain-core 1.x `_ChatModelBinding` (`RunnableBinding`);
+  attribute reads forward to the underlying chat model, but pydantic refuses the
+  write, so the W25 degrade path raised `"_ChatModelBinding" object has no field
+  "extra_body"` as `PROVIDER_ERROR` instead of retrying without the hint (seen on
+  strict OpenAI-compatible providers such as DeepSeek). `step._drop_prompt_cache_key`
+  now unwraps the binding chain and mutates `extra_body` on the model that owns
+  it; if that write is ever refused too, the hint is treated as "not dropped"
+  and the provider's original rejection is re-raised instead of a Python error.
+  Regression tests: `test_a_tool_bound_model_drops_the_key_on_the_bound_model`,
+  `test_an_unsettable_hint_does_not_mask_the_provider_error`.
+  no doc change — bug fix, contract unchanged.
+
+- **fix(ci): make the two remaining red checks honest, and repair the drift smoke.**
+  The Windows Python suite failed two environment-dependent tests: the
+  computed-output e2e now skips (like the other sandbox tests) when
+  `select_backend()`/`interpreter_path()` find no analysis runner, and the PDF
+  page-number footer test now requires Playwright's Chromium, since the
+  Chromium-CLI fallback has no footer template. `renderer_available()` and
+  `renderer_description()` now check that Playwright's browser **binary** is
+  installed rather than only that the package imports, so a missing download is
+  reported as the CLI engine it will actually use. The Windows CI job installs
+  Playwright Chromium (Python CLI, matching the pinned package) so the real
+  footer path is tested. The drift app smoke broke when the first-run gate moved
+  server-side: a fresh checkout had no setup row, so `/` rendered the
+  placeholder. It now sets the explicit `BE_ONBOARDING=complete` override (a new,
+  opt-in escape hatch in `onboardingGateState`), probes `/api/setup` for
+  readiness instead of the whole-shell compile, allows a cold compile several
+  minutes, and captures the dev server's output in the failure. docs updated:
+  `docs/CHANGELOG.md`, `docs/QUICKSTART.md`.
+
 - **feat(self-improvement): Prompt Lab — OPRO-style prompt optimisation, measured
   through the existing evaluator and applied only where evidence says it pays.**
   New `python/harness/self_improvement/prompt_lab/`: bounded `PromptTarget`
