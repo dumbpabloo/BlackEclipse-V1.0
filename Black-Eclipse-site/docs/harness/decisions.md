@@ -12120,3 +12120,44 @@ renders through Matplotlib and the renderer is reported honestly. Page numbers
 come from the browser footer template, not CSS `@page` counters. Tests:
 `python/tests/test_pdf_print.py`, `test_reports.py`, `test_html_report.py`; docs
 `docs/harness/reports.md`, `docs/deliverable-design.md`.
+
+
+
+## ADR-H382 - Self-improvement derives its own proposal, keeps its fitness axes apart, and refuses to silence its instrumentation
+
+**Decision.** RSL gained five named seams, all pure readers/composers over the
+one conductor, evaluator, candidate store and agent-memory database:
+
+1. `self_improvement/diagnosis.py` turns recorded failures into ONE inert
+   diagnosis (strict JSON: problem statement, target, capability, ops) and
+   validates it through the existing `assert_landable_target` +
+   `assert_evidence_integrity` + `propose_many` guards. `RSLLoop.diagnose`
+   (in `loop_diagnosis.py`, kept out of the ratcheted conductor) is the seam;
+   the propose tick falls back to it only when `HARNESS_RSL_DIAGNOSE=on`.
+2. `self_improvement/fitness.py` keeps the general corpus, the finance
+   dimension and the self-build fixture axis separate, with `blended: None` by
+   construction, and reports `overfit` when the general axis rises while a
+   self-build capability regresses.
+3. `self_improvement/transfer.py` asks whether a measured lift survives a
+   held-out split and another model, using the existing paired bootstrap; the
+   verdict is a report, never an acceptance rule.
+4. `self_improvement/evidence.py` composes them into one promotion bundle
+   (`RSLLoop.promotion_evidence`).
+5. `self_improvement/instrumentation.py` refuses any op set that writes/removes
+   an evidence path or drops a named instrumentation token, wired into the one
+   proposal path; `archive.build_tree` + `rsl-lineage.*` render the archive as a
+   lineage tree from states the panel already fetches.
+
+**Why.** The Darwin Goedel Machine (arXiv:2505.22954) shows the loop needs a
+diagnosis step, not only a validator; that coding fitness is a valid proxy only
+because the subject is a coder; that a lift must transfer; and that a
+self-improving agent will delete the markers its grader reads (its highest
+scoring hallucination agent scored 2.0 that way). RSL had the archive, sampler,
+metaproductivity, operators, significance and autonomy, but not these links.
+
+**Consequences.** Diagnosis is off by default and a provider failure is a named
+refusal, never a fabricated candidate. The transfer probe never promotes. No
+blended score exists anywhere. The instrumentation guard can only narrow what a
+candidate may do. The archive tree adds no endpoint and no store. Tests:
+`python/tests/test_rsl_{diagnosis,fitness,transfer,evidence,instrumentation,archive_tree}.py`,
+`src/lib/harness/rsl-lineage.test.ts`; docs `docs/self-improvement/dgm-borrowings.md`.
