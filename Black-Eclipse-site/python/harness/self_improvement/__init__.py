@@ -23,6 +23,9 @@ from .autonomy import (
 )
 from .cmp import CMPConfig, descendant_lift, metaproductivity
 from .config import DEFAULT_MODE, MODES, RSLConfig
+from .diagnosis import Diagnosis, diagnose
+from .evidence import build_evidence
+from .fitness import compare_fitness, fitness_report, finance_fitness, general_fitness, selfbuild_fitness
 from .hillclimb import HillClimbConfig, run_hillclimb
 from .improvement_memory import (
     Attempt,
@@ -68,6 +71,7 @@ from .security import (
     assert_landable_target,
 )
 from .state import HarnessStateStore
+from .transfer import assess_transfer
 from .utility import UtilityWeights, acceptance, utility
 
 __all__ = [
@@ -76,6 +80,7 @@ __all__ = [
     "AutonomyKillSwitch",
     "CMPConfig",
     "DEFAULT_MODE",
+    "Diagnosis",
     "HarnessSnapshot",
     "HarnessStateStore",
     "HillClimbConfig",
@@ -99,18 +104,25 @@ __all__ = [
     "acceptance",
     "aggregate_signals",
     "assert_landable_target",
+    "assess_transfer",
     "autonomy_decide",
     "autonomy_status",
+    "build_evidence",
     "build_replay_suite",
     "candidate_problems",
     "classify_ops",
     "classify_ops_risk",
     "classify_snapshot_risk",
     "classify_snapshot",
+    "compare_fitness",
     "descendant_lift",
+    "diagnose",
     "evidence_plan",
     "expire_stale_candidates",
+    "finance_fitness",
+    "fitness_report",
     "gate_report",
+    "general_fitness",
     "jaccard_novelty",
     "load_memory",
     "loop_metrics",
@@ -123,6 +135,7 @@ __all__ = [
     "retire_unhelpful",
     "run_hillclimb",
     "score_prediction",
+    "selfbuild_fitness",
     "tokens_for_ops",
     "utility",
 ]
