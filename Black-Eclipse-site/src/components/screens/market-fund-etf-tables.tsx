@@ -171,7 +171,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                         <td
                           onClick={(e) => handleSymbolClick(etf.symbol, etf.name, { marketCap: etf.aum, price: etf.price, changePercent: etf.changePercent, volume: etf.volume }, e)}
                           title="Ctrl+click to open in new tab"
-                          className="py-1 px-2 border border-border/30 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
+                          className="py-3 px-4 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
                         >
                           {etf.symbol}
                         </td>
@@ -179,7 +179,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                         <td className="py-3 px-4 text-foreground/75 hidden sm:table-cell whitespace-nowrap">{etf.category}</td>
                         <td className="py-3 px-4 text-right font-mono font-bold text-foreground whitespace-nowrap">{priceWithCurrency(userCountry, etf.price)}</td>
                         <td className={cn(
-                          "py-1 px-2 border border-border/30 text-right font-mono font-bold whitespace-nowrap",
+                          "py-3 px-4 text-right font-mono font-bold whitespace-nowrap",
                           isPositive ? 'text-emerald-400' : 'text-rose-400'
                         )}>
                           {isPositive ? '+' : ''}{etf.changePercent.toFixed(2)}%
@@ -266,7 +266,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                         <td
                           onClick={(e) => handleSymbolClick(fund.symbol, fund.name, { marketCap: fund.aum, price: fund.nav, changePercent: fund.changePercent }, e)}
                           title="Ctrl+click to open in new tab"
-                          className="py-1 px-2 border border-border/30 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
+                          className="py-3 px-4 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
                         >
                           {fund.symbol}
                         </td>
@@ -274,7 +274,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                         <td className="py-3 px-4 text-foreground/75 hidden sm:table-cell whitespace-nowrap">{fund.category}</td>
                         <td className="py-3 px-4 text-right font-mono font-semibold text-foreground whitespace-nowrap">{priceWithCurrency(userCountry, fund.nav)}</td>
                         <td className={cn(
-                          "py-1 px-2 border border-border/30 text-right font-mono font-bold whitespace-nowrap",
+                          "py-3 px-4 text-right font-mono font-bold whitespace-nowrap",
                           isPositive ? 'text-emerald-400' : 'text-rose-400'
                         )}>
                           {isPositive ? '+' : ''}{fund.changePercent.toFixed(2)}%
@@ -378,7 +378,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                         <td
                           onClick={(e) => handleSymbolClick(dividendStock.symbol, dividendStock.name, { peRatio: dividendStock.peRatio, marketCap: dividendStock.marketCap, dividendYield: dividendStock.dividendYield, price: dividendStock.price, changePercent: dividendStock.changePercent, volume: dividendStock.volume }, e)}
                           title="Ctrl+click to open in new tab"
-                          className="py-1 px-2 border border-border/30 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
+                          className="py-3 px-4 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
                         >
                           {dividendStock.symbol}
                         </td>
@@ -386,7 +386,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                         <td className="py-3 px-4 text-emerald-400 font-bold font-mono hidden sm:table-cell whitespace-nowrap">{dividendStock.dividendYield}</td>
                         <td className="py-3 px-4 text-right font-mono font-semibold text-foreground whitespace-nowrap">{priceWithCurrency(userCountry, dividendStock.price)}</td>
                         <td className={cn(
-                          "py-1 px-2 border border-border/30 text-right font-mono font-bold whitespace-nowrap",
+                          "py-3 px-4 text-right font-mono font-bold whitespace-nowrap",
                           isPositive ? 'text-emerald-400' : 'text-rose-400'
                         )}>
                           {isPositive ? '+' : ''}{dividendStock.changePercent.toFixed(2)}%
