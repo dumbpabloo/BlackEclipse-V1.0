@@ -12161,3 +12161,43 @@ blended score exists anywhere. The instrumentation guard can only narrow what a
 candidate may do. The archive tree adds no endpoint and no store. Tests:
 `python/tests/test_rsl_{diagnosis,fitness,transfer,evidence,instrumentation,archive_tree}.py`,
 `src/lib/harness/rsl-lineage.test.ts`; docs `docs/self-improvement/dgm-borrowings.md`.
+
+## ADR-H383 - Prompt optimisation is a selective, bounded background loop over the existing evaluator
+
+**Decision.** The Prompt Lab implements OPRO (arXiv:2309.03409) as a proposer
+over the existing evaluation and surface-candidate machinery, with four hard
+boundaries:
+
+1. **Bounded targets.** A candidate may replace only a `PromptTarget` block
+   (`system_block`, `tool_guidance`, `subagent_prompt`, `task_instruction`).
+   Safety, policy, permission and guardrail targets are protected and refused.
+2. **The scorer is the existing evaluator.** `PromptScorer` builds a validated
+   `HarnessSnapshot`, runs `CandidateAgentInvoker` through
+   `EvaluationRunner`, and reads `task_success`. An unmeasured candidate is
+   never a winner; the scripted tier cannot judge a prompt change.
+3. **The loop is not in the answer path.** A normal run performs no optimiser
+   call and resolves at most one pre-measured variant through a deterministic
+   `PromptVariantBinding`; the base prompt is the fallback.
+4. **Selective by evidence.** `evaluate_opportunity` requires volume, headroom,
+   measurability, confidence and acceptable risk, refuses a single failure as
+   evidence, enforces a per-window budget and a per-target cooldown, and maps
+   the result to Tier 0-4. Only a measured winner is staged as an inert surface
+   candidate; activation remains operator-owned.
+
+**Why.** Eclipse already has the evaluation corpus, splits, canaries, paired
+significance, candidate invoker and surface promotion path. The missing piece in
+OPRO was the trajectory-aware proposer. Running that proposer per request would
+be expensive, non-deterministic and unsafe; running it only where evidence says
+it pays keeps the normal turn unchanged and the optimisation auditable.
+
+**Consequences.** New `python/harness/self_improvement/prompt_lab/` package and
+`PromptLabStore` tables on `agent-memory.db`; the Next.js front door
+(`/api/evolution/prompt-lab/*`, `PromptLabCard`) inspects, stages and queues a
+measured prompt candidate; no second runtime, evaluator, queue or database. The
+surface-candidate path, `verify_surface`, critical veto, canary and rollback are
+reused unchanged. Tests:
+`python/tests/test_prompt_lab.py`, `python/tests/test_prompt_lab_selective.py`,
+`python/tests/test_prompt_lab_routes.py`, `python/tests/test_prompt_lab_phase7.py`,
+`src/app/api/evolution/prompt-lab/routes.test.ts`,
+`src/components/screens/skills/prompt-lab-card.test.tsx`.
+Docs: `docs/harness/prompt-lab.md`.
