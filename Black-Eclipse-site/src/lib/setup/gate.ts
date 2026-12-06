@@ -34,6 +34,15 @@ export const onboardingGateState = cache(async (): Promise<OnboardingGate> => {
   // and no request. Never open (or create) a database there: the layout would
   // otherwise run this read during the build.
   if (process.env.NEXT_PHASE === "phase-production-build") return "unknown";
+
+  // An explicit, opt-in override for harnesses that boot the real app on a
+  // disposable machine (the drift app smoke): a fresh checkout has no setup
+  // row, so without this the server renders the first-run placeholder instead
+  // of the shell the smoke is meant to exercise. Never inferred from other
+  // state and never a default - an unset value keeps the real gate.
+  if (process.env.BE_ONBOARDING === "complete") return "complete";
+  if (process.env.BE_ONBOARDING === "incomplete") return "incomplete";
+
   try {
     const row = await prisma.systemConfig.findUnique({
       where: { key: ONBOARDING_CONFIG_KEY },
