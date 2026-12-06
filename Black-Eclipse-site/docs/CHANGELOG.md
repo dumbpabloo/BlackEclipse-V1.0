@@ -48,6 +48,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   regenerated. Tests: Prompt Lab 33 passed; route/card/size tests 11 passed.
   docs updated: `docs/harness/prompt-lab.md`, `docs/CHANGELOG.md`.
 
+- **fix(docs): keep the generated data-source status section.** The generator now
+  emits the W21 live/delayed/unavailable documentation instead of dropping it on
+  regeneration. docs updated: `docs/data-sources.md`, `docs/CHANGELOG.md`.
+
 ## 2026-12-05
 
 - **feat(self-improvement): DGM borrowings — diagnosis from failures, two fitness
