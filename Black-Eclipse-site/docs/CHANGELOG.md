@@ -43,7 +43,9 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   operator card can start a bounded live session using the server-side stored
   OpenCode Go key. `scripts/test-evals.js` now imports the evaluation gate
   before the other gates so the scripted-model seam keeps the real builder.
-  Tests: Prompt Lab 33 passed; route/card/size tests 11 passed.
+  Dependency overrides moved `dompurify` to 3.5.1 and `minimatch` to 11.0.10;
+  `npm audit` now reports **0 vulnerabilities**, and the SBOM/notices were
+  regenerated. Tests: Prompt Lab 33 passed; route/card/size tests 11 passed.
   docs updated: `docs/harness/prompt-lab.md`, `docs/CHANGELOG.md`.
 
 ## 2026-12-05
