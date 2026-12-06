@@ -47,8 +47,13 @@ python/harness/self_improvement/prompt_lab/
   loop.py         session loop, stop rules, checkpoints
   report.py       trajectory table, best prompt, stop reason
   store.py        PromptLabSession/Opportunity/Binding on agent-memory.db
+  runtime.py      run-start scoped binding application (system prompt owner)
   opportunity.py  Phase 8: is this target worth optimising?
+  triggers.py     failure-ledger -> opportunities
   binding.py      Phase 8: scoped prompt application + base fallback
+  skill_eval.py   skill execution-tier adapter for skill instructions
+  matrix.py       optimizer/scorer arms
+  transfer.py     held-out transfer probe
   promotion.py    measured winner -> inert surface candidate
 ```
 
@@ -147,6 +152,13 @@ If nothing matches, the **base prompt is used**. A canary binding is invisible
 unless the caller explicitly admits a canary scope. Finance-critical targets
 defer while the market session is open.
 
+The binding carries its bounded `target` definition and `variantText`, so the
+run-start prompt resolution can apply it without scanning session history.
+`graph` passes the store and run context into `kernel_runtime.resolve_surface`;
+`apply_runtime_prompt_binding` applies only a `system_block`, `system_prompt`
+or `tool_guidance` binding. Skill/task/subagent targets keep their own owner.
+Set `HARNESS_PROMPT_BINDINGS=off` to disable the lookup entirely.
+
 ### Budgets
 
 The loop enforces `maxEvaluatedCandidates`, `maxCostUsd`, `maxTokens`,
@@ -179,8 +191,8 @@ staged = stage_prompt_winner(store, session, base=base_snapshot, task_ids=task_i
 
 The first live experiment should use a bounded finance reasoning block and a
 fixed mini-train set, not the full system prompt. The operator route refuses a
-live session without explicit scorer/optimizer settings and a positive
-`maxCostUsd` budget.
+live session without explicit scorer/optimizer settings, a positive
+`maxCostUsd` budget and a positive `maxTokens` ceiling.
 
 ## 6a. Operator routes
 
@@ -208,7 +220,10 @@ The RSL control panel mounts `PromptLabCard` (in
 shows the trajectory, stages the best instruction, queues the staged candidate
 for the existing verification path, and exposes explicit **Activate** and
 **Roll back** controls for verified `prompt-lab:<target>` states/activations.
-Nothing changes without one of those operator actions.
+The same card has a bounded **Start a live session** form (target id, base
+instruction, task ids, dataset, steps, candidates, max cost) that uses the
+server-side stored OpenCode Go key; the key never reaches the browser. Nothing
+changes without an explicit operator action.
 
 ## 7. Persistence
 
@@ -231,13 +246,21 @@ The same loop now supports the remaining bounded targets and experiments:
 - **`skill_instruction`** is a separate target kind. `PromptScorer` delegates it
   to an injected skill evaluator (the skill execution tier), because a skill
   procedure must be measured by running the skill's cases, not by editing the
-  agent system prompt. Without an evaluator the candidate is `UNMEASURED`.
+  agent system prompt. `build_skill_evaluator(manifest, cases, runner=...)`
+  wires the existing `skills.execution_eval` tier to a caller-owned runner;
+  without an evaluator the candidate is `UNMEASURED`.
 - **`run_prompt_matrix`** runs one bounded session per
   `(optimizerModel, scorerModel)` arm over the SAME target and task set and
   reports the measured best per arm. An unmeasured arm is never a winner.
 - **`evaluate_transfer`** scores the best instruction on a different task set
   and reports `transfers` / `flat` / `regresses` / `inconclusive`; it never
   activates.
+- **`opportunities_from_failures`** reads the real evaluation failure ledger
+  and creates the same deterministic opportunity for a target whose category
+  clears a failure floor. It never starts a session.
+
+The session now includes optimizer usage in its token/cost totals when the
+provider reports usage; a missing cost remains `UNKNOWN`, never `0`.
 
 ## 7b. Recorded live run (2026-12-06)
 

@@ -28,10 +28,23 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   (5 measured candidates, 17,445 tokens, cost UNKNOWN); two saturated runs were
   flat and are reported as such. Tests:
   `python/tests/test_prompt_lab.py`, `test_prompt_lab_selective.py`,
-  `test_prompt_lab_routes.py`, `test_prompt_lab_phase7.py` (29 total) +
+  `test_prompt_lab_routes.py`, `test_prompt_lab_phase7.py` (33 total) +
   `prompt-lab/routes.test.ts` (5) + `prompt-lab-card.test.tsx` (1); docs updated: `docs/harness/prompt-lab.md` (new),
   `docs/harness/decisions.md` (ADR-H383), `docs/NAVIGATION.md`,
   `docs/CHANGELOG.md`.
+
+- **fix(prompt-lab): close the runtime, budget, skill and operator gaps.** Scoped
+  `PromptVariantBinding` now carries its bounded `target` + `variantText` and
+  `graph` applies the most specific active binding through
+  `apply_runtime_prompt_binding` (opt out with `HARNESS_PROMPT_BINDINGS=off`);
+  skill candidates get a concrete `build_skill_evaluator` adapter over
+  `skills.execution_eval`; failure-ledger triggers create opportunities
+  automatically; optimizer usage is folded into session tokens/cost; and the
+  operator card can start a bounded live session using the server-side stored
+  OpenCode Go key. `scripts/test-evals.js` now imports the evaluation gate
+  before the other gates so the scripted-model seam keeps the real builder.
+  Tests: Prompt Lab 33 passed; route/card/size tests 11 passed.
+  docs updated: `docs/harness/prompt-lab.md`, `docs/CHANGELOG.md`.
 
 ## 2026-12-05
 
