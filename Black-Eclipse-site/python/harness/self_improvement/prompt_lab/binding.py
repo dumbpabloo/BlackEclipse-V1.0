@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Iterable, Optional
 
-from .contract import PROTECTED_TARGET_PREFIXES
+from .contract import PROTECTED_TARGET_PREFIXES, PromptTarget
 
 SCOPE_ORDER: tuple[str, ...] = (
     "skill",
@@ -41,6 +41,13 @@ class PromptVariantBinding:
     rollbackTo: str = ""
     activatedBy: str = ""
     activatedAt: str = ""
+    #: The bounded target definition the variant belongs to. A runtime applies
+    #: only a system_block/system_prompt/tool_guidance target; other kinds need
+    #: their own owner (skill runtime, delegation, task scorer).
+    target: dict[str, Any] = field(default_factory=dict)
+    #: The measured instruction text. Kept with the binding so the runtime never
+    #: has to scan session history to resolve a prompt.
+    variantText: str = ""
 
     def __post_init__(self) -> None:
         if not str(self.targetId or "").strip():
@@ -55,6 +62,8 @@ class PromptVariantBinding:
             self, "evidenceRunIds",
             tuple(str(item) for item in (self.evidenceRunIds or ()) if str(item)),
         )
+        object.__setattr__(self, "target", dict(self.target or {}))
+        object.__setattr__(self, "variantText", str(self.variantText or ""))
 
     @property
     def prefix(self) -> str:
@@ -88,14 +97,16 @@ class PromptVariantBinding:
             "rollbackTo": self.rollbackTo,
             "activatedBy": self.activatedBy,
             "activatedAt": self.activatedAt,
+            "target": dict(self.target),
+            "variantText": self.variantText,
         }
 
 
 def resolve_prompt_binding(
     bindings: Iterable[PromptVariantBinding],
     *,
-    targetId: str,
-    context: dict[str, Any],
+    targetId: str = "",
+    context: Optional[dict[str, Any]] = None,
     allow_canary: bool = False,
 ) -> Optional[PromptVariantBinding]:
     """Return the most specific active binding for this run, or None for base.
@@ -104,16 +115,50 @@ def resolve_prompt_binding(
     surface > global. A canary binding is only visible when the caller explicitly
     admits a canary scope.
     """
+    lookup = dict(context or {})
     candidates = [
         binding for binding in (bindings or ())
-        if binding.targetId == targetId
+        if (not targetId or binding.targetId == targetId)
         and binding.activationState in ({"active", "canary"} if allow_canary else {"active"})
-        and binding.matches(context)
+        and binding.matches(lookup)
     ]
     if not candidates:
         return None
     candidates.sort(key=lambda item: (-item.specificity, item.variantId))
     return candidates[0]
+
+
+def apply_prompt_binding(
+    system_prompt: str,
+    bindings: Iterable[PromptVariantBinding],
+    *,
+    context: dict[str, Any],
+    targetId: str = "",
+    allow_canary: bool = False,
+) -> str:
+    """Apply the most specific active binding to a run's system prompt.
+
+    Only prompt surfaces the graph owns are applied here: a system block, a full
+    system prompt, or tool guidance. Skill/task/subagent targets need their own
+    owner and are deliberately left untouched. No binding = the byte-identical
+    base prompt.
+    """
+    binding = resolve_prompt_binding(
+        bindings, targetId=targetId, context=context, allow_canary=allow_canary,
+    )
+    if binding is None or not binding.variantText or not binding.target:
+        return system_prompt
+    try:
+        target = PromptTarget(**dict(binding.target))
+    except (TypeError, ValueError):
+        return system_prompt
+    if target.kind == "system_block":
+        return target.render(binding.variantText)
+    if target.kind == "system_prompt":
+        return binding.variantText
+    if target.kind == "tool_guidance":
+        return f"{system_prompt}\n\n## Tool guidance\n{binding.variantText}"
+    return system_prompt
 
 
 def should_defer_optimization(

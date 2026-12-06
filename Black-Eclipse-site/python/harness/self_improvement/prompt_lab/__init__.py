@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from .binding import (
     PromptVariantBinding,
+    apply_prompt_binding,
     resolve_prompt_binding,
     should_defer_optimization,
 )
@@ -48,9 +49,12 @@ from .opportunity import (
 )
 from .promotion import stage_prompt_winner
 from .report import render_markdown, session_to_dict
+from .runtime import apply_runtime_prompt_binding
 from .scorer import PromptScore, PromptScorer
+from .skill_eval import SkillRunner, build_skill_evaluator
 from .store import PromptLabStore
 from .transfer import TransferResult, evaluate_transfer
+from .triggers import FailureTrigger, TriggerResult, opportunities_from_failures
 from .validator import PromptValidation, validate_candidate_text, validate_snapshot_authority
 
 __all__ = [
@@ -72,10 +76,14 @@ __all__ = [
     "PromptValidation",
     "PromptVariantBinding",
     "TransferResult",
+    "apply_prompt_binding",
+    "apply_runtime_prompt_binding",
     "build_model_invoke",
+    "build_skill_evaluator",
     "clone_snapshot",
     "evaluate_opportunity",
     "evaluate_transfer",
+    "FailureTrigger",
     "generate_candidates",
     "parse_generated_candidates",
     "render_markdown",
@@ -84,8 +92,11 @@ __all__ = [
     "run_prompt_matrix",
     "resolve_prompt_binding",
     "run_prompt_optimization",
+    "SkillRunner",
+    "opportunities_from_failures",
     "score_bucket",
     "session_from_dict",
+    "TriggerResult",
     "session_to_dict",
     "should_defer_optimization",
     "skill_instruction_target",
