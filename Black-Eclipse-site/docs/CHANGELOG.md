@@ -6,6 +6,11 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-06
 
+- **chore(size): re-measure after the bound-chat-model fix.** The prompt-cache
+  unwrap added 55 lines under `python/harness/`, so the total is now 595,075 and
+  `.` is 46,181. Deliberate measurement, not padding. docs updated:
+  `docs/CHANGELOG.md`.
+
 - **fix(model): a rejected prompt-cache hint no longer crashes the run.** Tool
   binding returns a langchain-core 1.x `_ChatModelBinding` (`RunnableBinding`);
   attribute reads forward to the underlying chat model, but pydantic refuses the
