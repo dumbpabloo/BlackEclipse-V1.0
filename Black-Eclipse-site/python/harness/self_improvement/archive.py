@@ -24,6 +24,88 @@ from .state import HarnessStateStore
 DEFAULT_MAX_STATES = 200
 
 
+def build_tree(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """A read-only lineage tree from archive rows.
+
+    Nodes keep the recorded facts only: a state with no measured utility reads
+    `null` (never 0). Edges are parent links that resolve inside the row set; a
+    parent outside the window is not invented. `bestPath` is the parent chain of
+    the highest-utility measured node, and `dips` marks a node on that chain whose
+    utility is below its parent's - the DGM figure's "performance dip" is a node
+    that was still worth exploring.
+    """
+    by_id = {str(row.get("id")): row for row in rows if row.get("id")}
+    depths: dict[str, int] = {}
+
+    def depth(node_id: str, seen: frozenset[str]) -> int:
+        if node_id in depths:
+            return depths[node_id]
+        parent = by_id[node_id].get("parentStateId")
+        if not parent or parent not in by_id or parent in seen:
+            depths[node_id] = 0
+            return 0
+        depths[node_id] = depth(str(parent), seen | {node_id}) + 1
+        return depths[node_id]
+
+    nodes: list[dict[str, Any]] = []
+    edges: list[dict[str, str]] = []
+    for node_id, row in by_id.items():
+        utility = sampler.state_utility(row)
+        parent = row.get("parentStateId")
+        parent_id = str(parent) if parent and str(parent) in by_id else None
+        nodes.append({
+            "id": node_id,
+            "parentStateId": parent_id,
+            "status": row.get("status"),
+            "utility": None if utility is None else round(float(utility), 6),
+            "measured": utility is not None,
+            "depth": depth(node_id, frozenset()),
+            "visitCount": int(row.get("visitCount") or 0),
+            "island": row.get("island"),
+            "novelty": row.get("novelty"),
+            "createdAt": row.get("createdAt"),
+        })
+        if parent_id:
+            edges.append({"from": parent_id, "to": node_id})
+
+    by_node = {node["id"]: node for node in nodes}
+    measured = [node for node in nodes if node["measured"]]
+    best = (
+        max(measured, key=lambda node: float(node["utility"])) if measured else None
+    )
+    best_path: list[str] = []
+    dips: list[str] = []
+    current = best["id"] if best else None
+    seen_path: set[str] = set()
+    while current and current not in seen_path:
+        seen_path.add(current)
+        best_path.append(current)
+        node = by_node[current]
+        parent_id = node.get("parentStateId")
+        if not parent_id:
+            break
+        parent = by_node.get(parent_id)
+        if (
+            node["measured"] and parent and parent["measured"]
+            and float(node["utility"]) < float(parent["utility"])
+        ):
+            dips.append(current)
+        current = parent_id
+
+    return {
+        "nodes": nodes,
+        "edges": edges,
+        "roots": [node["id"] for node in nodes if node["parentStateId"] is None],
+        "bestStateId": best["id"] if best else None,
+        "bestPath": best_path,
+        "dips": dips,
+        "maxDepth": max((node["depth"] for node in nodes), default=0),
+        "measured": len(measured),
+        "total": len(nodes),
+    }
+
+
+
 @dataclass(frozen=True)
 class ArchiveConfig:
     max_states: int = DEFAULT_MAX_STATES
@@ -330,6 +412,11 @@ class StateArchive:
                 row["bestUtility"] = round(float(utility), 6)
                 row["bestStateId"] = state.get("id")
         return groups
+
+    def tree(self, *, scope: Optional[str] = None) -> dict[str, Any]:
+        """The archive as a lineage tree for an operator to read."""
+        rows = self.states.list_states(scope=scope, limit=self.config.max_states)
+        return build_tree(rows)
 
     def summary(self, *, scope: Optional[str] = None) -> dict[str, Any]:
         pool = self.states.list_for_sampling(
