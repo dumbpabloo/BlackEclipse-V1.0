@@ -189,10 +189,19 @@ def _content_text(result: Any) -> str:
     return str(text or "")
 
 
-async def _invoke_with_model(prompt: str, settings: ModelSettings) -> str:
+async def invoke_model(
+    prompt: str, settings: Optional[ModelSettings] = None,
+) -> str:
+    """The ONE runtime-wide model invocation used by RSL proposers.
+
+    A provider failure is a refusal, never a silent fallback. Both the variant
+    proposer and the diagnosis pass call this so there is one provider path.
+    """
     try:
         runtime = get_runtime()
-        resolution = runtime.resolve_for_run(settings, task="rsl_proposer")
+        resolution = runtime.resolve_for_run(
+            settings or model_settings_from_env(), task="rsl_proposer",
+        )
         model = runtime.build(
             resolution.settings, builder=build_chat_model, adapter=resolution.adapter,
         )
@@ -209,6 +218,10 @@ async def _invoke_with_model(prompt: str, settings: ModelSettings) -> str:
             "MODEL_PROPOSER_UNAVAILABLE",
             f"{type(exc).__name__}: {exc}"[:500],
         ) from exc
+
+
+async def _invoke_with_model(prompt: str, settings: ModelSettings) -> str:
+    return await invoke_model(prompt, settings)
 
 
 async def propose_variants(
@@ -272,6 +285,7 @@ __all__ = [
     "MAX_OPS",
     "MAX_VARIANTS",
     "MODEL_PROPOSER_SCHEMA",
+    "invoke_model",
     "model_settings_from_env",
     "propose_variants",
 ]

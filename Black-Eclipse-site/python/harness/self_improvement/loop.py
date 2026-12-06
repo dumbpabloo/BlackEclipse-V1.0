@@ -37,6 +37,7 @@ from .autonomy import (
     decide as autonomy_decide,
 )
 from .config import RSLConfig
+from .loop_diagnosis import append_diagnosis
 from .improvement_memory import (
     ImprovementMemory,
     MemoryConfig,
@@ -890,8 +891,29 @@ class RSLLoop:
                     )
             except proposer.ProposalRefused as exc:
                 refused.append({"candidateId": candidate["id"], **exc.to_dict()})
+        if self.config.diagnose and not proposed:
+            # No recorded candidate could be proposed; diagnose the recorded
+            # failures instead. The result is the same inert, validated child.
+            await append_diagnosis(self, proposed, refused)
         return {"mode": "propose", "proposed": proposed, "refused": refused,
                 "processed": proposed}
+
+    async def diagnose(self, *, limit: int = 8, persist: bool = True) -> dict[str, Any]:
+        """Read recorded failures and produce ONE validated, inert proposal.
+
+        The DGM self-modification seam RSL was missing: the proposal is derived
+        from evidence, not supplied by an operator. It never verifies, never
+        activates and never writes an op the existing guard would refuse.
+        """
+        from .loop_diagnosis import diagnose_loop  # noqa: PLC0415
+
+        return await diagnose_loop(self, limit=limit, persist=persist)
+
+    def promotion_evidence(self, **kwargs: Any) -> dict[str, Any]:
+        """The fitness axes plus the (gated) transfer verdict, read-only."""
+        from .evidence import build_evidence  # noqa: PLC0415
+
+        return build_evidence(self.config, **kwargs)
 
     async def propose_with_model(
         self, candidate: dict[str, Any], *, k: Optional[int] = None,
