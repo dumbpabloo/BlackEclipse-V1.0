@@ -17,6 +17,7 @@ import {
   queueEvolutionSurfaceLabCandidateBrowser,
   rollbackEvolutionSurfaceActivationBrowser,
   stagePromptLabSessionBrowser,
+  startPromptLabSessionBrowser,
 } from "@/lib/harness/clients/evolution-browser";
 import type {
   EvolutionHarnessState,
@@ -55,6 +56,16 @@ export function PromptLabCard({ className }: PromptLabCardProps) {
   const [busyActivation, setBusyActivation] = useState<string | null>(null);
   const [stagedId, setStagedId] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
+  const [startBusy, setStartBusy] = useState(false);
+  const [startTarget, setStartTarget] = useState("agent.live.precision");
+  const [startBase, setStartBase] = useState("You are a precise assistant.");
+  const [startTasks, setStartTasks] = useState(
+    "core.echo.001, core.reasoning.001, core.semantic.001",
+  );
+  const [startDataset, setStartDataset] = useState("benchmark_v1");
+  const [startSteps, setStartSteps] = useState("2");
+  const [startCandidates, setStartCandidates] = useState("2");
+  const [startCost, setStartCost] = useState("0.50");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -123,6 +134,59 @@ export function PromptLabCard({ className }: PromptLabCardProps) {
     }
   }, [load]);
 
+  const start = useCallback(async () => {
+    setStartBusy(true);
+    setFailed(false);
+    try {
+      const taskIds = startTasks.split(",").map((item) => item.trim()).filter(Boolean);
+      const result = await startPromptLabSessionBrowser({
+        target: {
+          id: startTarget.trim() || "agent.live.precision",
+          kind: "system_block",
+          slot: "system_block",
+          baseText: startBase,
+          immutablePrefix: "",
+          immutableSuffix: "",
+          maxChars: 2_000,
+          description: "Operator-started live prompt experiment.",
+          requiredInvariants: [],
+          optimizable: true,
+        },
+        baseSnapshot: {
+          systemPrompt: startBase,
+          toolNames: [],
+          maxSteps: 8,
+          maxToolCalls: 8,
+        },
+        dataset: startDataset.trim() || "benchmark_v1",
+        taskIds,
+        split: "validation",
+        live: true,
+        useStoredModel: true,
+        provider: "opencode-go",
+        model: "deepseek-v4.1-flash",
+        config: {
+          maxSteps: Math.max(1, Number(startSteps) || 2),
+          candidatesPerStep: Math.max(1, Number(startCandidates) || 2),
+          maxCostUsd: Math.max(0.01, Number(startCost) || 0.5),
+          maxTokens: 50_000,
+          maxWallClockSeconds: 240,
+          trials: 1,
+          live: true,
+        },
+      });
+      setSessions((current) => [result.session, ...current]);
+      setSelected(result.session);
+    } catch {
+      setFailed(true);
+    } finally {
+      setStartBusy(false);
+    }
+  }, [
+    startBase, startCandidates, startCost, startDataset, startSteps,
+    startTarget, startTasks,
+  ]);
+
   const activate = useCallback(async (state: EvolutionHarnessState) => {
     setBusyActivation(state.id);
     try {
@@ -189,6 +253,58 @@ export function PromptLabCard({ className }: PromptLabCardProps) {
           {t("evolution.promptLab.failed")}
         </div>
       ) : (
+        <>
+        <details className="mt-3 rounded-lg border border-border/30 p-2">
+          <summary className="cursor-pointer text-[11px] font-medium text-foreground">
+            {t("evolution.promptLab.startTitle")}
+          </summary>
+          <div className="mt-2 grid gap-2 md:grid-cols-2">
+            <label className="text-[11px] text-muted-foreground">
+              {t("evolution.promptLab.startTarget")}
+              <input value={startTarget} onChange={(e) => setStartTarget(e.target.value)}
+                className="mt-1 w-full rounded border border-border/40 bg-transparent px-2 py-1 text-foreground" />
+            </label>
+            <label className="text-[11px] text-muted-foreground">
+              {t("evolution.promptLab.startDataset")}
+              <input value={startDataset} onChange={(e) => setStartDataset(e.target.value)}
+                className="mt-1 w-full rounded border border-border/40 bg-transparent px-2 py-1 text-foreground" />
+            </label>
+            <label className="text-[11px] text-muted-foreground md:col-span-2">
+              {t("evolution.promptLab.startBase")}
+              <textarea value={startBase} onChange={(e) => setStartBase(e.target.value)} rows={2}
+                className="mt-1 w-full rounded border border-border/40 bg-transparent px-2 py-1 text-foreground" />
+            </label>
+            <label className="text-[11px] text-muted-foreground md:col-span-2">
+              {t("evolution.promptLab.startTasks")}
+              <input value={startTasks} onChange={(e) => setStartTasks(e.target.value)}
+                className="mt-1 w-full rounded border border-border/40 bg-transparent px-2 py-1 text-foreground" />
+            </label>
+            <label className="text-[11px] text-muted-foreground">
+              {t("evolution.promptLab.startSteps")}
+              <input value={startSteps} onChange={(e) => setStartSteps(e.target.value)} inputMode="numeric"
+                className="mt-1 w-full rounded border border-border/40 bg-transparent px-2 py-1 text-foreground" />
+            </label>
+            <label className="text-[11px] text-muted-foreground">
+              {t("evolution.promptLab.startCandidates")}
+              <input value={startCandidates} onChange={(e) => setStartCandidates(e.target.value)} inputMode="numeric"
+                className="mt-1 w-full rounded border border-border/40 bg-transparent px-2 py-1 text-foreground" />
+            </label>
+            <label className="text-[11px] text-muted-foreground">
+              {t("evolution.promptLab.startCost")}
+              <input value={startCost} onChange={(e) => setStartCost(e.target.value)} inputMode="decimal"
+                className="mt-1 w-full rounded border border-border/40 bg-transparent px-2 py-1 text-foreground" />
+            </label>
+            <div className="flex items-end">
+              <button type="button" onClick={() => void start()} disabled={startBusy}
+                className="rounded-lg border border-border/40 px-2 py-1 text-[11px] text-foreground hover:bg-accent disabled:opacity-50">
+                {startBusy ? t("evolution.promptLab.starting") : t("evolution.promptLab.start")}
+              </button>
+            </div>
+          </div>
+          <div className="mt-1 text-[10px] text-muted-foreground/70">
+            {t("evolution.promptLab.startNote")}
+          </div>
+        </details>
         <div className="mt-3 grid gap-3 lg:grid-cols-2">
           <div>
             <div className="text-[11px] font-medium text-foreground">
@@ -256,6 +372,7 @@ export function PromptLabCard({ className }: PromptLabCardProps) {
             )}
           </div>
         </div>
+        </>
       )}
 
       {selected ? (
