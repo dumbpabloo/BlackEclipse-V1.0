@@ -42,6 +42,29 @@ def _sum_known(values: list[Optional[float]]) -> Optional[float]:
     return round(sum(float(value) for value in values if value is not None), 6)
 
 
+def _usage_snapshot(invoke: Any) -> dict[str, Any]:
+    return dict(getattr(invoke, "usage", {}) or {})
+
+
+def _accumulate_optimizer_usage(
+    session: PromptSession, before: dict[str, Any], after: dict[str, Any],
+) -> None:
+    requests = max(0, int(after.get("modelRequests") or 0) - int(before.get("modelRequests") or 0))
+    tokens = max(0, int(after.get("totalTokens") or 0) - int(before.get("totalTokens") or 0))
+    if requests:
+        session.optimizerRequests += requests
+    if tokens:
+        session.optimizerTokens = int(session.optimizerTokens or 0) + tokens
+    after_cost = after.get("costUsd")
+    before_cost = before.get("costUsd")
+    if after_cost is not None:
+        delta = float(after_cost) - float(before_cost or 0.0)
+        if delta > 0:
+            session.optimizerCostUsd = round(
+                float(session.optimizerCostUsd or 0.0) + delta, 6,
+            )
+
+
 @dataclass
 class PromptSession:
     id: str
@@ -54,6 +77,9 @@ class PromptSession:
     bestId: Optional[str] = None
     taskIds: tuple[str, ...] = ()
     baseSnapshot: dict[str, Any] = field(default_factory=dict)
+    optimizerTokens: Optional[int] = None
+    optimizerCostUsd: Optional[float] = None
+    optimizerRequests: int = 0
     stopReason: str = ""
     stepRecords: list[dict[str, Any]] = field(default_factory=list)
     createdAt: str = field(default_factory=_now)
@@ -76,15 +102,22 @@ class PromptSession:
         return None if best is None else best.score
 
     def cost_usd(self) -> Optional[float]:
-        return _sum_known([candidate.costUsd for candidate in self.trajectory.candidates
-                           if candidate.measured])
+        measured = _sum_known([candidate.costUsd for candidate in self.trajectory.candidates
+                               if candidate.measured])
+        if self.optimizerCostUsd is None:
+            return measured
+        return round(float(measured or 0.0) + float(self.optimizerCostUsd), 6)
 
     def total_tokens(self) -> Optional[int]:
         values = [candidate.totalTokens for candidate in self.trajectory.candidates
                   if candidate.measured]
-        if not values or any(value is None for value in values):
-            return None
-        return sum(int(value) for value in values if value is not None)
+        measured = (
+            sum(int(value) for value in values if value is not None)
+            if values and all(value is not None for value in values) else None
+        )
+        if self.optimizerTokens is None:
+            return measured
+        return int(measured or 0) + int(self.optimizerTokens)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -101,6 +134,9 @@ class PromptSession:
             "stopReason": self.stopReason,
             "costUsd": self.cost_usd(),
             "totalTokens": self.total_tokens(),
+            "optimizerTokens": self.optimizerTokens,
+            "optimizerCostUsd": self.optimizerCostUsd,
+            "optimizerRequests": int(self.optimizerRequests),
             "stepRecords": list(self.stepRecords),
             "trajectory": self.trajectory.to_dict(),
             "createdAt": self.createdAt,
@@ -133,6 +169,9 @@ def session_from_dict(payload: dict[str, Any]) -> PromptSession:
         bestId=payload.get("bestId"),
         taskIds=tuple(payload.get("taskIds") or ()),
         baseSnapshot=dict(payload.get("baseSnapshot") or {}),
+        optimizerTokens=payload.get("optimizerTokens"),
+        optimizerCostUsd=payload.get("optimizerCostUsd"),
+        optimizerRequests=int(payload.get("optimizerRequests") or 0),
         stopReason=str(payload.get("stopReason") or ""),
         createdAt=str(payload.get("createdAt") or ""),
         updatedAt=str(payload.get("updatedAt") or ""),
@@ -299,10 +338,12 @@ async def run_prompt_optimization(
         meta_prompt = render_meta_prompt(
             target, session.trajectory, config, exemplars=exemplars,
         )
+        usage_before = _usage_snapshot(invoke)
         try:
             texts = await generate_candidates(
                 meta_prompt, n=config.candidatesPerStep, invoke=invoke,
             )
+            _accumulate_optimizer_usage(session, usage_before, _usage_snapshot(invoke))
         except Exception as exc:  # noqa: BLE001 - a failed step is recorded honestly
             session.stepRecords.append({
                 "step": step,

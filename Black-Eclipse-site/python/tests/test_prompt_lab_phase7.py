@@ -6,6 +6,8 @@ import pytest
 
 from harness.self_improvement.models import HarnessSnapshot
 from harness.self_improvement.prompt_lab import (
+    FailureTrigger,
+    build_skill_evaluator,
     PromptCandidate,
     PromptMatrixArm,
     PromptOptimizationConfig,
@@ -13,12 +15,15 @@ from harness.self_improvement.prompt_lab import (
     PromptTrajectory,
     PromptTarget,
     evaluate_transfer,
+    opportunities_from_failures,
     run_prompt_matrix,
     skill_instruction_target,
     subagent_prompt_target,
     tool_guidance_target,
 )
 from harness.self_improvement.prompt_lab.scorer import PromptScore, PromptScorer
+from harness.skills.execution_eval import InvocationResult
+from harness.skills.manifest import SkillManifest
 
 
 def _base() -> HarnessSnapshot:
@@ -78,6 +83,38 @@ def test_skill_target_requires_a_skill_evaluator():
     assert "skill evaluator" in (unmeasured.unmeasured_reason or "")
 
 
+def test_skill_instruction_evaluator_wraps_the_execution_tier():
+    manifest = SkillManifest(
+        id="skill.demo", name="Demo", version="1.0.0",
+        description="A demo skill.", category="quality",
+    )
+
+    cases = [
+        {
+            "id": f"case-{index}", "kind": "tool_trace",
+            "expected": {"output": "ok"},
+            "graders": [{"name": "exact"}],
+        }
+        for index in range(3)
+    ]
+
+    def runner(manifest, case, instructions, run_id):
+        assert "check the number" in instructions
+        return InvocationResult(
+            ok=True, runId=f"{run_id}-{case['id']}", status="completed", output="ok",
+        )
+
+    evaluator = build_skill_evaluator(manifest, cases, runner=runner)
+    score = evaluator(
+        target=skill_instruction_target("skill.demo", "old"),
+        text="check the number carefully",
+        candidate_id="c1",
+    )
+    assert score.measured is True
+    assert score.value == 1.0
+    assert score.measured_trials == 3
+
+
 def test_subagent_and_tool_guidance_targets_change_only_their_field():
     base = _base()
     tool = tool_guidance_target("tool.guidance", base)
@@ -116,6 +153,48 @@ async def test_the_matrix_runs_each_arm_on_the_same_target_and_reports_a_winner(
     assert result.winnerScore == 0.8
     assert result.rows[0].delta == pytest.approx(0.4)
     assert result.rows[1].delta == pytest.approx(0.1)
+
+
+def test_session_usage_includes_the_optimizer_not_only_the_scorer():
+    target = PromptTarget(
+        id="agent.usage", kind="system_block", baseText="Try.",
+        immutablePrefix="You are Eclipse. ", immutableSuffix="",
+    )
+    best = PromptCandidate(
+        id="best", sessionId="s", step=1, targetId=target.id,
+        text="Do it.", score=1.0, measured=True, status="scored",
+        costUsd=0.02, totalTokens=10,
+    )
+    session = PromptSession(
+        id="s", target=target, config=PromptOptimizationConfig(),
+        bestId="best", optimizerTokens=100, optimizerCostUsd=0.01,
+        optimizerRequests=2,
+    )
+    session.trajectory = PromptTrajectory(target.id, [best])
+    assert session.total_tokens() == 110
+    assert session.cost_usd() == pytest.approx(0.03)
+
+
+def test_recorded_failures_create_an_opportunity_automatically():
+    class _Failures:
+        def list_failures(self, limit=500):
+            return [
+                {"category": "finance"} for _ in range(5)
+            ] + [{"category": "coding"}]
+
+    target = PromptTarget(
+        id="agent.finance.reasoning", kind="system_block", baseText="Try.",
+        immutablePrefix="You are Eclipse. ", immutableSuffix="",
+    )
+    result = opportunities_from_failures(
+        _Failures(),
+        [FailureTrigger(target, categories=("finance",), minFailures=3)],
+        window="2026-W49",
+    )
+    assert len(result.opportunities) == 1
+    assert result.opportunities[0].eligible is True
+    assert result.opportunities[0].triggerKind == "failure_recurrence"
+    assert result.opportunities[0].targetId == target.id
 
 
 @pytest.mark.asyncio

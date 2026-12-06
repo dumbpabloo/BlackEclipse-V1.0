@@ -39,6 +39,36 @@ def build_model_invoke(settings: ModelSettings) -> InvokeFn:
     model = runtime.build(
         resolution.settings, builder=build_chat_model, adapter=resolution.adapter,
     )
+    usage: dict[str, Any] = {
+        "modelRequests": 0, "promptTokens": 0, "completionTokens": 0,
+        "totalTokens": 0, "costUsd": None,
+    }
+
+    def _record_usage(result: Any) -> None:
+        usage["modelRequests"] += 1
+        metadata = getattr(result, "usage_metadata", None) or {}
+        response_meta = getattr(result, "response_metadata", None) or {}
+        token_usage = (
+            metadata if isinstance(metadata, dict) and metadata
+            else response_meta.get("token_usage") or response_meta.get("usage") or {}
+        )
+        input_tokens = int(
+            token_usage.get("input_tokens") or token_usage.get("prompt_tokens") or 0
+        )
+        output_tokens = int(
+            token_usage.get("output_tokens") or token_usage.get("completion_tokens") or 0
+        )
+        total = int(token_usage.get("total_tokens") or input_tokens + output_tokens)
+        usage["promptTokens"] += input_tokens
+        usage["completionTokens"] += output_tokens
+        usage["totalTokens"] += total
+        for key in ("total_cost", "totalCost", "cost"):
+            value = token_usage.get(key)
+            if value is not None:
+                usage["costUsd"] = round(
+                    float(usage["costUsd"] or 0.0) + float(value), 6,
+                )
+                break
 
     async def invoke(prompt: str) -> str:
         call = getattr(model, "ainvoke", None)
@@ -48,8 +78,10 @@ def build_model_invoke(settings: ModelSettings) -> InvokeFn:
             result = model.invoke(prompt)
             if inspect.isawaitable(result):
                 result = await result
+        _record_usage(result)
         return _content_text(result)
 
+    invoke.usage = usage  # type: ignore[attr-defined]
     return invoke
 
 

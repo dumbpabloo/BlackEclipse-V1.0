@@ -199,11 +199,13 @@ class KernelRuntime:
         apply_code_surface: bool = True,
         provider: Optional[str] = None,
         model: Optional[str] = None,
+        store: Any = None,
+        prompt_context: Optional[dict[str, Any]] = None,
     ) -> tuple[Any, str]:
         if self.active:
             if self.prompt is None:
                 self.prompt = PromptService()
-            return self.prompt.resolve(
+            result = self.prompt.resolve(
                 agent,
                 registry,
                 settings,
@@ -213,17 +215,31 @@ class KernelRuntime:
                 model=model,
                 scope=agent.id,
             )
-        from ...surface import resolve_surface_run  # noqa: PLC0415
+        else:
+            from ...surface import resolve_surface_run  # noqa: PLC0415
 
-        return resolve_surface_run(
-            agent,
-            registry,
-            settings,
-            autonomy,
-            apply_code_surface=apply_code_surface,
-            provider=provider,
-            model=model,
-        )
+            result = resolve_surface_run(
+                agent,
+                registry,
+                settings,
+                autonomy,
+                apply_code_surface=apply_code_surface,
+                provider=provider,
+                model=model,
+            )
+        resolution, prompt = result
+        try:
+            from ...self_improvement.prompt_lab.runtime import (
+                apply_runtime_prompt_binding,
+            )  # noqa: PLC0415
+
+            prompt = apply_runtime_prompt_binding(
+                prompt, store=store, agent_id=agent.id,
+                provider=provider, model=model, context=prompt_context,
+            )
+        except Exception:  # noqa: BLE001 - binding must never break a run
+            pass
+        return resolution, prompt
 
     # -- plugin contributions -------------------------------------------------
 
