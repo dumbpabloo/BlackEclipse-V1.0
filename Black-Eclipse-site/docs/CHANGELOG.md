@@ -6,6 +6,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-06
 
+- **fix(tables): market screens align a column's cells with its header.** The
+  symbol and change-% cells carried `py-1/2 px-2 border` while every sibling was
+  `py-3 px-4`, so their left/right edges (and row heights) drifted from the
+  header and the other numeric columns, and a stray border box appeared. Removed
+  the overrides in `market-tables.tsx`, `market-stock-tables.tsx` and
+  `market-fund-etf-tables.tsx`; the crypto Market Cap cell is now right-aligned
+  like its header. docs updated: `docs/CHANGELOG.md`.
+
 - **fix(tables): deterministic column alignment across every table surface.**
   Alignment was decided in four places with different rules, so the same data
   rendered left, right or centre depending on the surface and the model. One
