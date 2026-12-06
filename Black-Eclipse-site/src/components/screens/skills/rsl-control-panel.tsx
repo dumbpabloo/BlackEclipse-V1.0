@@ -51,6 +51,7 @@ import { SurfaceActivationCard } from "./surface-activation-card";
 import { RslWeeklyCard } from "./rsl-weekly-card";
 import { RslLabCard } from "./rsl-lab-card";
 import { RslCorpusCard } from "./rsl-corpus-card";
+import { RslLineageTree } from "./rsl-lineage-tree";
 import { RslAutonomyCard } from "./rsl-autonomy-card";
 
 function announceVerified(result: EvolutionRslTickResult) {
@@ -919,6 +920,7 @@ export function RslControlPanel({
         )}
         {states && (
           <div className="mt-2 space-y-1.5">
+            <RslLineageTree states={states.states} className="mb-2" />
             {states.currents.length > 0 ? (
               states.currents.map((state) => (
                 <div key={state.id} className="rounded-lg border border-emerald-400/20 bg-emerald-400/5 px-2 py-1.5 text-[10px]">
