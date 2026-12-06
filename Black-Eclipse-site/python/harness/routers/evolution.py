@@ -30,12 +30,12 @@ router.include_router(assets_router)
 from .evolution_autonomy import router as autonomy_router  # noqa: E402
 from .evolution_drift import router as drift_router  # noqa: E402
 from .evolution_models import router as model_router  # noqa: E402
-from .evolution_report import router as report_router  # noqa: E402
+from .evolution_report import router as report_router; from .prompt_lab import router as prompt_lab_router  # noqa: E402
 
 router.include_router(drift_router)
 router.include_router(model_router)
 router.include_router(report_router)
-router.include_router(autonomy_router)
+router.include_router(autonomy_router); router.include_router(prompt_lab_router)
 
 
 def _store() -> EvolutionStore:
