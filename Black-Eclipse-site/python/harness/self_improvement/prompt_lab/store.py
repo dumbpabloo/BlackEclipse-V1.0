@@ -30,10 +30,11 @@ def _loads(raw: Any) -> Any:
 class PromptLabStore:
     """The Prompt Lab's persistence boundary, bound to an existing store."""
 
-    def __init__(self, store: Any) -> None:
+    def __init__(self, store: Any, *, ensure_schema: bool = True) -> None:
         self._store = store
         self._db = store._db
-        self._ensure_schema()
+        if ensure_schema:
+            self._ensure_schema()
 
     def _ensure_schema(self) -> None:
         self._db.executescript(
@@ -164,7 +165,16 @@ class PromptLabStore:
         self._db.commit()
         return payload
 
+    def _table_exists(self, name: str) -> bool:
+        row = self._db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=? LIMIT 1",
+            (name,),
+        ).fetchone()
+        return row is not None
+
     def list_bindings(self, *, targetId: Optional[str] = None) -> list[PromptVariantBinding]:
+        if not self._table_exists("PromptLabBinding"):
+            return []
         if targetId:
             rows = self._db.execute(
                 "SELECT bindingJson FROM PromptLabBinding WHERE targetId=? "

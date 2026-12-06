@@ -1752,7 +1752,7 @@ async def execute_run(
     _task_run = bool(_context.get("taskRun")) if isinstance(_context, dict) else False
     surface_resolution, system_prompt = kernel_runtime.resolve_surface(
         agent, registry, surface_settings, request.autonomy,
-        apply_code_surface=not _task_run,
+        apply_code_surface=not _task_run, store=store, prompt_context=_context if isinstance(_context, dict) else {}, provider=getattr(request.modelSettings, "provider", None), model=getattr(request.modelSettings, "model", None),
     )
     allowed = (
         set(surface_resolution.allowed)

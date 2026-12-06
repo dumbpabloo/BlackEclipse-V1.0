@@ -9,7 +9,9 @@ from harness.self_improvement.prompt_lab import (
     OpportunityRegistry,
     OptimizationSignals,
     PromptLabStore,
+    PromptTarget,
     PromptVariantBinding,
+    apply_runtime_prompt_binding,
     evaluate_opportunity,
     resolve_prompt_binding,
     should_defer_optimization,
@@ -167,5 +169,33 @@ def test_the_store_roundtrips_opportunities_and_bindings(tmp_path):
         assert len(loaded) == 1
         assert loaded[0].variantId == "v-1"
         assert loaded[0].evidenceRunIds == ("run-1",)
+    finally:
+        memory.close()
+
+
+def test_the_runtime_applies_the_most_specific_active_binding(tmp_path):
+    memory = AgentMemoryStore(str(tmp_path / "agent-memory.db"))
+    try:
+        target = system_block_target(
+            "agent.one", "You are Eclipse. Try.", "Try.",
+        )
+        store = PromptLabStore(memory)
+        store.save_binding(PromptVariantBinding(
+            "agent.one", "agent:eclipse-agent", "v-1",
+            target=target.to_dict(), variantText="Be careful.",
+        ))
+        applied = apply_runtime_prompt_binding(
+            "You are Eclipse. Try.", store=memory, agent_id="eclipse-agent",
+            env={"HARNESS_PROMPT_BINDINGS": "on"},
+        )
+        assert applied == "You are Eclipse. Be careful."
+        assert apply_runtime_prompt_binding(
+            "You are Eclipse. Try.", store=memory, agent_id="eclipse-agent",
+            env={"HARNESS_PROMPT_BINDINGS": "off"},
+        ) == "You are Eclipse. Try."
+        assert apply_runtime_prompt_binding(
+            "You are Eclipse. Try.", store=memory, agent_id="other-agent",
+            env={"HARNESS_PROMPT_BINDINGS": "on"},
+        ) == "You are Eclipse. Try."
     finally:
         memory.close()

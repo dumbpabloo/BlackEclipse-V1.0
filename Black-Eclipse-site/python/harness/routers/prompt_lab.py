@@ -178,6 +178,8 @@ def save_binding(
             rollbackTo=str(body.get("rollbackTo") or ""),
             activatedBy=str(body.get("activatedBy") or "operator"),
             activatedAt=str(body.get("activatedAt") or ""),
+            target=dict(body.get("target") or {}),
+            variantText=str(body.get("variantText") or ""),
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=f"invalid binding: {exc}") from exc
@@ -257,6 +259,11 @@ async def start_session(
         raise HTTPException(
             status_code=422,
             detail="the live tier needs a positive maxCostUsd budget",
+        )
+    if live and (config.maxTokens is None or int(config.maxTokens) <= 0):
+        raise HTTPException(
+            status_code=422,
+            detail="the live tier needs a positive maxTokens budget",
         )
     base_payload = dict(body.get("baseSnapshot") or {})
     if base_payload:
