@@ -17,6 +17,7 @@ from typing import Any, Mapping, Optional, Sequence
 
 from ..code import evolution
 from ..code.evolution_store import EvolutionStore
+from .instrumentation import EvidenceIntegrityError, assert_evidence_integrity
 from .operators import (
     classify_ops,
     is_near_duplicate,
@@ -121,8 +122,11 @@ def _validated_proposal(
         assert_landable_target(target)
         for op_target in _op_targets(proposed):
             assert_landable_target(op_target)
+        assert_evidence_integrity(proposed)
     except RSLTargetError as exc:
         raise ProposalRefused(exc.code, exc.detail or "the target is frozen") from exc
+    except EvidenceIntegrityError as exc:
+        raise ProposalRefused(exc.code, exc.detail or exc.code) from exc
 
     try:
         validated = evolution.propose_ops(
@@ -170,8 +174,11 @@ def propose_from_ops(
         assert_landable_target(target)
         for op_target in _op_targets(proposed):
             assert_landable_target(op_target)
+        assert_evidence_integrity(proposed)
     except RSLTargetError as exc:
         raise ProposalRefused(exc.code, exc.detail or "the target is frozen") from exc
+    except EvidenceIntegrityError as exc:
+        raise ProposalRefused(exc.code, exc.detail or exc.code) from exc
 
     try:
         validated = evolution.propose_ops(
