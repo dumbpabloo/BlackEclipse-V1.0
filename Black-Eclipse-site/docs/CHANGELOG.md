@@ -48,6 +48,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   regenerated. Tests: Prompt Lab 33 passed; route/card/size tests 11 passed.
   docs updated: `docs/harness/prompt-lab.md`, `docs/CHANGELOG.md`.
 
+- **chore(size): re-pin the harness size budget for the landed Prompt Lab tree.**
+  Deliberate measurement of the current tree (595,020 lines), not padding.
+  docs updated: `docs/CHANGELOG.md`.
+
 - **fix(orderflow): use a type alias for `TradePrint`.** The refreshed
   TypeScript-ESLint rules reject an empty interface extending `StoredTrade`;
   the alias preserves the public type. docs updated: `docs/CHANGELOG.md`.
