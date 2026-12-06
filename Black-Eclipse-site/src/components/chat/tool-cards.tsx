@@ -92,7 +92,13 @@ export function ToolCardView({ card, compact = false }: { card: ToolCard; compac
             <thead>
               <tr className="text-left text-[8px] uppercase tracking-wide text-muted-foreground/70">
                 {card.table.columns.map((column) => (
-                  <th key={column.key} className="whitespace-nowrap py-0.5 pr-3 font-normal">
+                  <th
+                    key={column.key}
+                    className={cn(
+                      "whitespace-nowrap py-0.5 pr-3 font-normal",
+                      column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : "text-left",
+                    )}
+                  >
                     {column.label}
                   </th>
                 ))}
@@ -106,7 +112,7 @@ export function ToolCardView({ card, compact = false }: { card: ToolCard; compac
                       key={column.key}
                       className={cn(
                         "max-w-[180px] truncate py-0.5 pr-3 font-mono tabular-nums",
-                        column.align === "right" ? "text-right" : "text-left",
+                        column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : "text-left",
                       )}
                     >
                       {row[column.key] ?? ""}

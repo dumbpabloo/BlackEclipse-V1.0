@@ -6,6 +6,23 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-06
 
+- **fix(tables): deterministic column alignment across every table surface.**
+  Alignment was decided in four places with different rules, so the same data
+  rendered left, right or centre depending on the surface and the model. One
+  shared rule now lives in `table-presentation.ts` (`resolveColumnAlignFromCells`):
+  an explicit `align` wins, otherwise a column right-aligns when numeric cells
+  are at least half of its **meaningful** cells. Unavailable markers (`—`, `N/A`,
+  `UNAVAILABLE`) are missing data and no longer vote, and the numeric matcher now
+  accepts a leading `+` (so a gains column no longer flips left). The plain
+  Markdown path ignores model-emitted GFM alignment markers and infers from the
+  data. Workspace widgets and tool-card tables now honour `center` (it used to
+  silently render left; their column types were widened accordingly). The market
+  screens' per-cell `py-1/2 px-2 border` overrides were removed so a column's
+  header and values share padding and right edge; the crypto Market Cap cell is
+  right-aligned like its header. Tests updated/added in
+  `markdown-table.test.tsx`, `table-presentation.test.ts`, `markdown.test.ts`.
+  docs updated: `docs/interactive-response-engine.md`.
+
 - **chore(size): re-measure after the bound-chat-model fix.** The prompt-cache
   unwrap added 55 lines under `python/harness/`, so the total is now 595,075 and
   `.` is 46,181. Deliberate measurement, not padding. docs updated:

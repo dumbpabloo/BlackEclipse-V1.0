@@ -42,7 +42,7 @@ export const MARKET_MARKETS = ['US', 'CRYPTO', 'PK', 'IN', 'CN', 'TW', 'HK', 'JP
 export interface SourceColumn {
   key: string;
   label: string;
-  align?: 'left' | 'right';
+  align?: 'left' | 'center' | 'right';
 }
 
 export interface SourceSeries {

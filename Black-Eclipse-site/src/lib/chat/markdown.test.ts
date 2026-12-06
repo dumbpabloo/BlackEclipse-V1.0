@@ -291,6 +291,7 @@ describe('financial presentation helpers', () => {
     expect(isNumericText('1,234.56')).toBe(true);
     expect(isNumericText('$1.2B')).toBe(true);
     expect(isNumericText('-3.4%')).toBe(true);
+    expect(isNumericText('+3.4%')).toBe(true);
     expect(isNumericText('(12.5)')).toBe(true);
     expect(isNumericText('AAPL')).toBe(false);
     expect(isNumericText('Revenue')).toBe(false);
