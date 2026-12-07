@@ -43,6 +43,11 @@ const DIST_DIR = ".next-live-drift-smoke";
 
 if (!useDev) {
   console.log("drift app smoke: building the app (production, one pass)…");
+  // Match the supported build's heap. Node 22's ~4 GB default makes this graph
+  // thrash for tens of minutes (or never finish); the release path pins 12 GB.
+  const heap = process.env.BE_BUILD_HEAP_MB || "12288";
+  const nodeOptions =
+    `${process.env.NODE_OPTIONS || ""} --max-old-space-size=${heap}`.trim();
   const build = spawnSync(
     process.platform === "win32" ? "npx.cmd" : "npx",
     ["next", "build", "--turbopack"],
@@ -50,13 +55,20 @@ if (!useDev) {
       cwd: process.cwd(),
       shell: true,
       stdio: "inherit",
+      // A hung compile must fail the smoke, not stall the whole CI job.
+      timeout: 30 * 60 * 1000,
       env: {
         ...process.env,
+        NODE_ENV: "production",
+        NODE_OPTIONS: nodeOptions,
         NEXT_TELEMETRY_DISABLED: "1",
         NEXT_DIST_DIR: DIST_DIR,
       },
     },
   );
+  if (build.error) {
+    throw new Error(`next build failed: ${build.error.message}`);
+  }
   if (build.status !== 0) {
     throw new Error(`next build failed (exit ${build.status ?? "signal"})`);
   }
