@@ -63,9 +63,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   server-side: a fresh checkout had no setup row, so `/` rendered the
   placeholder. It now sets the explicit `BE_ONBOARDING=complete` override (a new,
   opt-in escape hatch in `onboardingGateState`), probes `/api/setup` for
-  readiness instead of the whole-shell compile, allows a cold compile several
-  minutes, and captures the dev server's output in the failure. docs updated:
-  `docs/CHANGELOG.md`, `docs/QUICKSTART.md`.
+  readiness probe on `/api/setup`, a production `next build --turbopack` with
+  the release path's 12 GB heap (Node's 4 GB default made the compile thrash for
+  tens of minutes), a bounded build timeout, and the dev server's output in the
+  failure. docs updated: `docs/CHANGELOG.md`, `docs/QUICKSTART.md`.
 
 - **feat(self-improvement): Prompt Lab — OPRO-style prompt optimisation, measured
   through the existing evaluator and applied only where evidence says it pays.**
