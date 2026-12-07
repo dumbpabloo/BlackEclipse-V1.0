@@ -87,15 +87,6 @@ function ensureBridged() {
 }
 
 function main() {
-  const running = buildInProgress();
-  if (running) {
-    console.error(
-      `[desktop:refresh] a production build is already running (pid ${running.pid}). ` +
-        "Wait for it to finish, then run this again. Refresh never races a build.",
-    );
-    process.exit(1);
-  }
-
   // `--no-build` with no source is a RESTART, not a promotion. The old shell's
   // Restart button invokes exactly this, and promoting the checkout's `.next`
   // there silently replaced a newer staged release with an older build (the
@@ -112,9 +103,24 @@ function main() {
     return;
   }
 
-  const source = from ? path.resolve(ROOT, from) : path.join(ROOT, channel.buildDir);
   const buildNeeded =
     !noBuild && !from && (channel.id === "dev" ? true : needsBuild());
+  // Only a real compile races another compile. Promoting an already-verified
+  // release (`--from`, the updater's path) touches `releases/stable/<id>` and
+  // the pointer, never `.next`, so a held build lock must not block it — that
+  // refusal is what made a stale lock look like a stuck update.
+  if (buildNeeded) {
+    const running = buildInProgress();
+    if (running) {
+      console.error(
+        `[desktop:refresh] a production build is already running (pid ${running.pid}). ` +
+          "Wait for it to finish, then run this again. Refresh never races a build.",
+      );
+      process.exit(1);
+    }
+  }
+
+  const source = from ? path.resolve(ROOT, from) : path.join(ROOT, channel.buildDir);
   if (buildNeeded) {
     log("checking/building the payload (slow step)…");
     const args = ["--channel", channel.id];
