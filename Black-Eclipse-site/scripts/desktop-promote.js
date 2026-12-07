@@ -174,12 +174,19 @@ function rollbackRelease() {
 }
 
 function promoteRelease() {
-  const running = buildInProgress();
-  if (running) {
-    fail(
-      `a production build is running (pid ${running.pid}). Finish it, then promote. ` +
-        "Promotion never races a build.",
-    );
+  // A compile and a promotion only collide when the promoted source IS the live
+  // build directory (`<app>/.next`), which `next build` wipes and rewrites. A
+  // `--from` source is an already-finished verified build: copying it into
+  // `releases/stable/<id>` cannot race a compile, so a held build lock must not
+  // refuse it (a stale lock made every in-app update fail on 2026-12-07).
+  if (!fromArg) {
+    const running = buildInProgress();
+    if (running) {
+      fail(
+        `a production build is running (pid ${running.pid}). Finish it, then promote. ` +
+          "Promotion never races a build.",
+      );
+    }
   }
 
   const source = fromArg ? path.resolve(ROOT, fromArg) : path.join(ROOT, channel.buildDir);
