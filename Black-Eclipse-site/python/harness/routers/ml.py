@@ -305,6 +305,27 @@ async def ml_run(run_id: str, _: bool = Depends(require_operator)) -> dict[str, 
     return {"run": run}
 
 
+@router.get("/runs/{run_id}/figures")
+async def ml_run_figures(run_id: str, figures: Optional[str] = None,
+                         _: bool = Depends(require_operator)) -> dict[str, Any]:
+    """The computed ML figures for a run (a preset or a comma-separated list)."""
+    requested = [name for name in (figures or "").split(",") if name.strip()] or None
+    try:
+        return S.run_figures(run_id, requested)
+    except Exception as exc:  # noqa: BLE001
+        raise _http(exc) from exc
+
+
+@router.get("/runs/{run_id}/figures/{figure}")
+async def ml_run_figure(run_id: str, figure: str,
+                        _: bool = Depends(require_operator)) -> dict[str, Any]:
+    """One figure's ChartSpec, built from the stored run result."""
+    try:
+        return S.run_figure(run_id, figure)
+    except Exception as exc:  # noqa: BLE001
+        raise _http(exc) from exc
+
+
 @router.post("/runs/{run_id}/reproduce")
 async def ml_reproduce(run_id: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
     try:
