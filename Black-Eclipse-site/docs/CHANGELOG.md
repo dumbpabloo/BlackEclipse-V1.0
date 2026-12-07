@@ -12,8 +12,9 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   use-after-free reported as `Windows fatal exception: access violation` in
   `execution_log.append`, which aborted the whole Python suite (not a test
   failure). New `GraphService.wait_for_run()` joins the live worker; the test
-  now calls it before `store.close()`. The harness ceiling is re-pinned by the
-  29 added lines (total 595,104, root 46,210). docs updated: `docs/CHANGELOG.md`.
+  now calls it before `store.close()`. The harness ceiling is re-pinned to the
+  measured tree now that the computed ML figure kit has landed (total 595,877,
+  root 46,181, routers 26,704). docs updated: `docs/CHANGELOG.md`.
 
 
 - **feat(charts): ML figures, a drawable regression, and a scene that the agent
