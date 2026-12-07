@@ -6,6 +6,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-06
 
+- **chore(size): pin the ceiling to 596,073 / routers 26,708.** Deliberate
+  measurement after the ML null-default and experiment-id fix. docs updated:
+  `docs/CHANGELOG.md`.
+
 - **fix(ml): explicit nulls are defaults, and an experiment id resolves to its
   run.** Live QA of the chart prompts exposed the real `ml_build_dataset`
   `float() … NoneType`: the model writes every optional target field as `null`,
