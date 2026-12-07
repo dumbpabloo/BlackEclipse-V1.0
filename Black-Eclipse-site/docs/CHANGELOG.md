@@ -6,6 +6,18 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-06
 
+- **fix(ml): explicit nulls are defaults, and an experiment id resolves to its
+  run.** Live QA of the chart prompts exposed the real `ml_build_dataset`
+  `float() … NoneType`: the model writes every optional target field as `null`,
+  and `dict.get(key, default)` returns that null, so `float(None)`/`int(None)`
+  crashed a valid build. `_dataset_spec` now treats an explicit null as the
+  default. `calculate_regression`/`calculate_beta` do the same for `confidence`.
+  `ml_get_run` and `ml_experiment_figures` accept an EXPERIMENT id (resolving to
+  its newest run), and the dataset route body no longer drops the `provider`
+  pin. Tests: `test_ml_dataset_resolution.py` (null target, provider field,
+  experiment→run), `test_stats_relationships.py` (null optionals). docs updated:
+  `docs/ml-lab/ARCHITECTURE.md`, `docs/CHANGELOG.md`.
+
 - **test(prompt): re-pin the base-prompt ceiling to 21k after the ML-figure
   guidance.** The added `ml_experiment_figures` sentence took the brief to
   20,297 chars / 3,209 words, so both QA gates now allow 21k / 3,300. The

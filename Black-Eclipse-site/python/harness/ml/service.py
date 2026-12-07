@@ -78,28 +78,40 @@ def deserialize_arrays(payload: dict[str, Any]) -> dict[str, Any]:
 # ── dataset ──────────────────────────────────────────────────────────────────
 
 
+def _value_or(value: Any, default: Any) -> Any:
+    """An explicitly-null field is the DEFAULT, not a crash.
+
+    A model routinely writes every schema field, including the optional ones it
+    does not care about, as `null`. `dict.get(key, default)` returns that null
+    (the key IS present), and `float(None)` / `int(None)` then fail with a raw
+    TypeError — which is how `ml_build_dataset` reported
+    "float() argument must be ... not 'NoneType'" on a perfectly valid request.
+    """
+    return default if value is None else value
+
+
 def _dataset_spec(payload: dict[str, Any]) -> DatasetSpec:
     target_raw = payload.get("target") or {}
     target = TargetSpec(
-        kind=target_raw.get("kind", "direction_binary"),
-        horizon=int(target_raw.get("horizon", 5)),
-        threshold=float(target_raw.get("threshold", 0.0)),
-        neutral_band=float(target_raw.get("neutralBand", 0.0)),
-        n_classes=int(target_raw.get("nClasses", 3)),
-        column=target_raw.get("column", "target"),
+        kind=target_raw.get("kind") or "direction_binary",
+        horizon=int(_value_or(target_raw.get("horizon"), 5)),
+        threshold=float(_value_or(target_raw.get("threshold"), 0.0)),
+        neutral_band=float(_value_or(target_raw.get("neutralBand"), 0.0)),
+        n_classes=int(_value_or(target_raw.get("nClasses"), 3)),
+        column=target_raw.get("column") or "target",
         task=target_raw.get("task"),
     )
     source = str(payload.get("source") or "market")
     return DatasetSpec(
         source=source,
         symbols=list(payload.get("symbols") or []),
-        interval=payload.get("interval", "1d"),
+        interval=payload.get("interval") or "1d",
         start=payload.get("start"),
         end=payload.get("end"),
         feature_names=list(payload.get("featureNames") or []),
         target=target,
-        missing_policy=payload.get("missingPolicy", "drop"),
-        min_coverage=float(payload.get("minCoverage", 0.5)),
+        missing_policy=payload.get("missingPolicy") or "drop",
+        min_coverage=float(_value_or(payload.get("minCoverage"), 0.5)),
         # A records dataset is not an equity panel; label it honestly unless the
         # caller declares something specific.
         asset_class=payload.get("assetClass") or ("table" if source == "records" else "equity"),
@@ -697,6 +709,25 @@ def get_run_result(run_id: str) -> Optional[dict[str, Any]]:
     return _require_store().get_run_result(run_id)
 
 
+def resolve_run_identifier(identifier: str) -> str:
+    """Accept a run id OR an experiment id; return the run to read.
+
+    A chat reaches for the experiment handle (`mle_...`) it listed, while the
+    figures and run reads are keyed by the RUN (`mlr_...`). Treating the
+    experiment id as an unknown run made `ml_get_run` and
+    `ml_experiment_figures` fail on the most natural handle. An experiment
+    resolves to its newest run; an unknown identifier is returned unchanged so
+    the caller's own NOT_FOUND message still names what was asked for.
+    """
+    store = _require_store()
+    if store.get_run_result(identifier) is not None:
+        return identifier
+    runs = store.list_runs(identifier, limit=1)
+    if runs:
+        return str(runs[0]["id"])
+    return identifier
+
+
 def run_figures(run_id: str, requested: Optional[list[str]] = None) -> dict[str, Any]:
     """The ML figure gallery for a stored run.
 
@@ -706,6 +737,7 @@ def run_figures(run_id: str, requested: Optional[list[str]] = None) -> dict[str,
     """
     from .figures import catalog, figures_for  # noqa: PLC0415 - keep import light
 
+    run_id = resolve_run_identifier(run_id)
     run = _require_store().get_run_result(run_id)
     if run is None or not run.get("result"):
         raise MLError(INVALID_INPUT, f"run {run_id} has no stored result", 404)
@@ -723,6 +755,7 @@ def run_figure(run_id: str, name: str) -> dict[str, Any]:
     """One computed ML figure, or an honest refusal naming why it is absent."""
     from .figures import FigureUnavailable, build_figure  # noqa: PLC0415
 
+    run_id = resolve_run_identifier(run_id)
     run = _require_store().get_run_result(run_id)
     if run is None or not run.get("result"):
         raise MLError(INVALID_INPUT, f"run {run_id} has no stored result", 404)

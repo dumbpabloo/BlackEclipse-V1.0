@@ -89,6 +89,18 @@ Both sources end in the SAME contract — `DatasetSpec → manifest + arrays + d
 
 A `records` dataset uses the `column` target kind: `target.column` names the label column and `target.task` (`regression` or `classification`) says how it is modelled. Classification labels are coded in **sorted** order and the mapping is stored as `manifest.target.classLabels`, so a prediction decodes back to the operator's own vocabulary. There is no forward horizon: a row's label interval is the row itself.
 
+A dataset target is assembled from the caller's object, so an optional field the
+caller wrote as `null` is the DEFAULT — not a crash. `service._dataset_spec`
+treats an explicit null (`horizon`, `threshold`, `neutralBand`, `nClasses`,
+`column`, `missingPolicy`, `minCoverage`, `interval`) as absent; before that,
+`dict.get(key, default)` returned the null and `float(None)` failed the build
+with a raw `ML_ERROR` that named no field.
+
+The run read surfaces accept **either** handle: `ml_get_run` and the figures
+tools take a run id (`mlr_…`) or an experiment id (`mle_…`), resolving the
+latter to its newest run. The figures are keyed by the run, but a chat usually
+holds the experiment handle it listed.
+
 Honest failure rules for `records` (never a silent coercion):
 
 - a non-numeric value in a feature column → `INVALID_INPUT` naming the column and row;
