@@ -5,15 +5,26 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 `npm run rotate:changelog -- --write` performs the move.
 
 ## 2026-12-06
-- **ci(drift): the PR gate runs the fast UI smoke; the full app smoke is weekly.**
-  The app smoke builds the entire shell (`next build --turbopack`), which does
-  not finish inside a 4-core PR runner's budget and kept the required check red
-  for weeks. `.github/workflows/ci.yml` now runs `test:drift-ui`; the weekly
-  `ops-drift.yml` keeps `test:drift` with a 120-minute job, a 90-minute build
-  timeout and the Ubuntu release heap (6 GB). The override/readiness/diagnostic
-  work stays in the app smoke. docs updated: `docs/CHANGELOG.md`,
-  `docs/QUICKSTART.md`.
 
+- **feat(charts): ML figures, a drawable regression, and a scene that the agent
+  tool can name.** Added the ML Figure Kit (`python/harness/ml/figures.py`):
+  `predicted_vs_actual` (the engine's OLS fit + identity line), `residuals`,
+  `residual_distribution`, `fold_metrics`, `feature_importance`,
+  `target_distribution`, `confusion_matrix`, `roc` and `calibration`, all built
+  from a stored run's own out-of-fold result and honest about being unavailable.
+  Exposed as `GET /ml/v1/runs/{id}/figures[/{figure}]`, a gallery in the ML Lab
+  run result, the `ml_experiment_figures` agent tool, and a new computed `ml`
+  chart-block source (`fetchMlFigure` -> the same `ResponseChart` surface).
+  Fixed the door that made "draw a linear regression" fail through
+  `python_chart`: a spec with `panels` is now a scene whatever `kind` says, the
+  tool offers `scene`/`treemap`, marks accept `[x, y]` pairs and named point
+  objects, and the chat fits one mark per series. Plotly hover now follows the
+  figure (`closest` for a point cloud, `x unified` across a category) with a
+  dotted crosshair. Tests added: `test_ml_figures.py`,
+  `test_chart_regression_door.py`, `chart-ml.test.ts`,
+  `chart-regression-multi.test.ts`. docs updated: `docs/chart-engine.md`,
+  `docs/ml-lab/ARCHITECTURE.md`, `skills/ARCHITECT.md` + `docs/DECISIONS.md`
+  (ADR-087), `docs/harness/tool-registry.json`, `docs/CHANGELOG.md`.
 
 - **fix(tables): market screens align a column's cells with its header.** The
   symbol and change-% cells carried `py-1/2 px-2 border` while every sibling was
