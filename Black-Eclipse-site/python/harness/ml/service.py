@@ -105,6 +105,7 @@ def _dataset_spec(payload: dict[str, Any]) -> DatasetSpec:
         asset_class=payload.get("assetClass") or ("table" if source == "records" else "equity"),
         time_column=payload.get("timeColumn"),
         id_column=payload.get("idColumn"),
+        provider=(payload.get("provider") or None),
     )
 
 
