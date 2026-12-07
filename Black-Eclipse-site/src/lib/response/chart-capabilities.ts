@@ -41,6 +41,10 @@ export function chartSpecWarning(spec: ChartSpec): string | null {
           const missing = missing3dData(mark);
           if (missing) return `${missing} (panel ${panelIndex + 1})`;
         }
+        if (mark.type === 'regression') {
+          const missing = missingRegressionData(mark);
+          if (missing) return `${missing} (panel ${panelIndex + 1})`;
+        }
       }
     }
     return null;
@@ -88,6 +92,43 @@ function missing3dData(mark: ChartMark): string | null {
 }
 
 /**
+ * The missing part of a regression mark, or `null` when it can be fitted.
+ *
+ * A regression is arithmetic over NUMBERS: two points, a variation in x and a
+ * variation in y. A label axis has no slope, so a mark carrying only labels is
+ * refused by name instead of being drawn as an empty cloud with no fit.
+ */
+function missingRegressionData(mark: ChartMark): string | null {
+  if (mark.dataSource) return null;
+  const values = (mark.y ?? mark.data ?? []) as Array<unknown>;
+  const xs = (mark.x ?? []) as Array<unknown>;
+  const points: Array<[number, number]> = [];
+  values.forEach((value, index) => {
+    // A pair IS a point: the engine splits it into x and y itself.
+    const pair = Array.isArray(value) && value.length >= 2 ? value : null;
+    const y = pair
+      ? pair[1]
+      : typeof value === 'number' && Number.isFinite(value)
+        ? value
+        : null;
+    const x = pair ? pair[0] : xs[index];
+    if (typeof y !== 'number' || !Number.isFinite(y)) return;
+    if (typeof x !== 'number' || !Number.isFinite(x)) return;
+    points.push([x, y]);
+  });
+  if (points.length < 2) {
+    return 'a regression mark needs at least two numeric [x, y] points (set `x` and `y`, or send pairs)';
+  }
+  if (points.every(([x]) => x === points[0][0])) {
+    return 'a regression mark needs variation in x (every point has the same x)';
+  }
+  if (points.every(([, y]) => y === points[0][1])) {
+    return 'a regression mark needs variation in y (every point has the same y)';
+  }
+  return null;
+}
+
+/**
  * The drawability check for a raw block, before any data is fetched.
  *
  * A block that NAMES its series is accepted here: the browser resolves it. A
@@ -98,7 +139,7 @@ export function chartBlockWarning(block: ChartBlock): string | null {
   // A named market source or a computed quant figure is resolved before the
   // mapped spec exists, so the raw block is accepted here; the resolved spec is
   // checked by `chartSpecWarning` once the data arrives.
-  if (block.dataSource || block.quant) return null;
+  if (block.dataSource || block.quant || block.ml) return null;
   if (block.panels && block.panels.length > 0) {
     if (block.panels.every((panel) => panel.marks.length === 0)) return 'the chart has no marks to draw';
     for (const [panelIndex, panel] of block.panels.entries()) {
