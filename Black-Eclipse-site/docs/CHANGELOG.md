@@ -6,6 +6,12 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-06
 
+- **test(prompt): re-pin the base-prompt ceiling to 21k after the ML-figure
+  guidance.** The added `ml_experiment_figures` sentence took the brief to
+  20,297 chars / 3,209 words, so both QA gates now allow 21k / 3,300. The
+  docstring says a raise needs a recorded reason; this is it. docs updated:
+  `docs/CHANGELOG.md`.
+
 - **chore(size): pin the ceiling to the measured tree (596,033 / root 46,185).**
   Deliberate measurement after the chart-regression and ML dataset work landed.
   docs updated: `docs/CHANGELOG.md`.
