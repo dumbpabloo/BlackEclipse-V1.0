@@ -300,6 +300,9 @@ const chartQuantSourceSchema = z.object({
   caption: shortString.optional(),
 });
 
+/** A COMPUTED ML figure: a stored run + figure name (built by the ML Figure Kit). */
+const chartMlSourceSchema = z.object({ runId: shortString, figure: shortString, caption: shortString.optional() });
+
 const chartMarkSchema = z.object({
   /**
    * The mark's primitive. An UNKNOWN type is preserved instead of being
@@ -388,6 +391,8 @@ const chartBlock = z.object({
    * artifact, so the figure is deterministic and can never be retyped wrong.
    */
   quant: chartQuantSourceSchema.optional(),
+  /** A COMPUTED ML figure: a stored run + figure name (built by the ML Figure Kit). */
+  ml: chartMlSourceSchema.optional(),
   /**
    * The compositional form: panels of marks. When present, the chart is drawn
    * as a SCENE and `series` is not needed. This is how the model draws ANY
@@ -406,7 +411,8 @@ const chartBlock = z.object({
     block.series.length > 0 ||
     (block.panels?.length ?? 0) > 0 ||
     block.dataSource !== undefined ||
-    block.quant !== undefined,
+    block.quant !== undefined ||
+    block.ml !== undefined,
   { message: 'a chart needs series, panels, a dataSource or a quant figure' },
 );
 

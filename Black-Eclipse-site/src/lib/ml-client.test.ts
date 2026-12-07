@@ -42,6 +42,18 @@ describe("mlClient", () => {
     expect(calls[0].url).toBe("/api/ml/runs/run%2Fwith%20space");
   });
 
+  it("requests a run's computed figures, with a preset list when given", async () => {
+    const calls = mockFetch({ runId: "r1", task: "regression", catalog: [], figures: [] });
+    await mlClient.getRunFigures("r/1");
+    expect(calls[0].url).toBe("/api/ml/runs/r%2F1/figures");
+
+    const presetCalls = mockFetch({ runId: "r1", task: "regression", catalog: [], figures: [] });
+    await mlClient.getRunFigures("r1", ["predicted_vs_actual", "residuals"]);
+    expect(presetCalls[0].url).toBe(
+      "/api/ml/runs/r1/figures?figures=predicted_vs_actual%2Cresiduals",
+    );
+  });
+
   it("surfaces the server error message", async () => {
     mockFetch({ detail: { message: "dataset not found" } }, false, 404);
     await expect(mlClient.getRun("missing")).rejects.toThrow("dataset not found");

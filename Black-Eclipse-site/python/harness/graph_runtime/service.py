@@ -725,5 +725,34 @@ class GraphService:
             self._store.mark_cancelled(run_id)
         return self.get_run(run_id)
 
+    def wait_for_run(self, run_id: str, timeout_s: float = 10.0) -> bool:
+        """Wait until a started run's worker thread has finished.
+
+        `cancel()` marks the row cancelled immediately so the UI can react,
+        but the worker keeps emitting audit events while it unwinds. Callers
+        that are about to close the shared store MUST wait here first: closing
+        a thread's SQLite connection from another thread while it is writing
+        is a native use-after-free (seen as a Windows access violation), not a
+        catchable Python error.
+
+        Returns True when the worker is gone (or was never live), False when
+        the timeout expired first.
+        """
+        deadline = time.monotonic() + max(0.0, float(timeout_s))
+        while True:
+            with self._lock:
+                live = self._live.get(run_id)
+            if live is None:
+                return True
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return False
+            # `_live` is popped in the worker's `finally`, so this covers the
+            # whole thread body; join in short slices to notice that first.
+            if live.thread is not None and live.thread.is_alive():
+                live.thread.join(min(remaining, 0.05))
+            else:
+                time.sleep(min(remaining, 0.01))
+
 
 __all__ = ["GraphService", "GraphCompileError"]

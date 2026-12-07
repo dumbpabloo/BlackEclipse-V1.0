@@ -30,8 +30,24 @@ from .spec import ChartSpec
 
 CHART_KINDS = (
     "line", "area", "bar", "stackedBar", "pie", "donut", "scatter",
-    "histogram", "heatmap", "candlestick", "waterfall", "radar",
+    "histogram", "heatmap", "candlestick", "waterfall", "radar", "treemap",
+    # The compositional form. ANY chart (a regression, a violin, a box plot, a
+    # ridgeline, a dual-axis chart) is a scene of marks. Without this value the
+    # tool could not draw the charts its own `panels` field accepts.
+    "scene",
+    # A convenience DOOR for the one composition asked for most often: a
+    # regression from `points` (or `[x, y]` series). It is translated to a scene
+    # with one `regression` mark, so the contract itself is unchanged.
+    "regression",
 )
+
+#: A mark value: a scalar, a missing reading, or an `[x, y]` pair. A pair is the
+#: way a person writes a point, so the tool accepts it instead of refusing the
+#: most natural regression/scatter input.
+_MARK_VALUE = {
+    "type": ["number", "string", "null", "array"],
+    "items": {"type": ["number", "null"]},
+}
 
 
 def chart_schema() -> dict[str, Any]:
@@ -42,7 +58,14 @@ def chart_schema() -> dict[str, Any]:
             "kind": {
                 "type": "string",
                 "enum": list(CHART_KINDS),
-                "description": "What to draw: a line/area/bar/stackedBar trend, a pie/donut split, a scatter, a histogram, a heatmap, a candlestick chart, a waterfall or a radar profile.",
+                "description": (
+                    "What to draw: a line/area/bar/stackedBar trend, a pie/donut split, a scatter, "
+                    "a histogram, a heatmap, a candlestick chart, a waterfall, a radar profile or a "
+                    "treemap. Use `regression` with `points` (`[{x, y}, …]`) for a least-squares "
+                    "fit — the engine draws the points and the line and prints R². Use `scene` with "
+                    "`panels` for anything else composed: a box/violin plot, a ridgeline, an "
+                    "error-bar chart or a dual-axis chart."
+                ),
             },
             "title": {"type": "string", "description": "A short title."},
             "subtitle": {"type": "string", "description": "One line under the title — what the chart shows."},
@@ -83,7 +106,7 @@ def chart_schema() -> dict[str, Any]:
             },
             "points": {
                 "type": "array",
-                "description": "The points of a scatter chart.",
+                "description": "The points of a scatter chart, or the points to fit with kind=regression.",
                 "items": {
                     "type": "object",
                     "properties": {
@@ -166,8 +189,21 @@ def chart_schema() -> dict[str, Any]:
                                         "description": "The primitive to draw.",
                                     },
                                     "name": {"type": "string", "description": "The series name (the legend)."},
-                                    "y": {"type": "array", "items": {"type": ["number", "null"]}, "description": "The values."},
-                                    "x": {"type": "array", "items": {"type": ["number", "null"]}, "description": "Explicit x values."},
+                                    "y": {
+                                        "type": "array", "items": _MARK_VALUE,
+                                        "description": (
+                                            "The values. A number, a label, or an [x, y] pair — a pair "
+                                            "carries its own x, so `[1, 258.45]` is a point."
+                                        ),
+                                    },
+                                    "data": {
+                                        "type": "array", "items": _MARK_VALUE,
+                                        "description": "The same values under a series' name (an alias for `y`).",
+                                    },
+                                    "x": {
+                                        "type": "array", "items": {"type": ["number", "string", "null"]},
+                                        "description": "Explicit x values (numbers, or category labels).",
+                                    },
                                     "values": {"type": "array", "items": {"type": ["number", "null"]}, "description": "A distribution's samples (a box, a violin, a histogram)."},
                                     "lower": {"type": "array", "items": {"type": ["number", "null"]}, "description": "The band's lower edge."},
                                     "upper": {"type": "array", "items": {"type": ["number", "null"]}, "description": "The band's upper edge."},
@@ -233,9 +269,63 @@ def _refusal(code: str, reason: str) -> tuple[str, Any]:
     return f"REFUSED ({code}): {reason}", data
 
 
+def _regression_scene(payload: dict[str, Any]) -> tuple[dict[str, Any], Optional[str]]:
+    """`kind=regression` + points → a scene with one regression mark.
+
+    A top-level convenience, because "fit these points" is the most common one
+    call a reader makes. The underlying contract still carries a scene; this
+    helper only moves the points into the mark the engine already understands.
+    """
+    x: list[float] = []
+    y: list[float] = []
+    points = payload.get("points")
+    if isinstance(points, list):
+        for point in points:
+            if not isinstance(point, dict):
+                continue
+            px, py = point.get("x"), point.get("y")
+            if isinstance(px, (int, float)) and not isinstance(px, bool) \
+                    and isinstance(py, (int, float)) and not isinstance(py, bool):
+                x.append(float(px))
+                y.append(float(py))
+    if len(x) < 2:
+        # A series of [x, y] pairs is the other natural way to write points.
+        for series in payload.get("series") or []:
+            for point in (series or {}).get("data") or []:
+                if isinstance(point, (list, tuple)) and len(point) >= 2 \
+                        and isinstance(point[0], (int, float)) \
+                        and isinstance(point[1], (int, float)):
+                    x.append(float(point[0]))
+                    y.append(float(point[1]))
+    if len(x) < 2:
+        return payload, (
+            "a regression needs at least two numeric points; send `points` as "
+            "[{x, y}, ...] (or a series of [x, y] pairs)"
+        )
+    name = "Observations"
+    series = payload.get("series") or []
+    if series and isinstance(series[0], dict) and series[0].get("name"):
+        name = str(series[0]["name"])
+    converted = {
+        key: value for key, value in payload.items()
+        if key not in ("points", "series", "categories")
+    }
+    converted["kind"] = "scene"
+    converted["panels"] = [{
+        "xLabel": payload.get("x_label"),
+        "yLabel": payload.get("y_label"),
+        "marks": [{"type": "regression", "name": name, "x": x, "y": y}],
+    }]
+    return converted, None
+
+
 async def python_chart(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
     """Draw a chart from a spec and record it in the Artifact Center."""
     payload = {k: v for k, v in (args or {}).items() if v is not None}
+    if str(payload.get("kind") or "").strip().lower() == "regression":
+        payload, regression_error = _regression_scene(payload)
+        if regression_error is not None:
+            return _refusal(CHART_SPEC_INVALID, regression_error)
     try:
         spec = ChartSpec(**payload)
     except Exception as exc:  # noqa: BLE001 - a malformed spec is a refusal
@@ -367,8 +457,12 @@ def register_chart_tools(registry: ToolRegistry) -> list[str]:
         name="python_chart",
         description=(
             "Draw a chart from the numbers you have. Give the chart's kind and its data — "
-            "the engine does the rest. A chart is always labelled as worked out by Eclipse, "
-            "never as a source. If the data is missing, ask for it — never invent a point."
+            "the engine does the rest. For a linear regression use `kind: \"regression\"` with "
+            "`points: [{x, y}, …]`: the engine draws the points, fits the least-squares line and "
+            "prints its R-squared. Use `kind: \"scene\"` with `panels` for anything composed "
+            "(a violin/box plot, a ridgeline, an error-bar chart, a dual-axis chart). A chart is "
+            "always labelled as worked out by Eclipse, never as a source. If the data is missing, "
+            "ask for it — never invent a point."
         ),
         input_schema=chart_schema(),
         handler=python_chart,

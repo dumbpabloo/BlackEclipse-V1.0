@@ -12,10 +12,13 @@ import asyncio
 import os
 import tempfile
 
+import pytest
 from langchain_core.messages import AIMessage
 
 from harness import graph as graph_module
 from harness.analysis_tools import analysis_run, analysis_schema
+from harness.code import sandbox as sandbox_mod
+from harness.code.execution import interpreter_path
 from harness.research.web_tools import (
     finance_calc,
     finance_growth,
@@ -27,6 +30,20 @@ from harness.evaluation import runner as eval_runner
 from harness.persistence import AgentMemoryStore
 from harness.schemas import AgentConfig, ModelSettings, RunInput, RunRequest
 from harness.tools import ToolDefinition, ToolRegistry
+
+
+def _has_analysis_runner() -> bool:
+    """The computed-output test runs the real sandbox; skip where it is absent."""
+    try:
+        sandbox_mod.select_backend()
+    except sandbox_mod.SandboxUnavailable:
+        return False
+    return bool(interpreter_path())
+
+
+requires_analysis_runner = pytest.mark.skipif(
+    not _has_analysis_runner(), reason="sandbox/interpreter unavailable",
+)
 
 
 class _Model:
@@ -316,6 +333,7 @@ def test_execute_run_discloses_a_contradicted_finance_calc_output():
     assert any("pe" in item.lower() for item in mismatches)
 
 
+@requires_analysis_runner
 def test_execute_run_discloses_a_contradicted_computed_output():
     registry = ToolRegistry()
     registry.register(ToolDefinition(

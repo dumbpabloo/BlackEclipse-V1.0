@@ -95,6 +95,22 @@ def test_regression_exact_linear():
     assert out["results"]["coefficients"]["rSquared"] == pytest.approx(1.0, abs=1e-9)
 
 
+def test_regression_tolerates_explicit_null_optionals():
+    # A model writes every optional field, often as null. dict.get returns that
+    # null and float(None) used to turn a valid fit into an INTERNAL_ERROR.
+    out = run_tool("calculate_regression", {
+        "y": [1, 2, 3, 4, 5],
+        "x": [[1], [2], [3], [4], [5]],
+        "method": None,
+        "alpha": None,
+        "covType": None,
+        "confidence": None,
+        "trainFraction": None,
+    })
+    assert out["status"] == "ok"
+    assert out["results"]["coefficients"]["coefficients"][1] == pytest.approx(1.0, abs=1e-9)
+
+
 def test_regression_ridge_shrinks():
     rng = np.random.default_rng(5)
     X = rng.normal(0, 1, (200, 3))

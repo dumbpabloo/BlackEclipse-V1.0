@@ -227,8 +227,8 @@ def test_a_coding_graph_turn_gets_boundaries_and_no_finance_tools(monkeypatch, t
 
 
 def test_the_prompt_is_small_and_has_no_duplicate_rule():
-    assert len(PROMPT) <= 20_000
-    assert len(PROMPT.split()) <= 3_200
+    assert len(PROMPT) <= 21_000
+    assert len(PROMPT.split()) <= 3_300
     sentences = [
         re.sub(r"\s+", " ", part).strip()
         for part in re.split(r"(?<=[.!?])\s+", PROMPT)

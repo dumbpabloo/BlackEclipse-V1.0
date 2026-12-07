@@ -1,7 +1,7 @@
 {
-  "digest": "3a94798adcd348dc",
+  "digest": "9007239c499c97a8",
   "manifestVersion": "1",
-  "toolCount": 1147,
+  "toolCount": 1148,
   "tools": [
     {
       "deprecated": false,
@@ -21409,6 +21409,10 @@
           "owner": {
             "type": "string"
           },
+          "provider": {
+            "description": "Optional market route for a market dataset (yahoo, stooq, ...). Omit to use the gateway's capability order.",
+            "type": "string"
+          },
           "records": {
             "items": {
               "type": "object"
@@ -21576,6 +21580,33 @@
         "type": "object"
       },
       "name": "ml_create_ensemble",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "List the computed figures a stored run can draw (predicted vs actual, residuals, fold metrics, feature importance, confusion matrix, ROC, calibration). Prefer these over retyping metrics: draw one with a chart block carrying `ml: {runId, figure}`. Unavailable figures name why.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "figures": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "runId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "name": "ml_experiment_figures",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -25324,7 +25355,7 @@
     },
     {
       "deprecated": false,
-      "description": "Draw a chart from the numbers you have. Give the chart's kind and its data — the engine does the rest. A chart is always labelled as worked out by Eclipse, never as a source. If the data is missing, ask for it — never invent a point.",
+      "description": "Draw a chart from the numbers you have. Give the chart's kind and its data — the engine does the rest. For a linear regression use `kind: \"regression\"` with `points: [{x, y}, …]`: the engine draws the points, fits the least-squares line and prints its R-squared. Use `kind: \"scene\"` with `panels` for anything composed (a violin/box plot, a ridgeline, an error-bar chart, a dual-axis chart). A chart is always labelled as worked out by Eclipse, never as a source. If the data is missing, ask for it — never invent a point.",
       "effect": null,
       "inputSchema": {
         "additionalProperties": false,
@@ -25380,7 +25411,7 @@
             "type": "integer"
           },
           "kind": {
-            "description": "What to draw: a line/area/bar/stackedBar trend, a pie/donut split, a scatter, a histogram, a heatmap, a candlestick chart, a waterfall or a radar profile.",
+            "description": "What to draw: a line/area/bar/stackedBar trend, a pie/donut split, a scatter, a histogram, a heatmap, a candlestick chart, a waterfall, a radar profile or a treemap. Use `regression` with `points` (`[{x, y}, …]`) for a least-squares fit — the engine draws the points and the line and prints R². Use `scene` with `panels` for anything else composed: a box/violin plot, a ridgeline, an error-bar chart or a dual-axis chart.",
             "enum": [
               "line",
               "area",
@@ -25393,7 +25424,10 @@
               "heatmap",
               "candlestick",
               "waterfall",
-              "radar"
+              "radar",
+              "treemap",
+              "scene",
+              "regression"
             ],
             "type": "string"
           },
@@ -25453,6 +25487,24 @@
                       "color": {
                         "description": "#rrggbb.",
                         "type": "string"
+                      },
+                      "data": {
+                        "description": "The same values under a series' name (an alias for `y`).",
+                        "items": {
+                          "items": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "type": [
+                            "number",
+                            "string",
+                            "null",
+                            "array"
+                          ]
+                        },
+                        "type": "array"
                       },
                       "dataSource": {
                         "additionalProperties": false,
@@ -25621,21 +25673,30 @@
                         "type": "number"
                       },
                       "x": {
-                        "description": "Explicit x values.",
+                        "description": "Explicit x values (numbers, or category labels).",
                         "items": {
                           "type": [
                             "number",
+                            "string",
                             "null"
                           ]
                         },
                         "type": "array"
                       },
                       "y": {
-                        "description": "The values.",
+                        "description": "The values. A number, a label, or an [x, y] pair — a pair carries its own x, so `[1, 258.45]` is a point.",
                         "items": {
+                          "items": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
                           "type": [
                             "number",
-                            "null"
+                            "string",
+                            "null",
+                            "array"
                           ]
                         },
                         "type": "array"
@@ -25685,7 +25746,7 @@
             "type": "array"
           },
           "points": {
-            "description": "The points of a scatter chart.",
+            "description": "The points of a scatter chart, or the points to fit with kind=regression.",
             "items": {
               "additionalProperties": false,
               "properties": {

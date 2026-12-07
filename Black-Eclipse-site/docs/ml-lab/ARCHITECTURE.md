@@ -1,7 +1,7 @@
 ---
 title: ML Research Lab — Architecture and Operations
 status: Current
-last-verified: 2026-11-03
+last-verified: 2026-12-06
 ---
 
 # ML Research Lab
@@ -36,6 +36,7 @@ Next.js front door                     Python harness (the ONLY compute)
                                        ├─ targets.py      label construction
                                        ├─ splits.py       chronological/walk-forward/purged
                                        ├─ features.py     fit-on-train-only selection
+                                       ├─ figures.py      the ML Figure Kit (computed charts)
                                        ├─ metrics.py      classification/regression/ranking
                                        ├─ adapters.py     model adapters (NumPy + optional)
                                        ├─ training.py     fold-fit pipeline + final holdout
@@ -88,6 +89,18 @@ Both sources end in the SAME contract — `DatasetSpec → manifest + arrays + d
 
 A `records` dataset uses the `column` target kind: `target.column` names the label column and `target.task` (`regression` or `classification`) says how it is modelled. Classification labels are coded in **sorted** order and the mapping is stored as `manifest.target.classLabels`, so a prediction decodes back to the operator's own vocabulary. There is no forward horizon: a row's label interval is the row itself.
 
+A dataset target is assembled from the caller's object, so an optional field the
+caller wrote as `null` is the DEFAULT — not a crash. `service._dataset_spec`
+treats an explicit null (`horizon`, `threshold`, `neutralBand`, `nClasses`,
+`column`, `missingPolicy`, `minCoverage`, `interval`) as absent; before that,
+`dict.get(key, default)` returned the null and `float(None)` failed the build
+with a raw `ML_ERROR` that named no field.
+
+The run read surfaces accept **either** handle: `ml_get_run` and the figures
+tools take a run id (`mlr_…`) or an experiment id (`mle_…`), resolving the
+latter to its newest run. The figures are keyed by the run, but a chat usually
+holds the experiment handle it listed.
+
 Honest failure rules for `records` (never a silent coercion):
 
 - a non-numeric value in a feature column → `INVALID_INPUT` naming the column and row;
@@ -102,6 +115,15 @@ contacts a provider directly and never fills a missing observation with an
 invented value. Each dataset version records: source, symbols, interval, window,
 feature names, target spec, missing policy, coverage, quality report, timestamp
 range and a content `dataHash`; the full matrix is stored as a gzipped artifact.
+
+The market builder's panel is **date-major** `(T, N)`: `stats.datasets.resolve_frame`
+returns one row per symbol, and `datasets._panel_resolve` transposes it before
+anything else. That orientation is load-bearing — without it a one-symbol
+dataset looks like one date and fails with "not enough rows for the requested
+horizon" even with years of history. A missing close is a `None`→NaN gap, and a
+repeated date keeps its non-missing reading. A market dataset may also pin its
+route with `provider: "yahoo"` (or `stooq`); the default keeps the gateway's
+capability order, and a refusal names every provider it tried.
 
 Built-in features (`datasets.BUILTIN_FEATURES`): `ret_1`, `ret_5`, `ret_21`,
 `mom_63`, `vol_21`, `volume_z_21`. A feature named `feature:<name>` is evaluated
@@ -204,6 +226,31 @@ a two-sample KS statistic with its asymptotic p-value. The verdict is
 `stable` < 0.10 ≤ `watch` < 0.25 ≤ `drift`, and a feature present on only one side
 is a `schema_change`, never a zero. Nothing is imputed and no model is called —
 a drift verdict means the inputs moved, not that the model is wrong.
+
+## Figures
+
+A model is read as a picture. `python/harness/ml/figures.py` (the **ML Figure
+Kit**) turns a stored run result into a validated chart-engine `ChartSpec`
+without re-training or touching the model:
+
+| Figure | Built from | Task |
+|---|---|---|
+| `predicted_vs_actual` | OOF `pred` vs `y`, plus the engine's own OLS fit and identity line | regression |
+| `residuals` / `residual_distribution` | `y − pred`, with a zero rule | regression |
+| `fold_metrics` | each `ok` fold's `r2`/`accuracy`, with the mean rule | both |
+| `feature_importance` | `finalPermutationImportance` (preferred) or `finalFeatureImportance` | both |
+| `target_distribution` | OOF target values / class labels | both |
+| `confusion_matrix` | pooled `confusionMatrix`, class labels when stored | classification |
+| `roc` / `calibration` | OOF positive-class probabilities | classification (binary) |
+
+Honesty rules are inherited, not restated in the UI: a figure is `computed`,
+never evidence; a metric that is undefined is `None`, never `0`; a figure the
+run cannot support is UNAVAILABLE with its reason (too few holdout rows, one
+class, no probabilities); and the permutation importance is used only when the
+holdout was large enough to measure it. The agent tool
+`ml_experiment_figures` returns names + availability only — never the point
+arrays — and the chat draws a figure by NAME with
+`{"type":"chart","chartType":"auto","ml":{"runId":…,"figure":…}}` (ADR-087).
 
 ## Explainability and export
 
@@ -360,13 +407,13 @@ Lab and none are enabled by approval.
 `GET capabilities` · `GET/POST datasets` · `POST plan` · `POST compare` · `POST search` ·
 `GET datasets/{id}/versions[/{v}]` · `GET datasets/{id}/versions/{v}/export` ·
 `GET/POST experiments` · `GET experiments/{id}/runs` · `GET runs/{id}` ·
-`POST runs/{id}/reproduce` · `GET models` · `POST models/register` ·
+`GET runs/{id}/figures[/{figure}]` · `POST runs/{id}/reproduce` · `GET models` · `POST models/register` ·
 `GET models/{id}` · `POST models/{id}/transition` · `GET models/{id}/verify` ·
 `POST models/{id}/drift` · `POST ensembles` · `POST models/{id}/predict`.
 
-Agent tools (`ML_TOOLS`, 23): `ml_list_datasets`, `ml_list_features`,
+Agent tools (`ML_TOOLS`, 24): `ml_list_datasets`, `ml_list_features`,
 `ml_build_dataset`, `ml_plan_model`, `ml_run_experiment`, `ml_compare_models`,
-`ml_search_hyperparameters`, `ml_get_run`, `ml_list_experiments`,
+`ml_search_hyperparameters`, `ml_get_run`, `ml_experiment_figures`, `ml_list_experiments`,
 `ml_reproduce_run`, `ml_register_model`, `ml_create_ensemble`, `ml_list_models`,
 `ml_verify_model`, `ml_transition_model`, `ml_model_drift`, `ml_predict`,
 `ml_build_training_corpus`, `ml_finetune_adapter`, `ml_model_capabilities`,
@@ -393,6 +440,11 @@ choices, and the rows go to `/api/ml/datasets` as `source: "records"`. The
 column names are lower-cased by that parser, and the table keeps its file order
 (the form says so): the chronological split design reads it in that order, and
 the backend refuses an unsorted declared time column rather than re-sorting it.
+
+A completed run shows its **Model figures** gallery above the fold table
+(`ml-figures-panel.tsx`): the computed figures for the run's task, drawn by the
+same chart surface the chat uses. An unavailable figure is a labelled reason,
+never a blank card.
 
 The Experiments tab has a **Suggest a model** button that calls `POST /ml/v1/plan`
 for the selected dataset and fills the family, hyperparameters, split and
@@ -460,6 +512,11 @@ the task select (records) include `clustering` and `anomaly`, which send
   identical and shifted samples, a missing feature is a schema change, and the
   service round-trip proves a calibrated run predicts with its curve while drift
   on the training version stays `stable`.
+- `python/tests/test_ml_figures.py` — the figure kit: every task-appropriate
+  figure builds a valid spec, the engine's own fit/R² and residual sign, the
+  permutation block is preferred, and a task-specific or under-sampled figure is
+  UNAVAILABLE with its reason rather than an empty chart; the service gallery and
+  the `ml_experiment_figures` tool (no point arrays, a name-based hint).
 - `python/tests/test_ml_importance_export.py` — permutation importance ranks a real
   feature above noise and is deterministic, a tiny holdout gets `None`, CSV/JSONL
   exports carry labels and timestamps, a limit truncates loudly, and an unknown

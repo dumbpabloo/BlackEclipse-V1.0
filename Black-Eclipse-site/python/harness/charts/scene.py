@@ -19,7 +19,7 @@ from __future__ import annotations
 import math
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_serializer, field_validator, model_validator
 
 from .spec import _CAMEL, ChartHighlight, ChartReferenceLine
 
@@ -91,6 +91,40 @@ class ChartDataSource(BaseModel):
     name: Optional[str] = Field(default=None, max_length=120)
 
 
+_X_FIELD_NAMES = ("x", "i", "index", "idx", "time", "date", "period", "t")
+_Y_FIELD_NAMES = ("y", "value", "close", "price", "open", "high", "low", "volume", "p", "v")
+
+
+def _point_fields(value: Any) -> Optional[tuple[Any, Any]]:
+    """The (x, y) of a point written as a pair or a named object, or None.
+
+    A field named like an x is the x, one named like a y is the y, and when the
+    names say nothing the first two numeric fields are the point, in order.
+    Missing scalars are not invented: a field that was not supplied stays None.
+    """
+    if isinstance(value, (list, tuple)):
+        pair = list(value)
+        return (pair[0] if pair else None, pair[1] if len(pair) > 1 else None)
+    if isinstance(value, dict):
+        lowered = {str(key).lower(): item for key, item in value.items()}
+        x = next((lowered[name] for name in _X_FIELD_NAMES if name in lowered), None)
+        y = next((lowered[name] for name in _Y_FIELD_NAMES if name in lowered), None)
+        if x is None or y is None:
+            numeric = [
+                item for item in value.values()
+                if isinstance(item, (int, float)) and not isinstance(item, bool)
+            ]
+            if len(numeric) >= 2:
+                if x is None:
+                    x = numeric[0]
+                if y is None:
+                    y = numeric[1]
+            elif len(numeric) == 1 and y is None and x is None:
+                y = numeric[0]
+        return (x, y)
+    return None
+
+
 class ChartMark(BaseModel):
     """One drawn thing, with its own data and styling."""
 
@@ -100,39 +134,48 @@ class ChartMark(BaseModel):
     name: Optional[str] = Field(default=None, max_length=120)
 
     #: The values along the category (or y) axis. A NUMBER, a label (a 3D
-    #: bar's categories), or an [x, y] PAIR - the way a person writes a point.
-    #: A pair carries its own x (see `_split_pairs`).
-    y: list[Optional[float] | str | list[Any]] = Field(default_factory=list)
+    #: bar's categories), an [x, y] PAIR, or an object with named fields
+    #: (`{"i": 1, "close": 188.7}`) - the way a person writes a point.
+    #: A pair/object carries its own x (see `_split_pairs`).
+    y: list[Optional[float] | str | list[Any] | dict[str, Any]] = Field(default_factory=list)
     #: WHERE these values come from. When it is set, the engine fetches the
     #: series and fills the values itself - the mark does not carry them.
     data_source: Optional[ChartDataSource] = Field(default=None)
     #: The same values under the name a SERIES uses (`data`). An alias for `y`.
-    data: list[Optional[float] | str | list[Any]] = Field(default_factory=list)
+    data: list[Optional[float] | str | list[Any] | dict[str, Any]] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _split_pairs(self) -> "ChartMark":
-        """A [x, y] pair carries its own x.
+        """A point carries its own x.
 
-        A model writes points the way a person does - `[1, 258.45]` - so a
-        mark accepts pairs as well as scalars. The pair's x becomes the mark's
-        x (unless the mark already has one) and its y the value; the mark is
-        then drawn exactly as a mark with separate x and y would be.
+        A model writes points the way a person does - `[1, 258.45]` or
+        `{"i": 1, "close": 188.7}` - so a mark accepts both as well as scalars.
+        The point's x becomes the mark's x (unless the mark already has one) and
+        its y the value; the mark is then drawn exactly as a mark with separate
+        x and y would be. A field named like an x is the x, one named like a y
+        is the y, and when the names say nothing the first two numeric fields are
+        the point, in order.
         """
         for field in ("y", "data"):
             values = getattr(self, field, None) or []
-            if not values or not any(isinstance(v, (list, tuple)) for v in values):
+            if not values or not any(
+                isinstance(v, (list, tuple, dict)) for v in values
+            ):
                 continue
             xs: list[Optional[float] | str] = []
             ys: list[Optional[float] | str] = []
             for value in values:
-                if isinstance(value, (list, tuple)):
-                    pair = list(value)
-                    xs.append(pair[0] if pair else None)
-                    ys.append(pair[1] if len(pair) > 1 else None)
-                else:
+                point = _point_fields(value)
+                if point is None:
                     xs.append(None)
-                    ys.append(value)
-            if not self.x:
+                    ys.append(value if not isinstance(value, (list, tuple, dict)) else None)
+                else:
+                    xs.append(point[0])
+                    ys.append(point[1])
+            # Only a REAL x vector is installed: a point with no x must fall
+            # back to the index, not to a column of nulls (which would draw
+            # nothing and look like a broken chart).
+            if not self.x and any(item is not None for item in xs):
                 object.__setattr__(self, "x", xs)
             setattr(self, field, ys)
         return self
@@ -164,6 +207,15 @@ class ChartMark(BaseModel):
         }
         resolved = aliases.get(raw, raw)
         return resolved if resolved in MARK_TYPES else "line"
+
+    @field_serializer("x")
+    def _x_as_given(self, value: list[Any]) -> list[Any]:
+        """Write the x vector exactly as validated (numbers stay numbers).
+
+        A union field would otherwise ask pydantic's smart serializer to guess
+        a branch and warn on every integer x, which is noise in every chart.
+        """
+        return list(value or [])
 
     @property
     def the_values(self) -> list[Optional[float] | str]:
