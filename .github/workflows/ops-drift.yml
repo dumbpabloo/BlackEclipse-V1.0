@@ -24,7 +24,8 @@ jobs:
   drift:
     name: drift + size + ADR + secrets
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The full app smoke builds the entire shell; give the cold build room.
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: Black-Eclipse-site
@@ -46,6 +47,10 @@ jobs:
         run: npm ci
 
       - name: Drift browser smokes
+        # The full app smoke runs `next build --turbopack`. 6 GB is the Ubuntu
+        # release job's measured ceiling; 12 GB is for the Windows payload.
+        env:
+          BE_BUILD_HEAP_MB: "6144"
         run: |
           npx playwright install --with-deps chromium
           npm run test:drift
