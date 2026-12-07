@@ -5,7 +5,7 @@
 // Everything here must work on Windows, macOS, and Linux with zero
 // native dependencies — pure Node.js + whatever ships with the OS.
 
-const { execSync, spawn } = require("child_process");
+const { execSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -20,7 +20,8 @@ const hashFile = path.join(nextDir, ".build-hash");
 // build invoked as raw `npx next build` cannot take it, but every supported
 // entry point (`npm run build`, `desktop:build:dev`, `desktop:refresh`,
 // `desktop:promote`, the desktop icon) goes through this lock.
-const BUILD_LOCK = path.join(root, ".next-build.lock");
+const BUILD_LOCK =
+  process.env.BE_BUILD_LOCK_PATH || path.join(root, ".next-build.lock");
 const BUILD_WAIT_MS = 45 * 60 * 1000;
 // Node 22's default old-space ceiling is ~4 GB and this app's production graph
 // exceeds it (observed here at 4.04 GB, 6.05 GB and 8.07 GB on the same
@@ -54,6 +55,9 @@ function buildEnv(overrides = {}) {
 }
 
 function pidAlive(pid) {
+  // pid 0 means "my process group" to process.kill, not a process: a corrupt
+  // lock with pid 0 would otherwise look held forever.
+  if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
     process.kill(pid, 0);
     return true;
@@ -74,6 +78,59 @@ function sleepSync(ms) {
   }
 }
 
+// Wall-clock tolerance when matching a recorded process start time. The lock is
+// written a moment after the process starts and `process.uptime()` is rounded,
+// so an exact match is not expected — a different process is off by minutes.
+const LOCK_OWNER_SKEW_MS = 5000;
+// No supported build path holds the lock for hours. This is the backstop for a
+// lock with no `startedAt` (written by an older build) and for platforms where
+// the live process start time cannot be read.
+const LOCK_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+
+/** Wall-clock start time of `pid` in ms, or null when it cannot be determined. */
+function processStartedAt(pid) {
+  if (process.platform === "win32") {
+    // `CreationDate` is a real DateTime (Kind=Local), so cast to DateTimeOffset
+    // and read the epoch directly. `[datetime].ToUnixTimeMilliseconds()` does not
+    // exist on Windows PowerShell 5.1's .NET Framework — it failed silently and
+    // the probe returned null, which is exactly how the 2026-12-07 wedge
+    // survived the first fix.
+    const script =
+      "$d=(Get-CimInstance Win32_Process -Filter " +
+      JSON.stringify(`ProcessId=${pid}`) +
+      ").CreationDate; if ($d) { ([datetimeoffset]$d).ToUnixTimeMilliseconds() }";
+    const out = spawnSync("powershell", ["-NoProfile", "-Command", script], {
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    const value = Number(String(out.stdout || "").trim());
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+  try {
+    // Linux: field 22 of /proc/<pid>/stat is the start time in clock ticks
+    // since boot; /proc/stat's btime is the boot time in seconds.
+    const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+    const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+    const startTicks = Number(fields[19]);
+    const btime = Number(/btime (\d+)/.exec(fs.readFileSync("/proc/stat", "utf8"))[1]);
+    const hz = 100; // USER_HZ; the only value Linux has used in decades
+    if (!Number.isFinite(startTicks) || !Number.isFinite(btime)) return null;
+    return btime * 1000 + (startTicks / hz) * 1000;
+  } catch {
+    // macOS (no /proc): fall back to `ps -o etimes=` when it answers.
+    try {
+      const out = spawnSync("ps", ["-o", "etimes=", "-p", String(pid)], {
+        encoding: "utf8",
+        windowsHide: true,
+      });
+      const seconds = Number(String(out.stdout || "").trim());
+      return Number.isFinite(seconds) && seconds >= 0 ? Date.now() - seconds * 1000 : null;
+    } catch {
+      return null;
+    }
+  }
+}
+
 function readBuildLock() {
   try {
     const parsed = JSON.parse(fs.readFileSync(BUILD_LOCK, "utf8"));
@@ -88,13 +145,35 @@ function readBuildLock() {
 function buildInProgress() {
   const held = readBuildLock();
   if (!held) return null;
-  if (!pidAlive(held.pid)) {
+  const drop = (why) => {
+    console.log(`[build] dropping a stale build lock (${why})`);
     try {
       fs.rmSync(BUILD_LOCK, { force: true });
     } catch {
       /* best effort */
     }
     return null;
+  };
+  if (!pidAlive(held.pid)) return drop(`pid ${held.pid} is gone`);
+
+  // A PID is not an identity. Windows recycles PIDs, and on 2026-12-07 the app's
+  // own `next start` server (pid 384) inherited the pid recorded by a build lock
+  // left behind the night before. `pidAlive` then said "a build is running"
+  // forever, so every in-app update downloaded and verified the release and then
+  // refused to promote it — "a production build is already running" with no
+  // build running anywhere. Compare the process START TIME the lock recorded
+  // with the live process; a mismatch means a different process holds that pid.
+  if (Number.isFinite(held.startedAt)) {
+    const startedAt = processStartedAt(held.pid);
+    if (startedAt !== null && Math.abs(startedAt - held.startedAt) > LOCK_OWNER_SKEW_MS) {
+      return drop(`pid ${held.pid} was reused by another process`);
+    }
+  }
+  // Fallback for a lock written before `startedAt` existed, and for platforms
+  // whose process start time cannot be read: no real build holds this lock for
+  // hours, so an ancient one is stale whatever its pid says.
+  if (Number.isFinite(held.at) && Date.now() - held.at > LOCK_MAX_AGE_MS) {
+    return drop(`held for over ${Math.round(LOCK_MAX_AGE_MS / 3600000)}h`);
   }
   return held;
 }
@@ -109,7 +188,15 @@ function acquireBuildLock({ waitMs = BUILD_WAIT_MS, onWait } = {}) {
   for (;;) {
     try {
       const fd = fs.openSync(BUILD_LOCK, "wx");
-      fs.writeSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() }));
+      fs.writeSync(
+        fd,
+        JSON.stringify({
+          pid: process.pid,
+          at: Date.now(),
+          // Identity for a pid that may be recycled later (see buildInProgress).
+          startedAt: Date.now() - Math.round(process.uptime() * 1000),
+        }),
+      );
       fs.closeSync(fd);
       return () => {
         try {

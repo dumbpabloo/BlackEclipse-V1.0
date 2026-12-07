@@ -6,6 +6,26 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-07
 
+- **fix(updates): a stale build lock can no longer wedge every update.**
+  `.next-build.lock` was honoured on liveness alone, so a build killed on
+  2026-12-06 left a lock whose pid Windows later gave to the app's own
+  `next start` server; every in-app update downloaded and verified 0.4.35 and
+  then refused to promote ("a production build is already running (pid 384)"). By
+  the time this was found, 0.4.35 had already shipped with the old check. The
+  lock now records the owner's process start time and is honoured only when the
+  live process started then (6h cap for legacy locks); `pid 0` is no longer
+  "alive"; and promotion of an already-verified build (`--from`) never consults
+  the lock, because it cannot race a compile. Tests:
+  `src/lib/updates/build-lock.test.ts`. Released as v0.4.36 so checkout installs
+  get the fix; documented recovery for 0.4.34/0.4.35 in `docs/UPDATES.md`.
+  docs updated: `docs/UPDATES.md`, `docs/releases/v0.4.36.md`, `docs/CHANGELOG.md`.
+
+- **chore(size): re-pin the harness total to 596,112 and regenerate the SBOM.**
+  The ML figure-name commit (`e763296a`) grew `python/harness/ml/figures.py` by
+  39 lines after the 2026-12-06 pin, so `check:size` failed on a clean HEAD; no
+  per-directory ceiling moved. `sbom.cdx.json` / `THIRD-PARTY-NOTICES.md`
+  regenerated for 0.4.36. docs updated: `docs/CHANGELOG.md`.
+
 - **chore(updates): publish v0.4.35 and record the macOS runner gap.** The signed
   manifest now describes v0.4.35 (commit `2c833cab`, build
   `0nErBF4yjXPCelEiIB2oF`, `win32-x64` installer `1b20ef94…`), so a 0.4.34

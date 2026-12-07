@@ -805,6 +805,20 @@ node scripts/update-sign.js ... --out .black-eclipse/test.json --force
 - **"this release advertises no prebuilt build"** — that manifest predates the
   artifact path (every release through v0.4.21), so the updater fell back to
   checkout + build. Re-sign the manifest with `--build-*` to fix it.
+- **"a production build is already running (pid N)" when no build is running** —
+  the `.next-build.lock` was left behind by a build that died (Ctrl-C, a kill, a
+  reboot mid-compile) and Windows then handed that pid to another process,
+  usually the app's own `next start` server. Liveness alone said "held" forever,
+  so an update downloaded, verified and then refused to promote. The lock now
+  records the owner's start time and is only honoured when the live process
+  really started then; a lock with no start time (an older build's) expires
+  after 6 hours. Promotion of an already-verified build never consults the lock
+  at all — it touches `releases/stable/<id>` and the pointer, not `.next`, so it
+  cannot race a compile. **Builds released before 0.4.36 still have the old
+  check:** on one of those, delete `<app>/.next-build.lock` (or
+  `Black-Eclipse-site/.next-build.lock` in a checkout) once and retry the
+  update. `npx vitest run src/lib/updates/build-lock.test.ts` pins the identity
+  rules.
 - **"The downloaded build failed its signed checksum"** — the asset and the
   manifest disagree (a stale CDN edge, a re-uploaded file, or tampering). The
   download was deleted and nothing was installed; retry, then re-check the
