@@ -5,6 +5,15 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 `npm run rotate:changelog -- --write` performs the move.
 
 ## 2026-12-06
+- **ci(drift): the PR gate runs the fast UI smoke; the full app smoke is weekly.**
+  The app smoke builds the entire shell (`next build --turbopack`), which does
+  not finish inside a 4-core PR runner's budget and kept the required check red
+  for weeks. `.github/workflows/ci.yml` now runs `test:drift-ui`; the weekly
+  `ops-drift.yml` keeps `test:drift` with a 120-minute job, a 90-minute build
+  timeout and the Ubuntu release heap (6 GB). The override/readiness/diagnostic
+  work stays in the app smoke. docs updated: `docs/CHANGELOG.md`,
+  `docs/QUICKSTART.md`.
+
 
 - **fix(tables): market screens align a column's cells with its header.** The
   symbol and change-% cells carried `py-1/2 px-2 border` while every sibling was
