@@ -137,6 +137,38 @@ def test_the_tool_draws_a_regression_from_pairs():
     assert data["figure"]["isEvidence"] is False
 
 
+def test_the_tool_draws_a_regression_from_points():
+    # The one-call door: kind=regression + points, no panel plumbing needed.
+    text, data = asyncio.run(
+        python_chart(
+            {
+                "kind": "regression",
+                "title": "Six-point fit",
+                "points": [
+                    {"x": 1, "y": 2.1}, {"x": 2, "y": 3.9}, {"x": 3, "y": 6.2},
+                    {"x": 4, "y": 8.1}, {"x": 5, "y": 10.2}, {"x": 6, "y": 11.8},
+                ],
+            },
+            _ctx(),
+        )
+    )
+    assert data["status"] == "ok", text
+    traces = data["chart"]["data"]
+    assert len(traces) == 2
+    assert "R2" in traces[1]["name"]
+
+
+def test_a_regression_with_too_few_points_is_refused_by_name():
+    text, data = asyncio.run(
+        python_chart(
+            {"kind": "regression", "points": [{"x": 1, "y": 2}]},
+            _ctx(),
+        )
+    )
+    assert data["status"] == "refused"
+    assert "two numeric points" in data["reason"]
+
+
 def test_the_old_broken_shape_now_draws():
     # `kind: "line"` + panels used to be refused by the kind validator.
     text, data = asyncio.run(
