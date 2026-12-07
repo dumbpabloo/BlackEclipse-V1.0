@@ -29,7 +29,7 @@ import { ChartRenderError, chartImageSrc, isRetryableChartError, renderChart, ty
 import { PlotlyChart } from '@/components/charts/plotly-chart';
 import { chartBlockToSpec, type ChartPlan } from '@/lib/response/chart-spec';
 import { chartSpecWarning } from '@/lib/response/chart-capabilities';
-import { fetchQuantFigure, hydrateChartBlock } from '@/lib/response/chart-data';
+import { fetchMlFigure, fetchQuantFigure, hydrateChartBlock } from '@/lib/response/chart-data';
 import { registerChartArtifact, unregisterChart } from '@/lib/response/chart-registry';
 import { Code, Loader2, Maximize2, Minimize2, X } from '@/lib/icons';
 import { generateChartSource } from '@/lib/harness/clients/notebook-client';
@@ -92,7 +92,8 @@ export function ResponseChart({ block, height = 260, className, focusable = true
   // A computed quant figure has no series of its own; its spec is built from a
   // stored experiment. It still gets a registry id so PNG/PDF export works.
   const chartId = block.id ?? (
-    block.quant ? `quant:${block.quant.experimentId}:${block.quant.figure}` : undefined
+    block.quant ? `quant:${block.quant.experimentId}:${block.quant.figure}` :
+    block.ml ? `ml:${block.ml.runId}:${block.ml.figure}` : undefined
   );
 
   useEffect(() => {
@@ -110,6 +111,10 @@ export function ResponseChart({ block, height = 260, className, focusable = true
           let plan: ChartPlan | null;
           if (block.quant) {
             const spec = await fetchQuantFigure(block.quant);
+            if (cancelled) return;
+            plan = { spec, kind: spec.kind, notes: [] };
+          } else if (block.ml) {
+            const spec = await fetchMlFigure(block.ml);
             if (cancelled) return;
             plan = { spec, kind: spec.kind, notes: [] };
           } else {
