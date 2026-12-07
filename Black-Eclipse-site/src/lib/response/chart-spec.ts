@@ -128,8 +128,9 @@ export function resolveChartType(block: ChartBlock): Exclude<ChartBlock['chartTy
 /** True when the block has enough data to be worth drawing. */
 export function chartHasData(block: ChartBlock): boolean {
   if (block.panels && block.panels.length > 0) return true;
-  // A NAMED series is data too: the engine fetches it.
-  if (block.dataSource) return true;
+  // A NAMED series is data too: the engine fetches it. A computed ML figure is
+  // resolved before the mapped spec exists, exactly like a quant figure.
+  if (block.dataSource || block.ml || block.quant) return true;
   return (block.series ?? []).some((s) => Array.isArray(s.data) && s.data.some((p) => p != null));
 }
 
@@ -173,47 +174,77 @@ const KIND_BY_BLOCK_TYPE: Record<
  * which is then said out loud in the notes, because a fit against the order
  * is not the same claim as a fit against the variable.
  */
-function regressionPoints(block: ChartBlock): {
+interface RegressionSeries {
+  name: string;
   x: number[];
   y: number[];
+}
+
+/**
+ * The points of every series to fit, taken from the block's OWN data.
+ *
+ * Three shapes are accepted, because all three are how a person writes a
+ * regression:
+ *
+ *   * `[x, y]` pairs — the pair IS the point;
+ *   * plain values with numeric categories — the category is the x;
+ *   * plain values with no numeric x — the series order is the x, and that is
+ *     said out loud in the notes, because a fit against the order is a weaker
+ *     claim than a fit against the variable.
+ *
+ * One mark per series is returned, so a producer that sends two series gets two
+ * fits instead of silently losing the second one.
+ */
+function regressionSeries(block: ChartBlock): {
+  series: RegressionSeries[];
   note?: string;
 } {
-  const pairs: Array<[number, number]> = [];
-  for (const series of block.series ?? []) {
-    for (const point of series.data) {
-      if (isPair(point)) pairs.push([point[0], point[1]]);
-    }
-  }
-  if (pairs.length) {
-    return { x: pairs.map((p) => p[0]), y: pairs.map((p) => p[1]) };
-  }
-
+  const out: RegressionSeries[] = [];
   const categories = block.categories ?? [];
-  const first = (block.series ?? [])[0];
-  if (!first) return { x: [], y: [] };
-
-  const x: number[] = [];
-  const y: number[] = [];
-  let note: string | undefined;
   const numericCategories =
-    categories.length > 0 && categories.every((c) => typeof c === 'number');
-  first.data.forEach((point, index) => {
-    const value = pointValue(point);
-    if (value == null) return;
-    if (numericCategories) {
-      const category = categories[index];
-      if (typeof category !== 'number') return;
-      x.push(category);
-    } else {
-      x.push(index);
+    categories.length > 0 &&
+    categories.every((c) => typeof c === 'number' && Number.isFinite(c));
+  let usedOrder = false;
+
+  for (const series of block.series ?? []) {
+    const pairs: Array<[number, number]> = [];
+    for (const point of series.data) {
+      if (isPair(point) && Number.isFinite(point[1])) pairs.push([point[0], point[1]]);
     }
-    y.push(value);
-  });
-  if (!numericCategories && x.length) {
-    note =
-      'Fitted against the series order: the categories are labels, not numbers.';
+    if (pairs.length >= 2) {
+      out.push({
+        name: series.name || 'Observations',
+        x: pairs.map((p) => p[0]),
+        y: pairs.map((p) => p[1]),
+      });
+      continue;
+    }
+
+    const x: number[] = [];
+    const y: number[] = [];
+    series.data.forEach((point, index) => {
+      const value = pointValue(point);
+      if (value == null) return;
+      if (numericCategories) {
+        const category = categories[index];
+        if (typeof category !== 'number') return;
+        x.push(category);
+      } else {
+        x.push(index);
+      }
+      y.push(value);
+    });
+    if (x.length < 2) continue;
+    if (!numericCategories && categories.length > 0) usedOrder = true;
+    out.push({ name: series.name || 'Observations', x, y });
   }
-  return { x, y, note };
+
+  return {
+    series: out,
+    note: usedOrder
+      ? 'Fitted against the series order: the categories are labels, not numbers.'
+      : undefined,
+  };
 }
 
 /**
@@ -364,8 +395,8 @@ export function chartBlockToSpec(
       };
       return { spec, kind: 'scene', notes: [] };
     }
-    const { x, y, note } = regressionPoints(block);
-    if (x.length < 2 || y.length < 2) return null;
+    const { series: fits, note } = regressionSeries(block);
+    if (fits.length === 0) return null;
     const spec: ChartSpec = {
       kind: 'scene',
       title: options.includeTitle ? (block.title ?? undefined) : undefined,
@@ -380,14 +411,14 @@ export function chartBlockToSpec(
         {
           xLabel: block.xLabel ?? undefined,
           yLabel: block.yLabel ?? undefined,
-          marks: [
-            {
-              type: 'regression',
-              name: (block.series ?? [])[0]?.name || 'Observations',
-              x,
-              y,
-            },
-          ],
+          // One mark per series: each one draws its own points, its own
+          // least-squares line and its own R-squared in the legend.
+          marks: fits.map((fit) => ({
+            type: 'regression' as const,
+            name: fit.name,
+            x: fit.x,
+            y: fit.y,
+          })),
         },
       ],
     };
