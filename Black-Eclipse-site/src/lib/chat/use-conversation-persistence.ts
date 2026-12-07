@@ -11,7 +11,6 @@ import { useCallback, useEffect, useRef } from 'react';
 import {
   CONVERSATIONS_STORAGE_KEY,
   mergeConversations,
-  mostRecentConversation,
   normalizeConversations,
   saveConversationsCache,
   type Conversation,
@@ -66,6 +65,12 @@ export interface ConversationPersistence {
   hydrateConversation: (chatId: string) => Promise<Message[]>;
   /** Make a conversation active and show it, hydrating its bodies if needed. */
   activateConversation: (chatId: string) => void;
+  /**
+   * Start a fresh, unsaved session. This is an explicit user choice, so any
+   * in-flight boot hydration is invalidated and can never restore the previous
+   * transcript over it.
+   */
+  startNewConversation: () => void;
 }
 
 export function useConversationPersistence(opts: ConversationPersistenceOptions): ConversationPersistence {
@@ -111,6 +116,27 @@ export function useConversationPersistence(opts: ConversationPersistenceOptions)
   // `syncedRef` remembers the last serialized form we pushed per conversation id.
   const serverHydratedRef = useRef(false);
   const syncedRef = useRef<Map<string, string>>(new Map());
+  // The shell passes freshly-created setter wrappers on every render. Keep the
+  // latest ones in a ref so `startNewConversation` stays a stable callback —
+  // otherwise the launch effect below would re-run on every render and reset
+  // the transcript.
+  const settersRef = useRef({ setConversations, setActiveConversationId, setMessages });
+  settersRef.current = { setConversations, setActiveConversationId, setMessages };
+
+  // Monotonic stamp for "which session the user/tab has chosen". Every boot
+  // hydration captures it before an await and refuses to apply its result if the
+  // stamp moved — a slow transcript load must never overwrite a New Chat click
+  // (or a tab restore) that happened while it was in flight.
+  const sessionEpochRef = useRef(0);
+
+  /** Fresh, unsaved session. Invalidates any hydration still in flight. */
+  const startNewConversation = useCallback(() => {
+    sessionEpochRef.current += 1;
+    activeConversationIdRef.current = null;
+    settersRef.current.setActiveConversationId(null);
+    settersRef.current.setMessages([]);
+    useWorkspaceStore.getState().clear();
+  }, [activeConversationIdRef]);
 
   /**
    * Replace a summary row with the server's full transcript. Idempotent: a row
@@ -119,10 +145,14 @@ export function useConversationPersistence(opts: ConversationPersistenceOptions)
    * server copy is still safe; the next open retries).
    */
   const hydrateConversation = useCallback(async (chatId: string): Promise<Message[]> => {
+    const epoch = sessionEpochRef.current;
     const found = conversationsRef.current.find((c) => c.id === chatId);
     if (!found || !needsHydration(found)) return found?.messages ?? [];
     try {
       const full = await getServerConversation(chatId);
+      // The user moved to another chat (or started a new one) while the body
+      // was loading: leave the current session alone.
+      if (sessionEpochRef.current !== epoch) return found.messages;
       if (!full || full.messages.length === 0) return found.messages;
       // Union, not replace: a turn appended in this tab since the last mirror
       // must survive the server copy arriving.
@@ -135,7 +165,7 @@ export function useConversationPersistence(opts: ConversationPersistenceOptions)
       );
       conversationsRef.current = next;
       setConversations(next);
-      if (activeConversationIdRef.current === chatId) setMessages(messages);
+      if (sessionEpochRef.current === epoch && activeConversationIdRef.current === chatId) setMessages(messages);
       return messages;
     } catch {
       return found.messages;
@@ -143,12 +173,32 @@ export function useConversationPersistence(opts: ConversationPersistenceOptions)
   }, [conversationsRef, activeConversationIdRef, setConversations, setMessages]);
 
   const activateConversation = useCallback((chatId: string) => {
+    sessionEpochRef.current += 1;
+    const epoch = sessionEpochRef.current;
     activeConversationIdRef.current = chatId;
     setActiveConversationId(chatId);
     const found = conversationsRef.current.find((c) => c.id === chatId);
     if (!found) {
       setMessages([]);
       useWorkspaceStore.getState().clear();
+      // The conversation list may still be loading (server boot). Fetch this
+      // chat's body directly so a tab restore that arrives before the list is
+      // still shown, instead of silently opening blank.
+      void getServerConversation(chatId)
+        .then((full) => {
+          if (sessionEpochRef.current !== epoch) return;
+          if (activeConversationIdRef.current !== chatId) return;
+          if (!full || full.messages.length === 0) return;
+          const existing = conversationsRef.current;
+          const next = existing.some((c) => c.id === chatId)
+            ? existing.map((c) => (c.id === chatId ? { ...c, ...full } : c))
+            : [full, ...existing];
+          conversationsRef.current = next;
+          setConversations(next);
+          setMessages(full.messages);
+          void restoreWorkspaceForChat(full.messages, chatId);
+        })
+        .catch(() => undefined);
       return;
     }
     if (needsHydration(found)) {
@@ -157,6 +207,7 @@ export function useConversationPersistence(opts: ConversationPersistenceOptions)
       setMessages([]);
       useWorkspaceStore.getState().clear();
       void hydrateConversation(chatId).then((messages) => {
+        if (sessionEpochRef.current !== epoch) return;
         if (activeConversationIdRef.current !== chatId) return;
         setMessages(messages);
         void restoreWorkspaceForChat(messages, chatId);
@@ -168,6 +219,12 @@ export function useConversationPersistence(opts: ConversationPersistenceOptions)
   }, [conversationsRef, activeConversationIdRef, setActiveConversationId, setMessages, hydrateConversation]);
 
   // Load conversations + folders from local storage.
+  //
+  // A launch ALWAYS starts on a blank session. The history list is restored so
+  // the user can pick a chat, but "most recently active" is not a boot target:
+  // resuming it made every new app session show the previous conversation.
+  // Restoring a specific chat is explicit — the desktop tab strip calls
+  // `activateConversation` for the session bound to the tab in front.
   useEffect(() => {
     if (!mounted) return;
     loadOrganization();
@@ -179,31 +236,15 @@ export function useConversationPersistence(opts: ConversationPersistenceOptions)
         const parsed = normalizeConversations(JSON.parse(saved));
         conversationsRef.current = parsed;
         setConversations(parsed);
-        // Open the most recently active chat, not the first stored one.
-        const start = mostRecentConversation(parsed);
-        if (start) {
-          activeConversationIdRef.current = start.id;
-          setActiveConversationId(start.id);
-          setMessages(start.messages);
-          void restoreWorkspaceForChat(start.messages, start.id);
-        } else {
-          activeConversationIdRef.current = null;
-          setActiveConversationId(null);
-          setMessages([]);
-          useWorkspaceStore.getState().clear();
-        }
       } catch (err) {
         console.error('Error loading conversations:', err);
       }
     } else {
       conversationsRef.current = [];
       setConversations([]);
-      activeConversationIdRef.current = null;
-      setActiveConversationId(null);
-      setMessages([]);
-      useWorkspaceStore.getState().clear();
     }
-  }, [mounted, loadOrganization]);
+    startNewConversation();
+  }, [mounted, loadOrganization, startNewConversation]);
 
   // Server transcripts are the durable copy. localStorage is origin-scoped, so
   // closing the server or opening the app from a different origin silently lost
@@ -216,6 +257,7 @@ export function useConversationPersistence(opts: ConversationPersistenceOptions)
     let cancelled = false;
     (async () => {
       try {
+        const epoch = sessionEpochRef.current;
         const server = await listServerConversations();
         if (cancelled) return;
         const serverIds = new Set(server.map((c) => c.id));
@@ -230,30 +272,6 @@ export function useConversationPersistence(opts: ConversationPersistenceOptions)
         }
         const merged = [...byId.values()].sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0));
 
-        // The boot list is metadata-only. Fetch the OPEN conversation's bodies
-        // now (one request) instead of every conversation's; the local cache
-        // above usually already has them, so this is the fallback for a chat
-        // that outlived localStorage (a new origin, or quota eviction).
-        const initial = activeConversationIdRef.current
-          ? merged.find((c) => c.id === activeConversationIdRef.current)
-          : mostRecentConversation(merged);
-        if (initial && needsHydration(initial)) {
-          const full = await getServerConversation(initial.id).catch(() => null);
-          if (cancelled) return;
-          if (full && full.messages.length > 0) {
-            const at = merged.findIndex((c) => c.id === initial.id);
-            if (at !== -1) {
-              const combined = mergeConversations([merged[at]], [full])[0] ?? merged[at];
-              merged[at] = {
-                ...merged[at],
-                ...combined,
-                messages: combined.messages,
-                messageCount: Math.max(combined.messages.length, full.messageCount ?? 0),
-              };
-            }
-          }
-        }
-
         conversationsRef.current = merged;
         setConversations(merged);
         // Seed the sync ledger with what the server already holds, then push the
@@ -263,35 +281,51 @@ export function useConversationPersistence(opts: ConversationPersistenceOptions)
         // cannot starve the boot's own fetches.
         for (const c of localOnly) void queueTranscriptWrite(() => saveServerConversation(c));
         serverHydratedRef.current = true;
-        // Refresh the OPEN transcript from the merged (durable) copy. The
-        // localStorage first paint above can be stale: it is origin-scoped and
-        // silently stops updating once the whole transcript list outgrows the
-        // quota (`setItem` throws QuotaExceededError, swallowed above), so the
-        // cache keeps returning an old snapshot. Without this, a restart/refresh
-        // showed that stale transcript until the user switched chats, even
-        // though the server already held the new turns.
-        const currentId = activeConversationIdRef.current;
-        const active = currentId ? merged.find((c) => c.id === currentId) : null;
-        if (active) {
-          setMessages(active.messages);
-          void restoreWorkspaceForChat(active.messages, active.id);
-        } else {
-          const start = mostRecentConversation(merged);
-          if (start) {
-            activeConversationIdRef.current = start.id;
-            setActiveConversationId(start.id);
-            setMessages(start.messages);
-            void restoreWorkspaceForChat(start.messages, start.id);
-          } else {
-            activeConversationIdRef.current = null;
-            setActiveConversationId(null);
-            setMessages([]);
-            useWorkspaceStore.getState().clear();
-          }
-        }
         // Evicts the least valuable chats rather than freezing the cache when
         // the merged list exceeds the quota (the server copy is authoritative).
         saveConversationsCache(localStorage, merged);
+
+        // A session chosen while the list was loading owns the screen now.
+        if (sessionEpochRef.current !== epoch) return;
+
+        // NEVER pick a session here. A launch is blank unless the user (or the
+        // desktop tab strip) explicitly selected a conversation. The boot list
+        // is metadata-only, so if such a selection exists, fetch its bodies now
+        // instead of waiting for a second open.
+        const currentId = activeConversationIdRef.current;
+        if (!currentId) {
+          setMessages([]);
+          useWorkspaceStore.getState().clear();
+          return;
+        }
+        const active = merged.find((c) => c.id === currentId);
+        if (active && needsHydration(active)) {
+          const full = await getServerConversation(active.id).catch(() => null);
+          if (cancelled) return;
+          if (sessionEpochRef.current !== epoch) return;
+          if (full && full.messages.length > 0) {
+            const at = merged.findIndex((c) => c.id === active.id);
+            if (at !== -1) {
+              const combined = mergeConversations([merged[at]], [full])[0] ?? merged[at];
+              merged[at] = {
+                ...merged[at],
+                ...combined,
+                messages: combined.messages,
+                messageCount: Math.max(combined.messages.length, full.messageCount ?? 0),
+              };
+              conversationsRef.current = merged;
+              setConversations(merged);
+            }
+          }
+        }
+        if (cancelled || sessionEpochRef.current !== epoch) return;
+        const chosen = conversationsRef.current.find(
+          (c) => c.id === activeConversationIdRef.current,
+        );
+        if (chosen) {
+          setMessages(chosen.messages);
+          void restoreWorkspaceForChat(chosen.messages, chosen.id);
+        }
       } catch {
         // Runtime unavailable: stay local-only; the cache still works this session.
       }
@@ -330,5 +364,5 @@ export function useConversationPersistence(opts: ConversationPersistenceOptions)
     return () => clearTimeout(timer);
   }, [conversations, mounted]);
 
-  return { hydrateConversation, activateConversation };
+  return { hydrateConversation, activateConversation, startNewConversation };
 }

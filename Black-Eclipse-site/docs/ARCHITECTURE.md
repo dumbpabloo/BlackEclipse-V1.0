@@ -71,7 +71,11 @@ the live session into the tab on switch/new/close, and restoring a tab loads
 that conversation — so `+` starts a new session without replacing the old tab's
 transcript. `be_desktop_tabs_v2_active` remembers the front tab across a
 relaunch (the launch tab's own session is restored after the transcript cache
-hydrates). The composer's **Plan / Quant / Choices** preferences are per session
+hydrates). **A launch is otherwise blank**: only a tab explicitly bound to a
+conversation reopens one (`launchSessionFor` in `src/lib/desktop/tabs.ts`); the
+"most recently active" chat is never used as a boot target, so a new app session
+cannot show the previous transcript. A tab that was on its own fresh chat stays
+fresh. The composer's **Plan / Quant / Choices** preferences are per session
 too: `src/lib/agent/scoped-mode.ts` keys them by conversation id (with a
 `__new__` landing slot adopted by the first conversation), so changing a mode in
 one chat never changes another chat or tab. Starting a new session while the

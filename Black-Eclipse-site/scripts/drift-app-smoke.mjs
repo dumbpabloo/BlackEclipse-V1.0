@@ -22,29 +22,117 @@ const CANDIDATE = {
   createdAt: "2026-10-20T00:00:00Z", updatedAt: "2026-10-20T00:00:00Z",
 };
 
+const serverLog = [];
+function note(chunk) {
+  for (const line of String(chunk).split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    serverLog.push(line);
+    if (serverLog.length > 200) serverLog.shift();
+  }
+}
+
+// Production build + start, not `next dev`: the root page imports the whole
+// shell, and a cold Turbopack dev compile of that graph took over ten minutes
+// and never finished on a 16 GB machine (the repo's own note says the dev
+// compile exceeded 15 GB). `next build --turbopack` is the supported path and
+// produces a server that answers immediately. `DRIFT_SMOKE_DEV=1` keeps the dev
+// server for debugging the smoke itself.
+const useDev = process.env.DRIFT_SMOKE_DEV === "1";
+// Matches .gitignore's `/.next-live-*/` so a local run leaves no tracked output.
+const DIST_DIR = ".next-live-drift-smoke";
+
+if (!useDev) {
+  console.log("drift app smoke: building the app (production, one pass)…");
+  // Match the supported build's heap. Node 22's ~4 GB default makes this graph
+  // thrash for tens of minutes (or never finish); the release path pins 12 GB.
+  const heap = process.env.BE_BUILD_HEAP_MB || "12288";
+  const nodeOptions =
+    `${process.env.NODE_OPTIONS || ""} --max-old-space-size=${heap}`.trim();
+  const build = spawnSync(
+    process.platform === "win32" ? "npx.cmd" : "npx",
+    ["next", "build", "--turbopack"],
+    {
+      cwd: process.cwd(),
+      shell: true,
+      stdio: "inherit",
+      // A hung compile must fail the smoke, not stall the whole job. The weekly
+      // ops job is the one that runs this build, so allow a cold 4-core runner.
+      timeout: 90 * 60 * 1000,
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        NODE_OPTIONS: nodeOptions,
+        NEXT_TELEMETRY_DISABLED: "1",
+        NEXT_DIST_DIR: DIST_DIR,
+      },
+    },
+  );
+  if (build.error) {
+    throw new Error(`next build failed: ${build.error.message}`);
+  }
+  if (build.status !== 0) {
+    throw new Error(`next build failed (exit ${build.status ?? "signal"})`);
+  }
+}
+
 const server = spawn(
   process.platform === "win32" ? "npx.cmd" : "npx",
-  ["next", "dev", "--turbopack", "-p", String(PORT)],
+  useDev
+    ? ["next", "dev", "--turbopack", "-p", String(PORT)]
+    : ["next", "start", "-p", String(PORT)],
   {
     cwd: process.cwd(),
     shell: true,
-    env: { ...process.env, HARNESS_AUTH: "off", NEXT_TELEMETRY_DISABLED: "1" },
-    stdio: "ignore",
+    env: {
+      ...process.env,
+      HARNESS_AUTH: "off",
+      NEXT_TELEMETRY_DISABLED: "1",
+      NEXT_DIST_DIR: DIST_DIR,
+      // A fresh checkout has no setup row; without the override the server
+      // renders the first-run placeholder instead of the shell this exercises.
+      BE_ONBOARDING: "complete",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
   },
 );
+server.stdout.on("data", note);
+server.stderr.on("data", note);
+let serverExit = null;
+server.on("exit", (code, signal) => {
+  serverExit = { code, signal };
+});
 
 async function waitForServer() {
-  const deadline = Date.now() + 120_000;
+  // Probe a small API route instead of `/`: the root page imports the whole
+  // app shell and its first Turbopack compile can take minutes, which is not a
+  // useful readiness signal (and used to be reported as "did not start").
+  const deadline = Date.now() + 300_000;
+  let lastStatus = null;
+  let lastError = null;
   while (Date.now() < deadline) {
     try {
-      const res = await fetch(BASE);
-      if (res.status < 500) return;
-    } catch {
-      // not listening yet
+      const res = await fetch(`${BASE}/api/setup`, {
+        signal: AbortSignal.timeout(15_000),
+      });
+      lastStatus = res.status;
+      lastError = null;
+      // Any response means the server is listening. A cheap route can still be
+      // 5xx (no database on a fresh checkout) while the page itself renders;
+      // the navigation below reports a genuinely broken app honestly.
+      return;
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
     }
     await sleep(1000);
   }
-  throw new Error("Next.js dev server did not start");
+  const state = serverExit
+    ? `exited (code ${serverExit.code}, signal ${serverExit.signal})`
+    : "still running";
+  throw new Error(
+    `Next.js dev server did not start: ${state}; last status ${lastStatus ?? "none"};` +
+      ` last error ${lastError ?? "none"}\n--- server output (tail) ---\n` +
+      `${serverLog.join("\n") || "(no output)"}`,
+  );
 }
 
 function apiBody(pathname) {
@@ -125,8 +213,12 @@ try {
   // tab keeps only the read-only drift badge). Follow the UI, not the old path.
   // Deep-link straight to the sub-tab: it is inside the "Operations" group, so
   // a single top-level tab click would not reach it.
-  await page.goto(`${BASE}/?tab=skills&sub=skills.experiments`, { waitUntil: "domcontentloaded" });
-  await page.getByText("Production drift").first().waitFor({ timeout: 60_000 });
+  await page.goto(`${BASE}/?tab=skills&sub=skills.experiments`, {
+    waitUntil: "domcontentloaded",
+    // The build is already done; this only covers a slow server + hydration.
+    timeout: 240_000,
+  });
+  await page.getByText("Production drift").first().waitFor({ timeout: 120_000 });
   try {
     await page.getByRole("button", { name: /eclipse-agent/ }).click();
   } catch (err) {

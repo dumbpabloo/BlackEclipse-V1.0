@@ -157,10 +157,14 @@ jobs:
         # product failures.
         run: npx vitest run
 
-      - name: Drift browser smokes
+      # The drift UI smoke bundles the card and drives it in Chromium; it is
+      # fast and deterministic. The FULL app smoke builds the whole shell
+      # (`next build --turbopack`, tens of minutes on a 4-core runner) and is
+      # therefore not a PR-gate cost: it runs in the weekly ops-drift job.
+      - name: Drift browser smoke (UI)
         run: |
           npx playwright install --with-deps chromium
-          npm run test:drift
+          npm run test:drift-ui
 
       - name: QuantBench (deterministic quant contract)
         run: npm run test:quant-bench
@@ -216,6 +220,14 @@ jobs:
       # a runnable executable name on Windows, and the commit needed an identity.
       - name: Install Node dependencies
         run: npm ci --ignore-scripts
+
+      # The PDF tests skip honestly without a real Chromium. The designed-report
+      # footer (page numbers) is rendered only by Playwright's engine, so install
+      # the browser here and test that path instead of letting the CLI fallback
+      # skip it. Use the Python CLI so the revision matches the pinned
+      # `playwright` package (the Node CLI can install a different one).
+      - name: Install Playwright Chromium
+        run: python -m playwright install chromium
 
       - name: Git identity for worktree tests
         run: |

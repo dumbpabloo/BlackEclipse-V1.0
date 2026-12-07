@@ -179,7 +179,26 @@ def _data_hash(payload: dict[str, Any], X: np.ndarray, *extra: np.ndarray) -> st
 
 
 def _panel_resolve(result: dict[str, Any]) -> np.ndarray:
-    return np.asarray(result["values"], dtype=float)
+    """A resolved frame → a (T, N) float panel, with a gap as NaN.
+
+    `resolve_frame` returns one row PER SYMBOL (`values[symbol][date]`), while
+    the ML engine works on a date-major `(T, N)` panel (`panel[date, symbol]`).
+    Without the transpose a one-symbol dataset looks like one date and a
+    three-symbol dataset like three dates — the "not enough rows for the
+    requested horizon" refusal a real build hit with years of data.
+
+    `None` is a missing observation, not a crash: a bare `np.asarray(..., float)`
+    raises "float() argument must be ... not 'NoneType'" on the first gap.
+    """
+    rows = result.get("values") or []
+    panel = np.asarray(
+        [
+            [np.nan if value is None else float(value) for value in row]
+            for row in rows
+        ],
+        dtype=float,
+    )
+    return panel.T if panel.ndim == 2 else panel
 
 
 def _coerce_number(raw: Any, *, column: str, row: int) -> float:
@@ -366,14 +385,15 @@ async def build_dataset(
         raise MLError(INVALID_INPUT, f"unknown missing policy {spec.missing_policy!r}")
 
     close_res = await resolve_frame(gateway, spec.symbols, interval=spec.interval,
-                                    start=spec.start, end=spec.end, field="close")
+                                    start=spec.start, end=spec.end, field="close",
+                                    provider=spec.provider)
     symbols = close_res["symbols"]
     timestamps = [str(t) for t in close_res["timestamps"]]
     close = _panel_resolve(close_res)
     try:
         volume = _panel_resolve(await resolve_frame(
             gateway, spec.symbols, interval=spec.interval, start=spec.start,
-            end=spec.end, field="volume"))
+            end=spec.end, field="volume", provider=spec.provider))
     except Exception:  # noqa: BLE001 - volume is optional
         volume = np.full_like(close, np.nan)
 

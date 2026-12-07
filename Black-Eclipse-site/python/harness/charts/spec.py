@@ -257,6 +257,21 @@ class ChartSpec(BaseModel):
 
     @model_validator(mode="after")
     def _check_kind(self) -> "ChartSpec":
+        # A spec that carries PANELS is a SCENE, whatever `kind` its producer
+        # wrote. The renderer already draws `panels` first, so validating it as
+        # the `kind` would refuse a perfectly drawable chart: `kind: "line"` +
+        # `panels` used to fail with "a line chart needs at least one series".
+        # That was a broken door for the agent's own `python_chart` tool, which
+        # cannot name `scene` unless it is told to.
+        if self.panels:
+            if not any(panel.marks for panel in self.panels):
+                raise ValueError("a scene needs at least one mark")
+            if len(self.categories) > MAX_CATEGORIES:
+                raise ValueError(
+                    f"a chart carries at most {MAX_CATEGORIES} categories"
+                )
+            return self
+
         kind = self.kind
         if kind in ("line", "area", "bar", "stackedBar"):
             if not self.series:

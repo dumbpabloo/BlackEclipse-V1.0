@@ -6,6 +6,157 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-06
 
+- **chore(size): pin the ceiling to 596,073 / routers 26,708.** Deliberate
+  measurement after the ML null-default and experiment-id fix. docs updated:
+  `docs/CHANGELOG.md`.
+
+- **fix(ml): explicit nulls are defaults, and an experiment id resolves to its
+  run.** Live QA of the chart prompts exposed the real `ml_build_dataset`
+  `float() … NoneType`: the model writes every optional target field as `null`,
+  and `dict.get(key, default)` returns that null, so `float(None)`/`int(None)`
+  crashed a valid build. `_dataset_spec` now treats an explicit null as the
+  default. `calculate_regression`/`calculate_beta` do the same for `confidence`.
+  `ml_get_run` and `ml_experiment_figures` accept an EXPERIMENT id (resolving to
+  its newest run), and the dataset route body no longer drops the `provider`
+  pin. Tests: `test_ml_dataset_resolution.py` (null target, provider field,
+  experiment→run), `test_stats_relationships.py` (null optionals). docs updated:
+  `docs/ml-lab/ARCHITECTURE.md`, `docs/CHANGELOG.md`.
+
+- **test(prompt): re-pin the base-prompt ceiling to 21k after the ML-figure
+  guidance.** The added `ml_experiment_figures` sentence took the brief to
+  20,297 chars / 3,209 words, so both QA gates now allow 21k / 3,300. The
+  docstring says a raise needs a recorded reason; this is it. docs updated:
+  `docs/CHANGELOG.md`.
+
+- **chore(size): pin the ceiling to the measured tree (596,033 / root 46,185).**
+  Deliberate measurement after the chart-regression and ML dataset work landed.
+  docs updated: `docs/CHANGELOG.md`.
+
+- **fix(graph-runtime): wait for a cancelled run's worker before closing the store.**
+  `cancel()` marks the run cancelled immediately so the UI can react, but the
+  worker keeps emitting audit events while it unwinds. A caller that then closed
+  the shared SQLite store from another thread mid-write hit a native
+  use-after-free - `Windows fatal exception: access violation` in
+  `execution_log.append` - which aborted the whole Python suite (not a test
+  failure). New `GraphService.wait_for_run()` joins the live worker; the
+  cancellation test now calls it before `store.close()`. docs updated:
+  `docs/CHANGELOG.md`.
+
+- **fix(ml): a market dataset is date-major, gaps are NaN, and a route refusal
+  names every provider tried.** `stats.datasets.resolve_frame` returns one row
+  per SYMBOL; the ML builder treated that as `(dates, symbols)`, so one symbol
+  became one "date" and years of data failed with "not enough rows for the
+  requested horizon". `_panel_resolve` now transposes to `(T, N)`, converts a
+  `None` reading to NaN instead of crashing with `float() argument must be …
+  not 'NoneType'`, and `resolve_frame` de-duplicates repeated dates keeping the
+  real reading. The old `except MarketError` was invalid (`MarketError` is a
+  data object, not an exception) and is gone; a refusal now appends the WHOLE
+  provider trail, so a missing Polygon key no longer hides why Yahoo was tried
+  first. `ml_build_dataset` accepts an optional `provider` (`yahoo`, `stooq`)
+  to pin the market route. Code-mode `Tools.call` is positional-only, so a tool
+  argument called `name` (a dataset name) no longer collides. `python_chart`
+  gains `kind: "regression"` with `{x, y}` points — the one-call six-point fit.
+  Tests: `test_ml_dataset_resolution.py`, `test_code_mode.py` (name collision),
+  `test_chart_regression_door.py` (regression points). docs updated:
+  `docs/ml-lab/ARCHITECTURE.md`, `docs/chart-engine.md`,
+  `docs/harness/tool-registry.json`, `docs/CHANGELOG.md`.
+
+- **fix(chat): a new app session starts blank instead of reopening the last
+  chat.** Boot hydration used `mostRecentConversation` in two places, so every
+  launch/window showed the previous transcript; the desktop tab strip also let a
+  tab that was on its own fresh chat (`conversationId: null`) adopt that
+  most-recent chat. A launch is now blank unless a session is explicitly selected:
+  the tab strip restores only a bound conversation (`launchSessionFor`), and the
+  persistence hook exposes `startNewConversation`, never auto-picking a chat.
+  Added an epoch guard so a slow server transcript load can no longer overwrite a
+  New Chat click or a tab restore, and a tab restore that lands before the
+  transcript list fetches its own conversation body. `handleNewChat` now clears
+  the PREVIOUS conversation's prompt queue (it cleared the new `null` slot).
+  Tests: `src/lib/desktop/tabs.test.ts` (launch-session rule). docs updated:
+  `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md`.
+
+- **feat(charts): ML figures, a drawable regression, and a scene that the agent
+  tool can name.** Added the ML Figure Kit (`python/harness/ml/figures.py`):
+  `predicted_vs_actual` (the engine's OLS fit + identity line), `residuals`,
+  `residual_distribution`, `fold_metrics`, `feature_importance`,
+  `target_distribution`, `confusion_matrix`, `roc` and `calibration`, all built
+  from a stored run's own out-of-fold result and honest about being unavailable.
+  Exposed as `GET /ml/v1/runs/{id}/figures[/{figure}]`, a gallery in the ML Lab
+  run result, the `ml_experiment_figures` agent tool, and a new computed `ml`
+  chart-block source (`fetchMlFigure` -> the same `ResponseChart` surface).
+  Fixed the door that made "draw a linear regression" fail through
+  `python_chart`: a spec with `panels` is now a scene whatever `kind` says, the
+  tool offers `scene`/`treemap`, marks accept `[x, y]` pairs and named point
+  objects, and the chat fits one mark per series. Plotly hover now follows the
+  figure (`closest` for a point cloud, `x unified` across a category) with a
+  dotted crosshair. Tests added: `test_ml_figures.py`,
+  `test_chart_regression_door.py`, `chart-ml.test.ts`,
+  `chart-regression-multi.test.ts`. docs updated: `docs/chart-engine.md`,
+  `docs/ml-lab/ARCHITECTURE.md`, `skills/ARCHITECT.md` + `docs/DECISIONS.md`
+  (ADR-087), `docs/harness/tool-registry.json`, `docs/CHANGELOG.md`.
+
+- **fix(tables): market screens align a column's cells with its header.** The
+  symbol and change-% cells carried `py-1/2 px-2 border` while every sibling was
+  `py-3 px-4`, so their left/right edges (and row heights) drifted from the
+  header and the other numeric columns, and a stray border box appeared. Removed
+  the overrides in `market-tables.tsx`, `market-stock-tables.tsx` and
+  `market-fund-etf-tables.tsx`; the crypto Market Cap cell is now right-aligned
+  like its header. docs updated: `docs/CHANGELOG.md`.
+
+- **fix(tables): deterministic column alignment across every table surface.**
+  Alignment was decided in four places with different rules, so the same data
+  rendered left, right or centre depending on the surface and the model. One
+  shared rule now lives in `table-presentation.ts` (`resolveColumnAlignFromCells`):
+  an explicit `align` wins, otherwise a column right-aligns when numeric cells
+  are at least half of its **meaningful** cells. Unavailable markers (`—`, `N/A`,
+  `UNAVAILABLE`) are missing data and no longer vote, and the numeric matcher now
+  accepts a leading `+` (so a gains column no longer flips left). The plain
+  Markdown path ignores model-emitted GFM alignment markers and infers from the
+  data. Workspace widgets and tool-card tables now honour `center` (it used to
+  silently render left; their column types were widened accordingly). The market
+  screens' per-cell `py-1/2 px-2 border` overrides were removed so a column's
+  header and values share padding and right edge; the crypto Market Cap cell is
+  right-aligned like its header. Tests updated/added in
+  `markdown-table.test.tsx`, `table-presentation.test.ts`, `markdown.test.ts`.
+  docs updated: `docs/interactive-response-engine.md`.
+
+- **chore(size): re-measure after the bound-chat-model fix.** The prompt-cache
+  unwrap added 55 lines under `python/harness/`, so the total is now 595,075 and
+  `.` is 46,181. Deliberate measurement, not padding. docs updated:
+  `docs/CHANGELOG.md`.
+
+- **fix(model): a rejected prompt-cache hint no longer crashes the run.** Tool
+  binding returns a langchain-core 1.x `_ChatModelBinding` (`RunnableBinding`);
+  attribute reads forward to the underlying chat model, but pydantic refuses the
+  write, so the W25 degrade path raised `"_ChatModelBinding" object has no field
+  "extra_body"` as `PROVIDER_ERROR` instead of retrying without the hint (seen on
+  strict OpenAI-compatible providers such as DeepSeek). `step._drop_prompt_cache_key`
+  now unwraps the binding chain and mutates `extra_body` on the model that owns
+  it; if that write is ever refused too, the hint is treated as "not dropped"
+  and the provider's original rejection is re-raised instead of a Python error.
+  Regression tests: `test_a_tool_bound_model_drops_the_key_on_the_bound_model`,
+  `test_an_unsettable_hint_does_not_mask_the_provider_error`.
+  no doc change — bug fix, contract unchanged.
+
+- **fix(ci): make the two remaining red checks honest, and repair the drift smoke.**
+  The Windows Python suite failed two environment-dependent tests: the
+  computed-output e2e now skips (like the other sandbox tests) when
+  `select_backend()`/`interpreter_path()` find no analysis runner, and the PDF
+  page-number footer test now requires Playwright's Chromium, since the
+  Chromium-CLI fallback has no footer template. `renderer_available()` and
+  `renderer_description()` now check that Playwright's browser **binary** is
+  installed rather than only that the package imports, so a missing download is
+  reported as the CLI engine it will actually use. The Windows CI job installs
+  Playwright Chromium (Python CLI, matching the pinned package) so the real
+  footer path is tested. The drift app smoke broke when the first-run gate moved
+  server-side: a fresh checkout had no setup row, so `/` rendered the
+  placeholder. It now sets the explicit `BE_ONBOARDING=complete` override (a new,
+  opt-in escape hatch in `onboardingGateState`), probes `/api/setup` for
+  readiness probe on `/api/setup`, a production `next build --turbopack` with
+  the release path's 12 GB heap (Node's 4 GB default made the compile thrash for
+  tens of minutes), a bounded build timeout, and the dev server's output in the
+  failure. docs updated: `docs/CHANGELOG.md`, `docs/QUICKSTART.md`.
+
 - **feat(self-improvement): Prompt Lab — OPRO-style prompt optimisation, measured
   through the existing evaluator and applied only where evidence says it pays.**
   New `python/harness/self_improvement/prompt_lab/`: bounded `PromptTarget`
@@ -43,8 +194,22 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   operator card can start a bounded live session using the server-side stored
   OpenCode Go key. `scripts/test-evals.js` now imports the evaluation gate
   before the other gates so the scripted-model seam keeps the real builder.
-  Tests: Prompt Lab 33 passed; route/card/size tests 11 passed.
+  Dependency overrides moved `dompurify` to 3.5.1 and `minimatch` to 11.0.10;
+  `npm audit` now reports **0 vulnerabilities**, and the SBOM/notices were
+  regenerated. Tests: Prompt Lab 33 passed; route/card/size tests 11 passed.
   docs updated: `docs/harness/prompt-lab.md`, `docs/CHANGELOG.md`.
+
+- **chore(size): re-pin the harness size budget for the landed Prompt Lab tree.**
+  Deliberate measurement of the current tree (595,020 lines), not padding.
+  docs updated: `docs/CHANGELOG.md`.
+
+- **fix(orderflow): use a type alias for `TradePrint`.** The refreshed
+  TypeScript-ESLint rules reject an empty interface extending `StoredTrade`;
+  the alias preserves the public type. docs updated: `docs/CHANGELOG.md`.
+
+- **fix(docs): keep the generated data-source status section.** The generator now
+  emits the W21 live/delayed/unavailable documentation instead of dropping it on
+  regeneration. docs updated: `docs/data-sources.md`, `docs/CHANGELOG.md`.
 
 ## 2026-12-05
 

@@ -33,6 +33,20 @@ def _pdf_text(pdf: bytes) -> str:
     return "\n".join(page.get_textpage().get_text_range() for page in document)
 
 
+def _footer_available() -> bool:
+    """Only the Playwright engine renders the page-number footer template.
+
+    The Chromium CLI fallback prints without a footer, so it must not be asked
+    to satisfy a footer assertion.
+    """
+    return renderer_description() == "Playwright Chromium"
+
+
+footer_supported = pytest.mark.skipif(
+    not _footer_available(), reason="page-number footer needs Playwright Chromium",
+)
+
+
 @pytest.mark.skipif(not renderer_available(), reason="no Chromium PDF engine available")
 def test_pdf_is_printed_from_the_designed_html_with_rich_blocks():
     pdf = asyncio.run(build_report_async(
@@ -51,6 +65,7 @@ def test_pdf_is_printed_from_the_designed_html_with_rich_blocks():
 
 
 @pytest.mark.skipif(not renderer_available(), reason="no Chromium PDF engine available")
+@footer_supported
 def test_pdf_has_a_footer_with_page_numbers():
     pdf = asyncio.run(build_report_async(
         "pdf", title="Paged", blocks=[{"type": "paragraph", "text": "Body " * 1200}],

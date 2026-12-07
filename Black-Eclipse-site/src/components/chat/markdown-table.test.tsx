@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Markdown } from './markdown';
 
 // A table's alignment is per COLUMN, shared by the header and every body cell.
-// The old renderer aligned each numeric cell individually, so a mixed column
-// flipped sides and the header sat opposite its values.
+// It is inferred from the data (never from the model's `:---:` delimiter row,
+// which models emit inconsistently), and unavailable markers do not vote.
 
 describe('Markdown table alignment', () => {
   it('right-aligns a numeric column in both the header and the body', () => {
@@ -16,20 +16,34 @@ describe('Markdown table alignment', () => {
     expect(out).toMatch(/<td[^>]*style="text-align:right"[^>]*>1,234<\/td>/);
   });
 
-  it('keeps every cell of a mixed column on the same side', () => {
+  it('ignores unavailable markers when deciding a column side', () => {
     const out = renderToStaticMarkup(
       <Markdown content={'| Note |\n| --- |\n| 1,234 |\n| n/a |'} />,
     );
-    // One of two values is numeric (50%) — the whole column stays left.
-    expect(out).toMatch(/<td[^>]*style="text-align:left"[^>]*>1,234<\/td>/);
-    expect(out).not.toContain('text-align:right');
+    // `n/a` is missing data, not prose, so the column is numeric -> right.
+    expect(out).toMatch(/<td[^>]*style="text-align:right"[^>]*>1,234<\/td>/);
   });
 
-  it('honours an explicit GFM alignment over inference', () => {
+  it('treats a signed percentage as numeric', () => {
+    const out = renderToStaticMarkup(
+      <Markdown content={'| Change |\n| --- |\n| +1.2% |\n| -0.8% |'} />,
+    );
+    expect(out).toMatch(/<td[^>]*style="text-align:right"[^>]*>\+1.2%<\/td>/);
+  });
+
+  it('ignores the model GFM alignment and infers from the data', () => {
     const out = renderToStaticMarkup(
       <Markdown content={'| Value |\n| :--- |\n| 1,234 |'} />,
     );
-    expect(out).toMatch(/<th[^>]*style="text-align:left"[^>]*>Value<\/th>/);
-    expect(out).toMatch(/<td[^>]*style="text-align:left"[^>]*>1,234<\/td>/);
+    // `:---` used to force left; inference is deterministic and wins now.
+    expect(out).toMatch(/<th[^>]*style="text-align:right"[^>]*>Value<\/th>/);
+    expect(out).toMatch(/<td[^>]*style="text-align:right"[^>]*>1,234<\/td>/);
+  });
+
+  it('keeps a mostly-text column on the left', () => {
+    const out = renderToStaticMarkup(
+      <Markdown content={'| Label |\n| --- |\n| Alpha |\n| Beta |\n| 7 |'} />,
+    );
+    expect(out).toMatch(/<td[^>]*style="text-align:left"[^>]*>Alpha<\/td>/);
   });
 });

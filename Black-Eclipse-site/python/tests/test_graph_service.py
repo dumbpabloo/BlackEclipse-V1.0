@@ -109,6 +109,7 @@ def test_cancel_stops_a_running_graph(tmp_path):
     import threading
 
     store = AgentMemoryStore(str(tmp_path / "agent-memory.db"))
+    started = None
     try:
         registry = build_default_registry()
         release = threading.Event()
@@ -141,6 +142,12 @@ def test_cancel_stops_a_running_graph(tmp_path):
         assert record.get("status") == "cancelled", record
     finally:
         release.set()
+        if started is not None:
+            # cancel() marks the row terminal before the worker unwinds. The
+            # store must not be closed while that thread can still emit an
+            # audit event: closing another thread's SQLite connection mid-write
+            # is a native use-after-free (Windows: access violation).
+            graph_service.wait_for_run(started["id"])
         store.close()
 
 
