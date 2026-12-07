@@ -165,6 +165,64 @@ export async function fetchQuantFigure(source: QuantFigureSource): Promise<Chart
   return run;
 }
 
+export interface MlFigureSource {
+  runId: string;
+  figure: string;
+}
+
+export interface MlFigurePayload {
+  status?: string;
+  runId?: string;
+  figure?: {
+    name: string;
+    title: string;
+    available: boolean;
+    reason?: string;
+    spec?: ChartSpec;
+  };
+}
+
+const ML_FETCH_CACHE = new Map<string, Promise<ChartSpec>>();
+
+/**
+ * Resolve a computed ML figure to the chart engine's spec.
+ *
+ * The figure is built by the Python ML Figure Kit from the run's own stored
+ * out-of-fold result; the browser never receives a series to fill in. A figure
+ * that cannot be measured rejects with the runtime's own reason, so the chart
+ * shows an honest empty state instead of a guessed picture.
+ */
+export async function fetchMlFigure(source: MlFigureSource): Promise<ChartSpec> {
+  const key = `${source.runId}|${source.figure}`;
+  const existing = ML_FETCH_CACHE.get(key);
+  if (existing) return existing;
+  const run = (async () => {
+    const res = await fetch(
+      `/api/ml/runs/${encodeURIComponent(source.runId)}/figures/${encodeURIComponent(source.figure)}`,
+      { signal: AbortSignal.timeout(30_000) },
+    );
+    const payload = (await res.json().catch(() => ({}))) as MlFigurePayload & {
+      detail?: { message?: string };
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(
+        payload.detail?.message ||
+          payload.error ||
+          `the ML figure could not be built (HTTP ${res.status})`,
+      );
+    }
+    const figure = payload.figure;
+    if (!figure?.available || !figure.spec) {
+      throw new Error(figure?.reason || `the ML figure ${source.figure} is unavailable`);
+    }
+    return figure.spec;
+  })();
+  ML_FETCH_CACHE.set(key, run);
+  run.catch(() => ML_FETCH_CACHE.delete(key));
+  return run;
+}
+
 export async function hydrateChartBlock(block: ChartBlock): Promise<ChartBlock> {
   const next = { ...block } as ChartBlock & { dataSource?: ChartDataSource };
 

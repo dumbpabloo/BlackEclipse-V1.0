@@ -95,7 +95,13 @@ def build_target(prices: np.ndarray, spec: TargetSpec) -> dict[str, Any]:
     if spec.horizon < 1:
         raise MLError(INVALID_INPUT, "target horizon must be >= 1")
     if n < 1 or t <= spec.horizon:
-        raise MLError(INSUFFICIENT_DATA, "not enough rows for the requested horizon", 422)
+        raise MLError(
+            INSUFFICIENT_DATA,
+            f"not enough rows for the requested horizon: the aligned frame has {t} date(s) "
+            f"and the horizon is {spec.horizon} (need at least {spec.horizon + 1}); "
+            "check the requested window, interval and that every symbol shares the dates",
+            422,
+        )
 
     returns = np.full((t, n), np.nan)
     with np.errstate(divide="ignore", invalid="ignore"):

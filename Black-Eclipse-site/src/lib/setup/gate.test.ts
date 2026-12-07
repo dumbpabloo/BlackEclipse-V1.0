@@ -17,6 +17,22 @@ describe("onboardingGateState", () => {
   beforeEach(() => {
     findUnique.mockReset();
     probeInstall.mockReset();
+    vi.unstubAllEnvs();
+  });
+
+  it("honours an explicit override for a disposable harness", async () => {
+    vi.stubEnv("BE_ONBOARDING", "complete");
+    findUnique.mockResolvedValue(null);
+    probeInstall.mockResolvedValue({ isNew: true, reasons: [] });
+    await expect(onboardingGateState()).resolves.toBe("complete");
+    expect(findUnique).not.toHaveBeenCalled();
+  });
+
+  it("treats an unknown override value as unset", async () => {
+    vi.stubEnv("BE_ONBOARDING", "maybe");
+    findUnique.mockResolvedValue(null);
+    probeInstall.mockResolvedValue({ isNew: true, reasons: [] });
+    await expect(onboardingGateState()).resolves.toBe("incomplete");
   });
 
   it("reports an unfinished install as incomplete", async () => {

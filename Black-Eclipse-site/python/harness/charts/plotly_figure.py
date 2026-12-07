@@ -63,6 +63,13 @@ def _axis_layout(title: Optional[str] = None, **over: Any) -> dict[str, Any]:
         "linecolor": GRID,
         "tickfont": {"color": MUTED, "size": 11},
         "title": {"font": {"color": MUTED, "size": 11}},
+        # A crosshair that follows the pointer across the plot: the reader can
+        # line a value up with its date without moving the mouse between axes.
+        "showspikes": True,
+        "spikemode": "across",
+        "spikethickness": 1,
+        "spikedash": "dot",
+        "spikecolor": "rgba(163,163,163,0.45)",
     }
     if title:
         layout["title"] = {"text": title, "font": {"color": MUTED, "size": 11}}
@@ -91,7 +98,13 @@ def _base_layout(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
             "bordercolor": "rgba(255,255,255,0.14)",
             "font": {"color": INK, "size": 12},
         },
+        # A point cloud (a scatter, a regression, a bubble chart) is read
+        # point-by-point: "x unified" would fuse every point at that x into one
+        # label. A line/bar chart is read across a category, where the unified
+        # label is exactly right. `build_figure` refines this per figure.
         "hovermode": "x unified",
+        "hoverdistance": 20,
+        "spikedistance": -1,
         "dragmode": "pan",
         "xaxis": _axis_layout(spec.x_label),
         "yaxis": _axis_layout(spec.y_label),
@@ -589,6 +602,19 @@ def _scene3d_layout(spec: ChartSpec) -> dict[str, Any]:
     }
 
 
+def _hover_mode(traces: list[dict[str, Any]]) -> str:
+    """How the pointer reads this figure.
+
+    A marker-only scatter is read point by point ("closest"); anything read
+    across a category (a line, a bar, a band) keeps the unified label.
+    """
+    marker_only = any(
+        trace.get("type") == "scatter" and trace.get("mode") == "markers"
+        for trace in traces
+    )
+    return "closest" if marker_only else "x unified"
+
+
 def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
     """The spec → a Plotly figure (JSON-serialisable)."""
     try:
@@ -618,6 +644,7 @@ def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
                         trace["yaxis"] = right_axes[panel_index].replace("axis", "")
                     traces.append(trace)
         layout = _scene_layout(spec, theme, panels, right_axes)
+        layout["hovermode"] = _hover_mode(traces)
         if any(trace.get("type") in ("scatter3d", "surface") for trace in traces):
             # A 3D chart lives in its own scene; the flat axes would fight it.
             layout.pop("xaxis", None)
@@ -628,6 +655,7 @@ def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
 
     traces = _simple_traces(spec, theme)
     layout = _base_layout(spec, theme)
+    layout["hovermode"] = _hover_mode(traces)
     if spec.subtitle:
         layout["title"] = {
             "text": f"{spec.title}<br><sup>{spec.subtitle}</sup>" if spec.title else spec.subtitle,

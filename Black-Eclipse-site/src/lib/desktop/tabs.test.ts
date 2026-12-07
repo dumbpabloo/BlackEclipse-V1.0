@@ -4,6 +4,7 @@ import {
   createTab,
   cycleTab,
   desktopTabCommand,
+  launchSessionFor,
   moveTab,
   moveTabBy,
   moveTabToEdge,
@@ -50,6 +51,21 @@ describe('desktop tabs', () => {
     expect(newChatNeedsFreshTab(busy, [])).toBe(false);
     // A fresh, unbound tab is already the new session.
     expect(newChatNeedsFreshTab({ id: 'b', page: 'chat', conversationId: null }, ['chat-live'])).toBe(false);
+  });
+
+  it('a launch restores only an explicitly bound chat, never the newest one', () => {
+    // Bound tab: restore that exact conversation.
+    expect(launchSessionFor({ id: 'a', page: 'chat', conversationId: 'chat-old' })).toEqual({
+      kind: 'chat',
+      conversationId: 'chat-old',
+    });
+    // A tab that was on its own fresh chat must stay fresh — this is the bug
+    // where a new app session showed the previous transcript.
+    expect(launchSessionFor({ id: 'b', page: 'chat', conversationId: null })).toEqual({ kind: 'fresh' });
+    // Legacy rows and non-chat pages leave the (blank) launch alone.
+    expect(launchSessionFor({ id: 'c', page: 'chat' })).toEqual({ kind: 'live' });
+    expect(launchSessionFor({ id: 'd', page: 'home' })).toEqual({ kind: 'live' });
+    expect(launchSessionFor(undefined)).toEqual({ kind: 'live' });
   });
 
   it('closing a background tab keeps the active one', () => {

@@ -889,13 +889,18 @@ important series reads first without inventing values. A series may also carry
 `band: {lower, upper, weight?}`: the band travels into the engine's spec and is
 drawn as a translucent area around the series — presentation weight, never a
 probability. `data_table` alignment is derived in
-`table-presentation.ts` (an explicit `align` wins; a column whose values are
-≥80% numeric right-aligns; raw numbers get locale formatting with at most 4
-fraction digits, numeric strings are left untouched). Alignment is **per
-column and shared by the header and every body cell** — the plain-Markdown table
-path in `markdown.tsx` computes the same column alignment instead of flipping
-each numeric cell individually, so a header never sits opposite its values. In
-`data-table-block.tsx` the sort icon is always in the flow; on a right-aligned
+`table-presentation.ts` (an explicit `align` wins; otherwise a column whose
+**meaningful** cells are at least half numeric right-aligns — `—`, `N/A` and
+`UNAVAILABLE` are missing data, not prose, so they do not vote; raw numbers get
+locale formatting with at most 4 fraction digits, numeric strings are left
+untouched). Alignment is **per column and shared by the header and every body
+cell**. The plain-Markdown table path in `markdown.tsx` calls the same
+`resolveColumnAlignFromCells` helper and **ignores the model's GFM delimiter
+alignment** (`:---`, `---:`, `:---:`): models emit those markers inconsistently,
+so honouring them made the same table centre, left or right between answers.
+Alignment there is inferred from the data only; explicit alignment remains
+available in the structured contract, where the app (not the model) chooses it.
+In `data-table-block.tsx` the sort icon is always in the flow; on a right-aligned
 column the header row reverses so the label's right edge stays flush with the
 numbers. `response-chart.tsx` adds
 a **focus overlay** (Maximize control, Escape/backdrop/Close to dismiss,

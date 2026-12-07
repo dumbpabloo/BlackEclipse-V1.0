@@ -4,6 +4,7 @@ import {
   isLossColumn,
   numericCellValue,
   resolveColumnAlign,
+  resolveColumnAlignFromCells,
 } from './table-presentation';
 
 describe('numericCellValue', () => {
@@ -12,6 +13,7 @@ describe('numericCellValue', () => {
     expect(numericCellValue('$1,234.50')).toBe(1234.5);
     expect(numericCellValue('(2,500)')).toBe(-2500);
     expect(numericCellValue('-12%')).toBe(-12);
+    expect(numericCellValue('+12%')).toBe(12);
     expect(numericCellValue('1.2K')).toBe(1.2);
   });
 
@@ -39,8 +41,9 @@ describe('formatNumericCell', () => {
 
 describe('resolveColumnAlign', () => {
   const rows = [
-    { asset: 'BTC', loss: -1200, mixed: 'n/a' },
-    { asset: 'ETH', loss: '(300)', mixed: 4 },
+    { asset: 'BTC', loss: -1200, mixed: 'n/a', note: 'alpha' },
+    { asset: 'ETH', loss: '(300)', mixed: 4, note: 'beta' },
+    { asset: 'SOL', loss: '+50', mixed: 'n/a', note: '7' },
   ];
 
   it('honours an explicit alignment', () => {
@@ -52,12 +55,29 @@ describe('resolveColumnAlign', () => {
     expect(resolveColumnAlign({}, rows, 'asset')).toBe('left');
   });
 
+  it('excludes unavailable markers from the vote', () => {
+    // Only one meaningful cell (`4`), and it is numeric -> right, not left.
+    expect(resolveColumnAlign({}, rows, 'mixed')).toBe('right');
+  });
+
   it('does not right-align a mostly-text column', () => {
-    expect(resolveColumnAlign({}, rows, 'mixed')).toBe('left');
+    expect(resolveColumnAlign({}, rows, 'note')).toBe('left');
   });
 
   it('is left when there are no populated cells', () => {
     expect(resolveColumnAlign({}, [{ a: null }], 'a')).toBe('left');
+  });
+});
+
+describe('resolveColumnAlignFromCells', () => {
+  it('uses the majority of meaningful cells', () => {
+    expect(resolveColumnAlignFromCells(['1', '2', 'n/a'])).toBe('right');
+    expect(resolveColumnAlignFromCells(['alpha', 'beta', '7'])).toBe('left');
+  });
+
+  it('accepts signed percentages and honours explicit alignment', () => {
+    expect(resolveColumnAlignFromCells(['+1.2%', '-0.8%'])).toBe('right');
+    expect(resolveColumnAlignFromCells(['alpha'], 'center')).toBe('center');
   });
 });
 

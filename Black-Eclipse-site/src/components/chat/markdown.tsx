@@ -20,6 +20,7 @@ import {
   type MarkdownParseCache,
   tableToTsv,
 } from '@/lib/chat/markdown';
+import { resolveColumnAlignFromCells } from '@/lib/response/table-presentation';
 import { CopyButton } from './copy-button';
 import { MathFormula } from '@/lib/chat/math';
 import { RESPONSE_FENCE_LANGUAGE } from '@/lib/response/fence-check';
@@ -377,21 +378,14 @@ const Block = memo(function Block({
 
     case 'table': {
       // ONE alignment per column, shared by the header and every body cell.
-      // Aligning numeric cells individually made a mixed column flip between
-      // left and right and left the header on the opposite side — the
-      // "misaligned table" bug.
-      const columnAlign = block.align.map((explicit, ci) => {
-        if (explicit) return explicit;
-        let numeric = 0;
-        let populated = 0;
-        for (const row of block.rows) {
-          const text = inlineText(row[ci] ?? []);
-          if (!text.trim()) continue;
-          populated += 1;
-          if (isNumericText(text)) numeric += 1;
-        }
-        return populated > 0 && numeric / populated >= 0.8 ? 'right' : 'left';
-      });
+      // Alignment is inferred from the DATA, never from the model's `:---:`
+      // delimiter row: models emit those markers inconsistently, so honouring
+      // them made the same table centre, left or right between answers. Explicit
+      // alignment still wins in the structured contract (DataTableBlock), where
+      // the app — not the model — chooses it.
+      const columnAlign = block.header.map((_, ci) =>
+        resolveColumnAlignFromCells(block.rows.map((row) => inlineText(row[ci] ?? []))),
+      );
       return (
         <div className="group/table my-1 w-full">
           <div className="w-full overflow-x-auto scrollbar-hide">

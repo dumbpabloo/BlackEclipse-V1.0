@@ -88,6 +88,31 @@ async def test_code_mode_runs_a_read_tool_and_returns_the_result(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_a_tool_argument_called_name_does_not_collide_with_the_tool_name(monkeypatch):
+    if not sandbox.isolation_satisfied():
+        pytest.skip("no process-isolation primitive on this host")
+    monkeypatch.setenv("HARNESS_CODE_MODE", "1")
+    reg = _registry()
+
+    async def named(args, _ctx):
+        return f"named:{args.get('name')}", {"name": args.get("name")}
+
+    reg.register(ToolDefinition(
+        name="named",
+        description="a tool whose argument is called name",
+        input_schema={"type": "object", "properties": {"name": {"type": "string"}}},
+        handler=named,
+        permission="read",
+    ))
+    result = await run_code_mode(
+        "result = tools.call('named', name='dataset-1')['name']\n",
+        ctx=_ctx(reg),
+    )
+    assert result.ok is True, result.error
+    assert "dataset-1" in result.output
+
+
+@pytest.mark.asyncio
 async def test_code_mode_refuses_an_effectful_tool(monkeypatch):
     if not sandbox.isolation_satisfied():
         pytest.skip("no process-isolation primitive on this host")

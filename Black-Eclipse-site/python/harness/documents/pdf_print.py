@@ -60,6 +60,35 @@ def _playwright_available() -> bool:
     return True
 
 
+_PLAYWRIGHT_BROWSER: Optional[bool] = None
+
+
+def _playwright_browser_available() -> bool:
+    """True only when Playwright's Chromium binary is actually installed.
+
+    `_playwright_available` only proves the Python package imports; the browser
+    download is a separate step. Reporting "Playwright Chromium" when the
+    binary is missing made the footer/header template look supported while the
+    CLI fallback silently printed without it. Ask Playwright for the resolved
+    executable instead of assuming.
+    """
+    global _PLAYWRIGHT_BROWSER
+    if _PLAYWRIGHT_BROWSER is not None:
+        return _PLAYWRIGHT_BROWSER
+    if not _playwright_available():
+        _PLAYWRIGHT_BROWSER = False
+        return False
+    try:
+        from playwright.sync_api import sync_playwright  # noqa: PLC0415
+
+        with sync_playwright() as playwright:
+            executable = playwright.chromium.executable_path
+        _PLAYWRIGHT_BROWSER = bool(executable) and Path(executable).is_file()
+    except Exception:  # noqa: BLE001 - a running loop or a broken install
+        _PLAYWRIGHT_BROWSER = False
+    return _PLAYWRIGHT_BROWSER
+
+
 def _candidate_browsers() -> list[str]:
     """Every plausible Chromium binary, most specific first."""
     candidates: list[str] = []
@@ -120,11 +149,11 @@ def find_browser() -> Optional[str]:
 
 def renderer_available() -> bool:
     """True when a browser PDF engine can be used."""
-    return _playwright_available() or find_browser() is not None
+    return _playwright_browser_available() or find_browser() is not None
 
 
 def renderer_description() -> str:
-    if _playwright_available():
+    if _playwright_browser_available():
         return "Playwright Chromium"
     browser = find_browser()
     if browser:

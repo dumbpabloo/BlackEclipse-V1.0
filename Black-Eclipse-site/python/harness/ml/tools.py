@@ -23,6 +23,7 @@ ML_TOOLS: tuple[str, ...] = (
     "ml_compare_models",
     "ml_search_hyperparameters",
     "ml_get_run",
+    "ml_experiment_figures",
     "ml_list_experiments",
     "ml_reproduce_run",
     "ml_register_model",
@@ -341,13 +342,63 @@ async def ml_finetune_adapter(args: dict[str, Any], ctx: Any) -> tuple[str, Any]
 
 async def ml_get_run(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     try:
-        run = S.get_run_result(str(args.get("runId") or ""))
+        # A run id or an experiment id (the handle a chat usually has).
+        run_id = S.resolve_run_identifier(str(args.get("runId") or ""))
+        run = S.get_run_result(run_id)
         if run is None:
             raise StatsError("NOT_FOUND", "unknown run", 404)
         return (f"run {run['id']}: {run['status']} ({len(run.get('folds', []))} fold(s))",
                 {"status": "ok", "run": run})
     except Exception as exc:  # noqa: BLE001
         return _error("ml_get_run", exc)
+
+
+async def ml_experiment_figures(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
+    """List the computed ML figures a stored run can draw.
+
+    The spec itself is NOT returned here: it can carry thousands of points, and
+    a chat message that carries it would truncate. The agent names the figure in
+    a `chart` block (`ml: {runId, figure}`) and the browser fetches it.
+    """
+    try:
+        run_id = str(args.get("runId") or "")
+        raw = args.get("figures")
+        if isinstance(raw, str):
+            requested = [name for name in raw.split(",") if name.strip()]
+        elif isinstance(raw, list):
+            requested = [str(name) for name in raw]
+        else:
+            requested = None
+        gallery = S.run_figures(run_id, requested or None)
+        compact = [
+            {
+                "name": figure["name"],
+                "title": figure["title"],
+                "available": figure["available"],
+                "reason": figure["reason"],
+            }
+            for figure in gallery["figures"]
+        ]
+        ready = [figure["name"] for figure in compact if figure["available"]]
+        blocked = [f"{figure['name']} ({figure['reason']})" for figure in compact if not figure["available"]]
+        lines = [f"run {run_id} ({gallery['task']}): {len(ready)} figure(s) ready."]
+        if ready:
+            lines.append("ready: " + ", ".join(ready))
+        if blocked:
+            lines.append("unavailable: " + "; ".join(blocked))
+        return ("\n".join(lines), {
+            "status": "ok",
+            "runId": run_id,
+            "task": gallery["task"],
+            "figures": compact,
+            "hint": (
+                "Draw one with a chart block: "
+                '{"type":"chart","chartType":"auto","ml":{"runId":"' + run_id +
+                '","figure":"<name>"}}'
+            ),
+        })
+    except Exception as exc:  # noqa: BLE001
+        return _error("ml_experiment_figures", exc)
 
 
 async def ml_list_experiments(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
@@ -466,6 +517,9 @@ def register_ml_tools(registry: Any) -> list[str]:
              "interval": {"type": "string"}, "start": {"type": "string"}, "end": {"type": "string"},
              "featureNames": {"type": "array", "items": {"type": "string"}},
              "target": {"type": "object"}, "missingPolicy": {"type": "string"},
+             "provider": {"type": "string", "description":
+                          "Optional market route for a market dataset (yahoo, stooq, ...). "
+                          "Omit to use the gateway's capability order."},
              "minCoverage": {"type": "number"}, "owner": {"type": "string"},
              "records": {"type": "array", "items": {"type": "object"}},
              "timeColumn": {"type": "string"}, "idColumn": {"type": "string"}},
@@ -548,6 +602,14 @@ def register_ml_tools(registry: Any) -> list[str]:
     _def("ml_get_run", "Fetch a training run, its folds and metrics.",
          ml_get_run, {"type": "object", "properties": {"runId": {"type": "string"}},
                       "required": ["runId"]}, 5_000)
+    _def("ml_experiment_figures", "List the computed figures a stored run can draw "
+         "(predicted vs actual, residuals, fold metrics, feature importance, confusion "
+         "matrix, ROC, calibration). Prefer these over retyping metrics: draw one with a "
+         "chart block carrying `ml: {runId, figure}`. Unavailable figures name why.",
+         ml_experiment_figures, {"type": "object", "properties": {
+             "runId": {"type": "string"},
+             "figures": {"type": "array", "items": {"type": "string"}}},
+             "required": ["runId"]}, 5_000)
     _def("ml_list_experiments", "List ML experiments.",
          ml_list_experiments, {"type": "object", "properties": {"limit": {"type": "integer"}}}, 5_000)
     _def("ml_reproduce_run", "Re-run an experiment from its manifest and compare metrics.",
