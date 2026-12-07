@@ -6,6 +6,18 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-07
 
+- **chore(updates): publish v0.4.36 and prove the fixed update path.** Signed
+  `stable.json` for commit `212d9228` (build `55HyvGo3Wu-UCzd1NkzCB`, installer
+  `211a9612…`) and published it; `--running-version 0.4.35` offers it and
+  `--running-version 0.4.34` still offers the newest release. The tag push for
+  this tag produced **no workflow run** even though the tag was on the remote at
+  the right commit and the workflow was `active`, so the release was built with a
+  `workflow_dispatch` (Windows only) — recorded here because a silently dropped
+  tag event is indistinguishable from a broken workflow. Then updated the local
+  desktop through `update.js --yes --running-version 0.4.35` (download →
+  checksum → promote → reopen) to confirm the real path, not just the unit test.
+  docs updated: `docs/UPDATES.md`, `docs/CHANGELOG.md`.
+
 - **fix(updates): a stale build lock can no longer wedge every update.**
   `.next-build.lock` was honoured on liveness alone, so a build killed on
   2026-12-06 left a lock whose pid Windows later gave to the app's own
