@@ -6,6 +6,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-07
 
+- **release: v0.4.35.** Version metadata had drifted (package.json 0.4.34,
+  pyproject/harness 0.4.33), which fails `npm run release:check`; all three now
+  say 0.4.35 and the tag builds from them. Release notes record the self-
+  improvement (RSL), Prompt Lab, computed ML figure, chart, deliverable, privacy
+  and trading-team work that landed since v0.4.34. docs updated:
+  `docs/releases/v0.4.35.md`, `docs/CHANGELOG.md`.
+
 - **fix(chat): a server refresh no longer drops the transcript's message bodies.**
   `use-conversation-persistence` merged the server's metadata-only conversation
   list with the local one by writing a `Map` that kept whichever copy had the
