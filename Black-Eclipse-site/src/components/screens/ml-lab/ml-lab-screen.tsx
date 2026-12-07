@@ -9,6 +9,7 @@ import { saveBlob } from '@/lib/desktop/download';
 import { alertDialog } from '@/lib/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 import { DesktopOnlyNotice } from '@/components/ui/desktop-only-notice';
+import { MlFiguresPanel } from './ml-figures-panel';
 import { parseCsv } from '@/lib/journal/import/csv';
 import {
   mlClient,
@@ -883,6 +884,7 @@ export function MlLabScreen() {
                 }
               >
                 <MetricsTable metrics={lastResult.result.pooledMetrics} />
+                <MlFiguresPanel runId={lastResult.runId} className="mt-4" height={300} />
                 <h4 className="mt-4 mb-2 text-xs font-medium text-white/80">Folds</h4>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-white/70">
