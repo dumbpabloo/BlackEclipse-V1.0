@@ -263,14 +263,12 @@ export function useConversationPersistence(opts: ConversationPersistenceOptions)
         const serverIds = new Set(server.map((c) => c.id));
         const local = conversationsRef.current;
         const localOnly = local.filter((c) => !serverIds.has(c.id));
-        // Union by id; prefer the most recent activity, keeping the local copy on
-        // a tie (it may carry an un-synced organization edit we push up).
-        const byId = new Map<string, Conversation>();
-        for (const c of [...server, ...local]) {
-          const prev = byId.get(c.id);
-          if (!prev || (c.timestamp ?? 0) > (prev.timestamp ?? 0)) byId.set(c.id, c);
-        }
-        const merged = [...byId.values()].sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0));
+        // Union by id with the SAME body-preserving rule the cross-tab merge
+        // uses: the newer copy wins metadata, while message bodies and the
+        // larger messageCount survive (the server list is metadata-only). A
+        // plain "newest timestamp wins" map dropped the local bodies on a tie,
+        // which could hide already-shown turns from the active transcript.
+        const merged = mergeConversations(server, local);
 
         conversationsRef.current = merged;
         setConversations(merged);
