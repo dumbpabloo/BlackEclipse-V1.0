@@ -158,6 +158,10 @@ class DatasetSpec:
     # and an optional per-row id used for quality/duplicate reporting.
     time_column: Optional[str] = None
     id_column: Optional[str] = None
+    #: A market dataset may pin the route (`yahoo`, `stooq`, ...). None keeps
+    #: the gateway's own capability order, which is the normal case; a pin is
+    #: the escape hatch when the preferred route is degraded.
+    provider: Optional[str] = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -168,6 +172,7 @@ class DatasetSpec:
             "missingPolicy": self.missing_policy, "minCoverage": self.min_coverage,
             "assetClass": self.asset_class, "frequency": self.frequency,
             "timeColumn": self.time_column, "idColumn": self.id_column,
+            "provider": self.provider,
         }
 
 

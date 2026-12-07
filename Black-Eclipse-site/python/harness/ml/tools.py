@@ -515,6 +515,9 @@ def register_ml_tools(registry: Any) -> list[str]:
              "interval": {"type": "string"}, "start": {"type": "string"}, "end": {"type": "string"},
              "featureNames": {"type": "array", "items": {"type": "string"}},
              "target": {"type": "object"}, "missingPolicy": {"type": "string"},
+             "provider": {"type": "string", "description":
+                          "Optional market route for a market dataset (yahoo, stooq, ...). "
+                          "Omit to use the gateway's capability order."},
              "minCoverage": {"type": "number"}, "owner": {"type": "string"},
              "records": {"type": "array", "items": {"type": "object"}},
              "timeColumn": {"type": "string"}, "idColumn": {"type": "string"}},
