@@ -96,6 +96,11 @@ treats an explicit null (`horizon`, `threshold`, `neutralBand`, `nClasses`,
 `dict.get(key, default)` returned the null and `float(None)` failed the build
 with a raw `ML_ERROR` that named no field.
 
+Figure names are forgiving in the ways a model is not precise: `roc_curve`,
+`calibration_curve`, `folds`, `importance` and the like are canonicalised to the
+catalog key. A name that is still unknown is returned as UNAVAILABLE with the
+valid list, never silently filtered out of the gallery.
+
 The run read surfaces accept **either** handle: `ml_get_run` and the figures
 tools take a run id (`mlr_…`) or an experiment id (`mle_…`), resolving the
 latter to its newest run. The figures are keyed by the run, but a chat usually
