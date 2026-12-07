@@ -696,6 +696,48 @@ def get_run_result(run_id: str) -> Optional[dict[str, Any]]:
     return _require_store().get_run_result(run_id)
 
 
+def run_figures(run_id: str, requested: Optional[list[str]] = None) -> dict[str, Any]:
+    """The ML figure gallery for a stored run.
+
+    Figures are built from the run's OWN stored result (out-of-fold predictions,
+    fold metrics, importance) — never by re-training. Each entry says whether it
+    is available; an unavailable one carries the reason, never an empty chart.
+    """
+    from .figures import catalog, figures_for  # noqa: PLC0415 - keep import light
+
+    run = _require_store().get_run_result(run_id)
+    if run is None or not run.get("result"):
+        raise MLError(INVALID_INPUT, f"run {run_id} has no stored result", 404)
+    result = run["result"]
+    task = str(result.get("task") or "regression")
+    return {
+        "runId": run_id,
+        "task": task,
+        "catalog": catalog(task),
+        "figures": [figure.to_dict() for figure in figures_for(result, requested)],
+    }
+
+
+def run_figure(run_id: str, name: str) -> dict[str, Any]:
+    """One computed ML figure, or an honest refusal naming why it is absent."""
+    from .figures import FigureUnavailable, build_figure  # noqa: PLC0415
+
+    run = _require_store().get_run_result(run_id)
+    if run is None or not run.get("result"):
+        raise MLError(INVALID_INPUT, f"run {run_id} has no stored result", 404)
+    try:
+        figure = build_figure(run["result"], name)
+    except FigureUnavailable as exc:
+        raise MLError("FIGURE_UNAVAILABLE", exc.reason, 422) from exc
+    if not figure.available:
+        raise MLError("FIGURE_UNAVAILABLE", figure.reason, 422)
+    return {
+        "runId": run_id,
+        "task": (run["result"] or {}).get("task"),
+        "figure": figure.to_dict(),
+    }
+
+
 def list_experiments(limit: int = 50) -> list[dict[str, Any]]:
     return _require_store().list_experiments(limit=limit)
 
