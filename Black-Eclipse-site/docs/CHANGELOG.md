@@ -6,6 +6,20 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-06
 
+- **chore(size): pin the ceiling to the measured tree (596,033 / root 46,185).**
+  Deliberate measurement after the chart-regression and ML dataset work landed.
+  docs updated: `docs/CHANGELOG.md`.
+
+- **fix(graph-runtime): wait for a cancelled run's worker before closing the store.**
+  `cancel()` marks the run cancelled immediately so the UI can react, but the
+  worker keeps emitting audit events while it unwinds. A caller that then closed
+  the shared SQLite store from another thread mid-write hit a native
+  use-after-free - `Windows fatal exception: access violation` in
+  `execution_log.append` - which aborted the whole Python suite (not a test
+  failure). New `GraphService.wait_for_run()` joins the live worker; the
+  cancellation test now calls it before `store.close()`. docs updated:
+  `docs/CHANGELOG.md`.
+
 - **fix(ml): a market dataset is date-major, gaps are NaN, and a route refusal
   names every provider tried.** `stats.datasets.resolve_frame` returns one row
   per SYMBOL; the ML builder treated that as `(dates, symbols)`, so one symbol
