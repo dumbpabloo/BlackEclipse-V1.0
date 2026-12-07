@@ -3,6 +3,8 @@
 // The Python harness owns every computation; this module only shapes requests
 // and responses so the UI stays type-safe. It never holds state.
 
+import type { ChartSpec } from '@/lib/harness/charts';
+
 const BASE = "/api/ml";
 
 export interface ModelCapability {
@@ -109,6 +111,22 @@ export interface RunResult {
   finalEvaluation: Record<string, unknown>;
   finalFeatureImportance: Record<string, number> | null;
   dependencyVersions: Record<string, string>;
+}
+
+/** One computed ML figure. An unavailable figure names the reason it is absent. */
+export interface MlFigureRecord {
+  name: string;
+  title: string;
+  available: boolean;
+  reason: string;
+  spec: ChartSpec | null;
+}
+
+export interface MlFiguresResult {
+  runId: string;
+  task: string;
+  catalog: { name: string; title: string }[];
+  figures: MlFigureRecord[];
 }
 
 export interface ModelRecord {
@@ -281,6 +299,15 @@ export const mlClient = {
   listRuns: (experimentId: string) =>
     request<{ runs: RunRecord[] }>(`experiments/${encodeURIComponent(experimentId)}/runs`),
   getRun: (runId: string) => request<{ run: RunRecord }>(`runs/${encodeURIComponent(runId)}`),
+  /**
+   * The computed ML figures for a stored run (`diagnostics`/`core` preset or a
+   * comma-separated name list). The figures are built from the run's own
+   * out-of-fold result — never by re-training.
+   */
+  getRunFigures: (runId: string, figures?: string[]) =>
+    request<MlFiguresResult>(
+      `runs/${encodeURIComponent(runId)}/figures${figures?.length ? `?figures=${encodeURIComponent(figures.join(","))}` : ""}`,
+    ),
   reproduceRun: (runId: string) => post<ReproduceResult>(`runs/${encodeURIComponent(runId)}/reproduce`, {}),
   listModels: () => request<{ models: ModelRecord[] }>("models"),
   registerModel: (body: { runId: string; name?: string; owner?: string }) =>
