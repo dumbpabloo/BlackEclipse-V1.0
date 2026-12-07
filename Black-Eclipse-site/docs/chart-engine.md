@@ -123,7 +123,9 @@ A mark may set: `name` (the legend), `y` / `x` / `z` / `values` / `lower` /
 draws `panels` first, so the validator now agrees: `kind: "line"` + `panels` is
 a drawable scene, not "a line chart needs a series". This matters because the
 agent's `python_chart` tool must name a `kind`; it now offers `scene` (and
-`treemap`) explicitly, and a mark accepts `[x, y]` pairs or named point objects
+`treemap`) explicitly, plus `regression` as a one-call door (`points: [{x, y}]`
+becomes a scene with one `regression` mark), and a mark accepts `[x, y]` pairs
+or named point objects
 (`{i: 1, close: 188.7}`) so the most natural way to write a fit is valid on
 every surface. A pair carries its own x; a point with no x falls back to the
 index only when NO x was supplied at all, never to a column of nulls.

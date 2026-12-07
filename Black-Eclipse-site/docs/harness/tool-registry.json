@@ -1,5 +1,5 @@
 {
-  "digest": "da76aebba463dee3",
+  "digest": "9007239c499c97a8",
   "manifestVersion": "1",
   "toolCount": 1148,
   "tools": [
@@ -21409,6 +21409,10 @@
           "owner": {
             "type": "string"
           },
+          "provider": {
+            "description": "Optional market route for a market dataset (yahoo, stooq, ...). Omit to use the gateway's capability order.",
+            "type": "string"
+          },
           "records": {
             "items": {
               "type": "object"
@@ -25351,7 +25355,7 @@
     },
     {
       "deprecated": false,
-      "description": "Draw a chart from the numbers you have. Give the chart's kind and its data — the engine does the rest. Use `kind: \"scene\"` with `panels` for a regression (a `regression` mark with `[x, y]` pairs — the engine fits the least-squares line and prints its R-squared), a box/violin plot, a ridgeline, an error-bar chart or a dual-axis chart. A chart is always labelled as worked out by Eclipse, never as a source. If the data is missing, ask for it — never invent a point.",
+      "description": "Draw a chart from the numbers you have. Give the chart's kind and its data — the engine does the rest. For a linear regression use `kind: \"regression\"` with `points: [{x, y}, …]`: the engine draws the points, fits the least-squares line and prints its R-squared. Use `kind: \"scene\"` with `panels` for anything composed (a violin/box plot, a ridgeline, an error-bar chart, a dual-axis chart). A chart is always labelled as worked out by Eclipse, never as a source. If the data is missing, ask for it — never invent a point.",
       "effect": null,
       "inputSchema": {
         "additionalProperties": false,
@@ -25407,7 +25411,7 @@
             "type": "integer"
           },
           "kind": {
-            "description": "What to draw: a line/area/bar/stackedBar trend, a pie/donut split, a scatter, a histogram, a heatmap, a candlestick chart, a waterfall, a radar profile or a treemap. Use `scene` with `panels` for anything composed: a regression (a mark of type `regression` with `[x, y]` pairs), a box/violin plot, a ridgeline, an error-bar chart or a dual-axis chart.",
+            "description": "What to draw: a line/area/bar/stackedBar trend, a pie/donut split, a scatter, a histogram, a heatmap, a candlestick chart, a waterfall, a radar profile or a treemap. Use `regression` with `points` (`[{x, y}, …]`) for a least-squares fit — the engine draws the points and the line and prints R². Use `scene` with `panels` for anything else composed: a box/violin plot, a ridgeline, an error-bar chart or a dual-axis chart.",
             "enum": [
               "line",
               "area",
@@ -25422,7 +25426,8 @@
               "waterfall",
               "radar",
               "treemap",
-              "scene"
+              "scene",
+              "regression"
             ],
             "type": "string"
           },
@@ -25741,7 +25746,7 @@
             "type": "array"
           },
           "points": {
-            "description": "The points of a scatter chart.",
+            "description": "The points of a scatter chart, or the points to fit with kind=regression.",
             "items": {
               "additionalProperties": false,
               "properties": {
