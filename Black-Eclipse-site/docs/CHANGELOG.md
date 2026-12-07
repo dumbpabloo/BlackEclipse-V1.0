@@ -18,8 +18,12 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   default. `calculate_regression`/`calculate_beta` do the same for `confidence`.
   `ml_get_run` and `ml_experiment_figures` accept an EXPERIMENT id (resolving to
   its newest run), and the dataset route body no longer drops the `provider`
-  pin. Tests: `test_ml_dataset_resolution.py` (null target, provider field,
-  experiment→run), `test_stats_relationships.py` (null optionals). docs updated:
+  pin. Figure names a model reaches for are canonicalised (`roc_curve` → `roc`,
+  `calibration_curve` → `calibration`, …), and an unknown figure is returned as
+  UNAVAILABLE with the valid list, never silently dropped. Tests:
+  `test_ml_dataset_resolution.py` (null target, provider field,
+  experiment→run), `test_ml_figures.py` (aliases, unknown name),
+  `test_stats_relationships.py` (null optionals). docs updated:
   `docs/ml-lab/ARCHITECTURE.md`, `docs/CHANGELOG.md`.
 
 - **test(prompt): re-pin the base-prompt ceiling to 21k after the ML-figure

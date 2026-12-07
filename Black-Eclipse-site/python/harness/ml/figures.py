@@ -86,6 +86,33 @@ FIGURE_CATALOG: dict[str, str] = {
     "calibration": "Calibration curve",
 }
 
+#: The spellings a model reaches for. A requested name is mapped to the key the
+#: builder knows instead of disappearing from the gallery without a word.
+FIGURE_ALIASES: dict[str, str] = {
+    "roc_curve": "roc",
+    "roc-curve": "roc",
+    "calibration_curve": "calibration",
+    "calibration-curve": "calibration",
+    "pred_vs_actual": "predicted_vs_actual",
+    "prediction_vs_actual": "predicted_vs_actual",
+    "residual_plot": "residuals",
+    "residual_scatter": "residuals",
+    "residual_histogram": "residual_distribution",
+    "confusion": "confusion_matrix",
+    "importance": "feature_importance",
+    "feature_importances": "feature_importance",
+    "fold": "fold_metrics",
+    "folds": "fold_metrics",
+    "metrics_by_fold": "fold_metrics",
+    "target": "target_distribution",
+}
+
+
+def canonical_figure_name(name: str) -> str:
+    key = str(name or "").strip().lower()
+    return FIGURE_ALIASES.get(key, key)
+
+
 FIGURE_PRESETS: dict[str, tuple[str, ...]] = {
     "core": ("predicted_vs_actual", "residuals", "fold_metrics", "feature_importance"),
     "regression": (
@@ -120,12 +147,15 @@ def resolve_figures(requested: Optional[Iterable[str]], task: str) -> list[str]:
     """Expand presets, drop figures the task cannot draw, keep the order."""
     wanted: list[str] = []
     for raw in requested or ("core",):
-        name = str(raw or "").strip().lower()
+        name = canonical_figure_name(str(raw or ""))
         if not name:
             continue
         if name in FIGURE_PRESETS:
             wanted.extend(FIGURE_PRESETS[name])
-        elif name in FIGURE_CATALOG:
+        else:
+            # An explicitly requested unknown name is KEPT so the gallery says
+            # it is not a figure this engine builds, instead of silently
+            # returning nothing.
             wanted.append(name)
     other = frozenset(
         name
@@ -481,10 +511,19 @@ _BUILDERS = {
 
 def build_figure(result: dict[str, Any], name: str) -> MLFigure:
     """Build one figure from a stored run result (never from a fresh training)."""
-    key = str(name or "").strip().lower()
+    key = canonical_figure_name(str(name or ""))
     title = FIGURE_CATALOG.get(key)
     if title is None:
-        raise FigureUnavailable(f"{name!r} is not a figure this engine can build")
+        return MLFigure(
+            name=key,
+            title=str(name or key),
+            spec=None,
+            available=False,
+            reason=(
+                f"{name!r} is not a figure this engine can build; choose one of: "
+                + ", ".join(FIGURE_CATALOG)
+            ),
+        )
     builder = _BUILDERS[key]
     try:
         spec = builder(result)

@@ -171,9 +171,19 @@ def test_a_constant_target_is_not_drawn_as_a_curve():
     assert "one class" in figure.reason
 
 
-def test_an_unknown_figure_is_refused_by_name():
-    with pytest.raises(FigureUnavailable):
-        build_figure(_regression_result(), "quantum_plot")
+def test_an_unknown_figure_is_named_not_silently_dropped():
+    figure = build_figure(_regression_result(), "quantum_plot")
+    assert figure.available is False
+    assert "not a figure" in figure.reason
+    assert "predicted_vs_actual" in figure.reason
+
+
+def test_the_names_a_model_reaches_for_are_aliases():
+    assert build_figure(_classification_result(), "roc_curve").name == "roc"
+    assert build_figure(_classification_result(), "calibration_curve").name == "calibration"
+    names = [figure.name for figure in figures_for(_classification_result(), ["roc_curve"])]
+    assert names == ["roc"]
+    assert build_figure(_classification_result(), "roc_curve").available is True
 
 
 def test_the_catalog_never_offers_a_classification_figure_to_regression():
