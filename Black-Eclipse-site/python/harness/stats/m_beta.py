@@ -11,6 +11,7 @@ from .base import (
     StatsError,
     align_series,
     as_list,
+    get_float,
     get_int,
     get_str,
     make_response,
@@ -71,7 +72,7 @@ def run(args: dict) -> dict:
     cov_type = get_str(args, "covType", "classical")
     periods = get_int(args, "periodsPerYear", 252, minimum=1)
     annualize_alpha = bool(args.get("annualizeAlpha", True))
-    confidence = float(args.get("confidence", 0.95))
+    confidence = get_float(args, "confidence", 0.95)
     warnings: list[str] = []
 
     X = np.column_stack([np.ones(a.size), b])

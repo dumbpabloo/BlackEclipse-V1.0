@@ -77,6 +77,10 @@ class DatasetBody(BaseModel):
     records: Optional[list[dict[str, Any]]] = None
     timeColumn: Optional[str] = None
     idColumn: Optional[str] = None
+    #: Optional market route pin (yahoo, stooq, ...). It must survive the HTTP
+    #: body: a Pydantic model that omits it silently drops the caller's pin and
+    #: the builder falls back through every provider.
+    provider: Optional[str] = None
 
 
 class SplitBody(BaseModel):
