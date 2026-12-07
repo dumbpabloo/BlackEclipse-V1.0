@@ -468,6 +468,32 @@ function normalizeBlockFields(raw: Record<string, unknown>): Record<string, unkn
       const mapped = CHART_TYPE_ALIASES[out.chartType.trim().toLowerCase()];
       if (mapped) out.chartType = mapped;
     }
+    // A computed source may be spelled with a separator a producer chose:
+    // `ml_figure` / `mlFigure`, and its ids may be snake_case.
+    const computed = (raw: unknown): Record<string, unknown> | null =>
+      isRecord(raw) ? { ...raw } : null;
+    if (out.ml === undefined) {
+      const ml = computed(out.ml_figure ?? out.mlFigure);
+      if (ml) {
+        if (ml.runId === undefined && typeof ml.run_id === 'string') ml.runId = ml.run_id;
+        out.ml = ml;
+        delete out.ml_figure;
+        delete out.mlFigure;
+      }
+    }
+    if (out.quant === undefined) {
+      const quant = computed(out.quant_figure ?? out.quantFigure);
+      if (quant) {
+        if (quant.experimentId === undefined && typeof quant.experiment_id === 'string') {
+          quant.experimentId = quant.experiment_id;
+        }
+        out.quant = quant;
+        delete out.quant_figure;
+        delete out.quantFigure;
+      }
+    }
+    if (out.ml !== undefined) delete out.ml_figure;
+    if (out.quant !== undefined) delete out.quant_figure;
     if (out.categories === undefined && out.labels !== undefined) out.categories = out.labels;
     // Chart.js-style producers spell the series array `datasets`; the contract
     // wants `series`. Without this the block fails with "series: expected array".
