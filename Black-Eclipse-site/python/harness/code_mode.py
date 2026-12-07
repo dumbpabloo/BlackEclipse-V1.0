@@ -108,7 +108,11 @@ _RUNNER = textwrap.dedent(
     class Tools:
         def __init__(self):
             self.calls = 0
-        def call(self, name, **args):
+        # `name` is POSITIONAL-ONLY on purpose. A tool argument may itself be
+        # called `name` (ml_build_dataset's dataset name), and a normal
+        # parameter would collide with it: "Tools.call() got multiple values
+        # for argument 'name'". The `/` keeps both working.
+        def call(self, name, /, **args):
             self.calls += 1
             send({"type": "tool_call", "id": self.calls, "name": str(name), "args": args})
             line = PROTO_IN.readline()
@@ -118,14 +122,14 @@ _RUNNER = textwrap.dedent(
             if not msg.get("ok"):
                 raise RuntimeError(str(msg.get("error") or "tool failed"))
             return msg.get("data") if msg.get("data") is not None else msg.get("text", "")
-        def text(self, name, **args):
+        def text(self, name, /, **args):
             value = self.call(name, **args)
             return value if isinstance(value, str) else json.dumps(value, default=str)
 
     class Data:
         def __init__(self, tools):
             self.tools = tools
-        def fetch(self, kind, **params):
+        def fetch(self, kind, /, **params):
             return self.tools.call("__data_fetch__", kind=str(kind), params=params)
 
     request = json.loads(PROTO_IN.readline() or "{}")
