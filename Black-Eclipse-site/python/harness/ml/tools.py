@@ -342,7 +342,9 @@ async def ml_finetune_adapter(args: dict[str, Any], ctx: Any) -> tuple[str, Any]
 
 async def ml_get_run(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     try:
-        run = S.get_run_result(str(args.get("runId") or ""))
+        # A run id or an experiment id (the handle a chat usually has).
+        run_id = S.resolve_run_identifier(str(args.get("runId") or ""))
+        run = S.get_run_result(run_id)
         if run is None:
             raise StatsError("NOT_FOUND", "unknown run", 404)
         return (f"run {run['id']}: {run['status']} ({len(run.get('folds', []))} fold(s))",

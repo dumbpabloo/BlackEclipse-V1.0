@@ -127,6 +127,62 @@ def test_a_short_frame_names_its_dates_and_the_horizon():
     assert "horizon is 5" in message
 
 
+def test_an_explicit_null_target_field_is_the_default_not_a_crash():
+    from harness.ml.service import _dataset_spec
+
+    spec = _dataset_spec({
+        "source": "market",
+        "symbols": ["AAPL"],
+        "featureNames": ["ret_5"],
+        "interval": None,
+        "missingPolicy": None,
+        "minCoverage": None,
+        "target": {
+            "kind": "forward_return",
+            "horizon": 5,
+            "threshold": None,
+            "neutralBand": None,
+            "nClasses": None,
+            "column": None,
+        },
+    })
+    assert spec.interval == "1d"
+    assert spec.missing_policy == "drop"
+    assert spec.min_coverage == 0.5
+    assert spec.target.threshold == 0.0
+    assert spec.target.neutral_band == 0.0
+    assert spec.target.n_classes == 3
+    assert spec.target.column == "target"
+
+
+def test_an_experiment_id_resolves_to_its_newest_run():
+    from harness.ml import service as S
+
+    class _FakeRuns:
+        def get_run_result(self, identifier):
+            return {"result": {"task": "regression"}} if identifier == "mlr_1" else None
+
+        def list_runs(self, experiment_id, limit=1):
+            return [{"id": "mlr_2"}] if experiment_id == "mle_1" else []
+
+    previous = S.get_ml_store()
+    S.set_ml_store(_FakeRuns())
+    try:
+        assert S.resolve_run_identifier("mlr_1") == "mlr_1"
+        assert S.resolve_run_identifier("mle_1") == "mlr_2"
+        assert S.resolve_run_identifier("unknown") == "unknown"
+    finally:
+        S.set_ml_store(previous)
+
+
+def test_the_dataset_route_does_not_drop_the_provider_pin():
+    from harness.routers.ml import DatasetBody
+
+    body = DatasetBody(source="market", provider="yahoo")
+    payload = body.model_dump()
+    assert payload["provider"] == "yahoo"
+
+
 async def test_a_dataset_can_pin_the_market_route_and_records_it():
     from harness.ml.datasets import build_dataset
     from harness.ml.models import DatasetSpec
