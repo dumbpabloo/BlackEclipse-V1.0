@@ -87,6 +87,30 @@ export function setTabConversation(
   return next;
 }
 
+/**
+ * What a launch should do with the tab that was in front:
+ * - `chat`  → restore the conversation bound to that tab,
+ * - `fresh` → the tab was on its own unsaved chat, so keep the launch blank,
+ * - `live`  → no binding (legacy row / another page): leave the launch alone.
+ *
+ * A stored `conversationId` is the ONLY reason a launch reopens a conversation.
+ * "Most recently active" must never be used as a boot target: it made every new
+ * app session show the previous chat.
+ */
+export type LaunchSession =
+  | { kind: 'chat'; conversationId: string }
+  | { kind: 'fresh' }
+  | { kind: 'live' };
+
+export function launchSessionFor(tab: DesktopTab | undefined): LaunchSession {
+  if (!tab || tab.page !== 'chat') return { kind: 'live' };
+  if (tab.conversationId === null) return { kind: 'fresh' };
+  if (typeof tab.conversationId === 'string' && tab.conversationId) {
+    return { kind: 'chat', conversationId: tab.conversationId };
+  }
+  return { kind: 'live' };
+}
+
 export function isAppTab(value: unknown): value is AppTab {
   return typeof value === 'string' && TAB_SET.has(value);
 }

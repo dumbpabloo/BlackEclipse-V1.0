@@ -168,6 +168,14 @@ has one process-wide gate:
 
 ## Cross-tab conversations
 
+A launch is **blank by default**: no boot path picks the "most recently active"
+conversation. The desktop tab strip restores only the chat a tab is explicitly
+bound to (`launchSessionFor` in `src/lib/desktop/tabs.ts`), and a tab that was on
+its own fresh chat stays fresh. `useConversationPersistence` stamps every session
+choice (New Chat / open chat) and refuses to apply a transcript load that
+started before the choice, so a slow boot request cannot pull the previous chat
+back over a fresh session.
+
 `src/lib/agent/tab-coordinator.ts` makes same-origin tabs coordinate:
 
 - **One owner** — `withChatStartLock()` uses Web Locks

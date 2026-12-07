@@ -50,6 +50,7 @@ import {
   createTab,
   cycleTab,
   desktopTabCommand,
+  launchSessionFor,
   moveTab,
   moveTabBy,
   moveTabToEdge,
@@ -360,6 +361,10 @@ export function DesktopTabBar({
   // shell's session prop is still the pre-hydration `null`, and writing it into
   // the restored tab would erase the conversation the tab was bound to.
   const bootSessionRef = useRef(false);
+  // True while the launch tab's saved conversation is being restored. The
+  // binding effect above must not rewrite the tab to the launch's blank state
+  // before that restore lands.
+  const bootRestorePendingRef = useRef(false);
 
   // Keep the ACTIVE tab's binding current without a tab switch: sending a
   // message materialises a conversation, and picking a chat from history
@@ -367,7 +372,7 @@ export function DesktopTabBar({
   // Declared BEFORE the boot effect: on launch it must stay inert until the
   // boot session has been settled from the stored record.
   useEffect(() => {
-    if (!desktop || !bootSessionRef.current || conversationId === undefined) return;
+    if (!desktop || !bootSessionRef.current || bootRestorePendingRef.current || conversationId === undefined) return;
     if (activeTab !== 'chat') return;
     // Starting a NEW session while this tab's conversation is still running
     // must not erase the tab that is showing that run. Give the new session its
@@ -391,18 +396,30 @@ export function DesktopTabBar({
   }, [desktop, activeId, activeTab, conversationId, runningConversationIds]);
 
   // Restore the launch tab's chat session, once. Deferred one tick so the
-  // shell's own mount effects have hydrated the transcript cache first —
-  // restoring earlier would be overwritten by the "open most recent chat"
-  // boot path. A fresh-chat tab (`null`) keeps that boot behaviour and adopts
-  // whatever the shell opened; a legacy tab (`undefined`) does the same.
+  // shell's own mount effects have hydrated the transcript cache first. A launch
+  // itself is blank: only a tab explicitly bound to a conversation reopens one.
+  // A tab that was on its own fresh chat stays fresh, and a legacy tab
+  // (`undefined`) leaves the blank launch alone.
   useEffect(() => {
     if (!desktop || !restored || bootSessionRef.current) return;
     bootSessionRef.current = true;
     const tab = tabsRef.current.find((item) => item.id === activeId);
-    if (!tab || tab.page !== 'chat' || !tab.conversationId) return;
-    const conversation = tab.conversationId;
-    const timer = window.setTimeout(() => onSelectConversationRef.current?.(conversation), 0);
-    return () => window.clearTimeout(timer);
+    const launch = launchSessionFor(tab);
+    if (launch.kind === 'fresh') {
+      onNewChatRef.current?.();
+      return;
+    }
+    if (launch.kind !== 'chat') return;
+    const conversation = launch.conversationId;
+    bootRestorePendingRef.current = true;
+    const timer = window.setTimeout(() => {
+      onSelectConversationRef.current?.(conversation);
+      bootRestorePendingRef.current = false;
+    }, 0);
+    return () => {
+      bootRestorePendingRef.current = false;
+      window.clearTimeout(timer);
+    };
   }, [desktop, restored, activeId]);
 
   // Persist the live session into the tab that is about to leave the front.
