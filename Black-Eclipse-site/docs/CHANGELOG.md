@@ -6,6 +6,17 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-07
 
+- **chore(updates): publish v0.4.35 and record the macOS runner gap.** The signed
+  manifest now describes v0.4.35 (commit `2c833cab`, build
+  `0nErBF4yjXPCelEiIB2oF`, `win32-x64` installer `1b20ef94…`), so a 0.4.34
+  install is offered the release; `update.js --check --running-version 0.4.34`
+  confirms it. **No macOS asset exists for this release:** the tag's
+  `build (macos-latest)` job and two backfill dispatches each sat queued with
+  zero steps and were cancelled at 15 minutes, so `desktop-release.yml` published
+  the Windows platforms only and the release page marks macOS as pending. The
+  doc says to retry the backfill rather than re-tag. docs updated:
+  `docs/UPDATES.md`, `docs/CHANGELOG.md`.
+
 - **release: v0.4.35.** Version metadata had drifted (package.json 0.4.34,
   pyproject/harness 0.4.33), which fails `npm run release:check`; all three now
   say 0.4.35 and the tag builds from them. Release notes record the self-
