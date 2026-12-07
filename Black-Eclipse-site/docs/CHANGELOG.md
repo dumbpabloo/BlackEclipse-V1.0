@@ -5,6 +5,16 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 `npm run rotate:changelog -- --write` performs the move.
 
 ## 2026-12-06
+- **fix(graph-runtime): wait for a cancelled run's worker before closing the store.**
+  `cancel()` marks the run cancelled immediately so the UI can react, but the
+  worker keeps emitting audit events while it unwinds. The cancellation test
+  then closed the shared SQLite store from another thread mid-write - a native
+  use-after-free reported as `Windows fatal exception: access violation` in
+  `execution_log.append`, which aborted the whole Python suite (not a test
+  failure). New `GraphService.wait_for_run()` joins the live worker; the test
+  now calls it before `store.close()`. The harness ceiling is re-pinned by the
+  29 added lines (total 595,104, root 46,210). docs updated: `docs/CHANGELOG.md`.
+
 
 - **feat(charts): ML figures, a drawable regression, and a scene that the agent
   tool can name.** Added the ML Figure Kit (`python/harness/ml/figures.py`):
