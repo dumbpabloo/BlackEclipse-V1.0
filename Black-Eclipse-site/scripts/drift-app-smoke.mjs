@@ -55,8 +55,9 @@ if (!useDev) {
       cwd: process.cwd(),
       shell: true,
       stdio: "inherit",
-      // A hung compile must fail the smoke, not stall the whole CI job.
-      timeout: 30 * 60 * 1000,
+      // A hung compile must fail the smoke, not stall the whole job. The weekly
+      // ops job is the one that runs this build, so allow a cold 4-core runner.
+      timeout: 90 * 60 * 1000,
       env: {
         ...process.env,
         NODE_ENV: "production",

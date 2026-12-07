@@ -263,7 +263,8 @@ the app once with the release path's 12 GB Node heap, then starts it and waits o
 `/api/setup` for readiness. The Command Center's `Production
 Drift` widget shows the same per-scope overview and trend, and drift
 transitions are also recorded as durable notifications (`GET
-/evolution/drift/alerts`). CI runs both browser smokes.
+/evolution/drift/alerts`). CI runs the UI smoke on every push; the weekly
+ops-drift job runs the full app smoke (it builds the shell).
 
 ## Where your data lives
 

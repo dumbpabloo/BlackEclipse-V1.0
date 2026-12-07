@@ -157,10 +157,14 @@ jobs:
         # product failures.
         run: npx vitest run
 
-      - name: Drift browser smokes
+      # The drift UI smoke bundles the card and drives it in Chromium; it is
+      # fast and deterministic. The FULL app smoke builds the whole shell
+      # (`next build --turbopack`, tens of minutes on a 4-core runner) and is
+      # therefore not a PR-gate cost: it runs in the weekly ops-drift job.
+      - name: Drift browser smoke (UI)
         run: |
           npx playwright install --with-deps chromium
-          npm run test:drift
+          npm run test:drift-ui
 
       - name: QuantBench (deterministic quant contract)
         run: npm run test:quant-bench
