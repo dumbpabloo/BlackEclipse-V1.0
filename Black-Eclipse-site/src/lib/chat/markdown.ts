@@ -743,7 +743,7 @@ export function tableToTsv(header: InlineNode[][], rows: InlineNode[][][]): stri
  * magnitude suffixes, and parenthesised negatives — but never a bare word (so
  * a ticker like `AAPL` is NOT treated as numeric).
  */
-const NUMERIC_CELL_RE = /^[($€£¥]?\s*-?\d[\d,]*(?:\.\d+)?\s*(?:%|[KMBT])?\)?$/i;
+const NUMERIC_CELL_RE = /^[($€£¥]?\s*[+-]?\d[\d,]*(?:\.\d+)?\s*(?:%|[KMBT])?\)?$/i;
 export function isNumericText(text: string): boolean {
   const t = text.trim();
   if (!t) return false;

@@ -129,7 +129,7 @@ def run(args: dict) -> dict:
     intercept = bool(args.get("intercept", True))
     alpha = get_float(args, "alpha", 1.0)
     cov_type = get_str(args, "covType", "classical")
-    confidence = float(args.get("confidence", 0.95))
+    confidence = get_float(args, "confidence", 0.95)
     names = args.get("featureNames") or [f"x{i}" for i in range(X.shape[1])]
     if intercept:
         names = ["intercept", *names]

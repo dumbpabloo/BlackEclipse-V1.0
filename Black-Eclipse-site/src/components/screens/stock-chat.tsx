@@ -646,7 +646,7 @@ function StockChatContent() {
   const loadChatOrganization = chatOrganization.load;
   // Local cache + server-transcript durability (hydration, merge, mirror) is
   // owned by the persistence hook; the shell only supplies its store + refs.
-  const { activateConversation } = useConversationPersistence({
+  const { activateConversation, startNewConversation } = useConversationPersistence({
     mounted,
     conversations,
     conversationsRef,
@@ -676,12 +676,12 @@ function StockChatContent() {
     activateConversation(id);
   };
   const handleNewChat = () => {
-    activeConversationIdRef.current = null;
-    setActiveConversationId(null);
-    setMessages([]);
+    // Clear the PREVIOUS conversation's queue; a fresh session must not keep
+    // (and later drain) the old chat's waiting prompts.
+    const previous = activeConversationIdRef.current;
+    startNewConversation();
     clearQuote();
-    messageQueue.clear(activeConversationIdRef.current);
-    useWorkspaceStore.getState().clear();
+    if (previous) messageQueue.clear(previous);
   };
 
   const handleDeleteConversation = (id: string) => {

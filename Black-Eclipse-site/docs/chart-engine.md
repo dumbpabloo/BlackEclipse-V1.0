@@ -1,6 +1,6 @@
 # The chart engine — Eclipse draws its charts with Python
 
-**Status:** Active. **Last verified:** 2026-11-19.
+**Status:** Active. **Last verified:** 2026-12-06.
 
 Eclipse renders every chart with the Python runtime's chart engine: a validated
 **chart spec** goes in, `matplotlib` draws a transparent PNG, and the picture is
@@ -87,6 +87,19 @@ family: the block stays tiny, the numbers never pass through the model, and the
 figure can only show what the engine measured. An unavailable figure is an
 honest empty state with the runtime's reason, never a guessed chart.
 
+**An ML figure names a stored training run.** A `chart` block may carry
+`ml: { runId, figure }`; the ML Figure Kit
+(`python/harness/ml/figures.py`) builds the spec from that run's OWN stored
+out-of-fold result and the browser fetches it from
+`GET /ml/v1/runs/{id}/figures/{figure}`. The catalog is task-aware: regression
+runs draw `predicted_vs_actual`, `residuals`, `residual_distribution`,
+`fold_metrics`, `feature_importance` and `target_distribution`; classification
+runs draw `confusion_matrix`, `roc`, `calibration` and the shared figures. A
+figure the run cannot support is UNAVAILABLE with its reason (too few holdout
+rows, one class, no probabilities), never an empty chart. The agent lists the
+figures with `ml_experiment_figures` (names and availability only — the spec can
+carry thousands of points) and draws one by name.
+
 **A mark's values may be written the way a person writes them.** `y` / `data`
 accept a scalar, an `[x, y]` pair (the pair carries its own x), or an object
 with named fields — `{i: 1, close: 188.7}` (a field named like an x is the x,
@@ -106,9 +119,20 @@ A mark may set: `name` (the legend), `y` / `x` / `z` / `values` / `lower` /
 `alpha`, `width`, `style` (`solid` / `dashed` / `dotted`), `fill`, `label`,
 `yAxis` (`left` / `right` — a dual-axis chart), `stack` and `bins`.
 
+**A spec with `panels` IS a scene, whatever `kind` says.** The renderer already
+draws `panels` first, so the validator now agrees: `kind: "line"` + `panels` is
+a drawable scene, not "a line chart needs a series". This matters because the
+agent's `python_chart` tool must name a `kind`; it now offers `scene` (and
+`treemap`) explicitly, plus `regression` as a one-call door (`points: [{x, y}]`
+becomes a scene with one `regression` mark), and a mark accepts `[x, y]` pairs
+or named point objects
+(`{i: 1, close: 188.7}`) so the most natural way to write a fit is valid on
+every surface. A pair carries its own x; a point with no x falls back to the
+index only when NO x was supplied at all, never to a column of nulls.
+
 **A regression is a mark, and the engine fits it.** `regression` takes the
-points (`x` and `y`) and draws them, plus ONE ordinary least-squares line
-through them, with the R-squared in the legend. The fit is computed by the
+points (`x` and `y`, or `[x, y]` pairs) and draws them, plus ONE ordinary
+least-squares line through them, with the R-squared in the legend. The fit is computed by the
 engine from the same numbers it draws - it is never smoothed, weighted or
 robustly re-fitted behind the reader's back, so the picture and the R-squared
 can never disagree. A fit that cannot be computed (fewer than two points, no
@@ -228,6 +252,8 @@ wants the analysis, not a provenance audit.
 | The chart library | `src/app/api/harness/charts/plotly/route.ts` (serves plotly.js from the Python package, cached) |
 | The **chat's chart blocks** | `src/lib/response/chart-spec.ts` (block -> spec) + `src/components/response/response-chart.tsx` (the picture) |
 | The **quant figure source** | `src/lib/response/chart-data.ts` (`fetchQuantFigure`) -> `GET /quant/experiments/{id}/figures/{figure}` -> `python/harness/quant/visuals.py` |
+| The **ML figure source** | `src/lib/response/chart-data.ts` (`fetchMlFigure`) -> `GET /ml/v1/runs/{id}/figures/{figure}` -> `python/harness/ml/figures.py` |
+| The **ML figure gallery** | `src/components/screens/ml-lab/ml-figures-panel.tsx` (the ML Lab's run result) |
 | The **backtest figure panel** | `src/components/screens/backtest/shared/quant-figure-panel.tsx` (reuses `ResponseChart`) |
 | The drawn-chart registry | `src/lib/response/chart-registry.ts` (block id -> artifact id, for PNG/PDF export) |
 
@@ -289,6 +315,13 @@ The rendered figure is also cached per spec (the `RENDER_CACHE` in
 asks the engine to draw the same chart twice. The chart registry is keyed by
 the block id and points at the artifact, which is what remains the export
 source.
+
+The pointer experience follows the figure's shape: a marker cloud (a scatter, a
+regression, a bubble chart) uses `hovermode: "closest"`, so one point is read at
+a time instead of every point at that x being fused into one label; a line/bar
+chart keeps `x unified`, where reading across a category is the point. Every
+axis carries a dotted crosshair (`showspikes`, `spikemode: "across"`), so a value
+can be lined up with its date without moving between axes.
 
 Every live chart carries its own view controls in a compact row directly
 **under the plot** (not floating over it): **zoom in**, **zoom out** and

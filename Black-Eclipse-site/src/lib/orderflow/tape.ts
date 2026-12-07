@@ -6,7 +6,7 @@
 
 import { derivePriceStep, type StoredTrade } from './footprints';
 
-export interface TradePrint extends StoredTrade {}
+export type TradePrint = StoredTrade;
 
 export interface TapeRow {
   ts: number;

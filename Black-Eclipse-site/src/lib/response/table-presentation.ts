@@ -7,7 +7,7 @@
 // exactly as written: they may carry a currency, a percent sign or a magnitude
 // suffix that formatting must not guess at.
 
-import { inlineText, isNegativeValue, isNumericText, parseInline } from '@/lib/chat/markdown';
+import { inlineText, isNegativeValue, isNumericText, isUnavailableText, parseInline } from '@/lib/chat/markdown';
 import type { TableCell } from './contract';
 
 export type TableAlign = 'left' | 'center' | 'right';
@@ -37,7 +37,13 @@ export function formatNumericCell(cell: TableCell): string | null {
 
 /**
  * The alignment for one column: an explicit choice wins; otherwise a column
- * whose populated cells are numeric is right-aligned.
+ * whose meaningful cells are mostly numeric right-aligns.
+ *
+ * "Meaningful" matters. Unavailable markers (`—`, `N/A`, `UNAVAILABLE`, …) are
+ * *missing data*, not prose, so they are excluded from the vote — otherwise a
+ * couple of empty cells could flip an otherwise numeric column to the left.
+ * The old rule required 80% numeric, which made the same column change sides as
+ * soon as a few `N/A` rows appeared (or a positive `+1.2%` cell failed to parse).
  */
 export function resolveColumnAlign(
   column: { align?: TableAlign },
@@ -45,15 +51,29 @@ export function resolveColumnAlign(
   key: string,
 ): TableAlign {
   if (column.align) return column.align;
+  const cells = rows.map((row) => textOf(row[key] ?? null));
+  return resolveColumnAlignFromCells(cells);
+}
+
+/**
+ * Array form of {@link resolveColumnAlign}, shared by the plain-Markdown table
+ * renderer (which works on cell text, not records). Explicit alignment wins;
+ * otherwise right when numeric cells are at least half of the meaningful cells.
+ */
+export function resolveColumnAlignFromCells(
+  cells: ReadonlyArray<string | null>,
+  explicit?: TableAlign,
+): TableAlign {
+  if (explicit) return explicit;
   let numeric = 0;
-  let populated = 0;
-  for (const row of rows) {
-    const cell = row[key];
-    if (cell == null || textOf(cell).trim() === '') continue;
-    populated += 1;
-    if (numericCellValue(cell) != null) numeric += 1;
+  let text = 0;
+  for (const cell of cells) {
+    const t = (cell ?? '').trim();
+    if (!t || isUnavailableText(t)) continue; // blank + unavailable do not vote
+    if (isNumericText(t)) numeric += 1;
+    else text += 1;
   }
-  return populated > 0 && numeric / populated >= 0.8 ? 'right' : 'left';
+  return numeric > 0 && numeric >= text ? 'right' : 'left';
 }
 
 /** True when a label names a P&L/loss column (used for compact tone hints). */
