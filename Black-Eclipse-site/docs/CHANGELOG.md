@@ -5,17 +5,39 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 `npm run rotate:changelog -- --write` performs the move.
 
 ## 2026-12-06
-- **fix(graph-runtime): wait for a cancelled run's worker before closing the store.**
-  `cancel()` marks the run cancelled immediately so the UI can react, but the
-  worker keeps emitting audit events while it unwinds. The cancellation test
-  then closed the shared SQLite store from another thread mid-write - a native
-  use-after-free reported as `Windows fatal exception: access violation` in
-  `execution_log.append`, which aborted the whole Python suite (not a test
-  failure). New `GraphService.wait_for_run()` joins the live worker; the test
-  now calls it before `store.close()`. The harness ceiling is re-pinned to the
-  measured tree now that the computed ML figure kit has landed (total 595,877,
-  root 46,181, routers 26,704). docs updated: `docs/CHANGELOG.md`.
 
+- **fix(ml): a market dataset is date-major, gaps are NaN, and a route refusal
+  names every provider tried.** `stats.datasets.resolve_frame` returns one row
+  per SYMBOL; the ML builder treated that as `(dates, symbols)`, so one symbol
+  became one "date" and years of data failed with "not enough rows for the
+  requested horizon". `_panel_resolve` now transposes to `(T, N)`, converts a
+  `None` reading to NaN instead of crashing with `float() argument must be …
+  not 'NoneType'`, and `resolve_frame` de-duplicates repeated dates keeping the
+  real reading. The old `except MarketError` was invalid (`MarketError` is a
+  data object, not an exception) and is gone; a refusal now appends the WHOLE
+  provider trail, so a missing Polygon key no longer hides why Yahoo was tried
+  first. `ml_build_dataset` accepts an optional `provider` (`yahoo`, `stooq`)
+  to pin the market route. Code-mode `Tools.call` is positional-only, so a tool
+  argument called `name` (a dataset name) no longer collides. `python_chart`
+  gains `kind: "regression"` with `{x, y}` points — the one-call six-point fit.
+  Tests: `test_ml_dataset_resolution.py`, `test_code_mode.py` (name collision),
+  `test_chart_regression_door.py` (regression points). docs updated:
+  `docs/ml-lab/ARCHITECTURE.md`, `docs/chart-engine.md`,
+  `docs/harness/tool-registry.json`, `docs/CHANGELOG.md`.
+
+- **fix(chat): a new app session starts blank instead of reopening the last
+  chat.** Boot hydration used `mostRecentConversation` in two places, so every
+  launch/window showed the previous transcript; the desktop tab strip also let a
+  tab that was on its own fresh chat (`conversationId: null`) adopt that
+  most-recent chat. A launch is now blank unless a session is explicitly selected:
+  the tab strip restores only a bound conversation (`launchSessionFor`), and the
+  persistence hook exposes `startNewConversation`, never auto-picking a chat.
+  Added an epoch guard so a slow server transcript load can no longer overwrite a
+  New Chat click or a tab restore, and a tab restore that lands before the
+  transcript list fetches its own conversation body. `handleNewChat` now clears
+  the PREVIOUS conversation's prompt queue (it cleared the new `null` slot).
+  Tests: `src/lib/desktop/tabs.test.ts` (launch-session rule). docs updated:
+  `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md`.
 
 - **feat(charts): ML figures, a drawable regression, and a scene that the agent
   tool can name.** Added the ML Figure Kit (`python/harness/ml/figures.py`):

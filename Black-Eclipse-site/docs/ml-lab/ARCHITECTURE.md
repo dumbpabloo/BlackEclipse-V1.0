@@ -104,6 +104,15 @@ invented value. Each dataset version records: source, symbols, interval, window,
 feature names, target spec, missing policy, coverage, quality report, timestamp
 range and a content `dataHash`; the full matrix is stored as a gzipped artifact.
 
+The market builder's panel is **date-major** `(T, N)`: `stats.datasets.resolve_frame`
+returns one row per symbol, and `datasets._panel_resolve` transposes it before
+anything else. That orientation is load-bearing — without it a one-symbol
+dataset looks like one date and fails with "not enough rows for the requested
+horizon" even with years of history. A missing close is a `None`→NaN gap, and a
+repeated date keeps its non-missing reading. A market dataset may also pin its
+route with `provider: "yahoo"` (or `stooq`); the default keeps the gateway's
+capability order, and a refusal names every provider it tried.
+
 Built-in features (`datasets.BUILTIN_FEATURES`): `ret_1`, `ret_5`, `ret_21`,
 `mom_63`, `vol_21`, `volume_z_21`. A feature named `feature:<name>` is evaluated
 against the shared Feature Registry (`stats.feature_registry`), so Factor Lab and
