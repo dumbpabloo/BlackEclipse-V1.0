@@ -135,23 +135,32 @@ Updates are **published**: the repository is
 `"published": true`. A live check verifies the newest signed manifest and offers
 it as soon as it is newer than the running build.
 
-**v0.4.35 is published** (2026-12-07, signed with key id `47e545f302249385`,
-commit `2c833cab…`). It ships `builds` (`any` — `BlackEclipse-Build-0.4.35.zip`,
-24,370,803 bytes, buildId `0nErBF4yjXPCelEiIB2oF`, lockHash `5c52736e…`) and
-`installers` (`win32-x64` — `BlackEclipse-Setup-0.4.35.exe`, 197,492,089 bytes,
-sha256 `1b20ef94…`), so a checkout updates by download + verified promotion and a
-packaged install by the signed installer. The draft also attached
-`BlackEclipse-Setup-0.4.35-full.exe` (305,016,966 bytes) and the feature packs.
-macOS is a download, not a signed `installers` entry, because the packaged
-updater is Windows-only. `node scripts/update.js --check` reports
-`latest signed release: v0.4.35`.
+**v0.4.36 is published** (2026-12-07, signed with key id `47e545f302249385`,
+commit `212d9228…`). It ships `builds` (`any` — `BlackEclipse-Build-0.4.36.zip`,
+24,370,225 bytes, buildId `55HyvGo3Wu-UCzd1NkzCB`, lockHash `38d8b429…`) and
+`installers` (`win32-x64` — `BlackEclipse-Setup-0.4.36.exe`, 197,497,121 bytes,
+sha256 `211a9612…`), so a checkout updates by download + verified promotion and a
+packaged install by the signed installer. `node scripts/update.js --check`
+reports `latest signed release: v0.4.36`, and `--running-version 0.4.35` offers
+it. It is the release that makes a stale `.next-build.lock` harmless (see
+*troubleshooting*); **it was published from a `workflow_dispatch`, because the
+`v0.4.36` tag push created no workflow run at all** — the tag was on the remote
+at the right commit and the workflow was active, so dispatch the tag when that
+happens rather than re-tagging.
 
-**v0.4.34 was the last release whose tag run got a macOS runner.** Both v0.4.35
-macOS jobs (`build (macos-latest)` on the tag push and on the backfill dispatch)
-sat queued with no runner and were cancelled at 15 minutes with zero steps — the
-job never started, so no log or `.dmg` exists. Retry the documented backfill
-(`tag: v0.4.35`, `only: macos-latest`, `upload_release: true`), or re-tag when
-macOS capacity is back; do not re-run the whole tag build for it.
+**v0.4.35** (2026-12-07, commit `2c833cab…`) shipped
+`builds.any` (`BlackEclipse-Build-0.4.35.zip`, 24,370,803 bytes, buildId
+`0nErBF4yjXPCelEiIB2oF`, lockHash `5c52736e…`) and `installers["win32-x64"]`
+(`BlackEclipse-Setup-0.4.35.exe`, 197,492,089 bytes, sha256 `1b20ef94…`), plus
+`-full` and the feature packs. It carries the old build-lock check, so an install
+of it that is wedged by a stale lock needs the lock deleted once.
+
+**v0.4.34 was the last release whose tag run got a macOS runner.** Every v0.4.35
+and v0.4.36 macOS job (`build (macos-latest)` on the tag push and on the backfill
+dispatches) sat queued with no runner and was cancelled at 15 minutes with zero
+steps — the job never started, so no log or `.dmg` exists. Retry the documented
+backfill (`tag: <version>`, `only: macos-latest`, `upload_release: true`), or
+re-tag when macOS capacity is back; do not re-run the whole tag build for it.
 
 **v0.4.34** (2026-12-03, signed with key id `47e545f302249385`)
 and is the first release to carry a macOS asset on the tag build. It ships
@@ -251,7 +260,7 @@ would fail with "Could not reach the update service", which is worse than an
 honest "not published yet".
 
 Because the manifest is a release asset, it must be re-signed and re-uploaded for
-**every** release. The current published one describes v0.4.35 - bump, re-sign,
+**every** release. The current published one describes v0.4.36 - bump, re-sign,
 re-upload, then publish the draft, in that order.
 
 > Keeping the **source** private forever means there is nothing for `black update`
