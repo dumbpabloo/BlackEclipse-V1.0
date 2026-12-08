@@ -101,6 +101,13 @@ If docs and code disagree, **the code wins** — then fix the doc.
   fake agent.
 - **Never commit, push, or open a PR unless the user explicitly asks.** When
   asked, inspect `git status`/`git diff` first and never commit secrets.
+- **`main` takes merge commits only (ADR-088).** Never squash- or rebase-merge a
+  branch that will be reused; if one is ever squashed, reset the branch onto
+  `main` before the next commit. The required `merge-base guard` check
+  (`scripts/check-branch-sync.js`, `npm run check:branch-sync`) exists because a
+  squash merge on 2026-12-07 left 49 pushed commits invisible on `main` and the
+  next PR permanently `CONFLICTING`. Do not remove it or re-enable squash/rebase
+  merging.
 - **Never commit `jdds.db`.** It is untracked runtime data for every channel
   (git ignores `*.db`); real broker trades and the personal vault must never ship.
   Fresh clones and installers stay populated through generated seeding instead

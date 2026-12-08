@@ -45,6 +45,10 @@ run("security preflight", "node", ["scripts/security-preflight.js"]);
 // harness must stay inside its committed size budget. Both are cheap, both
 // are silent when they pass, and both fail the release gate when they do not.
 run("decision record", "node", ["scripts/check-adr-numbers.js"]);
+// ADR-088: `main` takes merge commits only. A branch reused after a squash
+// merge looks current but is not - its commits exist on both sides under
+// different SHAs, so the PR can never merge. Catch that before a push.
+run("branch sync", "node", ["scripts/check-branch-sync.js", "--base", "origin/main"]);
 run("harness size budget", "node", ["scripts/size-budget.js"]);
 // C7: observability must bite. The deterministic probe runs through the shipped
 // telemetry path; the gate fails a release that breaches an SLO budget or a
