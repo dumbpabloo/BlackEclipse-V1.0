@@ -26,7 +26,19 @@ import pytest
 _INDEX_SCRATCH = Path(tempfile.mkdtemp(prefix="eclipse-test-index-"))
 os.environ.setdefault("HARNESS_CODE_INTEL_INDEX_DIR", str(_INDEX_SCRATCH / "code-index"))
 os.environ.setdefault("HARNESS_WORKSPACE_INDEX_DIR", str(_INDEX_SCRATCH / "workspace-index"))
+# The API tests import `harness.main`, whose service is process-wide and reads
+# this path at import time. Another test module can import it during collection,
+# BEFORE a test module's own setdefault runs, which made the skills API read the
+# real agent-memory.db (and its project-skill history). Pin the test DB once,
+# here, before any harness import.
+_DB_SCRATCH = Path(tempfile.mkdtemp(prefix="eclipse-test-db-"))
+os.environ.setdefault("AGENT_MEMORY_DB_PATH", str(_DB_SCRATCH / "agent-memory.db"))
+# The skills registry reads the ECLIPSE-memory store (a different DB), where
+# project/installed skills live. Isolate it too, or the API tests read the
+# real user's skill history and drift notices.
+os.environ.setdefault("ECLIPSE_MEMORY_DB_PATH", str(_DB_SCRATCH / "eclipse-memory.db"))
 atexit.register(shutil.rmtree, _INDEX_SCRATCH, True)
+atexit.register(shutil.rmtree, _DB_SCRATCH, True)
 
 
 @pytest.fixture(autouse=True)
