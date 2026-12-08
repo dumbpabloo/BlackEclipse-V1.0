@@ -96,7 +96,7 @@ export function JournalCalendar({ trades, onSelectDay, onChanged }: CalendarProp
         <div className="flex items-center gap-3 min-w-0">
           <IconBadge icon={CalendarRange} size="sm" />
           <div className="min-w-0">
-            <h2 className="font-serif text-lg font-semibold tracking-tight text-foreground">Trading Calendar</h2>
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">Trading Calendar</h2>
             <p className="text-xs text-muted-foreground mt-0.5">Click any day to open its journal and review the trades taken.</p>
           </div>
         </div>
@@ -105,7 +105,7 @@ export function JournalCalendar({ trades, onSelectDay, onChanged }: CalendarProp
             <button onClick={goPrev} aria-label="Previous month" className="rounded-lg p-1.5 text-muted-foreground hover:text-primary hover:bg-accent/40 transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
               <ChevronLeft size={15} />
             </button>
-            <span className="min-w-[140px] text-center font-serif text-sm font-semibold text-foreground">{monthLabel}</span>
+            <span className="min-w-[140px] text-center text-sm font-semibold text-foreground">{monthLabel}</span>
             <button onClick={goNext} aria-label="Next month" className="rounded-lg p-1.5 text-muted-foreground hover:text-primary hover:bg-accent/40 transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
               <ChevronRight size={15} />
             </button>
@@ -118,7 +118,7 @@ export function JournalCalendar({ trades, onSelectDay, onChanged }: CalendarProp
           <CsvImport onImported={onChanged} />
           <button
             onClick={startAdding}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
           >
             <Plus size={13} /> Add Trade
           </button>
@@ -148,14 +148,14 @@ export function JournalCalendar({ trades, onSelectDay, onChanged }: CalendarProp
         />
         <MonthStat
           icon={<Trophy size={13} />}
-          label={monthStats.rAvailable ? "Net R" : "Net P&L"}
-          value={monthStats.rAvailable ? fmtR(monthStats.netR) : fmtMoney(monthStats.netPnl)}
-          accent={(monthStats.rAvailable ? monthStats.netR : monthStats.netPnl) >= 0 ? 'text-emerald-400' : 'text-rose-400'}
+          label={monthStats.rAvailable ? "Net R" : "Best trade"}
+          value={monthStats.rAvailable ? fmtR(monthStats.netR) : fmtMoney(monthStats.bestPnl)}
+          accent={(monthStats.rAvailable ? monthStats.netR : monthStats.bestPnl) >= 0 ? 'text-emerald-400' : 'text-rose-400'}
           sub={
             monthStats.count > 0
               ? monthStats.rAvailable
                 ? `best ${fmtR(monthStats.bestR)}`
-                : `best ${fmtMoney(monthStats.bestPnl)}`
+                : `net ${fmtMoney(monthStats.netPnl)}`
               : undefined
           }
           spark={dailySpark}
