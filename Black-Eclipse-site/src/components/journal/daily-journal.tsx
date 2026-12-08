@@ -154,14 +154,14 @@ export function DailyJournal({ date, onBack }: DailyJournalProps) {
             <ArrowLeft size={13} /> Back
           </button>
           <div>
-            <h2 className="font-serif text-lg font-semibold text-foreground">Daily Journal</h2>
+            <h2 className="text-lg font-semibold text-foreground">Daily Journal</h2>
             <p className="text-xs text-muted-foreground mt-0.5">{formatDate(date)}</p>
           </div>
         </div>
         <button
           onClick={save}
           disabled={saving}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
         >
           {saving ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /> : saved ? <Check size={13} /> : <Save size={13} />}
           {saving ? 'Saving…' : saved ? 'Saved' : 'Save'}
@@ -301,7 +301,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="rounded-2xl glass-card p-4">
-      <h3 className="mb-3 font-serif text-sm font-semibold text-foreground tracking-normal text-[11px]">{title}</h3>
+      <h3 className="mb-3 text-sm font-semibold text-foreground tracking-normal text-[11px]">{title}</h3>
       <div className="flex flex-col gap-3">{children}</div>
     </div>
   );
