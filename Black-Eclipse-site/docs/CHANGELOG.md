@@ -6,6 +6,18 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-07
 
+- **chore(git): `main` takes merge commits only, enforced by a required
+  `merge-base guard`.** The squash merge behind the invisible-work incident can
+  no longer happen: the `protect-main` ruleset allows `merge` only, the
+  repository's squash/rebase merge buttons are off, and a required CI job runs
+  `scripts/check-branch-sync.js`, which fails a reused branch that carries the
+  squash signature (the base tip's tree already exists in its history) or the
+  rebase signature (`git cherry` all patch-equivalent) and prints the
+  `git merge origin/main -X ours` repair. The same check is
+  `npm run check:branch-sync` and a `check:all` step.
+  docs updated: `docs/repository-guards.md`, `docs/DECISIONS.md` (ADR-088),
+  `skills/ARCHITECT.md`, `Black-Eclipse-site/CONTRIBUTING.md`, `AGENTS.md`.
+
 - **fix(git): reconcile `main` with this branch after the squash merge.** PR #34
   was squash-merged (`c0c81de6` → `b41932e8`) while the branch kept the original
   commits, so `origin/main` was not an ancestor and PR #37 reported
