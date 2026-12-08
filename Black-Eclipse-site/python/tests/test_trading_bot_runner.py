@@ -176,7 +176,10 @@ async def test_a_demo_bot_without_consent_does_not_trade():
 
 @pytest.mark.asyncio
 async def test_a_closed_session_is_skipped_not_failed():
-    today = (NOW.weekday() + 1) % 7  # python Mon=0 → repo Sun=0
+    # The dispatcher evaluates the session against the REAL UTC clock, so the
+    # "closed" day must be relative to now, not to the module's import timestamp
+    # (a suite that runs across midnight used to fail this).
+    today = (datetime.now(timezone.utc).weekday() + 1) % 7  # python Mon=0 -> repo Sun=0
     session = {
         "timezone": "UTC",
         "weekdays": [(today + 1) % 7],
