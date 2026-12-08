@@ -1,7 +1,7 @@
 ---
 title: Harness Architecture
 status: Current
-last-verified: 2026-11-28
+last-verified: 2026-12-07
 ---
 
 # Harness Architecture
@@ -101,14 +101,14 @@ rows are badged in the list and Today chips. `POST /evolution/drift/candidate` t
 | `memory_providers/` | the M8 external-memory-provider layer: `protocol.py` (`MemoryProvider` contract + typed request/response, external `provenance`/`verified=false` defaults), `native.py`, `mcp.py` (read-only-first, L2 write-gated, no automatic writes), `registry.py`, `routing.py` (native-first + external fencing, never promotes), `diagnostics.py` |
 | `eclipse_memory/profiles.py` | the M4 named-profile registry (`ProfileRegistry`) + directory projection under `.black-eclipse/profiles/<id>/`; metadata only, READ-ONLY inheritance, no memory content |
 | `graph.py` | the LangGraph `StateGraph` execution loop |
-| `quant_intent.py` | **quant protocol**: the deterministic, model-free classifier (`classify_quant_intent`) that separates genuine quantitative work (`light` / `standard` / `deep`) from plain quotes, news, filings and concept explanations; `quant_intent_block` renders the per-run protocol into `runtime_context` (frame → data → compute → validate → artifact → caveat, plus the model-synthesis ladder and model contract at `deep`). `quant.plan` is emitted for observability; the block grants nothing and never widens the tool surface. A trade/close/modify turn returns `none`, so `trading_intent.py` keeps execution. `apply_quant_surface` narrows a `standard`/`deep` turn to the data/compute/artifact tool set (trade precedence first, remove-only), and `evaluate_quant_outcome` derives the completeness record (tier/kind, named artifacts, missing deliverables) from the plan, tool executions and final text. The chat contract requires a catalog check before a build, reuse of a fitting artifact, and exactly one final `Artifacts: …` / `Artifacts: none — …` line; there is no separate quant UI surface. The composer's Auto/Quant/Off preference reaches the classifier as `input.context.quantMode`. A code-build task (`alpha.py`, `model.py`, `print(...)`) is explicitly excluded unless a genuine quant term is present, so it cannot lose its file tools to the quant surface |
+| `quant_intent.py` | **quant protocol**: the deterministic, model-free classifier (`classify_quant_intent`) that separates genuine quantitative work (`light` / `standard` / `deep`) from plain quotes, news, filings and concept explanations; `quant_intent_block` renders the per-run protocol into `runtime_context` (frame → data → compute → validate → artifact → caveat, plus the model-synthesis ladder and model contract at `deep`). `quant.plan` is emitted for observability; the block grants nothing and never widens the tool surface. A trade/close/modify turn returns `none`, so `trading_intent.py` keeps execution. `apply_quant_surface` narrows a `standard`/`deep` turn to the data/compute/artifact tool set (trade precedence first, remove-only), and `evaluate_quant_outcome` derives the completeness record (tier/kind, named artifacts, missing deliverables) from the plan, tool executions and final text. The chat contract requires a catalog check before a build, reuse of a fitting artifact, and exactly one final `Artifacts: …` / `Artifacts: none — …` line; there is no separate quant UI surface. The composer's Auto/Quant/Off preference reaches the classifier as `input.context.quantMode` and is set per chat with `/quant on|off|auto`. A code-build task (`alpha.py`, `model.py`, `print(...)`) is explicitly excluded unless a genuine quant term is present, so it cannot lose its file tools to the quant surface |
 | `quant_intent_benchmark.py` | the labelled quant-intent benchmark (`quant-intent-v1`, 53 cases): positive asks, anti-cases, explicit framing, trade precedence and mode overrides. Measures tier + kind accuracy and separately counts false-positive non-quant turns and trade-precedence violations; run with `python -m harness.quant_intent_benchmark` |
 | `model_catalog.py` | the unified read-only model/research catalog (`model_catalog` tool): aggregates quant strategies + experiments, ML models + datasets, statistical features and factors into one bounded result, with kind/query/limit filters and an honest empty-registry note. Registered from `quant/bootstrap.py`; the other stores are resolved lazily at call time. It never writes or invents an entry |
 | `choices_mode.py` | the composer's Auto/Choices/Off preference: `apply_choices_context` appends a per-run `runtime_context` block ONLY when `input.context.choicesMode == "on"` (and `clarify` is on the run's surface), nudging the model to ask ONE question with 2–4 concrete options before an ambiguous turn. Presentation guidance, never a grant; `off`/`auto` add nothing |
 | `replan.py` | **Phase 11**: bounded replanning — the trigger (`should_replan`), the bound (`ReplanBudget`), the deterministic directive (`build_replan_instruction`) and the optional model-authored plan (`model_replan`). The `replan` node rides the SAME graph. `HARNESS_REPLAN_ENABLED` still forces it for any agent; ordinary `eclipse-agent` chat now gets the bounded path by default so a failed or stalled tool step gets one revised approach before the run ends. Custom agents keep the opt-in (ADR-H122 as amended) |
 | `answer_guard.py` | **bounded answer recovery (2026-11-16)**: a PURE classifier + directive generator. `is_bare_refusal` recognises a short route-specific give-up (not a substantive partial answer, not a policy refusal); `sources_restricted` honours an explicit user source restriction; `recovery_reason` permits at most `MAX_ANSWER_RECOVERIES` (2) extra turns while the run still has steps and an untried permitted route; `build_recovery_instruction` names those routes; `render_fallback_block` puts the concrete ladder next to the user turn. The graph owns the loop (`answer_recoveries`/`recovery_pending`/`tools_used`/`unavailable_tools`); events are `answer.recovery_started` / `answer.recovered` / `answer.recovery_exhausted`, and `run_outcome.answerRecovery` reads them. A refusal after the ladder is exhausted is accepted |
 | `final_answer.py` | **final-answer settlement** (extracted from `graph.py`, 2026-11-16): the no-tool-call branch — empty-final budget failure, bounded answer recovery (calls `answer_guard.maybe_recover`), one-shot `recovery_pending`, C4 `plan.finish_answer`, `answer.recovered`, the accepted state, checkpoint and step event. The graph owns the loop/edges; this module owns the branch. `RunSpec.dispatch_allowed` keeps the PRE-disclosure surface for dispatch: hiding a tool is an advertising choice, never a revocation (a policy removal is absent from both sets). |
-| `tool_disclosure.py` | **progressive tool disclosure**: when the advertised schemas cross the declared window's threshold (or `ABSOLUTE_SCHEMA_BUDGET_TOKENS` = 20k when the window is unknown), effectful/interactive/core tools stay bound and the read-only tail is catalogued behind `tool_search`/`tool_invoke`. The tail is query-focused (`rank_tools` + `FOCUS_READ_TOOLS`, `DEFAULT_MAX_READ_TOOLS` = 32), so a data turn keeps its ordinary tools. `DisclosurePlan.to_dict` always records `window`/`windowUnknown`/`maxReadTools`; `execute_run` narrows `allowed` BEFORE the RunSpec/build_graph binding. `tool_schema_load.py` adds the missing third step: `load_tool_schema` returns a catalogued tool's exact `parameters` (bounded, ≤5 per call, read-only, allowlist-checked) before `tool_invoke`, and is in `CORE_TOOLS` so it stays bound exactly when narrowing is active |
+| `tool_disclosure.py` | **progressive tool disclosure**: when the advertised schemas cross the declared window's threshold (or `ABSOLUTE_SCHEMA_BUDGET_TOKENS` = 20k when the window is unknown), effectful/interactive/core tools stay bound and the read-only tail is catalogued behind `tool_search`/`tool_invoke`. A second, hard **bound-schema budget** (`BOUND_SCHEMA_BUDGET_TOKENS` = 20k, `HARNESS_BOUND_SCHEMA_BUDGET_TOKENS`) trims discretionary READ-ONLY tools until the bound schema fits; effectful/interactive/core tools are never removed. The tail is query-focused (`rank_tools` + `FOCUS_READ_TOOLS`, `DEFAULT_MAX_READ_TOOLS` = 32), so a data turn keeps its ordinary tools. `DisclosurePlan.to_dict` always records `window`/`windowUnknown`/`maxReadTools`, plus `boundSchemaTokens`/`boundBudgetTokens`/`budgetRemoved`; `execute_run` narrows `allowed` BEFORE the RunSpec/build_graph binding. `tool_schema_load.py` adds the missing third step: `load_tool_schema` returns a catalogued tool's exact `parameters` (bounded, ≤5 per call, read-only, allowlist-checked) before `tool_invoke`, and is in `CORE_TOOLS` so it stays bound exactly when narrowing is active |
 | `history.py` | history bounding (`_bounded_history`/`_history_messages`) + the inert dropped-context block, extracted from `graph.py` (size ratchet) and re-exported there |
 | `checkpoint_io.py` | checkpoint (de)serialization (`serialize_messages`/`restore_messages`/`checkpoint_payload_of`), extracted from `graph.py` (size ratchet) and re-exported there |
 | `async_timeout.py` | the hard-deadline primitive (`await_bounded`): races a coroutine against a plain timer and raises `asyncio.TimeoutError` WITHOUT waiting for cancellation to be acknowledged, so a provider/tool that swallows `CancelledError` (observed: a run sat on `model.requested` for 10+ minutes) cannot hold a run hostage. Outer cancellation still cancels the inner task; abandoned work is drained. Used by `model_stream.py` and `ToolRegistry.execute` |
@@ -1148,8 +1148,13 @@ the run's terminal event, writes ONE durable `run.timings` record:
 bridge work), `ttftMs` (the provider's own first-token latency, from
 `model.first_token`), `firstDeltaMs`, and the p50/p95/max gap between
 `model.delta` frames (cadence: a bursty stream and a smooth one have the same
-tokens and a very different feel). Absent marks are omitted, never faked; the
-record is fail-open and exists once per run, not once per token.
+tokens and a very different feel). It also records `modelMs` (time inside
+`model.requested` → `model.completed`) and `retrievalMs`/`retrievalAttempts`
+(sum of per-source waits, paired `retrieval.source_start` →
+`source_ok|source_unavailable`), so "model" and "tools" are separable without a
+second trace. Absent marks are omitted,
+never faked; the record is fail-open and exists once per run, not once per
+token.
 
 **Both run paths are now visible (Round 5 / ADR-H348).** `service.run` (the
 foreground path) registers its task in `service._active` exactly like
@@ -1895,21 +1900,21 @@ ceiling (below the registry's 120s cap), and `run_watchdog.py` treats
 `clarification.requested` as a legitimate user-decision wait.
 
 **Composer "Choices" mode.** The operator can make that question proactive
-rather than incidental: `src/lib/agent/choices-mode.ts` +
-`src/components/chat/choices-mode-control.tsx` expose an Auto/Choices/Off submenu
-inside the composer's "+" menu (next to the matching Quant submenu), out of the
-toolbar until the operator opts in. The value flows as `input.context.choicesMode` through
-both chat routes and `run-service`. `python/harness/choices_mode.py` appends a
-short block to `runtime_context` ONLY for `"on"` (and only when `clarify` is on
-this run's surface), telling the model to call `clarify` once with 2–4 concrete
-options before starting a turn whose scope, horizon, entity, output format or
-next step is genuinely open. `"off"` and `"auto"` add nothing, so the base
-prompt's act-don't-ask guidance stands. It is presentation guidance only: the
-tool stays read-only, one question per turn, and it never authorizes an effect.
+rather than incidental: `src/lib/agent/choices-mode.ts` stores a per-chat
+Auto/Choices/Off preference, set with `/choices`, `/choices off` or
+`/choices auto` (applied client-side by `src/lib/agent/mode-commands.ts`). The
+value flows as `input.context.choicesMode` through both chat routes and
+`run-service`. `python/harness/choices_mode.py` appends a short block to
+`runtime_context` ONLY for `"on"` (and only when `clarify` is on this run's
+surface), telling the model to call `clarify` once with 2–4 concrete options
+before starting a turn whose scope, horizon, entity, output format or next step
+is genuinely open. `"off"` and `"auto"` add nothing, so the base prompt's
+act-don't-ask guidance stands. It is presentation guidance only: the tool stays
+read-only, one question per turn, and it never authorizes an effect.
 
-**Composer "Plan" mode.** The same composer surface carries an Auto/Plan/Off
-submenu (also inside the "+" menu, in `src/components/chat/plan-mode-control.tsx`
-backed by `src/lib/agent/plan-mode.ts`). The value flows as
+**Composer "Plan" mode.** The same per-chat preference (set with `/plan`,
+`/plan off` or `/plan auto`) is backed by `src/lib/agent/plan-mode.ts`; the slash
+command is applied by `src/lib/agent/mode-commands.ts`. The value flows as
 `input.context.planMode` through both chat routes and `run-service`.
 `python/harness/plan_mode.py` appends a block to `runtime_context` ONLY for
 `"on"`, telling the model to work out the goal, assumptions and ordered steps,
@@ -2048,7 +2053,7 @@ front door can raise a restart/build requirement; `test_selfhost_landing.py`.
 
 | To add… | Do this |
 |---|---|
-| A chat slash command | Add a `CommandSpec` to `COMMAND_REGISTRY` in `src/lib/harness/commands/command-registry.ts` and its handler to `src/lib/harness/commands/command-handlers.ts`; routed commands run through the shared router, and agent-turn rewrites live in `command-agent.ts`. Profile commands also need a `ChatCommand` in `src/lib/harness/commands/commands.ts` (forced `profile`), parsed/stripped in `startChatRun`. `command-registry.contract.test.ts` fails if the handler target is missing or a high-risk command lacks the operator gate. |
+| A chat slash command | Add a `CommandSpec` to `COMMAND_REGISTRY` in `src/lib/harness/commands/command-registry.ts` and its handler to `src/lib/harness/commands/command-handlers.ts`; routed commands run through the shared router, and agent-turn rewrites live in `command-agent.ts`. Profile commands also need a `ChatCommand` in `src/lib/harness/commands/commands.ts` (forced `profile`), parsed/stripped in `startChatRun`. A `client`-handler command (e.g. `/plan`, `/quant`, `/choices`) is applied by the composer instead — add it to `command-specs-modes.ts` and its runtime in `src/lib/agent/mode-commands.ts`; the server router never sees it. `command-registry.contract.test.ts` fails if the handler target is missing or a high-risk command lacks the operator gate. |
 | An agent-authored skill / extension | No code change: the agent calls `skill_create`/`skill_update`/`skill_delete` (approval-gated). To add a new *kind* of extension tool, add a handler + `ToolDefinition` in `python/harness/skills/manage_tools.py`, gate it in `make_skill_manage_authorizer`, and add its name to `code.policy.ACQUISITION_WRITE_TOOLS`. |
 | A skill lifecycle tool (history/review/evaluate/activate/learning mode) | Add it next to the existing six in `python/harness/skills/lifecycle_tools.py`; reuse `versioning.*` / `PolicyStore.set`, gate writes in `make_skill_lifecycle_authorizer`, register it in `install_tools.register_skill_install_tools`, and add any write name to `code.policy.ACQUISITION_WRITE_TOOLS` + the agent allowlists. |
 | A tool | Define a `ToolDefinition` in `python/harness/`, register it in `register_finance_tools` (or a new `register_*`). Read-only required. |
