@@ -70,6 +70,14 @@ class RunTimings:
         self.model_calls = 0
         self.prompt_tokens = 0
         self.cached_tokens = 0
+        # Time actually spent inside model calls and waiting on retrieval
+        # sources, in seconds (the summary converts to ms). Diagnostics only; an
+        # unobserved value is omitted, never faked.
+        self.model_ms = 0.0
+        self.retrieval_ms = 0.0
+        self.retrieval_attempts = 0
+        self._model_started_at: Optional[float] = None
+        self._retrieval_open: dict[str, list[float]] = {}
         # W24: code-mode programs and the tool calls they bridged. Absent until a
         # program actually ran, so an ordinary run carries no fake zeroes.
         self.code_programs = 0
@@ -87,9 +95,13 @@ class RunTimings:
                     self.started_at = now
             elif event_type == "model.requested":
                 self.model_calls += 1
+                self._model_started_at = now
                 if self.first_request_at is None:
                     self.first_request_at = now
             elif event_type == "model.completed":
+                if self._model_started_at is not None:
+                    self.model_ms += max(0.0, now - self._model_started_at)
+                    self._model_started_at = None
                 data = data or {}
                 try:
                     prompt = int(data.get("promptTokens") or 0)
@@ -122,6 +134,17 @@ class RunTimings:
                 if self._last_delta_at is not None and len(self._gaps) < _MAX_GAPS:
                     self._gaps.append(max(0.0, now - self._last_delta_at))
                 self._last_delta_at = now
+            elif event_type == "retrieval.source_start":
+                source = (data or {}).get("source")
+                if isinstance(source, str) and source:
+                    self._retrieval_open.setdefault(source, []).append(now)
+                    self.retrieval_attempts += 1
+            elif event_type in ("retrieval.source_ok", "retrieval.source_unavailable"):
+                source = (data or {}).get("source")
+                if isinstance(source, str) and source:
+                    starts = self._retrieval_open.get(source)
+                    if starts:
+                        self.retrieval_ms += max(0.0, now - starts.pop(0))
         except Exception:  # noqa: BLE001 - measurement must never break a run
             return
 
@@ -145,6 +168,11 @@ class RunTimings:
                 out["setupMs"] = _ms(max(0.0, self.first_request_at - self.started_at))
             if self.first_delta_at is not None:
                 out["firstDeltaMs"] = _ms(max(0.0, self.first_delta_at - self.started_at))
+        if self.model_ms > 0:
+            out["modelMs"] = _ms(self.model_ms)
+        if self.retrieval_attempts:
+            out["retrievalAttempts"] = self.retrieval_attempts
+            out["retrievalMs"] = _ms(self.retrieval_ms)
         ttft = None
         if self.reported_ttft_s is not None:
             ttft = self.reported_ttft_s
