@@ -107,8 +107,8 @@ export function QuickAddTrade({
           onClick={openDialog}
           className={
             variant === 'header'
-              ? 'inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-3.5 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer shadow-sm shadow-primary/10'
-              : 'inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-2.5 py-1.5 text-[11px] font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer'
+              ? 'inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3.5 py-2 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer shadow-sm shadow-primary/10'
+              : 'inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-2.5 py-1.5 text-[11px] font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer'
           }
         >
           <Plus size={14} /> {label}
@@ -135,7 +135,7 @@ export function QuickAddTrade({
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/15">
                 <Plus className="text-primary" size={16} />
               </span>
-              <DialogTitle className="font-serif text-base font-semibold tracking-tight text-foreground">
+              <DialogTitle className="text-base font-semibold tracking-tight text-foreground">
                 Add Trade
               </DialogTitle>
             </div>
