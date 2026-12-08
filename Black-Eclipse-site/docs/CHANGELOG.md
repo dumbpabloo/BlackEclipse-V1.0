@@ -6,6 +6,106 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-07
 
+- **feat(chat): Plan / Quant / Choices are now `/plan`, `/quant`, `/choices`.**
+  The three per-chat mode preferences moved out of the composer's "+" menu and
+  became slash commands (`/plan on|off|auto`, `/quant …`, `/choices …`; a bare
+  command turns the mode on). A new `client` handler type keeps them out of the
+  server router — the composer applies them through
+  `src/lib/agent/mode-commands.ts` and shows a transient confirmation. Specs live
+  in `command-specs-modes.ts`; the three `*-mode-control.tsx` components were
+  deleted. docs updated: `docs/harness/architecture.md`.
+
+- **fix(test): the trading-session test used an import-time clock.** The
+  dispatcher evaluates the session against `datetime.now(timezone.utc)`, but the
+  test computed its "closed day" from the module's `NOW` timestamp. A suite that
+  ran across midnight therefore saw an open session. The test now derives the
+  closed day from the real UTC clock; the file is 18/18. Full Python run before
+  this one-line fix: **14,717 passed, 38 skipped, 1 failed** (this test).
+  docs updated: `docs/CHANGELOG.md` only (test-only).
+
+- **fix(tests): isolate the API/skill tests from the real stores and close the
+  remaining ratchets.** The full Python suite exposed three real defects: (1)
+  `iter_run_events` now asks for `since`, but several test doubles only accepted
+  `run_id` — the doubles were updated to the real signature; (2)
+  `persistence.py` grew past its 1604-line ratchet, so the run-event reader
+  moved to `persistence_events.py` (SQL `seq > ?` filter unchanged); (3) the
+  skills API tests read the real `agent-memory.db`/`eclipse-memory.db` because a
+  test module imported `harness.main` before the per-module `setdefault` ran, so
+  project-skill drift from the user's store leaked into `loadErrors`.
+  `tests/conftest.py` now pins both DB paths before any harness import. Also
+  return the prior `evaluationId` when an unchanged passed skill evaluation is
+  reused (`skills/evaluation.py`), so the evaluate endpoint is consistent.
+  Targeted: skills/size/openbb/run-stream **36 passed**. docs updated:
+  `docs/CHANGELOG.md` only (test isolation + internal extraction, no contract
+  change beyond the additive skipped-evaluation id).
+
+- **perf+fix: bound tool schema, fix verify-loop bytecode, green the gates.**
+  Added a hard bound-schema budget (`tool_disclosure.py`,
+  `HARNESS_BOUND_SCHEMA_BUDGET_TOKENS`, default 20k): discretionary read-only
+  tools are removed until the bound schema fits; effectful/interactive/CORE
+  tools are never removed. Live probe after a runtime restart:
+  `boundSchemaTokens` **29,319 → 19,987**, advertised tools **202 → 111**,
+  `budgetRemoved: 41` (the run also recorded `modelMs`/`setupMs`). Fixed the
+  execution verify loop reusing stale `.pyc` after a same-size/same-second edit
+  by disabling bytecode writes in build/test and forcing `compileall -f`
+  (`execution/runtimes/python_rt.py`); this was the real cause of
+  `test_verify_loop_fixes_a_broken_test` never passing. Installed the
+  `-I`-visible runtime deps (pytest, PyYAML, pydantic, jsonschema, httpx) into
+  the vendored interpreter's own site-packages for the sandboxed strategy
+  worker. Regenerated `docs/harness/benchmarks.md` and the SBOM/third-party
+  notices. Verified: full Vitest **5,719 passed, 1 skipped, 0 failed**;
+  `test_execution_e2e` + `test_quant_sdk_runtime` + `test_published_benchmarks`
+  **15 passed**; `tsc` clean. docs updated:
+  `docs/harness/architecture.md`, `docs/harness/connection-latency-plan.md`,
+  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **perf(latency): shared HTTP pool, bounded retrieval, SQL replay, resilient
+  recovery.** Implemented the measured wins from the latency audit. The data
+  bridge and `post_json` now reuse one process-owned `httpx.AsyncClient`
+  (loop-aware, closed from the lifespan) instead of constructing one per fetch
+  — measured 114 ms construction / 255 ms per-request vs 4.9 ms shared on this
+  host, with up to 55 fetches in a run. Retrieval now has a 10 s per-source
+  ceiling, a 20 s per-plan budget, one retry (was up to two), and a 30 s
+  per-run negative memo that skips a source that just timed out
+  (`HARNESS_RETRIEVAL_{SOURCE_TIMEOUT,PLAN_BUDGET,NEGATIVE_TTL}_S` overrides).
+  `list_events(run_id, since=…)` filters in SQL (`seq > ?`) instead of loading
+  and JSON-parsing the whole trace (17–21 ms → 0.1 ms on a 1 293-event run).
+  The chat client arms recovery from the run id it already minted, so a stream
+  that dies before the first frame recovers instead of throwing, retries a
+  transient recovery GET once, and the terminal run fetch is bounded to 5 s
+  instead of the 180 s default.
+  `run.timings` now records `modelMs`, `retrievalMs`, `retrievalAttempts`.
+  Tests: targeted pytest (bridge/retrieval/events/timings/graph) + the agent
+  Vitest suite pass; `npx tsc --noEmit` clean. The hedged fallback and the
+  prompt/tool-surface diet remain open. docs updated:
+  `docs/harness/connection-latency-plan.md`, `docs/harness/architecture.md`,
+  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **docs(harness): measure the latency path and re-plan around the data.**
+  Read-only audit of the live app (40 `run.timings` records + full trace
+  decomposition of the 8 longest recent runs) found the transport is already
+  fast (delta gap p50 31 ms, Python SSE TTFB 9.7 ms, no gzip) while 65 % of run
+  time is sequential model calls, 34 % is between-step tool/retrieval wait, and
+  a simple chat sends ~35 k input tokens with 96–151 advertised tools
+  (`system_policy` 53–56 k chars, tool schemas 49 k–116 k tokens). Also
+  measured: sequential retrieval fallback burns 15–20 s per dead source (132 s
+  in one run), a per-request `httpx.AsyncClient` costs ~258 ms on this host
+  (up to 55 fetches/run), and replay loads every event (17–21 ms) instead of
+  `seq > ?` (0.1 ms). Rewrote `docs/harness/connection-latency-plan.md` with
+  the measurements, a re-ranked plan (prompt/surface diet → tool wait → call
+  count → setup → transport), projections, gates, and 15 citations. No code
+  changed. docs updated: `docs/harness/connection-latency-plan.md`,
+  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **docs(harness): plan the connection/latency work.** Added
+  `docs/harness/connection-latency-plan.md`: a measured SLO table, a hop-by-hop
+  picture of one chat turn, a failure taxonomy for "broken connection", and
+  six phases (measure → end-of-run/reconnect bugs → per-token transport tax →
+  socket-budget/event spine → cold start/setup → provider TTFT → honest state +
+  chaos tests). No code changed. docs updated:
+  `docs/harness/connection-latency-plan.md`, `docs/NAVIGATION.md`,
+  `docs/CHANGELOG.md`.
+
 - **chore(updates): publish v0.4.36 and prove the fixed update path.** Signed
   `stable.json` for commit `212d9228` (build `55HyvGo3Wu-UCzd1NkzCB`, installer
   `211a9612…`) and published it; `--running-version 0.4.35` offers it and
@@ -65,6 +165,16 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   now uses `mergeConversations`, the same body-preserving rule the cross-tab
   path already used: the newer copy wins metadata while message bodies merge by
   id and the larger `messageCount` survives. docs updated: `docs/CHANGELOG.md`.
+- **fix(investor-eye): true full-page map, one loader, and drag-release selection.**
+  The "Full map" view only hid Investor Eye's own rails; the shell stayed on top
+  (desktop tab strip, sidebar, mobile bottom nav, assistant dock, terminal and
+  the glass-card frame). Full map now hides all of those shell surfaces and
+  exits automatically when the tab changes, so the map owns the whole window.
+  Also: keep-alive screens no longer stack a second full-window `TopLoader`
+  portal (loaders take an `active` flag and the dynamic-chunk skeleton is scoped
+  instead of portalled), and a pan/orbit drag release no longer counts as a
+  country click on the 2D map or globe.
+  no doc change — UI-only behaviour with no contract, data-shape or setup change.
 
 ## 2026-12-06
 
