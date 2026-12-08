@@ -43,7 +43,7 @@ async def iter_run_events(
     """
     finished = False
     try:
-        for event in service.list_events(run_id):
+        for event in service.list_events(run_id, since=since):
             seq = int(event.get("seq") or 0)
             if seq and seq <= since:
                 continue

@@ -2113,8 +2113,8 @@ class AgenticService:
 
         return [with_cost(run, self.store) for run in self.store.list_runs(limit)]
 
-    def list_events(self, run_id: str) -> list[dict[str, Any]]:
-        return self.store.list_events(run_id)
+    def list_events(self, run_id: str, since: int = 0) -> list[dict[str, Any]]:
+        return self.store.list_events(run_id, since=since)
 
     def list_tool_executions(self, run_id: str) -> list[dict[str, Any]]:
         return self.store.list_tool_executions(run_id)
