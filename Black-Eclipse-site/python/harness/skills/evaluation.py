@@ -287,16 +287,16 @@ def evaluate_skill(
 
     fingerprint = evaluation_fingerprint(manifest, registry, resolved_version)
     stored_version = registry.store.get_version(skill_id, resolved_version) or {}
+    try:
+        prior = registry.store.list_evaluations(skill_id, limit=5)
+    except Exception:  # noqa: BLE001
+        prior = []
     execution_required = bool(require_execution) and execution_gate_applies(manifest)
     execution_cached = True
     if execution_required:
         # A static-only pass must never be "held" as if behaviour had run. The
         # cache key includes execution evidence: same fingerprint AND a stored
         # execution record for that fingerprint.
-        try:
-            prior = registry.store.list_evaluations(skill_id, limit=5)
-        except Exception:  # noqa: BLE001
-            prior = []
         execution_cached = any(
             str(row.get("version")) == str(resolved_version)
             and str(row.get("status")) == "passed"
@@ -314,9 +314,11 @@ def evaluate_skill(
         and execution_cached
     ):
         # An unchanged passed version is held. No row is appended and the
-        # previous evaluation is not superseded.
+        # previous evaluation is not superseded. The previous id is returned so
+        # a caller can still reference the evaluation it is reusing.
         return {
             "ok": True, "skipped": True, "reason": "unchanged_passed",
+            "evaluationId": (prior[0].get("id") if prior else None),
             "skillId": skill_id, "version": resolved_version,
             "status": "passed", "summary": "unchanged passed version",
             "dimensions": [], "cases": [], "fingerprint": fingerprint,
