@@ -39,6 +39,7 @@ from typing_extensions import TypedDict
 from .agents import DEFAULT_AGENT_ID, get_agent
 from .checkpoint_io import (
     checkpoint_payload_of as _checkpoint_payload_of,
+    dedupe_tool_messages as _dedupe_tool_messages,
     restore_messages as _restore_messages,
     serialize_messages as _serialize_messages,
 )
@@ -2152,7 +2153,11 @@ async def execute_run(
             except Exception:  # noqa: BLE001 - a bad cursor falls back to the tail
                 restored = None
         resume_state = {
-            "messages": restored if restored is not None else _restore_messages(payload.get("messages") or []),
+            "messages": (
+                _dedupe_tool_messages(restored)
+                if restored is not None
+                else _dedupe_tool_messages(_restore_messages(payload.get("messages") or []))
+            ),
             "step": int(payload.get("step", 0)),
             "tool_calls": int(payload.get("toolCalls", 0)),
             "tool_errors": int(payload.get("toolErrors", 0)),

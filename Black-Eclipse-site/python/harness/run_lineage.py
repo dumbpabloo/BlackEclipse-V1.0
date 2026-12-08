@@ -28,7 +28,7 @@ import logging
 import time
 from typing import Any, Optional
 
-from .checkpoint_io import restore_messages, serialize_run_messages
+from .checkpoint_io import dedupe_tool_messages, restore_messages, serialize_run_messages
 from .migrations import Migration, MigrationRunner
 from .persistence import now_iso
 
@@ -403,7 +403,9 @@ class RunLineage:
                 continue
             if isinstance(payload, dict):
                 serialized.append(payload)
-        return restore_messages(serialized)
+        # Cursors written before the prune-id fix can hold several copies of the
+        # same tool result; resume with one message per tool call.
+        return dedupe_tool_messages(restore_messages(serialized))
 
     def message_cursor(self, run_id: str) -> Optional[int]:
         row = self._db.execute(

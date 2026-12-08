@@ -96,6 +96,36 @@ def test_operator_reset_clears_the_ledger_on_the_next_decision():
     assert guard.observations == []
 
 
+def test_volatile_results_still_halt_after_repeated_identical_arguments():
+    """Live quotes/scrapes return slightly different text each call; the loop
+    guard must bound the repeated CALL, not only the repeated exact result."""
+    guard = ToolGuardrail(mode="halt", max_args_repeat=3)
+    guard.after("market_get_quote", {"symbol": "AAPL"}, ok=True, text="quote 100")
+    guard.after("market_get_quote", {"symbol": "AAPL"}, ok=True, text="quote 101")
+    decision = guard.before("market_get_quote", {"symbol": "AAPL"})
+    assert decision.rule == "identical_call"
+    assert decision.should_halt
+
+
+def test_a_search_invoke_cycle_is_detected_even_though_search_is_repeatable():
+    guard = ToolGuardrail(mode="halt")
+    for name, args in (
+        ("tool_search", {"query": "theme"}), ("tool_invoke", {"name": "sdk_theme_get"}),
+        ("tool_search", {"query": "theme"}), ("tool_invoke", {"name": "sdk_theme_get"}),
+    ):
+        guard.after(name, args, ok=True, text="same")
+    decision = guard.before("tool_search", {"query": "theme"})
+    assert decision.rule == "cycle"
+    assert decision.should_halt
+
+
+def test_repeatable_tools_are_bounded_but_not_exempt_forever():
+    guard = ToolGuardrail(mode="halt", max_repeatable=4)
+    for _ in range(3):
+        guard.after("tool_search", {"query": "theme"}, ok=True, text="same")
+    assert guard.before("tool_search", {"query": "theme"}).should_halt
+
+
 def test_result_digest_is_stable_and_does_not_embed_raw_text():
     first = result_digest("secret-ish text", True, {"a": 1})
     second = result_digest("secret-ish text", True, {"a": 1})
