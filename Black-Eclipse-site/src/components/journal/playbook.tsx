@@ -76,12 +76,12 @@ export function JournalPlaybook() {
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-serif text-lg font-semibold text-foreground">Playbook</h2>
+          <h2 className="text-lg font-semibold text-foreground">Playbook</h2>
           <p className="text-xs text-muted-foreground mt-0.5">Define your strategies. BlackEclipse analyzes performance by strategy.</p>
         </div>
         <button
           onClick={() => setAdding((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
         >
           {adding ? <X size={13} /> : <Plus size={13} />} {adding ? 'Cancel' : 'New Strategy'}
         </button>
@@ -126,7 +126,7 @@ export function JournalPlaybook() {
           </div>
 
           <div className="mt-4">
-            <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50">
+            <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50">
               {saving ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /> : <Check size={13} />}
               {saving ? 'Saving…' : 'Save Strategy'}
             </button>
@@ -143,7 +143,7 @@ export function JournalPlaybook() {
           {strategies.map((s) => (
             <div key={s.id} className="rounded-2xl glass-card p-4">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="font-serif text-sm font-semibold text-foreground">{s.name}</h3>
+                <h3 className="text-sm font-semibold text-foreground">{s.name}</h3>
                 <span className="font-mono text-[10px] text-muted-foreground">{s.rules.length} rules</span>
               </div>
               {s.description && <p className="text-xs text-muted-foreground mb-2">{s.description}</p>}
@@ -208,7 +208,7 @@ function TagsManager() {
   return (
     <div className="rounded-2xl glass-card p-4">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="font-serif text-sm font-semibold text-foreground">Tags</h3>
+        <h3 className="text-sm font-semibold text-foreground">Tags</h3>
         <span className="font-mono text-[10px] text-muted-foreground">{tags.length} tags</span>
       </div>
       <form onSubmit={addTag} className="flex items-center gap-2 mb-3">
@@ -221,7 +221,7 @@ function TagsManager() {
         <button
           type="submit"
           disabled={saving || !newTag.trim()}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
         >
           <Plus size={13} /> Add
         </button>
