@@ -25,17 +25,6 @@ export function NewsDetailDialog({
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="sm:max-w-2xl glass-card-strong border border-border/40 text-foreground rounded-2xl shadow-2xl p-6 overflow-hidden">
-        {/* Ambient Background Blur Glow */}
-        <div
-          className={`absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-72 h-72 rounded-full blur-[70px] pointer-events-none ${
-            item.sentiment === 'bullish'
-              ? 'bg-emerald-500/10'
-              : item.sentiment === 'bearish'
-              ? 'bg-rose-500/10'
-              : 'bg-primary/10'
-          }`}
-        />
-
         <DialogHeader className="text-left relative z-10 pt-2">
           <div className="flex items-center gap-2 mb-3">
             <span className="text-[10px] font-bold text-muted-foreground font-mono bg-accent px-2 py-1 rounded">
@@ -53,7 +42,7 @@ export function NewsDetailDialog({
             )}
             <span className="text-[10px] text-muted-foreground font-mono ml-auto">{relativeTime(item.timestamp)}</span>
           </div>
-          <DialogTitle className="text-lg font-serif font-semibold leading-snug">
+          <DialogTitle className="text-lg font-semibold leading-snug">
             {item.url ? (
               <a
                 href={item.url}
