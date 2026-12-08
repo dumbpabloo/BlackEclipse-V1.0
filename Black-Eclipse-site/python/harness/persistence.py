@@ -741,21 +741,15 @@ class AgentMemoryStore:
         self._db.commit()
         return event
 
-    def list_events(self, run_id: str) -> list[dict[str, Any]]:
-        rows = self._db.execute(
-            "SELECT * FROM HarnessEvent WHERE runId = ? ORDER BY seq ASC", (run_id,)
-        ).fetchall()
-        return [
-            {
-                "id": r["id"],
-                "runId": r["runId"],
-                "type": r["type"],
-                "seq": r["seq"],
-                "at": r["at"],
-                "data": json.loads(r["data"]) if r["data"] else {},
-            }
-            for r in rows
-        ]
+    def list_events(self, run_id: str, since: int = 0) -> list[dict[str, Any]]:
+        # `since` keeps a reconnect cheap: the index covers (runId, seq), so
+        # filtering here is O(new events) instead of loading and JSON-parsing
+        # the whole trace in Python. Measured 16.8-21.3 ms full vs 0.1-0.2 ms
+        # filtered on a 1 293-event run. The reader lives in its own module
+        # because this file is size-ratcheted.
+        from .persistence_events import list_run_events  # noqa: PLC0415
+
+        return list_run_events(self._db, run_id, since)
 
     # ── Tool executions ─────────────────────────────────────────────────────
     def record_tool_execution(self, run_id: str, result: Any) -> None:
