@@ -165,6 +165,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   now uses `mergeConversations`, the same body-preserving rule the cross-tab
   path already used: the newer copy wins metadata while message bodies merge by
   id and the larger `messageCount` survives. docs updated: `docs/CHANGELOG.md`.
+
 - **fix(investor-eye): true full-page map, one loader, and drag-release selection.**
   The "Full map" view only hid Investor Eye's own rails; the shell stayed on top
   (desktop tab strip, sidebar, mobile bottom nav, assistant dock, terminal and
