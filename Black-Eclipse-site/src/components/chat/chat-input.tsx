@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Plus, ArrowUp, Pause, Loader2, FileText, X, Layers, Image as ImageIcon, Blocks, SquarePen, MessageSquareText, Terminal } from '@/lib/icons';
+import { Plus, ArrowUp, Pause, Loader2, FileText, X, Layers, Image as ImageIcon, Blocks, SquarePen, MessageSquareText, Terminal, Sparkles } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { ProviderLogo } from '@/components/providers/provider-logo';
 import { VoiceInputButtonView } from './voice-input-button';
@@ -17,15 +17,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { ChatModelState } from '@/lib/agent/use-chat-model';
 import type { ReasoningEffortState } from '@/lib/agent/use-reasoning-effort';
 import { EffortControl } from './effort-control';
-import { QuantModeControl } from './quant-mode-control';
-import { ChoicesModeControl } from './choices-mode-control';
-import { PlanModeControl } from './plan-mode-control';
 import { TradeApprovalBanner } from './trade-approval-banner';
 import { GoalBar } from './goal-bar';
 import { resolveCommand, type CommandSpec } from '@/lib/harness/commands/command-registry';
@@ -51,6 +47,7 @@ import type { MessageQuote } from '@/types/chat';
 import { quoteSourceLabel } from '@/lib/chat/quote';
 import { MessageQueue } from './message-queue';
 import { isShellDraft, shellCommandOf, SHELL_PLACEHOLDER } from '@/lib/chat/shell';
+import { applyModeCommand, parseModeCommand } from '@/lib/agent/mode-commands';
 
 // Grow the composer to roughly four lines, then scroll instead of growing.
 const MAX_HEIGHT = 120;
@@ -365,6 +362,27 @@ export function ChatInput({
   // leaves the mode, so the composer can never be silently stuck in it.
   const shellMode = !!onRunShell && isShellDraft(query);
 
+  // `/plan`, `/quant`, `/choices` are composer commands: they change this chat's
+  // mode locally and never reach the agent. The confirmation is transient so the
+  // composer stays quiet once the user has seen it.
+  const [modeNotice, setModeNotice] = useState<string | null>(null);
+  const modeNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (modeNoticeTimer.current) clearTimeout(modeNoticeTimer.current);
+    },
+    [],
+  );
+  const runModeCommand = useCallback(() => {
+    const command = parseModeCommand(queryRef.current);
+    if (!command) return false;
+    setModeNotice(applyModeCommand(command, scopeKey));
+    setQuery('');
+    if (modeNoticeTimer.current) clearTimeout(modeNoticeTimer.current);
+    modeNoticeTimer.current = setTimeout(() => setModeNotice(null), 5000);
+    return true;
+  }, [scopeKey, setQuery]);
+
   // Remember the command (not the prose) when a draft is submitted. Consecutive
   // duplicates are de-duplicated by the store, so the form/keydown double path
   // is harmless.
@@ -383,10 +401,14 @@ export function ChatInput({
         void onRunShell(command);
         return;
       }
+      if (runModeCommand()) {
+        e.preventDefault();
+        return;
+      }
       recordDraftCommand();
       onSend(e);
     },
-    [onSend, onRunShell, recordDraftCommand, shellMode, setQuery],
+    [onSend, onRunShell, recordDraftCommand, runModeCommand, shellMode, setQuery],
   );
 
   // ── Bot / group / file `@mention` palette ────────────────────────────────
@@ -583,6 +605,7 @@ export function ChatInput({
         }
         return;
       }
+      if (runModeCommand()) return;
       recordDraftCommand();
       onSend(e);
     }
@@ -744,6 +767,15 @@ export function ChatInput({
         </div>
       )}
       {activeCommand && <ActiveCommandBadge spec={activeCommand} />}
+      {modeNotice && (
+        <div
+          role="status"
+          className="mb-2 flex items-center gap-1.5 rounded-2xl border border-primary/25 bg-primary/10 px-3 py-1.5 text-[11px] text-primary"
+        >
+          <Sparkles size={12} className="shrink-0" />
+          <span className="min-w-0 flex-1">{modeNotice}</span>
+        </div>
+      )}
       {activeMentions.length > 0 && (
         <div className="mb-2 flex flex-wrap items-center gap-1.5" aria-label="Mentioned bots and group chats">
           {activeMentions.map((m) => (
@@ -907,12 +939,6 @@ export function ChatInput({
                 <span aria-hidden className="flex h-[15px] w-[15px] shrink-0 items-center justify-center font-mono text-sm">@</span>
                 <span>Mention</span>
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              {/* Per-turn preferences. Auto is the default and sends nothing;
-                  picking On makes the choice stick for every later run. */}
-              <QuantModeControl disabled={busy} scopeKey={scopeKey} />
-              <ChoicesModeControl disabled={busy} scopeKey={scopeKey} />
-              <PlanModeControl disabled={busy} scopeKey={scopeKey} />
             </DropdownMenuContent>
           </DropdownMenu>
           )}

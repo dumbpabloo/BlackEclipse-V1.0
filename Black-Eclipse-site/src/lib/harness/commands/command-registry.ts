@@ -12,6 +12,7 @@ import type { TranslationKey } from "@/lib/i18n/types";
 import { APP_TABS } from "@/lib/app-tabs";
 import { autonomyCommandSpecs } from "./command-specs-autonomy";
 import { devCommandSpecs } from "./command-specs-dev";
+import { modeCommandSpecs } from "./command-specs-modes";
 
 export type CommandCategory =
   | "runtime"
@@ -54,6 +55,8 @@ export type CommandHandlerType =
   | "profile"
   /** Runs as a normal agent turn after the query is rewritten (e.g. `/skill`). */
   | "agent"
+  /** Applied by the client composer (per-chat preference); never routed server-side. */
+  | "client"
   | "unsupported";
 
 export type CommandExecutionMode = "sync" | "async";
@@ -1287,6 +1290,7 @@ export const COMMAND_REGISTRY: readonly CommandSpec[] = [
   HELP,
   STATUS,
   COMPACT,
+  ...modeCommandSpecs(V),
   ...autonomyCommandSpecs(V),
   SKILLS,
   SKILL,

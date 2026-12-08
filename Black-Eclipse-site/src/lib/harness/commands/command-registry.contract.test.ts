@@ -5,7 +5,7 @@ import { handlers } from "./command-handlers";
 
 // Handlers that run as a normal agent turn (or switch the run profile) do not
 // dispatch through the handler table; every other handler type MUST.
-const NON_DISPATCHED: ReadonlySet<CommandHandlerType> = new Set(["agent", "profile"]);
+const NON_DISPATCHED: ReadonlySet<CommandHandlerType> = new Set(["agent", "profile", "client"]);
 
 // Completion providers the client knows how to resolve. Adding a provider means
 // adding it here and to the palette's resolver.
