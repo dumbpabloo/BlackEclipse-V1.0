@@ -76,6 +76,40 @@ def serialize_run_messages(messages: list[BaseMessage]) -> list[dict[str, Any]]:
     return out
 
 
+def dedupe_tool_messages(messages: list[BaseMessage]) -> list[BaseMessage]:
+    """Keep at most one ToolMessage per `tool_call_id`, in place.
+
+    A previously shipped prune bug appended a fresh copy of an old tool result
+    on every step (a replacement message got a new id, and the graph reducer
+    merges by id). Those cursors are already on disk. When one is resumed, keep
+    the copy with the most content: it is the original evidence rather than a
+    `[pruned tool result]` placeholder. The next prune pass then rewrites it with
+    its identity intact. Legitimate repeated CALLS have different call ids, so
+    this never drops a real result.
+    """
+    from langchain_core.messages import ToolMessage  # noqa: PLC0415
+
+    best: dict[str, int] = {}
+    for index, message in enumerate(messages):
+        if not isinstance(message, ToolMessage):
+            continue
+        call_id = str(getattr(message, "tool_call_id", "") or "")
+        if not call_id:
+            continue
+        previous = best.get(call_id)
+        if previous is None or len(str(message.content or "")) > len(
+            str(messages[previous].content or "")
+        ):
+            best[call_id] = index
+    keep = set(best.values())
+    return [
+        message for index, message in enumerate(messages)
+        if not isinstance(message, ToolMessage)
+        or not str(getattr(message, "tool_call_id", "") or "")
+        or index in keep
+    ]
+
+
 def checkpoint_payload_of(state: dict[str, Any]) -> dict[str, Any]:
     """A minimal terminal checkpoint payload from a final graph state."""
     return {
@@ -91,6 +125,7 @@ __all__ = [
     "MAX_CHECKPOINT_MESSAGE_CHARS",
     "MAX_RUN_MESSAGES",
     "MAX_RUN_MESSAGE_CHARS",
+    "dedupe_tool_messages",
     "serialize_messages",
     "serialize_run_messages",
     "restore_messages",

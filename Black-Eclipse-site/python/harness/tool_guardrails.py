@@ -113,6 +113,12 @@ class ToolGuardrail:
 
     mode: str = "warn"
     max_identical: int = 3
+    #: Halt after this many calls with the same name+args even when the result
+    #: text changes. Live quotes/scrapes legitimately vary between calls, so the
+    #: result hash alone never catches a period-1 retry loop.
+    max_args_repeat: int = 4
+    #: Discovery/polling tools are intentionally repeatable, but not unbounded.
+    max_repeatable: int = 8
     max_failure_streak: int = 4
     history_limit: int = 64
     observations: list[Observation] = field(default_factory=list)
@@ -139,11 +145,12 @@ class ToolGuardrail:
             return _allow()
         if self._should_reset(run_id):
             self.reset()
-        if is_repeatable(name):
-            return _allow()
 
         args_hash = args_digest(name, args)
 
+        # A detected cycle is checked FIRST, before the repeatable exemption, so
+        # a search -> invoke -> search -> invoke loop cannot hide behind
+        # `tool_search` being intentionally repeatable.
         if self.cycle_next == (name, args_hash):
             self.cycle_next = None
             return GuardrailDecision(
@@ -167,16 +174,43 @@ class ToolGuardrail:
             obs for obs in self.observations
             if obs.name == name and obs.args_hash == args_hash
         ]
+
+        if is_repeatable(name):
+            # Pollers and discovery are allowed to repeat, but not forever.
+            limit = max(2, int(self.max_repeatable) - 1)
+            if len(same) >= limit:
+                return GuardrailDecision(
+                    "halt" if self.mode == "halt" else "warn",
+                    "identical_call",
+                    len(same) + 1,
+                    f"{name!r} has been called {len(same)} times with the same "
+                    "arguments. Use the result already gathered or change the query.",
+                )
+            return _allow()
+
         needed = max(1, int(self.max_identical) - 1)
         if len(same) >= needed:
             recent = same[-needed:]
-            if len({obs.result_hash for obs in recent}) == 1:
+            repeated_result = len({obs.result_hash for obs in recent}) == 1
+            # Period-1 loops with volatile results: the same call keeps running
+            # and returning slightly different live data. Result equality alone
+            # never notices, so bound the args repetition too.
+            repeated_args = len(same) >= max(1, int(self.max_args_repeat) - 1)
+            if repeated_result:
                 return GuardrailDecision(
                     "halt" if self.mode == "halt" else "warn",
                     "identical_call",
                     len(same) + 1,
                     f"{name!r} has already returned the same result {len(same)} times. "
                     "Use the earlier result or change the arguments.",
+                )
+            if repeated_args:
+                return GuardrailDecision(
+                    "halt" if self.mode == "halt" else "warn",
+                    "identical_call",
+                    len(same) + 1,
+                    f"{name!r} has already been called {len(same)} times with the "
+                    "same arguments. Use the earlier result or change the arguments.",
                 )
         return _allow()
 

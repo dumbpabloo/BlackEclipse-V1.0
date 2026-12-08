@@ -99,6 +99,20 @@ def _message_texts(result):
     return [message.content for message in result["messages"][1:]]
 
 
+@pytest.mark.asyncio
+async def test_tool_messages_carry_their_name_so_pruning_can_protect_discovery():
+    reg = ToolRegistry()
+
+    async def handler(_args, _ctx):
+        return "schema " * 100
+
+    _add(reg, "tool_search", handler)
+    result = await ToolTurn(_deps(reg)).run(_state(("tool_search", {"query": "x"}, "c1")))
+
+    message = result["messages"][1]
+    assert message.name == "tool_search"
+
+
 def test_parallel_safe_requires_an_explicit_opt_in_and_read_permission():
     reg = ToolRegistry()
     _add(reg, "read_fast", lambda *_: None, parallel_safe=True)

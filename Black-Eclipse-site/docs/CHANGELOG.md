@@ -4,6 +4,23 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-08
+
+- **fix(runtime): pruning no longer duplicates tool results, and discovery
+  results survive the prune.** `prune_tool_messages` replaced a `ToolMessage`
+  without its `id`; `GraphState.messages` uses LangGraph `add_messages`, which
+  merges by id, so every prune pass APPENDED another copy of every old tool
+  result (a real run stored 302 tool messages for 40 calls, duplicated one
+  `tool_search` result 22×). The pruned message now keeps its original id (with a
+  stable fallback), and `tool_search`/`load_tool_schema`/`read_tool_output`
+  results are never pruned, so the model no longer loses a schema and searches
+  again. The tool guard now bounds repeated identical arguments even when live
+  results differ, checks cycles before the repeatable exemption, and caps
+  repeatable tools too; `tools_used` records a lazy `tool_invoke`'s inner target.
+  The activity feed shows each group's own count and calls them actions, not
+  model steps. docs updated: `docs/harness/architecture.md` (message-identity
+  invariant).
+
 ## 2026-12-07
 
 - **chore(git): `main` takes merge commits only, enforced by a required
