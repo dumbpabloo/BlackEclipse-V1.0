@@ -82,7 +82,7 @@ export function MonthCalendarCard({ trades, onSelectDay }: MonthCalendarCardProp
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10">
             <CalendarDays size={13} className="text-primary" />
           </span>
-          <h3 className="font-serif text-sm font-semibold text-foreground truncate">Monthly Calendar</h3>
+          <h3 className="text-sm font-semibold text-foreground truncate">Monthly Calendar</h3>
         </div>
         <div className="flex items-center gap-2">
           <div className="hidden items-center gap-2 sm:flex">

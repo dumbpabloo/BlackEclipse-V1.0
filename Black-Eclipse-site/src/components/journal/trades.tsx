@@ -190,7 +190,7 @@ export function JournalTrades({ trades, onChanged, selectedDate }: TradesProps) 
       {/* Header + controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-serif text-lg font-semibold text-foreground">Trades</h2>
+          <h2 className="text-lg font-semibold text-foreground">Trades</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {filtered.length} of {trades.length}{activeFilterCount > 0 && <span className="text-primary"> · {activeFilterCount} filter{activeFilterCount > 1 ? 's' : ''}</span>}
           </p>
@@ -230,7 +230,7 @@ export function JournalTrades({ trades, onChanged, selectedDate }: TradesProps) 
           <BrokerSyncButton onSynced={onChanged} />
           <button
             onClick={startAdding}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
           >
             <Plus size={13} /> Add Trade
           </button>
