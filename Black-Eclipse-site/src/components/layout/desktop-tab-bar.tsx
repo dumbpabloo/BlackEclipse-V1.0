@@ -187,6 +187,7 @@ export function DesktopTabBar({
   onSelectTab,
   onSelectConversation,
   onNewChat,
+  hidden = false,
 }: {
   activeTab: AppTab;
   /** The shell's live chat session: a conversation id or `null` for a fresh chat. */
@@ -198,6 +199,11 @@ export function DesktopTabBar({
   onSelectConversation?: (id: string) => void;
   /** `+` starts a fresh session and lands the new tab on the Chat page. */
   onNewChat?: () => void;
+  /**
+   * Hide the strip without unmounting it (immersive surfaces such as the
+   * Investor Eye full map). Unmounting would reset the tab list to the boot tab.
+   */
+  hidden?: boolean;
 }) {
   const t = useT();
   // Applies the persisted glass-window preference at shell boot (and tells Rust
@@ -622,7 +628,7 @@ export function DesktopTabBar({
   return (
     <div
       data-be-drag=""
-      className="desktop-tab-bar relative z-30 flex h-10 w-full shrink-0 select-none items-stretch pl-2"
+      className={cn('desktop-tab-bar relative z-30 h-10 w-full shrink-0 select-none items-stretch pl-2', hidden ? 'hidden' : 'flex')}
       onMouseDown={(event) => {
         if (event.button !== 0 || !isChromeTarget(event.target)) return;
         beginWindowDrag();

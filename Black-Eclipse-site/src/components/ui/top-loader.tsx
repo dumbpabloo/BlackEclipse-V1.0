@@ -14,7 +14,7 @@ import { DotGrid } from '@/components/ui/ascii-loader';
 // hang ("stuck at 95%"). A plain "Loading" state is honest and never appears
 // frozen at an arbitrary number. The 300ms show delay still prevents a flash on
 // fast/cached loads.
-export function TopLoader() {
+export function TopLoader({ active = true }: { active?: boolean }) {
   const [mounted, setMounted] = useState(false);
   const [left, setLeft] = useState(0);
 
@@ -43,15 +43,27 @@ export function TopLoader() {
   }, [mounted]);
 
   // Show-delay: fast fetches (<300ms) never flash the full-screen loader —
-  // kills the loader flicker on quick tab switches / cached loads.
+  // kills the loader flicker on quick tab switches / cached loads. While the
+  // boot GlobalLoader is still in the DOM, keep waiting: two stacked full-window
+  // loaders on first paint is exactly what users read as "two screen loaders".
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (!mounted) return;
-    const t = setTimeout(() => setVisible(true), 300);
+    let t: ReturnType<typeof setTimeout>;
+    const attempt = (delay: number) => {
+      t = setTimeout(() => {
+        if (document.querySelector('[data-global-loader]')) {
+          attempt(250);
+          return;
+        }
+        setVisible(true);
+      }, delay);
+    };
+    attempt(300);
     return () => clearTimeout(t);
   }, [mounted]);
 
-  if (!mounted || !visible) return null;
+  if (!mounted || !visible || !active) return null;
 
   return createPortal(
     <div

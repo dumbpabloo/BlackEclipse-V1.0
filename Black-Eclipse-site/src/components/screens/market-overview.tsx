@@ -51,9 +51,11 @@ interface MarketOverviewScreenProps {
   market?: string;
   /** Optional initial ticker to pre-fill the screener search (global search pivot). */
   initialSymbol?: string;
+  /** False while its keep-alive tab is hidden, so the loader portal stays down. */
+  active?: boolean;
 }
 
-export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, embedded = false, onMarketStatusChange, market, initialSymbol }: MarketOverviewScreenProps) {
+export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, embedded = false, onMarketStatusChange, market, initialSymbol, active = true }: MarketOverviewScreenProps) {
 
   // Ctrl/Cmd+click on any symbol row opens that symbol in a NEW browser tab
   // (deep link: /?tab=chart&symbol=XYZ boots straight into its chart), instead
@@ -1131,7 +1133,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
   if (loadingApi) {
     return (
       <>
-        <TopLoader />
+        <TopLoader active={active} />
         <div className={cn(
           "w-full py-6 space-y-6 pb-20",
           !embedded && "flex-1 overflow-y-auto h-full bg-transparent"
@@ -1171,7 +1173,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
 
   return (
     <>
-      {(loadingApi || loadingTab || loadingDashboard) && <TopLoader />}
+      {(loadingApi || loadingTab || loadingDashboard) && <TopLoader active={active} />}
       <div ref={rootRef} data-keyboard-scope="Market screener" className={cn(
         "w-full py-6 space-y-8 pb-20 relative bg-transparent",
         !embedded && "flex-1 overflow-y-auto h-full"

@@ -204,6 +204,8 @@ import { hasDesktopShell } from '@/lib/desktop/window-glass';
 import { isFocusModeShortcut, isNewChatShortcut, isSettingsShortcut, isThemeShortcut } from '@/lib/shortcuts';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { TopLoader } from '@/components/ui/top-loader';
+import { DotGrid } from '@/components/ui/ascii-loader';
+import { useInvestorEyeStore } from '@/lib/investor-eye/store';
 import { cn } from '@/lib/utils';
 
 /** Apply a typed command intent through the SAME destination store the ⌘K bar uses. */
@@ -224,9 +226,14 @@ function applyCommandUi(ui: CommandUiAction | undefined): void {
 }
 
 function ScreenSkeleton() {
-  // Chunk-load placeholder for next/dynamic screens. Kept minimal and
-  // non-competitive with TopLoader (the single real data loader).
-  return <TopLoader />;
+  // Chunk-load placeholder for next/dynamic screens. Deliberately SCOPED (it
+  // renders inside the content panel) so it never stacks a second full-window
+  // loader on top of the boot GlobalLoader or the active screen's TopLoader.
+  return (
+    <div className="flex h-full min-h-[40vh] w-full items-center justify-center">
+      <DotGrid size={34} />
+    </div>
+  );
 }
 
 function StockChatContent() {
@@ -1162,6 +1169,12 @@ function StockChatContent() {
   useEffect(() => {
     if (focusMode && activeTab !== 'chat') setFocusMode(false);
   }, [focusMode, activeTab]);
+  // Investor Eye's full map hides the shell chrome; leaving the tab must exit it.
+  const investorEyeFullPage = useInvestorEyeStore((s) => s.fullPage);
+  useEffect(() => {
+    const s = useInvestorEyeStore.getState();
+    if (s.fullPage && activeTab !== 'investor-eye') s.setFullPage(false);
+  }, [activeTab]);
   useEffect(() => {
     if (focusMode && settingsOpen) setFocusMode(false);
   }, [focusMode, settingsOpen]);
@@ -1281,7 +1294,7 @@ function StockChatContent() {
           onOpenSettings={() => setSettingsOpen(true)}
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
-          hidden={focusMode}
+          hidden={focusMode || investorEyeFullPage}
           runningConversationIds={runningConversationIds}
           queuedCounts={messageQueue.counts}
         />
@@ -1290,10 +1303,11 @@ function StockChatContent() {
           className={cn(
             'flex-1 flex flex-col relative z-10 overflow-hidden min-w-0 h-full',
             activeTab !== 'chat' &&
+              !investorEyeFullPage &&
               'glass-card before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/60 dark:before:via-white/10 before:to-transparent',
           )}
         >
-        <DesktopTabBar activeTab={activeTab} onSelectTab={setActiveTab} onNewChat={handleNewChat} conversationId={activeConversationId} conversations={conversations} onSelectConversation={handleSelectConversation} />
+        <DesktopTabBar activeTab={activeTab} onSelectTab={setActiveTab} onNewChat={handleNewChat} conversationId={activeConversationId} conversations={conversations} onSelectConversation={handleSelectConversation} hidden={investorEyeFullPage} />
         {/* ChatBot wallpaper. Sits in the main content panel (right of the
             sidebar) so it resizes with the panel and stays fully visible when
             the sidebar opens/closes. Rendered only on the chat landing (empty
@@ -1334,7 +1348,7 @@ function StockChatContent() {
           id="main-content"
           className={cn(
             'flex-1 relative w-full h-full z-10',
-            activeTab === 'charts'
+            activeTab === 'charts' || activeTab === 'investor-eye'
               ? 'overflow-hidden'
               : 'overflow-y-auto pb-[4.25rem] md:pb-0',
           )}
@@ -1535,6 +1549,7 @@ function StockChatContent() {
                     key={`${discoveryMarket ?? 'default'}:${discoverySymbol ?? ''}`}
                     market={discoveryMarket}
                     initialSymbol={discoverySymbol}
+                    active={activeTab === 'discovery'}
                     onAnalyzeTicker={(t: string, customCtx?: string) => handleInjectPrompt(t, 'research', customCtx)}
                     onSelectChartSymbol={(sym) => {
                       setSelectedChartSymbol(sym);
@@ -1709,7 +1724,7 @@ function StockChatContent() {
               is open. Mounted once here rather than per-screen; the dock gates
               on this panel's own display so it never floats over an inactive
               keep-alive tab. */}
-          {activeTab !== 'chat' && activeTab !== 'bots' && activeTab !== 'tables' && activeTab !== 'overview' && activeTab !== 'charts' && !settingsOpen && (
+          {activeTab !== 'chat' && activeTab !== 'bots' && activeTab !== 'tables' && activeTab !== 'overview' && activeTab !== 'charts' && !settingsOpen && !investorEyeFullPage && (
             <ChatDock visible />
           )}
         </div>
@@ -1718,26 +1733,26 @@ function StockChatContent() {
         </div>
         {/* Optional right column. The always-on Agent Workspace rail was removed;
             Bots keeps its scheduler and Canvas/phone docks stay conditional. */}
-        {!focusMode && (canvasOpen
+        {!focusMode && !investorEyeFullPage && (canvasOpen
           ? <CanvasPane />
           : isMobile
             ? <MobileDockHost activeTab={activeTab} />
             : activeTab === 'bots'
               ? <BotSchedulerDock />
               : null)}
-        {terminalOpen && <TerminalDock slot="right" />}
+        {terminalOpen && !investorEyeFullPage && <TerminalDock slot="right" />}
       </div>
 
       {/* Bottom-docked terminal: a real strip below the row, above the footer. */}
-      {terminalOpen && <TerminalDock slot="bottom" />}
+      {terminalOpen && !investorEyeFullPage && <TerminalDock slot="bottom" />}
       {/* Full-page terminal: an overlay, since nothing else is visible behind it. */}
-      {terminalOpen && <TerminalDock slot="full" />}
+      {terminalOpen && !investorEyeFullPage && <TerminalDock slot="full" />}
 
       {/* Phone-only primary navigation: fixed bottom bar + "More" sheet. */}
       <MobileBottomNav
         activeTab={activeTab}
         onChangeTab={setActiveTab}
-        hidden={focusMode || settingsOpen}
+        hidden={focusMode || investorEyeFullPage || settingsOpen}
       />
 
       <Dialog
