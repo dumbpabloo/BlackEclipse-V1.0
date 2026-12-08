@@ -40,14 +40,14 @@ export function RiskPanel() {
                 style={{ width: `${Math.max(2, c.score * 100)}%` }}
               />
             </div>
-            <div className="mt-0.5 text-[9px] text-muted-foreground/60">
+            <div className="mt-0.5 text-[10px] text-muted-foreground/60">
               {c.sampleSize} event{c.sampleSize === 1 ? '' : 's'}
               {c.drivers.length > 0 ? ` · ${c.drivers.slice(0, 2).join(' · ')}` : ''}
             </div>
           </div>
         ))}
       </div>
-      <div className="mt-2 border-t border-border/10 pt-1.5 text-[9px] italic text-muted-foreground/60">
+      <div className="mt-2 border-t border-border/10 pt-1.5 text-[10px] italic text-muted-foreground/60">
         Scores are decomposable event-density measures, not a market forecast.
       </div>
     </PanelShell>
@@ -57,7 +57,7 @@ export function RiskPanel() {
 function PanelShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="glass-card rounded-xl border border-white/10 dark:border-white/5 px-3 py-2.5">
-      <div className="mb-2 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">{title}</div>
+      <div className="mb-2 text-[10px] font-bold tracking-normal text-muted-foreground">{title}</div>
       {children}
     </div>
   );

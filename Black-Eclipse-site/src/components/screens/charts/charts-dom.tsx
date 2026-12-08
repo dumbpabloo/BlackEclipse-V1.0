@@ -104,13 +104,13 @@ export function DomPanel({ symbol, timeframe, trades, depth, loading = false, on
     <section className="flex h-full min-h-0 flex-col border-b border-[var(--ct-line)] bg-transparent" aria-label="Depth of market">
       <div className="flex h-[22px] shrink-0 items-center gap-1 border-b border-[var(--ct-line)] px-1.5">
         <span className="font-mono text-[10px] font-bold text-[var(--ct-text)]">{symbol}</span>
-        <span className="text-[8px] uppercase tracking-wide text-[var(--ct-dim)]">{timeframe} · dom</span>
+        <span className="text-[10px] tracking-wide text-[var(--ct-dim)]">{timeframe} · dom</span>
         <span className="flex-1" />
-        {!depth?.available && <span className="text-[8px] text-[var(--ct-dim)]" title="The venue stores no book snapshot; only traded volume is shown">no book</span>}
-        <button type="button" onClick={onStudies} className="px-1 text-[8px] uppercase tracking-wide text-[var(--ct-dim)] hover:text-[var(--ct-text)]">studies</button>
+        {!depth?.available && <span className="text-[10px] text-[var(--ct-dim)]" title="The venue stores no book snapshot; only traded volume is shown">no book</span>}
+        <button type="button" onClick={onStudies} className="px-1 text-[10px] tracking-wide text-[var(--ct-dim)] hover:text-[var(--ct-text)]">studies</button>
       </div>
 
-      <div className={cn('grid shrink-0 items-center border-b border-[var(--ct-line)] px-1 text-[8px] uppercase tracking-wide text-[var(--ct-dim)]', HEAD)}
+      <div className={cn('grid shrink-0 items-center border-b border-[var(--ct-line)] px-1 text-[10px] tracking-wide text-[var(--ct-dim)]', HEAD)}
         style={{ gridTemplateColumns: '1.05fr .8fr .8fr 1.15fr .8fr .8fr' }}>
         <span className="text-left">Vol</span>
         <span className="text-right">Bids</span>
@@ -134,7 +134,7 @@ export function DomPanel({ symbol, timeframe, trades, depth, loading = false, on
             return (
               <div
                 key={row.price}
-                className={cn('relative grid items-center px-1 font-mono text-[9px] tabular-nums', ROW, isLast && 'bg-amber-500/10')}
+                className={cn('relative grid items-center px-1 font-mono text-[10px] tabular-nums', ROW, isLast && 'bg-amber-500/10')}
                 style={{ gridTemplateColumns: '1.05fr .8fr .8fr 1.15fr .8fr .8fr' }}
               >
                 <span className="relative flex h-full items-center">
@@ -154,11 +154,11 @@ export function DomPanel({ symbol, timeframe, trades, depth, loading = false, on
         )}
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-0 border-t border-[var(--ct-line)] px-1.5 py-0.5 font-mono text-[8px] text-[var(--ct-dim)]">
-        <span><span className="uppercase">Vol</span> {compact(flow.buyVolume + flow.sellVolume)}</span>
-        <span><span className="uppercase">Δ</span> <span className={flow.delta >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{flow.delta > 0 ? '+' : flow.delta < 0 ? '−' : ''}{compact(Math.abs(flow.delta))}</span></span>
-        {range && <span><span className="uppercase">Range</span> {fmtPrice(range.low)}–{fmtPrice(range.high)}</span>}
-        <span><span className="uppercase">Spread</span> {bestBid != null && bestAsk != null ? fmtPrice(Math.max(0, bestAsk - bestBid)) : '—'}</span>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-0 border-t border-[var(--ct-line)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--ct-dim)]">
+        <span><span className="">Vol</span> {compact(flow.buyVolume + flow.sellVolume)}</span>
+        <span><span className="">Δ</span> <span className={flow.delta >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{flow.delta > 0 ? '+' : flow.delta < 0 ? '−' : ''}{compact(Math.abs(flow.delta))}</span></span>
+        {range && <span><span className="">Range</span> {fmtPrice(range.low)}–{fmtPrice(range.high)}</span>}
+        <span><span className="">Spread</span> {bestBid != null && bestAsk != null ? fmtPrice(Math.max(0, bestAsk - bestBid)) : '—'}</span>
       </div>
     </section>
   );
@@ -176,11 +176,11 @@ export function TapePanel({ symbol, trades }: TapePanelProps) {
     <section className="flex h-full min-h-0 flex-col bg-transparent" aria-label="Time and sales">
       <div className="flex h-[22px] shrink-0 items-center gap-1 border-b border-[var(--ct-line)] px-1.5">
         <span className="font-mono text-[10px] font-bold text-[var(--ct-text)]">{symbol}</span>
-        <span className="text-[8px] uppercase tracking-wide text-[var(--ct-dim)]">tape</span>
+        <span className="text-[10px] tracking-wide text-[var(--ct-dim)]">tape</span>
         <span className="flex-1" />
-        <span className="font-mono text-[8px] text-[var(--ct-dim)]">{rows.length ? `${rows.length} prints` : '—'}</span>
+        <span className="font-mono text-[10px] text-[var(--ct-dim)]">{rows.length ? `${rows.length} prints` : '—'}</span>
       </div>
-      <div className={cn('grid shrink-0 grid-cols-[1fr_1fr_.8fr] items-center border-b border-[var(--ct-line)] px-1 text-[8px] uppercase tracking-wide text-[var(--ct-dim)]', HEAD)}>
+      <div className={cn('grid shrink-0 grid-cols-[1fr_1fr_.8fr] items-center border-b border-[var(--ct-line)] px-1 text-[10px] tracking-wide text-[var(--ct-dim)]', HEAD)}>
         <span>Time</span>
         <span className="text-right">Price</span>
         <span className="text-right">Size</span>
@@ -193,7 +193,7 @@ export function TapePanel({ symbol, trades }: TapePanelProps) {
           return (
             <div
               key={`${row.ts}-${i}`}
-              className={cn('grid grid-cols-[1fr_1fr_.8fr] items-center border-b border-[var(--ct-line)] px-1 font-mono text-[9px] tabular-nums', ROW)}
+              className={cn('grid grid-cols-[1fr_1fr_.8fr] items-center border-b border-[var(--ct-line)] px-1 font-mono text-[10px] tabular-nums', ROW)}
               style={{ backgroundColor: tier > 0.5 ? 'rgba(46,189,133,0.10)' : tier > 0.25 ? 'rgba(46,189,133,0.05)' : undefined }}
             >
               <span className="text-[var(--ct-dim)]">{clock(row.ts)}</span>

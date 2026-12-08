@@ -27,7 +27,7 @@ export function PortPanel() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wide text-muted-foreground">
+      <div className="mb-1 flex items-center justify-between text-[11px] tracking-wide text-muted-foreground">
         <span>Ports in use</span>
         <button type="button" onClick={() => void refresh()} aria-label="Refresh ports" className="hover:text-foreground">
           <RefreshCw size={12} />

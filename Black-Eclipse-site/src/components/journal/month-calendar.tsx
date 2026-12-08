@@ -105,11 +105,11 @@ export function MonthCalendar({ trades, year, month, onSelectDay }: MonthCalenda
       {/* Weekday header */}
       <div className="mb-2 grid grid-cols-[repeat(7,minmax(0,1fr))_auto] gap-1.5">
         {WEEKDAYS.map((d) => (
-          <div key={d} className="text-center font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/45">
+          <div key={d} className="text-center font-mono text-[10px] font-semibold tracking-normal text-muted-foreground/45">
             {d}
           </div>
         ))}
-        <div className={cn('text-center font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/35', WEEK_COL)}>
+        <div className={cn('text-center font-mono text-[10px] font-semibold tracking-normal text-muted-foreground/35', WEEK_COL)}>
           Wk
         </div>
       </div>
@@ -175,14 +175,14 @@ export function MonthCalendar({ trades, year, month, onSelectDay }: MonthCalenda
                       <div className="mt-1.5 flex flex-col gap-[2px] overflow-hidden">
                         {dayTrades.slice(0, MAX_TRADES).map((t) => (
                           <div key={t.id} className="flex items-center justify-between gap-1 leading-tight">
-                            <span className="truncate font-mono text-[9px] text-foreground/65">{t.symbol}</span>
-                            <span className={cn('shrink-0 font-mono text-[9px] font-semibold tabular-nums', (hasRBasis(t) ? t.rMultiple : t.pnl) >= 0 ? 'text-emerald-400/90' : 'text-rose-400/90')}>
+                            <span className="truncate font-mono text-[10px] text-foreground/65">{t.symbol}</span>
+                            <span className={cn('shrink-0 font-mono text-[10px] font-semibold tabular-nums', (hasRBasis(t) ? t.rMultiple : t.pnl) >= 0 ? 'text-emerald-400/90' : 'text-rose-400/90')}>
                               {tradeLabel(t)}
                             </span>
                           </div>
                         ))}
                         {dayTrades.length > MAX_TRADES && (
-                          <span className="font-mono text-[8px] text-muted-foreground/50">
+                          <span className="font-mono text-[10px] text-muted-foreground/50">
                             +{dayTrades.length - MAX_TRADES} more
                           </span>
                         )}
@@ -205,12 +205,12 @@ export function MonthCalendar({ trades, year, month, onSelectDay }: MonthCalenda
                 )}
                 title={weekHasTrades ? `${weekTrades.length} trades this week · ${groupLabel(weekTrades)}` : 'No trades this week'}
               >
-                <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-muted-foreground/45">W{wi + 1}</span>
+                <span className="font-mono text-[10px] tracking-normal text-muted-foreground/45">W{wi + 1}</span>
                 <span className={cn('font-mono text-[11px] font-semibold tabular-nums', weekHasTrades && weekValue !== null ? (weekValue >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-muted-foreground/35')}>
                   {weekHasTrades ? groupLabel(weekTrades) : '—'}
                 </span>
                 {weekHasTrades && (
-                  <span className="font-mono text-[8px] text-muted-foreground/45">{weekTrades.length}t</span>
+                  <span className="font-mono text-[10px] text-muted-foreground/45">{weekTrades.length}t</span>
                 )}
               </div>
             </div>
@@ -221,7 +221,7 @@ export function MonthCalendar({ trades, year, month, onSelectDay }: MonthCalenda
       </div>
 
       {/* Legend + month total */}
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[9px] text-muted-foreground/60">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[10px] text-muted-foreground/60">
         <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500/60" /> Profit</span>
         <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-rose-500/60" /> Loss</span>
         <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full border border-white/10 bg-white/[0.03]" /> No trades</span>

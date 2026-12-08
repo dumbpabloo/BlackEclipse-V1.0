@@ -90,14 +90,14 @@ export function FullPageMap({
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-start justify-between gap-2 p-3">
         <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-white/10 glass-card-subtle px-2.5 py-1.5">
           <ScanEye size={14} className="text-primary" />
-          <span className="text-[10px] font-bold uppercase tracking-widest text-foreground">
+          <span className="text-[10px] font-bold tracking-normal text-foreground">
             Investor Eye
           </span>
-          <span className="hidden font-mono text-[9px] text-muted-foreground sm:inline">
+          <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">
             {eventCount} events · {marketCount} markets
           </span>
           {dataUnavailable && (
-            <span className="rounded-md border border-red-500/25 bg-red-500/10 px-1.5 py-0.5 font-mono text-[9px] text-red-300">
+            <span className="rounded-md border border-red-500/25 bg-red-500/10 px-1.5 py-0.5 font-mono text-[10px] text-red-300">
               DATA UNAVAILABLE{lastKnownAt ? ` · LAST ${formatClock(lastKnownAt, tz)}` : ''}
             </span>
           )}
@@ -112,7 +112,7 @@ export function FullPageMap({
             title="Exit full-page map (Esc)"
           >
             <Minimize2 size={12} /> Exit
-            <kbd className="ml-0.5 hidden rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[9px] sm:inline">Esc</kbd>
+            <kbd className="ml-0.5 hidden rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px] sm:inline">Esc</kbd>
           </button>
         </div>
       </div>
@@ -137,7 +137,7 @@ export function FullPageMap({
                 <X size={12} />
               </button>
             </div>
-            <div className="mt-0.5 text-[9px] text-muted-foreground">
+            <div className="mt-0.5 text-[10px] text-muted-foreground">
               Country selected on the map. Exit full page for the full intelligence panel.
             </div>
           </div>
@@ -152,7 +152,7 @@ export function FullPageMap({
         />
 
         <div className="mx-auto flex items-center gap-1 rounded-xl border border-white/10 glass-card-subtle px-2 py-1">
-          <span className="mr-1 text-[8px] font-bold uppercase tracking-widest text-muted-foreground/70">Window</span>
+          <span className="mr-1 text-[10px] font-bold tracking-normal text-muted-foreground/70">Window</span>
           {TIME_RANGES.map((r) => (
             <button
               key={r.id}

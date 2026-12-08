@@ -799,7 +799,7 @@ export function Model3dCanvas({ scene, litGroups, still, autoRotate, selected, o
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2">
         <div className="pointer-events-auto flex flex-col gap-1 rounded-md border border-white/10 bg-black/45 px-2 py-1.5 backdrop-blur-sm">
-          <label className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wide text-white/55">
+          <label className="flex items-center gap-1.5 font-mono text-[10px] tracking-wide text-white/55">
             Explode
             <input
               type="range"
@@ -811,7 +811,7 @@ export function Model3dCanvas({ scene, litGroups, still, autoRotate, selected, o
               className="h-1 w-20 accent-white/70"
             />
           </label>
-          <label className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wide text-white/55">
+          <label className="flex items-center gap-1.5 font-mono text-[10px] tracking-wide text-white/55">
             Section
             <input
               type="range"

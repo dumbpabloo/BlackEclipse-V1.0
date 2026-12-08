@@ -219,7 +219,7 @@ function VideoJobRow({
             {status?.error ?? 'The job did not succeed.'}
           </p>
           {status?.errorClass ? (
-            <span className="inline-block rounded-full border border-rose-500/25 bg-rose-500/10 px-1.5 py-px font-mono text-[9.5px] uppercase tracking-wide text-rose-300/80">
+            <span className="inline-block rounded-full border border-rose-500/25 bg-rose-500/10 px-1.5 py-px font-mono text-[9.5px] tracking-wide text-rose-300/80">
               {status.errorClass}
             </span>
           ) : null}
@@ -319,7 +319,7 @@ function StatusChip({ status, running }: { status?: VideoJobStatus; running: boo
   return (
     <span
       className={cn(
-        'ml-auto shrink-0 rounded-full border px-1.5 py-px font-mono text-[9.5px] uppercase tracking-wide',
+        'ml-auto shrink-0 rounded-full border px-1.5 py-px font-mono text-[9.5px] tracking-wide',
         running
           ? 'border-border/40 bg-accent/40 text-muted-foreground/80'
           : status?.failed || status?.timedOut

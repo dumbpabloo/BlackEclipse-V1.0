@@ -127,7 +127,7 @@ function Row({
               }}
               className={cn(CONTROL, 'w-full font-mono')}
             />
-            {jsonError && <span className="text-[9px] text-rose-300">{jsonError}</span>}
+            {jsonError && <span className="text-[10px] text-rose-300">{jsonError}</span>}
           </>
         ) : (
           <input

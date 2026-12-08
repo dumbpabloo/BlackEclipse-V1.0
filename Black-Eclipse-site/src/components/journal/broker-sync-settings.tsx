@@ -426,7 +426,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
                 <p className="text-xs font-bold text-foreground truncate flex items-center gap-1.5">
                   <Plug size={12} className={connected ? 'text-emerald-400' : 'text-muted-foreground'} />
                   {connection.label}
-                  <span className="font-mono text-[9px] font-normal text-muted-foreground">
+                  <span className="font-mono text-[10px] font-normal text-muted-foreground">
                     {connection.kind} · {connection.mode}
                   </span>
                 </p>
@@ -444,7 +444,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
                     <button
                       onClick={() => void runPreview(connection)}
                       disabled={isBusy}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-all cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
                       title="Preview without writing"
                     >
                       {isBusy && busy?.startsWith('preview') ? <Loader2 size={11} className="animate-spin" /> : <AlertTriangle size={11} />}
@@ -453,7 +453,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
                     <button
                       onClick={() => void runSync(connection)}
                       disabled={isBusy}
-                      className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/15 px-2 py-1 text-[11px] font-bold text-primary hover:bg-primary/25 transition-all cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/15 px-2 py-1 text-[11px] font-bold text-primary hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
                     >
                       {isBusy && busy?.startsWith('sync') ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
                       Sync
@@ -484,7 +484,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
                     <button
                       onClick={() => void link(connection)}
                       disabled={isBusy}
-                      className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/15 px-2 py-1 text-[11px] font-bold text-primary hover:bg-primary/25 transition-all cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/15 px-2 py-1 text-[11px] font-bold text-primary hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
                     >
                       {isBusy ? <Loader2 size={11} className="animate-spin" /> : <Link2 size={11} />}
                       Link journal
@@ -526,7 +526,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
                   </span>
                 </div>
                 <label className="flex flex-col gap-1">
-                  <span className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">
+                  <span className="text-[10px] tracking-normal font-bold text-muted-foreground">
                     Symbol map (broker = journal), one per line
                   </span>
                   <textarea
@@ -541,7 +541,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
 
                 <div className="flex flex-wrap items-end gap-2">
                   <label className="flex flex-col gap-1">
-                    <span className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">
+                    <span className="text-[10px] tracking-normal font-bold text-muted-foreground">
                       Backfill window (days)
                     </span>
                     <input
@@ -571,7 +571,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
                       }
                     }}
                     disabled={isBusy}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-all cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
                     title="Re-request the full backfill window from the broker"
                   >
                     {isBusy && busy?.startsWith('sync') ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
@@ -607,7 +607,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
 
       <div className="mt-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5 flex flex-col gap-2">
         <div>
-          <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
+          <p className="text-[10px] tracking-normal font-bold text-muted-foreground">
             Attribution rules
           </p>
           <p className="text-[10px] text-muted-foreground/70">
@@ -713,7 +713,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
           <button
             onClick={() => void addRule()}
             disabled={ruleBusy}
-            className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/15 px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/25 transition-all cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/15 px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
           >
             {ruleBusy ? <Loader2 size={10} className="animate-spin" /> : <Link2 size={10} />}
             Add rule

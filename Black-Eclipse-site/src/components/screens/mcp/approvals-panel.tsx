@@ -86,27 +86,27 @@ export function MCPApprovalsPanel({ busy, onError }: { busy: boolean; onError: (
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-mono text-foreground">{a.tool}</span>
                   <EffectBadge effect={a.effect} />
-                  <span className={cn("text-[9px] font-bold uppercase",
+                  <span className={cn("text-[10px] font-bold",
                     a.status === "approved" ? "text-emerald-400" : a.status === "consumed" ? "text-sky-400" : a.status === "denied" ? "text-rose-400" : a.status === "expired" ? "text-muted-foreground" : "text-primary")}>
                     {a.status}
                   </span>
                   {a.risk && (
-                    <span className={cn("text-[9px] font-bold uppercase", a.risk === "high" ? "text-rose-400" : "text-muted-foreground")}>
+                    <span className={cn("text-[10px] font-bold", a.risk === "high" ? "text-rose-400" : "text-muted-foreground")}>
                       {a.risk} risk
                     </span>
                   )}
-                  <span className="text-[9px] font-mono text-muted-foreground">{a.serverId}</span>
+                  <span className="text-[10px] font-mono text-muted-foreground">{a.serverId}</span>
                 </div>
                 {a.actionSummary && <p className="text-[11px] text-foreground/90 mt-1">{a.actionSummary}</p>}
                 {a.affectedData && (
-                  <p className="text-[9px] font-mono text-muted-foreground mt-1 break-all">affects: {a.affectedData}</p>
+                  <p className="text-[10px] font-mono text-muted-foreground mt-1 break-all">affects: {a.affectedData}</p>
                 )}
-                <p className="text-[9px] font-mono text-muted-foreground mt-1 break-all">digest {a.argsDigest.slice(0, 16)}…</p>
-                {a.decidedBy && <p className="text-[9px] text-muted-foreground mt-1">decided by {a.decidedBy}{a.reason ? `: ${a.reason}` : ""}</p>}
-                {a.usedAt && <p className="text-[9px] text-sky-400/80 mt-1">consumed {a.usedAt}</p>}
-                {a.expiresAt && <p className="text-[9px] text-muted-foreground mt-1">expires {a.expiresAt}</p>}
+                <p className="text-[10px] font-mono text-muted-foreground mt-1 break-all">digest {a.argsDigest.slice(0, 16)}…</p>
+                {a.decidedBy && <p className="text-[10px] text-muted-foreground mt-1">decided by {a.decidedBy}{a.reason ? `: ${a.reason}` : ""}</p>}
+                {a.usedAt && <p className="text-[10px] text-sky-400/80 mt-1">consumed {a.usedAt}</p>}
+                {a.expiresAt && <p className="text-[10px] text-muted-foreground mt-1">expires {a.expiresAt}</p>}
                 {a.requestedByRunId && (
-                  <p className="text-[9px] text-muted-foreground mt-1">
+                  <p className="text-[10px] text-muted-foreground mt-1">
                     run <span className="font-mono">{a.requestedByRunId}</span>
                   </p>
                 )}

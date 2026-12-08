@@ -95,10 +95,10 @@ export function LayerController({ active, onToggle, available, showLegend = true
   return (
     <div className={cn('glass-card rounded-xl border border-white/10 dark:border-white/5 px-3 py-2', className)}>
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <div className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+        <div className="text-[10px] font-bold tracking-normal text-muted-foreground">
           Intelligence Layers
         </div>
-        <div className="text-[9px] font-mono text-muted-foreground/60">
+        <div className="text-[10px] font-mono text-muted-foreground/60">
           {active.length}/{ALL_LAYER_IDS.length} on
         </div>
       </div>
@@ -108,7 +108,7 @@ export function LayerController({ active, onToggle, available, showLegend = true
           <div key={group.id} className="flex items-center gap-1">
             {/* Group label — colour-coded rail so the grouping reads instantly. */}
             <span
-              className="mr-0.5 select-none rounded-md px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider"
+              className="mr-0.5 select-none rounded-md px-1.5 py-0.5 text-[10px] font-bold tracking-normal"
               style={{
                 color: group.color,
                 backgroundColor: `${group.color}1f`,
@@ -134,7 +134,7 @@ export function LayerController({ active, onToggle, available, showLegend = true
                       : `${meta.name} — no data in this window`
                   }
                   className={cn(
-                    'group inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-semibold transition-all cursor-pointer',
+                    'group inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
                     on ? 'text-foreground' : 'border-transparent text-muted-foreground hover:bg-accent/40 hover:text-foreground',
                     !hasData && 'opacity-45',
                   )}
@@ -152,7 +152,7 @@ export function LayerController({ active, onToggle, available, showLegend = true
                   />
                   {meta.name}
                   {meta.phase === 2 && (
-                    <span className="rounded-sm border border-border/40 px-1 text-[8px] font-mono text-muted-foreground/70">
+                    <span className="rounded-sm border border-border/40 px-1 text-[10px] font-mono text-muted-foreground/70">
                       P2
                     </span>
                   )}
@@ -165,24 +165,24 @@ export function LayerController({ active, onToggle, available, showLegend = true
 
       {showLegend && (
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/10 pt-1.5">
-          <span className="text-[8px] font-bold uppercase tracking-widest text-muted-foreground/70">Legend</span>
+          <span className="text-[10px] font-bold tracking-normal text-muted-foreground/70">Legend</span>
           {(Object.keys(LAYER_META) as LayerId[]).map((id) => {
             const meta = LAYER_META[id];
             if (!meta.symbol && !meta.glyph) return null;
             return (
-              <span key={id} className="inline-flex items-center gap-1 text-[9px] text-muted-foreground">
+              <span key={id} className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
                 <SymbolGlyph glyph={meta.glyph} symbol={meta.symbol} color={meta.color} />
                 {meta.name}
               </span>
             );
           })}
-          <span className="text-[9px] text-muted-foreground/50">
+          <span className="text-[10px] text-muted-foreground/50">
             marker size = severity
           </span>
           {/* Explain the hollow marker, so an approximate fix is never mistaken
               for an exact position. */}
           <span
-            className="inline-flex items-center gap-1 text-[9px] text-muted-foreground/70"
+            className="inline-flex items-center gap-1 text-[10px] text-muted-foreground/70"
             title="An event known only at country level is plotted at the country centre and drawn as a hollow ring."
           >
             <span className="inline-block h-2 w-2 rounded-full border border-dashed border-muted-foreground/70" />

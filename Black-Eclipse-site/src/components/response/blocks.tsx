@@ -261,12 +261,12 @@ export function MetricGridBlock({
           const unavailable = metric.unavailable || (typeof metric.value === 'string' && isUnavailableText(metric.value));
           return (
             <div key={i} className="glass-card-subtle rounded-xl px-3 py-2.5">
-              <p className="truncate text-[11px] uppercase tracking-wide text-muted-foreground/70" title={metric.hint}>
+              <p className="truncate text-[11px] tracking-wide text-muted-foreground/70" title={metric.hint}>
                 {metric.label}
               </p>
               <div className="mt-1 flex items-baseline gap-1.5">
                 {unavailable ? (
-                  <span className="rounded border border-border/50 bg-accent/20 px-1.5 py-0.5 text-[0.75em] font-medium uppercase tracking-wide text-muted-foreground/80">
+                  <span className="rounded border border-border/50 bg-accent/20 px-1.5 py-0.5 text-[0.75em] font-medium tracking-wide text-muted-foreground/80">
                     UNAVAILABLE
                   </span>
                 ) : (
@@ -321,7 +321,7 @@ export function CitationsBlock({ title, sources }: { title?: string; sources: Ci
   }
   return (
     <div className="w-full">
-      <h4 className="mb-1.5 text-[0.8em] font-medium uppercase tracking-wider text-muted-foreground/70">
+      <h4 className="mb-1.5 text-[0.8em] font-medium tracking-normal text-muted-foreground/70">
         {title ?? 'Sources'}
       </h4>
       <ol className="space-y-2 pl-0">

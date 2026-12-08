@@ -86,7 +86,7 @@ function SourceRefs({ ids, index }: { ids: string[]; index: Map<string, number> 
   const nums = sourceMarkers(ids, index);
   if (nums.length === 0) return null;
   return (
-    <span className="ml-1 align-super text-[9px] font-medium text-primary/80" aria-label={`Sources ${nums.join(', ')}`}>
+    <span className="ml-1 align-super text-[10px] font-medium text-primary/80" aria-label={`Sources ${nums.join(', ')}`}>
       {nums.map((n) => `[${n}]`).join('')}
     </span>
   );
@@ -95,7 +95,7 @@ function SourceRefs({ ids, index }: { ids: string[]; index: Map<string, number> 
 function Section({ title, children, tone }: { title: string; children: React.ReactNode; tone?: string }) {
   return (
     <section>
-      <h4 className={cn('mb-1.5 text-[10px] font-semibold uppercase tracking-wide', tone ?? 'text-muted-foreground/80')}>
+      <h4 className={cn('mb-1.5 text-[10px] font-semibold tracking-wide', tone ?? 'text-muted-foreground/80')}>
         {title}
       </h4>
       {children}
@@ -140,10 +140,10 @@ function SourceRow({ citation, n }: { citation: ResearchCitation; n: number }) {
   return (
     <li className="rounded-lg border border-primary/15 bg-primary/[0.05] px-3 py-2.5">
       <div className="flex items-baseline gap-2">
-        <span className="shrink-0 font-mono text-[9px] text-primary/70">[{n}]</span>
+        <span className="shrink-0 font-mono text-[10px] text-primary/70">[{n}]</span>
         <span className="min-w-0 flex-1 font-semibold leading-relaxed text-foreground">{title}</span>
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-4 text-[9px] text-muted-foreground/70">
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-4 text-[10px] text-muted-foreground/70">
         <span className={cn('rounded-full border border-border/30 px-1.5 py-0.5', tm.tone)}>{tm.label}</span>
         {citation.fiscalPeriod ? <span>{citation.fiscalPeriod}</span> : null}
         {citation.currency ? <span>{citation.currency}</span> : null}
@@ -299,7 +299,7 @@ export function ResearchEvidencePanel({
                   <button
                     type="button"
                     onClick={() => setSourcesOpen(true)}
-                    className="ml-auto inline-flex items-center gap-1 rounded-full border border-border/40 px-2 py-0.5 text-[9px] text-muted-foreground transition-colors hover:text-foreground"
+                    className="ml-auto inline-flex items-center gap-1 rounded-full border border-border/40 px-2 py-0.5 text-[10px] text-muted-foreground transition-colors hover:text-foreground"
                   >
                     <FileText size={9} />
                     All sources

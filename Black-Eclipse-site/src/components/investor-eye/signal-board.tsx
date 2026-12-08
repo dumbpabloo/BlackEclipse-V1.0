@@ -40,7 +40,7 @@ export function SignalBoard({ signals, onSelect, onFocusCountry }: SignalBoardPr
             onClick={() => onSelect(signal)}
             className="group flex w-full items-start gap-2 rounded-xl border border-white/[0.06] bg-white/[0.015] px-2 py-2 text-left transition-colors hover:border-primary/30 hover:bg-primary/[0.04] cursor-pointer"
           >
-            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border font-mono text-[9px] font-bold"
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-bold"
               style={{ borderColor: `${color}66`, color, backgroundColor: `${color}14` }}
             >
               {index + 1}
@@ -50,7 +50,7 @@ export function SignalBoard({ signals, onSelect, onFocusCountry }: SignalBoardPr
                 <span className="line-clamp-2 text-[10.5px] font-medium leading-snug text-foreground/95">
                   {event.headline || event.title}
                 </span>
-                <span className="shrink-0 font-mono text-[8px] uppercase" style={{ color }}>
+                <span className="shrink-0 font-mono text-[10px]" style={{ color }}>
                   {event.severity}
                 </span>
               </span>
@@ -58,14 +58,14 @@ export function SignalBoard({ signals, onSelect, onFocusCountry }: SignalBoardPr
                 {signal.reasons.map((reason) => (
                   <span
                     key={reason}
-                    className="rounded-sm border border-white/[0.06] bg-white/[0.03] px-1 py-0.5 text-[8px] text-muted-foreground"
+                    className="rounded-sm border border-white/[0.06] bg-white/[0.03] px-1 py-0.5 text-[10px] text-muted-foreground"
                   >
                     {reason}
                   </span>
                 ))}
               </span>
               <span className="mt-1 flex items-center justify-between gap-2">
-                <span className="flex min-w-0 items-center gap-1 text-[8px] text-muted-foreground/60">
+                <span className="flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground/60">
                   <ShieldAlert size={9} />
                   <span className="truncate">{event.eventType.replace(/_/g, ' ')}</span>
                   <span>·</span>
@@ -89,7 +89,7 @@ export function SignalBoard({ signals, onSelect, onFocusCountry }: SignalBoardPr
                         }
                       }}
                       className={cn(
-                        'flex items-center gap-0.5 rounded-sm border border-border/30 px-1 py-0.5 font-mono text-[8px] text-muted-foreground hover:border-primary/40 hover:text-foreground cursor-pointer',
+                        'flex items-center gap-0.5 rounded-sm border border-border/30 px-1 py-0.5 font-mono text-[10px] text-muted-foreground hover:border-primary/40 hover:text-foreground cursor-pointer',
                         a.portfolioWeight > 0 && 'border-primary/30 text-primary',
                       )}
                       title={`${a.name}${a.portfolioWeight > 0 ? ` · ${(a.portfolioWeight * 100).toFixed(1)}% of portfolio` : ''}`}

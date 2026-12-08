@@ -25,6 +25,31 @@ function textOf(html: string): string {
   return html.replace(/<[^>]+>/g, '');
 }
 
+describe('ActivityFeed — counts', () => {
+  it('shows each group own size and counts actions, not model steps', () => {
+    const item = (id: string, name: string): ActivityItem => ({
+      id, kind: 'tool', name, label: name, status: 'completed',
+    });
+    const interleaved: ActivityItem[] = [
+      item('s1', 'tool_search'),
+      item('i1', 'tool_invoke'),
+      item('s2', 'tool_search'),
+      item('i2', 'tool_invoke'),
+      item('i3', 'tool_invoke'),
+      item('i4', 'tool_invoke'),
+    ];
+    const text = textOf(renderToStaticMarkup(<ActivityFeed activities={interleaved} status="completed" />));
+
+    // 6 activity items, but they are actions (tool calls), not model steps.
+    expect(text).toContain('6 actions');
+    expect(text).not.toContain('6 steps');
+
+    // Each Actions group prints its own length (1 then 3), not the run total.
+    expect(text).toMatch(/Actions1/);
+    expect(text).toMatch(/Actions3/);
+  });
+});
+
 describe('ActivityFeed — change ownership', () => {
   it('attaches a change to the tool call that made it, not the read before it', () => {
     const html = renderToStaticMarkup(<ActivityFeed activities={activities} changes={changes} status="completed" />);

@@ -50,7 +50,7 @@ function newSlide(deck: DeckSpec, layout: SlideLayout = 'bullets'): Slide {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground/60">{label}</span>
+      <span className="text-[10px] font-medium tracking-wide text-muted-foreground/60">{label}</span>
       {children}
     </label>
   );
@@ -223,7 +223,7 @@ export default function PresentationEditor({
             aria-label={`Slide ${index + 1}: ${deckSlideTitle(slide)}`}
           >
             <SlideThumbnail deck={deck} slide={slide} page={index + 1} />
-            <span className="absolute bottom-0.5 right-1 rounded bg-black/60 px-1 text-[9px] text-white/80">{index + 1}</span>
+            <span className="absolute bottom-0.5 right-1 rounded bg-black/60 px-1 text-[10px] text-white/80">{index + 1}</span>
           </button>
         ))}
         {editable ? (

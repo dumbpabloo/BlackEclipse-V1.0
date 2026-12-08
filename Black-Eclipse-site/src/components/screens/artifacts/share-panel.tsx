@@ -75,7 +75,7 @@ export function ShareLinkRow({
       <div className="flex items-center gap-2">
         <Link2 size={12} className="shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-foreground/80">{share.id}</span>
-        <span className={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[9px] uppercase tracking-wide',
+        <span className={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[10px] tracking-wide',
           revoked ? 'bg-white/5 text-muted-foreground/60' : 'bg-emerald-500/15 text-emerald-300')}>
           {shareExpiryLabel(share)}
         </span>
@@ -123,14 +123,14 @@ export function CommentRow({
 }) {
   return (
     <li className="flex items-start gap-1.5 text-[10.5px]">
-      <span className="mt-0.5 shrink-0 rounded bg-white/5 px-1 text-[9px] uppercase tracking-wide text-muted-foreground/60">
+      <span className="mt-0.5 shrink-0 rounded bg-white/5 px-1 text-[10px] tracking-wide text-muted-foreground/60">
         {anchorLabel(comment)}
       </span>
       <span className="min-w-0 flex-1 break-words text-foreground/80">{comment.body}</span>
       {comment.status === 'queued' ? (
-        <span className="shrink-0 text-[9px] text-emerald-300/80">Queued</span>
+        <span className="shrink-0 text-[10px] text-emerald-300/80">Queued</span>
       ) : onQueue ? (
-        <button type="button" onClick={() => onQueue(comment)} className="shrink-0 text-[9px] text-primary hover:underline">
+        <button type="button" onClick={() => onQueue(comment)} className="shrink-0 text-[10px] text-primary hover:underline">
           Send to chat
         </button>
       ) : null}
@@ -160,7 +160,7 @@ export function ChannelDeliveryView({
   const inputClass = 'w-full rounded-md border border-border/30 bg-transparent px-1.5 py-1 text-[10.5px]';
   return (
     <div className="mt-2 rounded-md border border-border/25 p-2">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground/60">Send to a channel</p>
+      <p className="text-[10px] tracking-wide text-muted-foreground/60">Send to a channel</p>
       <div className="mt-1 flex items-center gap-1.5">
         <select value={kind} onChange={(e) => onChange({ kind: e.target.value })}
           aria-label="Channel kind" className="rounded-md border border-border/30 bg-transparent px-1 py-0.5 text-[10.5px]">

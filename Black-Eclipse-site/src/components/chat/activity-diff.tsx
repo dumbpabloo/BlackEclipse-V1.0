@@ -128,7 +128,7 @@ export function ChangeDiagnosticsList({ diagnostics }: { diagnostics: ChangeDiag
     <ul className="m-0 grid list-none gap-1 border border-amber-500/20 bg-amber-500/[0.04] p-1.5 pl-2 text-[10.5px]">
       {shown.slice(0, 5).map((item, index) => (
         <li key={`${item.line ?? 0}:${item.column ?? 0}:${index}`} className="flex min-w-0 gap-1.5">
-          <span className={cn('shrink-0 font-mono uppercase', SEVERITY_TONE[item.severity])}>
+          <span className={cn('shrink-0 font-mono', SEVERITY_TONE[item.severity])}>
             {item.severity}
           </span>
           {item.line != null && (

@@ -43,7 +43,7 @@ function Cta({ label, onClick }: { label: string; onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground"
+      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] font-medium tracking-normal text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground"
     >
       {label}
       <ArrowUpRight size={11} />
@@ -58,7 +58,7 @@ export function PnlAttributionCard({ data }: { data: HomeData }) {
     <HomeCard>
       <Title
         title="What moved your book"
-        right={<span className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">today</span>}
+        right={<span className="text-[10px] tracking-normal text-muted-foreground/50">today</span>}
       />
       {data.positionsLoading ? (
         <div className="mt-4 h-16 animate-pulse rounded-xl bg-white/[0.03]" />
@@ -108,7 +108,7 @@ export function ActionListCard({ data }: { data: HomeData }) {
     <HomeCard>
       <Title
         title="Needs a look"
-        right={<span className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">{data.actionList.length} flagged</span>}
+        right={<span className="text-[10px] tracking-normal text-muted-foreground/50">{data.actionList.length} flagged</span>}
       />
       {data.historyLoading ? (
         <div className="mt-4 h-16 animate-pulse rounded-xl bg-white/[0.03]" />
@@ -129,7 +129,7 @@ export function ActionListCard({ data }: { data: HomeData }) {
                 title="Create a ±3% alert"
                 className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
               >
-                {alerted[row.symbol] === 'ok' ? <span className="text-[9px] text-emerald-400">set</span> : <Bell size={12} />}
+                {alerted[row.symbol] === 'ok' ? <span className="text-[10px] text-emerald-400">set</span> : <Bell size={12} />}
               </button>
             </div>
           ))}
@@ -146,7 +146,7 @@ export function MarketSessionsCard({ data }: { data: HomeData }) {
     <HomeCard>
       <Title
         title="Market sessions"
-        right={<span className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">{open} open now</span>}
+        right={<span className="text-[10px] tracking-normal text-muted-foreground/50">{open} open now</span>}
       />
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
         {data.sessions.map((session) => (
@@ -154,12 +154,12 @@ export function MarketSessionsCard({ data }: { data: HomeData }) {
             <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', session.status === 'open' ? 'bg-emerald-400' : 'bg-white/25')} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-foreground/80">{session.name}</span>
-              <span className="block text-[9px] text-muted-foreground/60">{session.localTime} · {session.hours}</span>
+              <span className="block text-[10px] text-muted-foreground/60">{session.localTime} · {session.hours}</span>
             </span>
           </div>
         ))}
       </div>
-      <p className="mt-3 text-[9px] text-muted-foreground/45">Local exchange hours in each market&apos;s own time zone. Weekends are closed; holidays are not checked.</p>
+      <p className="mt-3 text-[10px] text-muted-foreground/45">Local exchange hours in each market&apos;s own time zone. Weekends are closed; holidays are not checked.</p>
     </HomeCard>
   );
 }
@@ -174,28 +174,28 @@ export function RiskCard({ data }: { data: HomeData }) {
       ) : (
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="rounded-xl bg-white/[0.025] px-3 py-2.5">
-            <p className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/60">Volatility</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground/60">Volatility</p>
             <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{risk.volatilityPct == null ? '—' : `${risk.volatilityPct.toFixed(1)}%`}</p>
-            <p className="text-[9px] text-muted-foreground/50">annualised</p>
+            <p className="text-[10px] text-muted-foreground/50">annualised</p>
           </div>
           <div className="rounded-xl bg-white/[0.025] px-3 py-2.5">
-            <p className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/60">Max drawdown</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground/60">Max drawdown</p>
             <p className="mt-1 text-lg font-semibold tabular-nums text-rose-400">{risk.maxDrawdownPct == null ? '—' : `${risk.maxDrawdownPct.toFixed(1)}%`}</p>
-            <p className="text-[9px] text-muted-foreground/50">recent window</p>
+            <p className="text-[10px] text-muted-foreground/50">recent window</p>
           </div>
           <div className="rounded-xl bg-white/[0.025] px-3 py-2.5">
-            <p className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/60">Beta</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground/60">Beta</p>
             <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{risk.beta == null ? '—' : risk.beta.toFixed(2)}</p>
-            <p className="text-[9px] text-muted-foreground/50">vs benchmark</p>
+            <p className="text-[10px] text-muted-foreground/50">vs benchmark</p>
           </div>
           <div className="rounded-xl bg-white/[0.025] px-3 py-2.5">
-            <p className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/60">Top weight</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground/60">Top weight</p>
             <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{formatPct(risk.concentrationPct)}</p>
-            <p className="text-[9px] text-muted-foreground/50">single name</p>
+            <p className="text-[10px] text-muted-foreground/50">single name</p>
           </div>
         </div>
       )}
-      <p className="mt-3 text-[9px] text-muted-foreground/45">Computed from your holdings&apos; daily closes; not a forecast.</p>
+      <p className="mt-3 text-[10px] text-muted-foreground/45">Computed from your holdings&apos; daily closes; not a forecast.</p>
     </HomeCard>
   );
 }
@@ -244,9 +244,9 @@ export function SectorRotationCard({ data }: { data: HomeData }) {
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {data.rotation.map((group) => (
             <div key={group.tone} className="rounded-xl bg-white/[0.025] px-3 py-2.5">
-              <p className={cn('text-[10px] font-medium uppercase tracking-[0.1em]', ROTATION_TONE[group.tone])}>{group.label}</p>
+              <p className={cn('text-[10px] font-medium tracking-normal', ROTATION_TONE[group.tone])}>{group.label}</p>
               <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{group.count}</p>
-              <p className="mt-0.5 line-clamp-2 text-[9px] text-muted-foreground/60">{group.sectors.join(', ') || '—'}</p>
+              <p className="mt-0.5 line-clamp-2 text-[10px] text-muted-foreground/60">{group.sectors.join(', ') || '—'}</p>
             </div>
           ))}
         </div>
@@ -284,7 +284,7 @@ export function RelativePerformanceCard({ data }: { data: HomeData }) {
           ))}
         </div>
       )}
-      <p className="mt-2 text-[9px] text-muted-foreground/45">~1 month vs {data.benchmark?.label ?? 'benchmark'}. Positive means ahead.</p>
+      <p className="mt-2 text-[10px] text-muted-foreground/45">~1 month vs {data.benchmark?.label ?? 'benchmark'}. Positive means ahead.</p>
     </HomeCard>
   );
 }
@@ -294,8 +294,8 @@ export function AlertsStripCard({ data }: { data: HomeData }) {
     <HomeCard>
       <Title title="Alerts" right={<Bell size={14} className="text-white/50" />} />
       <div className="mt-3 flex items-center gap-5">
-        <div><p className="text-lg font-semibold tabular-nums text-foreground">{data.activeAlerts}</p><p className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">active</p></div>
-        <div><p className="text-lg font-semibold tabular-nums text-foreground">{data.alerts.length}</p><p className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">total</p></div>
+        <div><p className="text-lg font-semibold tabular-nums text-foreground">{data.activeAlerts}</p><p className="text-[10px] tracking-normal text-muted-foreground/60">active</p></div>
+        <div><p className="text-lg font-semibold tabular-nums text-foreground">{data.alerts.length}</p><p className="text-[10px] tracking-normal text-muted-foreground/60">total</p></div>
       </div>
       <div className="mt-3 space-y-1.5">
         {data.recentAlerts.length === 0 ? (
@@ -304,7 +304,7 @@ export function AlertsStripCard({ data }: { data: HomeData }) {
           data.recentAlerts.map((alert) => (
             <div key={alert.id} className="flex items-center gap-2 text-[11px]">
               <span className="min-w-0 flex-1 truncate text-foreground/85">{alert.name}</span>
-              <span className="shrink-0 text-[9px] text-muted-foreground/60">{alert.lastFiredAt ? formatAge(alert.lastFiredAt) : alert.status}</span>
+              <span className="shrink-0 text-[10px] text-muted-foreground/60">{alert.lastFiredAt ? formatAge(alert.lastFiredAt) : alert.status}</span>
             </div>
           ))
         )}
@@ -316,7 +316,7 @@ export function AlertsStripCard({ data }: { data: HomeData }) {
 
 export function DataFreshness({ data }: { data: HomeData }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 text-[9px] uppercase tracking-[0.12em] text-muted-foreground/40">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 text-[10px] tracking-normal text-muted-foreground/40">
       <span>JDDS · {data.updatedAt ? formatAge(data.updatedAt) : 'connecting'}</span>
       <span>Earnings · {data.earningsSource}</span>
       <span>Quotes · {data.displayCurrency}</span>
@@ -327,7 +327,7 @@ export function DataFreshness({ data }: { data: HomeData }) {
 
 export function AlertsShortcutHint() {
   return (
-    <span className="inline-flex items-center gap-1 text-[9px] uppercase tracking-[0.12em] text-muted-foreground/40">
+    <span className="inline-flex items-center gap-1 text-[10px] tracking-normal text-muted-foreground/40">
       <Shield size={10} /> J/K navigate · Enter open · A alert · R refresh · / search
     </span>
   );

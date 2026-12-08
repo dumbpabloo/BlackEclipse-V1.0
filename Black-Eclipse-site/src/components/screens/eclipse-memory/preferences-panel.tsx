@@ -124,7 +124,7 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
           { label: "Remembered", value: String(active.length) },
         ].map((item) => (
           <div key={item.label} className="rounded-2xl border border-white/10 glass-card p-3">
-            <p className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">{item.label}</p>
+            <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{item.label}</p>
             <p className="mt-1 text-[15px] font-semibold capitalize text-foreground">{item.value}</p>
           </div>
         ))}
@@ -152,7 +152,7 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
       <div className="mb-3">
         <Section title="Learning controls" icon={Sparkles}>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Mode</span>
+            <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Mode</span>
             {([
               { value: "off", label: "Off", hint: "No inference at all." },
               { value: "ask", label: "Ask first", hint: "Propose an inert inference for confirmation." },
@@ -175,7 +175,7 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
             ))}
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Dimensions</span>
+            <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Dimensions</span>
             {summary.dimensions.map((dimension) => (
               <button
                 key={dimension.id}
@@ -193,7 +193,7 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
               </button>
             ))}
           </div>
-          <p className="mt-2 text-[9px] text-muted-foreground/80">
+          <p className="mt-2 text-[10px] text-muted-foreground/80">
             Turning a dimension off stops NEW evidence for it; existing evidence and remembered preferences stay until you forget them.
           </p>
         </Section>
@@ -220,11 +220,11 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
                         <div className="flex flex-wrap items-center gap-1.5">
                           <TypeBadge type="preference" />
                           <span className="text-[10px] font-semibold text-primary">{dimensionLabel(dimension)}</span>
-                          <span className="text-[9px] text-muted-foreground">{confidenceLabel(suggestion.confidence)} confidence</span>
+                          <span className="text-[10px] text-muted-foreground">{confidenceLabel(suggestion.confidence)} confidence</span>
                         </div>
                         <p className="mt-1.5 text-[12px] text-foreground/95">{suggestion.content}</p>
                         {suggestion.reason && <p className="mt-1 text-[10px] text-muted-foreground">{suggestion.reason}</p>}
-                        <div className="mt-2 flex flex-wrap gap-1.5 text-[9px] text-muted-foreground">
+                        <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] text-muted-foreground">
                           <span className="rounded-full border border-border/30 px-2 py-0.5">{runs} runs</span>
                           <span className="rounded-full border border-border/30 px-2 py-0.5">{count} observations</span>
                           {typeof evidence.evidenceText === "string" && evidence.evidenceText ? (
@@ -271,11 +271,11 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
                         <div className="flex flex-wrap items-center gap-1.5">
                           <TypeBadge type={memory.memoryType} />
                           <span className="text-[10px] font-semibold text-foreground/80">{dimensionLabel(dimension)}</span>
-                          <span className="text-[9px] text-muted-foreground">{confidenceLabel(memory.confidence)}</span>
+                          <span className="text-[10px] text-muted-foreground">{confidenceLabel(memory.confidence)}</span>
                           <OriginBadge memory={memory} />
                         </div>
                         <p className="mt-1.5 text-[12px] text-foreground/95">{memory.content}</p>
-                        <p className="mt-1 text-[9px] text-muted-foreground">
+                        <p className="mt-1 text-[10px] text-muted-foreground">
                           {memory.scope}{memory.scopeId ? `:${memory.scopeId}` : ""} · confirmed {String(memory.lastConfirmedAt || memory.updatedAt || "").slice(0, 10)}
                         </p>
                       </div>
@@ -310,7 +310,7 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
                         <span className="font-semibold">{dimensionLabel(group.dimension)}</span>
                         <span className="text-muted-foreground"> → {group.value}</span>
                       </p>
-                      <span className="text-[9px] text-muted-foreground">
+                      <span className="text-[10px] text-muted-foreground">
                         {group.distinctRuns} runs · {group.observationCount} observations
                       </span>
                     </div>
@@ -318,7 +318,7 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
                       <div className="h-full rounded-full bg-primary/70" style={{ width: `${width}%` }} />
                     </div>
                     {group.evidenceText && (
-                      <p className="mt-1.5 truncate text-[9px] text-muted-foreground/80">“{group.evidenceText}”</p>
+                      <p className="mt-1.5 truncate text-[10px] text-muted-foreground/80">“{group.evidenceText}”</p>
                     )}
                   </div>
                 );
@@ -326,7 +326,7 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
             </div>
           )}
           <PaginationFooter pagination={observationsPage} label="evidence groups" />
-          <p className="mt-2 text-[9px] text-muted-foreground/80">
+          <p className="mt-2 text-[10px] text-muted-foreground/80">
             Evidence is a bounded excerpt of the trigger phrase, never the full transcript. Secrets and current financial facts are never inferred.
           </p>
         </Section>

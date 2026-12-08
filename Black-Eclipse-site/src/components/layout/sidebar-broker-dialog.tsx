@@ -562,13 +562,13 @@ function SidebarBrokerDialog({
         <DialogHeader className="shrink-0 border-b border-border/10 px-5 py-3.5">
           <DialogTitle className="flex items-center gap-2 pr-12 text-sm font-semibold">
             <Handshake size={15} className="text-muted-foreground" /> Broker connection
-            <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-sky-300">
+            <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-sky-300">
               {kindBadge(selected?.kind)}
             </span>
             {selected && (
               <span
                 className={cn(
-                  "rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide",
+                  "rounded-full border px-1.5 py-0.5 text-[10px] font-bold tracking-wide",
                   armed
                     ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
                     : selected.status === "connected"
@@ -580,7 +580,7 @@ function SidebarBrokerDialog({
               </span>
             )}
             {selected?.mode === "live" && (
-              <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-rose-300">
+              <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-rose-300">
                 live
               </span>
             )}
@@ -627,7 +627,7 @@ function SidebarBrokerDialog({
                       )}
                     />
                     <span className="max-w-[10rem] truncate">{connection.label}</span>
-                    <span className="uppercase opacity-60">{connection.mode}</span>
+                    <span className="opacity-60">{connection.mode}</span>
                   </button>
                 );
               })}
@@ -798,7 +798,7 @@ function SidebarBrokerDialog({
                         <StatTile label="Magic" value={String(selected.config?.magic ?? "—")} />
                         <StatTile label="Max margin" value={String(selected.config?.maxMargin ?? "—")} />
                       </div>
-                      <p className="truncate font-mono text-[9px] text-muted-foreground">
+                      <p className="truncate font-mono text-[10px] text-muted-foreground">
                         {String(selected.config?.terminalPath ?? "no terminal path")}
                       </p>
                       {editOpen && (
@@ -848,7 +848,7 @@ function SidebarBrokerDialog({
                         action={
                           <span
                             className={cn(
-                              "rounded-full border px-2 py-0.5 text-[8.5px] font-bold uppercase",
+                              "rounded-full border px-2 py-0.5 text-[8.5px] font-bold",
                               armed
                                 ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
                                 : "border-border/30 text-muted-foreground",

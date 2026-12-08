@@ -173,7 +173,7 @@ function Header({ event, onClose, headline, onOpen, wide }: { event: NormalizedE
       <div className={cn('min-w-0', wide && 'max-w-[70%]')}>
         <div className="mb-1 flex flex-wrap items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: severityColor(event.severity) }} />
-          <span className="text-[10px] font-mono uppercase tracking-wide text-muted-foreground">
+          <span className="text-[10px] font-mono tracking-wide text-muted-foreground">
             {event.eventType.replace(/_/g, ' ')} · {event.severity}
           </span>
           <SourceBadge count={event.sourceCount} outlets={event.sources.length > 0 ? new Set(event.sources.map((s) => s.name)).size : undefined} />
@@ -182,7 +182,7 @@ function Header({ event, onClose, headline, onOpen, wide }: { event: NormalizedE
               explicitly so a retained observation never reads as freshly live. */}
           {event.replayed && (
             <span
-              className="rounded-sm border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-mono text-amber-300"
+              className="rounded-sm border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-mono text-amber-300"
               title="Observed in an earlier ingestion cycle and retained for this window; not re-fetched in the latest cycle."
             >
               retained
@@ -197,7 +197,7 @@ function Header({ event, onClose, headline, onOpen, wide }: { event: NormalizedE
         {onOpen && !wide && (
           <button
             onClick={onOpen}
-            className="flex items-center gap-1 rounded-lg border border-primary/25 bg-primary/10 px-2 py-1 text-[9px] font-semibold text-foreground hover:bg-primary/15 cursor-pointer"
+            className="flex items-center gap-1 rounded-lg border border-primary/25 bg-primary/10 px-2 py-1 text-[10px] font-semibold text-foreground hover:bg-primary/15 cursor-pointer"
             title="Open the full dossier (or double-click the panel)"
           >
             <Maximize2 size={10} /> Open dossier
@@ -236,7 +236,7 @@ function SourceBadge({ count, outlets }: { count: number; outlets?: number }) {
         : 'border-border/40 text-muted-foreground';
   return (
     <span
-      className={cn('rounded-sm border px-1.5 py-0.5 text-[9px] font-mono', style)}
+      className={cn('rounded-sm border px-1.5 py-0.5 text-[10px] font-mono', style)}
       title={
         outlets !== undefined && outlets !== count
           ? `${outlets} distinct outlet(s) across ${count} captured source(s)`
@@ -293,12 +293,12 @@ function WhatHappened({ event, article }: { event: NormalizedEvent; article: Art
               it reads as a code fragment, not a sentence. */}
           <button
             onClick={() => setShowRaw((v) => !v)}
-            className="text-[9px] text-primary/80 hover:text-primary hover:underline cursor-pointer"
+            className="text-[10px] text-primary/80 hover:text-primary hover:underline cursor-pointer"
           >
             {showRaw ? 'hide the raw event record' : "show the source's raw event record"}
           </button>
           {showRaw && (
-            <div className="rounded-md border border-border/25 px-2 py-1 font-mono text-[9px] leading-relaxed text-muted-foreground">
+            <div className="rounded-md border border-border/25 px-2 py-1 font-mono text-[10px] leading-relaxed text-muted-foreground">
               {event.title}
             </div>
           )}
@@ -334,12 +334,12 @@ function Actors({ event }: { event: NormalizedEvent }) {
               <span className="min-w-0 truncate text-[11px] font-medium text-foreground">{a.name}</span>
               <span className="flex shrink-0 items-center gap-1">
                 {type && (
-                  <span className="rounded-sm border border-border/40 px-1 font-mono text-[9px] text-muted-foreground">
+                  <span className="rounded-sm border border-border/40 px-1 font-mono text-[10px] text-muted-foreground">
                     {type}
                   </span>
                 )}
                 {a.countryCode && (
-                  <span className="font-mono text-[9px] text-muted-foreground/70">{country?.name ?? a.countryCode}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground/70">{country?.name ?? a.countryCode}</span>
                 )}
               </span>
             </div>
@@ -347,7 +347,7 @@ function Actors({ event }: { event: NormalizedEvent }) {
         })}
       </div>
       {event.providerCodes?.cameoRoot && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px] text-muted-foreground/60">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground/60">
           <span className="font-mono">CAMEO {event.providerCodes.cameoRoot}</span>
           {event.providerCodes.goldstein !== undefined && (
             <span className="font-mono">Goldstein {event.providerCodes.goldstein}</span>
@@ -378,7 +378,7 @@ function WhereAndWhen({ event, onSelectCountry }: { event: NormalizedEvent; onSe
         <Row label="Coordinates" value={`${event.lat.toFixed(3)}, ${event.lon.toFixed(3)}`} />
       )}
       {method && (
-        <div className="mt-0.5 text-[9px] italic text-muted-foreground/60">location: {method}</div>
+        <div className="mt-0.5 text-[10px] italic text-muted-foreground/60">location: {method}</div>
       )}
       {event.countries.length > 0 && (
         <div className="mt-1.5 flex flex-wrap gap-1">
@@ -448,7 +448,7 @@ function Entities({ eventId }: { eventId?: string }) {
       <div className="space-y-1">
         {Object.entries(grouped).map(([kind, refs]) => (
           <div key={kind} className="flex items-start gap-2">
-            <span className="w-16 shrink-0 text-[9px] uppercase tracking-wide text-muted-foreground/70">{kind}</span>
+            <span className="w-16 shrink-0 text-[10px] tracking-wide text-muted-foreground/70">{kind}</span>
             <div className="flex flex-wrap gap-1">
               {refs.slice(0, 10).map((r) => (
                 <span key={`${kind}-${r.entityId}`} className="glass-card-subtle rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
@@ -456,7 +456,7 @@ function Entities({ eventId }: { eventId?: string }) {
                 </span>
               ))}
               {refs.length > 10 && (
-                <span className="text-[9px] text-muted-foreground/60">+{refs.length - 10}</span>
+                <span className="text-[10px] text-muted-foreground/60">+{refs.length - 10}</span>
               )}
             </div>
           </div>
@@ -492,7 +492,7 @@ function Evidence({ sources, sourceCount }: { sources: SourceRef[]; sourceCount:
               <div className="min-w-0">
                 <span className="text-[10px] font-medium text-foreground">{s.name}</span>
                 {s.publishedAt && (
-                  <span className="ml-1 font-mono text-[9px] text-muted-foreground/60">{formatUtc(s.publishedAt)}</span>
+                  <span className="ml-1 font-mono text-[10px] text-muted-foreground/60">{formatUtc(s.publishedAt)}</span>
                 )}
               </div>
               {s.url ? (
@@ -500,7 +500,7 @@ function Evidence({ sources, sourceCount }: { sources: SourceRef[]; sourceCount:
                   href={s.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex shrink-0 items-center gap-0.5 text-[9px] text-primary hover:underline"
+                  className="flex shrink-0 items-center gap-0.5 text-[10px] text-primary hover:underline"
                   title={s.url}
                 >
                   open <ExternalLink size={9} />
@@ -509,12 +509,12 @@ function Evidence({ sources, sourceCount }: { sources: SourceRef[]; sourceCount:
             </div>
           ))}
           {sources.length > 12 && (
-            <div className="text-[9px] text-muted-foreground/60">+{sources.length - 12} more sources</div>
+            <div className="text-[10px] text-muted-foreground/60">+{sources.length - 12} more sources</div>
           )}
           {/* Provider counts vs what we actually captured — never let a large
               number imply corroboration we did not verify. */}
           {sourceCount > sources.length && (
-            <div className="text-[9px] text-muted-foreground/60">
+            <div className="text-[10px] text-muted-foreground/60">
               The provider counted {sourceCount} sources; {sources.length} were individually captured
               {distinctUrls.size > 0 ? ` (${distinctUrls.size} distinct article${distinctUrls.size === 1 ? '' : 's'})` : ''}.
             </div>
@@ -588,7 +588,7 @@ function EventTimeline({ event }: { event: NormalizedEvent }) {
       <div className="space-y-1">
         {ordered.slice(0, 8).map((s, i) => (
           <div key={`${s.label}-${s.iso}-${i}`} className="flex items-baseline gap-2">
-            <span className="w-20 shrink-0 font-mono text-[9px] text-muted-foreground/70">
+            <span className="w-20 shrink-0 font-mono text-[10px] text-muted-foreground/70">
               {timeInZone(s.iso, tz)}
             </span>
             <span className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground">{s.label}</span>
@@ -604,7 +604,7 @@ function EventTimeline({ event }: { event: NormalizedEvent }) {
 function Block({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="mb-1 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{title}</div>
+      <div className="mb-1 text-[11px] font-bold tracking-normal text-muted-foreground">{title}</div>
       {hint && <div className="mb-1 text-[11px] italic text-muted-foreground/70">{hint}</div>}
       {children}
     </div>

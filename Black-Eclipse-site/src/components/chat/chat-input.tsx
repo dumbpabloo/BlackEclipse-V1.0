@@ -740,7 +740,7 @@ export function ChatInput({
                   ) : (
                     <span className="min-w-0 flex-1 truncate">{file.name}</span>
                   )}
-                  <span className="shrink-0 rounded-full bg-accent/40 px-1.5 py-0.5 text-[8.5px] font-medium uppercase tracking-wide text-muted-foreground/70">
+                  <span className="shrink-0 rounded-full bg-accent/40 px-1.5 py-0.5 text-[8.5px] font-medium tracking-wide text-muted-foreground/70">
                     {originLabel(file.origin)}
                   </span>
                   {onRemoveAttachment && (
@@ -788,7 +788,7 @@ export function ChatInput({
                 ? <GhostAvatar spec={ghostSpecFromId(m.id)} size={16} title={m.name} />
                 : <BotAvatar botId={m.id} spec={avatarFor(mentionAvatars, m.id)} size={16} title={m.name} />}
               @{m.name}
-              <span className="ml-0.5 rounded-full bg-accent/40 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground/70">
+              <span className="ml-0.5 rounded-full bg-accent/40 px-1.5 py-0.5 text-[10px] tracking-wide text-muted-foreground/70">
                 {m.kind}
               </span>
             </span>
@@ -840,7 +840,7 @@ export function ChatInput({
       <form ref={formRef} onSubmit={handleSubmit} aria-busy={busy} data-voice={voiceActive ? 'active' : undefined} data-shell={shellMode ? 'active' : undefined} className={cn('relative flex flex-col w-full glass-composer border rounded-3xl px-1.5 sm:px-3 py-1.5 shadow-lg shadow-black/20 transition-colors overflow-visible', shellMode ? 'border-primary/45' : 'border-white/10 dark:border-white/5 focus-within:border-primary')}>
         <div className={cn('relative', voiceActive && 'h-[84px]')}>
           {shellMode && (
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0 px-2 pt-1.5 font-mono text-[9.5px] uppercase tracking-wide text-primary/80">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0 px-2 pt-1.5 font-mono text-[9.5px] tracking-wide text-primary/80">
               <Terminal size={11} />
               <span>Shell</span>
               <span className="normal-case tracking-normal text-muted-foreground/60">
@@ -893,7 +893,7 @@ export function ChatInput({
         
         <div className="flex min-w-0 items-end justify-between gap-2 px-0.5">
           {voiceActive && (
-            <span className="flex h-8 min-w-0 flex-1 items-center gap-2 overflow-hidden px-1.5 font-mono text-[10px] uppercase tracking-wide text-rose-300/90">
+            <span className="flex h-8 min-w-0 flex-1 items-center gap-2 overflow-hidden px-1.5 font-mono text-[10px] tracking-wide text-rose-300/90">
               <span aria-hidden className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-rose-400" />
               <span className="truncate">
                 {voice.engine === 'browser'
@@ -1017,7 +1017,7 @@ export function ChatInput({
           <span className="h-1 w-16 overflow-hidden rounded-full bg-accent/50">
             <span
               className={cn(
-                'block h-full rounded-full transition-all',
+                'block h-full rounded-full transition-[color,background-color,border-color,opacity,transform]',
                 filled >= 0.9 ? 'bg-amber-400/80' : 'bg-primary/60',
               )}
               style={{ width: `${Math.max(2, filled * 100)}%` }}

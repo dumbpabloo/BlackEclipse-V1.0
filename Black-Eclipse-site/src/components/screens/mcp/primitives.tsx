@@ -30,7 +30,7 @@ export function Panel({ className, children, ...rest }: { className?: string; ch
 
 export function EffectBadge({ effect }: { effect: MCPEffect }) {
   return (
-    <span className={cn("inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold border", EFFECT_CLASS[effect])}>
+    <span className={cn("inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold border", EFFECT_CLASS[effect])}>
       {EFFECT_LABEL[effect]}
     </span>
   );

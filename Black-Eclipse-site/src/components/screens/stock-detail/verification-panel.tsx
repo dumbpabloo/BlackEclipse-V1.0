@@ -27,7 +27,7 @@ const STATE_LABEL: Record<VerificationState, string> = {
 
 function StateChip({ state }: { state: VerificationState }) {
   return (
-    <span className={cn('rounded-md border px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wide', STATE_STYLE[state])}>
+    <span className={cn('rounded-md border px-1.5 py-0.5 text-[10px] font-mono font-bold tracking-wide', STATE_STYLE[state])}>
       {STATE_LABEL[state]}
     </span>
   );
@@ -87,7 +87,7 @@ export function SourceVerificationPanel({
         <button
           type="button"
           onClick={refresh}
-          className="flex items-center gap-1 rounded-md border border-border/30 px-1.5 py-0.5 text-[9px] font-mono text-muted-foreground hover:text-foreground"
+          className="flex items-center gap-1 rounded-md border border-border/30 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground hover:text-foreground"
         >
           <RefreshCw size={10} className={cn(loading && 'animate-spin')} /> verify
         </button>

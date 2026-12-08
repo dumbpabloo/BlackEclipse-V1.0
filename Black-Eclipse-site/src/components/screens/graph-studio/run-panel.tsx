@@ -76,7 +76,7 @@ function NodeRow({ nodeRun }: { nodeRun: NodeRunRecord }) {
           )}
           {inputKeys.length > 0 && (
             <div>
-              <div className="text-[9.5px] uppercase tracking-wide text-muted-foreground">In</div>
+              <div className="text-[9.5px] tracking-wide text-muted-foreground">In</div>
               {inputKeys.map((key) => (
                 <div key={key} className="truncate font-mono text-[10px] text-slate-300">
                   {key}: {preview(nodeRun.inputs[key])}
@@ -86,7 +86,7 @@ function NodeRow({ nodeRun }: { nodeRun: NodeRunRecord }) {
           )}
           {outputKeys.length > 0 && (
             <div>
-              <div className="text-[9.5px] uppercase tracking-wide text-muted-foreground">Out</div>
+              <div className="text-[9.5px] tracking-wide text-muted-foreground">Out</div>
               {outputKeys.map((key) => (
                 <div key={key} className="truncate font-mono text-[10px] text-slate-300">
                   {key}: {preview(nodeRun.outputs[key])}
@@ -119,7 +119,7 @@ function StepDebugger({ run }: { run: GraphRunRecord }) {
 
   return (
     <details className="mb-2 rounded-md border border-white/10 bg-white/[0.02] px-2 py-1.5">
-      <summary className="cursor-pointer text-[10px] uppercase tracking-wide text-muted-foreground">
+      <summary className="cursor-pointer text-[10px] tracking-wide text-muted-foreground">
         Step inspector · {summary.total} node(s)
         {summary.failed > 0 ? ` · ${summary.failed} failed` : ''}
         {summary.checkpointed > 0 ? ` · ${summary.checkpointed} checkpointed` : ''}
@@ -158,7 +158,7 @@ function StepDebugger({ run }: { run: GraphRunRecord }) {
       </div>
 
       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[9.5px] text-muted-foreground">
-        <span className={cn('uppercase tracking-wide', selected.status === 'failed' ? 'text-rose-300' : 'text-slate-300')}>
+        <span className={cn('tracking-wide', selected.status === 'failed' ? 'text-rose-300' : 'text-slate-300')}>
           {selected.status}
         </span>
         <span>layer {selected.layer}</span>
@@ -177,7 +177,7 @@ function StepDebugger({ run }: { run: GraphRunRecord }) {
       <div className="mt-1.5 space-y-1">
         {inputKeys.length > 0 && (
           <div>
-            <div className="text-[9.5px] uppercase tracking-wide text-muted-foreground">In</div>
+            <div className="text-[9.5px] tracking-wide text-muted-foreground">In</div>
             {inputKeys.map((key) => (
               <div key={key} className="break-words font-mono text-[10px] text-slate-300">
                 {key}: {preview(selected.inputs[key])}
@@ -187,7 +187,7 @@ function StepDebugger({ run }: { run: GraphRunRecord }) {
         )}
         {outputKeys.length > 0 && (
           <div>
-            <div className="text-[9.5px] uppercase tracking-wide text-muted-foreground">Out</div>
+            <div className="text-[9.5px] tracking-wide text-muted-foreground">Out</div>
             {outputKeys.map((key) => (
               <div key={key} className="break-words font-mono text-[10px] text-slate-300">
                 {key}: {preview(selected.outputs[key])}
@@ -202,7 +202,7 @@ function StepDebugger({ run }: { run: GraphRunRecord }) {
 
       {selected.events.length > 0 && (
         <div className="mt-1.5">
-          <div className="text-[9.5px] uppercase tracking-wide text-muted-foreground">
+          <div className="text-[9.5px] tracking-wide text-muted-foreground">
             Events ({selected.events.length})
           </div>
           {selected.events.map((event, eventIndex) => (
@@ -293,7 +293,7 @@ export function RunPanel({
 
       {inputOpen && (
         <div className="shrink-0 border-b border-white/10 px-3 py-2">
-          <label className="text-[9.5px] uppercase tracking-wide text-muted-foreground" htmlFor="run-input">
+          <label className="text-[9.5px] tracking-wide text-muted-foreground" htmlFor="run-input">
             Run input (JSON)
           </label>
           <textarea
@@ -335,7 +335,7 @@ export function RunPanel({
           )}
           {run.output !== undefined && run.output !== null && (
             <details className="mb-2 rounded-md border border-emerald-500/20 bg-emerald-500/5 px-2 py-1.5" open>
-              <summary className="cursor-pointer text-[10px] uppercase tracking-wide text-emerald-200">
+              <summary className="cursor-pointer text-[10px] tracking-wide text-emerald-200">
                 Terminal output
               </summary>
               <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[10px] text-slate-300">
@@ -354,7 +354,7 @@ export function RunPanel({
           )}
           {(run.events ?? []).length > 0 && (
             <details className="mt-3">
-              <summary className="cursor-pointer text-[10px] uppercase tracking-wide text-muted-foreground">
+              <summary className="cursor-pointer text-[10px] tracking-wide text-muted-foreground">
                 Log ({run.events?.length})
               </summary>
               <div className="mt-1 space-y-0.5">

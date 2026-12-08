@@ -131,7 +131,7 @@ export function InfographicBlock({ block }: { block: InfographicBlockType }) {
               {card.value != null && (
                 <div className="mt-2 flex items-baseline gap-1">
                   {card.unavailable ? (
-                    <span className="rounded border border-border/50 bg-accent/20 px-1.5 py-0.5 text-[0.7em] font-medium uppercase tracking-wide text-muted-foreground/80">
+                    <span className="rounded border border-border/50 bg-accent/20 px-1.5 py-0.5 text-[0.7em] font-medium tracking-wide text-muted-foreground/80">
                       UNAVAILABLE
                     </span>
                   ) : (
@@ -175,7 +175,7 @@ function StageList({ label, items }: { label: string; items: string[] }) {
   if (items.length === 0) return null;
   return (
     <div>
-      <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/70">{label}</p>
+      <p className="mb-1 text-[10px] font-medium tracking-normal text-muted-foreground/70">{label}</p>
       <ul className="space-y-0.5">
         {items.map((item, i) => (
           <li key={i} className="flex items-start gap-1.5 text-[11.5px] text-muted-foreground/90">
@@ -398,7 +398,7 @@ export function ActionGroupBlock({
       <div className="mb-1 flex items-center gap-1.5">
         <ChevronRight size={13} className="text-muted-foreground" />
         <h4 className="text-sm font-semibold text-foreground">{block.title ?? 'Suggested next steps'}</h4>
-        <span className="rounded border border-border/50 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground/70">
+        <span className="rounded border border-border/50 px-1.5 py-0.5 text-[10px] tracking-wide text-muted-foreground/70">
           Proposed
         </span>
       </div>

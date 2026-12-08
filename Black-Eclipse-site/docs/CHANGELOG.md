@@ -6,6 +6,23 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-08
 
+- **style(ui): unslop pass across the interface — type floor, no all-caps labels,
+  quiet chrome.** Mechanical sweep over `src/` (323 files): no whole-pixel
+  interface text below 10px (1,326 `text-[7-9px]` raised; fractional 8.5/9.5px
+  holdouts remain), `uppercase` + wide tracking removed from every
+  label (1,156 caps out, 706 wide-tracked labels to normal), `transition-all`
+  replaced with named transition lists (287), and `hover:scale` dropped from
+  non-press surfaces (18). Hand fixes in the shared layer: the phantom serif token
+  (`--font-serif` resolved to the same system sans, so `font-serif` titles never
+  rendered serif) is gone from 90 files; page-title icon tiles use the text role
+  instead of the accent; section copy/actions on Market Discover quieted; BMO/AMC
+  earnings chips are neutral instead of sky/violet; the Investor Eye scanline
+  overlay removed and its graticule neutralised; the fabricated sparkline in the
+  dashboard Universe card deleted; the Workflows grid gained a lead card and lost
+  its glow hover and AI sparkle; search placeholders shortened.
+  docs updated: `.opencode/skills/black-eclipse-ui/SKILL.md` (type floor + no-caps
+  label invariant).
+
 - **fix(runtime): pruning no longer duplicates tool results, and discovery
   results survive the prune.** `prune_tool_messages` replaced a `ToolMessage`
   without its `id`; `GraphState.messages` uses LangGraph `add_messages`, which
@@ -20,6 +37,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   The activity feed shows each group's own count and calls them actions, not
   model steps. docs updated: `docs/harness/architecture.md` (message-identity
   invariant).
+
+- **fix(ui): restore prose the unslop sweep clipped.** The `uppercase` class
+  removal also stripped the word from eight code comments and two test names,
+  leaving broken sentences ("rejects an `DATE` literal", "normalize the input
+  to."); restored the wording. The type-floor rule now states the fractional
+  8.5/9.5px holdouts instead of claiming every text is ≥10px.
+  docs updated: `.opencode/skills/black-eclipse-ui/SKILL.md`.
 
 ## 2026-12-07
 

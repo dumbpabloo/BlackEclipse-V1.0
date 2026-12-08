@@ -336,7 +336,7 @@ export function ChatHistoryPanel({
           onPointerDown={(e) => !selecting && !isRenaming && beginDrag(e, c.id, 'chat', c.title || t('sidebar.untitledSession'))}
           role={selecting ? 'checkbox' : undefined}
           aria-checked={selecting ? isSelected : undefined}
-          className={`flex items-center justify-between gap-1 rounded-xl px-2.5 py-1.5 text-[11px] cursor-pointer group transition-all border ${
+          className={`flex items-center justify-between gap-1 rounded-xl px-2.5 py-1.5 text-[11px] cursor-pointer group transition-[color,background-color,border-color,opacity,transform] border ${
             ghost && dragRef.current?.id === c.id && dragRef.current?.active ? 'opacity-40' : ''
           } ${
             isSelected ? 'bg-primary/10 border-primary/30 text-foreground'
@@ -378,7 +378,7 @@ export function ChatHistoryPanel({
           )}
           {queuedCount > 0 && (
             <span
-              className="inline-flex shrink-0 items-center gap-0.5 rounded bg-primary/10 px-1 text-[9px] font-semibold text-primary"
+              className="inline-flex shrink-0 items-center gap-0.5 rounded bg-primary/10 px-1 text-[10px] font-semibold text-primary"
               title={`${queuedCount} queued`}
               aria-label={`${queuedCount} queued`}
             >
@@ -387,7 +387,7 @@ export function ChatHistoryPanel({
             </span>
           )}
           {!isRenaming && (c.tags?.length ?? 0) > 0 && (
-            <span className="shrink-0 rounded bg-white/[0.06] px-1 text-[9px] text-muted-foreground">{c.tags!.length}</span>
+            <span className="shrink-0 rounded bg-white/[0.06] px-1 text-[10px] text-muted-foreground">{c.tags!.length}</span>
           )}
           {!isRenaming && !selecting && (
             <button
@@ -428,7 +428,7 @@ export function ChatHistoryPanel({
             <Folder size={12} className="shrink-0 text-muted-foreground" />
           )}
           {isRenaming ? renameInput(renaming, folder.name) : (
-            <span className="truncate text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{folder ? folder.name : t('sidebar.unfiled')}</span>
+            <span className="truncate text-[11px] font-bold tracking-normal text-muted-foreground">{folder ? folder.name : t('sidebar.unfiled')}</span>
           )}
           <span className="shrink-0 text-[10px] text-muted-foreground/70">{count}</span>
         </button>
@@ -450,8 +450,8 @@ export function ChatHistoryPanel({
 
   const renderDateHeader = (bucket: ChatDateBucket, count: number) => (
     <div className="flex items-center justify-between gap-1 px-1" style={{ paddingLeft: 4 }}>
-      <span className="truncate text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{bucketLabel[bucket]}</span>
-      <span className="shrink-0 text-[9px] text-muted-foreground/70">{count}</span>
+      <span className="truncate text-[11px] font-bold tracking-normal text-muted-foreground">{bucketLabel[bucket]}</span>
+      <span className="shrink-0 text-[10px] text-muted-foreground/70">{count}</span>
     </div>
   );
 
@@ -464,7 +464,7 @@ export function ChatHistoryPanel({
     <div className="flex flex-col gap-2 pb-4">
       {/* Header + global actions */}
       <div className="flex items-center justify-between px-1">
-        <span className="text-[13px] text-muted-foreground uppercase tracking-widest font-bold">
+        <span className="text-[13px] text-muted-foreground tracking-normal font-bold">
           {selecting ? t('sidebar.selectedCount', { count: selectedIds.size }) : t('sidebar.chatHistory')}
         </span>
         <div className="flex items-center gap-0.5">
@@ -576,7 +576,7 @@ export function ChatHistoryPanel({
           <div data-droppable data-drop-key="pinned" className={`flex flex-col gap-1.5 rounded-lg ${dropKey === 'pinned' && dragging ? 'bg-primary/10 ring-1 ring-primary/40' : ''}`}>
             <div className="flex items-center gap-1.5 px-1">
               <Pin size={11} className="text-amber-400" weight="fill" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t('sidebar.pinned')}</span>
+              <span className="text-[11px] font-bold tracking-normal text-muted-foreground">{t('sidebar.pinned')}</span>
             </div>
             {view.pinned.map((c) => renderRow(c))}
           </div>
@@ -650,7 +650,7 @@ function IconBtn({ children, title, onClick, active }: { children: React.ReactNo
     <button
       onClick={onClick}
       title={title}
-      className={`p-1 rounded-md flex items-center cursor-pointer transition-all border border-border/5 ${
+      className={`p-1 rounded-md flex items-center cursor-pointer transition-[color,background-color,border-color,opacity,transform] border border-border/5 ${
         active ? 'bg-white/[0.08] text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
       }`}
     >

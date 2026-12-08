@@ -1000,7 +1000,7 @@ export function ChatDock({
                   onClick={() => void send()}
                   disabled={!canSend}
                   className={cn(
-                    'flex h-9 w-9 items-center justify-center rounded-full transition-all cursor-pointer',
+                    'flex h-9 w-9 items-center justify-center rounded-full transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
                     canSend
                       ? 'bg-primary text-primary-foreground hover:bg-primary/90'
                       : 'bg-accent/40 text-muted-foreground disabled:opacity-50 cursor-not-allowed',

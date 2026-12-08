@@ -587,7 +587,7 @@ export function DataSourcesPanel() {
                             })
                           }
                           className={cn(
-                            "px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-all cursor-pointer",
+                            "px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                             active
                               ? "bg-primary/15 text-primary border-primary/40"
                               : "text-muted-foreground border-border/40 hover:text-foreground"
@@ -826,7 +826,7 @@ export function DataSourcesPanel() {
               </div>
               <div className="flex flex-wrap gap-1">
                 {c.capabilities.map((cap) => (
-                  <span key={cap} className="px-2 py-0.5 rounded-full text-[9px] font-semibold border border-primary/25 bg-primary/10 text-primary">
+                  <span key={cap} className="px-2 py-0.5 rounded-full text-[10px] font-semibold border border-primary/25 bg-primary/10 text-primary">
                     {cap}
                   </span>
                 ))}
@@ -859,7 +859,7 @@ export function DataSourcesPanel() {
       <div className="mt-8">
         <div className="flex items-center justify-between gap-3 mb-3">
           <div>
-            <p className="text-[10px] uppercase tracking-[0.2em] text-primary font-bold mb-1">Custom datasets</p>
+            <p className="text-[10px] tracking-normal text-primary font-bold mb-1">Custom datasets</p>
             <p className="text-[11px] text-muted-foreground">
               Stored separately from canonical market data. Records are deduplicated by identity.
             </p>
@@ -1004,7 +1004,7 @@ export function DataSourcesPanel() {
                                   </td>
                                 ))}
                                 <td className="pr-3 py-1">
-                                  <span className="px-1.5 py-0.5 rounded-full text-[9px] border border-primary/25 bg-primary/10 text-primary">
+                                  <span className="px-1.5 py-0.5 rounded-full text-[10px] border border-primary/25 bg-primary/10 text-primary">
                                     {r.provenance}
                                   </span>
                                 </td>
@@ -1050,7 +1050,7 @@ function HealthDot({ state, enabled }: { state: string; enabled: boolean }) {
   return (
     <span className="flex items-center gap-1.5 shrink-0">
       <span className={cn("w-1.5 h-1.5 rounded-full", tone)} />
-      <span className="text-[9px] uppercase tracking-wider text-muted-foreground">{enabled ? state : "DISABLED"}</span>
+      <span className="text-[10px] tracking-normal text-muted-foreground">{enabled ? state : "DISABLED"}</span>
     </span>
   );
 }

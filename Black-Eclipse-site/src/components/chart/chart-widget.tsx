@@ -731,7 +731,7 @@ function PriceFooter({
             onClick={() => onRefreshMs(o.ms)}
             title={o.ms ? `Refresh every ${o.label}` : 'Disable auto-refresh'}
             className={cn(
-              'rounded-md px-1.5 py-0.5 text-[9px] font-bold transition-colors cursor-pointer',
+              'rounded-md px-1.5 py-0.5 text-[10px] font-bold transition-colors cursor-pointer',
               o.ms === refreshMs ? 'bg-muted-foreground/20 text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -874,9 +874,9 @@ function SymbolSearch({
             >
               <span className="flex flex-col min-w-0">
                 <span className="font-mono text-[11px] font-bold text-foreground">{s.symbol}</span>
-                <span className="truncate text-[9px] text-muted-foreground">{s.name}</span>
+                <span className="truncate text-[10px] text-muted-foreground">{s.name}</span>
               </span>
-              <span className="ml-2 shrink-0 rounded bg-accent/40 px-1.5 py-0.5 text-[8px] font-bold uppercase text-muted-foreground">{s.marketId}</span>
+              <span className="ml-2 shrink-0 rounded bg-accent/40 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">{s.marketId}</span>
             </button>
           ))}
         </div>
@@ -1062,17 +1062,17 @@ function IndicatorMenu({
     >
       {() => (
         <>
-          <div className="px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Panes</div>
+          <div className="px-2 py-1 text-[10px] font-bold tracking-normal text-muted-foreground">Panes</div>
           <button
             onClick={onToggleVolume}
             className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-accent/40 cursor-pointer"
           >
             <span className="text-[11px] font-semibold text-foreground">Volume</span>
             <span className={cn('h-3.5 w-6 rounded-full border relative transition-colors', showVolume ? 'bg-muted-foreground/30 border-border/60' : 'bg-accent/40 border-border/40')}>
-              <span className={cn('absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full transition-all', showVolume ? 'left-3 bg-foreground/70' : 'left-0.5 bg-muted-foreground/60')} />
+              <span className={cn('absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full transition-[color,background-color,border-color,opacity,transform]', showVolume ? 'left-3 bg-foreground/70' : 'left-0.5 bg-muted-foreground/60')} />
             </span>
           </button>
-          <div className="mt-1 border-t border-border/10 px-2 pt-1.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Active</div>
+          <div className="mt-1 border-t border-border/10 px-2 pt-1.5 text-[10px] font-bold tracking-normal text-muted-foreground">Active</div>
           {active.length === 0 && (
             <div className="px-2 py-1 text-[10px] text-muted-foreground/60 italic">No indicators added</div>
           )}
@@ -1091,7 +1091,7 @@ function IndicatorMenu({
               </div>
             );
           })}
-          <div className="mt-1 border-t border-border/10 pt-1.5 px-2 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Add</div>
+          <div className="mt-1 border-t border-border/10 pt-1.5 px-2 text-[10px] font-bold tracking-normal text-muted-foreground">Add</div>
           <div className="max-h-56 overflow-y-auto">
             {indicators.map((def) => (
               <button
@@ -1102,9 +1102,9 @@ function IndicatorMenu({
               >
                 <span>
                   <span className="block text-[11px] font-semibold text-foreground">{def.name}</span>
-                  <span className="block text-[9px] text-muted-foreground">{def.description}</span>
+                  <span className="block text-[10px] text-muted-foreground">{def.description}</span>
                 </span>
-                <span className="ml-2 rounded bg-accent/40 px-1.5 py-0.5 text-[8px] font-bold uppercase text-muted-foreground">{def.category}</span>
+                <span className="ml-2 rounded bg-accent/40 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">{def.category}</span>
               </button>
             ))}
           </div>
@@ -1164,7 +1164,7 @@ function CompareMenu({
     >
       {() => (
         <>
-          <div className="px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Comparing vs {primarySymbol}</div>
+          <div className="px-2 py-1 text-[10px] font-bold tracking-normal text-muted-foreground">Comparing vs {primarySymbol}</div>
           {compare.length === 0 && (
             <div className="px-2 py-1 text-[10px] text-muted-foreground/60 italic">No assets added</div>
           )}
@@ -1221,9 +1221,9 @@ function CompareMenu({
                   >
                     <span className="flex min-w-0 flex-col">
                       <span className="font-mono text-[11px] font-bold text-foreground">{s.symbol}</span>
-                      <span className="truncate text-[9px] text-muted-foreground">{s.name}</span>
+                      <span className="truncate text-[10px] text-muted-foreground">{s.name}</span>
                     </span>
-                    <span className="ml-2 shrink-0 rounded bg-accent/40 px-1.5 py-0.5 text-[8px] font-bold uppercase text-muted-foreground">{s.marketId}</span>
+                    <span className="ml-2 shrink-0 rounded bg-accent/40 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">{s.marketId}</span>
                   </button>
                 );
               })}
@@ -1306,7 +1306,7 @@ function DrawingToolbar({
         <>
           {TOOL_GROUPS.map((group) => (
             <div key={group.label} className="mb-1">
-              <div className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{group.label}</div>
+              <div className="px-2 py-0.5 text-[10px] font-bold tracking-normal text-muted-foreground">{group.label}</div>
               <div className="grid grid-cols-2 gap-1">
                 {group.tools.map((t) => {
                   const Icon = toolIcon(t);
@@ -1329,7 +1329,7 @@ function DrawingToolbar({
             </div>
           ))}
           <div className="mt-1 border-t border-border/10 pt-1.5">
-            <div className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Manage</div>
+            <div className="px-2 py-0.5 text-[10px] font-bold tracking-normal text-muted-foreground">Manage</div>
             <div className="flex items-center gap-1 px-1">
               <button
                 onClick={() => manager.undo()}
@@ -1402,7 +1402,7 @@ function ProviderDropdown({ value, onChange }: { value: ChartProviderId; onChang
               <span className="mt-0.5 text-[10px] text-muted-foreground">●</span>
               <span>
                 <span className="block text-[11px] font-bold text-foreground">{o.label}</span>
-                <span className="block text-[9px] text-muted-foreground">{o.desc}</span>
+                <span className="block text-[10px] text-muted-foreground">{o.desc}</span>
               </span>
             </button>
           ))}

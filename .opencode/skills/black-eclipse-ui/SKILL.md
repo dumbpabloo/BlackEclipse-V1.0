@@ -173,3 +173,30 @@ than a hero card (dense/toolbar-adjacent tabs, e.g. Command Center market tabs).
   and form inputs/selects (`bg-background/60`, `/80`).
 - Keep the light-mode (`html:not(.dark)`) override whenever you add a new glass
   class.
+
+## Typography and labels (non-negotiable since the 2026-12 unslop pass)
+
+Glass is the surface language; these are the type rules that keep the surface
+readable at terminal density. They are enforced by review, not by a lint rule.
+
+- **No whole-pixel interface text below 10px.** The sweep raised every
+  `text-[7px]`, `text-[8px]` and `text-[9px]` to `text-[10px]`; the fractional
+  `[8.5px]`/`[9.5px]` holdouts are terminal-density exceptions. A denser screen
+  is a screen with fewer rows, not smaller type. Mono for figures and meta only.
+- **No all-caps labels and no wide tracking.** `uppercase` and
+  `tracking-widest|wider|tracking-[0.Nem]` were removed from every label
+  (`Market`, not `MARKET:`). Sentence case everywhere; small text uses
+  `tracking-normal`. Wide tracking on huge display type is the only exception.
+- **`font-serif` is a trap.** `--font-serif` resolves to the same system sans
+  stack as `--font-sans`, so a `font-serif` class renders sans. Choose a real
+  display family explicitly (the vendored faces in `src/app/fonts.css`) or leave
+  the default.
+- **Weight is not hierarchy.** 400/500 carry body and labels; 600 is the rare
+  emphasis. Page titles are `font-medium`, not `font-semibold`/`bold`.
+- **Icons take the text role, not the accent.** Page-title icon tiles use
+  `text-foreground/70`; the accent marks the primary action and the one figure
+  that matters.
+- **Motion is named.** No `transition-all`; use `transition-colors`, or the
+  explicit property list. Never animate width/height/top/left. No `hover:scale`
+  on cards or buttons.
+

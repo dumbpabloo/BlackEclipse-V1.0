@@ -247,14 +247,14 @@ export function CalendarView({ focus }: { focus?: string } = {}) {
             <table className="w-full text-[13px]">
               <thead>
                 <tr className="border-b border-border/10">
-                  <th className="text-left px-3 py-2.5 font-mono text-[11px] uppercase tracking-[0.05em] text-muted-foreground font-medium">Date</th>
-                  <th className="text-left px-3 py-2.5 font-mono text-[11px] uppercase tracking-[0.05em] text-muted-foreground font-medium">Time</th>
-                  <th className="text-left px-3 py-2.5 font-mono text-[11px] uppercase tracking-[0.05em] text-muted-foreground font-medium">Country</th>
-                  <th className="text-left px-3 py-2.5 font-mono text-[11px] uppercase tracking-[0.05em] text-muted-foreground font-medium">Event</th>
-                  <th className="text-left px-3 py-2.5 font-mono text-[11px] uppercase tracking-[0.05em] text-muted-foreground font-medium">Importance</th>
-                  <th className="text-right px-3 py-2.5 font-mono text-[11px] uppercase tracking-[0.05em] text-muted-foreground font-medium">Actual</th>
-                  <th className="text-right px-3 py-2.5 font-mono text-[11px] uppercase tracking-[0.05em] text-muted-foreground font-medium">Forecast</th>
-                  <th className="text-right px-3 py-2.5 font-mono text-[11px] uppercase tracking-[0.05em] text-muted-foreground font-medium">Previous</th>
+                  <th className="text-left px-3 py-2.5 font-mono text-[11px] tracking-normal text-muted-foreground font-medium">Date</th>
+                  <th className="text-left px-3 py-2.5 font-mono text-[11px] tracking-normal text-muted-foreground font-medium">Time</th>
+                  <th className="text-left px-3 py-2.5 font-mono text-[11px] tracking-normal text-muted-foreground font-medium">Country</th>
+                  <th className="text-left px-3 py-2.5 font-mono text-[11px] tracking-normal text-muted-foreground font-medium">Event</th>
+                  <th className="text-left px-3 py-2.5 font-mono text-[11px] tracking-normal text-muted-foreground font-medium">Importance</th>
+                  <th className="text-right px-3 py-2.5 font-mono text-[11px] tracking-normal text-muted-foreground font-medium">Actual</th>
+                  <th className="text-right px-3 py-2.5 font-mono text-[11px] tracking-normal text-muted-foreground font-medium">Forecast</th>
+                  <th className="text-right px-3 py-2.5 font-mono text-[11px] tracking-normal text-muted-foreground font-medium">Previous</th>
                   <th className="text-right px-3 py-2.5" />
                 </tr>
               </thead>
@@ -274,7 +274,7 @@ export function CalendarView({ focus }: { focus?: string } = {}) {
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span>{e.title}</span>
                           {e.confirmed === false && (
-                            <span className="rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-amber-300">
+                            <span className="rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[10px] tracking-wide text-amber-300">
                               Tentative
                             </span>
                           )}
@@ -327,9 +327,9 @@ export function CalendarView({ focus }: { focus?: string } = {}) {
         <div className="p-4 rounded-xl bg-primary/[0.04] border border-primary/20 animate-fade-in-up">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <Sparkles size={13} className="text-primary" />
-            <span className="text-[11px] font-bold text-primary uppercase tracking-wider">Event Analysis</span>
+            <span className="text-[11px] font-bold text-primary tracking-normal">Event Analysis</span>
             {research.verdict && (
-              <span className="text-[10px] font-bold font-mono uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">{research.verdict}</span>
+              <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">{research.verdict}</span>
             )}
             {typeof research.confidence === 'number' && (
               <span className="text-[10px] font-mono text-muted-foreground">confidence {Math.round(research.confidence * 100)}%</span>

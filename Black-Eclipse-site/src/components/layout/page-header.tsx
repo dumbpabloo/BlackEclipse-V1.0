@@ -11,8 +11,8 @@ import { cn } from "@/lib/utils";
 // tile disappears on the light theme.
 
 const ICON_TILE_SIZES = {
-  sm: { box: "h-11 w-11 rounded-2xl", icon: 22, title: "text-lg font-semibold" },
-  md: { box: "h-12 w-12 rounded-2xl", icon: 26, title: "text-xl md:text-2xl font-semibold" },
+  sm: { box: "h-11 w-11 rounded-2xl", icon: 22, title: "text-lg font-medium" },
+  md: { box: "h-12 w-12 rounded-2xl", icon: 26, title: "text-xl md:text-2xl font-medium" },
   lg: { box: "h-14 w-14 rounded-2xl", icon: 30, title: "text-2xl md:text-4xl font-medium" },
 } as const;
 
@@ -38,7 +38,7 @@ export function IconBadge({
         s.box,
       )}
     >
-      <Icon className={cn("text-primary", iconClassName)} size={s.icon} />
+      <Icon className={cn("text-foreground/70", iconClassName)} size={s.icon} />
     </span>
   );
 }

@@ -28,7 +28,7 @@ export function HealthPane({ health, providers }: Props) {
     <div className="glass-card overflow-x-auto rounded-2xl p-1">
       <table className="w-full min-w-[720px] border-collapse text-[12px] text-foreground">
         <thead>
-          <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+          <tr className="text-left text-[11px] tracking-wide text-muted-foreground">
             <th className="px-3 py-2 font-semibold">{t('modelRuntime.col.provider')}</th>
             <th className="px-3 py-2 font-semibold">{t('modelRuntime.col.availability')}</th>
             <th className="px-3 py-2 font-semibold">{t('modelRuntime.col.errorRate')}</th>

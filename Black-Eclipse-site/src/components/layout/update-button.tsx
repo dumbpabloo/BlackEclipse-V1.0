@@ -206,7 +206,7 @@ export function UpdateButton() {
 
           {current && (
             <div className="mt-3 flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5">
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground/70">
+              <span className="text-[10px] tracking-wide text-muted-foreground/70">
                 Current version
               </span>
               <span className="font-mono text-[11px] tabular-nums text-foreground/90">

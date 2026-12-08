@@ -95,7 +95,7 @@ export function ClockWidget({ placement }: { placement: WidgetPlacement }) {
           <Clock size={14} className="shrink-0 text-primary" />
           <h3 className="truncate font-serif text-sm font-semibold text-foreground">{config.label}</h3>
         </div>
-        <span className="shrink-0 font-mono text-[9px] text-muted-foreground/70">{display.zone}</span>
+        <span className="shrink-0 font-mono text-[10px] text-muted-foreground/70">{display.zone}</span>
       </div>
       <div className="flex flex-1 flex-col items-center justify-center text-center">
         {display.error ? (

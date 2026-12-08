@@ -369,7 +369,7 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
   return (
     <div className="bots-text-scope flex min-h-0 flex-col">
       <div className="mb-2 flex items-center justify-between gap-2 px-1">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+        <span className="text-[10px] font-bold tracking-normal text-muted-foreground">
           {t('bots.title')} · {bots.length}
         </span>
         <div className="flex items-center gap-0.5">
@@ -553,7 +553,7 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
       {/* Group chats */}
       <div className="mt-3 border-t border-border/10 pt-2">
         <div className="mb-1 flex items-center justify-between gap-2 px-1">
-          <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="flex items-center gap-1.5 text-[10px] font-bold tracking-normal text-muted-foreground">
             <Users size={11} /> {t('bots.groups.title')}
           </span>
           <button

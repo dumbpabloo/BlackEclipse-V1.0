@@ -41,7 +41,7 @@ const fmt = (v: unknown, digits = 4) =>
 function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="glass-card-subtle rounded-lg p-3" title={hint}>
-      <div className="text-[10px] uppercase tracking-wide text-white/50">{label}</div>
+      <div className="text-[10px] tracking-wide text-white/50">{label}</div>
       <div className="text-lg font-medium text-white">{value}</div>
     </div>
   );

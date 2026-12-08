@@ -47,7 +47,7 @@ export function StatTile({
   const empty = value == null || value === '';
   return (
     <div className="glass-card-subtle rounded-xl px-3 py-2">
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground/60">{label}</div>
+      <div className="text-[10px] tracking-wide text-muted-foreground/60">{label}</div>
       <div
         className={cn(
           'mt-0.5 truncate text-[13px] font-medium tabular-nums',
@@ -81,7 +81,7 @@ export function Section({
   return (
     <section className="space-y-1.5">
       <header className="flex items-center justify-between gap-2 px-0.5">
-        <h3 className="min-w-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/70">{title}</h3>
+        <h3 className="min-w-0 text-[11px] font-semibold tracking-wide text-muted-foreground/70">{title}</h3>
         {count != null && count > 0 && (
           <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
             {count}

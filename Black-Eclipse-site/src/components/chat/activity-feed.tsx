@@ -15,7 +15,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, ChevronRight, Loader2 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import type { ActivityItem, ResponseStatus, TurnChange } from '@/lib/agent/response-model';
-import { activityCategory, categoryCounts, changedFiles, groupActivities, type ActivityCategory } from '@/lib/agent/activity-groups';
+import { activityCategory, changedFiles, groupActivities, type ActivityCategory } from '@/lib/agent/activity-groups';
 import { useChatAppearanceStore } from '@/lib/chat/appearance';
 import { ActivityItemRow } from './activity-item';
 
@@ -58,7 +58,6 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
     return activities[activities.length - 1];
   }, [activities]);
   const groups = useMemo(() => groupActivities(activities), [activities]);
-  const counts = useMemo(() => categoryCounts(activities), [activities]);
   const changeByToolCall = useMemo(() => {
     const map = new Map<string, TurnChange>();
     for (const change of changes) {
@@ -115,7 +114,10 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
   };
 
   const summary = (() => {
-    const parts: string[] = [`${activities.length} step${activities.length === 1 ? '' : 's'}`];
+    // These are tool/retrieval actions, not the runtime's model steps: one
+    // model step can issue several actions. Calling them "steps" made the feed
+    // disagree with the run's step counter.
+    const parts: string[] = [`${activities.length} action${activities.length === 1 ? '' : 's'}`];
     if (sources > 0) parts.push(`${sources} source${sources === 1 ? '' : 's'}`);
     if (filesChanged.length > 0) parts.push(`${filesChanged.length} file${filesChanged.length === 1 ? '' : 's'}`);
     if (failures > 0) parts.push(`${failures} failed`);
@@ -128,10 +130,8 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
     file: 'Changes',
     events: 'Running',
     subagent: 'Delegated',
-    other: 'Steps',
+    other: 'Actions',
   };
-  const countOf = (category: ActivityCategory) =>
-    counts.find((entry) => entry.category === category)?.count ?? 0;
 
   return (
     <div className={cn('w-full', compact ? 'mb-2 text-[11px]' : 'mb-3')}>
@@ -169,7 +169,7 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
         >
           {filesChanged.length > 0 && (
             <div className="mb-1 flex flex-wrap items-center gap-1 rounded-md border border-border/30 bg-background/30 px-1.5 py-1">
-              <span className="text-[9.5px] uppercase tracking-wide text-muted-foreground/60">
+              <span className="text-[9.5px] tracking-wide text-muted-foreground/60">
                 Changed this turn
               </span>
               {filesChanged.slice(0, 8).map((path) => (
@@ -189,9 +189,9 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
           {groups.map((group, groupIndex) => (
             <div key={`${group.category}:${groupIndex}`} className={cn(groupIndex > 0 && 'pt-0.5')}>
               {groups.length > 1 && (
-                <div className="flex items-center gap-1.5 px-0.5 pb-0.5 text-[9.5px] uppercase tracking-wide text-muted-foreground/55">
+                <div className="flex items-center gap-1.5 px-0.5 pb-0.5 text-[9.5px] tracking-wide text-muted-foreground/55">
                   <span>{CATEGORY_LABEL[group.category]}</span>
-                  <span className="text-muted-foreground/40">{countOf(group.category)}</span>
+                  <span className="text-muted-foreground/40">{group.items.length}</span>
                 </div>
               )}
               {group.items.map((item) => (

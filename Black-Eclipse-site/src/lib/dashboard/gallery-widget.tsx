@@ -92,14 +92,14 @@ export function GalleryWidget() {
       <div className="flex items-center gap-2">
         <Star className="h-3.5 w-3.5 text-primary" />
         <span className="text-[11px] font-semibold text-foreground">Gallery</span>
-        <span className="ml-auto font-mono text-[9px] text-muted-foreground">
+        <span className="ml-auto font-mono text-[10px] text-muted-foreground">
           {loading ? 'loading…' : `${entries.length} published`}
         </span>
       </div>
 
-      {error && <p className="font-mono text-[9px] text-rose-300">{error}</p>}
+      {error && <p className="font-mono text-[10px] text-rose-300">{error}</p>}
       {!error && !loading && entries.length === 0 && (
-        <p className="font-mono text-[9px] text-muted-foreground">
+        <p className="font-mono text-[10px] text-muted-foreground">
           Nothing published yet. Publish a strategy with the agent to start the
           catalogue.
         </p>
@@ -113,18 +113,18 @@ export function GalleryWidget() {
                 {entry.name}
               </span>
               {entry.grade && (
-                <span className="shrink-0 rounded border border-primary/40 bg-primary/10 px-1 font-mono text-[9px] text-primary">
+                <span className="shrink-0 rounded border border-primary/40 bg-primary/10 px-1 font-mono text-[10px] text-primary">
                   {entry.grade}
                 </span>
               )}
             </div>
             {entry.summary && (
-              <p className="mt-0.5 text-[9px] leading-relaxed text-muted-foreground">
+              <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">
                 {entry.summary}
               </p>
             )}
             <div className="mt-1 flex items-center gap-2">
-              <span className="font-mono text-[8px] text-muted-foreground">
+              <span className="font-mono text-[10px] text-muted-foreground">
                 ★ {entry.favourites} · ⧉ {entry.clones}
                 {entry.symbols.length > 0 ? ` · ${entry.symbols.join(' ')}` : ''}
               </span>
@@ -133,7 +133,7 @@ export function GalleryWidget() {
                 onClick={() => void act(entry.id, 'favourite')}
                 disabled={busy === entry.id}
                 className={cn(
-                  'ml-auto rounded border border-white/15 px-1.5 py-0.5 text-[9px]',
+                  'ml-auto rounded border border-white/15 px-1.5 py-0.5 text-[10px]',
                   'text-muted-foreground transition hover:text-foreground disabled:opacity-40',
                 )}
               >
@@ -144,7 +144,7 @@ export function GalleryWidget() {
                 onClick={() => void act(entry.id, 'clone')}
                 disabled={busy === entry.id}
                 className={cn(
-                  'rounded border border-primary/40 px-1.5 py-0.5 text-[9px] text-primary',
+                  'rounded border border-primary/40 px-1.5 py-0.5 text-[10px] text-primary',
                   'transition disabled:opacity-40',
                 )}
               >
@@ -155,9 +155,9 @@ export function GalleryWidget() {
         ))}
       </div>
 
-      {note && <p className="font-mono text-[9px] text-muted-foreground">{note}</p>}
+      {note && <p className="font-mono text-[10px] text-muted-foreground">{note}</p>}
 
-      <p className="text-[8px] leading-relaxed text-muted-foreground/70">
+      <p className="text-[10px] leading-relaxed text-muted-foreground/70">
         Published records are frozen: the spec, the grade its evidence earned and the
         report it came from. Cloning copies the spec into a new strategy; the
         original is untouched.

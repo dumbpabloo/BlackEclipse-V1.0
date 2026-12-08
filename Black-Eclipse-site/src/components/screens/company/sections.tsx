@@ -52,7 +52,7 @@ function chip(tone: 'ok' | 'warn' | 'bad' | 'muted', text: string) {
     bad: 'border-rose-400/30 text-rose-400',
     muted: 'border-border/40 text-muted-foreground',
   };
-  return <span className={cn('rounded border px-1.5 py-0.5 text-[9px] font-mono uppercase', map[tone])}>{text}</span>;
+  return <span className={cn('rounded border px-1.5 py-0.5 text-[10px] font-mono', map[tone])}>{text}</span>;
 }
 
 function num(v: number | null | undefined, digits = 2, suffix = ''): string {
@@ -133,7 +133,7 @@ export function AiResearchSection({
             const hiddenItems = s.items.length - items.length;
             return (
               <div key={s.title}>
-                <h3 className={cn('text-[10px] font-bold uppercase tracking-wider mb-1', toneText(s.tone))}>
+                <h3 className={cn('text-[10px] font-bold tracking-normal mb-1', toneText(s.tone))}>
                   {s.title}
                 </h3>
                 <ul className="space-y-1">
@@ -222,7 +222,7 @@ export function SourcesDisclosure({ sources }: { sources: SourceRow[] }) {
               className="inline-flex items-center gap-1 text-foreground/90 hover:text-primary truncate">
               <ExternalLink size={10} className="shrink-0" /> {s.publisher || s.domain || safeHost(s.canonicalUrl)}
             </a>
-            <span className="ml-auto shrink-0 text-[9px] text-muted-foreground font-mono">
+            <span className="ml-auto shrink-0 text-[10px] text-muted-foreground font-mono">
               {s.sourceType ?? ''}{s.publishedAt ? ` · ${s.publishedAt.slice(0, 10)}` : ''}
             </span>
           </li>
@@ -291,7 +291,7 @@ export function ResearchedFinancialsSection({
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
           {facts.map((f) => (
             <div key={f.key} className="rounded-xl border border-border/40 glass-card-subtle px-3 py-2 min-w-0" title={f.raw}>
-              <div className="text-[9px] uppercase font-bold tracking-wider text-muted-foreground truncate">{f.label}</div>
+              <div className="text-[10px] font-bold tracking-normal text-muted-foreground truncate">{f.label}</div>
               <div className="text-sm font-bold font-mono text-foreground truncate">{fmtFact(f)}</div>
             </div>
           ))}
@@ -317,7 +317,7 @@ export function ResearchedFinancialsSection({
 
       {!research.running && findings.map((s) => (
         <div key={s.title}>
-          <h3 className={cn('text-[10px] font-bold uppercase tracking-wider mb-1', toneText(s.tone))}>{s.title}</h3>
+          <h3 className={cn('text-[10px] font-bold tracking-normal mb-1', toneText(s.tone))}>{s.title}</h3>
           <ul className="space-y-1">
             {s.items.map((it, i) => (
               <li key={i} className="flex gap-2 text-[12px] leading-relaxed text-foreground/90">
@@ -482,13 +482,13 @@ export function TechnicalSection({ tech, bare = false }: { tech: TechnicalSnapsh
               <span className="text-[11px] text-muted-foreground">{k}</span>
               <span className="text-right">
                 <span className="font-mono text-[12px] font-bold">{v}</span>
-                <span className="block text-[9px] text-muted-foreground/70">{note}</span>
+                <span className="block text-[10px] text-muted-foreground/70">{note}</span>
               </span>
             </div>
           ))}
         </div>
       )}
-      <p className="text-[9px] text-muted-foreground/70">Computed deterministically from the fetched OHLCV series. Conditions are observed, not predictions.</p>
+      <p className="text-[10px] text-muted-foreground/70">Computed deterministically from the fetched OHLCV series. Conditions are observed, not predictions.</p>
     </>
   );
   if (bare) return content;
@@ -497,7 +497,7 @@ export function TechnicalSection({ tech, bare = false }: { tech: TechnicalSnapsh
       icon={<Activity size={14} className="text-primary" />}
       title="Technical analysis"
       subtitle={tech.asOf ? `as of ${tech.asOf} · ${tech.bars} bars` : undefined}
-      right={<span className="text-[9px] font-mono text-muted-foreground">observed, not a forecast</span>}
+      right={<span className="text-[10px] font-mono text-muted-foreground">observed, not a forecast</span>}
     >
       {content}
     </SectionShell>
@@ -538,7 +538,7 @@ export function RiskSection({ risks, bare = false }: { risks: RiskEntry[]; bare?
       icon={<ShieldAlert size={14} className="text-primary" />}
       title="Risk analysis"
       subtitle={`${risks.length} factor${risks.length === 1 ? '' : 's'}`}
-      right={<span className="text-[9px] font-mono text-muted-foreground">documented thresholds</span>}
+      right={<span className="text-[10px] font-mono text-muted-foreground">documented thresholds</span>}
     >
       {content}
     </SectionShell>
@@ -553,19 +553,19 @@ export function TechnicalRiskSection({ tech, risks }: { tech: TechnicalSnapshot;
       icon={<Activity size={14} className="text-primary" />}
       title="Technical & risk"
       subtitle={tech.asOf ? `as of ${tech.asOf} · ${tech.bars} bars` : undefined}
-      right={<span className="text-[9px] font-mono text-muted-foreground">observed, not a forecast</span>}
+      right={<span className="text-[10px] font-mono text-muted-foreground">observed, not a forecast</span>}
     >
       <div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2">
         <div className="min-w-0">
-          <h3 className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          <h3 className="mb-2 flex items-center gap-2 text-[10px] font-bold tracking-normal text-muted-foreground">
             Technical analysis
           </h3>
           <TechnicalSection tech={tech} bare />
         </div>
         <div className="min-w-0 border-t border-border/10 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-          <h3 className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          <h3 className="mb-2 flex items-center gap-2 text-[10px] font-bold tracking-normal text-muted-foreground">
             Risk analysis
-            <span className="ml-auto font-normal normal-case tracking-normal text-[9px]">documented thresholds</span>
+            <span className="ml-auto font-normal normal-case tracking-normal text-[10px]">documented thresholds</span>
           </h3>
           <RiskSection risks={risks} bare />
         </div>
@@ -605,7 +605,7 @@ export function LeadershipSection({
           ))}
         </ul>
       )}
-      <p className="text-[9px] text-muted-foreground/70">
+      <p className="text-[10px] text-muted-foreground/70">
         Names and titles are provider-reported and can lag an appointment. Verify current officeholders against the latest filing before relying on them.
       </p>
     </>
@@ -616,7 +616,7 @@ export function LeadershipSection({
       icon={<Landmark size={14} className="text-primary" />}
       title="Leadership & management"
       subtitle={companyName}
-      right={<span className="text-[9px] font-mono text-muted-foreground">provider-disclosed</span>}
+      right={<span className="text-[10px] font-mono text-muted-foreground">provider-disclosed</span>}
     >
       {content}
     </SectionShell>

@@ -72,7 +72,7 @@ export function StatTile({
 }) {
   return (
     <div className="rounded-lg border border-border/25 bg-white/[0.02] px-2.5 py-1.5">
-      <p className="text-[8.5px] uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="text-[8.5px] tracking-normal text-muted-foreground">{label}</p>
       <p
         className={cn(
           "truncate font-mono text-[11px] text-foreground",
@@ -166,7 +166,7 @@ function Th({ children, align }: { children: ReactNode; align?: "right" }) {
   return (
     <th
       className={cn(
-        "whitespace-nowrap px-2 py-1.5 text-[8.5px] font-semibold uppercase tracking-widest text-muted-foreground",
+        "whitespace-nowrap px-2 py-1.5 text-[8.5px] font-semibold tracking-normal text-muted-foreground",
         align === "right" ? "text-right" : "text-left",
       )}
     >
@@ -277,7 +277,7 @@ export function BrokerOverviewPanel({
         </div>
         <span
           className={cn(
-            "shrink-0 rounded-full border px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-wide",
+            "shrink-0 rounded-full border px-2 py-0.5 text-[8.5px] font-bold tracking-wide",
             bridge.available == null
               ? "border-border/30 bg-white/[0.04] text-muted-foreground"
               : bridge.available
@@ -296,7 +296,7 @@ export function BrokerOverviewPanel({
           action={
             <span
               className={cn(
-                "rounded-full border px-2 py-0.5 text-[8.5px] font-bold uppercase",
+                "rounded-full border px-2 py-0.5 text-[8.5px] font-bold",
                 account.mode === "real"
                   ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
                   : "border-sky-500/30 bg-sky-500/10 text-sky-300",
@@ -357,7 +357,7 @@ export function BrokerOverviewPanel({
               if (event.key === "Enter") onQuote();
             }}
             placeholder="EURUSD"
-            className="w-full rounded-lg border border-border/40 bg-transparent px-2 py-1 font-mono text-[11px] uppercase text-foreground focus:border-primary/40 focus:outline-none"
+            className="w-full rounded-lg border border-border/40 bg-transparent px-2 py-1 font-mono text-[11px] text-foreground focus:border-primary/40 focus:outline-none"
           />
           <MiniAction busy={quoteBusy} onClick={onQuote} disabled={!quoteSymbol.trim()}>
             Get
@@ -445,7 +445,7 @@ export function BrokerPositionsPanel({
             {positions.map((position) => (
               <tr key={position.ticket} className="border-b border-border/10 last:border-0">
                 <td className="px-2 py-1.5 font-mono text-[11px] text-foreground">{position.symbol}</td>
-                <td className={cn("px-2 py-1.5 uppercase", position.side === "buy" ? "text-emerald-300" : "text-rose-300")}>
+                <td className={cn("px-2 py-1.5", position.side === "buy" ? "text-emerald-300" : "text-rose-300")}>
                   {position.side}
                 </td>
                 <td className="px-2 py-1.5 text-right font-mono">{fmtNum(position.volume, 2)}</td>
@@ -479,7 +479,7 @@ export function BrokerPositionsPanel({
           </tbody>
         </TableShell>
       )}
-      <p className="text-[9px] text-muted-foreground">
+      <p className="text-[10px] text-muted-foreground">
         Close sends a market order to the broker for the full position volume. It cannot be undone.
       </p>
     </div>
@@ -534,7 +534,7 @@ export function BrokerOrdersPanel({
             {orders.map((order) => (
               <tr key={order.ticket} className="border-b border-border/10 last:border-0">
                 <td className="px-2 py-1.5 font-mono text-[11px] text-foreground">{order.symbol}</td>
-                <td className="px-2 py-1.5 uppercase text-muted-foreground">{order.type}</td>
+                <td className="px-2 py-1.5 text-muted-foreground">{order.type}</td>
                 <td className="px-2 py-1.5 text-right font-mono">{fmtNum(order.volumeCurrent, 2)}</td>
                 <td className="px-2 py-1.5 text-right font-mono">{fmtNum(order.openPrice, 5)}</td>
                 <td className="px-2 py-1.5 text-right font-mono">{fmtNum(order.currentPrice, 5)}</td>
@@ -612,7 +612,7 @@ export function BrokerActivityPanel({
               <tr key={fill.dealTicket} className="border-b border-border/10 last:border-0">
                 <td className="px-2 py-1.5 text-muted-foreground">{fmtTime(fill.dealtAt)}</td>
                 <td className="px-2 py-1.5 font-mono text-[11px] text-foreground">{fill.symbol}</td>
-                <td className="px-2 py-1.5 uppercase text-muted-foreground">{fill.side}</td>
+                <td className="px-2 py-1.5 text-muted-foreground">{fill.side}</td>
                 <td className="px-2 py-1.5 text-right font-mono">{fmtNum(fill.volume, 2)}</td>
                 <td className="px-2 py-1.5 text-right font-mono">{fmtNum(fill.price, 5)}</td>
                 <td className="px-2 py-1.5 text-right">
@@ -627,7 +627,7 @@ export function BrokerActivityPanel({
                 <td className="px-2 py-1.5 text-right">
                   <span
                     className={cn(
-                      "rounded-full border px-1.5 py-0.5 text-[8px] font-bold uppercase",
+                      "rounded-full border px-1.5 py-0.5 text-[10px] font-bold",
                       fill.eclipseOwned
                         ? "border-primary/30 bg-primary/10 text-primary"
                         : "border-border/30 text-muted-foreground",
@@ -662,11 +662,11 @@ export function BrokerActivityPanel({
                       {intent?.symbol ?? "—"} {intent?.side ?? ""} {intent?.volume ?? ""}
                       {order.ticket ? ` · #${order.ticket}` : ""}
                     </p>
-                    <p className="truncate text-[9px] text-muted-foreground">
+                    <p className="truncate text-[10px] text-muted-foreground">
                       {fmtStamp(order.createdAt)} · {order.retcodeName ?? order.error ?? "no broker code"}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full border border-border/30 px-1.5 py-0.5 text-[8px] font-bold uppercase text-muted-foreground">
+                  <span className="shrink-0 rounded-full border border-border/30 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">
                     {order.status}
                   </span>
                 </div>

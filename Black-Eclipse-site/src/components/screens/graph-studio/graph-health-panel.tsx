@@ -95,22 +95,22 @@ export function GraphHealthPanel() {
             )}
             <div className="grid grid-cols-2 gap-1.5">
               <div className="rounded-md border border-white/10 bg-white/[0.02] px-2 py-1.5">
-                <div className="text-[9.5px] uppercase tracking-wide text-muted-foreground">Runs</div>
+                <div className="text-[9.5px] tracking-wide text-muted-foreground">Runs</div>
                 <div className="text-[13px] text-foreground">{health.runs.total}</div>
                 <div className="text-[9.5px] text-muted-foreground">{health.runs.throughputPerHour}/h</div>
               </div>
               <div className="rounded-md border border-white/10 bg-white/[0.02] px-2 py-1.5">
-                <div className="text-[9.5px] uppercase tracking-wide text-muted-foreground">Success</div>
+                <div className="text-[9.5px] tracking-wide text-muted-foreground">Success</div>
                 <div className="text-[13px] text-foreground">{pct(health.runs.successRate)}</div>
                 <div className="text-[9.5px] text-muted-foreground">of {health.runs.terminal} terminal</div>
               </div>
               <div className="rounded-md border border-white/10 bg-white/[0.02] px-2 py-1.5">
-                <div className="text-[9.5px] uppercase tracking-wide text-muted-foreground">Duration p95</div>
+                <div className="text-[9.5px] tracking-wide text-muted-foreground">Duration p95</div>
                 <div className="text-[13px] text-foreground">{formatDuration(health.durationMs.p95)}</div>
                 <div className="text-[9.5px] text-muted-foreground">p50 {formatDuration(health.durationMs.p50)}</div>
               </div>
               <div className="rounded-md border border-white/10 bg-white/[0.02] px-2 py-1.5">
-                <div className="text-[9.5px] uppercase tracking-wide text-muted-foreground">Queue wait p95</div>
+                <div className="text-[9.5px] tracking-wide text-muted-foreground">Queue wait p95</div>
                 <div className="text-[13px] text-foreground">{formatDuration(health.queueWaitMs.p95)}</div>
                 <div className="text-[9.5px] text-muted-foreground">avg {formatDuration(health.queueWaitMs.avg)}</div>
               </div>
@@ -125,7 +125,7 @@ export function GraphHealthPanel() {
             </div>
 
             <div>
-              <div className="mb-1 text-[9.5px] uppercase tracking-wide text-muted-foreground">
+              <div className="mb-1 text-[9.5px] tracking-wide text-muted-foreground">
                 Node runs · {health.nodeRuns.total} · {health.nodeRuns.failed} failed · checkpoint{' '}
                 {pct(health.nodeRuns.checkpointRate)}
               </div>
@@ -142,7 +142,7 @@ export function GraphHealthPanel() {
             </div>
 
             <div>
-              <div className="mb-1 text-[9.5px] uppercase tracking-wide text-muted-foreground">Slowest node types</div>
+              <div className="mb-1 text-[9.5px] tracking-wide text-muted-foreground">Slowest node types</div>
               {health.slowestNodes.length === 0 ? (
                 <p className="text-[10px] text-muted-foreground">No node durations in this window.</p>
               ) : (
@@ -157,7 +157,7 @@ export function GraphHealthPanel() {
             </div>
 
             <div>
-              <div className="mb-1 text-[9.5px] uppercase tracking-wide text-muted-foreground">
+              <div className="mb-1 text-[9.5px] tracking-wide text-muted-foreground">
                 Recent watch alerts
               </div>
               {health.alerts.length === 0 ? (
@@ -188,7 +188,7 @@ export function GraphHealthPanel() {
                 Bounded read hit its cap; figures cover the most recent rows only.
               </p>
             )}
-            <p className="text-[9px] text-muted-foreground">as of {formatTimestamp(health.generatedAt)}</p>
+            <p className="text-[10px] text-muted-foreground">as of {formatTimestamp(health.generatedAt)}</p>
           </>
         )}
       </div>

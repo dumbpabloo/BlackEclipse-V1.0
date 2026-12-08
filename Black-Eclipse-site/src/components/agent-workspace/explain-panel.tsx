@@ -174,7 +174,7 @@ export function ExplainPanel({ runId }: { runId: string | null }) {
           <div className="space-y-2 px-0.5">
             {groups.map((g) => (
               <div key={g.category}>
-                <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-amber-300/90">
+                <p className="flex items-center gap-1.5 text-[10px] tracking-wide text-amber-300/90">
                   {g.label}
                   <span className="rounded-full bg-amber-400/10 px-1.5 text-[10px] text-amber-200/80">{g.total}</span>
                 </p>

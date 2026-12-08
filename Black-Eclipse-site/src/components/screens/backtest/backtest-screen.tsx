@@ -332,7 +332,7 @@ export function BacktestScreen() {
           </label>
 
           <div className="rounded-xl border border-white/10 p-2">
-            <div className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Execution costs</div>
+            <div className="mb-1 text-[10px] tracking-wide text-muted-foreground">Execution costs</div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
                 Comm %
@@ -368,7 +368,7 @@ export function BacktestScreen() {
           </button>
 
           <div className="rounded-xl border border-white/10 p-2">
-            <div className="mb-1 flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+            <div className="mb-1 flex items-center gap-1.5 text-[10px] tracking-wide text-muted-foreground">
               <Activity className="h-3 w-3" /> Capabilities
             </div>
             <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 font-mono text-[10px]">

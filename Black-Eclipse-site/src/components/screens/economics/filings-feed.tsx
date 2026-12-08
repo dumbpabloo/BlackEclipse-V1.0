@@ -140,7 +140,7 @@ export function FilingsFeedView() {
         </div>
         {isSearch && (
           <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-muted-foreground">
-            <span className="uppercase tracking-wide">Filed between</span>
+            <span className="tracking-wide">Filed between</span>
             <input
               type="date"
               value={start}
@@ -237,7 +237,7 @@ export function FilingsFeedView() {
                   {['Filed', 'Company', 'Form', 'Items / description', ''].map((header) => (
                     <th
                       key={header || 'open'}
-                      className="text-left px-3 py-2.5 font-mono text-[10px] uppercase tracking-[0.05em] text-muted-foreground font-medium whitespace-nowrap"
+                      className="text-left px-3 py-2.5 font-mono text-[10px] tracking-normal text-muted-foreground font-medium whitespace-nowrap"
                     >
                       {header}
                     </th>
@@ -261,14 +261,14 @@ export function FilingsFeedView() {
                         {filing.ticker && (
                           <a
                             href={`/?symbol=${encodeURIComponent(filing.ticker)}`}
-                            className="ml-1.5 font-mono text-[9px] text-primary/80 hover:underline"
+                            className="ml-1.5 font-mono text-[10px] text-primary/80 hover:underline"
                             title={`Open ${filing.ticker} chart`}
                           >
                             {filing.ticker}
                           </a>
                         )}
                         {filing.cik && (
-                          <span className="ml-1.5 font-mono text-[9px] text-muted-foreground/60">CIK {filing.cik}</span>
+                          <span className="ml-1.5 font-mono text-[10px] text-muted-foreground/60">CIK {filing.cik}</span>
                         )}
                       </td>
                       <td className="px-3 py-2 font-mono font-semibold text-foreground whitespace-nowrap">

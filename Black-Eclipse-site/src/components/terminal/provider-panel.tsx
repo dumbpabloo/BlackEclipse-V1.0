@@ -39,7 +39,7 @@ export function ProviderReadinessPanel() {
 
   return (
     <div className="flex h-full flex-col text-[11px]">
-      <div className="mb-1 flex items-center justify-between uppercase tracking-wide text-muted-foreground">
+      <div className="mb-1 flex items-center justify-between tracking-wide text-muted-foreground">
         <span>Providers</span>
         <button type="button" onClick={() => void refresh()} aria-label="Refresh providers" className="hover:text-foreground">
           <RefreshCw size={12} />
@@ -77,7 +77,7 @@ export function ProviderReadinessPanel() {
 
       {graph && graph.nodes.length > 1 ? (
         <div className="mt-auto border-t border-white/5 pt-1.5">
-          <span className="uppercase tracking-wide text-muted-foreground">Applications</span>
+          <span className="tracking-wide text-muted-foreground">Applications</span>
           <div className="mt-0.5 flex flex-col gap-0.5">
             {graph.nodes.map((node) => (
               <div key={node.id} className="flex items-center gap-2">

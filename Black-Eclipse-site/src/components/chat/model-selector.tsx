@@ -122,9 +122,9 @@ export function ModelSelector({ state }: { state: ChatModelState }) {
                     <span className="truncate">{p.label}</span>
                     <span className="flex items-center gap-1.5">
                       {p.keyless ? (
-                        <span className="text-[9px] font-normal text-muted-foreground/60">local</span>
+                        <span className="text-[10px] font-normal text-muted-foreground/60">local</span>
                       ) : p.available ? (
-                        <span className="text-[9px] font-normal text-emerald-400/70">key set</span>
+                        <span className="text-[10px] font-normal text-emerald-400/70">key set</span>
                       ) : null}
                       {manageable && (
                         <button
@@ -137,7 +137,7 @@ export function ModelSelector({ state }: { state: ChatModelState }) {
                             setMenuOpen(false);
                             state.openManageModels(p.id);
                           }}
-                          className="inline-flex items-center gap-0.5 text-[9px] font-medium text-muted-foreground/70 hover:text-foreground cursor-pointer"
+                          className="inline-flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground/70 hover:text-foreground cursor-pointer"
                           title={`Manage ${p.label} models`}
                         >
                           <Layers size={10} /> Manage
@@ -216,11 +216,11 @@ export function ModelSelector({ state }: { state: ChatModelState }) {
                   <ProviderLogo provider={p.id} size={13} className={p.id === state.selectedProvider ? "text-primary" : "text-muted-foreground"} />
                   <span className="truncate">{p.label}</span>
                   {p.keyless ? (
-                    <span className="ml-auto text-[9px] text-muted-foreground/50">no key</span>
+                    <span className="ml-auto text-[10px] text-muted-foreground/50">no key</span>
                   ) : p.available ? (
-                    <span className="ml-auto text-[9px] text-emerald-400/70">key set</span>
+                    <span className="ml-auto text-[10px] text-emerald-400/70">key set</span>
                   ) : (
-                    <span className="ml-auto inline-flex items-center gap-1 text-[9px] font-medium text-primary/90">
+                    <span className="ml-auto inline-flex items-center gap-1 text-[10px] font-medium text-primary/90">
                       <KeyRound size={10} /> Add key
                     </span>
                   )}

@@ -212,7 +212,7 @@ export function ResearchStudio({
         </p>
       ) : (
         <div className="rounded-xl border border-white/10 p-2">
-          <div className="mb-1 flex items-center gap-2 text-[10px] uppercase tracking-wide text-muted-foreground">
+          <div className="mb-1 flex items-center gap-2 text-[10px] tracking-wide text-muted-foreground">
             <Activity className="h-3 w-3" /> Parameters to search
             <span className="ml-auto normal-case tracking-normal">
               {activeRanges.length} selected · {combinations} combination{combinations === 1 ? '' : 's'}
@@ -284,7 +284,7 @@ export function ResearchStudio({
             </table>
           </div>
           {combinations > maxEvaluations ? (
-            <p className="mt-1 text-[9px] leading-relaxed text-amber-200/80">
+            <p className="mt-1 text-[10px] leading-relaxed text-amber-200/80">
               The grid is larger than the evaluation budget: a random search will test {maxEvaluations} of{' '}
               {combinations} combinations.
             </p>
@@ -295,7 +295,7 @@ export function ResearchStudio({
       <details className="rounded-xl border border-white/10 p-2">
         <summary className="cursor-pointer text-[11px] text-muted-foreground">
           Research plan
-          <span className="ml-2 text-[9px]">hypothesis · acceptance criteria · biases</span>
+          <span className="ml-2 text-[10px]">hypothesis · acceptance criteria · biases</span>
         </summary>
         <div className="mt-2 flex flex-col gap-2 text-[11px]">
           {planBusy ? (
@@ -320,7 +320,7 @@ export function ResearchStudio({
               ) : null}
               {plan.assumptions?.length ? (
                 <div>
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Assumptions</p>
+                  <p className="text-[10px] tracking-wide text-muted-foreground">Assumptions</p>
                   <ul className="mt-0.5 space-y-0.5">
                     {plan.assumptions.map((item, index) => (
                       <li key={index} className="text-muted-foreground">• {item}</li>
@@ -330,7 +330,7 @@ export function ResearchStudio({
               ) : null}
               {plan.acceptanceCriteria?.length ? (
                 <div>
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Acceptance criteria</p>
+                  <p className="text-[10px] tracking-wide text-muted-foreground">Acceptance criteria</p>
                   <ul className="mt-0.5 space-y-0.5">
                     {plan.acceptanceCriteria.map((item, index) => (
                       <li key={index} className="text-muted-foreground">• {item}</li>
@@ -340,7 +340,7 @@ export function ResearchStudio({
               ) : null}
               {plan.potentialBiases?.length ? (
                 <div>
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Potential biases</p>
+                  <p className="text-[10px] tracking-wide text-muted-foreground">Potential biases</p>
                   <ul className="mt-0.5 space-y-0.5">
                     {plan.potentialBiases.map((item, index) => (
                       <li key={index} className="text-amber-200/80">• {item}</li>
@@ -456,7 +456,7 @@ export function ResearchStudio({
           <div className="mb-2 flex items-center gap-2">
             <span
               className={cn(
-                'rounded-md border px-2 py-0.5 font-mono text-[10px] uppercase',
+                'rounded-md border px-2 py-0.5 font-mono text-[10px]',
                 summary.overall === 'robust'
                   ? 'border-emerald-500/40 text-emerald-400'
                   : summary.overall === 'fragile'
@@ -485,7 +485,7 @@ export function ResearchStudio({
                   <span className="ml-2 font-mono text-[10px] text-muted-foreground">{check.detail}</span>
                 </span>
                 {check.kind === 'info' ? (
-                  <span className="font-mono text-[9px] text-muted-foreground/60">info</span>
+                  <span className="font-mono text-[10px] text-muted-foreground/60">info</span>
                 ) : null}
               </li>
             ))}

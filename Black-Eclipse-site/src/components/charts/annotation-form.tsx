@@ -51,7 +51,7 @@ export function AnnotationFormView({
       </div>
       <div className="mt-1.5 grid grid-cols-2 gap-1.5">
         <label className="col-span-2 flex flex-col gap-0.5">
-          <span className="text-[9px] uppercase tracking-wide text-muted-foreground/60">Kind</span>
+          <span className="text-[10px] tracking-wide text-muted-foreground/60">Kind</span>
           <select value={form.kind} onChange={(e) => onChange({ kind: e.target.value as AnnotationFormKind })}
             className={inputClass}>
             {KINDS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -60,36 +60,36 @@ export function AnnotationFormView({
         {form.kind === 'zone' ? (
           <>
             <label className="flex flex-col gap-0.5">
-              <span className="text-[9px] uppercase tracking-wide text-muted-foreground/60">Low</span>
+              <span className="text-[10px] tracking-wide text-muted-foreground/60">Low</span>
               <input value={form.low} onChange={(e) => onChange({ low: e.target.value })} inputMode="decimal" className={inputClass} />
             </label>
             <label className="flex flex-col gap-0.5">
-              <span className="text-[9px] uppercase tracking-wide text-muted-foreground/60">High</span>
+              <span className="text-[10px] tracking-wide text-muted-foreground/60">High</span>
               <input value={form.high} onChange={(e) => onChange({ high: e.target.value })} inputMode="decimal" className={inputClass} />
             </label>
           </>
         ) : (
           <label className="flex flex-col gap-0.5">
-            <span className="text-[9px] uppercase tracking-wide text-muted-foreground/60">Price</span>
+            <span className="text-[10px] tracking-wide text-muted-foreground/60">Price</span>
             <input value={form.price} onChange={(e) => onChange({ price: e.target.value })} inputMode="decimal" className={inputClass} />
           </label>
         )}
         {form.kind === 'marker' && (
           <label className="flex flex-col gap-0.5">
-            <span className="text-[9px] uppercase tracking-wide text-muted-foreground/60">Date</span>
+            <span className="text-[10px] tracking-wide text-muted-foreground/60">Date</span>
             <input value={form.time} onChange={(e) => onChange({ time: e.target.value })} className={inputClass} />
           </label>
         )}
         <label className="col-span-2 flex flex-col gap-0.5">
-          <span className="text-[9px] uppercase tracking-wide text-muted-foreground/60">Label (optional)</span>
+          <span className="text-[10px] tracking-wide text-muted-foreground/60">Label (optional)</span>
           <input value={form.label} onChange={(e) => onChange({ label: e.target.value })} className={inputClass} />
         </label>
         <label className="col-span-2 flex flex-col gap-0.5">
-          <span className="text-[9px] uppercase tracking-wide text-muted-foreground/60">Note</span>
+          <span className="text-[10px] tracking-wide text-muted-foreground/60">Note</span>
           <input value={form.note} onChange={(e) => onChange({ note: e.target.value })} className={inputClass} />
         </label>
         <label className="col-span-2 flex flex-col gap-0.5">
-          <span className="text-[9px] uppercase tracking-wide text-muted-foreground/60">Source</span>
+          <span className="text-[10px] tracking-wide text-muted-foreground/60">Source</span>
           <input value={form.source} onChange={(e) => onChange({ source: e.target.value })}
             placeholder="filing, article, or leave blank and mark as opinion" className={inputClass} />
         </label>

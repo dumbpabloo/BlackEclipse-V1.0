@@ -46,7 +46,7 @@ export function AcquisitionPanel({
               </span>
               <span
                 className={cn(
-                  'inline-flex items-center gap-1 rounded-full border px-1.5 py-px font-mono text-[9px] uppercase tracking-wide',
+                  'inline-flex items-center gap-1 rounded-full border px-1.5 py-px font-mono text-[10px] tracking-wide',
                   source.complete
                     ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
                     : 'border-amber-500/30 bg-amber-500/10 text-amber-300',

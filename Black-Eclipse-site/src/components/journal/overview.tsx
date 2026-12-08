@@ -33,7 +33,7 @@ export function JournalOverview({ analytics, trades, onOpenTrades, onOpenCalenda
     return (
       <div className="rounded-3xl glass-card p-12 text-center">
         <p className="text-sm text-muted-foreground">No trades yet. Add your first trade to start building your journal.</p>
-        <button onClick={onAddTrade ?? onOpenTrades} className="mt-4 rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-all cursor-pointer">
+        <button onClick={onAddTrade ?? onOpenTrades} className="mt-4 rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
           + Add Trade
         </button>
       </div>
@@ -65,9 +65,9 @@ export function JournalOverview({ analytics, trades, onOpenTrades, onOpenCalenda
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
         {kpis.map((k) => (
           <div key={k.label} className="rounded-2xl glass-card p-3">
-            <p className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">{k.label}</p>
+            <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{k.label}</p>
             <p className={cn('mt-1 font-mono text-sm font-bold truncate', k.tone ?? 'text-foreground')}>{k.value}</p>
-            {k.sub && <p className="font-mono text-[9px] text-muted-foreground/70 truncate">{k.sub}</p>}
+            {k.sub && <p className="font-mono text-[10px] text-muted-foreground/70 truncate">{k.sub}</p>}
           </div>
         ))}
       </div>
@@ -124,7 +124,7 @@ export function JournalOverview({ analytics, trades, onOpenTrades, onOpenCalenda
             <RDistributionChart rValues={rValues} height={220} />
           ) : (
             <div className="flex h-[220px] flex-col items-center justify-center gap-1.5 text-center">
-              <p className="font-mono text-[10px] uppercase tracking-widest font-bold text-muted-foreground">R Distribution</p>
+              <p className="font-mono text-[10px] tracking-normal font-bold text-muted-foreground">R Distribution</p>
               <p className="text-xs text-muted-foreground italic">UNAVAILABLE — no trade has a captured stop, so R cannot be measured.</p>
             </div>
           )}
@@ -167,7 +167,7 @@ export function JournalOverview({ analytics, trades, onOpenTrades, onOpenCalenda
               <thead className="sticky top-0 bg-[#0f0f0f]/95 border-b border-white/10">
                 <tr>
                   {['Date / time', 'Symbol', 'Dir', 'Entry', 'Exit', 'R', 'P&L'].map((h) => (
-                    <th key={h} className="px-3 py-2 text-[9px] uppercase tracking-widest text-muted-foreground font-bold">{h}</th>
+                    <th key={h} className="px-3 py-2 text-[10px] tracking-normal text-muted-foreground font-bold">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -195,7 +195,7 @@ export function JournalOverview({ analytics, trades, onOpenTrades, onOpenCalenda
 function MiniStat({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="rounded-xl bg-white/[0.03] border border-white/5 p-2">
-      <p className="text-[8px] uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal text-muted-foreground">{label}</p>
       <p className={cn('font-mono text-sm font-bold', tone ?? 'text-foreground')}>{value}</p>
     </div>
   );

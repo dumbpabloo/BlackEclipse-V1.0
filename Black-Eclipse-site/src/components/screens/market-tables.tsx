@@ -46,7 +46,7 @@ export function MarketTables(props: MarketTablesProps) {
             <div className="w-full overflow-x-auto custom-scrollbar glass-card-subtle border border-white/10 dark:border-white/5 rounded-2xl shadow-md">
               <table className="w-full text-left border-collapse text-[11px]">
                 <thead>
-                  <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] uppercase tracking-wider font-mono font-semibold bg-white/[0.01]">
+                  <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] tracking-normal font-mono font-semibold bg-white/[0.01]">
                     <th className="py-3 px-4 cursor-pointer hover:text-foreground font-mono transition-colors whitespace-nowrap" onClick={() => toggleForexSort('symbol')}>
                       Pair {forexSortField === 'symbol' && (forexSortOrder === 'asc' ? <ArrowUp className="inline w-2.5 h-2.5" /> : <ArrowDown className="inline w-2.5 h-2.5" />)}
                     </th>
@@ -108,7 +108,7 @@ export function MarketTables(props: MarketTablesProps) {
                             <Button
                               size="sm"
                               onClick={() => handleAction(pair.symbol)}
-                              className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[9px] font-semibold transition-all hover:scale-105 cursor-pointer"
+                              className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                             >
                               <Sparkles size={10} className="mr-1 inline" /> Analyze
                             </Button>
@@ -128,7 +128,7 @@ export function MarketTables(props: MarketTablesProps) {
             <div className="w-full overflow-x-auto custom-scrollbar glass-card-subtle border border-white/10 dark:border-white/5 rounded-2xl shadow-md">
               <table className="w-full text-left border-collapse text-[11px]">
                 <thead>
-                  <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] uppercase tracking-wider font-mono font-semibold bg-white/[0.01]">
+                  <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] tracking-normal font-mono font-semibold bg-white/[0.01]">
                     <th className="py-3 px-4 whitespace-nowrap">Commodity</th>
                     <th className="py-3 px-4 whitespace-nowrap">Symbol</th>
                     <th className="py-3 px-4 hidden sm:table-cell whitespace-nowrap">Unit</th>
@@ -176,7 +176,7 @@ export function MarketTables(props: MarketTablesProps) {
                             <Button
                               size="sm"
                               onClick={() => handleAction(c.symbol)}
-                              className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[9px] font-semibold transition-all hover:scale-105 cursor-pointer"
+                              className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                             >
                               <Sparkles size={10} className="mr-1 inline" /> Analyze
                             </Button>

@@ -74,7 +74,7 @@ export function ArtifactView({
           alt={artifact.name}
           className="max-h-72 w-auto rounded-lg border border-border/30"
         />
-        <figcaption className="mt-0.5 text-[9px] text-muted-foreground/70">
+        <figcaption className="mt-0.5 text-[10px] text-muted-foreground/70">
           {artifact.name}
         </figcaption>
       </figure>
@@ -95,7 +95,7 @@ export function ArtifactView({
           compact
           label={`Video: ${artifact.name}`}
         />
-        <figcaption className="mt-0.5 text-[9px] text-muted-foreground/70">
+        <figcaption className="mt-0.5 text-[10px] text-muted-foreground/70">
           {artifact.name}
         </figcaption>
       </figure>
@@ -124,7 +124,7 @@ export function ArtifactView({
   return (
     <span className="inline-flex items-center gap-1.5">
       <span>{artifact.name}</span>
-      <span className="font-mono text-[9px] text-muted-foreground/60">
+      <span className="font-mono text-[10px] text-muted-foreground/60">
         {artifact.sha256.slice(0, 12)}
       </span>
     </span>

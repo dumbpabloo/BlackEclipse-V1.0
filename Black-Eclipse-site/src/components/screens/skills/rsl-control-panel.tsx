@@ -654,7 +654,7 @@ export function RslControlPanel({
           </div>
         </div>
         {overviewSignals.length > 0 && (
-          <div className="mt-2 flex flex-wrap items-center gap-1 text-[9px]">
+          <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px]">
             <span
               className="text-muted-foreground"
               title={t("evolution.drift.overviewHint")}
@@ -731,7 +731,7 @@ export function RslControlPanel({
                       key={point.offset}
                       title={point.at ?? undefined}
                       className={cn(
-                        "rounded border px-1.5 py-0.5 text-[9px]",
+                        "rounded border px-1.5 py-0.5 text-[10px]",
                         point.status === "drift"
                           ? "border-rose-400/30 bg-rose-400/10 text-rose-300"
                           : point.status === "stable"
@@ -760,7 +760,7 @@ export function RslControlPanel({
                     />
                   ))}
                 </div>
-                <div className="mt-1 flex gap-2 text-[9px]">
+                <div className="mt-1 flex gap-2 text-[10px]">
                   <button
                     type="button"
                     onClick={() => setHistoryOffset((value) => Math.max(0, value - 12))}

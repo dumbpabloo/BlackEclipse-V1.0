@@ -107,7 +107,7 @@ function OutputTab({ nodeRun }: { nodeRun: NodeRunRecord | undefined }) {
         </p>
       )}
       <section>
-        <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Inputs</div>
+        <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">Inputs</div>
         {inputKeys.length === 0 ? (
           <p className="text-[11px] text-muted-foreground">No values captured.</p>
         ) : (
@@ -122,7 +122,7 @@ function OutputTab({ nodeRun }: { nodeRun: NodeRunRecord | undefined }) {
         )}
       </section>
       <section>
-        <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Outputs</div>
+        <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">Outputs</div>
         {outputKeys.length === 0 ? (
           <p className="text-[11px] text-muted-foreground">No values captured.</p>
         ) : (
@@ -451,7 +451,7 @@ export function NodeInspector({ onClose }: { onClose?: () => void }) {
             {isDatasetLoad && (
               <div className="mb-3 rounded-md border border-white/10 bg-white/[0.02] p-2">
                 <div className="mb-1 flex items-center justify-between">
-                  <div className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <div className="text-[9.5px] font-semibold tracking-normal text-muted-foreground">
                     Saved datasets
                   </div>
                   <button
@@ -501,7 +501,7 @@ export function NodeInspector({ onClose }: { onClose?: () => void }) {
             )}
             {dataInputs.length > 0 && (
               <div className="mb-3 rounded-md border border-white/10 bg-white/[0.02] p-2">
-                <div className="mb-1 flex items-center justify-between text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="mb-1 flex items-center justify-between text-[9.5px] font-semibold tracking-normal text-muted-foreground">
                   <span>Inputs</span>
                   <span className="font-normal normal-case tracking-normal text-muted-foreground/70">
                     wire wins
@@ -540,7 +540,7 @@ export function NodeInspector({ onClose }: { onClose?: () => void }) {
             )}
             {isBrokerNode && (
               <div className="mb-3 rounded-md border border-white/10 bg-white/[0.02] p-2">
-                <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">
                   Broker connection
                 </div>
                 <select
@@ -569,7 +569,7 @@ export function NodeInspector({ onClose }: { onClose?: () => void }) {
                 {brokerError && <p className="mt-1 text-[10px] text-amber-300">{brokerError}</p>}
                 {node.type === 'trading.broker_order' && (
                   <>
-                    <div className="mb-1 mt-2 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <div className="mb-1 mt-2 text-[9.5px] font-semibold tracking-normal text-muted-foreground">
                       Mandate
                     </div>
                     <select
@@ -594,7 +594,7 @@ export function NodeInspector({ onClose }: { onClose?: () => void }) {
             )}
             {isBotNode && (
               <div className="mb-3 rounded-md border border-white/10 bg-white/[0.02] p-2">
-                <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">
                   Bot
                 </div>
                 <select
@@ -637,7 +637,7 @@ export function NodeInspector({ onClose }: { onClose?: () => void }) {
             )}
             {isSkillNode && (
               <div className="mb-3 rounded-md border border-white/10 bg-white/[0.02] p-2">
-                <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">
                   Skill
                 </div>
                 <select
@@ -688,7 +688,7 @@ export function NodeInspector({ onClose }: { onClose?: () => void }) {
             )}
             {isAgentNode && (
               <div className="mb-3 rounded-md border border-white/10 bg-white/[0.02] p-2">
-                <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">
                   Agent preset
                 </div>
                 <select
@@ -741,7 +741,7 @@ export function NodeInspector({ onClose }: { onClose?: () => void }) {
             )}
             {isSubworkflow && (
               <div className="mb-3 rounded-md border border-white/10 bg-white/[0.02] p-2">
-                <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Pinned subworkflow</div>
+                <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">Pinned subworkflow</div>
                 <select
                   value={String(node.config.workflowId ?? '')}
                   onChange={(event) => {
@@ -798,7 +798,7 @@ export function NodeInspector({ onClose }: { onClose?: () => void }) {
               {fieldGroups.map((group) => (
                 <div key={group.name} className="space-y-2.5">
                   {fieldGroups.length > 1 && (
-                    <div className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <div className="text-[9.5px] font-semibold tracking-normal text-muted-foreground">
                       {group.name}
                     </div>
                   )}
@@ -878,14 +878,14 @@ export function NodeInspector({ onClose }: { onClose?: () => void }) {
             {def.docs && <p className="text-[10px] leading-relaxed text-muted-foreground/70">{def.docs}</p>}
             {exampleFor(def.type) && (
               <section>
-                <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Example</div>
+                <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">Example</div>
                 <p className="rounded-md border border-white/10 bg-background/50 px-2 py-1.5 font-mono text-[10px] leading-relaxed text-muted-foreground">
                   {exampleFor(def.type)}
                 </p>
               </section>
             )}
             <section>
-              <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Notes</div>
+              <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">Notes</div>
               <textarea
                 value={node.notes ?? ''}
                 onChange={(event) => dispatch(
@@ -899,16 +899,16 @@ export function NodeInspector({ onClose }: { onClose?: () => void }) {
               <p className="mt-1 text-[10px] text-muted-foreground/70">Saved with the workflow; never executed.</p>
             </section>
             <section>
-              <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Inputs</div>
+              <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">Inputs</div>
               {shownPorts.inputs.length === 0 ? <p className="text-[11px] text-muted-foreground">None</p> : shownPorts.inputs.map((port) => <PortRow key={port.id} port={port} direction="in" />)}
             </section>
             <section>
-              <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Outputs</div>
+              <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">Outputs</div>
               {shownPorts.outputs.length === 0 ? <p className="text-[11px] text-muted-foreground">None</p> : shownPorts.outputs.map((port) => <PortRow key={port.id} port={port} direction="out" />)}
             </section>
             {def.capabilities.length > 0 && (
               <section>
-                <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Capabilities</div>
+                <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">Capabilities</div>
                 <div className="flex flex-wrap gap-1">
                   {def.capabilities.map((capability) => (
                     <span key={capability} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-muted-foreground">
@@ -919,7 +919,7 @@ export function NodeInspector({ onClose }: { onClose?: () => void }) {
               </section>
             )}
             <section>
-              <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Allowed modes</div>
+              <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">Allowed modes</div>
               <div className="flex flex-wrap gap-1">
                 {def.allowedModes.map((mode) => (
                   <span key={mode} className={cn('rounded-full px-2 py-0.5 text-[10px]', mode === 'live' ? 'bg-rose-500/15 text-rose-300' : 'bg-white/5 text-muted-foreground')}>
@@ -929,7 +929,7 @@ export function NodeInspector({ onClose }: { onClose?: () => void }) {
               </div>
             </section>
             <section>
-              <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Node id</div>
+              <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">Node id</div>
               <p className="break-all font-mono text-[10px] text-muted-foreground">{node.id}</p>
             </section>
           </div>

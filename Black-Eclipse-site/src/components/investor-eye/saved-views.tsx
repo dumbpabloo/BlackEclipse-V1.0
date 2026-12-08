@@ -40,14 +40,14 @@ export function SavedViews() {
         <Bookmark size={12} />
         <span className="hidden sm:inline">Views</span>
         {views.length > 0 && (
-          <span className="rounded-sm bg-primary/20 px-1 font-mono text-[9px] text-foreground">{views.length}</span>
+          <span className="rounded-sm bg-primary/20 px-1 font-mono text-[10px] text-foreground">{views.length}</span>
         )}
       </button>
 
       {open && (
         <div className="absolute right-0 top-full z-40 mt-1 w-64 glass-card-strong rounded-xl border border-white/10 p-2">
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Saved views</span>
+            <span className="text-[10px] font-bold tracking-normal text-muted-foreground">Saved views</span>
             <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer" aria-label="Close saved views">
               <X size={11} />
             </button>
@@ -84,7 +84,7 @@ export function SavedViews() {
                   className="min-w-0 flex-1 text-left cursor-pointer"
                 >
                   <div className="truncate text-[10px] font-medium text-foreground">{v.name}</div>
-                  <div className="truncate font-mono text-[9px] text-muted-foreground/70">
+                  <div className="truncate font-mono text-[10px] text-muted-foreground/70">
                     {v.activeLayers.length} layers · {v.timeRange} · {v.mapMode}
                     {v.focusIso2 ? ` · ${v.focusIso2}${v.radiusKm ? ` ${v.radiusKm}km` : ''}` : ''}
                   </div>

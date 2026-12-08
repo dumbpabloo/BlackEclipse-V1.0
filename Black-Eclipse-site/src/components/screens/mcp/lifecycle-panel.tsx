@@ -13,7 +13,7 @@ import { catalogChangeSummary } from "@/lib/harness/mcp-draft";
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "warn" | "bad" | "ok" }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[9px] uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="text-[10px] tracking-normal text-muted-foreground">{label}</span>
       <span className={cn("text-[11px] font-mono",
         tone === "bad" ? "text-rose-400" : tone === "warn" ? "text-amber-300" : tone === "ok" ? "text-emerald-400" : "text-foreground")}>
         {value}
@@ -45,7 +45,7 @@ export function MCPLifecyclePanel({
   return (
     <div className="rounded-xl border border-border/20 glass-card-subtle p-3.5 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Connection lifecycle</span>
+        <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Connection lifecycle</span>
         {lazy && !stale && (
           <span className="text-[10px] font-mono text-amber-300">
             Lazy{typeof cached === "number" ? ` · ${cached} cached tool(s)` : ""} — not connected until first use.
@@ -117,7 +117,7 @@ export function MCPLifecyclePanel({
           })()}
           {(lifecycle.sampling || lifecycle.interactions) && (
             <div className="border-t border-border/10 pt-2">
-              <p className="text-[9px] uppercase tracking-widest text-muted-foreground mb-1">
+              <p className="text-[10px] tracking-normal text-muted-foreground mb-1">
                 Server-initiated interactions (billed to your model budget when enabled)
               </p>
               <div className="grid grid-cols-2 gap-3">

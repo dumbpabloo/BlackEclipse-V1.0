@@ -118,7 +118,7 @@ function WeeklyView({ weeks }: { weeks: WeekReview[] }) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {w.sections.map((s) => (
                 <div key={s.title} className="rounded-xl bg-white/[0.03] p-3">
-                  <p className="mb-2 text-[9px] uppercase tracking-widest font-bold text-muted-foreground">{s.title}</p>
+                  <p className="mb-2 text-[10px] tracking-normal font-bold text-muted-foreground">{s.title}</p>
                   {s.items.length === 0 ? (
                     <p className="text-[11px] text-muted-foreground/60 italic">No significant entries.</p>
                   ) : (
@@ -192,7 +192,7 @@ function WrappedView({ wrapped }: { wrapped: Wrapped | null }) {
 
         <div className="flex flex-wrap items-end gap-8 mb-8">
           <div>
-            <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{p.rAvailable ? 'Net R' : 'Net P&L'}</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground">{p.rAvailable ? 'Net R' : 'Net P&L'}</p>
             <p className={cn('font-mono text-5xl font-bold leading-none', (p.rAvailable ? p.netR : p.netPnl) >= 0 ? 'text-emerald-400' : 'text-rose-400')}>{p.rAvailable ? fmtR(p.netR) : fmtMoney(p.netPnl)}</p>
           </div>
           <MiniMetric label="Trades" value={String(p.trades)} />
@@ -209,7 +209,7 @@ function WrappedView({ wrapped }: { wrapped: Wrapped | null }) {
               <div key={r.label} className={cn('rounded-2xl p-4', r.tone === 'neg' ? 'bg-rose-500/5' : 'bg-white/[0.03]')}>
                 <div className="flex items-center gap-2 mb-1">
                   <Icon size={13} className={r.tone === 'neg' ? 'text-rose-400' : 'text-primary'} />
-                  <span className="text-[9px] uppercase tracking-widest text-muted-foreground">{r.label}</span>
+                  <span className="text-[10px] tracking-normal text-muted-foreground">{r.label}</span>
                 </div>
                 <p className="font-mono text-base font-bold text-foreground">{r.value}</p>
                 {r.sub && <p className={cn('font-mono text-[10px] font-bold', r.tone === 'neg' ? 'text-rose-400' : 'text-emerald-400')}>{r.sub}</p>}
@@ -236,7 +236,7 @@ function WrappedView({ wrapped }: { wrapped: Wrapped | null }) {
 function MiniMetric({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal text-muted-foreground">{label}</p>
       <p className="font-mono text-2xl font-bold text-foreground leading-none mt-1">{value}</p>
     </div>
   );

@@ -176,10 +176,10 @@ export function SkillBundles({ isOperator }: { isOperator: boolean }) {
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <Boxes size={13} className="text-primary shrink-0" />
                       <span className="text-[12px] font-semibold text-foreground">{bundle.name || bundle.id}</span>
-                      <span className="rounded-full border border-border/30 bg-accent/30 px-2 py-0.5 text-[9px] uppercase text-muted-foreground">{bundle.provenance}</span>
-                      <span className="rounded-md border border-border/30 bg-accent/30 px-1.5 py-0.5 text-[9px] text-muted-foreground">v{bundle.version}</span>
-                      {bundle.locked && <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-[9px] font-bold uppercase text-emerald-300">locked</span>}
-                      {r?.drifted && <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[9px] font-bold uppercase text-amber-300">drifted</span>}
+                      <span className="rounded-full border border-border/30 bg-accent/30 px-2 py-0.5 text-[10px] text-muted-foreground">{bundle.provenance}</span>
+                      <span className="rounded-md border border-border/30 bg-accent/30 px-1.5 py-0.5 text-[10px] text-muted-foreground">v{bundle.version}</span>
+                      {bundle.locked && <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">locked</span>}
+                      {r?.drifted && <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">drifted</span>}
                     </div>
                     {bundle.description && <p className="mt-1 text-[11px] text-muted-foreground">{bundle.description}</p>}
                     <div className="mt-2 flex flex-wrap gap-1">

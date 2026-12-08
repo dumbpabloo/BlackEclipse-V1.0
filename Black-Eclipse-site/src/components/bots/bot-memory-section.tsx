@@ -71,7 +71,7 @@ export function BotMemorySection({ botId }: { botId: string }) {
         <ul className="space-y-1.5">
           {memories.map((m) => (
             <li key={m.id} className="glass-card-subtle rounded-lg px-3 py-2">
-              <div className="flex items-center gap-2 text-[10px] uppercase tracking-wide text-muted-foreground">
+              <div className="flex items-center gap-2 text-[10px] tracking-wide text-muted-foreground">
                 <span>{m.memoryType}</span>
                 {m.subject ? <span className="normal-case text-foreground/70">· {m.subject}</span> : null}
                 <span className="ml-auto normal-case">{m.status}</span>

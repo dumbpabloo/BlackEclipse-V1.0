@@ -157,7 +157,7 @@ function ArtifactCard({
           {artifact.favorite ? <Star className="h-3.5 w-3.5 text-amber-400 shrink-0" weight="fill" /> : null}
         </div>
         <div className="flex items-center gap-2 text-[11px] text-muted-foreground/70">
-          <span className={cn('uppercase tracking-wide', statusTone(artifact.status))}>
+          <span className={cn('tracking-wide', statusTone(artifact.status))}>
             {artifact.status === 'ACTIVE' ? t('artifacts.status.active') : artifact.status.toLowerCase()}
           </span>
           <span>·</span>
@@ -452,7 +452,7 @@ function DetailDrawer({
         ) : null}
 
         <section className="flex flex-col gap-1.5">
-          <h3 className="text-xs uppercase tracking-wide text-muted-foreground/60">{t('artifacts.provenance')}</h3>
+          <h3 className="text-xs tracking-wide text-muted-foreground/60">{t('artifacts.provenance')}</h3>
           <dl className="grid grid-cols-2 gap-1 text-[11px]">
             {(['agentId', 'taskId', 'runId', 'projectId', 'sourceTool'] as const).map((k) =>
               detail[k] ? (
@@ -484,7 +484,7 @@ function DetailDrawer({
 
         {versions.length > 1 ? (
           <section className="flex flex-col gap-1.5">
-            <h3 className="text-xs uppercase tracking-wide text-muted-foreground/60">{t('artifacts.versions')}</h3>
+            <h3 className="text-xs tracking-wide text-muted-foreground/60">{t('artifacts.versions')}</h3>
             {versions.map((v) => (
               <div key={v.id} className="glass-card-subtle rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px]">
                 <span className="text-foreground/80">

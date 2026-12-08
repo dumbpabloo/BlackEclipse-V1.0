@@ -101,7 +101,7 @@ function SkillsGraph({ open }: { open: boolean }) {
         {legend.map(([kind, count]) => (
           <span
             key={kind}
-            className="glass-card-subtle rounded border border-white/10 px-1.5 py-0.5 text-[9px] font-mono text-muted-foreground"
+            className="glass-card-subtle rounded border border-white/10 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground"
           >
             <span
               className="mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle"

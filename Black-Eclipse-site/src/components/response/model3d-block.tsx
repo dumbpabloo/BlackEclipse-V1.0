@@ -135,7 +135,7 @@ function Model3dBody({ block, scene, sceneKey, litIds, still, error, readout, on
   return (
     <>
       <div className="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border/40 pb-3">
-        <span className="truncate font-mono text-[10px] uppercase tracking-widest text-muted-foreground/60">
+        <span className="truncate font-mono text-[10px] tracking-normal text-muted-foreground/60">
           {block.fig ?? 'Fig.'}
         </span>
         <div className="min-w-0 text-center">
@@ -350,7 +350,7 @@ export function Model3dBlock({ block, className }: Model3dBlockProps) {
           <button aria-label="Close full page model" onClick={closeFull} className="absolute inset-0 cursor-pointer bg-black/70 backdrop-blur-md" />
           <div className="glass-card-strong relative z-10 flex h-[92vh] w-[94vw] max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/10">
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
-              <span className="truncate font-mono text-[10px] uppercase tracking-widest text-muted-foreground/70">
+              <span className="truncate font-mono text-[10px] tracking-normal text-muted-foreground/70">
                 {block.title ? `${block.title} · full page` : 'Model · full page'}
               </span>
               <button type="button" onClick={closeFull} aria-label="Close" className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">

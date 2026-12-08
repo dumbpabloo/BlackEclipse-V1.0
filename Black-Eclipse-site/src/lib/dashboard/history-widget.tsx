@@ -89,14 +89,14 @@ export function HistoryWidget() {
       <div className="flex items-center gap-2">
         <Database className="h-3.5 w-3.5 text-primary" />
         <span className="text-[11px] font-semibold text-foreground">Local history</span>
-        <span className="ml-auto font-mono text-[9px] text-muted-foreground">
+        <span className="ml-auto font-mono text-[10px] text-muted-foreground">
           {loading ? 'loading…' : `${series.length} series`}
         </span>
       </div>
 
-      {error && <p className="font-mono text-[9px] text-rose-300">{error}</p>}
+      {error && <p className="font-mono text-[10px] text-rose-300">{error}</p>}
       {!error && !loading && series.length === 0 && (
-        <p className="font-mono text-[9px] text-muted-foreground">
+        <p className="font-mono text-[10px] text-muted-foreground">
           Nothing cached yet. The bars Eclipse fetches are kept here from now on.
         </p>
       )}
@@ -117,12 +117,12 @@ export function HistoryWidget() {
               <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-foreground">
                 {row.symbol}
               </span>
-              <span className="shrink-0 font-mono text-[9px] text-muted-foreground">
+              <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
                 {row.interval} · {row.barCount} bars
               </span>
             </button>
             {selected === row.symbol && coverage && (
-              <div className="px-2 py-1 font-mono text-[9px] text-muted-foreground">
+              <div className="px-2 py-1 font-mono text-[10px] text-muted-foreground">
                 {Object.entries(coverage).map(([key, value]) => (
                   <div key={key} className="flex justify-between gap-2">
                     <span>{key}</span>
@@ -135,7 +135,7 @@ export function HistoryWidget() {
         ))}
       </div>
 
-      <p className="text-[8px] leading-relaxed text-muted-foreground/70">
+      <p className="text-[10px] leading-relaxed text-muted-foreground/70">
         The local copy of the market Eclipse has already paid for. A backtest that pins
         its window is served from here; an open-ended request refetches the tail.
       </p>

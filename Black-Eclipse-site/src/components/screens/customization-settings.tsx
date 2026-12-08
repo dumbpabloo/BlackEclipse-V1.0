@@ -175,7 +175,7 @@ function ColorField({
         onChange={(e) => handleText(e.target.value)}
         spellCheck={false}
         className={cn(
-          "ml-auto w-[92px] shrink-0 rounded-lg border bg-transparent px-2 py-1 font-mono text-[11px] uppercase outline-none transition-colors",
+          "ml-auto w-[92px] shrink-0 rounded-lg border bg-transparent px-2 py-1 font-mono text-[11px] outline-none transition-colors",
           valid ? "border-border/40 focus-visible:border-primary/50" : "border-rose-500/50 text-rose-400",
         )}
         aria-label={`${label} hex value`}
@@ -600,7 +600,7 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
               type="button"
               onClick={() => setTab(item.id)}
               className={cn(
-                "inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium transition-all cursor-pointer",
+                "inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                 active
                   ? "bg-primary/10 text-foreground border-primary/40 shadow-sm shadow-primary/10"
                   : "text-muted-foreground border-border/30 hover:text-foreground hover:border-border/60",
@@ -637,7 +637,7 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
                     aria-pressed={active}
                     title={p.hint}
                     className={cn(
-                      "flex flex-col gap-2 rounded-xl border p-3 text-left transition-all cursor-pointer",
+                      "flex flex-col gap-2 rounded-xl border p-3 text-left transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                       active ? "border-primary/40 bg-primary/10" : "border-border/20 glass-card-subtle hover:border-border/40",
                     )}
                   >
@@ -708,7 +708,7 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
                   onClick={() => patch({ shadow: s.id })}
                   title={s.hint}
                   className={cn(
-                    "px-3 py-2.5 text-xs font-medium rounded-xl border transition-all cursor-pointer",
+                    "px-3 py-2.5 text-xs font-medium rounded-xl border transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                     draft.shadow === s.id
                       ? "bg-primary/10 text-primary border-primary/40"
                       : "text-muted-foreground border-border/40 hover:text-foreground hover:border-border",
@@ -736,7 +736,7 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
                   aria-pressed={sidebarMatches(s.sidebar)}
                   title={s.hint}
                   className={cn(
-                    "flex flex-col gap-2 rounded-xl border p-3 text-left transition-all cursor-pointer",
+                    "flex flex-col gap-2 rounded-xl border p-3 text-left transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                     sidebarMatches(s.sidebar)
                       ? "border-primary/40 bg-primary/10"
                       : "border-border/20 glass-card-subtle hover:border-border/40",
@@ -947,7 +947,7 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
                     : "Return to your custom theme"
                 }
                 className={cn(
-                  "flex flex-col gap-2 rounded-xl border p-2.5 text-left transition-all cursor-pointer",
+                  "flex flex-col gap-2 rounded-xl border p-2.5 text-left transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                   activePreset === null
                     ? dirty
                       ? "bg-primary/10 border-primary/40"
@@ -1038,7 +1038,7 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
                   if (n) generateFromBrand(n);
                 }}
                 spellCheck={false}
-                className="w-[120px] rounded-lg border border-border/40 bg-transparent px-2 py-1 font-mono text-[11px] uppercase outline-none focus-visible:border-primary/50"
+                className="w-[120px] rounded-lg border border-border/40 bg-transparent px-2 py-1 font-mono text-[11px] outline-none focus-visible:border-primary/50"
                 aria-label="Brand hex value"
               />
               <Button
@@ -1163,7 +1163,7 @@ export function CustomizationSettingsPanel({ generalTab }: { generalTab?: React.
                     onClick={() => patch({ density: d.id })}
                     title={d.hint}
                     className={cn(
-                      "px-3 py-2.5 text-xs font-medium rounded-xl border transition-all cursor-pointer",
+                      "px-3 py-2.5 text-xs font-medium rounded-xl border transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                       draft.density === d.id
                         ? "bg-primary/10 text-primary border-primary/40"
                         : "text-muted-foreground border-border/40 hover:text-foreground hover:border-border",

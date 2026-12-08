@@ -45,7 +45,7 @@ export function CompanyPanel({
       <div className="flex items-start justify-between gap-2 border-b border-border/10 px-4 py-3">
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold text-foreground">{company.name}</div>
-          <div className="text-[10px] font-mono uppercase tracking-wide text-muted-foreground">
+          <div className="text-[10px] font-mono tracking-wide text-muted-foreground">
             {company.symbol}
             {company.sector ? ` · ${company.sector}` : ''}
           </div>
@@ -91,7 +91,7 @@ export function CompanyPanel({
                   )}
                 >
                   <span className="truncate text-[10px] text-foreground/90">{r.other?.name ?? '—'}</span>
-                  <span className="shrink-0 text-[9px] font-mono text-muted-foreground">
+                  <span className="shrink-0 text-[10px] font-mono text-muted-foreground">
                     {r.relation} · {r.relationClass.toLowerCase()}
                   </span>
                 </button>
@@ -115,8 +115,8 @@ export function CompanyPanel({
 function Block({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="mb-1 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">{title}</div>
-      {hint && <div className="mb-1 text-[9px] italic text-muted-foreground/70">{hint}</div>}
+      <div className="mb-1 text-[10px] font-bold tracking-normal text-muted-foreground">{title}</div>
+      {hint && <div className="mb-1 text-[10px] italic text-muted-foreground/70">{hint}</div>}
       {children}
     </div>
   );

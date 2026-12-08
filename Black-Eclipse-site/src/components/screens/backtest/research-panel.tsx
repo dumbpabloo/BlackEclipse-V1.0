@@ -42,7 +42,7 @@ function Badge({ verdict }: { verdict?: string }) {
   const tone = verdict === 'robust' ? 'text-emerald-400 border-emerald-500/30'
     : verdict === 'fragile' ? 'text-rose-400 border-rose-500/30'
     : 'text-amber-400 border-amber-500/30';
-  return <span className={cn('rounded-md border px-2 py-0.5 font-mono text-[10px] uppercase', tone)}>{verdict}</span>;
+  return <span className={cn('rounded-md border px-2 py-0.5 font-mono text-[10px]', tone)}>{verdict}</span>;
 }
 
 export function ResearchPanel({ selected, running, research, progress, onRun, onError }: ResearchPanelProps) {

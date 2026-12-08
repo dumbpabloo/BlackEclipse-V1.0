@@ -60,7 +60,7 @@ export function WidgetConfigPanel({
         <div className="flex items-center justify-end gap-2 border-t border-border/10 px-4 py-3">
           <button
             onClick={() => onSave(values)}
-            className="rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-all cursor-pointer"
+            className="rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
           >
             Save
           </button>
@@ -75,7 +75,7 @@ export function WidgetConfigPanel({
 
 function Field({ field, value, onChange }: { field: WidgetConfigField; value: unknown; onChange: (v: unknown) => void }) {
   const inputCls = 'w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl px-2.5 py-1.5 text-xs font-mono focus:ring-1 focus:ring-primary outline-none';
-  const labelCls = 'text-[9px] uppercase tracking-widest font-bold text-muted-foreground';
+  const labelCls = 'text-[10px] tracking-normal font-bold text-muted-foreground';
 
   switch (field.type) {
     case 'text':
@@ -187,7 +187,7 @@ function SymbolsField({ field, value, onChange }: { field: WidgetConfigField; va
 
   return (
     <div className="flex flex-col gap-2" ref={boxRef}>
-      <span className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">
+      <span className="text-[10px] tracking-normal font-bold text-muted-foreground">
         {field.label} · {list.length}/20
       </span>
 
@@ -231,7 +231,7 @@ function SymbolsField({ field, value, onChange }: { field: WidgetConfigField; va
           </div>
         )}
       </div>
-      <p className="text-[9px] text-muted-foreground/60">Type a symbol and press Enter, or pick from the suggestions.</p>
+      <p className="text-[10px] text-muted-foreground/60">Type a symbol and press Enter, or pick from the suggestions.</p>
     </div>
   );
 }
@@ -275,7 +275,7 @@ function SymbolField({ field, value, onChange }: { field: WidgetConfigField; val
 
   return (
     <div className="flex flex-col gap-1 relative" ref={boxRef}>
-      <span className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">{field.label}</span>
+      <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{field.label}</span>
       <div className="relative">
         <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
         <input

@@ -39,7 +39,7 @@ export function ScenarioBoard({ scenarios, onFocusCountry }: ScenarioBoardProps)
               <span className="min-w-0 flex-1">
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate text-[10px] font-semibold text-foreground/90">{scenario.label}</span>
-                  <span className="shrink-0 font-mono text-[8px] uppercase" style={{ color: statusColor }}>
+                  <span className="shrink-0 font-mono text-[10px]" style={{ color: statusColor }}>
                     {scenario.status === 'observed'
                       ? `${Math.round(scenario.intensity * 100)} intensity`
                       : scenario.status}
@@ -48,11 +48,11 @@ export function ScenarioBoard({ scenarios, onFocusCountry }: ScenarioBoardProps)
                 <span className="mt-1 flex items-center gap-1.5">
                   <span className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
                     <span
-                      className="block h-full rounded-full transition-all"
+                      className="block h-full rounded-full transition-[color,background-color,border-color,opacity,transform]"
                       style={{ width: `${Math.max(2, scenario.intensity * 100)}%`, backgroundColor: statusColor }}
                     />
                   </span>
-                  <span className="shrink-0 font-mono text-[8px] text-muted-foreground/70">
+                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground/70">
                     {scenario.matchedCount} ev
                   </span>
                 </span>
@@ -61,10 +61,10 @@ export function ScenarioBoard({ scenarios, onFocusCountry }: ScenarioBoardProps)
 
             {open && (
               <div className="border-t border-white/[0.05] px-2.5 pb-2 pt-1.5">
-                <p className="text-[9px] leading-relaxed text-muted-foreground/75">{scenario.description}</p>
+                <p className="text-[10px] leading-relaxed text-muted-foreground/75">{scenario.description}</p>
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {scenario.drivers.map((d) => (
-                    <span key={d} className="rounded-sm border border-white/[0.06] bg-white/[0.03] px-1 py-0.5 text-[8px] text-muted-foreground">
+                    <span key={d} className="rounded-sm border border-white/[0.06] bg-white/[0.03] px-1 py-0.5 text-[10px] text-muted-foreground">
                       {d}
                     </span>
                   ))}
@@ -77,7 +77,7 @@ export function ScenarioBoard({ scenarios, onFocusCountry }: ScenarioBoardProps)
                         type="button"
                         onClick={() => onFocusCountry?.(row.iso2)}
                         className={cn(
-                          'rounded-sm border px-1 py-0.5 font-mono text-[8px] transition-colors cursor-pointer',
+                          'rounded-sm border px-1 py-0.5 font-mono text-[10px] transition-colors cursor-pointer',
                           row.portfolioWeight > 0
                             ? 'border-primary/30 bg-primary/[0.06] text-primary hover:bg-primary/15'
                             : 'border-border/30 text-muted-foreground hover:border-primary/40 hover:text-foreground',
@@ -89,7 +89,7 @@ export function ScenarioBoard({ scenarios, onFocusCountry }: ScenarioBoardProps)
                     ))}
                   </div>
                 )}
-                <div className="mt-1.5 flex items-start gap-1 text-[8px] leading-relaxed text-muted-foreground/55">
+                <div className="mt-1.5 flex items-start gap-1 text-[10px] leading-relaxed text-muted-foreground/55">
                   <Info size={9} className="mt-0.5 shrink-0" />
                   <span>{scenario.caveat}</span>
                 </div>

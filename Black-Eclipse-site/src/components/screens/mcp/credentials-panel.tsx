@@ -52,7 +52,7 @@ export function CredentialsPanel({
   return (
     <div className="rounded-xl border border-border/20 glass-card-subtle px-3 py-2.5 space-y-2">
       <div className="flex items-center gap-2">
-        <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Credentials</span>
+        <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Credentials</span>
         {verify?.code === "credentials_valid" && <span className="text-[10px] font-bold text-emerald-400">VALID</span>}
         {verify?.code === "credentials_rejected" && (
           <span className="text-[10px] font-bold text-rose-400">
@@ -67,7 +67,7 @@ export function CredentialsPanel({
         arguments to prove the credential works; it is opt-in and never runs automatically.
       </p>
       {verify?.verifiedAt && (
-        <p className="text-[9px] font-mono text-muted-foreground">
+        <p className="text-[10px] font-mono text-muted-foreground">
           last verified {verify.verifiedAt} with <span className="text-foreground">{verify.tool}</span>
           {verify.reason ? ` · ${verify.reason}` : ""}
         </p>
@@ -94,7 +94,7 @@ export function CredentialsPanel({
               {verifying ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : null} Verify
             </Button>
           </div>
-          <p className="text-[9px] text-muted-foreground/70">
+          <p className="text-[10px] text-muted-foreground/70">
             Declare a read tool and its effect first; Verify will never call a write tool.
           </p>
         </div>

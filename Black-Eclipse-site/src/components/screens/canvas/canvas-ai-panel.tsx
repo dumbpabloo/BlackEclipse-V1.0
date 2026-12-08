@@ -194,7 +194,7 @@ export function CanvasAiPanel(props: CanvasAiPanelProps) {
 
           {proposal.operations.length > 0 ? (
             <div className="flex flex-col gap-1.5">
-              <h3 className="text-[11px] uppercase tracking-wide text-muted-foreground/60">
+              <h3 className="text-[11px] tracking-wide text-muted-foreground/60">
                 Operations ({proposal.operations.length})
               </h3>
               {proposal.operations.map((op, i) => (
@@ -217,7 +217,7 @@ export function CanvasAiPanel(props: CanvasAiPanelProps) {
 
           {proposal.deckOperations && proposal.deckOperations.length > 0 ? (
             <div className="flex flex-col gap-1.5">
-              <h3 className="text-[11px] uppercase tracking-wide text-muted-foreground/60">
+              <h3 className="text-[11px] tracking-wide text-muted-foreground/60">
                 Deck operations ({proposal.deckOperations.length})
               </h3>
               {proposal.deckOperations.map((op, i) => (
@@ -240,14 +240,14 @@ export function CanvasAiPanel(props: CanvasAiPanelProps) {
 
           {proposal.resultContent != null ? (
             <div className="flex flex-col gap-1.5">
-              <h3 className="text-[11px] uppercase tracking-wide text-muted-foreground/60">Proposed result</h3>
+              <h3 className="text-[11px] tracking-wide text-muted-foreground/60">Proposed result</h3>
               <ResultPreview content={proposal.resultContent} />
             </div>
           ) : null}
 
           {showDiff && proposal.resultContent != null ? (
             <div className="flex flex-col gap-1.5">
-              <h3 className="text-[11px] uppercase tracking-wide text-muted-foreground/60">Review diff</h3>
+              <h3 className="text-[11px] tracking-wide text-muted-foreground/60">Review diff</h3>
               <ReviewDiff before={currentContent} after={proposal.resultContent} />
             </div>
           ) : null}

@@ -154,7 +154,7 @@ export function VersionPanel({
                   <td className="px-1 py-0.5 text-foreground">
                     v{version.version}
                     {version.version === strategy.version ? (
-                      <span className="ml-1 text-[9px] text-emerald-400">shown</span>
+                      <span className="ml-1 text-[10px] text-emerald-400">shown</span>
                     ) : null}
                   </td>
                   <td className="px-1 py-0.5">{version.createdAt?.slice(0, 16).replace('T', ' ')}</td>
@@ -272,7 +272,7 @@ export function VersionPanel({
         {importNote ? <p className="text-[10px] text-emerald-300">{importNote}</p> : null}
         {importError ? <p className="text-[10px] text-rose-300">{importError}</p> : null}
 
-        <p className="text-[9px] leading-relaxed text-muted-foreground/60">
+        <p className="text-[10px] leading-relaxed text-muted-foreground/60">
           A version that has experiments is immutable. The bundle is the portable record (spec + provenance); it does
           not carry your local experiments. Import validates first and saves only a valid bundle.
         </p>

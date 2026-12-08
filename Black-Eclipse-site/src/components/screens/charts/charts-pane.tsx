@@ -66,16 +66,16 @@ export function ChartPane({
           value={timeframe}
           onChange={(event) => onTimeframe?.(event.target.value as Timeframe)}
           title="Pane timeframe"
-          className="rounded border border-transparent bg-transparent font-mono text-[9px] text-muted-foreground outline-none hover:border-[var(--ct-line)] focus:border-[var(--ct-line)]"
+          className="rounded border border-transparent bg-transparent font-mono text-[10px] text-muted-foreground outline-none hover:border-[var(--ct-line)] focus:border-[var(--ct-line)]"
         >
           {TIMEFRAMES.map((tf) => <option key={tf} value={tf} className="bg-[var(--ct-panel)] text-foreground">{tf}</option>)}
         </select>
         <span className="ml-auto font-mono text-[10px] tabular-nums text-foreground/85">{fmtPrice(close)}</span>
-        <span className={cn('font-mono text-[9px] tabular-nums', change >= 0 ? 'text-emerald-400' : 'text-rose-400')}>
+        <span className={cn('font-mono text-[10px] tabular-nums', change >= 0 ? 'text-emerald-400' : 'text-rose-400')}>
           {change >= 0 ? '+' : ''}{change.toFixed(2)}%
         </span>
-        <span className="text-[8px] uppercase tracking-wide text-muted-foreground/50">{currency}</span>
-        {primary && <span className="text-[8px] uppercase tracking-wide text-muted-foreground/40">primary</span>}
+        <span className="text-[10px] tracking-wide text-muted-foreground/50">{currency}</span>
+        {primary && <span className="text-[10px] tracking-wide text-muted-foreground/40">primary</span>}
       </div>
       <div className="min-h-0 flex-1">
         <CanvasChart

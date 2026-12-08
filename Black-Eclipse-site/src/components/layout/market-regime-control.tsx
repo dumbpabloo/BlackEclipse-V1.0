@@ -190,7 +190,7 @@ export function MarketRegimeControl() {
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground/60">Market Regime</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground/60">Market Regime</p>
             <h2 className={cn('text-lg font-semibold leading-tight', tone)}>{label}</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {result ? REGIME_BLURBS[result.regime] : loading ? 'Loading…' : 'No trustworthy reading.'}
@@ -240,17 +240,17 @@ export function MarketRegimeControl() {
         {result && (
           <div className="grid grid-cols-3 gap-2">
             <div className="glass-card-subtle rounded-lg px-3 py-2">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground/60">Score</p>
+              <p className="text-[10px] tracking-normal text-muted-foreground/60">Score</p>
               <p className={cn('text-sm font-mono', tone)}>
                 {result.score === null ? '—' : `${result.score >= 0 ? '+' : ''}${result.score.toFixed(2)}`}
               </p>
             </div>
             <div className="glass-card-subtle rounded-lg px-3 py-2">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground/60">Confidence</p>
+              <p className="text-[10px] tracking-normal text-muted-foreground/60">Confidence</p>
               <p className="text-sm font-mono">{Math.round(result.confidence * 100)}%</p>
             </div>
             <div className="glass-card-subtle rounded-lg px-3 py-2">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground/60">Freshness</p>
+              <p className="text-[10px] tracking-normal text-muted-foreground/60">Freshness</p>
               <p className="text-sm font-mono">{ageText}</p>
             </div>
           </div>
@@ -268,7 +268,7 @@ export function MarketRegimeControl() {
         {/* What changed */}
         {result && (
           <div className="glass-card-subtle rounded-lg px-3 py-2">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground/60">What changed since last update</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground/60">What changed since last update</p>
             <p className="text-xs text-foreground/85 mt-0.5">{diff}</p>
           </div>
         )}
@@ -276,7 +276,7 @@ export function MarketRegimeControl() {
         {/* Contribution breakdown */}
         {result && (
           <div className="flex flex-col gap-2">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground/60">
+            <p className="text-[10px] tracking-normal text-muted-foreground/60">
               Contributions ({Math.round(result.coverage * 100)}% input coverage)
             </p>
             {result.components.map((c) => <ContributionRow key={c.id} c={c} />)}
@@ -286,7 +286,7 @@ export function MarketRegimeControl() {
         {/* Drivers */}
         {result && result.drivers.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground/60">Market drivers</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground/60">Market drivers</p>
             {result.drivers.slice(0, 5).map((d, i) => (
               <div key={i} className="flex items-start gap-2 glass-card-subtle rounded-lg px-3 py-2">
                 <span

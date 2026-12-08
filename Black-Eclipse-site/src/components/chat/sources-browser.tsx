@@ -179,7 +179,7 @@ export function SourcesBrowser({ open, onOpenChange, runId, threadId }: SourcesB
               {rows.map((record) => (
                 <li key={record.id} className="py-2.5">
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="rounded border border-border/40 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-muted-foreground">
+                    <span className="rounded border border-border/40 px-1.5 py-0.5 font-mono text-[10px] tracking-wide text-muted-foreground">
                       {record.sourceType}
                     </span>
                     <span className="font-mono text-[11px] text-foreground">{record.tool}</span>
@@ -190,7 +190,7 @@ export function SourcesBrowser({ open, onOpenChange, runId, threadId }: SourcesB
                     )}
                     <span
                       className={cn(
-                        "ml-auto font-mono text-[9px] uppercase",
+                        "ml-auto font-mono text-[10px]",
                         record.status === "ok" ? "text-emerald-500" : "text-rose-500",
                       )}
                     >
@@ -200,7 +200,7 @@ export function SourcesBrowser({ open, onOpenChange, runId, threadId }: SourcesB
                   <div className="mt-1 truncate font-mono text-[10px] text-muted-foreground">
                     {paramsPreview(record)}
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[9px] text-muted-foreground">
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground">
                     <span>{record.provider || "provider unknown"}</span>
                     <span>sha {shortSha(record.resultSha256)}</span>
                     <span>{record.bytes.toLocaleString()} bytes</span>

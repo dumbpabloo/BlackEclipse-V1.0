@@ -35,7 +35,7 @@ export function ShellRunCard({ run, copied, onCopy }: {
         </code>
         <span
           className={cn(
-            'shrink-0 rounded-full border px-1.5 py-px font-mono text-[9px] font-medium',
+            'shrink-0 rounded-full border px-1.5 py-px font-mono text-[10px] font-medium',
             ok && 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300/90',
             failed && 'border-rose-500/30 bg-rose-500/10 text-rose-300/90',
             !ok && !failed && 'border-amber-500/30 bg-amber-500/10 text-amber-300/90',
@@ -67,7 +67,7 @@ export function ShellRunCard({ run, copied, onCopy }: {
         </pre>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-border/25 px-2 py-1 font-mono text-[9px] text-muted-foreground/60">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-border/25 px-2 py-1 font-mono text-[10px] text-muted-foreground/60">
         {run.cwd && <span className="truncate">{run.cwd}</span>}
         {!run.error && <span>{run.durationMs}ms</span>}
         {run.truncated && <span className="text-amber-300/80">truncated</span>}

@@ -239,7 +239,7 @@ export function CapabilityCard({
                     </p>
                   ) : null}
                   {data.verification?.stderr ? (
-                    <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded-lg border border-rose-500/20 bg-rose-500/5 p-2 font-mono text-[9px] text-rose-200/90">
+                    <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded-lg border border-rose-500/20 bg-rose-500/5 p-2 font-mono text-[10px] text-rose-200/90">
                       {data.verification.stderr}
                     </pre>
                   ) : null}
@@ -285,7 +285,7 @@ export function CapabilityCard({
           )}
 
           {data.dir || data.sourceDigest || data.testDigest ? (
-            <dl className="space-y-0.5 text-[9px] text-muted-foreground/70">
+            <dl className="space-y-0.5 text-[10px] text-muted-foreground/70">
               {data.dir ? (
                 <div><dt className="inline font-semibold">{t('capabilityCard.dir')}: </dt><dd className="inline font-mono break-all">{data.dir}</dd></div>
               ) : null}

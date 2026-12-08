@@ -57,7 +57,7 @@ function StatCard({ label, value, tone }: { label: string; value: number; tone?:
       <div className={cn('font-mono text-lg tabular-nums', tone === 'attention' && value > 0 ? 'text-amber-300' : 'text-foreground')}>
         {value}
       </div>
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-[10px] tracking-wide text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -121,7 +121,7 @@ export function IntegrationsSection({
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <div className="glass-card rounded-xl p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <h2 className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
               <Globe size={12} /> {t('studio.integrations.sources')}
             </h2>
             <div className="flex items-center gap-1.5">
@@ -143,7 +143,7 @@ export function IntegrationsSection({
                   <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{connector.capabilities.join(', ')}</span>
                   <span
                     className={cn(
-                      'shrink-0 rounded-full border px-1.5 py-px font-mono text-[9px] uppercase tracking-wide',
+                      'shrink-0 rounded-full border px-1.5 py-px font-mono text-[10px] tracking-wide',
                       !connector.enabled
                         ? 'border-border/30 text-muted-foreground'
                         : FAILING_STATES.has(String(connector.health?.state ?? ''))
@@ -161,7 +161,7 @@ export function IntegrationsSection({
 
         <div className="glass-card rounded-xl p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <h2 className="text-[11px] font-semibold tracking-wide text-muted-foreground">
               {t('studio.integrations.mcp')} · {t('studio.integrations.mcpConnected')} {mcp?.connected ?? 0}/{mcp?.configured ?? 0}
             </h2>
             <button type="button" onClick={() => onOpenSettings('mcp')} className="glass-button rounded-lg px-3 py-1 text-[11px] text-foreground">
@@ -178,7 +178,7 @@ export function IntegrationsSection({
                   <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{server.transport}</span>
                   <span
                     className={cn(
-                      'shrink-0 rounded-full border px-1.5 py-px font-mono text-[9px] uppercase tracking-wide',
+                      'shrink-0 rounded-full border px-1.5 py-px font-mono text-[10px] tracking-wide',
                       !server.enabled
                         ? 'border-border/30 text-muted-foreground'
                         : server.untrusted

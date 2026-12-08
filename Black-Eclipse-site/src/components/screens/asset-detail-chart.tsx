@@ -554,14 +554,14 @@ export function AssetDetailChart({
 
             {!isCryptoAsset && has52w && (
               <div className="border-t border-border/10 pt-3">
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                <div className="flex items-center justify-between text-[10px] font-bold tracking-normal text-muted-foreground">
                   <span>52-Week Range</span>
                   {rangePct != null && <span className="font-mono text-foreground">{Math.round(rangePct)}% of range</span>}
                 </div>
                 <div className="relative mt-2 h-1.5 w-full rounded-full bg-accent/40">
                   {rangePct != null && (
                     <div
-                      className="absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-primary ring-2 ring-background transition-all"
+                      className="absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-primary ring-2 ring-background transition-[color,background-color,border-color,opacity,transform]"
                       style={{ left: `calc(${rangePct}% - 5px)` }}
                     />
                   )}
@@ -593,14 +593,14 @@ export function AssetDetailChart({
             subtitle={describeSeriesSource(history?.source, history?.freshness as never, history?.observationTime)}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Performance</span>
+              <span className="text-[10px] font-bold tracking-normal text-muted-foreground">Performance</span>
               {([
                 ['1W', history?.perf?.week],
                 ['1M', history?.perf?.month ?? spark?.changePct],
                 ['3M', history?.perf?.quarter],
               ] as [string, number | undefined][]).map(([label, val]) => (
                 <span key={label} className="flex items-center gap-1 rounded-md border border-border/30 px-1.5 py-0.5">
-                  <span className="text-[9px] font-mono text-muted-foreground">{label}</span>
+                  <span className="text-[10px] font-mono text-muted-foreground">{label}</span>
                   <span className={cn(
                     'text-[10px] font-mono font-bold',
                     val == null ? 'text-muted-foreground/50' : val >= 0 ? 'text-emerald-400' : 'text-rose-400',
@@ -694,7 +694,7 @@ export function AssetDetailChart({
               icon={<TrendingUp size={14} className="text-primary" />}
               title="Fundamentals"
               subtitle={`${fund.data.provenance} · ${fundSources.length} source${fundSources.length === 1 ? '' : 's'}${fund.data.currency ? ` · ${fund.data.currency}` : ''}`}
-              right={<span className="text-[9px] font-mono text-muted-foreground">filings-backed</span>}
+              right={<span className="text-[10px] font-mono text-muted-foreground">filings-backed</span>}
             >
               <FundamentalsBody
                 data={fund.data}
@@ -744,7 +744,7 @@ export function AssetDetailChart({
                 const barStr = '██████████'.slice(0, filledBars) + '░░░░░░░░░░'.slice(0, emptyBars);
                 return (
                   <div className="rounded-xl border border-border/30 glass-card-subtle px-3 py-2 space-y-1">
-                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                    <div className="flex items-center justify-between text-[10px] font-bold tracking-normal text-muted-foreground">
                       <span>Circulating Ratio</span><span className="font-mono text-foreground">{ratioPercent}%</span>
                     </div>
                     <div className="font-mono text-xs text-primary">{barStr}</div>
@@ -778,7 +778,7 @@ export function AssetDetailChart({
             icon={<Layers size={14} className="text-primary" />}
             title="Company profile"
             subtitle={effName}
-            right={<span className="text-[9px] font-mono text-muted-foreground">{detail?.securityType || (isCryptoAsset ? 'Crypto' : 'Stock')}</span>}
+            right={<span className="text-[10px] font-mono text-muted-foreground">{detail?.securityType || (isCryptoAsset ? 'Crypto' : 'Stock')}</span>}
           >
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               <div className="space-y-1.5">
@@ -790,9 +790,9 @@ export function AssetDetailChart({
               </div>
               {!isCryptoAsset && (
                 <div className="min-w-0 border-t border-border/10 pt-4 md:border-l md:border-t-0 md:pl-5 md:pt-0">
-                  <h3 className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <h3 className="mb-2 flex items-center gap-2 text-[10px] font-bold tracking-normal text-muted-foreground">
                     <Landmark size={12} className="text-primary" /> Leadership
-                    <span className="ml-auto font-normal normal-case tracking-normal text-[9px]">provider-disclosed</span>
+                    <span className="ml-auto font-normal normal-case tracking-normal text-[10px]">provider-disclosed</span>
                   </h3>
                   <LeadershipSection
                     officers={fund.data?.company.leadership ?? []}
@@ -843,7 +843,7 @@ function MetricCard({ label, value, sub, tone, hint }: {
 }) {
   return (
     <div className="min-w-0 rounded-xl border border-border/30 glass-card-subtle px-3 py-2.5" title={hint || undefined}>
-      <div className="truncate text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="truncate text-[10px] font-bold tracking-normal text-muted-foreground">{label}</div>
       <div className={cn(
         'truncate font-mono text-sm font-bold text-foreground',
         tone === 'emerald' && 'text-emerald-400',
@@ -857,7 +857,7 @@ function MetricCard({ label, value, sub, tone, hint }: {
 function StatRow({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="min-w-0" title={hint || undefined}>
-      <div className="truncate text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="truncate text-[10px] font-bold tracking-normal text-muted-foreground">{label}</div>
       <div className="truncate font-mono text-[11px] font-semibold text-foreground">{value}</div>
     </div>
   );
@@ -1106,7 +1106,7 @@ function PriceVolumeChart({ symbol, bars, currency }: { symbol: string; bars: Pr
                     <button type="button" onClick={() => setThreadId(annotation.id)}
                       className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-white/5">
                       <span className="min-w-0 flex-1 truncate text-foreground/85">{annotation.label}</span>
-                      <span className="shrink-0 text-[9px] uppercase text-muted-foreground/60">{annotation.kind}</span>
+                      <span className="shrink-0 text-[10px] text-muted-foreground/60">{annotation.kind}</span>
                       <span className="shrink-0 text-[10px] text-primary">{(annotation.commentCount ?? 0)} comments</span>
                     </button>
                   </li>

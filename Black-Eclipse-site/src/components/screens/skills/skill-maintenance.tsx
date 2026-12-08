@@ -130,11 +130,11 @@ export function SkillMaintenancePanel({ isOperator = false }: { isOperator?: boo
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-[11px] font-semibold text-foreground">{item.skillId}</span>
-                  <span className="text-[9px] text-muted-foreground">v{item.version}</span>
+                  <span className="text-[10px] text-muted-foreground">v{item.version}</span>
                   {item.pinned && (
-                    <span className="rounded-full border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[8px] font-bold text-primary">PINNED</span>
+                    <span className="rounded-full border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">PINNED</span>
                   )}
-                  <span className="rounded-full border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 text-[8px] font-bold text-amber-200">
+                  <span className="rounded-full border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
                     {item.recommendedAction ?? (item.stale ? "review" : "keep")}
                   </span>
                 </div>

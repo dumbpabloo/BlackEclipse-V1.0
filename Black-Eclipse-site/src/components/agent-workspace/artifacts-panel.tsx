@@ -42,7 +42,7 @@ export function ArtifactsPanel({
           >
             <ArtifactIcon type={artifact.type} />
             <span className="min-w-0 flex-1 truncate text-foreground/85">{artifact.name}</span>
-            <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground/40">{artifact.type}</span>
+            <span className="shrink-0 text-[10px] tracking-wide text-muted-foreground/40">{artifact.type}</span>
             {artifact.sizeBytes != null && (
               <span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground/50">{formatBytes(artifact.sizeBytes)}</span>
             )}

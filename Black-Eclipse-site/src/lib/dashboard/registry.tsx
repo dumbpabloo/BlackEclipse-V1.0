@@ -315,7 +315,7 @@ export function renderDashboardWidget(widgetId: string, placement: WidgetPlaceme
       <div className="flex h-full flex-col p-4">
         <div className="flex items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
           <h3 className="truncate font-serif text-sm font-semibold text-foreground">Needs a renderer</h3>
-          <span className="shrink-0 rounded border border-amber-500/25 bg-amber-500/10 px-1 py-0.5 font-mono text-[8px] font-bold uppercase tracking-wide text-amber-400">
+          <span className="shrink-0 rounded border border-amber-500/25 bg-amber-500/10 px-1 py-0.5 font-mono text-[10px] font-bold tracking-wide text-amber-400">
             unavailable
           </span>
         </div>

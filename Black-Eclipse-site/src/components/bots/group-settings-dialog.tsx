@@ -167,7 +167,7 @@ export function GroupSettingsDialog({ open, onOpenChange, group, bots }: GroupSe
           />
 
           <div className="space-y-1.5">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">
               {t('bots.groups.modeLabel')}
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -197,7 +197,7 @@ export function GroupSettingsDialog({ open, onOpenChange, group, bots }: GroupSe
 
         {mode === 'roundtable' && selected.length > 0 && (
           <div className="space-y-1.5">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">
               {t('bots.groups.leadLabel')}
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -242,7 +242,7 @@ export function GroupSettingsDialog({ open, onOpenChange, group, bots }: GroupSe
           </div>
         )}
 
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
           <Users size={12} /> {t('bots.groups.membersTitle')} · {selected.length}/{MAX_MEMBERS}
         </div>
 

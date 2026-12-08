@@ -94,7 +94,7 @@ export function CreateTableDialog({
 
           <div className="mt-4">
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Columns</span>
+              <span className="text-[10px] font-semibold tracking-normal text-muted-foreground">Columns</span>
               <span className="text-[10px] text-muted-foreground">{columns.length}/60</span>
             </div>
             <div className="space-y-1.5">

@@ -57,7 +57,7 @@ export function MetricCard({
       data-metric={name}
       title={hint}
     >
-      <p className="text-[9px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal text-muted-foreground">{label}</p>
       <p
         className={cn(
           'mt-0.5 font-mono text-sm font-semibold text-foreground',

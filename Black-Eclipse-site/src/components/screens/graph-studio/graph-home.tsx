@@ -8,9 +8,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { confirmDialog } from '@/lib/ui/confirm-dialog';
 import {
-  ArrowRight, ChevronDown, Clock, GitBranch, Plus, Search, Sparkles, Trash2,
+  ArrowRight, ChevronDown, Clock, GitBranch, Plus, Search, Trash2, Wand2,
 } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -149,7 +150,7 @@ export function GraphHome({
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             {eyebrow && (
-              <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-primary">
+              <div className="flex items-center gap-2 text-[11px] font-medium tracking-normal text-primary">
                 <GitBranch size={14} /> {eyebrow}
               </div>
             )}
@@ -167,7 +168,7 @@ export function GraphHome({
                 setPlanError(null);
               }}
             >
-              <Sparkles size={13} /> Generate from prompt
+              <Wand2 size={13} /> Generate from prompt
             </Button>
             <DropdownMenu open={templatesOpen} onOpenChange={setTemplatesOpen}>
               <DropdownMenuTrigger
@@ -199,7 +200,7 @@ export function GraphHome({
         {generateOpen && (
           <div className="glass-card mt-4 rounded-xl border border-white/10 p-3">
             <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-foreground">
-              <Sparkles size={13} className="text-primary" /> Describe the workflow
+              <Wand2 size={13} className="text-primary" /> Describe the workflow
             </div>
             <textarea
               value={objective}
@@ -284,15 +285,14 @@ export function GraphHome({
               )}
             </div>
           )}
-          {filtered.map((summary) => (
+          {filtered.map((summary, index) => (
             <article
               key={summary.id}
-              className="glass-card group relative flex min-h-[158px] flex-col overflow-hidden rounded-2xl border border-white/10 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-xl hover:shadow-primary/10"
+              className={cn(
+                'glass-card group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 p-4 transition-colors duration-200 hover:border-primary/35',
+                index === 0 && 'sm:col-span-2',
+              )}
             >
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-x-5 top-0 z-[1] h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100"
-              />
               {/* One full-card hit target, so any click opens the workflow. */}
               <button
                 type="button"
@@ -307,22 +307,22 @@ export function GraphHome({
               />
               <div className="pointer-events-none relative z-[1] flex min-w-0 flex-1 flex-col">
                 <div className="flex items-start justify-between gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/20 transition-colors group-hover:bg-primary/20 group-hover:text-primary">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-foreground/70 transition-colors group-hover:text-foreground">
                     <GitBranch size={16} />
                   </span>
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-white/10 text-muted-foreground opacity-0 transition-all duration-200 group-hover:border-primary/40 group-hover:text-primary group-hover:opacity-100">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-white/10 text-muted-foreground opacity-0 transition-[color,background-color,border-color,opacity,transform] duration-200 group-hover:border-primary/40 group-hover:text-primary group-hover:opacity-100">
                     <ArrowRight size={12} />
                   </span>
                 </div>
-                <span className="mt-3 block truncate text-[13.5px] font-semibold tracking-tight text-foreground">{summary.name}</span>
+                <span className="mt-3 block truncate text-[13.5px] font-medium tracking-tight text-foreground">{summary.name}</span>
                 <span className="mt-1 line-clamp-2 min-h-[28px] block text-[10.5px] leading-snug text-muted-foreground">
                   {summary.description || 'No description.'}
                 </span>
                 <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3 text-[9.5px] text-muted-foreground">
-                  <span className="rounded-full border border-white/10 bg-white/[0.03] px-1.5 py-0.5 font-medium">v{summary.currentVersion}</span>
-                  <span className="flex items-center gap-1 rounded-full bg-white/[0.03] px-1.5 py-0.5"><Clock size={9} /> {relativeDate(summary.updatedAt)}</span>
+                  <span className="rounded-md border border-white/10 bg-white/[0.03] px-1.5 py-0.5 font-medium">v{summary.currentVersion}</span>
+                  <span className="flex items-center gap-1 rounded-md bg-white/[0.03] px-1.5 py-0.5"><Clock size={9} /> {relativeDate(summary.updatedAt)}</span>
                   {summary.tags.slice(0, 2).map((tag) => (
-                    <span key={tag} className="max-w-[96px] truncate rounded-full bg-white/5 px-1.5 py-0.5 text-primary/80">{tag}</span>
+                    <span key={tag} className="max-w-[96px] truncate rounded-md bg-white/5 px-1.5 py-0.5 text-primary/80">{tag}</span>
                   ))}
                 </div>
               </div>
@@ -348,7 +348,7 @@ export function GraphHome({
         </div>
 
         <section className="mt-8">
-          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Start from a template</h2>
+          <h2 className="text-[11px] font-semibold tracking-normal text-muted-foreground">Start from a template</h2>
           <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {WORKFLOW_TEMPLATES.map((template) => (
               <button
@@ -356,7 +356,7 @@ export function GraphHome({
                 type="button"
                 disabled={busy}
                 onClick={() => void beginFromTemplate(template.id)}
-                className="glass-card-subtle group flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:bg-white/[0.04] disabled:cursor-not-allowed disabled:opacity-50"
+                className="glass-card-subtle group flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 p-3.5 text-left transition-[color,background-color,border-color,opacity,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:bg-white/[0.04] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/20 transition-colors group-hover:bg-primary/20 group-hover:text-primary">
                   <GitBranch size={13} />
@@ -364,7 +364,7 @@ export function GraphHome({
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
                     <span className="truncate text-[12px] font-medium text-foreground">{template.name}</span>
-                    <ArrowRight size={11} className="shrink-0 text-muted-foreground opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:text-primary group-hover:opacity-100" />
+                    <ArrowRight size={11} className="shrink-0 text-muted-foreground opacity-0 transition-[color,background-color,border-color,opacity,transform] duration-200 group-hover:translate-x-0 group-hover:text-primary group-hover:opacity-100" />
                   </span>
                   <span className="mt-0.5 block text-[10.5px] leading-snug text-muted-foreground">{template.description}</span>
                 </span>

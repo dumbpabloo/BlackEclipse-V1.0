@@ -704,7 +704,7 @@ export function Settings({
             return (
               <div key={group} className="space-y-1.5">
                 {!needle && (
-                  <p className="px-3 pt-2 pb-0.5 text-[9px] uppercase tracking-[0.18em] font-bold text-muted-foreground/60">
+                  <p className="px-3 pt-2 pb-0.5 text-[10px] tracking-normal font-bold text-muted-foreground/60">
                     {group}
                   </p>
                 )}
@@ -717,7 +717,7 @@ export function Settings({
                       data-sound="tick"
                       onClick={() => setSection(item.id)}
                       className={cn(
-                        "w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer border",
+                        "w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer border",
                         active
                           ? "bg-white/[0.08] text-foreground border-border/30"
                           : "text-muted-foreground border-transparent hover:bg-accent/50 hover:text-foreground hover:border-border/20"
@@ -729,7 +729,7 @@ export function Settings({
                           <span className="flex items-center gap-1.5">
                             {item.label}
                           </span>
-                          <span className="text-[9px] text-muted-foreground font-normal tracking-wide hidden lg:block">{item.desc}</span>
+                          <span className="text-[10px] text-muted-foreground font-normal tracking-wide hidden lg:block">{item.desc}</span>
                         </span>
                       </span>
                       {active && <ChevronRight size={13} className="text-foreground shrink-0" />}
@@ -983,7 +983,7 @@ export function Settings({
                               )
                             }
                             className={cn(
-                              "w-full flex items-center justify-between gap-3 py-3.5 px-4 rounded-xl border transition-all cursor-pointer text-left group",
+                              "w-full flex items-center justify-between gap-3 py-3.5 px-4 rounded-xl border transition-[color,background-color,border-color,opacity,transform] cursor-pointer text-left group",
                               active
                                 ? "bg-primary/10 border-primary/40 shadow-sm shadow-primary/10"
                                 : "glass-card-subtle border-border/20 hover:border-border/40 hover:bg-accent/30"
@@ -1002,7 +1002,7 @@ export function Settings({
                                 <span className="text-xs font-semibold text-foreground flex items-center gap-2">
                                   {m.country}
                                   {m.isCrypto && (
-                                    <Chip className="text-primary bg-primary/10 border-primary/20 uppercase tracking-widest">Crypto</Chip>
+                                    <Chip className="text-primary bg-primary/10 border-primary/20 tracking-normal">Crypto</Chip>
                                   )}
                                 </span>
                                 <span className="text-[10px] text-muted-foreground block truncate font-mono">

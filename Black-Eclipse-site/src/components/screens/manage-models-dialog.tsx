@@ -212,7 +212,7 @@ export function ManageModelsDialog({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 px-4 py-2 text-xs font-bold text-primary transition-all hover:bg-primary/25 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 px-4 py-2 text-xs font-bold text-primary transition-[color,background-color,border-color,opacity,transform] hover:bg-primary/25 cursor-pointer"
           >
             Done
           </button>

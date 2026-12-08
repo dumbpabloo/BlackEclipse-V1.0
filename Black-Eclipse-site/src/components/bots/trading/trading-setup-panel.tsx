@@ -553,7 +553,7 @@ export function TradingSetupPanel({
             Standing consent{" "}
             <span
               className={cn(
-                "ml-1 rounded px-1.5 py-0.5 text-[10px] uppercase",
+                "ml-1 rounded px-1.5 py-0.5 text-[10px]",
                 status === "active"
                   ? "bg-emerald-500/15 text-emerald-300"
                   : "bg-amber-500/15 text-amber-300",

@@ -51,7 +51,7 @@ export function ContextPanel({
     <div className="space-y-4">
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between px-0.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+          <span className="text-[11px] font-semibold tracking-wide text-muted-foreground/70">
             {t('workspace.usage')}
           </span>
           <span className="text-[12px] tabular-nums text-foreground/85">

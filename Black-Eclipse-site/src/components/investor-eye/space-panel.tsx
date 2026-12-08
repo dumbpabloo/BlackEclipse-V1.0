@@ -57,7 +57,7 @@ export function SpacePanel({
         {byCategory.map(([cat, count]) => (
           <span
             key={cat}
-            className="flex items-center gap-1 rounded border border-white/10 px-1.5 py-0.5 text-[8px] text-muted-foreground"
+            className="flex items-center gap-1 rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-muted-foreground"
           >
             <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: SATELLITE_CATEGORY_COLOR[cat] }} />
             {SATELLITE_CATEGORY_LABEL[cat]} <span className="font-mono text-foreground/75">{count}</span>
@@ -66,9 +66,9 @@ export function SpacePanel({
       </div>
 
       <div>
-        <div className="mb-1 flex items-center justify-between font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-muted-foreground/60">
+        <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
           <span>Globe exposure</span>
-          <span className="font-mono text-[7px] font-normal normal-case tracking-normal text-muted-foreground/45">black · no glow</span>
+          <span className="font-mono text-[10px] font-normal normal-case tracking-normal text-muted-foreground/45">black · no glow</span>
         </div>
         <div className="flex gap-1">
           {(['dim', 'standard', 'bright'] as const).map((level) => (
@@ -78,7 +78,7 @@ export function SpacePanel({
               onClick={() => onGlobeBrightness(level)}
               aria-pressed={globeBrightness === level}
               className={cn(
-                'flex-1 rounded border px-1.5 py-1 font-mono text-[7.5px] uppercase tracking-wider cursor-pointer',
+                'flex-1 rounded border px-1.5 py-1 font-mono text-[7.5px] tracking-normal cursor-pointer',
                 globeBrightness === level
                   ? 'border-primary/40 bg-primary/12 text-primary'
                   : 'border-white/10 text-muted-foreground/65 hover:text-foreground',
@@ -91,21 +91,21 @@ export function SpacePanel({
       </div>
 
       <div>
-        <div className="mb-1 font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-muted-foreground/60">
+        <div className="mb-1 font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
           Overhead now
         </div>
         <div className="space-y-0.5">
           {notable.map((p) => (
-            <div key={`${p.category}:${p.id}`} className="flex items-center gap-1.5 px-1 py-0.5 text-[9px]">
+            <div key={`${p.category}:${p.id}`} className="flex items-center gap-1.5 px-1 py-0.5 text-[10px]">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: SATELLITE_CATEGORY_COLOR[p.category] }} />
               <span className="min-w-0 flex-1 truncate text-foreground/85">{p.name}</span>
-              <span className="shrink-0 font-mono text-[8px] text-muted-foreground">
+              <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
                 {Math.round(p.altitudeKm).toLocaleString()} km
               </span>
             </div>
           ))}
           {notable.length === 0 && (
-            <div className="px-1 py-3 text-[9px] italic text-muted-foreground/55">
+            <div className="px-1 py-3 text-[10px] italic text-muted-foreground/55">
               {satellites?.status === 'ok' ? 'Propagating catalogue…' : 'Satellite catalogue unavailable.'}
             </div>
           )}
@@ -113,32 +113,32 @@ export function SpacePanel({
       </div>
 
       <div>
-        <div className="mb-1 flex items-center justify-between font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-muted-foreground/60">
+        <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
           <span>Airborne sample</span>
-          <span className="font-mono text-[7px] font-normal normal-case tracking-normal text-muted-foreground/45">
+          <span className="font-mono text-[10px] font-normal normal-case tracking-normal text-muted-foreground/45">
             {flights?.status === 'ok' ? `${flights.sampledFrom.toLocaleString()} seen` : 'unavailable'}
           </span>
         </div>
         <div className="space-y-0.5">
           {(flights?.flights ?? []).slice(0, 5).map((f) => (
-            <div key={f.icao24} className="flex items-center gap-1.5 px-1 py-0.5 text-[9px]">
+            <div key={f.icao24} className="flex items-center gap-1.5 px-1 py-0.5 text-[10px]">
               <Plane size={8} className="shrink-0 text-muted-foreground/60" />
               <span className="min-w-0 flex-1 truncate text-foreground/85">{f.callsign}</span>
-              <span className="shrink-0 font-mono text-[8px] text-muted-foreground">
+              <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
                 {f.altitudeM == null ? '—' : `${Math.round(f.altitudeM / 100) * 100} m`}
               </span>
             </div>
           ))}
           {airborne === 0 && (
-            <div className="px-1 py-2 text-[9px] italic text-muted-foreground/55">No aircraft sample available.</div>
+            <div className="px-1 py-2 text-[10px] italic text-muted-foreground/55">No aircraft sample available.</div>
           )}
         </div>
       </div>
 
       <div>
-        <div className="mb-1 flex items-center justify-between font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-muted-foreground/60">
+        <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
           <span>Recent imagery</span>
-          <span className="font-mono text-[7px] font-normal normal-case tracking-normal text-muted-foreground/45">
+          <span className="font-mono text-[10px] font-normal normal-case tracking-normal text-muted-foreground/45">
             {focus?.name ?? 'Global'} · NASA GIBS
           </span>
         </div>
@@ -151,7 +151,7 @@ export function SpacePanel({
             loading="lazy"
           />
         </div>
-        <div className="mt-1 text-[7px] leading-relaxed text-muted-foreground/40">
+        <div className="mt-1 text-[10px] leading-relaxed text-muted-foreground/40">
           VIIRS true colour, ~2-day composite. Clouds are part of the image; this is not a live feed.
         </div>
       </div>
@@ -166,7 +166,7 @@ export function SpacePanel({
 function Kpi({ label, value, icon: Icon }: { label: string; value: string; icon: typeof Orbit }) {
   return (
     <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-1.5 py-1">
-      <div className="flex items-center gap-1 text-[7px] uppercase tracking-widest text-muted-foreground/55">
+      <div className="flex items-center gap-1 text-[10px] tracking-normal text-muted-foreground/55">
         <Icon size={8} /> {label}
       </div>
       <div className={cn('mt-0.5 font-mono text-[12px] font-semibold', value === '—' ? 'text-muted-foreground/50' : 'text-foreground')}>{value}</div>

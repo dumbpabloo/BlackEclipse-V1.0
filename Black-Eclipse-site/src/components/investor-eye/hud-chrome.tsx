@@ -53,11 +53,11 @@ export function HudIconRail({
           >
             <Icon size={14} />
             {item.badge !== undefined && item.badge !== 0 && (
-              <span className="absolute -right-0.5 -top-0.5 rounded-sm bg-primary px-1 font-mono text-[7px] font-bold leading-[10px] text-black">
+              <span className="absolute -right-0.5 -top-0.5 rounded-sm bg-primary px-1 font-mono text-[10px] font-bold leading-[10px] text-black">
                 {item.badge}
               </span>
             )}
-            <span className="pointer-events-none absolute left-full z-50 ml-2 hidden whitespace-nowrap rounded border border-white/10 bg-black/90 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-widest text-foreground group-hover:block">
+            <span className="pointer-events-none absolute left-full z-50 ml-2 hidden whitespace-nowrap rounded border border-white/10 bg-black/90 px-1.5 py-0.5 font-mono text-[10px] tracking-normal text-foreground group-hover:block">
               {item.label}
             </span>
           </button>
@@ -113,17 +113,10 @@ export function HudOverlay({
         className="absolute inset-0 opacity-40"
         style={{
           backgroundImage:
-            'linear-gradient(rgba(180,255,66,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(180,255,66,0.045) 1px, transparent 1px)',
+            'linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)',
           backgroundSize: '72px 72px',
           maskImage: 'radial-gradient(ellipse at center, black 20%, transparent 78%)',
           WebkitMaskImage: 'radial-gradient(ellipse at center, black 20%, transparent 78%)',
-        }}
-      />
-      <div
-        className="absolute inset-0 opacity-[0.16]"
-        style={{
-          backgroundImage:
-            'repeating-linear-gradient(0deg, rgba(255,255,255,0.10) 0px, rgba(255,255,255,0.10) 1px, transparent 1px, transparent 3px)',
         }}
       />
 
@@ -157,20 +150,20 @@ export function HudOverlay({
       </div>
 
       {/* Corner telemetry. Only real values are printed. */}
-      <div className="absolute left-3 top-[62px] font-mono text-[7px] uppercase tracking-[0.18em] text-primary/55">
+      <div className="absolute left-3 top-[62px] font-mono text-[10px] tracking-normal text-primary/55">
         <div>{mode === 'globe' ? 'GLOBE · 3D' : 'EQUIRECTANGULAR · 2D'}</div>
         <div className="text-muted-foreground/45">NATURAL EARTH · WGS84</div>
       </div>
-      <div className="absolute right-3 top-[62px] text-right font-mono text-[7px] uppercase tracking-[0.18em] text-primary/55">
+      <div className="absolute right-3 top-[62px] text-right font-mono text-[10px] tracking-normal text-primary/55">
         <div>{critical} CRITICAL · {high} HIGH</div>
         <div className="text-muted-foreground/45">{scopeKm > 0 ? `SCOPE ${scopeKm} KM` : 'SCOPE OFF'}</div>
       </div>
 
       {targetLabel && (
         <div className="absolute left-1/2 top-[calc(50%+52px)] -translate-x-1/2 text-center">
-          <div className="font-mono text-[8px] uppercase tracking-[0.22em] text-primary/80">{targetLabel}</div>
+          <div className="font-mono text-[10px] tracking-normal text-primary/80">{targetLabel}</div>
           {targetCoords && (
-            <div className="mt-0.5 font-mono text-[7px] tracking-[0.16em] text-muted-foreground/55">
+            <div className="mt-0.5 font-mono text-[10px] tracking-normal text-muted-foreground/55">
               {Math.abs(targetCoords.lat).toFixed(2)}°{targetCoords.lat >= 0 ? 'N' : 'S'} ·{' '}
               {Math.abs(targetCoords.lon).toFixed(2)}°{targetCoords.lon >= 0 ? 'E' : 'W'}
             </div>

@@ -33,7 +33,7 @@ import { MAX_ZONE_WIDTH, MIN_COLUMN_WEIGHT, MIN_ZONE_WIDTH } from './types';
 import type { WorkspaceController as WC } from './use-workspace';
 
 const CARD_CLASS =
-  'rounded-2xl glass-card shadow-md shadow-black/10 transition-all duration-300';
+  'rounded-2xl glass-card shadow-md shadow-black/10 transition-[color,background-color,border-color,opacity,transform] duration-300';
 
 /** Where the dragged card should land (kept in a ref for the commit + state for the UI). */
 interface DropTargetInfo {
@@ -657,7 +657,7 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
             <button
               onClick={() => setDrawerOpen(v => !v)}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer',
+                'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
                 drawerOpen
                   ? 'border-primary/40 bg-primary/15 text-primary'
                   : 'border-white/15 dark:border-white/10 bg-accent/30 hover:bg-accent/60 hover:border-primary/40 hover:text-primary text-muted-foreground',
@@ -667,7 +667,7 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
             </button>
             <button
               onClick={() => { setDrawerOpen(false); workspace.setEditMode(false); }}
-              className="rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold transition-all cursor-pointer"
+              className="rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
             >
               Done
             </button>
@@ -784,12 +784,12 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
       {grabbedId && (
         <div className="sticky bottom-4 z-40 mt-3 flex items-center justify-center gap-2 animate-fade-in">
           <div className="glass-card flex items-center gap-2 rounded-2xl px-3 py-2 shadow-lg shadow-black/30">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground hidden md:inline">
+            <span className="text-[10px] font-bold tracking-normal text-muted-foreground hidden md:inline">
               Click a spot to place (double-click confirms) · right-click / Esc cancels
             </span>
             <button
               onClick={cancelGrab}
-              className="rounded-xl border border-border/40 bg-accent/30 hover:bg-accent/60 text-muted-foreground hover:text-foreground px-3 py-1.5 text-xs font-bold transition-all cursor-pointer"
+              className="rounded-xl border border-border/40 bg-accent/30 hover:bg-accent/60 text-muted-foreground hover:text-foreground px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
             >Cancel</button>
           </div>
         </div>
@@ -800,14 +800,14 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
       {addingWidgetId && (
         <div className="sticky bottom-4 z-40 mt-3 flex items-center justify-center gap-2 animate-fade-in">
           <div className="glass-card flex items-center gap-2 rounded-2xl px-3 py-2 shadow-lg shadow-black/30">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground hidden md:inline">
+            <span className="text-[10px] font-bold tracking-normal text-muted-foreground hidden md:inline">
               {addingMode === 'hold'
                 ? `Drop ${addingLabel ?? 'the widget'} on a column or a “New section” strip · Esc cancels`
                 : `Click a spot to place ${addingLabel ?? 'the widget'} (double-click confirms) · right-click / Esc cancels`}
             </span>
             <button
               onClick={() => onAddingEnd?.()}
-              className="rounded-xl border border-border/40 bg-accent/30 hover:bg-accent/60 text-muted-foreground hover:text-foreground px-3 py-1.5 text-xs font-bold transition-all cursor-pointer"
+              className="rounded-xl border border-border/40 bg-accent/30 hover:bg-accent/60 text-muted-foreground hover:text-foreground px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
             >Cancel</button>
           </div>
         </div>
@@ -853,11 +853,11 @@ function SectionRow({
   dense: boolean;
 }) {
   return (
-    <div className={cn('rounded-2xl transition-all', dense ? 'p-0.5' : 'p-1')}>
+    <div className={cn('rounded-2xl transition-[color,background-color,border-color,opacity,transform]', dense ? 'p-0.5' : 'p-1')}>
       {/* Section edit controls */}
       {editMode && (
         <div className="mb-1.5 flex items-center gap-1.5 px-1">
-          <span className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground/60">Section</span>
+          <span className="text-[10px] tracking-normal font-bold text-muted-foreground/60">Section</span>
           <div className="flex items-center rounded-xl border border-white/15 dark:border-white/10 glass-card-subtle overflow-hidden">
             <button
               onClick={() => ops.setColumnCount(section.id, section.columns.length - 1)}
@@ -989,7 +989,7 @@ function ColumnDroppable({
         // flex grow/basis, which in a column-direction parent would collapse the
         // column to `min-h` and let widgets overflow onto the next one.
         // Side-by-side (md+): a horizontal track with the column's width weight.
-        'relative flex flex-col min-h-[40px] min-w-0 w-full transition-all md:shrink md:grow-[var(--col-w)] md:basis-0',
+        'relative flex flex-col min-h-[40px] min-w-0 w-full transition-[color,background-color,border-color,opacity,transform] md:shrink md:grow-[var(--col-w)] md:basis-0',
         dense ? 'gap-1.5' : 'gap-2.5',
         editMode && 'rounded-2xl outline-1 outline-dashed outline-border/20 p-1.5 -m-1.5',
         dragging && 'rounded-2xl outline-1 outline-dashed outline-border/30',

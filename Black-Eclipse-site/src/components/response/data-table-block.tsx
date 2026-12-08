@@ -47,7 +47,7 @@ function renderCell(cell: TableCell) {
   const text = cellText(cell);
   if (cell == null || (typeof cell === 'string' && isUnavailableText(text))) {
     return (
-      <span className="rounded border border-border/50 bg-accent/20 px-1.5 py-0.5 text-[0.75em] font-medium uppercase tracking-wide text-muted-foreground/80">
+      <span className="rounded border border-border/50 bg-accent/20 px-1.5 py-0.5 text-[0.75em] font-medium tracking-wide text-muted-foreground/80">
         {cell == null ? 'UNAVAILABLE' : text}
       </span>
     );

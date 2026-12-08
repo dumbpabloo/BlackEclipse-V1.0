@@ -139,11 +139,11 @@ export function StrategyLibrary({
               className="rounded-lg border border-white/10 px-2 py-1 text-left transition hover:bg-white/5 disabled:opacity-50"
             >
               <span className="block text-[10px] text-foreground">{template.name}</span>
-              <span className="block text-[9px] leading-tight text-muted-foreground">{template.tagline}</span>
+              <span className="block text-[10px] leading-tight text-muted-foreground">{template.tagline}</span>
             </button>
           ))}
         </div>
-        <p className="mt-1 text-[9px] leading-relaxed text-muted-foreground/60">
+        <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground/60">
           Templates are examples, not recommendations.
         </p>
       </details>
@@ -177,16 +177,16 @@ export function StrategyLibrary({
                 <span className="block truncate text-[11px] text-foreground">
                   {item.name || item.id}
                   {item.archived ? (
-                    <span className="ml-1 rounded bg-white/10 px-1 text-[9px] uppercase text-muted-foreground">
+                    <span className="ml-1 rounded bg-white/10 px-1 text-[10px] text-muted-foreground">
                       archived
                     </span>
                   ) : null}
                 </span>
-                <span className="block truncate font-mono text-[9px] text-muted-foreground">
+                <span className="block truncate font-mono text-[10px] text-muted-foreground">
                   {item.id} · v{item.latestVersion}
                   {item.updatedAt ? ` · ${when(item.updatedAt)}` : ''}
                 </span>
-                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px]">
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]">
                   <span className={backtest.tone}>{backtest.text}</span>
                   {approved ? <span className="text-emerald-300/90">approved</span> : null}
                   {item.lastPaperRun ? <span className="text-sky-300/80">paper ✓</span> : null}

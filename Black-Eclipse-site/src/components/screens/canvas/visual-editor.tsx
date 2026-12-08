@@ -162,7 +162,7 @@ export default function VisualEditor({ content, editable = true, onChange, onSel
               return (
                 <div key={index} className="rounded-md border border-border/40 bg-black/10">
                   <div className="flex items-center gap-2 px-2 py-1.5">
-                    <span className="shrink-0 rounded border border-border/40 px-1 py-0.5 font-mono text-[9px] uppercase tracking-wide text-muted-foreground/70">
+                    <span className="shrink-0 rounded border border-border/40 px-1 py-0.5 font-mono text-[10px] tracking-wide text-muted-foreground/70">
                       {type}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-[11.5px] text-foreground/80" title={blockSummary(block)}>

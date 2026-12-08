@@ -75,7 +75,7 @@ export function ThesesClient() {
         <aside className="space-y-4">
           <NewThesisForm onCreated={() => void load()} />
           <div className="glass-card rounded-2xl p-3">
-            <h2 className="text-[11px] font-mono uppercase text-muted-foreground mb-2">Saved theses</h2>
+            <h2 className="text-[11px] font-mono text-muted-foreground mb-2">Saved theses</h2>
             {loading && <p className="text-xs text-muted-foreground">Loading…</p>}
             {error && <p className="text-xs text-rose-400">{error}</p>}
             {!loading && theses.length === 0 && (
@@ -93,7 +93,7 @@ export function ThesesClient() {
                   >
                     <span className="font-mono font-bold">{t.symbol}</span>
                     <span className="text-muted-foreground"> · {t.marketId}</span>
-                    <span className={cn('ml-2 rounded border px-1 text-[9px] uppercase', STATUS_STYLE[t.status])}>{t.status}</span>
+                    <span className={cn('ml-2 rounded border px-1 text-[10px]', STATUS_STYLE[t.status])}>{t.status}</span>
                     <p className="text-muted-foreground/80 truncate">{t.title}</p>
                   </button>
                 </li>
@@ -150,7 +150,7 @@ function NewThesisForm({ onCreated }: { onCreated: () => void }) {
 
   return (
     <form onSubmit={submit} className="glass-card rounded-2xl p-3 space-y-2">
-      <h2 className="text-[11px] font-mono uppercase text-muted-foreground">New thesis</h2>
+      <h2 className="text-[11px] font-mono text-muted-foreground">New thesis</h2>
       <div className="flex gap-2">
         <input value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="Symbol" required
           className="w-1/2 rounded-md border border-border/40 bg-background/40 px-2 py-1 text-xs" />
@@ -238,13 +238,13 @@ function ThesisDetail({
       </section>
 
       <section className="glass-card rounded-2xl p-4">
-        <h3 className="text-[11px] font-mono uppercase text-muted-foreground mb-2">Assumption impact</h3>
+        <h3 className="text-[11px] font-mono text-muted-foreground mb-2">Assumption impact</h3>
         {impacts.length === 0 && <p className="text-xs text-muted-foreground">No assumptions recorded.</p>}
         <ul className="space-y-1.5">
           {impacts.map((im, i) => (
             <li key={i} className="flex items-start justify-between gap-3 text-xs">
               <span className="flex-1">{im.assumption}</span>
-              <span className={cn('rounded border px-1.5 text-[10px] uppercase',
+              <span className={cn('rounded border px-1.5 text-[10px]',
                 im.verdict === 'supported' ? 'text-emerald-400 border-emerald-400/30'
                   : im.verdict === 'contradicted' ? 'text-rose-400 border-rose-400/30'
                     : im.verdict === 'weakened' ? 'text-amber-400 border-amber-400/30'
@@ -259,7 +259,7 @@ function ThesisDetail({
       <EvidencePanel thesis={thesis} onAdded={() => { onChanged(); onReloadRevisions(); }} />
 
       <section className="glass-card rounded-2xl p-4">
-        <h3 className="text-[11px] font-mono uppercase text-muted-foreground mb-2">Version history</h3>
+        <h3 className="text-[11px] font-mono text-muted-foreground mb-2">Version history</h3>
         {revisions.length === 0 && <p className="text-xs text-muted-foreground">No revisions.</p>}
         <ul className="space-y-1">
           {revisions.map((r) => (
@@ -278,7 +278,7 @@ function ThesisDetail({
 function HealthCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="glass-card-subtle rounded-xl p-3">
-      <p className="text-[10px] font-mono uppercase text-muted-foreground">{label}</p>
+      <p className="text-[10px] font-mono text-muted-foreground">{label}</p>
       <p className="text-sm font-bold mt-1">{value}</p>
     </div>
   );
@@ -307,12 +307,12 @@ function EvidencePanel({ thesis, onAdded }: { thesis: ThesisRecord; onAdded: () 
 
   return (
     <section className="glass-card rounded-2xl p-4">
-      <h3 className="text-[11px] font-mono uppercase text-muted-foreground mb-2">Evidence</h3>
+      <h3 className="text-[11px] font-mono text-muted-foreground mb-2">Evidence</h3>
       <ul className="space-y-1.5 mb-3">
         {thesis.evidence.length === 0 && <li className="text-xs text-muted-foreground">No evidence recorded.</li>}
         {thesis.evidence.map((ev: ThesisEvidenceRecord) => (
           <li key={ev.id} className="text-xs border-b border-border/10 pb-1">
-            <span className={cn('mr-2 text-[10px] uppercase', ev.stance === 'supporting' ? 'text-emerald-400' : 'text-rose-400')}>
+            <span className={cn('mr-2 text-[10px]', ev.stance === 'supporting' ? 'text-emerald-400' : 'text-rose-400')}>
               {ev.stance}
             </span>
             {ev.sourceUrl

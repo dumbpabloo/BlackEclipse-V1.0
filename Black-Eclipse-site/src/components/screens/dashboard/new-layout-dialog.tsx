@@ -63,7 +63,7 @@ export function NewLayoutDialog({
           </div>
 
           <div className="mt-5">
-            <label className="block text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+            <label className="block text-[10px] font-bold tracking-normal text-muted-foreground">
               Layout name
             </label>
             <input
@@ -79,7 +79,7 @@ export function NewLayoutDialog({
           </div>
 
           <div className="mt-5">
-            <label className="block text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+            <label className="block text-[10px] font-bold tracking-normal text-muted-foreground">
               Starting preset
             </label>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -92,7 +92,7 @@ export function NewLayoutDialog({
                     type="button"
                     onClick={() => setPreset(t.id)}
                     className={cn(
-                      'flex flex-col items-start gap-2 rounded-2xl border p-3 text-left transition-all cursor-pointer',
+                      'flex flex-col items-start gap-2 rounded-2xl border p-3 text-left transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
                       sel
                         ? 'border-primary/50 bg-primary/10'
                         : 'border-white/10 dark:border-white/10 glass-card-subtle hover:border-primary/40 hover:bg-accent/40',
@@ -105,7 +105,7 @@ export function NewLayoutDialog({
                       <Icon size={15} />
                     </span>
                     <span className="text-xs font-bold text-foreground">{t.name}</span>
-                    <span className="text-[9px] leading-snug text-muted-foreground line-clamp-2">{t.desc}</span>
+                    <span className="text-[10px] leading-snug text-muted-foreground line-clamp-2">{t.desc}</span>
                   </button>
                 );
               })}
@@ -117,14 +117,14 @@ export function NewLayoutDialog({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center justify-center rounded-xl border border-border/40 bg-accent/30 px-4 py-2 text-xs font-bold text-muted-foreground transition-all hover:border-primary/40 hover:text-primary cursor-pointer"
+            className="inline-flex items-center justify-center rounded-xl border border-border/40 bg-accent/30 px-4 py-2 text-xs font-bold text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={submit}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 px-4 py-2 text-xs font-bold text-primary transition-all hover:bg-primary/25 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 px-4 py-2 text-xs font-bold text-primary transition-[color,background-color,border-color,opacity,transform] hover:bg-primary/25 cursor-pointer"
           >
             <LayoutGrid size={12} /> Create layout
           </button>

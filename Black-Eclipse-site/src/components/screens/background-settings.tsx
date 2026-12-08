@@ -53,7 +53,7 @@ function OptionGrid<T extends string>({
           onClick={() => onSelect(opt.id)}
           title={opt.hint}
           className={cn(
-            "flex flex-col items-start gap-0.5 px-3 py-2.5 text-xs font-medium rounded-xl border transition-all cursor-pointer text-left",
+            "flex flex-col items-start gap-0.5 px-3 py-2.5 text-xs font-medium rounded-xl border transition-[color,background-color,border-color,opacity,transform] cursor-pointer text-left",
             value === opt.id
               ? "bg-primary/10 text-primary border-primary/40 shadow-sm shadow-primary/10"
               : "bg-transparent text-muted-foreground border-border/40 hover:text-foreground hover:border-border",
@@ -177,7 +177,7 @@ export function BackgroundSettingsPanel() {
                     onClick={() => setPrefs({ preset: b.id })}
                     title={`${b.label} (${b.weight})${b.id === DEFAULT_BACKGROUND_ID ? ' — the official default' : ''}`}
                     className={cn(
-                      "group relative aspect-video overflow-hidden rounded-xl border transition-all cursor-pointer",
+                      "group relative aspect-video overflow-hidden rounded-xl border transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                       !isCustom && prefs.preset === b.id
                         ? "border-primary/60 ring-1 ring-primary/40"
                         : "border-border/30 hover:border-border/60",
@@ -189,11 +189,11 @@ export function BackgroundSettingsPanel() {
                       aria-hidden
                     />
                     {b.id === DEFAULT_BACKGROUND_ID && (
-                      <span className="absolute right-1 top-1 rounded-full bg-primary/85 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-primary-foreground">
+                      <span className="absolute right-1 top-1 rounded-full bg-primary/85 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-primary-foreground">
                         Default
                       </span>
                     )}
-                    <span className="absolute inset-x-0 bottom-0 bg-black/55 px-1.5 py-0.5 text-[9px] font-medium text-white/90 truncate">
+                    <span className="absolute inset-x-0 bottom-0 bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white/90 truncate">
                       {b.label}
                     </span>
                   </button>
@@ -203,7 +203,7 @@ export function BackgroundSettingsPanel() {
                   onClick={() => (customUrl ? setPrefs({ preset: CUSTOM_BACKGROUND_ID }) : fileRef.current?.click())}
                   title={customUrl ? "Use your uploaded image" : "Upload an image from your computer"}
                   className={cn(
-                    "group relative aspect-video overflow-hidden rounded-xl border transition-all cursor-pointer flex flex-col items-center justify-center gap-1",
+                    "group relative aspect-video overflow-hidden rounded-xl border transition-[color,background-color,border-color,opacity,transform] cursor-pointer flex flex-col items-center justify-center gap-1",
                     isCustom
                       ? "border-primary/60 ring-1 ring-primary/40"
                       : "border-dashed border-border/40 hover:border-border/70",
@@ -212,12 +212,12 @@ export function BackgroundSettingsPanel() {
                   {customUrl ? (
                     <>
                       <span className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${customUrl}")` }} aria-hidden />
-                      <span className="absolute inset-x-0 bottom-0 bg-black/55 px-1.5 py-0.5 text-[9px] font-medium text-white/90">Custom</span>
+                      <span className="absolute inset-x-0 bottom-0 bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white/90">Custom</span>
                     </>
                   ) : (
                     <>
                       <Upload className="w-4 h-4 text-muted-foreground group-hover:text-foreground" />
-                      <span className="text-[9px] text-muted-foreground">Custom</span>
+                      <span className="text-[10px] text-muted-foreground">Custom</span>
                     </>
                   )}
                 </button>
@@ -335,7 +335,7 @@ export function BackgroundSettingsPanel() {
                   type="button"
                   onClick={() => setPrefs({ solidColor: "" })}
                   className={cn(
-                    "rounded-xl border px-3 py-2 text-xs font-medium transition-all cursor-pointer",
+                    "rounded-xl border px-3 py-2 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                     !solidColor
                       ? "bg-primary/10 text-primary border-primary/40"
                       : "text-muted-foreground border-border/40 hover:text-foreground hover:border-border",
@@ -369,7 +369,7 @@ export function BackgroundSettingsPanel() {
                     type="button"
                     onClick={() => setPrefs({ solidColor2: "" })}
                     className={cn(
-                      "rounded-xl border px-3 py-2 text-xs font-medium transition-all cursor-pointer",
+                      "rounded-xl border px-3 py-2 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                       !solidColor2
                         ? "bg-primary/10 text-primary border-primary/40"
                         : "text-muted-foreground border-border/40 hover:text-foreground hover:border-border",
@@ -507,7 +507,7 @@ export function BackgroundSettingsPanel() {
                         title={f.label}
                         aria-pressed={textFont === f.value}
                         className={cn(
-                          "flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-all cursor-pointer",
+                          "flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                           textFont === f.value
                             ? "bg-primary/10 text-primary border-primary/40"
                             : "bg-transparent text-muted-foreground border-border/40 hover:text-foreground hover:border-border",
@@ -528,7 +528,7 @@ export function BackgroundSettingsPanel() {
                         type="button"
                         onClick={() => setPrefs({ textAlign: opt.id as WordmarkAlign })}
                         className={cn(
-                          "px-3 py-2 text-xs font-medium rounded-xl border transition-all cursor-pointer",
+                          "px-3 py-2 text-xs font-medium rounded-xl border transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                           textAlign === opt.id
                             ? "bg-primary/10 text-primary border-primary/40"
                             : "bg-transparent text-muted-foreground border-border/40 hover:text-foreground hover:border-border",
@@ -562,7 +562,7 @@ export function BackgroundSettingsPanel() {
                       type="button"
                       onClick={() => setPrefs({ textColor: "" })}
                       className={cn(
-                        "rounded-xl border px-3 py-2 text-xs font-medium transition-all cursor-pointer",
+                        "rounded-xl border px-3 py-2 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                         !textColor
                           ? "bg-primary/10 text-primary border-primary/40"
                           : "text-muted-foreground border-border/40 hover:text-foreground hover:border-border",
@@ -650,7 +650,7 @@ export function BackgroundSettingsPanel() {
                       onClick={() => setPrefs({ textItalic: !textItalic })}
                       aria-pressed={textItalic}
                       className={cn(
-                        "rounded-xl border px-3 py-2 text-xs font-medium italic transition-all cursor-pointer",
+                        "rounded-xl border px-3 py-2 text-xs font-medium italic transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                         textItalic
                           ? "bg-primary/10 text-primary border-primary/40"
                           : "text-muted-foreground border-border/40 hover:text-foreground hover:border-border",
@@ -663,7 +663,7 @@ export function BackgroundSettingsPanel() {
                       onClick={() => setPrefs({ textUppercase: !textUppercase })}
                       aria-pressed={textUppercase}
                       className={cn(
-                        "rounded-xl border px-3 py-2 text-xs font-medium uppercase tracking-wide transition-all cursor-pointer",
+                        "rounded-xl border px-3 py-2 text-xs font-medium tracking-wide transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                         textUppercase
                           ? "bg-primary/10 text-primary border-primary/40"
                           : "text-muted-foreground border-border/40 hover:text-foreground hover:border-border",

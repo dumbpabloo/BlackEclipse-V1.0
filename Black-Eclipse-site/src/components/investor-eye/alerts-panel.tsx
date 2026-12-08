@@ -90,9 +90,9 @@ export function AlertsPanel() {
         <span className="flex items-center gap-1.5">
           {open ? <ChevronDown size={12} className="text-muted-foreground" /> : <ChevronRight size={12} className="text-muted-foreground" />}
           <Bell size={12} className={cn(matchCount > 0 ? 'text-amber-400' : 'text-muted-foreground')} />
-          <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Alerts</span>
+          <span className="text-[10px] font-bold tracking-normal text-muted-foreground">Alerts</span>
         </span>
-        <span className="flex items-center gap-2 font-mono text-[9px]">
+        <span className="flex items-center gap-2 font-mono text-[10px]">
           {loading && <Loader2 size={11} className="animate-spin text-muted-foreground" />}
           <span className={cn(matchCount > 0 ? 'text-amber-300' : 'text-muted-foreground/70')}>
             {rules.length} rules{matchCount > 0 ? ` · ${matchCount} firing` : ''}
@@ -118,16 +118,16 @@ export function AlertsPanel() {
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-semibold text-amber-200">{rule?.name ?? 'Rule'}</span>
                       {m.distanceKm !== undefined && (
-                        <span className="font-mono text-[9px] text-muted-foreground">{m.distanceKm} km</span>
+                        <span className="font-mono text-[10px] text-muted-foreground">{m.distanceKm} km</span>
                       )}
                     </div>
                     {ev && <div className="mt-0.5 truncate text-[10px] text-foreground">{ev.title}</div>}
-                    <div className="mt-0.5 text-[9px] text-muted-foreground/80">{m.reasons.join(' · ')}</div>
+                    <div className="mt-0.5 text-[10px] text-muted-foreground/80">{m.reasons.join(' · ')}</div>
                   </div>
                 );
               })}
               {evaluation.matches.length > 12 && (
-                <div className="text-[9px] text-muted-foreground/60">
+                <div className="text-[10px] text-muted-foreground/60">
                   +{evaluation.matches.length - 12} more matches
                 </div>
               )}
@@ -139,7 +139,7 @@ export function AlertsPanel() {
             <div key={r.id} className="flex items-center justify-between gap-2 rounded-lg border border-border/20 px-2 py-1.5">
               <div className="min-w-0">
                 <div className="truncate text-[10px] font-medium text-foreground">{r.name}</div>
-                <div className="truncate font-mono text-[9px] text-muted-foreground/70">
+                <div className="truncate font-mono text-[10px] text-muted-foreground/70">
                   {[
                     r.eventTypes.length ? r.eventTypes.join('/') : 'any type',
                     `≥${r.minSeverity}`,
@@ -185,7 +185,7 @@ export function AlertsPanel() {
                   className="w-full rounded-lg border border-border/25 px-2 py-1.5 text-left text-[10px] text-foreground hover:border-primary/30 hover:bg-accent/40 disabled:opacity-50 cursor-pointer"
                 >
                   <div className="font-medium">{p.label}</div>
-                  <div className="font-mono text-[9px] text-muted-foreground/70">
+                  <div className="font-mono text-[10px] text-muted-foreground/70">
                     {[
                       (p.rule.eventTypes ?? []).join('/') || 'any type',
                       p.rule.minSeverity ? `≥${p.rule.minSeverity}` : null,
@@ -195,7 +195,7 @@ export function AlertsPanel() {
                   </div>
                 </button>
               ))}
-              <div className="pt-0.5 text-[9px] leading-relaxed text-muted-foreground/60">
+              <div className="pt-0.5 text-[10px] leading-relaxed text-muted-foreground/60">
                 Severities: {ALERT_SEVERITIES.join(' < ')}. Rules are evaluated against the same
                 world state the map reads — no separate data path.
               </div>

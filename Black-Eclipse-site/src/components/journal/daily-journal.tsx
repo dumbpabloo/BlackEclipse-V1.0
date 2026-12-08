@@ -150,7 +150,7 @@ export function DailyJournal({ date, onBack }: DailyJournalProps) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <button onClick={onBack} className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-primary border border-white/15 bg-accent/30 hover:bg-accent/60 rounded-xl px-3 py-1.5 transition-all cursor-pointer">
+          <button onClick={onBack} className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-primary border border-white/15 bg-accent/30 hover:bg-accent/60 rounded-xl px-3 py-1.5 transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
             <ArrowLeft size={13} /> Back
           </button>
           <div>
@@ -161,7 +161,7 @@ export function DailyJournal({ date, onBack }: DailyJournalProps) {
         <button
           onClick={save}
           disabled={saving}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-all cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
         >
           {saving ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /> : saved ? <Check size={13} /> : <Save size={13} />}
           {saving ? 'Saving…' : saved ? 'Saved' : 'Save'}
@@ -190,7 +190,7 @@ export function DailyJournal({ date, onBack }: DailyJournalProps) {
               <Field label="Market Bias">
                 <div className="flex flex-wrap gap-1.5">
                   {BIASES.map((b) => (
-                    <button key={b} type="button" onClick={() => set('marketBias', b)} className={cn('rounded-lg border px-2.5 py-1 text-[10px] font-semibold transition-all cursor-pointer', form.marketBias === b ? 'border-primary/40 bg-primary/15 text-primary' : 'border-white/10 bg-white/[0.03] text-muted-foreground hover:text-foreground')}>
+                    <button key={b} type="button" onClick={() => set('marketBias', b)} className={cn('rounded-lg border px-2.5 py-1 text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer', form.marketBias === b ? 'border-primary/40 bg-primary/15 text-primary' : 'border-white/10 bg-white/[0.03] text-muted-foreground hover:text-foreground')}>
                       {b}
                     </button>
                   ))}
@@ -232,7 +232,7 @@ export function DailyJournal({ date, onBack }: DailyJournalProps) {
                   <thead className="border-b border-white/10">
                     <tr>
                       {['Time', 'Symbol', 'Dir', 'Entry', 'Exit', 'R', 'P&L', 'Session', 'Setup', 'Emotion'].map((h) => (
-                        <th key={h} className="px-3 py-2 text-[9px] uppercase tracking-widest text-muted-foreground font-bold">{h}</th>
+                        <th key={h} className="px-3 py-2 text-[10px] tracking-normal text-muted-foreground font-bold">{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -292,7 +292,7 @@ export function DailyJournal({ date, onBack }: DailyJournalProps) {
 function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="rounded-2xl glass-card p-3">
-      <p className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</p>
       <p className={cn('mt-1 font-mono text-sm font-bold', tone ?? 'text-foreground')}>{value}</p>
     </div>
   );
@@ -301,7 +301,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="rounded-2xl glass-card p-4">
-      <h3 className="mb-3 font-serif text-sm font-semibold text-foreground uppercase tracking-wider text-[11px]">{title}</h3>
+      <h3 className="mb-3 font-serif text-sm font-semibold text-foreground tracking-normal text-[11px]">{title}</h3>
       <div className="flex flex-col gap-3">{children}</div>
     </div>
   );
@@ -310,7 +310,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">{label}</span>
+      <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</span>
       {children}
     </label>
   );

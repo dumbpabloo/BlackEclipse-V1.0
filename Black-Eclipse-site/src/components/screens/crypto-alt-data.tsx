@@ -33,7 +33,7 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
     <div className="rounded-2xl glass-card border border-white/10 dark:border-white/5 p-4 flex flex-col min-h-[180px]">
       <div className="flex items-center justify-between border-b border-border/10 pb-2 mb-2">
         <h3 className="font-serif text-sm font-semibold text-foreground">{title}</h3>
-        {hint && <span className="font-mono text-[9px] text-muted-foreground/70">{hint}</span>}
+        {hint && <span className="font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
       </div>
       {children}
     </div>
@@ -73,7 +73,7 @@ function LiquidationsCard() {
                 <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-accent/40">
                   <div className="h-full bg-emerald-400/70" style={{ width: `${Math.max(0, Math.min(100, longPct))}%` }} />
                 </div>
-                <div className="mt-0.5 flex justify-between font-mono text-[9px] text-muted-foreground">
+                <div className="mt-0.5 flex justify-between font-mono text-[10px] text-muted-foreground">
                   <span className="text-emerald-400/80">L {fmtUsd(r.long)}</span>
                   <span className="text-rose-400/80">S {fmtUsd(r.short)}</span>
                 </div>

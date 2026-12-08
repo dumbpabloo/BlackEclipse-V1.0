@@ -214,7 +214,7 @@ function RunDetail({
 
       {run.output && (
         <div className="mb-3 rounded-lg border border-border/40 px-3 py-2">
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="mb-1 text-[11px] font-semibold tracking-wide text-muted-foreground">
             {t('bots.run.summary')}
           </div>
           <div className="whitespace-pre-wrap break-words text-xs text-foreground">{run.output}</div>
@@ -244,7 +244,7 @@ function RunDetail({
         </div>
       )}
 
-      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
         <History size={12} /> {t('bots.run.timeline')}
       </div>
       {events.length === 0 ? (
@@ -263,7 +263,7 @@ function RunDetail({
 
       {run.deliveries && run.deliveries.length > 0 && (
         <div className="mt-3">
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="mb-1 text-[11px] font-semibold tracking-wide text-muted-foreground">
             {t('bots.run.deliveries')}
           </div>
           <ul className="space-y-1">

@@ -58,7 +58,7 @@ export function ProcessPanel({ refreshKey = 0 }: { refreshKey?: number }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wide text-muted-foreground">
+      <div className="mb-1 flex items-center justify-between text-[11px] tracking-wide text-muted-foreground">
         <span>Processes</span>
         <button type="button" onClick={() => void refresh()} aria-label="Refresh processes" className="hover:text-foreground">
           <RefreshCw size={12} className={cn(busy && "animate-spin")} />

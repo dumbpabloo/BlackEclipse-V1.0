@@ -68,7 +68,7 @@ export function DividerBlock({ block }: { block: DividerBlockType }) {
   return (
     <div className="my-1 flex items-center gap-3" role="separator" aria-label={block.label}>
       <span className={cn('h-px flex-1 border-t', toneClass)} />
-      <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground/70">{block.label}</span>
+      <span className="text-[10px] font-medium tracking-wide text-muted-foreground/70">{block.label}</span>
       <span className={cn('h-px flex-1 border-t', toneClass)} />
     </div>
   );

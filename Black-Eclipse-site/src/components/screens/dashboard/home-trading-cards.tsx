@@ -56,13 +56,13 @@ function ModeBadge({ mode, armed }: { mode: string; armed: boolean }) {
   return (
     <div className="flex items-center gap-1.5">
       {armed && (
-        <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-amber-300">
+        <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold tracking-normal text-amber-300">
           Live armed
         </span>
       )}
       <span
         className={cn(
-          'rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em]',
+          'rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-normal',
           isReal
             ? 'border-rose-400/30 bg-rose-400/10 text-rose-300'
             : isContest
@@ -79,11 +79,11 @@ function ModeBadge({ mode, armed }: { mode: string; armed: boolean }) {
 function TileHeader({ icon, label, right }: { icon: React.ReactNode; label: string; right?: React.ReactNode }) {
   return (
     <div className="mb-2 flex items-center justify-between gap-2">
-      <p className="inline-flex items-center gap-1.5 text-[9px] font-medium uppercase tracking-[0.16em] text-muted-foreground/70">
+      <p className="inline-flex items-center gap-1.5 text-[10px] font-medium tracking-normal text-muted-foreground/70">
         <span className="text-white/40">{icon}</span>
         {label}
       </p>
-      {right && <div className="shrink-0 text-[9px] text-muted-foreground/60">{right}</div>}
+      {right && <div className="shrink-0 text-[10px] text-muted-foreground/60">{right}</div>}
     </div>
   );
 }
@@ -140,7 +140,7 @@ function UsageRing({ pct, color }: { pct: number | null; color: string }) {
         <span className="text-[11px] font-semibold tabular-nums text-foreground">
           {pct == null || !Number.isFinite(pct) ? '—' : `${pct.toFixed(0)}%`}
         </span>
-        <span className="text-[7px] uppercase tracking-[0.14em] text-muted-foreground/60">used</span>
+        <span className="text-[10px] tracking-normal text-muted-foreground/60">used</span>
       </div>
     </div>
   );
@@ -172,7 +172,7 @@ export function TradingCard() {
         <div className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2.5 text-[11px] leading-relaxed text-amber-200/90">
           {error}
         </div>
-        <div className="mt-2 flex items-center gap-2 text-[9px] text-muted-foreground/50">
+        <div className="mt-2 flex items-center gap-2 text-[10px] text-muted-foreground/50">
           <button type="button" onClick={() => void data.refresh()} className="underline decoration-white/20 underline-offset-2 hover:text-foreground">
             Try again
           </button>
@@ -203,7 +203,7 @@ export function TradingCard() {
               <button
                 type="button"
                 onClick={() => openSettingsSection('trading')}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white/[0.06] px-2.5 py-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-foreground transition-colors hover:bg-white/[0.1]"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white/[0.06] px-2.5 py-1.5 text-[10px] font-medium tracking-normal text-foreground transition-colors hover:bg-white/[0.1]"
               >
                 Connect
                 <ArrowUpRight size={11} />
@@ -226,7 +226,7 @@ export function TradingCard() {
         <div className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2.5 text-[11px] leading-relaxed text-amber-200/90">
           Broker read failed: {error}
         </div>
-        <p className="mt-2 text-[9px] text-muted-foreground/50">
+        <p className="mt-2 text-[10px] text-muted-foreground/50">
           Eclipse never fabricates account data — fix the connection and this card fills in.{' '}
           <button type="button" onClick={() => openSettingsSection('trading')} className="underline decoration-white/20 underline-offset-2 hover:text-foreground">
             Broker settings
@@ -278,7 +278,7 @@ export function TradingCard() {
             <button
               type="button"
               onClick={() => openSettingsSection('trading')}
-              className="rounded-lg px-2 py-1 text-[9px] font-medium uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground"
+              className="rounded-lg px-2 py-1 text-[10px] font-medium tracking-normal text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground"
             >
               Settings
             </button>
@@ -294,7 +294,7 @@ export function TradingCard() {
       {/* ── Account strip: equity · today's P&L · margin ─────────────────── */}
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div className="rounded-xl bg-white/[0.025] px-3 py-2.5">
-          <p className="text-[9px] font-medium uppercase tracking-[0.16em] text-muted-foreground/70">Equity</p>
+          <p className="text-[10px] font-medium tracking-normal text-muted-foreground/70">Equity</p>
           <p className="mt-1 truncate text-lg font-semibold tabular-nums text-foreground">
             {account ? formatMoney(account.equity, currency) : '—'}
           </p>
@@ -303,7 +303,7 @@ export function TradingCard() {
           </p>
         </div>
         <div className="rounded-xl bg-white/[0.025] px-3 py-2.5">
-          <p className="text-[9px] font-medium uppercase tracking-[0.16em] text-muted-foreground/70">Today · broker-reported</p>
+          <p className="text-[10px] font-medium tracking-normal text-muted-foreground/70">Today · broker-reported</p>
           <p className={cn('mt-1 truncate text-lg font-semibold tabular-nums', pnlTone(data.todayPnl.total))}>
             {fmtSigned(data.todayPnl.total, currency)}
           </p>
@@ -312,15 +312,15 @@ export function TradingCard() {
           </p>
         </div>
         <div className="rounded-xl bg-white/[0.025] px-3 py-2.5">
-          <p className="text-[9px] font-medium uppercase tracking-[0.16em] text-muted-foreground/70">Margin</p>
+          <p className="text-[10px] font-medium tracking-normal text-muted-foreground/70">Margin</p>
           <div className="mt-1 flex items-center gap-3">
             <UsageRing pct={data.exposure.marginUsagePct} color={ringColor} />
             <div className="min-w-0">
               <p className={cn('truncate text-base font-semibold tabular-nums', marginHealthMeta.className)}>
                 {data.exposure.marginLevel != null ? `${data.exposure.marginLevel.toFixed(0)}%` : '—'}
               </p>
-              <p className="truncate text-[9px] text-muted-foreground/80">{marginHealthMeta.label} level</p>
-              <p className="truncate text-[9px] text-muted-foreground/60">
+              <p className="truncate text-[10px] text-muted-foreground/80">{marginHealthMeta.label} level</p>
+              <p className="truncate text-[10px] text-muted-foreground/60">
                 Free {data.exposure.freeMargin != null ? formatMoney(data.exposure.freeMargin, currency) : '—'}
               </p>
             </div>
@@ -346,7 +346,7 @@ export function TradingCard() {
             <div className="h-20">
               <AreaSpark values={realizedValues} baseline={0} stroke={realizedStroke} />
             </div>
-            <div className="mt-1 flex items-center justify-between text-[8px] uppercase tracking-[0.12em] text-muted-foreground/50">
+            <div className="mt-1 flex items-center justify-between text-[10px] tracking-normal text-muted-foreground/50">
               <span>{dayLabel(data.realized.firstDay)}</span>
               <span>
                 {realizedFlat
@@ -380,7 +380,7 @@ export function TradingCard() {
               {topPositions.map((position) => (
                 <li key={position.ticket} className="flex items-center gap-2 py-1.5">
                   <SymbolChip symbol={position.symbol} />
-                  <span className={cn('w-6 shrink-0 text-[9px] font-semibold uppercase', position.side === 'buy' ? PNL_UP : PNL_DOWN)}>
+                  <span className={cn('w-6 shrink-0 text-[10px] font-semibold', position.side === 'buy' ? PNL_UP : PNL_DOWN)}>
                     {position.side === 'buy' ? 'Buy' : 'Sell'}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[10px] tabular-nums text-muted-foreground">
@@ -400,7 +400,7 @@ export function TradingCard() {
             </ul>
           )}
           {data.positions.length > topPositions.length && (
-            <p className="mt-1.5 text-[9px] text-muted-foreground/50">
+            <p className="mt-1.5 text-[10px] text-muted-foreground/50">
               +{data.positions.length - topPositions.length} more — manage them in the broker console.
             </p>
           )}
@@ -443,7 +443,7 @@ export function TradingCard() {
                 ))}
               </div>
             )}
-            <p className="text-[8px] leading-relaxed text-muted-foreground/45">
+            <p className="text-[10px] leading-relaxed text-muted-foreground/45">
               Volume in broker lots — not comparable across symbols. Margin figures are broker-reported.
             </p>
           </div>
@@ -462,7 +462,7 @@ export function TradingCard() {
             </ul>
           )}
           {data.orders.length > 4 && (
-            <p className="mt-1.5 text-[9px] text-muted-foreground/50">+{data.orders.length - 4} more in the broker console.</p>
+            <p className="mt-1.5 text-[10px] text-muted-foreground/50">+{data.orders.length - 4} more in the broker console.</p>
           )}
         </div>
 
@@ -475,7 +475,7 @@ export function TradingCard() {
               <button
                 type="button"
                 onClick={() => navigateTo({ tab: 'journal' })}
-                className="inline-flex items-center gap-0.5 uppercase tracking-[0.12em] transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-0.5 tracking-normal transition-colors hover:text-foreground"
               >
                 Open
                 <ArrowUpRight size={9} />
@@ -500,31 +500,31 @@ export function TradingCard() {
                   <div className="h-7">
                     <AreaSpark values={journalDrawdownValues} baseline={0} stroke="#fb7185" />
                   </div>
-                  <p className="mt-0.5 text-[8px] text-muted-foreground/50">
+                  <p className="mt-0.5 text-[10px] text-muted-foreground/50">
                     Drawdown · max −{formatMoney(maxDrawdown, currency)}
                   </p>
                 </div>
               )}
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <p className="text-[8px] uppercase tracking-[0.14em] text-muted-foreground/60">Win rate</p>
+                  <p className="text-[10px] tracking-normal text-muted-foreground/60">Win rate</p>
                   <p className="mt-0.5 text-base font-semibold tabular-nums text-foreground">
                     {((journalStats?.winRate ?? 0) * 100).toFixed(0)}%
                   </p>
                 </div>
                 <div>
-                  <p className="text-[8px] uppercase tracking-[0.14em] text-muted-foreground/60">Profit factor</p>
+                  <p className="text-[10px] tracking-normal text-muted-foreground/60">Profit factor</p>
                   <p className="mt-0.5 text-base font-semibold tabular-nums text-foreground">{profitFactorLabel}</p>
                 </div>
                 <div>
-                  <p className="text-[8px] uppercase tracking-[0.14em] text-muted-foreground/60">Net P&amp;L</p>
+                  <p className="text-[10px] tracking-normal text-muted-foreground/60">Net P&amp;L</p>
                   <p className={cn('mt-0.5 text-base font-semibold tabular-nums', pnlTone(journalStats?.netPnl ?? 0))}>
                     {(journalStats?.netPnl ?? 0) >= 0 ? '+' : '−'}
                     {Math.abs(journalStats?.netPnl ?? 0).toFixed(0)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[8px] uppercase tracking-[0.14em] text-muted-foreground/60">Discipline</p>
+                  <p className="text-[10px] tracking-normal text-muted-foreground/60">Discipline</p>
                   <p className="mt-0.5 text-base font-semibold tabular-nums text-foreground">
                     {journal?.discipline?.total ?? '—'}
                     <span className="text-[10px] text-muted-foreground/60">/100</span>
@@ -550,7 +550,7 @@ export function TradingCard() {
                       );
                     })}
                   </div>
-                  <div className="mt-0.5 flex items-center justify-between text-[8px] uppercase tracking-[0.1em] text-muted-foreground/45">
+                  <div className="mt-0.5 flex items-center justify-between text-[10px] tracking-normal text-muted-foreground/45">
                     <span>{monthlyReturns[0] ? monthLabel(monthlyReturns[0].month) : ''}</span>
                     <span>Monthly P&amp;L</span>
                     <span>{monthlyReturns[monthlyReturns.length - 1] ? monthLabel(monthlyReturns[monthlyReturns.length - 1].month) : ''}</span>
@@ -559,12 +559,12 @@ export function TradingCard() {
               )}
             </>
           )}
-          <p className="mt-2 text-[8px] text-muted-foreground/45">All journal trades · not broker-verified.</p>
+          <p className="mt-2 text-[10px] text-muted-foreground/45">All journal trades · not broker-verified.</p>
         </div>
       </div>
 
       {/* ── Footer: provenance ───────────────────────────────────────────── */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2 text-[9px] text-muted-foreground/50">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2 text-[10px] text-muted-foreground/50">
         <span className="inline-flex items-center gap-1.5">
           <Activity size={10} />
           Broker-reported via {connection.label} · synced {formatAge(connection.lastSeenAt)}

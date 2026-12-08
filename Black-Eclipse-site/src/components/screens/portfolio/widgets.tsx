@@ -49,7 +49,7 @@ export function KpiBoardWidget({ data }: WidgetProps) {
       {holdingsCount === 0 && <EmptyNote>No open positions — add a transaction to this fund.</EmptyNote>}
       {data.engine.dataQuality && data.engine.dataQuality.status !== 'OK' && (
         <p
-          className="mt-2 shrink-0 rounded-lg border border-amber-400/20 bg-amber-400/5 px-2 py-1 font-mono text-[9px] leading-relaxed text-amber-300/90"
+          className="mt-2 shrink-0 rounded-lg border border-amber-400/20 bg-amber-400/5 px-2 py-1 font-mono text-[10px] leading-relaxed text-amber-300/90"
           title={(data.engine.dataQuality.warnings ?? []).join(' · ')}
         >
           Data quality {data.engine.dataQuality.status}
@@ -62,7 +62,7 @@ export function KpiBoardWidget({ data }: WidgetProps) {
         </p>
       )}
       {data.engine.source === 'preview' && (
-        <p className="mt-2 shrink-0 rounded-lg border border-amber-400/20 bg-amber-400/5 px-2 py-1 font-mono text-[9px] leading-relaxed text-amber-300/90">
+        <p className="mt-2 shrink-0 rounded-lg border border-amber-400/20 bg-amber-400/5 px-2 py-1 font-mono text-[10px] leading-relaxed text-amber-300/90">
           Preview only — the Python portfolio engine has not answered, so cost basis and realized P&amp;L
           may differ from the book of record.
         </p>
@@ -170,7 +170,7 @@ export function HoldingsWidget({ fund, data }: WidgetProps) {
               <tr className="glass-card-subtle">
                 {['Symbol', 'Qty', 'Avg', 'Price', 'Value', 'P/L'].map((h, i) => (
                   <th key={h} className={cn(
-                    'border-b border-white/10 py-2.5 px-3 text-[9px] uppercase tracking-widest text-muted-foreground/80 font-mono font-semibold whitespace-nowrap',
+                    'border-b border-white/10 py-2.5 px-3 text-[10px] tracking-normal text-muted-foreground/80 font-mono font-semibold whitespace-nowrap',
                     i === 0 ? 'text-left' : 'text-right',
                   )}>{h}</th>
                 ))}
@@ -183,7 +183,7 @@ export function HoldingsWidget({ fund, data }: WidgetProps) {
                     <span className="flex items-center gap-1.5">
                       <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: fund?.accent ?? '#34d399' }} />
                       {h.symbol}
-                      <span className="rounded border border-border/30 bg-accent/30 px-1 text-[8px] font-semibold text-muted-foreground">{h.currency}</span>
+                      <span className="rounded border border-border/30 bg-accent/30 px-1 text-[10px] font-semibold text-muted-foreground">{h.currency}</span>
                     </span>
                   </td>
                   <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{h.quantity.toLocaleString()}</td>
@@ -222,7 +222,7 @@ export function TransactionsWidget({ fund, data }: WidgetProps) {
               <tr className="glass-card-subtle">
                 {['Date', 'Type', 'Symbol', 'Qty', 'Price', 'Fee'].map((h, i) => (
                   <th key={h} className={cn(
-                    'border-b border-white/10 py-2.5 px-3 text-[9px] uppercase tracking-widest text-muted-foreground/80 font-mono font-semibold whitespace-nowrap',
+                    'border-b border-white/10 py-2.5 px-3 text-[10px] tracking-normal text-muted-foreground/80 font-mono font-semibold whitespace-nowrap',
                     i < 3 ? 'text-left' : 'text-right',
                   )}>{h}</th>
                 ))}
@@ -233,7 +233,7 @@ export function TransactionsWidget({ fund, data }: WidgetProps) {
                 <tr key={t.id} className="transition-colors hover:bg-white/[0.05]">
                   <td className="border-b border-white/5 py-2.5 px-3 text-muted-foreground tabular-nums whitespace-nowrap">{t.date}</td>
                   <td className="border-b border-white/5 py-2.5 px-3 whitespace-nowrap">
-                    <span className={cn('rounded-md border px-1.5 py-0.5 text-[9px] font-bold tracking-wide',
+                    <span className={cn('rounded-md border px-1.5 py-0.5 text-[10px] font-bold tracking-wide',
                       t.type === 'BUY' ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400'
                         : t.type === 'SELL' ? 'border-rose-500/25 bg-rose-500/10 text-rose-400'
                           : t.type === 'DIVIDEND' ? 'border-amber-500/25 bg-amber-500/10 text-amber-400'
@@ -251,7 +251,7 @@ export function TransactionsWidget({ fund, data }: WidgetProps) {
           </table>
         </div>
       )}
-      <p className="mt-2 font-mono text-[9px] text-muted-foreground/60">Cash position: {fmtUsd(data.cash)}</p>
+      <p className="mt-2 font-mono text-[10px] text-muted-foreground/60">Cash position: {fmtUsd(data.cash)}</p>
     </div>
   );
 }
@@ -378,15 +378,15 @@ export function MonteCarloWidget({ data }: WidgetProps) {
       <WidgetHeader icon={Gauge} title="Monte Carlo Projection" hint="GBM P05/P50/P95" />
       {result ? <>
         <div className="grid grid-cols-3 gap-2 mb-2">
-          <label className="flex flex-col gap-1 text-[9px] uppercase tracking-widest font-bold text-muted-foreground">
+          <label className="flex flex-col gap-1 text-[10px] tracking-normal font-bold text-muted-foreground">
             Years
             <input type="number" min={1} max={30} value={years} onChange={e => setYears(Math.max(1, Math.min(30, Number(e.target.value) || 1)))} className={inputCls} />
           </label>
-          <label className="flex flex-col gap-1 text-[9px] uppercase tracking-widest font-bold text-muted-foreground">
+          <label className="flex flex-col gap-1 text-[10px] tracking-normal font-bold text-muted-foreground">
             Monthly $
             <input type="number" min={0} step={50} value={monthly} onChange={e => setMonthly(Math.max(0, Number(e.target.value) || 0))} className={inputCls} />
           </label>
-          <label className="flex flex-col gap-1 text-[9px] uppercase tracking-widest font-bold text-muted-foreground">
+          <label className="flex flex-col gap-1 text-[10px] tracking-normal font-bold text-muted-foreground">
             Vol (from risk)
             <div className={cn(inputCls, 'opacity-60')}>{vol.toFixed(0)}%</div>
           </label>
@@ -422,7 +422,7 @@ export function InsightsWidget({ data }: WidgetProps) {
           ))}
           {data.attribution.length > 0 && (
             <div className="mt-1">
-              <p className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground mb-1.5">Top P/L contributors</p>
+              <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-1.5">Top P/L contributors</p>
               {data.attribution.slice(0, 3).map(a => (
                 <div key={a.symbol} className="flex items-center justify-between font-mono text-[11px] py-0.5">
                   <span className="font-bold text-foreground">{a.symbol}</span>
@@ -609,13 +609,13 @@ export function PortfolioHeatmapWidget({ data }: WidgetProps) {
           </span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[9px] text-muted-foreground/70">
+          <span className="font-mono text-[10px] text-muted-foreground/70">
             area = value · colour = day
           </span>
           <button
             type="button"
             onClick={() => setExpanded(v => !v)}
-            className="rounded-xl border border-white/15 bg-accent/30 p-1.5 text-muted-foreground transition-all hover:border-primary/40 hover:text-primary cursor-pointer"
+            className="rounded-xl border border-white/15 bg-accent/30 p-1.5 text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer"
             title={expanded ? 'Exit fullscreen' : 'Expand heatmap'}
           >
             {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
@@ -752,7 +752,7 @@ export function CorrelationMatrixWidget({ data }: WidgetProps) {
         hint={`${corr.symbols.length} × ${corr.symbols.length} · ${corr.minObservations}–${corr.maxObservations} obs`}
       />
       <div ref={ref} className="min-h-[260px] flex-1" />
-      <p className="mt-2 shrink-0 font-mono text-[9px] leading-relaxed text-muted-foreground/60">
+      <p className="mt-2 shrink-0 font-mono text-[10px] leading-relaxed text-muted-foreground/60">
         Pearson ρ of daily returns · each pair uses only the days BOTH traded (native currency — returns are currency-neutral)
       </p>
     </div>
@@ -843,7 +843,7 @@ export function RiskMatrixWidget({ data }: WidgetProps) {
             <tr className="glass-card-subtle">
               {['Symbol', 'Weight', 'Vol', 'β to Port', 'Risk Share'].map((h, i) => (
                 <th key={h} className={cn(
-                  'border-b border-white/10 py-2.5 px-3 text-[9px] uppercase tracking-widest text-muted-foreground/80 font-mono font-semibold whitespace-nowrap',
+                  'border-b border-white/10 py-2.5 px-3 text-[10px] tracking-normal text-muted-foreground/80 font-mono font-semibold whitespace-nowrap',
                   i === 0 ? 'text-left' : 'text-right',
                 )}>{h}</th>
               ))}
@@ -870,7 +870,7 @@ export function RiskMatrixWidget({ data }: WidgetProps) {
         </table>
       </div>
 
-      <p className="mt-2 shrink-0 font-mono text-[9px] leading-relaxed text-muted-foreground/60">
+      <p className="mt-2 shrink-0 font-mono text-[10px] leading-relaxed text-muted-foreground/60">
         Risk share = wᵢ · (Σw)ᵢ / σₚ (Euler decomposition) · β is measured against this portfolio, not an index
       </p>
     </div>

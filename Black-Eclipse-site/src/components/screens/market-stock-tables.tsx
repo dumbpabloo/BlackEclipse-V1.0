@@ -58,7 +58,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
             <div className="w-full overflow-x-auto custom-scrollbar glass-card-subtle border border-white/10 dark:border-white/5 rounded-2xl shadow-md">
               <table className="w-full text-left border-collapse text-[11px]">
                 <thead>
-                  <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] uppercase tracking-wider font-mono font-semibold bg-white/[0.01]">
+                  <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] tracking-normal font-mono font-semibold bg-white/[0.01]">
                     <th className="py-3 px-4 cursor-pointer hover:text-foreground font-mono transition-colors whitespace-nowrap" onClick={() => toggleStockSort('symbol')}>
                       Ticker {stockSortField === 'symbol' && (stockSortOrder === 'asc' ? <ArrowUp className="inline w-2.5 h-2.5" /> : <ArrowDown className="inline w-2.5 h-2.5" />)}
                     </th>
@@ -120,7 +120,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                           </td>
                           <td className="py-3 px-4 text-foreground/85 whitespace-nowrap">{stock.name}</td>
                           <td className="py-3 px-4 text-foreground/75 hidden md:table-cell whitespace-nowrap">
-                            <span className="bg-primary/5 text-primary border border-primary/10 rounded-full px-2 py-0.5 text-[9px] font-bold">
+                            <span className="bg-primary/5 text-primary border border-primary/10 rounded-full px-2 py-0.5 text-[10px] font-bold">
                               {stock.securityType || 'N/A'}
                             </span>
                           </td>
@@ -131,14 +131,14 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                           <td className="py-3 px-4 text-right font-mono font-bold text-foreground whitespace-nowrap">
                             {stock.priceMissing || !stock.price || stock.price <= 0 ? (
                               <span className="inline-flex items-center gap-1.5">
-                                <span className="text-[9px] text-muted-foreground/60 animate-pulse">⠹ fetchingâ ¹</span>
+                                <span className="text-[10px] text-muted-foreground/60 animate-pulse">⠹ fetchingâ ¹</span>
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1.5">
                                 {priceWithCurrency(stock.country || userCountry, stock.price)}
                                 {stock.priceSource === 'csv' && (
                                   <span
-                                    className="text-[8px] uppercase font-bold px-1 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                                    className="text-[10px] font-bold px-1 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20"
                                     title="Imported historical / API price"
                                   >
                                     CSV
@@ -152,7 +152,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                             isPositive ? 'text-emerald-400' : 'text-rose-400'
                           )}>
                             {stock.priceMissing || !stock.price || stock.price <= 0 ? (
-                              <span className="text-[9px] text-muted-foreground/60 animate-pulse">⠹</span>
+                              <span className="text-[10px] text-muted-foreground/60 animate-pulse">⠹</span>
                             ) : (
                               `${isPositive ? '+' : ''}${stock.changePercent.toFixed(2)}%`
                             )}
@@ -161,7 +161,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                             <Button
                               size="sm"
                               onClick={() => handleAction(stock.symbol)}
-                              className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[9px] font-semibold transition-all hover:scale-105 cursor-pointer"
+                              className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                             >
                               <Sparkles size={10} className="mr-1 inline animate-pulse" /> Analyze
                             </Button>
@@ -183,7 +183,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                   <span className="font-semibold font-mono text-foreground">{totalStocks}</span> stocks
                 </div>
                 <div className="flex items-center gap-2 glass-card-subtle px-3 py-1.5 rounded-xl border border-border/30">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground/80">Show:</span>
+                  <span className="text-[10px] font-bold text-muted-foreground/80">Show:</span>
                   <select
                     value={limit}
                     onChange={(e) => setLimit(Number(e.target.value))}
@@ -229,7 +229,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
             <div className="w-full overflow-x-auto custom-scrollbar glass-card-subtle border border-white/10 dark:border-white/5 rounded-2xl shadow-md">
               <table className="w-full text-left border-collapse text-[11px]">
                 <thead>
-                  <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] uppercase tracking-wider font-mono font-semibold bg-white/[0.01]">
+                  <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] tracking-normal font-mono font-semibold bg-white/[0.01]">
                     <th className="py-3 px-4 text-center whitespace-nowrap cursor-pointer hover:text-foreground transition-colors" onClick={() => toggleStockSort('rank')}>
                       Rank {stockSortField === 'rank' && (stockSortOrder === 'asc' ? <ArrowUp className="inline w-2.5 h-2.5" /> : <ArrowDown className="inline w-2.5 h-2.5" />)}
                     </th>
@@ -340,21 +340,21 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                                 {stock.name}
                               </td>
                               <td className="py-3 px-4 text-foreground/75 whitespace-nowrap">
-                                <span className="bg-primary/5 text-primary border border-primary/10 rounded-full px-2 py-0.5 text-[9px] font-bold">
+                                <span className="bg-primary/5 text-primary border border-primary/10 rounded-full px-2 py-0.5 text-[10px] font-bold">
                                   {stock.sector}
                                 </span>
                               </td>
                               <td className="py-3 px-4 text-right font-mono font-bold text-foreground whitespace-nowrap">
                                 {stock.priceMissing || !stock.price || stock.price <= 0 ? (
                                   <span className="inline-flex items-center gap-1.5">
-                                    <span className="text-[9px] text-muted-foreground/60 animate-pulse">⠹ fetchingâ ¹</span>
+                                    <span className="text-[10px] text-muted-foreground/60 animate-pulse">⠹ fetchingâ ¹</span>
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1.5">
                                     {currencyFor('CRYPTO')}{formatCryptoPrice(stock.price)}
                                     {stock.priceSource === 'csv' && (
                                       <span
-                                        className="text-[8px] uppercase font-bold px-1 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                                        className="text-[10px] font-bold px-1 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20"
                                         title="Imported historical / API price"
                                       >
                                         CSV
@@ -368,7 +368,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                                 isPositive ? 'text-emerald-400' : 'text-rose-400'
                               )}>
                                 {stock.priceMissing || !stock.price || stock.price <= 0 ? (
-                                  <span className="text-[9px] text-muted-foreground/60 animate-pulse">⠹</span>
+                                  <span className="text-[10px] text-muted-foreground/60 animate-pulse">⠹</span>
                                 ) : (
                                   `${isPositive ? '+' : ''}${stock.changePercent.toFixed(2)}%`
                                 )}
@@ -394,7 +394,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                                 {stock.maxSupply || 'N/A'}
                               </td>
                               <td className="py-3 px-4 text-center whitespace-nowrap">
-                                <span className={cn("inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold border", athColorClass)}>
+                                <span className={cn("inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border", athColorClass)}>
                                   <AthIcon className="w-3 h-3 text-inherit" /> {athBadgeText} ({athDist.toFixed(1)}%)
                                 </span>
                               </td>
@@ -405,7 +405,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                                     const customContext = `${stock.symbol} currently trades ${Math.abs(stock.athChangePercent || 0).toFixed(1)}% below its all-time high while maintaining a ${stock.marketCap} market capitalization and ${stock.volumeRaw ? '$' + (stock.volumeRaw / 1e6).toFixed(1) + 'M' : 'N/A'} daily volume. Circulating supply stands at ${circPercent} of maximum issuance, suggesting most dilution has already occurred.`;
                                     onAnalyzeTicker(stock.symbol, customContext);
                                   }}
-                                  className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[9px] font-semibold transition-all hover:scale-105 cursor-pointer"
+                                  className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                                 >
                                   <Sparkles size={10} className="mr-1 inline animate-pulse" /> Analyze
                                 </Button>
@@ -417,17 +417,17 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                                 <td colSpan={12} className="p-4 ">
                                   <div className="flex flex-wrap items-center gap-6 justify-center md:justify-start">
                                     <div className="flex flex-col gap-1 glass-card-subtle border border-border/20 rounded-xl p-3 min-w-[150px]">
-                                      <span className="text-[9px] uppercase font-bold text-muted-foreground tracking-wider font-mono">Liquidity</span>
+                                      <span className="text-[10px] font-bold text-muted-foreground tracking-normal font-mono">Liquidity</span>
                                       <span className="text-xs font-mono font-bold text-foreground">24H Volume:</span>
                                       <span className="text-sm font-mono font-black text-primary">{stock.volume || 'N/A'}</span>
                                     </div>
                                     <div className="flex flex-col gap-1 glass-card-subtle border border-border/20 rounded-xl p-3 min-w-[180px]">
-                                      <span className="text-[9px] uppercase font-bold text-muted-foreground tracking-wider font-mono">Supply Status</span>
+                                      <span className="text-[10px] font-bold text-muted-foreground tracking-normal font-mono">Supply Status</span>
                                       <span className="text-xs font-mono font-bold text-foreground">Circulating / Max:</span>
                                       <span className="text-xs font-mono text-foreground">{stock.circulatingSupply || 'N/A'} / {stock.maxSupply || 'N/A'}</span>
                                     </div>
                                     <div className="flex flex-col gap-1 glass-card-subtle border border-border/20 rounded-xl p-3 min-w-[150px]">
-                                      <span className="text-[9px] uppercase font-bold text-muted-foreground tracking-wider font-mono">Scarcity Indicator</span>
+                                      <span className="text-[10px] font-bold text-muted-foreground tracking-normal font-mono">Scarcity Indicator</span>
                                       <span className="text-xs font-mono font-bold text-foreground">Supply Mined:</span>
                                       <span className="text-sm font-mono font-black text-emerald-400">{circPercent} mined</span>
                                     </div>
@@ -453,7 +453,7 @@ export function StockCryptoTables(props: StockCryptoTablesProps) {
                   <span className="font-semibold font-mono text-foreground">{totalStocks}</span> tokens
                 </div>
                 <div className="flex items-center gap-2 glass-card-subtle px-3 py-1.5 rounded-xl border border-border/30">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground/80">Show:</span>
+                  <span className="text-[10px] font-bold text-muted-foreground/80">Show:</span>
                   <select
                     value={limit}
                     onChange={(e) => setLimit(Number(e.target.value))}

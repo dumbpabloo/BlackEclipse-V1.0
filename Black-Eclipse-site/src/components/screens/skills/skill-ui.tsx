@@ -47,7 +47,7 @@ export function StatusBadge({ status, className }: { status: SkillStatus | strin
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide",
         STATUS_STYLES[status as SkillStatus] ?? STATUS_STYLES.disabled,
         className
       )}
@@ -61,7 +61,7 @@ export function RiskBadge({ risk, className }: { risk: SkillRisk | string; class
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide",
         RISK_STYLES[risk as SkillRisk] ?? RISK_STYLES.low,
         className
       )}
@@ -75,7 +75,7 @@ export function EvalBadge({ status, className }: { status: EvaluationStatus | st
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide",
         EVAL_STYLES[status as EvaluationStatus] ?? EVAL_STYLES.not_evaluated,
         className
       )}
@@ -108,7 +108,7 @@ export function formatDuration(ms: number | null | undefined): string {
 export function MetaRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 py-1.5 border-b border-border/10 last:border-0">
-      <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground shrink-0 pt-0.5">{label}</span>
+      <span className="text-[10px] tracking-normal font-bold text-muted-foreground shrink-0 pt-0.5">{label}</span>
       <span className="text-xs text-foreground text-right break-words min-w-0">{children}</span>
     </div>
   );

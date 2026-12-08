@@ -86,7 +86,7 @@ export function IncludedStep({
       </div>
 
       <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3.5">
-        <p className="flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="flex items-center gap-2 text-[11.5px] font-semibold tracking-normal text-muted-foreground">
           <Info size={13} /> {includedOn} included source{includedOn === 1 ? "" : "s"} enabled
         </p>
         <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
@@ -96,7 +96,7 @@ export function IncludedStep({
       </div>
 
       <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.04] p-3.5">
-        <p className="flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-wider text-amber-300">
+        <p className="flex items-center gap-2 text-[11.5px] font-semibold tracking-normal text-amber-300">
           <WarningCircle size={13} /> Community sources are on the next step
         </p>
         <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">

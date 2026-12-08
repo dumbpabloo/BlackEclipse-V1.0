@@ -183,7 +183,7 @@ function SourceGroup({ group }: { group: { label: string; ids: string[] } }) {
             label: (
               <>
                 {s.label}
-                {s.keyRequired && <span className="ml-1 text-[8px] opacity-60">KEY</span>}
+                {s.keyRequired && <span className="ml-1 text-[10px] opacity-60">KEY</span>}
               </>
             ),
           }))}
@@ -202,7 +202,7 @@ function SourceGroup({ group }: { group: { label: string; ids: string[] } }) {
 function SectionHead({ title, desc }: { title: string; desc: string }) {
   return (
     <div className="mb-6">
-      <p className="text-[13px] font-semibold uppercase tracking-[0.05em] text-foreground">{title}</p>
+      <p className="text-[13px] font-semibold tracking-normal text-foreground">{title}</p>
       <p className="text-[12px] text-muted-foreground mt-1 max-w-[60ch] leading-relaxed">{desc}</p>
       <div className="mt-3 h-px bg-border/20" />
     </div>

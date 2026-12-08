@@ -295,7 +295,7 @@ export function UiBuilderScreen({ embedded = false }: { embedded?: boolean } = {
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[240px_minmax(0,1fr)_320px]">
         {/* Navigator */}
         <aside className="glass-card flex min-h-0 flex-col rounded-xl p-3">
-          <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Pages</h2>
+          <h2 className="mb-2 text-[11px] font-semibold tracking-wide text-muted-foreground">Pages</h2>
           <div className="flex-1 space-y-1 overflow-y-auto">
             {blueprints.length === 0 && <p className="text-xs text-muted-foreground">No pages yet.</p>}
             {blueprints.map((b) => (
@@ -308,7 +308,7 @@ export function UiBuilderScreen({ embedded = false }: { embedded?: boolean } = {
             ))}
           </div>
 
-          <h2 className="mb-2 mt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Components</h2>
+          <h2 className="mb-2 mt-3 text-[11px] font-semibold tracking-wide text-muted-foreground">Components</h2>
           <div className="mb-2 flex items-center gap-1.5 rounded-lg bg-black/20 px-2 py-1">
             <Search size={13} className="text-muted-foreground" />
             <input value={catalogSearch} onChange={(e) => setCatalogSearch(e.target.value)} placeholder="Search catalog…"
@@ -330,7 +330,7 @@ export function UiBuilderScreen({ embedded = false }: { embedded?: boolean } = {
         {/* Preview canvas */}
         <section className="glass-card flex min-h-0 flex-col rounded-xl p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <h2 className="text-[11px] font-semibold tracking-wide text-muted-foreground">
               Preview {blueprint ? `· ${blueprint.title} (r${blueprint.revision})` : ''}
             </h2>
             <label className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
@@ -342,7 +342,7 @@ export function UiBuilderScreen({ embedded = false }: { embedded?: boolean } = {
             {!blueprint && <p className="text-xs text-muted-foreground">Select or create a page to begin.</p>}
             {blueprint?.layout.sections.map((section) => (
               <div key={section.id} className="mb-4">
-                <div className="mb-2 text-[10px] uppercase tracking-wide text-muted-foreground">section {section.zone ?? 'main'}</div>
+                <div className="mb-2 text-[10px] tracking-wide text-muted-foreground">section {section.zone ?? 'main'}</div>
                 <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${Math.max(1, section.columns.length)}, minmax(0, 1fr))` }}>
                   {section.columns.map((column) => (
                     <div key={column.id} className="space-y-2">
@@ -393,7 +393,7 @@ export function UiBuilderScreen({ embedded = false }: { embedded?: boolean } = {
         {/* Inspector + AI + diagnostics */}
         <aside className="flex min-h-0 flex-col gap-3 overflow-y-auto">
           <div className="glass-card rounded-xl p-3">
-            <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Properties</h2>
+            <h2 className="mb-2 text-[11px] font-semibold tracking-wide text-muted-foreground">Properties</h2>
             {!selectedInstance && <p className="text-xs text-muted-foreground">Select a widget.</p>}
             {selectedInstance && (
               <div className="space-y-2">
@@ -431,7 +431,7 @@ export function UiBuilderScreen({ embedded = false }: { embedded?: boolean } = {
           </div>
 
           <div className="glass-card rounded-xl p-3">
-            <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">AI command</h2>
+            <h2 className="mb-2 text-[11px] font-semibold tracking-wide text-muted-foreground">AI command</h2>
             <textarea value={aiText} onChange={(e) => setAiText(e.target.value)} rows={2}
               placeholder='e.g. "add a metric card", "build a new 3D component"'
               className="w-full resize-none rounded-lg bg-black/30 px-2 py-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground" />
@@ -482,7 +482,7 @@ export function UiBuilderScreen({ embedded = false }: { embedded?: boolean } = {
           </div>
 
           <div className="glass-card rounded-xl p-3">
-            <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><History size={12} /> History</h2>
+            <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground"><History size={12} /> History</h2>
             <div className="max-h-40 space-y-1 overflow-y-auto">
               {revisions.map((r) => (
                 <button key={r.revision} type="button" onClick={() => handleRestore(r.revision)}
@@ -496,7 +496,7 @@ export function UiBuilderScreen({ embedded = false }: { embedded?: boolean } = {
           </div>
 
           <div className="glass-card rounded-xl p-3">
-            <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><Layers size={12} /> Diagnostics</h2>
+            <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground"><Layers size={12} /> Diagnostics</h2>
             <div className="max-h-40 space-y-1 overflow-y-auto font-mono text-[10px]">
               {log.length === 0 && <p className="text-muted-foreground">No operations yet.</p>}
               {log.map((entry, i) => (

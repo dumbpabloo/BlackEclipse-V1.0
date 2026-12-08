@@ -134,7 +134,7 @@ export function RslAutonomyCardView({
           </div>
 
           {!canAttempt && (
-            <p className="mt-1 text-[9px] text-muted-foreground">
+            <p className="mt-1 text-[10px] text-muted-foreground">
               {t("evolution.autonomy.notEligible")}
             </p>
           )}
@@ -195,7 +195,7 @@ export function RslAutonomyCardView({
                 </p>
               )}
               {lastResult.decision && (
-                <p className="mt-0.5 text-[9px] text-muted-foreground">
+                <p className="mt-0.5 text-[10px] text-muted-foreground">
                   {t("evolution.autonomy.riskClass", {
                     risk: lastResult.decision.riskClass,
                   })}
@@ -209,7 +209,7 @@ export function RslAutonomyCardView({
             </div>
           )}
 
-          <p className="mt-2 text-[9px] text-muted-foreground">
+          <p className="mt-2 text-[10px] text-muted-foreground">
             {t("evolution.autonomy.policyNote")}
           </p>
         </>

@@ -91,7 +91,7 @@ export function SidebarSettingsPanel() {
 
       <div className="rounded-2xl border border-white/10 dark:border-white/5 glass-card overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-border/10">
-          <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
+          <span className="text-[10px] tracking-normal font-bold text-muted-foreground">
             {config.sections.length} items
           </span>
           <Button
@@ -185,7 +185,7 @@ function SortableRow({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "flex flex-wrap items-center gap-2 sm:gap-3 px-2.5 sm:px-3 py-2.5 rounded-xl border transition-all",
+        "flex flex-wrap items-center gap-2 sm:gap-3 px-2.5 sm:px-3 py-2.5 rounded-xl border transition-[color,background-color,border-color,opacity,transform]",
         isDragging
           ? "opacity-40 border-primary/40 bg-primary/5"
           : "border-border/20 glass-card-subtle hover:border-border/40",
@@ -210,7 +210,7 @@ function SortableRow({
 
       <div className="flex flex-col min-w-0 flex-1">
         <span className="text-xs font-semibold text-foreground truncate">{def.label}</span>
-        <span className="text-[9px] text-muted-foreground tracking-wide truncate">{id}</span>
+        <span className="text-[10px] text-muted-foreground tracking-wide truncate">{id}</span>
       </div>
 
       {/* Shortcut assignment — full row on mobile, inline on sm+ */}

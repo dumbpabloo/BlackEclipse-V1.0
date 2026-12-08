@@ -64,7 +64,7 @@ export function ShareCard({ input }: { input: ShareCardInput }) {
           {input.paper ? (
             <span
               className={cn(
-                'rounded-md border px-2 py-0.5 font-mono text-[10px] uppercase',
+                'rounded-md border px-2 py-0.5 font-mono text-[10px]',
                 input.paper.state === 'fresh'
                   ? 'border-emerald-500/30 text-emerald-400'
                   : input.paper.state === 'drifting'

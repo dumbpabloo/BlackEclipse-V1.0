@@ -58,7 +58,7 @@ export function PageSizeInput({
 
   return (
     <label className={cn("flex items-center gap-1.5", className)}>
-      <span className="uppercase tracking-widest font-bold text-muted-foreground/80">{label}</span>
+      <span className="tracking-normal font-bold text-muted-foreground/80">{label}</span>
       <input
         type="number"
         min={1}

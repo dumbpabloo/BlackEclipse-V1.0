@@ -73,7 +73,7 @@ export function ReactionPanel({ eventId, symbol }: { eventId: string; symbol?: s
     <div>
       <div className="mb-1 flex items-center justify-between gap-2">
         <BlockLabel>Market reaction</BlockLabel>
-        <span className="font-mono text-[9px] text-muted-foreground">{r.symbol}</span>
+        <span className="font-mono text-[10px] text-muted-foreground">{r.symbol}</span>
       </div>
 
       <div className="grid grid-cols-3 gap-1.5">
@@ -87,7 +87,7 @@ export function ReactionPanel({ eventId, symbol }: { eventId: string; symbol?: s
               className="glass-card-subtle rounded-lg border border-white/10 px-2 py-1.5"
               title={`${m.from} → ${m.to}`}
             >
-              <div className="text-[8px] font-bold uppercase tracking-widest text-muted-foreground/70">
+              <div className="text-[10px] font-bold tracking-normal text-muted-foreground/70">
                 {reactionWindowLabel(m.window)}
               </div>
               <div
@@ -104,17 +104,17 @@ export function ReactionPanel({ eventId, symbol }: { eventId: string; symbol?: s
         })}
       </div>
 
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px] text-muted-foreground/70">
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground/70">
         {r.baseline && <span>baseline {r.baseline.date} @ {r.baseline.value.toFixed(2)}</span>}
         <span>· {r.daysAfter} sessions of history after the event</span>
       </div>
-      <div className="mt-1 text-[9px] italic leading-relaxed text-muted-foreground/60">{r.note}</div>
+      <div className="mt-1 text-[10px] italic leading-relaxed text-muted-foreground/60">{r.note}</div>
     </div>
   );
 }
 
 function BlockLabel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-1 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">{children}</div>
+    <div className="mb-1 text-[10px] font-bold tracking-normal text-muted-foreground">{children}</div>
   );
 }
