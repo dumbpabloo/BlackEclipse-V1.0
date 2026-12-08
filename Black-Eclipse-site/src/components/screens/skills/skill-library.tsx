@@ -182,27 +182,29 @@ export function SkillLibrary({
       />
 
       {(loadErrors.length > 0 || duplicates.length > 0) && (
-        <div className="mb-5 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-[11px] text-amber-200">
-          <div className="flex items-center gap-2 font-semibold">
-            <ShieldAlert size={13} /> Registry warnings
-          </div>
-          <ul className="mt-1 list-disc list-inside space-y-0.5">
+        <details className="mb-5 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px] text-amber-200">
+          <summary className="flex cursor-pointer list-none items-center gap-2 font-medium">
+            <ShieldAlert size={13} />
+            {loadErrors.length + duplicates.length} registry warning{loadErrors.length + duplicates.length === 1 ? '' : 's'} — expand for detail
+          </summary>
+          <ul className="mt-2 list-disc list-inside space-y-0.5">
             {loadErrors.map((message) => <li key={message}>{message}</li>)}
             {duplicates.map((dup) => <li key={dup}>Duplicate skill id: {dup}</li>)}
           </ul>
-        </div>
+        </details>
       )}
 
       {projectNotices.length > 0 && (
-        <div className="mb-5 rounded-xl border border-sky-400/30 bg-sky-400/10 p-3 text-[11px] text-sky-200">
-          <div className="flex items-center gap-2 font-semibold">
-            <ShieldAlert size={13} /> Project skills not loaded
-          </div>
-          <ul className="mt-1 list-disc list-inside space-y-0.5">
+        <details className="mb-5 rounded-lg border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-[11px] text-sky-200">
+          <summary className="flex cursor-pointer list-none items-center gap-2 font-medium">
+            <ShieldAlert size={13} />
+            {projectNotices.length} project skill notice{projectNotices.length === 1 ? '' : 's'} — expand for detail
+          </summary>
+          <ul className="mt-2 list-disc list-inside space-y-0.5">
             {projectNotices.map((message) => <li key={message}>{message}</li>)}
           </ul>
           <p className="mt-1 text-sky-200/70">Trust the project from the Project Skills tab to enable them.</p>
-        </div>
+        </details>
       )}
 
       <div className="mb-5 flex flex-col gap-3">
