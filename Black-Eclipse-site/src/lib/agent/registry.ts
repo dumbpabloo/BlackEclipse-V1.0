@@ -5,7 +5,7 @@ import { getChoicesMode } from './choices-mode';
 import { getPlanMode } from './plan-mode';
 import { ingestHarnessFrame } from '@/lib/agent-workspace/ingest';
 import { getActiveProjectId } from '@/lib/projects/project-client';
-import { isTransientFetchError } from '@/lib/fetch-retry';
+import { isTransientFetchError, fetchWithRetry } from '@/lib/fetch-retry';
 
 export { unwrapEventPayload } from './events';
 
@@ -133,10 +133,11 @@ export async function getRunSnapshot(
   runId: string,
   signal?: AbortSignal,
 ): Promise<Record<string, unknown> | null> {
-  const res = await fetch(`/api/harness/runs/${encodeURIComponent(runId)}`, {
-    cache: 'no-store',
-    signal,
-  });
+  const res = await fetchWithRetry(
+    `/api/harness/runs/${encodeURIComponent(runId)}`,
+    { cache: 'no-store', signal },
+    { retries: 2, backoffMs: 300 },
+  );
   if (!res.ok) return null;
   const body = (await res.json()) as { run?: Record<string, unknown> } & Record<string, unknown>;
   return (body.run ?? body) as Record<string, unknown>;
@@ -147,13 +148,15 @@ export async function getRunSnapshot(
  * drop: the run keeps executing in the runtime, so reconnecting must never
  * submit the prompt again.
  */
-export async function recoverRun(runId: string, signal?: AbortSignal): Promise<string> {  const deadline = Date.now() + 10 * 60_000;
+export async function recoverRun(runId: string, signal?: AbortSignal): Promise<string> {
+  const deadline = Date.now() + 10 * 60_000;
   while (Date.now() < deadline) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-    const res = await fetch(`/api/harness/runs/${encodeURIComponent(runId)}`, {
-      cache: 'no-store',
-      signal,
-    });
+    const res = await fetchWithRetry(
+      `/api/harness/runs/${encodeURIComponent(runId)}`,
+      { cache: 'no-store', signal },
+      { retries: 2, backoffMs: 300 },
+    );
     if (res.ok) {
       const body = (await res.json()) as { run?: Record<string, unknown> } & Record<string, unknown>;
       const run = (body.run ?? body) as Record<string, unknown>;
@@ -492,7 +495,12 @@ async function chatStreaming(messages: ChatMessage[], options?: ChatOptions): Pr
   let assembled = '';
   let finalText: string | null = null;
   let streamError: string | null = null;
-  let streamRunId: string | undefined;
+  // The client MINTS the run id before the POST (`buildPayload`), so recovery
+  // must be armed from it — not from the first frame. A socket that dies before
+  // any frame would otherwise throw even though the run exists and its id is
+  // already known. The server echoes the same id in `client.run`.
+  let streamRunId: string | undefined = payload.runId;
+  if (streamRunId) rememberActiveRun(streamRunId, options?.chatId);
 
   const parse = createSseParser((event, data) => {
     // Feed the Agent Workspace observability layer from the same stream. This is
