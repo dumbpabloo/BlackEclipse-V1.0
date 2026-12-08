@@ -96,7 +96,7 @@ export function DataPreflight({ symbolInput, interval }: { symbolInput: string; 
         {coverage ? (
           <span
             className={cn(
-              'ml-auto rounded-md border px-1.5 py-0.5 font-mono text-[9px] uppercase',
+              'ml-auto rounded-md border px-1.5 py-0.5 font-mono text-[10px]',
               TONE[coverage.state],
             )}
           >
@@ -137,7 +137,7 @@ export function DataPreflight({ symbolInput, interval }: { symbolInput: string; 
         <p className="mt-1 font-mono text-[10px] leading-relaxed text-muted-foreground/80">{coverage.detail}</p>
       ) : null}
 
-      <p className="mt-1 text-[9px] leading-relaxed text-muted-foreground/60">
+      <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground/60">
         A stored series is one source, not a guarantee. The run itself reports what it actually used.
       </p>
 
@@ -153,7 +153,7 @@ export function DataPreflight({ symbolInput, interval }: { symbolInput: string; 
             {providerBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Search className="h-3 w-3" />}
             Check providers
           </button>
-          <span className="text-[9px] text-muted-foreground/60">opt-in · contacts providers</span>
+          <span className="text-[10px] text-muted-foreground/60">opt-in · contacts providers</span>
         </div>
         {providerNote ? <p className="mt-1 text-[10px] text-emerald-300">{providerNote}</p> : null}
         {providerError ? <p className="mt-1 text-[10px] text-rose-300">{providerError}</p> : null}

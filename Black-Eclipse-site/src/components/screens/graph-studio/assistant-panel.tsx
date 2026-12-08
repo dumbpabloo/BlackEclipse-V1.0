@@ -137,7 +137,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/10 px-3">
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-normal text-muted-foreground">
           <Sparkles size={12} className="text-primary" /> Assistant
           {busy && (
             <span
@@ -213,7 +213,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
                   className={cn('flex-col items-start gap-0.5', thread.id === activeThreadId && 'bg-primary/10')}
                 >
                   <span className="w-full truncate text-[11px]">{thread.title}</span>
-                  <span className="text-[9px] text-muted-foreground">
+                  <span className="text-[10px] text-muted-foreground">
                     {new Date(thread.updatedAt).toLocaleDateString()}
                   </span>
                 </DropdownMenuItem>
@@ -341,7 +341,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
                       key={`${run.run ?? index}-${run.status ?? 'run'}`}
                       title={run.failed?.[0]?.error ?? run.error ?? undefined}
                       className={cn(
-                        'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[9px] font-medium',
+                        'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium',
                         run.ok
                           ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
                           : 'border-rose-500/30 bg-rose-500/10 text-rose-200',
@@ -610,7 +610,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
             type="button"
             onClick={() => setMode('edit')}
             className={cn(
-              'rounded px-1.5 py-0.5 text-[9.5px] font-medium uppercase tracking-wider transition-colors',
+              'rounded px-1.5 py-0.5 text-[9.5px] font-medium tracking-normal transition-colors',
               mode === 'edit' ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -620,7 +620,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
             type="button"
             onClick={() => setMode('ask')}
             className={cn(
-              'rounded px-1.5 py-0.5 text-[9.5px] font-medium uppercase tracking-wider transition-colors',
+              'rounded px-1.5 py-0.5 text-[9.5px] font-medium tracking-normal transition-colors',
               mode === 'ask' ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -634,7 +634,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
               ? 'Safe edits apply to the canvas immediately; warnings/errors still need review'
               : 'Every edit becomes an approval card before it touches the canvas'}
             className={cn(
-              'ml-1 rounded border px-1.5 py-0.5 text-[9px] font-medium transition-colors',
+              'ml-1 rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors',
               autoApply
                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
                 : 'border-white/10 text-muted-foreground hover:text-foreground',
@@ -644,7 +644,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
           </button>
           <div className="ml-auto flex items-center gap-1.5">
             <ModelSelector state={chatModel} />
-            <span className="text-[9px] text-muted-foreground/70">
+            <span className="text-[10px] text-muted-foreground/70">
               {runId ? `${status} · ` : ''}{selectedCount > 0 ? `${selectedCount} selected · ` : ''}Enter to send
             </span>
           </div>

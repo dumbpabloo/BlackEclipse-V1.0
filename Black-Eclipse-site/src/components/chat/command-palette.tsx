@@ -44,7 +44,7 @@ export function ActiveCommandBadge({ spec }: { spec: CommandSpec }) {
         <Command size={11} className="shrink-0" />
         {summary}
         {!available && (
-          <span className="ml-1 text-[9px] uppercase tracking-wide opacity-80">not available</span>
+          <span className="ml-1 text-[10px] tracking-wide opacity-80">not available</span>
         )}
       </span>
     </div>
@@ -154,22 +154,22 @@ function CommandRow({
         {summary}
       </span>
       {showCategory && (
-        <span className="hidden shrink-0 rounded-full bg-accent/30 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground/60 sm:inline">
+        <span className="hidden shrink-0 rounded-full bg-accent/30 px-1.5 py-0.5 text-[10px] tracking-wide text-muted-foreground/60 sm:inline">
           {spec.category}
         </span>
       )}
       {spec.source === 'project' && (
-        <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-primary/80">
+        <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] tracking-wide text-primary/80">
           project
         </span>
       )}
       {gates && (
-        <span className="shrink-0 rounded-full bg-rose-400/10 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-rose-300/80">
+        <span className="shrink-0 rounded-full bg-rose-400/10 px-1.5 py-0.5 text-[10px] tracking-wide text-rose-300/80">
           {gates}
         </span>
       )}
       {!available && (
-        <span className="shrink-0 text-[9px] uppercase tracking-wide text-amber-400/70">soon</span>
+        <span className="shrink-0 text-[10px] tracking-wide text-amber-400/70">soon</span>
       )}
       <button
         type="button"
@@ -245,7 +245,7 @@ export function CommandPaletteBody({
         return (
           <div key={section.key}>
             {section.title && (
-              <div className="sticky top-0 z-[1] bg-background/90 px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide text-muted-foreground/60 backdrop-blur">
+              <div className="sticky top-0 z-[1] bg-background/90 px-3 pb-1 pt-2 text-[10px] tracking-wide text-muted-foreground/60 backdrop-blur">
                 {section.titleKey ? t(section.titleKey) : section.title}
               </div>
             )}
@@ -303,7 +303,7 @@ export function CommandPaletteBody({
           <>
             <div>
               <div className="font-mono text-sm text-foreground">/{active.name}</div>
-              <div className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground/50">
+              <div className="mt-1 text-[10px] tracking-wide text-muted-foreground/50">
                 {active.category} · {active.risk} risk · {active.permissions.approval ?? 'none'}
               </div>
             </div>

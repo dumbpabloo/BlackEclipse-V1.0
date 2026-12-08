@@ -132,19 +132,19 @@ export function ApprovalCard({ approval, anchor, onDecide }: ApprovalCardProps) 
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <p className="text-[10px] font-bold uppercase tracking-wide text-primary">
+              <p className="text-[10px] font-bold tracking-wide text-primary">
                 Approval needed
               </p>
-              <span className="rounded-md border border-border/40 px-1.5 py-0.5 text-[9px] font-mono uppercase text-muted-foreground">
+              <span className="rounded-md border border-border/40 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
                 {approval.kind}
               </span>
               {approval.effect && (
-                <span className="rounded-md border border-border/40 px-1.5 py-0.5 text-[9px] font-mono uppercase text-muted-foreground">
+                <span className="rounded-md border border-border/40 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
                   {approval.effect}
                 </span>
               )}
               {riskStyle && (
-                <span className={cn('rounded-md border px-1.5 py-0.5 text-[9px] font-bold uppercase', riskStyle)}>
+                <span className={cn('rounded-md border px-1.5 py-0.5 text-[10px] font-bold', riskStyle)}>
                   {risk} risk
                 </span>
               )}

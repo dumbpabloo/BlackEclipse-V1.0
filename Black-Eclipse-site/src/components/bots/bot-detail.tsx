@@ -134,7 +134,7 @@ export function BotDetail({ bot, busy, refreshKey = 0, onClose, onChanged, onRun
           type="button"
           onClick={() => setEditingAvatar((v) => !v)}
           title={t('bots.customize')}
-          className="rounded-2xl transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-2xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <BotAvatar botId={bot.id} spec={spec} size={56} title={bot.name} />
         </button>
@@ -295,7 +295,7 @@ function SectionBlock({
         className="group flex w-full cursor-pointer items-center gap-2 py-3 text-left"
       >
         <Icon size={14} className="shrink-0 text-primary/70" />
-        <span className="flex-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground transition-colors group-hover:text-foreground">
+        <span className="flex-1 text-xs font-semibold tracking-wide text-muted-foreground transition-colors group-hover:text-foreground">
           {title}
         </span>
         <ChevronDown
@@ -311,7 +311,7 @@ function SectionBlock({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 text-sm text-foreground">{children}</dd>
     </div>
   );
@@ -333,14 +333,14 @@ function OverviewSection({ bot, status }: { bot: AutomationView; status: Automat
       )}
 
       <section className="glass-card-subtle rounded-xl p-4">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground">
           {t('bots.detail.identity')}
         </h3>
         {/* The purpose is often a multi-line brief — give it the full width and
             preserve its line breaks instead of collapsing it into one blob in a
             narrow grid cell. */}
         <div className="mt-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('bots.purpose')}</div>
+          <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">{t('bots.purpose')}</div>
           <div className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
             {bot.description || bot.action.objective || '—'}
           </div>
@@ -363,7 +363,7 @@ function OverviewSection({ bot, status }: { bot: AutomationView; status: Automat
       </section>
 
       <section className="glass-card-subtle rounded-xl p-4">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground">
           {t('bots.detail.activity')}
         </h3>
         <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -830,7 +830,7 @@ function CapabilitiesSection({ bot }: { bot: AutomationView }) {
         <div className="space-y-2">
           {perms.allowed.length > 0 && (
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('bots.allowedTools')}</div>
+              <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">{t('bots.allowedTools')}</div>
               <div className="mt-1 flex flex-wrap gap-1">
                 {perms.allowed.map((p) => (
                   <span key={p} className="rounded-md border border-border/40 px-1.5 py-0.5 text-[10px] text-muted-foreground">{p}</span>
@@ -840,7 +840,7 @@ function CapabilitiesSection({ bot }: { bot: AutomationView }) {
           )}
           {perms.denied.length > 0 && (
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('bots.deniedTools')}</div>
+              <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">{t('bots.deniedTools')}</div>
               <div className="mt-1 flex flex-wrap gap-1">
                 {perms.denied.map((p) => (
                   <span key={p} className="rounded-md border border-rose-500/30 px-1.5 py-0.5 text-[10px] text-rose-300/80">{p}</span>
@@ -850,7 +850,7 @@ function CapabilitiesSection({ bot }: { bot: AutomationView }) {
           )}
           {bot.tags.length > 0 && (
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('bots.tags')}</div>
+              <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">{t('bots.tags')}</div>
               <div className="mt-1 flex flex-wrap gap-1">
                 {bot.tags.map((tag) => (
                   <span key={tag} className="rounded-md border border-border/40 px-1.5 py-0.5 text-[10px] text-muted-foreground">{tag}</span>
@@ -905,7 +905,7 @@ function SettingsSection({ bot }: { bot: AutomationView }) {
   return (
     <div className="space-y-4 text-sm">
       <div>
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('bots.budget')}</div>
+        <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">{t('bots.budget')}</div>
         {anyLimit ? (
           <ul className="mt-1 space-y-0.5 text-xs text-foreground">
             {limits.maxRuntimeS != null && <li>Max runtime: {limits.maxRuntimeS}s</li>}
@@ -918,13 +918,13 @@ function SettingsSection({ bot }: { bot: AutomationView }) {
         )}
       </div>
       <div>
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('bots.retryPolicy')}</div>
+        <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">{t('bots.retryPolicy')}</div>
         <p className="mt-1 text-xs text-muted-foreground">
           {t('bots.maxAttempts')}: {bot.retry.maxAttempts} · {bot.retry.jitter ? 'jittered' : 'fixed'} backoff
         </p>
       </div>
       <div>
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('bots.notifications')}</div>
+        <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">{t('bots.notifications')}</div>
         <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
           <li>{t('bots.notifyOnSuccess')}: {bot.delivery.onSuccess ? 'on' : 'off'}</li>
           <li>{t('bots.notifyOnFailure')}: {bot.delivery.onFailure ? 'on' : 'off'}</li>

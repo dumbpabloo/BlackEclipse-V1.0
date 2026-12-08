@@ -234,11 +234,11 @@ function ProviderRegistryRow({
         <div className="min-w-0">
           <p className="text-[11px] font-semibold text-foreground flex items-center gap-1.5 flex-wrap">
             {provider.name}
-            <span className="text-[8px] font-bold uppercase tracking-wider text-muted-foreground/70">{TIER_LABEL[meta.tier]}</span>
+            <span className="text-[10px] font-bold tracking-normal text-muted-foreground/70">{TIER_LABEL[meta.tier]}</span>
           </p>
           <p className="text-[10px] text-primary/90 mt-0.5">{meta.purpose}</p>
           {meta.usedBy.length > 0 && (
-            <p className="text-[9px] text-muted-foreground/80 mt-0.5 flex items-center gap-1 flex-wrap">
+            <p className="text-[10px] text-muted-foreground/80 mt-0.5 flex items-center gap-1 flex-wrap">
               <span>Used by:</span>
               {meta.usedBy.map((label, i) => {
                 const dest = consumingPage(label);
@@ -262,7 +262,7 @@ function ProviderRegistryRow({
             </p>
           )}
           {provider.envVar && (
-            <p className="text-[9px] font-mono text-muted-foreground/60 mt-0.5">
+            <p className="text-[10px] font-mono text-muted-foreground/60 mt-0.5">
               {provider.envVar}
               {keyStatus?.hint && <span className="ml-1.5">{keyStatus.hint}</span>}
             </p>
@@ -271,7 +271,7 @@ function ProviderRegistryRow({
         <div className="flex flex-col items-end gap-1.5 shrink-0">
           <span className="flex items-center gap-1.5">
             <span className={cn("w-1.5 h-1.5 rounded-full", connected ? "bg-emerald-400" : "bg-muted-foreground/40")} />
-            <span className="text-[9px] uppercase tracking-wider text-muted-foreground">
+            <span className="text-[10px] tracking-normal text-muted-foreground">
               {connected ? (envOwned ? "Env" : keyStatus?.stored ? "Stored" : "Connected") : "Not configured"}
             </span>
           </span>
@@ -281,7 +281,7 @@ function ProviderRegistryRow({
                 href={provider.docsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-0.5 rounded-lg border border-border/30 px-1.5 py-0.5 text-[9px] text-muted-foreground hover:text-foreground"
+                className="inline-flex items-center gap-0.5 rounded-lg border border-border/30 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
               >
                 Key <ExternalLink size={9} />
               </a>
@@ -290,7 +290,7 @@ function ProviderRegistryRow({
               <Button
                 variant="outline"
                 size="sm"
-                className="cursor-pointer rounded-lg text-[9px] h-6 px-2"
+                className="cursor-pointer rounded-lg text-[10px] h-6 px-2"
                 onClick={() => setEditing((v) => !v)}
               >
                 <KeyRound className="w-3 h-3 mr-1" /> {keyStatus?.configured ? "Replace" : "Add key"}
@@ -300,7 +300,7 @@ function ProviderRegistryRow({
               <Button
                 variant="outline"
                 size="sm"
-                className="cursor-pointer rounded-lg text-[9px] h-6 px-2"
+                className="cursor-pointer rounded-lg text-[10px] h-6 px-2"
                 disabled={testing}
                 onClick={runTest}
               >
@@ -311,7 +311,7 @@ function ProviderRegistryRow({
               <Button
                 variant="outline"
                 size="sm"
-                className="cursor-pointer rounded-lg text-[9px] h-6 px-2"
+                className="cursor-pointer rounded-lg text-[10px] h-6 px-2"
                 onClick={() => goConfigure(provider, onOpenWizard)}
               >
                 <Wrench className="w-3 h-3 mr-1" /> Configure
@@ -490,7 +490,7 @@ export function ProviderRegistry({
       if (groupRows.length === 0) return null;
       return (
         <div key={group}>
-          <p className="px-4 pt-3 pb-1 text-[9px] uppercase tracking-[0.15em] font-bold text-muted-foreground/70">
+          <p className="px-4 pt-3 pb-1 text-[10px] tracking-normal font-bold text-muted-foreground/70">
             {group}
           </p>
           <div className="divide-y divide-border/10">{groupRows.map(renderRow)}</div>
@@ -509,10 +509,10 @@ export function ProviderRegistry({
       ) : (
         <AlertCircle size={11} className="text-amber-400 shrink-0" />
       )}
-      <span className={cn("text-[9px] uppercase tracking-[0.15em] font-bold", tone === "ok" ? "text-emerald-400/90" : "text-amber-400/90")}>
+      <span className={cn("text-[10px] tracking-normal font-bold", tone === "ok" ? "text-emerald-400/90" : "text-amber-400/90")}>
         {label}
       </span>
-      <span className="text-[9px] text-muted-foreground/60">{count}</span>
+      <span className="text-[10px] text-muted-foreground/60">{count}</span>
     </div>
   );
 
@@ -520,7 +520,7 @@ export function ProviderRegistry({
     <div className="rounded-2xl border border-border/20 glass-card overflow-hidden">
       <div className="px-4 py-3 border-b border-border/10 flex items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.15em] font-bold text-primary flex items-center gap-1.5">
+          <p className="text-[10px] tracking-normal font-bold text-primary flex items-center gap-1.5">
             <Plug size={11} /> {title}
           </p>
           <p className="text-[10px] text-muted-foreground mt-0.5">
@@ -646,10 +646,10 @@ export function ProviderKeyEditor({ envVar, label, onChanged }: { envVar: string
         <div className="min-w-0">
           <p className="text-[11px] font-semibold text-foreground flex items-center gap-1.5 flex-wrap">
             {label ?? envVar} key
-            <span className="text-[9px] font-mono text-muted-foreground/60">{envVar}</span>
+            <span className="text-[10px] font-mono text-muted-foreground/60">{envVar}</span>
             <span
               className={cn(
-                "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold border",
+                "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold border",
                 configured
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                   : "border-border/40 text-muted-foreground"
@@ -658,16 +658,16 @@ export function ProviderKeyEditor({ envVar, label, onChanged }: { envVar: string
               {configured ? (envOwned ? "ENV" : "STORED") : "NOT SET"}
             </span>
           </p>
-          {status?.hint && <p className="text-[9px] font-mono text-muted-foreground/60 mt-0.5">{status.hint}</p>}
+          {status?.hint && <p className="text-[10px] font-mono text-muted-foreground/60 mt-0.5">{status.hint}</p>}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {!envOwned && (
-            <Button variant="outline" size="sm" className="cursor-pointer rounded-lg text-[9px] h-6 px-2" onClick={() => setEditing((v) => !v)}>
+            <Button variant="outline" size="sm" className="cursor-pointer rounded-lg text-[10px] h-6 px-2" onClick={() => setEditing((v) => !v)}>
               <KeyRound className="w-3 h-3 mr-1" /> {configured ? "Replace" : "Add key"}
             </Button>
           )}
           {status?.testable && configured && (
-            <Button variant="outline" size="sm" className="cursor-pointer rounded-lg text-[9px] h-6 px-2" disabled={testing} onClick={test}>
+            <Button variant="outline" size="sm" className="cursor-pointer rounded-lg text-[10px] h-6 px-2" disabled={testing} onClick={test}>
               {testing ? <Loader2 className="w-3 h-3 animate-spin" /> : "Test"}
             </Button>
           )}
@@ -703,7 +703,7 @@ export function ProviderKeyEditor({ envVar, label, onChanged }: { envVar: string
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <Save className="w-3.5 h-3.5 mr-1" />}
             Save
           </Button>
-          <span className="text-[9px] text-muted-foreground">Encrypted at rest · never returned</span>
+          <span className="text-[10px] text-muted-foreground">Encrypted at rest · never returned</span>
         </div>
       )}
 
@@ -736,7 +736,7 @@ export function InvestorEyeSources() {
   return (
     <div className="rounded-2xl border border-border/20 glass-card overflow-hidden">
       <div className="px-4 py-3 border-b border-border/10">
-        <p className="text-[10px] uppercase tracking-[0.15em] font-bold text-primary flex items-center gap-1.5">
+        <p className="text-[10px] tracking-normal font-bold text-primary flex items-center gap-1.5">
           <Plug size={11} /> Investor Eye event sources
         </p>
         <p className="text-[10px] text-muted-foreground mt-0.5">
@@ -750,18 +750,18 @@ export function InvestorEyeSources() {
               <p className="text-[11px] font-semibold text-foreground">{source.name}</p>
               <p className="text-[10px] text-primary/90 mt-0.5">{source.provider}</p>
               <p className="text-[10px] text-muted-foreground">{source.note}</p>
-              <p className="text-[9px] text-muted-foreground/70 mt-0.5 font-mono">
+              <p className="text-[10px] text-muted-foreground/70 mt-0.5 font-mono">
                 {source.license} · {source.dataFreshness}
               </p>
             </div>
             <span className="flex items-center gap-1.5 shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span className="text-[9px] uppercase tracking-wider text-muted-foreground">Built-in</span>
+              <span className="text-[10px] tracking-normal text-muted-foreground">Built-in</span>
             </span>
           </div>
         ))}
       </div>
-      <p className="px-4 py-2.5 border-t border-border/10 text-[9px] text-muted-foreground">
+      <p className="px-4 py-2.5 border-t border-border/10 text-[10px] text-muted-foreground">
         Keyless public sources — no configuration required. Attribution is shown on the map.
       </p>
     </div>
@@ -830,7 +830,7 @@ export function InvestorEyeFeatureMap() {
                   }
                   title={`Configure in ${home}`}
                   className={cn(
-                    "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] border cursor-pointer transition-colors hover:border-primary/50",
+                    "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] border cursor-pointer transition-colors hover:border-primary/50",
                     ok === false
                       ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
                       : "border-primary/25 bg-primary/10 text-primary/90"
@@ -844,7 +844,7 @@ export function InvestorEyeFeatureMap() {
           </div>
         </div>
       ))}
-      <p className="px-4 py-2.5 text-[9px] text-muted-foreground">
+      <p className="px-4 py-2.5 text-[10px] text-muted-foreground">
         Providers are configured in their own section — tap a chip to jump there.
       </p>
     </div>

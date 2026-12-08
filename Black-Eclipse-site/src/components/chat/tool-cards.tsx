@@ -26,22 +26,22 @@ function StatusMark({ status }: { status: ToolCard["status"] }) {
       : status === "unavailable"
         ? "text-rose-500"
         : "text-emerald-500";
-  return <span className={cn("font-mono text-[9px] uppercase tracking-wide", tone)}>{label}</span>;
+  return <span className={cn("font-mono text-[10px] tracking-wide", tone)}>{label}</span>;
 }
 
 function Value({ field }: { field: ToolCard["fields"][number] }) {
   return (
     <div className="min-w-0">
-      <div className="truncate text-[9px] uppercase tracking-wide text-muted-foreground/70">
+      <div className="truncate text-[10px] tracking-wide text-muted-foreground/70">
         {field.label}
       </div>
       <div className="truncate font-mono text-[12px] text-foreground tabular-nums">
         {field.value}
-        {field.unit ? <span className="ml-0.5 text-[9px] text-muted-foreground">{field.unit}</span> : null}
+        {field.unit ? <span className="ml-0.5 text-[10px] text-muted-foreground">{field.unit}</span> : null}
         {typeof field.delta === "number" ? (
           <span
             className={cn(
-              "ml-1 text-[9px]",
+              "ml-1 text-[10px]",
               field.delta > 0 ? "text-emerald-500" : field.delta < 0 ? "text-rose-500" : "text-muted-foreground",
             )}
           >
@@ -64,7 +64,7 @@ export function ToolCardView({ card, compact = false }: { card: ToolCard; compac
       data-tool-card={card.kind}
     >
       <header className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="rounded border border-border/40 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wide text-muted-foreground">
+        <span className="rounded border border-border/40 px-1.5 py-0.5 font-mono text-[10px] tracking-wide text-muted-foreground">
           {KIND_LABEL[card.kind]}
         </span>
         <span className="truncate text-[11px] font-medium text-foreground">
@@ -90,7 +90,7 @@ export function ToolCardView({ card, compact = false }: { card: ToolCard; compac
         <div className="mt-2 overflow-x-auto">
           <table className="w-full border-collapse text-[10px]">
             <thead>
-              <tr className="text-left text-[8px] uppercase tracking-wide text-muted-foreground/70">
+              <tr className="text-left text-[10px] tracking-wide text-muted-foreground/70">
                 {card.table.columns.map((column) => (
                   <th
                     key={column.key}
@@ -126,7 +126,7 @@ export function ToolCardView({ card, compact = false }: { card: ToolCard; compac
       )}
 
       {(card.note || card.source || card.asOf || card.payloadSha256) && (
-        <footer className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[8px] text-muted-foreground/70">
+        <footer className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground/70">
           {card.source ? <span>{card.source}</span> : null}
           {card.asOf ? <span>as of {card.asOf}</span> : null}
           {card.payloadSha256 ? <span>sha {shortSha(card.payloadSha256)}</span> : null}

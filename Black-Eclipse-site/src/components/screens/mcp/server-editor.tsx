@@ -25,7 +25,7 @@ function Section({ title, hint, children, defaultOpen = false }: { title: string
   return (
     <div className="rounded-xl border border-border/20 glass-card-subtle">
       <button type="button" className="flex w-full items-center justify-between px-3.5 py-2.5 cursor-pointer" onClick={() => setOpen((o) => !o)}>
-        <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">{title}</span>
+        <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{title}</span>
         <ChevronDown className={cn("w-3.5 h-3.5 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {open && (
@@ -281,7 +281,7 @@ export function ServerEditor({
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-mono text-foreground">{tool.originalName}</span>
                       <EffectBadge effect={effect} />
-                      {tool.effectSource && <span className="text-[9px] font-mono text-muted-foreground">{tool.effectSource}</span>}
+                      {tool.effectSource && <span className="text-[10px] font-mono text-muted-foreground">{tool.effectSource}</span>}
                       {tool.diagnostic && <span className="text-[10px] text-rose-400">{tool.diagnostic}</span>}
                     </div>
                     {tool.description && <p className="text-[10px] text-muted-foreground line-clamp-2">{tool.description}</p>}
@@ -307,7 +307,7 @@ export function ServerEditor({
                       </div>
                     )}
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Effect</span>
+                      <span className="text-[10px] tracking-normal text-muted-foreground">Effect</span>
                       <Select value={(draft.toolEffects[tool.originalName] as string | undefined) ?? "__unset__"} onValueChange={(v: string | null) => setEffect(tool.originalName, !v || v === "__unset__" ? "" : (v as MCPEffect))}>
                         <SelectTrigger className="h-6 rounded-lg text-[10px] w-40"><SelectValue placeholder="(unset)" /></SelectTrigger>
                         <SelectContent>

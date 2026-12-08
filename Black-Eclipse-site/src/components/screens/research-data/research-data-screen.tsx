@@ -194,7 +194,7 @@ function DatasetsView() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-white/5 px-2 py-1.5">
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-[10px] tracking-wide text-muted-foreground">{label}</div>
       <div className="truncate font-mono text-foreground">{value}</div>
     </div>
   );
@@ -283,7 +283,7 @@ function BuildView() {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[10px] uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="mb-1 block text-[10px] tracking-wide text-muted-foreground">{label}</span>
       {children}
     </label>
   );

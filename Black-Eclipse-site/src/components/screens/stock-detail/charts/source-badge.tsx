@@ -39,7 +39,7 @@ export function SourceBadge({
     <span
       title={detail || LABEL[state]}
       className={cn(
-        'shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-mono uppercase tracking-wide',
+        'shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-mono tracking-wide',
         TONE[state],
         className,
       )}

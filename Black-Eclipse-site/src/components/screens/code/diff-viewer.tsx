@@ -99,7 +99,7 @@ function ImageChange({
 
   const panel = (label: string, src: string | null, missing: string) => (
     <div className="min-w-0 flex-1">
-      <div className="text-[9.5px] uppercase tracking-wide text-muted-foreground/55">{label}</div>
+      <div className="text-[9.5px] tracking-wide text-muted-foreground/55">{label}</div>
       {src ? (
         <img
           src={src}

@@ -170,7 +170,7 @@ export function NotificationCenter() {
       >
         <Bell size={18} weight="regular" />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-background bg-rose-500 px-1 text-[9px] font-bold leading-none text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-background bg-rose-500 px-1 text-[10px] font-bold leading-none text-white">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
@@ -189,7 +189,7 @@ export function NotificationCenter() {
             <Bell size={14} className="text-primary" />
             <div className="min-w-0">
               <p className="text-[12px] font-semibold text-foreground">Notifications</p>
-              <p className="text-[9px] font-mono text-muted-foreground">
+              <p className="text-[10px] font-mono text-muted-foreground">
                 {unread > 0 ? `${unread} unread` : 'all read'} · {items.length} total
               </p>
             </div>
@@ -284,7 +284,7 @@ export function NotificationCenter() {
                                 className="mt-1 size-1.5 shrink-0 rounded-full bg-rose-400"
                               />
                             )}
-                            <span className="shrink-0 pt-px text-[9px] font-mono text-muted-foreground">
+                            <span className="shrink-0 pt-px text-[10px] font-mono text-muted-foreground">
                               {timeAgo(item.at)}
                             </span>
                           </span>
@@ -293,7 +293,7 @@ export function NotificationCenter() {
                               {item.body}
                             </span>
                           )}
-                          <span className="mt-1 inline-flex items-center gap-1 text-[9px] font-mono uppercase tracking-wider text-muted-foreground/70">
+                          <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-mono tracking-normal text-muted-foreground/70">
                             {meta.label} · {item.tab}
                             {item.url && (
                               <>
@@ -313,7 +313,7 @@ export function NotificationCenter() {
 
           {/* Footer */}
           <div className="flex items-center justify-between gap-2 border-t border-border/20 px-4 py-2">
-            <span className="text-[9px] font-mono text-muted-foreground">
+            <span className="text-[10px] font-mono text-muted-foreground">
               History survives reloads · capped at 100
             </span>
             <button
@@ -349,7 +349,7 @@ function FilterChip({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'rounded-full border px-2 py-0.5 text-[9px] font-semibold transition-colors cursor-pointer',
+        'rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer',
         active
           ? 'border-primary/40 bg-primary/15 text-primary'
           : 'border-border/30 text-muted-foreground hover:border-primary/30 hover:text-foreground',

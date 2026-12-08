@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils';
 
 const INPUT =
   'glass-card-subtle rounded-lg px-2 py-1 font-mono text-[10px] text-foreground outline-none disabled:opacity-50';
-const LABEL = 'text-[10px] uppercase tracking-wide text-muted-foreground';
+const LABEL = 'text-[10px] tracking-wide text-muted-foreground';
 
 const SIZING_TYPES = [
   'percent_equity',
@@ -62,14 +62,14 @@ export function SpecBuilder({
           {basics.indicators.map((indicator) => (
             <div key={`${indicator.index}-${indicator.id}`} className="flex flex-wrap items-center gap-1.5">
               <span className="min-w-[92px] font-mono text-[10px] text-foreground">{indicator.id}</span>
-              <span className="rounded border border-white/10 px-1 font-mono text-[9px] text-muted-foreground">
+              <span className="rounded border border-white/10 px-1 font-mono text-[10px] text-muted-foreground">
                 {indicator.type}
               </span>
               {indicator.params.length === 0 ? (
-                <span className="text-[9px] text-muted-foreground">no numeric params</span>
+                <span className="text-[10px] text-muted-foreground">no numeric params</span>
               ) : null}
               {indicator.params.map((param) => (
-                <label key={param.key} className="flex items-center gap-1 text-[9px] text-muted-foreground">
+                <label key={param.key} className="flex items-center gap-1 text-[10px] text-muted-foreground">
                   {param.key}
                   <input
                     type="number"
@@ -105,7 +105,7 @@ export function SpecBuilder({
       <section className="rounded-xl border border-white/10 p-2">
         <p className={cn(LABEL, 'mb-1')}>Risk and exits</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <label className="flex flex-col gap-0.5 text-[9px] text-muted-foreground">
+          <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
             Stop type
             <select
               value={basics.stop?.type ?? 'atr'}
@@ -118,7 +118,7 @@ export function SpecBuilder({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-0.5 text-[9px] text-muted-foreground">
+          <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
             Stop value
             <input
               type="number"
@@ -129,7 +129,7 @@ export function SpecBuilder({
               className={INPUT}
             />
           </label>
-          <label className="flex flex-col gap-0.5 text-[9px] text-muted-foreground">
+          <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
             Target type
             <select
               value={basics.target?.type ?? 'risk_reward'}
@@ -142,7 +142,7 @@ export function SpecBuilder({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-0.5 text-[9px] text-muted-foreground">
+          <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
             Target value
             <input
               type="number"
@@ -153,7 +153,7 @@ export function SpecBuilder({
               className={INPUT}
             />
           </label>
-          <label className="flex flex-col gap-0.5 text-[9px] text-muted-foreground">
+          <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
             Sizing
             <select
               value={basics.sizing.type}
@@ -166,7 +166,7 @@ export function SpecBuilder({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-0.5 text-[9px] text-muted-foreground">
+          <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
             Sizing value
             <input
               type="number"
@@ -176,7 +176,7 @@ export function SpecBuilder({
               className={INPUT}
             />
           </label>
-          <label className="flex flex-col gap-0.5 text-[9px] text-muted-foreground">
+          <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
             Max position %
             <input
               type="number"
@@ -186,7 +186,7 @@ export function SpecBuilder({
               className={INPUT}
             />
           </label>
-          <label className="flex flex-col gap-0.5 text-[9px] text-muted-foreground">
+          <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
             Max open
             <input
               type="number"
@@ -260,7 +260,7 @@ export function SpecBuilder({
       <section className="rounded-xl border border-white/10 p-2">
         <p className={cn(LABEL, 'mb-1')}>Execution costs</p>
         <div className="grid grid-cols-3 gap-2">
-          <label className="flex flex-col gap-0.5 text-[9px] text-muted-foreground">
+          <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
             Commission %
             <input
               type="number"
@@ -271,7 +271,7 @@ export function SpecBuilder({
               className={INPUT}
             />
           </label>
-          <label className="flex flex-col gap-0.5 text-[9px] text-muted-foreground">
+          <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
             Slippage %
             <input
               type="number"
@@ -282,7 +282,7 @@ export function SpecBuilder({
               className={INPUT}
             />
           </label>
-          <label className="flex flex-col gap-0.5 text-[9px] text-muted-foreground">
+          <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
             Spread bps
             <input
               type="number"

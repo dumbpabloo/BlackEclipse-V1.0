@@ -145,7 +145,7 @@ export function EvaluationCenter({
                         {dimension.name}{dimension.mandatory ? <span className="text-rose-300"> (mandatory)</span> : null}
                       </span>
                       <span className={cn(
-                        "rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase",
+                        "rounded-md px-1.5 py-0.5 text-[10px] font-bold",
                         dimension.status === "passed" ? "bg-emerald-400/10 text-emerald-300"
                         : dimension.status === "failed" ? "bg-rose-400/10 text-rose-300"
                         : "bg-amber-400/10 text-amber-300"

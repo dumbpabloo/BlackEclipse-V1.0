@@ -51,7 +51,7 @@ function WidgetHeader({ title, hint }: { title: string; hint?: React.ReactNode }
   return (
     <div className="flex items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
       <h3 className="truncate font-serif text-sm font-semibold text-foreground">{title}</h3>
-      {hint != null && <span className="shrink-0 font-mono text-[9px] text-muted-foreground/70">{hint}</span>}
+      {hint != null && <span className="shrink-0 font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
     </div>
   );
 }
@@ -77,7 +77,7 @@ function ErrorNote({ message }: { message: string }) {
 
 function Badge({ children, tone: color }: { children: React.ReactNode; tone?: string }) {
   return (
-    <span className={cn('rounded border border-border/20 px-1.5 py-0.5 font-mono text-[9px] uppercase', color)}>
+    <span className={cn('rounded border border-border/20 px-1.5 py-0.5 font-mono text-[10px]', color)}>
       {children}
     </span>
   );
@@ -162,8 +162,8 @@ export function BrokerOpenPositionsWidget() {
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto scrollbar-hide">
-          {notice && <p className="pb-1 text-[9px] text-emerald-300/90">{notice}</p>}
-          <div className="grid grid-cols-[1fr_auto_auto_auto_auto_auto] gap-2 pb-1 text-[9px] uppercase tracking-widest text-muted-foreground">
+          {notice && <p className="pb-1 text-[10px] text-emerald-300/90">{notice}</p>}
+          <div className="grid grid-cols-[1fr_auto_auto_auto_auto_auto] gap-2 pb-1 text-[10px] tracking-normal text-muted-foreground">
             <span>Symbol</span><span>Vol</span><span>Open</span><span className="text-right">P&L</span><span /><span />
           </div>
           {positions.map((position) => (
@@ -173,7 +173,7 @@ export function BrokerOpenPositionsWidget() {
             >
               <span className="min-w-0">
                 <span className="block truncate font-mono font-bold text-foreground">{position.symbol}</span>
-                <span className={cn('text-[9px] uppercase', position.side === 'buy' ? UP : DOWN)}>
+                <span className={cn('text-[10px]', position.side === 'buy' ? UP : DOWN)}>
                   {position.side} <span className="text-muted-foreground/70">#{position.ticket}</span>
                 </span>
               </span>
@@ -186,7 +186,7 @@ export function BrokerOpenPositionsWidget() {
                 type="button"
                 onClick={() => void modify(position)}
                 title={`Modify stop/target of #${position.ticket}`}
-                className="rounded border border-border/20 px-1.5 py-0.5 text-[9px] uppercase tracking-widest text-muted-foreground hover:border-primary/40 hover:text-primary"
+                className="rounded border border-border/20 px-1.5 py-0.5 text-[10px] tracking-normal text-muted-foreground hover:border-primary/40 hover:text-primary"
               >
                 SL/TP
               </button>
@@ -194,7 +194,7 @@ export function BrokerOpenPositionsWidget() {
                 type="button"
                 onClick={() => void close(position)}
                 title={`Close position #${position.ticket}`}
-                className="rounded border border-border/20 px-1.5 py-0.5 text-[9px] uppercase tracking-widest text-muted-foreground hover:border-rose-400/40 hover:text-rose-300"
+                className="rounded border border-border/20 px-1.5 py-0.5 text-[10px] tracking-normal text-muted-foreground hover:border-rose-400/40 hover:text-rose-300"
               >
                 Close
               </button>
@@ -204,14 +204,14 @@ export function BrokerOpenPositionsWidget() {
             <button
               type="button"
               onClick={() => void refresh()}
-              className="flex-1 rounded-lg border border-border/20 py-1 text-[9px] uppercase tracking-widest text-muted-foreground hover:text-foreground"
+              className="flex-1 rounded-lg border border-border/20 py-1 text-[10px] tracking-normal text-muted-foreground hover:text-foreground"
             >
               Refresh
             </button>
             <button
               type="button"
               onClick={() => void closeAll()}
-              className="flex-1 rounded-lg border border-rose-400/30 py-1 text-[9px] uppercase tracking-widest text-rose-300/90 hover:border-rose-400/60 hover:text-rose-200"
+              className="flex-1 rounded-lg border border-rose-400/30 py-1 text-[10px] tracking-normal text-rose-300/90 hover:border-rose-400/60 hover:text-rose-200"
             >
               Close all
             </button>
@@ -252,7 +252,7 @@ export function BrokerWorkingOrdersWidget() {
             >
               <span className="min-w-0">
                 <span className="block truncate font-mono font-bold text-foreground">{order.symbol}</span>
-                <span className="text-[9px] uppercase text-muted-foreground">
+                <span className="text-[10px] text-muted-foreground">
                   {order.type} · {order.volumeCurrent}
                 </span>
               </span>
@@ -290,18 +290,18 @@ export function BrokerMarginUsageWidget() {
         <div className="flex flex-1 flex-col justify-center gap-3">
           <div className="flex items-baseline justify-between">
             <span className="font-mono text-2xl font-bold text-foreground">{fmt(percent, 1)}%</span>
-            <span className="text-[9px] uppercase tracking-widest text-muted-foreground">used</span>
+            <span className="text-[10px] tracking-normal text-muted-foreground">used</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-accent/40">
             <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
           </div>
           <div className="grid grid-cols-2 gap-2 text-[10px]">
             <div className="rounded-lg border border-border/20 px-2 py-1.5">
-              <p className="text-[9px] uppercase text-muted-foreground">Used</p>
+              <p className="text-[10px] text-muted-foreground">Used</p>
               <p className="font-mono text-foreground">{fmt(used)}</p>
             </div>
             <div className="rounded-lg border border-border/20 px-2 py-1.5">
-              <p className="text-[9px] uppercase text-muted-foreground">Free</p>
+              <p className="text-[10px] text-muted-foreground">Free</p>
               <p className="font-mono text-foreground">{fmt(account.marginFree)}</p>
             </div>
           </div>
@@ -331,22 +331,22 @@ export function BrokerTodayPnlWidget() {
       ) : (
         <div className="flex flex-1 flex-col justify-center gap-3">
           <div>
-            <p className="text-[9px] uppercase tracking-widest text-muted-foreground">Realized + floating</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground">Realized + floating</p>
             <p className={cn('font-mono text-3xl font-bold', tone(total))}>
               {total > 0 ? '+' : ''}{fmt(total)}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2 text-[10px]">
             <div className="rounded-lg border border-border/20 px-2 py-1.5">
-              <p className="text-[9px] uppercase text-muted-foreground">Realized</p>
+              <p className="text-[10px] text-muted-foreground">Realized</p>
               <p className={cn('font-mono', tone(realized))}>{fmt(realized)}</p>
             </div>
             <div className="rounded-lg border border-border/20 px-2 py-1.5">
-              <p className="text-[9px] uppercase text-muted-foreground">Floating</p>
+              <p className="text-[10px] text-muted-foreground">Floating</p>
               <p className={cn('font-mono', tone(floating))}>{fmt(floating)}</p>
             </div>
           </div>
-          <p className="text-[9px] text-muted-foreground/70">Broker-reported deals + open P&L.</p>
+          <p className="text-[10px] text-muted-foreground/70">Broker-reported deals + open P&L.</p>
         </div>
       )}
     </div>
@@ -398,7 +398,7 @@ export function BrokerRecentTradesWidget() {
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto scrollbar-hide">
-          <div className="grid grid-cols-[1fr_auto_auto] gap-2 pb-1 text-[9px] uppercase tracking-widest text-muted-foreground">
+          <div className="grid grid-cols-[1fr_auto_auto] gap-2 pb-1 text-[10px] tracking-normal text-muted-foreground">
             <span>Order</span><span className="text-right">Fill</span><span className="text-right">Status</span>
           </div>
           {rows.map((row) => (
@@ -410,18 +410,18 @@ export function BrokerRecentTradesWidget() {
                 <span className="block truncate font-mono font-bold text-foreground">
                   {row.intent.symbol} {row.intent.side} {row.intent.volume}
                 </span>
-                <span className="text-[9px] text-muted-foreground/80">
+                <span className="text-[10px] text-muted-foreground/80">
                   {row.ticket ? `#${row.ticket}` : row.id} · {row.mandateId ?? 'approval'}
                 </span>
               </span>
               <span className="text-right font-mono text-muted-foreground">{fmt(row.avgPrice, 5)}</span>
-              <span className={cn('text-right font-mono uppercase', statusTone(row.status))}>{row.status}</span>
+              <span className={cn('text-right font-mono', statusTone(row.status))}>{row.status}</span>
             </div>
           ))}
           <button
             type="button"
             onClick={() => void load()}
-            className="mt-2 w-full rounded-lg border border-border/20 py-1 text-[9px] uppercase tracking-widest text-muted-foreground hover:text-foreground"
+            className="mt-2 w-full rounded-lg border border-border/20 py-1 text-[10px] tracking-normal text-muted-foreground hover:text-foreground"
           >
             Refresh
           </button>
@@ -548,11 +548,11 @@ export function QuickTradeWidget() {
 
       <div className="grid grid-cols-2 gap-2">
         <label className="col-span-2 space-y-1">
-          <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Symbol</span>
+          <span className="text-[10px] tracking-normal text-muted-foreground">Symbol</span>
           <input value={symbol} onChange={(event) => setSymbol(event.target.value)} className={inputClass} />
         </label>
         <label className="space-y-1">
-          <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Side</span>
+          <span className="text-[10px] tracking-normal text-muted-foreground">Side</span>
           <Select value={side} onValueChange={(value) => value && setSide(value as 'buy' | 'sell')}>
             <SelectTrigger className={cn(inputClass, 'h-auto w-full justify-between py-1.5')}>
               <SelectValue />
@@ -564,7 +564,7 @@ export function QuickTradeWidget() {
           </Select>
         </label>
         <label className="space-y-1">
-          <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Type</span>
+          <span className="text-[10px] tracking-normal text-muted-foreground">Type</span>
           <Select value={type} onValueChange={(value) => value && setType(value as typeof type)}>
             <SelectTrigger className={cn(inputClass, 'h-auto w-full justify-between py-1.5')}>
               <SelectValue />
@@ -577,12 +577,12 @@ export function QuickTradeWidget() {
           </Select>
         </label>
         <label className="space-y-1">
-          <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Volume</span>
+          <span className="text-[10px] tracking-normal text-muted-foreground">Volume</span>
           <input value={volume} onChange={(event) => setVolume(event.target.value)} className={inputClass} inputMode="decimal" />
         </label>
         {type !== 'market' && (
           <label className="space-y-1">
-            <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Price</span>
+            <span className="text-[10px] tracking-normal text-muted-foreground">Price</span>
             <input value={price} onChange={(event) => setPrice(event.target.value)} className={inputClass} inputMode="decimal" />
           </label>
         )}
@@ -611,7 +611,7 @@ export function QuickTradeWidget() {
           )}
           {approval && (
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[9px] uppercase tracking-widest text-muted-foreground">
+              <span className="text-[10px] tracking-normal text-muted-foreground">
                 Approval: {approval.status}
               </span>
               {approval.status === 'pending' && (
@@ -628,7 +628,7 @@ export function QuickTradeWidget() {
           )}
           {needsPhrase && (
             <label className="block space-y-1">
-              <span className="text-[9px] uppercase tracking-widest text-muted-foreground">
+              <span className="text-[10px] tracking-normal text-muted-foreground">
                 Type {preview.confirmPhrase}
               </span>
               <input value={phrase} onChange={(event) => setPhrase(event.target.value)} className={inputClass} />

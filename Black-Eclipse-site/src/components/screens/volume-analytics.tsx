@@ -69,7 +69,7 @@ function StatTile({ label, value, hint }: { label: string; value: string; hint?:
       className="glass-card-subtle rounded-xl border border-white/5 px-3 py-2.5"
       title={hint}
     >
-      <div className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground/70">{label}</div>
+      <div className="text-[10px] font-bold tracking-normal text-muted-foreground/70">{label}</div>
       <div className="mt-0.5 font-mono text-sm font-bold text-foreground">{value}</div>
     </div>
   );
@@ -142,7 +142,7 @@ export function VolumeAnalyticsPanel({
 
       {/* Distribution across contribution bands */}
       <div>
-        <div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
+        <div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold tracking-normal text-muted-foreground/80">
           <Activity size={11} /> Distribution by contribution
         </div>
         <div className="space-y-2">
@@ -151,7 +151,7 @@ export function VolumeAnalyticsPanel({
               <span className="w-36 shrink-0 text-[10px] font-semibold text-muted-foreground">{tier.label}</span>
               <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/[0.04]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-primary/50 to-primary transition-all"
+                  className="h-full rounded-full bg-gradient-to-r from-primary/50 to-primary transition-[color,background-color,border-color,opacity,transform]"
                   style={{ width: `${Math.min(100, tier.sharePct)}%` }}
                 />
               </div>
@@ -164,7 +164,7 @@ export function VolumeAnalyticsPanel({
             </div>
           ))}
         </div>
-        <p className="mt-2 flex items-start gap-1.5 text-[9px] leading-relaxed text-muted-foreground/60">
+        <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-muted-foreground/60">
           <Info size={10} className="mt-px shrink-0" />
           Bands are each instrument&apos;s share of {marketLabel} traded value, so they stay comparable across
           currencies. A dominant instrument can carry the majority of a market&apos;s value even when many
@@ -174,7 +174,7 @@ export function VolumeAnalyticsPanel({
 
       {/* Top contributors */}
       <div>
-        <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
+        <div className="mb-2 text-[10px] font-bold tracking-normal text-muted-foreground/80">
           Top contributors
         </div>
         <div className="space-y-1.5">
@@ -207,7 +207,7 @@ export function VolumeAnalyticsPanel({
         {hidden > 0 && (
           <button
             onClick={() => setShowAll(true)}
-            className="mt-2 cursor-pointer text-[10px] font-bold uppercase tracking-wider text-muted-foreground hover:text-primary transition-colors"
+            className="mt-2 cursor-pointer text-[10px] font-bold tracking-normal text-muted-foreground hover:text-primary transition-colors"
           >
             Show {hidden} more contributor{hidden === 1 ? '' : 's'}
           </button>
@@ -215,7 +215,7 @@ export function VolumeAnalyticsPanel({
       </div>
 
       {/* Unit footnote — honesty about what the number means */}
-      <p className="flex items-start gap-1.5 border-t border-white/5 pt-3 text-[9px] leading-relaxed text-muted-foreground/60">
+      <p className="flex items-start gap-1.5 border-t border-white/5 pt-3 text-[10px] leading-relaxed text-muted-foreground/60">
         <Info size={10} className="mt-px shrink-0" />
         {summary.unit === 'notional'
           ? `Traded value is quote-currency notional (${summary.currency}); it is not multiplied by price.`

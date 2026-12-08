@@ -97,7 +97,7 @@ export function RslDriftBadge() {
 
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-400/10 px-2 py-0.5 text-[9px] text-rose-300"
+      className="inline-flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-400/10 px-2 py-0.5 text-[10px] text-rose-300"
       title={scopes.join(", ")}
     >
       {t("evolution.drift.badge", { count: scopes.length })}

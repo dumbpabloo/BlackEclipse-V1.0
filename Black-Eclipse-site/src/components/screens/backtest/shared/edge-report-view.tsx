@@ -62,16 +62,16 @@ export function EdgeReportView({ report, compact = false }: { report: EdgeReport
             <div className="text-[10px] text-muted-foreground">{name}</div>
             <div className="font-mono text-sm text-foreground">
               {component.score == null ? '—' : component.score.toFixed(0)}
-              <span className="text-[9px] text-muted-foreground">/100</span>
+              <span className="text-[10px] text-muted-foreground">/100</span>
             </div>
-            <div className="text-[9px] leading-tight text-muted-foreground/70">{component.basis}</div>
+            <div className="text-[10px] leading-tight text-muted-foreground/70">{component.basis}</div>
           </div>
         ))}
       </div>
 
       {verdict.flags.length > 0 ? (
         <div>
-          <p className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Flags to clear</p>
+          <p className="mb-1 text-[10px] tracking-wide text-muted-foreground">Flags to clear</p>
           <ul className="space-y-1">
             {verdict.flags.map((flag) => (
               <li key={flag.code} className="flex items-start gap-1.5 font-mono text-[10px]">
@@ -109,7 +109,7 @@ export function EdgeReportView({ report, compact = false }: { report: EdgeReport
               )}
               <figcaption className="mt-1 flex items-center gap-2 px-1 text-[10px] text-muted-foreground">
                 <span>{chart.title}</span>
-                <span className="rounded border border-white/10 px-1 font-mono text-[9px]">computed</span>
+                <span className="rounded border border-white/10 px-1 font-mono text-[10px]">computed</span>
               </figcaption>
             </figure>
           ))}
@@ -125,7 +125,7 @@ export function EdgeReportView({ report, compact = false }: { report: EdgeReport
         </details>
       ) : null}
 
-      <p className="text-[9px] leading-relaxed text-muted-foreground/70">
+      <p className="text-[10px] leading-relaxed text-muted-foreground/70">
         The grade judges the evidence the runtime measured. It is not investment advice, and past performance does not
         indicate future results.
       </p>

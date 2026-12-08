@@ -52,7 +52,7 @@ export function AnnotationThreadView({
           comments.map((comment) => (
             <div key={comment.id} className="rounded-md bg-white/[0.03] p-1.5">
               <p className="break-words text-foreground/85">{comment.body}</p>
-              <p className="mt-0.5 text-[9px] text-muted-foreground/60">
+              <p className="mt-0.5 text-[10px] text-muted-foreground/60">
                 {comment.source ? `Source: ${comment.source}` : 'Opinion'}
                 {comment.isOpinion && comment.source ? ' · opinion' : ''}
               </p>

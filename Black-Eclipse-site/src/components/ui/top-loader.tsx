@@ -73,7 +73,7 @@ export function TopLoader({ active = true }: { active?: boolean }) {
       aria-label="Loading"
     >
       <DotGrid size={40} />
-      <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+      <span className="font-mono text-[11px] font-bold tracking-normal text-muted-foreground">
         Loading
       </span>
     </div>,

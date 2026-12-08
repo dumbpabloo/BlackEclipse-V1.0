@@ -93,7 +93,7 @@ export function NewSectionStrip({ anchorId, pos, dragging, isGrabbing, isAdding,
         onStripClick();
       }}
       className={cn(
-        'flex h-7 items-center justify-center gap-2 rounded-xl border border-dashed text-[9px] font-bold uppercase tracking-widest transition-all cursor-pointer touch-none',
+        'flex h-7 items-center justify-center gap-2 rounded-xl border border-dashed text-[10px] font-bold tracking-normal transition-[color,background-color,border-color,opacity,transform] cursor-pointer touch-none',
         dragging ? 'opacity-100' : 'opacity-40 hover:opacity-100',
         isOver
           ? 'border-primary bg-primary/10 text-primary'
@@ -127,7 +127,7 @@ export function EmptyMainZone({ dragging, grabbedId, isAdding, onPlace }: {
       data-emptyzone="main"
       onClick={grabbedId ? (e) => { e.stopPropagation(); onPlace({ x: e.clientX, y: e.clientY }); } : undefined}
       className={cn(
-        'flex min-h-[160px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/15 dark:border-white/10 text-center transition-all',
+        'flex min-h-[160px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/15 dark:border-white/10 text-center transition-[color,background-color,border-color,opacity,transform]',
         (dragging || grabbedId) && 'cursor-pointer border-primary/40',
         isAdding && 'border-primary/50',
       )}

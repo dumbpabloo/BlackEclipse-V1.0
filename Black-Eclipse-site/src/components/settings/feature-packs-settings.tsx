@@ -135,7 +135,7 @@ export function FeaturePacksSettings() {
           <div className="flex flex-wrap items-baseline gap-x-2">
             <h3 className="text-xs font-semibold tracking-tight text-foreground">Feature packs</h3>
             {state?.version ? (
-              <span className="font-mono text-[9px] text-muted-foreground/70">
+              <span className="font-mono text-[10px] text-muted-foreground/70">
                 {state.target ?? "this platform"} · v{state.version}
               </span>
             ) : null}
@@ -193,11 +193,11 @@ export function FeaturePacksSettings() {
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-[11px] font-semibold text-foreground">{pack.label}</p>
                         {pack.installed ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-emerald-300">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-emerald-300">
                             <CheckCircle2 size={9} /> Installed
                           </span>
                         ) : (
-                          <span className="rounded-full border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[9px] text-muted-foreground">
+                          <span className="rounded-full border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-muted-foreground">
                             {mb(pack.bytes)} download
                           </span>
                         )}
@@ -206,12 +206,12 @@ export function FeaturePacksSettings() {
                         {pack.summary}
                       </p>
                       {pack.unlocks.length > 0 && (
-                        <p className="mt-1 text-[9px] text-muted-foreground/70">
+                        <p className="mt-1 text-[10px] text-muted-foreground/70">
                           {pack.unlocks.join(" · ")}
                         </p>
                       )}
                       {!pack.installed && !pack.downloadable && pack.blockedReason && (
-                        <p className="mt-1 text-[9px] text-amber-300/90">{pack.blockedReason}</p>
+                        <p className="mt-1 text-[10px] text-amber-300/90">{pack.blockedReason}</p>
                       )}
                     </div>
 
@@ -291,7 +291,7 @@ export function FeaturePacksSettings() {
       )}
 
       {state?.supported && (
-        <p className="mt-3 text-[9px] leading-relaxed text-muted-foreground/70">
+        <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground/70">
           A pack becomes available as soon as its files land — no restart needed. Removing one frees
           the space and only disables that capability; nothing else changes.
         </p>

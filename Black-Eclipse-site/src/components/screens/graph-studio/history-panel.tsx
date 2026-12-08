@@ -240,7 +240,7 @@ export function HistoryPanel({
                       <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">
                         {versionLabel(version.version, currentVersion)}
                       </span>
-                      <span className="shrink-0 font-mono text-[9px] text-muted-foreground">{shortHash(version.contentHash)}</span>
+                      <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{shortHash(version.contentHash)}</span>
                     </div>
                     <div className="mt-0.5 truncate text-[9.5px] text-muted-foreground">
                       {formatTimestamp(version.createdAt)}
@@ -267,7 +267,7 @@ export function HistoryPanel({
             {diff && diffVersion !== null && (
               <div className="mt-2 rounded-md border border-white/10 bg-white/[0.02] px-2 py-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <span className="text-[10px] tracking-wide text-muted-foreground">
                     v{diffVersion - 1} → v{diffVersion}
                   </span>
                   <button
@@ -298,7 +298,7 @@ export function HistoryPanel({
                         <li key={`n-${node.nodeId}`} className="text-[10px]">
                           <span
                             className={cn(
-                              'mr-1 font-mono uppercase',
+                              'mr-1 font-mono',
                               node.kind === 'added' ? 'text-emerald-300'
                                 : node.kind === 'removed' ? 'text-rose-300' : 'text-amber-300',
                             )}
@@ -315,7 +315,7 @@ export function HistoryPanel({
                         <li key={`e-${edge.edgeId}`} className="text-[10px]">
                           <span
                             className={cn(
-                              'mr-1 font-mono uppercase',
+                              'mr-1 font-mono',
                               edge.kind === 'added' ? 'text-emerald-300'
                                 : edge.kind === 'removed' ? 'text-rose-300' : 'text-amber-300',
                             )}

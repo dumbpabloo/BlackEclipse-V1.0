@@ -20,20 +20,20 @@ interface TopBarProps {
 }
 
 const TAB_PLACEHOLDER: Record<string, string> = {
-  chat: 'Ask or search anything…',
-  home: 'Search markets, holdings and commands…',
-  portfolio: 'Search your funds and holdings…',
-  journal: 'Search your trades…',
-  discovery: 'Search instruments or markets…',
-  news: 'Search news and headlines…',
-  economics: 'Search indicators and events…',
-  dashboard: 'Search widgets and commands…',
-  'investor-eye': 'Search the world map — "what is affecting oil?"…',
-  'ml-lab': 'Search datasets, experiments and models…',
-  chart: 'Search an instrument to chart…',
-  heatmap: 'Search a market or sector…',
-  alerts: 'Search price alerts…',
-  settings: 'Search settings…',
+  chat: 'Search',
+  home: 'Search markets, holdings, commands',
+  portfolio: 'Search funds and holdings',
+  journal: 'Search trades',
+  discovery: 'Search instruments',
+  news: 'Search news',
+  economics: 'Search indicators and events',
+  dashboard: 'Search widgets and commands',
+  'investor-eye': 'Search the map',
+  'ml-lab': 'Search datasets and models',
+  chart: 'Search an instrument',
+  heatmap: 'Search a market or sector',
+  alerts: 'Search alerts',
+  settings: 'Search settings',
 };
 
 export function TopBar({ onToggleMenu, activeTab, hidden = false }: TopBarProps) {
@@ -82,11 +82,11 @@ export function TopBar({ onToggleMenu, activeTab, hidden = false }: TopBarProps)
             <PriceRibbon className="flex-1" />
             <button
               onClick={() => useCommandStore.getState().setOpen(true)}
-              className="command-glass-bar group flex flex-1 min-w-0 max-w-md shrink items-center gap-2.5 rounded-xl px-3 sm:px-4 py-2.5 transition-all cursor-pointer text-left"
+              className="command-glass-bar group flex flex-1 min-w-0 max-w-md shrink items-center gap-2.5 rounded-xl px-3 sm:px-4 py-2.5 transition-[color,background-color,border-color,opacity,transform] cursor-pointer text-left"
               title="Search & command center (⌘K)"
             >
               <Search size={16} className="text-muted-foreground/70 shrink-0 transition-colors group-hover:text-primary" />
-              <span className="flex-1 truncate text-sm text-muted-foreground/80 font-mono">
+              <span className="flex-1 truncate text-sm text-muted-foreground/80">
                 {placeholder}
               </span>
               {indexed > 0 && (

@@ -92,7 +92,7 @@ export function ChartsHeader({
           marketHint={layout.market}
           className="w-[180px]"
         />
-        <span className="rounded bg-accent/50 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wide text-muted-foreground">
+        <span className="rounded bg-accent/50 px-1 py-0.5 text-[10px] font-bold tracking-wide text-muted-foreground">
           {layout.market}
         </span>
         <div className="hidden min-w-0 xl:block">
@@ -101,7 +101,7 @@ export function ChartsHeader({
             <span className={cn('font-mono text-[10px] tabular-nums', up ? 'text-emerald-400' : 'text-rose-400')}>
               {up ? '+' : ''}{changePercent.toFixed(2)}%
             </span>
-            <span className="text-[9px] text-muted-foreground/70">{currency}</span>
+            <span className="text-[10px] text-muted-foreground/70">{currency}</span>
           </div>
         </div>
       </div>
@@ -156,7 +156,7 @@ export function ChartsHeader({
               >
                 <span className="min-w-0">
                   <span className="block truncate text-foreground">{def.name}</span>
-                  <span className="block truncate text-[9px] text-muted-foreground/70">
+                  <span className="block truncate text-[10px] text-muted-foreground/70">
                     {def.category === 'black-eclipse' ? 'Structure' : def.category}
                   </span>
                 </span>
@@ -188,7 +188,7 @@ export function ChartsHeader({
               >
                 <span className="min-w-0">
                   <span className="block text-foreground">{template.label}</span>
-                  <span className="block truncate text-[9px] text-muted-foreground/70">{template.description}</span>
+                  <span className="block truncate text-[10px] text-muted-foreground/70">{template.description}</span>
                 </span>
               </button>
             ))}
@@ -226,7 +226,7 @@ export function ChartsHeader({
             −
           </button>
           <span
-            className="min-w-[26px] px-0.5 text-center font-mono text-[9px] tabular-nums text-muted-foreground/70"
+            className="min-w-[26px] px-0.5 text-center font-mono text-[10px] tabular-nums text-muted-foreground/70"
             title="Bars in view"
           >
             {visibleBars ? `${visibleBars}b` : '—'}

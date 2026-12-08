@@ -119,7 +119,7 @@ function FileGroup({
 }) {
   return (
     <div>
-      <p className="px-1 pb-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60">
+      <p className="px-1 pb-1 text-[10px] font-medium tracking-normal text-muted-foreground/60">
         {label}
       </p>
       <ul className="space-y-0.5">

@@ -137,7 +137,7 @@ export function ArtifactViewer({
     <div role="dialog" aria-label={artifact.name} className="flex h-full min-h-0 flex-col">
       <header className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
         <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">{artifact.name}</span>
-        <span className="shrink-0 rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground/70">
+        <span className="shrink-0 rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] tracking-wide text-muted-foreground/70">
           {artifact.type}
         </span>
         {artifact.sizeBytes != null && <span className="shrink-0 text-[10px] text-muted-foreground/50">{formatBytes(artifact.sizeBytes)}</span>}

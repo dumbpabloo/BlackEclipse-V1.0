@@ -108,7 +108,7 @@ export function SetupDangerZone() {
   return (
     <div className="mt-4 space-y-3">
       <div className="rounded-2xl border border-rose-500/20 bg-rose-500/[0.03] p-4">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-rose-300">
+        <p className="flex items-center gap-1.5 text-[10px] font-bold tracking-normal text-rose-300">
           <AlertTriangle size={12} /> Setup &amp; reset
         </p>
         <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">
@@ -138,7 +138,7 @@ export function SetupDangerZone() {
             <p className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
               <Database size={13} /> Reset setup &amp; API keys
             </p>
-            <p className="mt-1 text-[9px] leading-relaxed text-muted-foreground">
+            <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">
               Clears onboarding, source choices, the AI config and all stored provider keys.
               Chats, portfolio, journal and research are kept.
             </p>
@@ -156,7 +156,7 @@ export function SetupDangerZone() {
             <p className="flex items-center gap-1.5 text-[11px] font-semibold text-rose-200">
               <Trash2 size={13} /> Factory reset — start from scratch
             </p>
-            <p className="mt-1 text-[9px] leading-relaxed text-muted-foreground">
+            <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">
               Wipes the databases, runtime state, backups, keys, chats, portfolio, journal,
               research, skills and artifacts. Source code is never touched.
             </p>
@@ -188,15 +188,15 @@ export function SetupDangerZone() {
 
             {mode === "factory" && (
               <div className="mt-2 space-y-1.5">
-                <label className="flex items-start gap-2 text-[9px] text-muted-foreground">
+                <label className="flex items-start gap-2 text-[10px] text-muted-foreground">
                   <input type="checkbox" className="mt-0.5" checked={backup} onChange={(e) => setBackup(e.target.checked)} />
                   <span>Create a backup first (saved outside the wipe targets).</span>
                 </label>
-                <label className="flex items-start gap-2 text-[9px] text-muted-foreground">
+                <label className="flex items-start gap-2 text-[10px] text-muted-foreground">
                   <input type="checkbox" className="mt-0.5" checked={includeEnv} onChange={(e) => setIncludeEnv(e.target.checked)} />
                   <span>Also delete <code>.env</code> — this removes host configuration and secrets.</span>
                 </label>
-                <p className="text-[9px] text-amber-300/90">
+                <p className="text-[10px] text-amber-300/90">
                   This is scheduled. Restart Eclipse to finish (or run <code>black reset --factory</code>).
                 </p>
               </div>
@@ -220,7 +220,7 @@ export function SetupDangerZone() {
                 Cancel
               </Button>
             </div>
-            {error && <p className="mt-2 text-[9px] text-rose-300">{error}</p>}
+            {error && <p className="mt-2 text-[10px] text-rose-300">{error}</p>}
           </div>
         )}
 

@@ -122,16 +122,16 @@ export function StrategyPicker({
                 <span className="flex items-center gap-1 text-[11px] text-foreground">
                   <span className="truncate">{item.name || item.id}</span>
                   {item.archived ? (
-                    <span className="rounded bg-white/10 px-1 text-[9px] uppercase text-muted-foreground">
+                    <span className="rounded bg-white/10 px-1 text-[10px] text-muted-foreground">
                       archived
                     </span>
                   ) : null}
                   {selected ? <Check size={11} className="shrink-0 text-emerald-300" /> : null}
                 </span>
-                <span className="block truncate font-mono text-[9px] text-muted-foreground">
+                <span className="block truncate font-mono text-[10px] text-muted-foreground">
                   {item.id} · v{item.latestVersion}
                 </span>
-                <span className="mt-0.5 flex flex-wrap gap-x-2 text-[9px]">
+                <span className="mt-0.5 flex flex-wrap gap-x-2 text-[10px]">
                   <span className={complete ? "text-emerald-300/90" : "text-amber-300/80"}>
                     {complete ? "backtest ✓" : backtest ? `backtest ${backtest}` : "no backtest"}
                   </span>

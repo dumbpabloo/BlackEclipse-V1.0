@@ -165,7 +165,7 @@ export function StockIntelligencePanel({
       icon={<BarChart3 size={14} className="text-primary" />}
       title="Market intelligence"
       subtitle="benchmarked return · historical valuation · earnings surprise"
-      right={<span className="text-[9px] font-mono text-muted-foreground">sourced</span>}
+      right={<span className="text-[10px] font-mono text-muted-foreground">sourced</span>}
     >
       {loading && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">

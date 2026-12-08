@@ -259,7 +259,7 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
 
       {/* Fund tabs: Overview + one tab per fund */}
       <div className="fund-tabs-glass mb-5 flex items-center gap-2 p-1.5 rounded-3xl shrink-0 overflow-x-auto scrollbar-hide">
-        <span className="pl-3 pr-1 text-[9px] uppercase tracking-widest font-bold text-muted-foreground shrink-0">
+        <span className="pl-3 pr-1 text-[10px] tracking-normal font-bold text-muted-foreground shrink-0">
           {funds.length} fund{funds.length === 1 ? '' : 's'}
         </span>
         {funds.map((fund) => {
@@ -270,7 +270,7 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
               key={fund.id}
               onClick={() => onOpenFund(fund.id)}
               className={cn(
-                'flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0',
+                'flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer whitespace-nowrap shrink-0',
                 'bg-accent/30 text-muted-foreground hover:text-foreground hover:bg-accent/60',
               )}
               title={SENTIMENT_META[sent].label}
@@ -287,7 +287,7 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
               ? 'Card totals come from the Python Portfolio Accounting Engine.'
               : 'Waiting for the Python engine…'}
           className={cn(
-            'ml-auto shrink-0 rounded-full border px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-wider',
+            'ml-auto shrink-0 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold tracking-normal',
             engineStats.anyEngine
               ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300'
               : 'border-amber-400/30 bg-amber-400/10 text-amber-300',
@@ -311,7 +311,7 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
           <div className="flex items-center gap-2">
             <TrendingUp size={14} className="text-primary" />
             <h3 className="font-serif text-sm font-semibold text-foreground">Overall Performance</h3>
-            <span className="font-mono text-[9px] text-muted-foreground/70">FUNDS vs BENCHMARKS · 3MO · INDEXED</span>
+            <span className="font-mono text-[10px] text-muted-foreground/70">FUNDS vs BENCHMARKS · 3MO · INDEXED</span>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {series.map(x => {
@@ -350,7 +350,7 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
           <p className="mt-1 text-xs text-muted-foreground">Create your first fund to start tracking positions and performance.</p>
           <button
             onClick={() => setDialog({ kind: 'create' })}
-            className="mt-5 inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2.5 text-xs font-bold hover:bg-primary/25 transition-all cursor-pointer"
+            className="mt-5 inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2.5 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
           >
             <Plus size={13} /> Create fund
           </button>
@@ -370,31 +370,31 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
                 key={fund.id}
                 onClick={() => onOpenFund(fund.id)}
                 className={cn(
-                  'group relative cursor-pointer rounded-2xl glass-card hover:shadow-lg transition-all duration-300',
-                  'flex flex-col justify-between p-5 overflow-hidden shadow-sm hover:scale-[1.005] animate-fade-in-up',
+                  'group relative cursor-pointer rounded-2xl glass-card hover:shadow-lg transition-[color,background-color,border-color,opacity,transform] duration-300',
+                  'flex flex-col justify-between p-5 overflow-hidden shadow-sm animate-fade-in-up',
                   meta.bg,
                 )}
                 style={{ animationDelay: `${i * 60}ms` }}
               >
                 {/* Ambient sentiment glow (market-news style corner blur) */}
                 <div className={cn(
-                  'absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-48 h-48 rounded-full blur-[60px] pointer-events-none opacity-20 transition-all duration-300',
+                  'absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-48 h-48 rounded-full blur-[60px] pointer-events-none opacity-20 transition-[color,background-color,border-color,opacity,transform] duration-300',
                   meta.glow,
                 )} />
 
                 <div className="relative z-10 space-y-2.5">
                   {/* Badge row */}
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground font-mono uppercase bg-accent/60 px-2 py-0.5 rounded border border-white/10 dark:border-white/10">
+                    <span className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground font-mono bg-accent/60 px-2 py-0.5 rounded border border-white/10 dark:border-white/10">
                       <Icon size={10} style={{ color: fund.accent }} /> {isDemoFund(fund) ? 'demo' : 'custom'}
                     </span>
-                    <span className={cn('text-[9px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border', meta.text,
+                    <span className={cn('text-[10px] font-bold tracking-normal px-2.5 py-0.5 rounded-full border', meta.text,
                       sent === 'profitable' ? 'border-emerald-500/25 bg-emerald-500/5'
                         : sent === 'losing' ? 'border-rose-500/25 bg-rose-500/5'
                           : 'border-white/10 dark:border-white/10 bg-accent/40')}>
                       {meta.label}
                     </span>
-                    <span className="text-[10px] font-bold text-primary/80 font-mono uppercase bg-primary/5 border border-primary/15 px-2 py-0.5 rounded">
+                    <span className="text-[10px] font-bold text-primary/80 font-mono bg-primary/5 border border-primary/15 px-2 py-0.5 rounded">
                       {fund.transactions.length} tx
                     </span>
                     <span className="text-[10px] text-muted-foreground font-mono">
@@ -446,13 +446,13 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
                   {/* Goal progress */}
                   {goalPct != null && (
                     <div>
-                      <div className="flex items-center justify-between text-[9px] font-bold text-muted-foreground mb-1">
+                      <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground mb-1">
                         <span>GOAL {fmtUsd(fund.goalValue ?? 0, 0)}</span>
                         <span className="font-mono">{goalPct.toFixed(0)}%</span>
                       </div>
                       <div className="h-1 rounded-full bg-border/40 overflow-hidden">
                         <div
-                          className={cn('h-full rounded-full transition-all duration-500',
+                          className={cn('h-full rounded-full transition-[color,background-color,border-color,opacity,transform] duration-500',
                             sent === 'profitable' ? 'bg-emerald-400' : sent === 'losing' ? 'bg-rose-400' : 'bg-muted-foreground/60')}
                           style={{ width: `${goalPct}%` }}
                         />
@@ -468,10 +468,10 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
                   </span>
                   <button
                     onClick={(e) => { e.stopPropagation(); setMenuFor(menuFor === fund.id ? null : fund.id); }}
-                    className="rounded-lg p-1 text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer transition-all"
+                    className="rounded-lg p-1 text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                     aria-label="Fund actions"
                   >
-                    <span className="text-xs font-bold tracking-widest">•••</span>
+                    <span className="text-xs font-bold tracking-normal">•••</span>
                   </button>
                 </div>
 
@@ -545,7 +545,7 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
 function CardStat({ label, value, tone, loading }: { label: string; value: string; tone?: number; loading?: boolean }) {
   return (
     <div className="rounded-xl glass-card-subtle border border-white/10 dark:border-white/10 px-2.5 py-1.5 min-w-0">
-      <p className="text-[8px] uppercase tracking-widest font-bold text-muted-foreground truncate">{label}</p>
+      <p className="text-[10px] tracking-normal font-bold text-muted-foreground truncate">{label}</p>
       {loading ? (
         <span className="mt-0.5 block h-3.5 w-3.5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground/70" aria-hidden />
       ) : (
@@ -565,7 +565,7 @@ function ToolbarButton({ icon: Icon, label, onClick, primary }: {
     <button
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all cursor-pointer',
+        'inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
         primary
           ? 'border-primary/40 bg-primary/15 text-primary hover:bg-primary/25'
           : 'border-white/15 dark:border-white/10 bg-accent/30 text-muted-foreground hover:text-primary hover:border-primary/40 hover:bg-accent/60',
@@ -579,7 +579,7 @@ function ToolbarButton({ icon: Icon, label, onClick, primary }: {
 function RibbonCard({ label, value, tone, loading }: { label: string; value: string; tone?: number; loading?: boolean }) {
   return (
     <div className="rounded-2xl glass-card p-3.5">
-      <p className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</p>
       {loading ? (
         <span className="mt-2 block h-5 w-5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground/70" aria-hidden />
       ) : (
@@ -600,7 +600,7 @@ function MenuItem({ icon: Icon, label, onClick, danger, disabled }: {
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
       className={cn(
-        'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition-all',
+        'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition-[color,background-color,border-color,opacity,transform]',
         disabled ? 'opacity-40 cursor-not-allowed text-muted-foreground'
           : danger ? 'text-rose-400 hover:bg-rose-500/10 cursor-pointer'
             : 'text-muted-foreground hover:text-foreground hover:bg-accent/50 cursor-pointer',

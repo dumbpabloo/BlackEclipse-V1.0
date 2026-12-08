@@ -118,12 +118,12 @@ export function BundleImportResult({
       </p>
       {pending.length > 0 && (
         <div className="mt-1 rounded-md bg-black/20 p-1.5">
-          <p className="text-[10px] uppercase tracking-wide text-emerald-200/60">Skills pending activation</p>
+          <p className="text-[10px] tracking-wide text-emerald-200/60">Skills pending activation</p>
           <ul className="mt-1 space-y-1">
             {pending.map((skill) => (
               <li key={skill.id} className="flex items-center gap-2 text-[11px]">
                 <span className="min-w-0 flex-1 truncate font-mono">{skill.id}</span>
-                <span className="shrink-0 text-[9px] uppercase text-amber-300/80">draft</span>
+                <span className="shrink-0 text-[10px] text-amber-300/80">draft</span>
                 {onActivate && (
                   <button type="button" disabled={activating === skill.id}
                     onClick={() => onActivate(skill.id)}

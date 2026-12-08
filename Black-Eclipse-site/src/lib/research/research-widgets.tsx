@@ -40,7 +40,7 @@ function WidgetHeader({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/10 pb-2.5">
       <h3 className="truncate font-serif text-sm font-semibold text-foreground">{title}</h3>
-      {hint && <span className="shrink-0 font-mono text-[9px] text-muted-foreground/70">{hint}</span>}
+      {hint && <span className="shrink-0 font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
     </div>
   );
 }
@@ -86,9 +86,9 @@ function RunsWidget({ state }: { state: ResearchScreenState }) {
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-[11px] text-foreground">{r.question}</span>
-                <span className={cn('shrink-0 font-mono text-[9px] uppercase', stateTone(r.state))}>{r.state}</span>
+                <span className={cn('shrink-0 font-mono text-[10px]', stateTone(r.state))}>{r.state}</span>
               </div>
-              <div className="mt-0.5 flex items-center gap-2 font-mono text-[9px] text-muted-foreground">
+              <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] text-muted-foreground">
                 {r.intent && <span className="capitalize">{r.intent}</span>}
                 {r.depth && <span>· {r.depth}</span>}
                 {r.updatedAt && <span className="truncate">· {r.updatedAt.slice(0, 16).replace('T', ' ')}</span>}
@@ -151,14 +151,14 @@ function StartFormWidget({ state }: { state: ResearchScreenState }) {
         <button
           onClick={submit}
           disabled={busy || !question.trim()}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+          className="ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
           style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
         >
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
           Start
         </button>
       </div>
-      <p className="mt-2 text-[9px] leading-relaxed text-muted-foreground/70">
+      <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground/70">
         Runs in the background; progress appears here. Results are evidence-grounded, never fabricated.
       </p>
     </div>
@@ -205,7 +205,7 @@ function AnswerWidget({ state }: { state: ResearchScreenState }) {
 function Metric({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
     <div className="rounded-lg border border-border/10 glass-card-subtle px-2.5 py-1.5">
-      <p className="text-[8px] font-bold uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="text-[10px] font-bold tracking-normal text-muted-foreground">{label}</p>
       <p className={cn('truncate text-xs font-bold text-foreground', mono && 'font-mono text-[10px]')}>{value}</p>
     </div>
   );
@@ -229,7 +229,7 @@ function EvidenceWidget({ state }: { state: ResearchScreenState }) {
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate font-mono text-[10px] text-primary">{e.sourceUrl ?? e.evidenceId}</span>
                 {e.contentTrust && (
-                  <span className="shrink-0 font-mono text-[8px] uppercase text-amber-400/80">{e.contentTrust}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-amber-400/80">{e.contentTrust}</span>
                 )}
               </div>
               {e.structuredValue != null && (
@@ -239,7 +239,7 @@ function EvidenceWidget({ state }: { state: ResearchScreenState }) {
                 </p>
               )}
               {e.rawText && (
-                <p className="mt-0.5 line-clamp-2 text-[9px] leading-relaxed text-muted-foreground">
+                <p className="mt-0.5 line-clamp-2 text-[10px] leading-relaxed text-muted-foreground">
                   {e.rawText.slice(0, 200)}
                 </p>
               )}
@@ -269,7 +269,7 @@ function ClaimsWidget({ state }: { state: ResearchScreenState }) {
             return (
               <div key={String(claim.id ?? i)} className="rounded-lg border border-border/10 glass-card-subtle px-2.5 py-2">
                 <p className="line-clamp-2 text-[10px] text-foreground">{String(claim.text ?? '')}</p>
-                <p className={cn('mt-0.5 font-mono text-[9px] uppercase',
+                <p className={cn('mt-0.5 font-mono text-[10px]',
                   claimStatus === 'SUPPORTED' ? 'text-emerald-400'
                     : claimStatus === 'CONTRADICTED' ? 'text-rose-400' : 'text-muted-foreground')}>
                   {claimStatus}{claim.confidence != null ? ` · ${Math.round(Number(claim.confidence) * 100)}%` : ''}
@@ -298,9 +298,9 @@ function ConflictsWidget({ state }: { state: ResearchScreenState }) {
               <div key={String(conflict.id ?? i)} className="rounded-lg border border-border/10 glass-card-subtle px-2.5 py-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[10px] text-foreground">{String(conflict.metric ?? 'metric')}</span>
-                  <span className="font-mono text-[9px] uppercase text-amber-400/80">{String(conflict.status ?? '')}</span>
+                  <span className="font-mono text-[10px] text-amber-400/80">{String(conflict.status ?? '')}</span>
                 </div>
-                {conflict.period != null && <p className="mt-0.5 font-mono text-[9px] text-muted-foreground">{String(conflict.period)}</p>}
+                {conflict.period != null && <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">{String(conflict.period)}</p>}
               </div>
             );
           })}
@@ -370,7 +370,7 @@ function ScheduleWidget() {
             <div key={t.id} className="flex items-center justify-between gap-2 rounded-lg border border-border/10 glass-card-subtle px-2.5 py-2">
               <div className="min-w-0">
                 <p className="truncate text-[11px] text-foreground">{t.name}</p>
-                <p className="font-mono text-[9px] text-muted-foreground">
+                <p className="font-mono text-[10px] text-muted-foreground">
                   {t.kind === 'cron' ? t.cron : `every ${Math.round((t.intervalSeconds ?? 0) / 3600)}h`}
                 </p>
               </div>
@@ -384,7 +384,7 @@ function ScheduleWidget() {
             </div>
           ))}
           {message && <p className="text-[10px] text-muted-foreground">{message}</p>}
-          <p className="text-[9px] leading-relaxed text-muted-foreground/70">
+          <p className="text-[10px] leading-relaxed text-muted-foreground/70">
             Enabling activates the existing scheduler; nothing runs until you enable it.
           </p>
         </div>
@@ -426,11 +426,11 @@ function GraphWidget({ state }: { state: ResearchScreenState }) {
           </div>
           {relations.length > 0 && (
             <div className="flex flex-col gap-1">
-              <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Relations</p>
+              <p className="text-[10px] font-bold tracking-normal text-muted-foreground">Relations</p>
               {relations.slice(0, 30).map((r, i) => {
                 const rel = r as Record<string, unknown>;
                 return (
-                  <p key={String(rel.id ?? i)} className="truncate font-mono text-[9px] text-muted-foreground">
+                  <p key={String(rel.id ?? i)} className="truncate font-mono text-[10px] text-muted-foreground">
                     {String(rel.subjectId ?? '')} — {String(rel.predicate ?? '')} →{' '}
                     {String(rel.objectValue ?? rel.objectId ?? '')}
                     {rel.unit ? String(rel.unit) : ''}

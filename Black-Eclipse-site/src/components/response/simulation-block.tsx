@@ -158,7 +158,7 @@ export function SimulationBlock({
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <SlidersHorizontal size={14} className="text-primary/70" />
           <h4 className="text-sm font-semibold text-foreground">{block.title ?? 'Interactive calculator'}</h4>
-          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-200/90">
+          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium tracking-wide text-amber-200/90">
             Illustrative
           </span>
         </div>
@@ -178,7 +178,7 @@ export function SimulationBlock({
           <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {computed.map(({ output, display }) => (
               <div key={output.id} className="glass-card-subtle flex flex-col gap-0.5 rounded-xl px-3 py-2.5">
-                <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground/70">
+                <span className="text-[10px] font-medium tracking-wide text-muted-foreground/70">
                   {output.label}
                 </span>
                 <span

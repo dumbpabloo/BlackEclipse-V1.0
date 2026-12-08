@@ -740,7 +740,7 @@ function ImageListPicker({
                 <button
                   type="button"
                   onClick={() => onCommit(JSON.stringify(ids.filter((_, i) => i !== index)))}
-                  className="absolute right-0.5 top-0.5 hidden rounded bg-black/70 px-1 text-[9px] text-white group-hover:block"
+                  className="absolute right-0.5 top-0.5 hidden rounded bg-black/70 px-1 text-[10px] text-white group-hover:block"
                   title="Remove"
                 >
                   ×

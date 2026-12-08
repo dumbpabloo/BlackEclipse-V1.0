@@ -81,7 +81,7 @@ export function MarketTabs() {
           if (to !== -1) reorder(fromId, to);
         }}
         leading={(
-          <span className="hidden shrink-0 pl-3 pr-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground sm:inline">
+          <span className="hidden shrink-0 pl-3 pr-1 text-[10px] font-bold tracking-normal text-muted-foreground sm:inline">
             Layouts
           </span>
         )}
@@ -90,7 +90,7 @@ export function MarketTabs() {
             type="button"
             onClick={() => setCreating(true)}
             className={cn(
-              'inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 px-3 py-1.5 text-xs font-bold transition-all cursor-pointer',
+              'inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
               'dark:border-white/10 bg-accent/30 text-muted-foreground hover:border-primary/40 hover:text-primary',
             )}
             title="Add a new layout (Shift+N); focus layouts (Shift+L)"

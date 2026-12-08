@@ -72,7 +72,7 @@ export function ControlsBlock({ block, onFollowup }: ControlsBlockProps) {
         {block.controls.map((control) => {
           const value = values[control.id];
           const label = (
-            <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground/70">
+            <span className="mb-1 block text-[11px] font-medium tracking-wide text-muted-foreground/70">
               {control.label}
             </span>
           );

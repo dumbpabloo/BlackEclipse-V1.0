@@ -100,7 +100,7 @@ function EmbeddingSetupCard({
         </h2>
         <span
           className={cn(
-            'rounded-md px-1.5 py-0.5 text-[10px] uppercase tracking-wide',
+            'rounded-md px-1.5 py-0.5 text-[10px] tracking-wide',
             active ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400',
           )}
         >
@@ -129,9 +129,9 @@ function EmbeddingSetupCard({
               title={s.local ? 'Runs locally — the server must be running' : undefined}
             >
               Use {s.label}
-              {s.local && <span className="ml-1 text-[9px] uppercase text-foreground/45">local</span>}
+              {s.local && <span className="ml-1 text-[10px] text-foreground/45">local</span>}
               {!s.local && !s.credentialsReady && (
-                <span className="ml-1 text-[9px] uppercase text-foreground/45">key needed</span>
+                <span className="ml-1 text-[10px] text-foreground/45">key needed</span>
               )}
             </button>
           ))}
@@ -461,7 +461,7 @@ export function SearchScreen() {
           ['ANN index', stats ? (stats.index.annBackend ? 'sqlite-vec' : 'brute-force') : undefined],
         ].map(([label, value]) => (
           <div key={String(label)} className="glass-card-subtle rounded-lg p-3">
-            <div className="text-[10px] uppercase tracking-wide text-foreground/45">{label}</div>
+            <div className="text-[10px] tracking-wide text-foreground/45">{label}</div>
             <div className="text-lg font-semibold tabular-nums">{value ?? '—'}</div>
           </div>
         ))}

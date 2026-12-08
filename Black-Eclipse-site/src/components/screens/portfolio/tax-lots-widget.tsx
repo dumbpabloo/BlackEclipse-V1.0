@@ -125,7 +125,7 @@ export function TaxLotsWidget({ fund, data }: WidgetProps) {
             <span
               key={key}
               className={cn(
-                'rounded-lg border px-2 py-1 font-mono text-[9px] font-bold',
+                'rounded-lg border px-2 py-1 font-mono text-[10px] font-bold',
                 total > 0
                   ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-300'
                   : total < 0 ? 'border-rose-400/25 bg-rose-400/10 text-rose-300' : 'border-border/30 bg-accent/20 text-muted-foreground',
@@ -163,7 +163,7 @@ export function TaxLotsWidget({ fund, data }: WidgetProps) {
                   <th
                     key={h}
                     className={cn(
-                      'border-b border-white/10 py-2.5 px-3 text-[9px] uppercase tracking-widest text-muted-foreground/80 font-mono font-semibold whitespace-nowrap',
+                      'border-b border-white/10 py-2.5 px-3 text-[10px] tracking-normal text-muted-foreground/80 font-mono font-semibold whitespace-nowrap',
                       i <= 1 ? 'text-left' : 'text-right',
                     )}
                   >
@@ -203,7 +203,7 @@ export function TaxLotsWidget({ fund, data }: WidgetProps) {
         <div className="mt-2 max-h-24 shrink-0 overflow-auto custom-scrollbar rounded-xl glass-card-subtle p-2">
           <div className="flex flex-wrap gap-1.5">
             {openLots.slice(0, 24).map((lot) => (
-              <span key={lot.id} className="rounded-lg border border-border/30 bg-accent/20 px-2 py-1 font-mono text-[9px] text-muted-foreground">
+              <span key={lot.id} className="rounded-lg border border-border/30 bg-accent/20 px-2 py-1 font-mono text-[10px] text-muted-foreground">
                 {lot.symbol} · {Number(lot.quantity).toFixed(4)} @ {Number(lot.costPerUnit).toFixed(2)} · {String(lot.openedAt).slice(0, 10)}
               </span>
             ))}
@@ -211,7 +211,7 @@ export function TaxLotsWidget({ fund, data }: WidgetProps) {
         </div>
       )}
 
-      <p className="mt-2 shrink-0 font-mono text-[9px] leading-relaxed text-muted-foreground/60">
+      <p className="mt-2 shrink-0 font-mono text-[10px] leading-relaxed text-muted-foreground/60">
         Read from the Python engine&apos;s lot ledger. Amounts are in each symbol&apos;s native currency;
         holding days are the engine&apos;s lot-match period, not a tax-jurisdiction determination.
       </p>

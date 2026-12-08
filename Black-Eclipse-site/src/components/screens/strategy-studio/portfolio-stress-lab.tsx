@@ -145,7 +145,7 @@ export function PortfolioStressLab({ symbols = [], onError }: PortfolioStressLab
 function Card({ title, lines }: { title: string; lines: string[] }) {
   return (
     <div className="rounded-xl border border-white/5 bg-black/10 px-3 py-2">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{title}</p>
+      <p className="text-[10px] tracking-wide text-muted-foreground">{title}</p>
       {lines.map((line) => <p key={line} className="mt-0.5 font-mono">{line}</p>)}
     </div>
   );

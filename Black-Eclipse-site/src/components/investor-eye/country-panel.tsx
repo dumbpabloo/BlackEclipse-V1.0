@@ -68,7 +68,7 @@ export function CountryPanel({ iso2, name, hours, onClose, onSelectEvent }: Coun
       <div className="flex items-center justify-between border-b border-border/10 px-4 py-3">
         <div className="min-w-0">
           <div className="truncate text-base font-semibold text-foreground">{data?.country.name ?? name}</div>
-          <div className="text-[11px] font-mono uppercase tracking-wide text-muted-foreground">
+          <div className="text-[11px] font-mono tracking-wide text-muted-foreground">
             {iso2}
             {data?.country.region ? ` · ${data.country.region}` : ''}
             {data?.country.currency ? ` · ${data.country.currency}` : ''}
@@ -125,7 +125,7 @@ export function CountryPanel({ iso2, name, hours, onClose, onSelectEvent }: Coun
                 <div className="grid grid-cols-2 gap-1.5">
                   {data?.metrics.map((m) => (
                     <div key={m.id} className="glass-card-subtle rounded-lg border border-white/10 px-2.5 py-2">
-                      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{m.label}</div>
+                      <div className="text-[10px] tracking-wide text-muted-foreground">{m.label}</div>
                       <div className="text-[16px] font-semibold text-foreground">
                         {m.value}{m.unit ? <span className="text-[11px] text-muted-foreground">{m.unit}</span> : null}
                       </div>
@@ -158,7 +158,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
   return (
     <div>
       <div className="mb-2 flex items-center gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{title}</span>
+        <span className="text-[11px] font-bold tracking-normal text-muted-foreground">{title}</span>
         <span className={cn('rounded-sm border px-1.5 text-[10px] font-mono', count > 0 ? 'border-primary/30 text-primary' : 'border-border/40 text-muted-foreground/60')}>
           {count}
         </span>

@@ -504,7 +504,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
             onClick={() => setRightMode(mode)}
             aria-pressed={rightMode === mode}
             className={cn(
-              'flex-1 border-b-2 px-2 py-1 text-[8px] font-semibold uppercase tracking-[0.1em] transition-colors',
+              'flex-1 border-b-2 px-2 py-1 text-[10px] font-semibold tracking-normal transition-colors',
               rightMode === mode
                 ? 'border-white/25 text-[var(--ct-text)]'
                 : 'border-transparent text-[var(--ct-dim)] hover:text-[var(--ct-text)]',
@@ -591,7 +591,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
       />
 
       <div className="flex items-center gap-1 overflow-visible border-b border-[var(--ct-line)] bg-[var(--ct-bar)] px-2 py-1">
-        <span className="mr-1 shrink-0 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60">
+        <span className="mr-1 shrink-0 text-[10px] font-semibold tracking-normal text-muted-foreground/60">
           Draw
         </span>
         {DRAW_TOOLS.map((item) => (
@@ -677,7 +677,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
             ))}
           </>
         )}
-        <span className="ml-auto shrink-0 text-[9px] text-muted-foreground/50">
+        <span className="ml-auto shrink-0 text-[10px] text-muted-foreground/50">
           {drawings.length > 0 ? `${drawings.length} drawing${drawings.length === 1 ? '' : 's'}` : 'Esc cancels · Del removes'}
         </span>
       </div>

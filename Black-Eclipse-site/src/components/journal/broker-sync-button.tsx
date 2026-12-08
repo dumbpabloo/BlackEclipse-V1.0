@@ -109,7 +109,7 @@ export function BrokerSyncButton({ onSynced }: { onSynced?: () => void }) {
       <button
         onClick={() => void sync(current.connectionId)}
         disabled={busy}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-semibold text-muted-foreground hover:text-primary hover:border-primary/40 transition-all cursor-pointer disabled:opacity-50"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-semibold text-muted-foreground hover:text-primary hover:border-primary/40 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
         title={`Broker sync (last ${ago(current.lastSyncedAt)}${current.lastError ? ` · ${current.lastError}` : ''})`}
       >
         {busy ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}

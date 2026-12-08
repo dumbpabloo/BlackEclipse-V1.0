@@ -54,7 +54,7 @@ export function CsvImport({ onImported }: CsvImportProps) {
     <div>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-accent/30 px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-primary hover:border-primary/40 transition-all cursor-pointer"
+        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-accent/30 px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-primary hover:border-primary/40 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
       >
         {open ? <X size={13} /> : <Upload size={13} />} {open ? 'Close' : 'Import'}
       </button>
@@ -71,7 +71,7 @@ export function CsvImport({ onImported }: CsvImportProps) {
 
           {/* Format selector */}
           <div className="mb-3">
-            <p className="mb-1.5 text-[9px] uppercase tracking-widest font-bold text-muted-foreground">Source Format</p>
+            <p className="mb-1.5 text-[10px] tracking-normal font-bold text-muted-foreground">Source Format</p>
             <div className="flex flex-wrap gap-1.5">
               {IMPORT_FORMATS.map((f) => (
                 <button
@@ -80,7 +80,7 @@ export function CsvImport({ onImported }: CsvImportProps) {
                   onClick={() => setFormat(f.id)}
                   title={f.description}
                   className={cn(
-                    'rounded-lg border px-2.5 py-1 text-[10px] font-semibold transition-all cursor-pointer',
+                    'rounded-lg border px-2.5 py-1 text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
                     format === f.id ? 'border-primary/40 bg-primary/15 text-primary' : 'border-white/10 bg-white/[0.03] text-muted-foreground hover:text-foreground',
                   )}
                 >
@@ -95,14 +95,14 @@ export function CsvImport({ onImported }: CsvImportProps) {
             <button
               onClick={() => fileRef.current?.click()}
               disabled={importing}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-all cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
             >
               {importing ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
               {importing ? 'Importing…' : 'Choose file'}
             </button>
             <button
               onClick={downloadTemplate}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-accent/30 px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-primary transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-accent/30 px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
             >
               <Download size={12} /> Template
             </button>

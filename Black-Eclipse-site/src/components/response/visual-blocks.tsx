@@ -64,7 +64,7 @@ function numeric(value: string | number): number | null {
 
 function UnavailableChip() {
   return (
-    <span className="rounded border border-border/50 bg-accent/20 px-1.5 py-0.5 text-[0.7em] font-medium uppercase tracking-wide text-muted-foreground/80">
+    <span className="rounded border border-border/50 bg-accent/20 px-1.5 py-0.5 text-[0.7em] font-medium tracking-wide text-muted-foreground/80">
       UNAVAILABLE
     </span>
   );
@@ -128,7 +128,7 @@ export function StatHeroBlock({ block }: { block: StatHeroBlockType }) {
               <div key={i} className="glass-card rounded-xl px-3.5 py-3">
                 <div className="flex items-center gap-1.5 text-muted-foreground/70">
                   {stat.icon && <Icon size={13} />}
-                  <p className="truncate text-[11px] uppercase tracking-wide" title={stat.hint}>
+                  <p className="truncate text-[11px] tracking-wide" title={stat.hint}>
                     {stat.label}
                   </p>
                 </div>
@@ -255,7 +255,7 @@ export function ComparisonGridBlock({ block }: { block: ComparisonGridBlockType 
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-white/10 bg-black/[0.03] dark:bg-white/[0.04]">
-                <th className="px-3 py-2.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/50" />
+                <th className="px-3 py-2.5 text-[11px] font-medium tracking-wide text-muted-foreground/50" />
                 {block.columns.map((col, i) => (
                   <th
                     key={i}
@@ -306,7 +306,7 @@ export function RankedListBlock({ block }: { block: RankedListBlockType }) {
     <div className="w-full">
       <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
         {block.title && <h4 className="text-sm font-semibold text-foreground">{block.title}</h4>}
-        {block.valueLabel && <span className="text-[10px] uppercase tracking-wide text-muted-foreground/60">{block.valueLabel}</span>}
+        {block.valueLabel && <span className="text-[10px] tracking-wide text-muted-foreground/60">{block.valueLabel}</span>}
       </div>
       {block.description && <p className="mb-2 text-[12px] text-muted-foreground">{block.description}</p>}
       {empty ? (
@@ -443,7 +443,7 @@ export function CarouselBlock({
                 aria-label={`Go to slide ${i + 1}${slide.label ? `: ${slide.label}` : ''}`}
                 aria-current={i === index}
                 className={cn(
-                  'h-1.5 rounded-full transition-all',
+                  'h-1.5 rounded-full transition-[color,background-color,border-color,opacity,transform]',
                   i === index ? 'w-5 bg-primary' : 'w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/60',
                 )}
               />

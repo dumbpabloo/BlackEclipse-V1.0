@@ -79,7 +79,7 @@ function StatCard({ label, value, tone }: { label: string; value: number; tone?:
       <div className={cn('font-mono text-lg tabular-nums', tone === 'attention' && value > 0 ? 'text-amber-300' : 'text-foreground')}>
         {value}
       </div>
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-[10px] tracking-wide text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -190,7 +190,7 @@ export function GeneratedCapabilitiesSection() {
 
       <div className="glass-card rounded-xl p-3">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <h2 className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
             <Sparkles size={12} /> {t('studio.section.generated')}
           </h2>
           <button type="button" onClick={() => void load()} aria-label={t('studio.retry')} className="rounded-md p-1 text-muted-foreground hover:text-foreground">
@@ -217,7 +217,7 @@ export function GeneratedCapabilitiesSection() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="truncate text-xs font-medium text-foreground">{record.title || record.capabilityId}</span>
-                        <span className={cn('rounded-full border px-1.5 py-px text-[9px] uppercase tracking-wide', statusTone(record.status))}>
+                        <span className={cn('rounded-full border px-1.5 py-px text-[10px] tracking-wide', statusTone(record.status))}>
                           {t(STATUS_KEY[record.status])}
                         </span>
                         <span className="font-mono text-[10px] text-muted-foreground">v{record.version}</span>
@@ -302,7 +302,7 @@ export function GeneratedCapabilitiesSection() {
                         ? `${inputCount} input(s) Â· ${outputCount} output(s)`
                         : record.dir}
                     </summary>
-                    <div className="mt-1 space-y-0.5 font-mono text-[9px] text-muted-foreground/70">
+                    <div className="mt-1 space-y-0.5 font-mono text-[10px] text-muted-foreground/70">
                       {record.dir ? <p className="break-all">{record.dir}</p> : null}
                       {record.sourceDigest ? <p>source: {record.sourceDigest.slice(0, 16)}â€¦</p> : null}
                       {record.testDigest ? <p>test: {record.testDigest.slice(0, 16)}â€¦</p> : null}
@@ -321,7 +321,7 @@ export function GeneratedCapabilitiesSection() {
       {builtins.length > 0 ? (
         <div className="glass-card rounded-xl p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <h2 className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
               <Sparkles size={12} /> {t('studio.generated.builtins')}
             </h2>
             <span className="font-mono text-[10px] text-muted-foreground/70">{builtins.length}</span>
@@ -332,7 +332,7 @@ export function GeneratedCapabilitiesSection() {
               <li key={item.id} className="rounded-xl border border-border/20 bg-white/[0.02] px-3 py-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="truncate text-xs font-medium text-foreground">{item.title}</span>
-                  <span className="rounded-full border border-sky-500/25 bg-sky-500/10 px-1.5 py-px text-[9px] uppercase tracking-wide text-sky-200">
+                  <span className="rounded-full border border-sky-500/25 bg-sky-500/10 px-1.5 py-px text-[10px] tracking-wide text-sky-200">
                     {t('studio.generated.builtinBadge')}
                   </span>
                   <span className="font-mono text-[10px] text-muted-foreground">{item.name}</span>

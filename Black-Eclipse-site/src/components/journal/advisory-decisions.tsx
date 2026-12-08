@@ -104,7 +104,7 @@ export function AdvisoryDecisions() {
                   {d.thesis || `${d.action} ${d.symbols.join(' ')}`}
                 </span>
               </div>
-              <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide', STATUS_STYLE[d.status] ?? 'border-white/10 text-muted-foreground')}>
+              <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-[10px] tracking-wide', STATUS_STYLE[d.status] ?? 'border-white/10 text-muted-foreground')}>
                 {d.status}
               </span>
             </div>
@@ -130,7 +130,7 @@ export function AdvisoryDecisions() {
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="rounded-2xl border border-white/10 glass-card p-3">
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-[10px] tracking-wide text-muted-foreground">{label}</div>
       <div className="font-serif text-lg font-semibold text-foreground">{value}</div>
       {hint && <div className="text-[10px] text-muted-foreground mt-0.5">{hint}</div>}
     </div>

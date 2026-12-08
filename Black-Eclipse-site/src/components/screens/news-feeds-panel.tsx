@@ -106,12 +106,12 @@ export function NewsFeedsPanel({
           <span className="text-[11px] font-medium text-foreground flex items-center gap-1.5 flex-wrap">
             {f.source}
             {f.category && (
-              <span className="text-[8px] font-bold uppercase tracking-wider text-muted-foreground/70 border border-border/40 rounded-full px-1.5 py-0.5">
+              <span className="text-[10px] font-bold tracking-normal text-muted-foreground/70 border border-border/40 rounded-full px-1.5 py-0.5">
                 {f.category}
               </span>
             )}
             {f.tier && (
-              <span className="text-[8px] uppercase tracking-wider text-muted-foreground/50">{TIER_LABEL[f.tier]}</span>
+              <span className="text-[10px] tracking-normal text-muted-foreground/50">{TIER_LABEL[f.tier]}</span>
             )}
           </span>
           <span className="text-[10px] text-muted-foreground block truncate max-w-[280px] font-mono">{f.url}</span>
@@ -137,10 +137,10 @@ export function NewsFeedsPanel({
   const GroupHeader = ({ label, count, tone }: { label: string; count: number; tone: "ok" | "muted" }) => (
     <div className="flex items-center gap-2 px-4 pt-3 pb-1">
       {tone === "ok" ? <Check size={11} className="text-primary shrink-0" /> : <AlertCircle size={11} className="text-muted-foreground shrink-0" />}
-      <span className={cn("text-[9px] uppercase tracking-[0.15em] font-bold", tone === "ok" ? "text-primary/90" : "text-muted-foreground/70")}>
+      <span className={cn("text-[10px] tracking-normal font-bold", tone === "ok" ? "text-primary/90" : "text-muted-foreground/70")}>
         {label}
       </span>
-      <span className="text-[9px] text-muted-foreground/60">{count}</span>
+      <span className="text-[10px] text-muted-foreground/60">{count}</span>
     </div>
   );
 
@@ -148,7 +148,7 @@ export function NewsFeedsPanel({
     <div className="rounded-2xl border border-border/20 glass-card overflow-hidden">
       <div className="px-4 py-3 border-b border-border/10 flex items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.15em] font-bold text-primary flex items-center gap-1.5">
+          <p className="text-[10px] tracking-normal font-bold text-primary flex items-center gap-1.5">
             <Rss size={11} /> RSS feeds
           </p>
           <p className="text-[10px] text-muted-foreground mt-0.5">
@@ -181,7 +181,7 @@ export function NewsFeedsPanel({
         <div className="border-b border-border/10 bg-white/[0.02] px-4 py-3">
           <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto_auto] items-end">
             <div className="flex flex-col gap-1">
-              <label className="text-[9px] uppercase tracking-wider text-muted-foreground">Source</label>
+              <label className="text-[10px] tracking-normal text-muted-foreground">Source</label>
               <Input
                 value={draft.source}
                 onChange={(e) => setDraft((d) => ({ ...d, source: e.target.value }))}
@@ -190,7 +190,7 @@ export function NewsFeedsPanel({
               />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-[9px] uppercase tracking-wider text-muted-foreground">RSS URL</label>
+              <label className="text-[10px] tracking-normal text-muted-foreground">RSS URL</label>
               <Input
                 value={draft.url}
                 autoFocus
@@ -201,7 +201,7 @@ export function NewsFeedsPanel({
               />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-[9px] uppercase tracking-wider text-muted-foreground">Category</label>
+              <label className="text-[10px] tracking-normal text-muted-foreground">Category</label>
               <Input
                 value={draft.category}
                 onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value }))}
@@ -217,7 +217,7 @@ export function NewsFeedsPanel({
               Add
             </Button>
           </div>
-          <p className="text-[9px] text-muted-foreground mt-1.5">Feeds are fetched over the network; the server blocks private/localhost URLs.</p>
+          <p className="text-[10px] text-muted-foreground mt-1.5">Feeds are fetched over the network; the server blocks private/localhost URLs.</p>
         </div>
       )}
 
@@ -241,7 +241,7 @@ export function NewsFeedsPanel({
         </div>
       )}
 
-      <p className="px-4 py-2.5 border-t border-border/10 text-[9px] text-muted-foreground flex items-center gap-1.5">
+      <p className="px-4 py-2.5 border-t border-border/10 text-[10px] text-muted-foreground flex items-center gap-1.5">
         <Newspaper size={10} className="text-muted-foreground/60" />
         Feeds power the Market News bulletin and Investor Eye sentiment. Changes save automatically.
       </p>

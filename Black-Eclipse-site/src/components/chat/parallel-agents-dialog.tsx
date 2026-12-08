@@ -124,7 +124,7 @@ export function DelegationDetails({ delegation }: { delegation: DelegationView }
                   >
                     <div
                       className={cn(
-                        'h-full rounded-full transition-all duration-500',
+                        'h-full rounded-full transition-[color,background-color,border-color,opacity,transform] duration-500',
                         child.status === 'failed' || child.status === 'refused'
                           ? 'bg-red-400/70'
                           : child.status === 'completed' ? 'bg-emerald-400/80' : 'bg-primary/80',
@@ -136,7 +136,7 @@ export function DelegationDetails({ delegation }: { delegation: DelegationView }
 
                   {recent.length > 0 && (
                     <div className="mt-2.5">
-                      <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/60">
+                      <div className="mb-1 text-[10px] font-medium tracking-wide text-muted-foreground/60">
                         What it did
                       </div>
                       <ol className="space-y-0.5">

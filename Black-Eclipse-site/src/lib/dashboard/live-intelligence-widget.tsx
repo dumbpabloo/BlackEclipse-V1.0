@@ -248,11 +248,11 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
         <Radio size={13} className={cn('shrink-0', activeStream?.status === 'live' ? 'text-emerald-400' : 'text-primary')} aria-hidden />
         <h3 className="truncate font-serif text-sm font-semibold text-foreground">Live Intelligence</h3>
         {active && (
-          <span className="hidden shrink-0 truncate text-[9px] font-mono text-muted-foreground/70 sm:inline">
+          <span className="hidden shrink-0 truncate text-[10px] font-mono text-muted-foreground/70 sm:inline">
             {active.name}
           </span>
         )}
-        <span className={cn('hidden shrink-0 items-center gap-1 font-mono text-[8px] font-bold uppercase tracking-wider sm:flex', statusChip.text)}>
+        <span className={cn('hidden shrink-0 items-center gap-1 font-mono text-[10px] font-bold tracking-normal sm:flex', statusChip.text)}>
           <span className={cn('h-1.5 w-1.5 rounded-full', statusChip.dot)} aria-hidden />
           {statusChip.label}
         </span>
@@ -263,7 +263,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
             <select
               value={active?.id ?? ''}
               onChange={e => chooseChannel(e.target.value)}
-              className="cursor-pointer appearance-none rounded-xl border border-white/15 dark:border-white/10 bg-background/60 py-1.5 pl-2.5 pr-7 text-[10px] font-semibold text-foreground outline-none transition-all hover:border-primary/40 focus:ring-1 focus:ring-primary"
+              className="cursor-pointer appearance-none rounded-xl border border-white/15 dark:border-white/10 bg-background/60 py-1.5 pl-2.5 pr-7 text-[10px] font-semibold text-foreground outline-none transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 focus:ring-1 focus:ring-primary"
               title="Choose a channel"
             >
               {enabled.map(c => (
@@ -280,7 +280,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
         <button
           type="button"
           onClick={() => setMuted(v => !v)}
-          className="rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 p-1.5 text-muted-foreground transition-all hover:border-primary/40 hover:text-primary cursor-pointer"
+          className="rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 p-1.5 text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer"
           title={muted ? 'Unmute' : 'Mute'}
         >
           {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
@@ -288,7 +288,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
         <button
           type="button"
           onClick={() => setPlaying(v => !v)}
-          className="rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 p-1.5 text-muted-foreground transition-all hover:border-primary/40 hover:text-primary cursor-pointer"
+          className="rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 p-1.5 text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer"
           title={playing ? 'Pause' : 'Play'}
         >
           {playing ? <Pause size={14} /> : <Play size={14} />}
@@ -297,7 +297,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
           type="button"
           onClick={() => setManagerOpen(v => !v)}
           className={cn(
-            'rounded-xl border p-1.5 transition-all cursor-pointer',
+            'rounded-xl border p-1.5 transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
             managerOpen
               ? 'border-primary/40 bg-primary/10 text-primary'
               : 'border-white/15 dark:border-white/10 bg-accent/30 text-muted-foreground hover:border-primary/40 hover:text-primary',
@@ -374,7 +374,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-border/10 bg-black/40 text-center">
         <Loader2 size={18} className="animate-spin text-primary" />
         <p className="font-mono text-[10px] text-muted-foreground/80">Checking live status…</p>
-        <p className="text-[9px] italic text-muted-foreground/50">{active?.name}</p>
+        <p className="text-[10px] italic text-muted-foreground/50">{active?.name}</p>
       </div>
     );
   } else if (activeOffline) {
@@ -399,7 +399,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
           <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/70 text-center">
             <Loader2 size={18} className="animate-spin text-primary" />
             <p className="font-mono text-[10px] text-muted-foreground/80">Loading stream…</p>
-            <p className="text-[9px] italic text-muted-foreground/50">{active?.name}</p>
+            <p className="text-[10px] italic text-muted-foreground/50">{active?.name}</p>
           </div>
         )}
         <iframe
@@ -422,7 +422,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
         <button
           type="button"
           onClick={() => setPlaying(true)}
-          className="flex h-12 w-12 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary transition-all hover:scale-105 hover:bg-primary/20 cursor-pointer"
+          className="flex h-12 w-12 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary transition-[color,background-color,border-color,opacity,transform] hover:bg-primary/20 cursor-pointer"
           title="Play"
         >
           <Play size={18} className="ml-0.5" />
@@ -433,7 +433,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
             : `${active?.name ?? 'Stream'} paused.`}
         </p>
         {active?.region && (
-          <p className="font-mono text-[9px] text-muted-foreground/40">
+          <p className="font-mono text-[10px] text-muted-foreground/40">
             {active.region} · {channelTypeLabel(active)}
           </p>
         )}
@@ -447,14 +447,14 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
       {manager}
       {body}
       <div className="mt-2 flex items-center justify-between gap-3">
-        <p className="min-w-0 flex-1 truncate text-[9px] leading-relaxed text-muted-foreground/50">
+        <p className="min-w-0 flex-1 truncate text-[10px] leading-relaxed text-muted-foreground/50">
           External live stream — embedded from the broadcaster&rsquo;s official player. Availability is theirs.
         </p>
         <a
           href={watchUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex shrink-0 items-center gap-1 text-[9px] font-bold text-primary/80 transition-colors hover:text-primary"
+          className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-primary/80 transition-colors hover:text-primary"
           title="Watch at source"
         >
           <ExternalLink size={10} /> Watch at source
@@ -479,7 +479,7 @@ function StatePanel({ title, message, action, actions, onExternal }: {
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-border/10 bg-black/40 px-4 text-center">
       <AlertCircle size={18} className="text-amber-400/80" />
-      <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-400/90">{title}</p>
+      <p className="font-mono text-[10px] font-bold tracking-normal text-amber-400/90">{title}</p>
       <p className="max-w-[34ch] text-[10px] leading-relaxed text-muted-foreground/70">{message}</p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {all.map(a => (
@@ -487,7 +487,7 @@ function StatePanel({ title, message, action, actions, onExternal }: {
             key={a.label}
             type="button"
             onClick={a.onClick}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 px-3 py-1.5 text-[10px] font-bold text-muted-foreground transition-all hover:border-primary/40 hover:text-primary cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 px-3 py-1.5 text-[10px] font-bold text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer"
           >
             <a.icon size={12} /> {a.label}
           </button>
@@ -497,7 +497,7 @@ function StatePanel({ title, message, action, actions, onExternal }: {
             href={onExternal}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 px-3 py-1.5 text-[10px] font-bold text-muted-foreground transition-all hover:border-primary/40 hover:text-primary"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 px-3 py-1.5 text-[10px] font-bold text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary"
           >
             <ExternalLink size={12} /> Open at source
           </a>
@@ -555,10 +555,10 @@ function ChannelManager({
           placeholder="Filter channels…"
           className="w-full rounded-lg border border-border/40 bg-background/60 px-2.5 py-1.5 text-[10px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-primary"
         />
-        <span className="shrink-0 font-mono text-[9px] text-muted-foreground/60">{enabledIds.length} on</span>
+        <span className="shrink-0 font-mono text-[10px] text-muted-foreground/60">{enabledIds.length} on</span>
       </div>
 
-      <p className="text-[9px] leading-relaxed text-muted-foreground/60">
+      <p className="text-[10px] leading-relaxed text-muted-foreground/60">
         Click a channel to enable it. Click the star to make it the default for new cards.
       </p>
 
@@ -566,7 +566,7 @@ function ChannelManager({
         <p className="py-3 text-center text-[10px] italic text-muted-foreground/60">No channels match “{filter}”.</p>
       ) : groups.map(([category, list]) => (
         <div key={category}>
-          <p className="mb-1 text-[8px] font-bold uppercase tracking-widest text-muted-foreground/50">
+          <p className="mb-1 text-[10px] font-bold tracking-normal text-muted-foreground/50">
             {LIVE_CATEGORY_LABEL[category]}
           </p>
           <div className="flex flex-wrap gap-1">
@@ -586,7 +586,7 @@ function ChannelManager({
                 <span
                   key={c.id}
                   className={cn(
-                    'inline-flex items-center rounded-lg border text-[10px] font-semibold transition-all',
+                    'inline-flex items-center rounded-lg border text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform]',
                     on ? 'border-primary/40 bg-primary/10' : 'border-border/40 bg-transparent',
                   )}
                 >
@@ -598,7 +598,7 @@ function ChannelManager({
                     title={on ? `Disable ${c.name}` : `Enable ${c.name}`}
                   >
                     {c.name}
-                    {c.region && <span className="ml-1 text-[8px] text-muted-foreground/50">{c.region}</span>}
+                    {c.region && <span className="ml-1 text-[10px] text-muted-foreground/50">{c.region}</span>}
                   </button>
                   {on && (
                     <button
@@ -629,7 +629,7 @@ function ChannelManager({
 
       {/* Advanced: user-supplied official sources only. */}
       <div className="space-y-1.5 border-t border-border/20 pt-2.5">
-        <p className="text-[8px] font-bold uppercase tracking-widest text-muted-foreground/50">Custom source (advanced)</p>
+        <p className="text-[10px] font-bold tracking-normal text-muted-foreground/50">Custom source (advanced)</p>
         <div className="flex flex-wrap items-center gap-1.5">
           <input
             value={customInput}
@@ -648,22 +648,22 @@ function ChannelManager({
             type="button"
             onClick={submitCustom}
             disabled={!customInput.trim()}
-            className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-[10px] font-bold text-primary transition-all hover:bg-primary/20 disabled:cursor-default disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-[10px] font-bold text-primary transition-[color,background-color,border-color,opacity,transform] hover:bg-primary/20 disabled:cursor-default disabled:opacity-40 cursor-pointer"
           >
             <Plus size={11} /> Add
           </button>
         </div>
         {customError ? (
-          <p className="flex items-center gap-1 text-[9px] text-rose-400">
+          <p className="flex items-center gap-1 text-[10px] text-rose-400">
             <AlertCircle size={10} /> Not a recognised source. Use a YouTube channel ID (UC…), @handle, video id, or an allowlisted embed URL.
           </p>
         ) : (
-          <p className="text-[9px] text-muted-foreground/50">
+          <p className="text-[10px] text-muted-foreground/50">
             Only official broadcasters&rsquo; own feeds. The app never proxies or restreams.
           </p>
         )}
         {custom.length > 0 && (
-          <p className="text-[9px] text-muted-foreground/60">{custom.length} custom source{custom.length === 1 ? '' : 's'} configured.</p>
+          <p className="text-[10px] text-muted-foreground/60">{custom.length} custom source{custom.length === 1 ? '' : 's'} configured.</p>
         )}
       </div>
     </div>

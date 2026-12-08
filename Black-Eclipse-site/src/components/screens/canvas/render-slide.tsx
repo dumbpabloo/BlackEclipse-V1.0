@@ -45,7 +45,7 @@ function MiniChart({ chart, tokens }: { chart: DeckChart & { available?: boolean
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-1 rounded border border-dashed"
         style={{ borderColor: tokens.border, background: tokens.surface, color: tokens.muted }}>
-        <span className="font-semibold uppercase tracking-wider" style={{ fontSize: '1.6cqw' }}>Unavailable</span>
+        <span className="font-semibold tracking-normal" style={{ fontSize: '1.6cqw' }}>Unavailable</span>
         <span style={{ fontSize: '1.1cqw' }}>{chart.unavailableReason ?? 'no chart data'}</span>
       </div>
     );
@@ -306,7 +306,7 @@ export function SlideStage({ deck, slide, page, className, interactive = false }
               className="h-full w-full" style={{ objectFit: slide.image.fit === 'contain' ? 'contain' : 'cover' }} />
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-1" style={{ color: tokens.muted, fontSize: '1.2cqw' }}>
-              <span className="font-semibold uppercase tracking-wider" style={{ fontSize: '1.3cqw' }}>Image unavailable</span>
+              <span className="font-semibold tracking-normal" style={{ fontSize: '1.3cqw' }}>Image unavailable</span>
               <span>{slide.image.alt || 'no image artifact'}</span>
             </div>
           )}

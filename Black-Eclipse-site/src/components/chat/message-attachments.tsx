@@ -40,7 +40,7 @@ export function MessageAttachments({
                 {att.pasted ? 'Pasted text' : att.name}
               </span>
               {att.pasted && (
-                <span className="rounded-full border border-border/50 px-1 py-px text-[8.5px] font-medium uppercase tracking-wide text-muted-foreground">
+                <span className="rounded-full border border-border/50 px-1 py-px text-[8.5px] font-medium tracking-wide text-muted-foreground">
                   pasted
                 </span>
               )}

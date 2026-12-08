@@ -34,7 +34,7 @@ export function CompactSummary({
       <div className="flex items-center gap-2">
         <FlaskConical className="h-3.5 w-3.5 text-primary" />
         <span className="text-[11px] font-semibold text-foreground">Strategy summary</span>
-        <span className="ml-auto font-mono text-[9px] text-muted-foreground">
+        <span className="ml-auto font-mono text-[10px] text-muted-foreground">
           {saved ? `${saved.id} · v${saved.version ?? saved.latestVersion}` : 'unsaved draft'}
         </span>
       </div>
@@ -43,7 +43,7 @@ export function CompactSummary({
         <div className="mt-2 grid grid-cols-3 gap-2">
           {METRICS.map((key) => (
             <div key={key} className="rounded-lg bg-black/20 px-2 py-1">
-              <p className="text-[8px] uppercase text-muted-foreground">{key.replace(/_/g, ' ')}</p>
+              <p className="text-[10px] text-muted-foreground">{key.replace(/_/g, ' ')}</p>
               <p className="font-mono text-[11px] text-foreground">
                 {formatMetric(key, result.metrics[key])}
               </p>
@@ -58,13 +58,13 @@ export function CompactSummary({
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {edge ? (
-          <span className="rounded-md border border-primary/40 bg-primary/10 px-1.5 py-0.5 font-mono text-[9px] text-primary">
+          <span className="rounded-md border border-primary/40 bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] text-primary">
             grade {edge.verdict.grade}
           </span>
         ) : null}
         <span
           className={cn(
-            'rounded-md border px-1.5 py-0.5 font-mono text-[9px] uppercase',
+            'rounded-md border px-1.5 py-0.5 font-mono text-[10px]',
             health.state === 'fresh'
               ? 'border-emerald-500/30 text-emerald-400'
               : health.state === 'stale'
@@ -76,7 +76,7 @@ export function CompactSummary({
         >
           paper {health.state}
         </span>
-        <span className="text-[9px] text-muted-foreground">{health.headline}</span>
+        <span className="text-[10px] text-muted-foreground">{health.headline}</span>
       </div>
     </section>
   );

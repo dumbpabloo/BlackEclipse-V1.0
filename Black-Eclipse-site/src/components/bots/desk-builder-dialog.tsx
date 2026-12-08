@@ -276,7 +276,7 @@ export function DeskBuilderDialog({
           )}
 
           <div className="flex items-center justify-between pt-1">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="text-[11px] font-medium tracking-wide text-muted-foreground">
               Stages ({draft.stages.length})
             </div>
             <Button size="sm" variant="outline" onClick={addStage}>

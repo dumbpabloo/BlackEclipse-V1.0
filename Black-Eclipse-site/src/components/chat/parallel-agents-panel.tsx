@@ -127,7 +127,7 @@ function ChildRow({ child, compact }: { child: DelegationChildView; compact: boo
         >
           <div
             className={cn(
-              'h-full rounded-full transition-all duration-500',
+              'h-full rounded-full transition-[color,background-color,border-color,opacity,transform] duration-500',
               failed ? 'bg-red-400/70' : child.status === 'completed' ? 'bg-emerald-400/80' : 'bg-primary/80',
               percent == null && running && 'animate-pulse',
             )}
