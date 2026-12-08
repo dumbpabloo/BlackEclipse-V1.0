@@ -50,6 +50,21 @@ def test_summary_measures_setup_ttft_and_cadence():
     assert summary["totalMs"] == 1650
 
 
+def test_summary_measures_model_and_retrieval_time():
+    timings = RunTimings()
+    timings.observe("run.started", {}, at=0.0)
+    timings.observe("model.requested", {}, at=0.5)
+    timings.observe("model.completed", {}, at=2.0)  # 1 500 ms in the model
+    timings.observe("retrieval.source_start", {"source": "VAULT"}, at=2.0)
+    timings.observe("retrieval.source_unavailable", {"source": "VAULT"}, at=5.0)
+    timings.observe("retrieval.source_start", {"source": "WEB"}, at=5.0)
+    timings.observe("retrieval.source_ok", {"source": "WEB"}, at=5.5)
+    summary = timings.summary(at=6.0)
+    assert summary["modelMs"] == 1_500
+    assert summary["retrievalAttempts"] == 2
+    assert summary["retrievalMs"] == 3_500
+
+
 def test_summary_omits_what_was_never_observed():
     timings = RunTimings(FakeClock())
     timings.observe("run.started", {})
