@@ -439,6 +439,14 @@ async def _shutdown() -> None:
     except Exception:  # noqa: BLE001 - shutdown must never raise
         log.warning("analysis kernel shutdown failed", exc_info=True)
     await service.stop_terminal()
+    # Close the shared front-door HTTP pool LAST, after every subsystem that can
+    # still fetch through it. Rebuilt lazily if a later lifespan re-enters.
+    try:
+        from .bridge import close_shared_http_client  # noqa: PLC0415
+
+        await close_shared_http_client()
+    except Exception:  # noqa: BLE001 - shutdown must never raise
+        log.warning("shared HTTP client shutdown failed", exc_info=True)
     # Release SQLite connections LAST, once every subsystem is idle. The pool
     # reconnects lazily, so a later lifespan entry still works.
     try:

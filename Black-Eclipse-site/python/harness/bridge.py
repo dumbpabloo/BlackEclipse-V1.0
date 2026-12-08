@@ -19,6 +19,61 @@ from .tools import DataBridge
 log = logging.getLogger("harness.service")
 
 
+# ── one warm HTTP pool for every front-door call ────────────────────────────
+# Creating an httpx.AsyncClient is expensive: it builds an SSL context and loads
+# the trust store. Measured on Windows: p50 114 ms for construction and 255 ms
+# for a per-request client round-trip, versus 4.9 ms for a shared client. The
+# bridge is on every retrieval/tool path, so a client per fetch was pure latency
+# (up to ~14 s in one traced run).
+#
+# The pool is owned by the process, not by a request. It is rebound when the
+# running event loop changes (tests, a restarted loop) and closed from the
+# runtime's lifespan shutdown.
+_SHARED_CLIENT: Optional[Any] = None
+_SHARED_LOOP: Optional[asyncio.AbstractEventLoop] = None
+
+#: Room for concurrent runs without exhausting sockets. The front door is
+#: loopback, and a run fans out at most a handful of reads at once.
+_HTTP_LIMITS = {"max_connections": 64, "max_keepalive_connections": 32, "keepalive_expiry": 30.0}
+
+
+def _shared_http_client() -> Any:
+    """The process-wide AsyncClient, created once per running event loop."""
+    global _SHARED_CLIENT, _SHARED_LOOP
+    import httpx  # local: keep this module import-light
+
+    loop = asyncio.get_running_loop()
+    client = _SHARED_CLIENT
+    if (
+        client is not None
+        and _SHARED_LOOP is loop
+        and not getattr(client, "is_closed", False)
+    ):
+        return client
+    client = httpx.AsyncClient(
+        # Timeouts are per request (structured reads and network reads differ),
+        # so the client itself carries no fixed timeout.
+        timeout=None,
+        limits=httpx.Limits(**_HTTP_LIMITS),
+    )
+    _SHARED_CLIENT = client
+    _SHARED_LOOP = loop
+    return client
+
+
+async def close_shared_http_client() -> None:
+    """Close the shared pool (runtime shutdown). Never raises."""
+    global _SHARED_CLIENT, _SHARED_LOOP
+    client, _SHARED_CLIENT, _SHARED_LOOP = _SHARED_CLIENT, None, None
+    closer = getattr(client, "aclose", None)
+    if closer is None:
+        return
+    try:
+        await closer()
+    except Exception:  # noqa: BLE001 - shutdown must never raise
+        log.warning("shared HTTP client close failed", exc_info=True)
+
+
 class HttpDataBridge(DataBridge):
     """Reads JDdS data through the thin TS bridge.
 
@@ -89,12 +144,13 @@ class HttpDataBridge(DataBridge):
         last_exc: Optional[Exception] = None
         for attempt in range(2):
             try:
-                async with httpx.AsyncClient(timeout=timeout) as client:
-                    response = await client.post(
-                        f"{self._base}/api/harness/data",
-                        headers=headers,
-                        json=payload,
-                    )
+                client = _shared_http_client()
+                response = await client.post(
+                    f"{self._base}/api/harness/data",
+                    headers=headers,
+                    json=payload,
+                    timeout=timeout,
+                )
                 if response.status_code >= 400:
                     return {"status": "UNAVAILABLE", "error": f"bridge HTTP {response.status_code}"}
                 data = response.json()
@@ -150,15 +206,18 @@ class HttpDataBridge(DataBridge):
         owns the vault), so it gets its own explicit, narrow seam rather than a
         write-capable `/api/harness/data`.
         """
-        import httpx
-
         headers = {"Content-Type": "application/json"}
         if self._token:
             headers["Authorization"] = f"Bearer {self._token}"
         url = f"{self._base}/{str(path).lstrip('/')}"
         try:
-            async with httpx.AsyncClient(timeout=self._NETWORK_TIMEOUT_S) as client:
-                response = await client.post(url, headers=headers, json=payload)
+            client = _shared_http_client()
+            response = await client.post(
+                url,
+                headers=headers,
+                json=payload,
+                timeout=self._NETWORK_TIMEOUT_S,
+            )
             if response.status_code >= 400:
                 return {"ok": False, "error": f"the front door refused the rows (HTTP {response.status_code})"}
             body = response.json()
@@ -168,4 +227,4 @@ class HttpDataBridge(DataBridge):
         return body if isinstance(body, dict) else {"ok": False, "error": "unreadable answer"}
 
 
-__all__ = ["HttpDataBridge"]
+__all__ = ["HttpDataBridge", "close_shared_http_client"]

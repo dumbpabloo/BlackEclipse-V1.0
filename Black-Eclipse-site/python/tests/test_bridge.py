@@ -136,6 +136,47 @@ async def test_price_history_serves_the_last_good_read_on_timeout(monkeypatch):
     assert third["status"] == "UNAVAILABLE"
 
 
+@pytest.mark.asyncio
+async def test_one_http_client_is_reused_across_fetches(monkeypatch):
+    """A per-request AsyncClient costs ~114 ms to build on Windows; reuse it."""
+    from harness.bridge import close_shared_http_client
+
+    await close_shared_http_client()
+
+    class _ReuseClient:
+        def __init__(self, factory):
+            self.factory = factory
+
+        async def post(self, *args, **kwargs):  # noqa: ANN002, ANN003
+            self.factory.calls += 1
+            self.factory.timeouts.append(kwargs.get("timeout"))
+            return _FakeResponse()
+
+        async def aclose(self):
+            return None
+
+    class _Factory:
+        def __init__(self):
+            self.built = 0
+            self.calls = 0
+            self.timeouts = []
+
+        def __call__(self, *args, **kwargs):  # noqa: ANN002, ANN003
+            self.built += 1
+            return _ReuseClient(self)
+
+    factory = _Factory()
+    monkeypatch.setattr(httpx, "AsyncClient", factory)
+    bridge = HttpDataBridge("http://127.0.0.1:3000", None)
+    await bridge.fetch("market_snapshot", {"symbol": "AAPL"})
+    await bridge.fetch("market_snapshot", {"symbol": "MSFT"})
+    assert factory.built == 1, "the second fetch must reuse the warm client"
+    assert factory.calls == 2
+    # The per-class timeout is passed on the request, not fixed on the client.
+    assert factory.timeouts == [HttpDataBridge._TIMEOUT_S, HttpDataBridge._TIMEOUT_S]
+    await close_shared_http_client()
+
+
 # --- the live lane's preflight -------------------------------------------
 from harness.evaluation import live_gate  # noqa: E402
 
