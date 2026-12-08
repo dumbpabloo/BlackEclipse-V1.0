@@ -138,6 +138,14 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
   hoveredCountryIsoRef.current = hoveredCountryIso;
   const geoReadyRef = useRef(false);
   /**
+   * Clicks that arrive right after a pan/orbit drag are drag releases, not
+   * selections. ECharts/zrender still emits `click` on button-up, so without
+   * this guard releasing a drag over a country selected it and the map read as
+   * "bugging out" mid-pan.
+   */
+  const clickGuardUntilRef = useRef(0);
+  const isDragClick = useCallback(() => performance.now() < clickGuardUntilRef.current, []);
+  /**
    * Equirectangular world texture for the 3D globe (drawn once per scheme, then
    * reused). The simple terminal surface is the only dark skin; light mode uses
    * its own palette.
@@ -255,7 +263,7 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
         chart = echarts.init(ref.current, undefined, { renderer: 'canvas' });
         chartRef.current = chart;
         setChartNonce((n) => n + 1);
-        bindLayerEvents(chart, layersRef.current, { onCountryClick: handleCountryClick, onCountryHover: handleCountryHover });
+        bindLayerEvents(chart, layersRef.current, { onCountryClick: handleCountryClick, onCountryHover: handleCountryHover, isDragClick });
         chart.setOption(buildMapOption({
           layers: layersRef.current, highlightPoints, selectedEventKey: selectedEventKeyRef.current,
           hoveredCountryIso: hoveredCountryIsoRef.current,
@@ -294,14 +302,14 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
     // `highlightPoints` is intentionally read at init only; the update effect
     // below handles later changes without a full recreate.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, glReady, handleCountryClick]);
+  }, [mode, glReady, handleCountryClick, isDragClick]);
 
   // Update the option in place when data changes (no recreate).
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || !geoReadyRef.current) return;
     if (mode === 'globe' && !glReady) return;
-    bindLayerEvents(chart, layers, { onCountryClick: handleCountryClick, onCountryHover: handleCountryHover });
+    bindLayerEvents(chart, layers, { onCountryClick: handleCountryClick, onCountryHover: handleCountryHover, isDragClick });
     // Only the series change here, so `replaceMerge: ['series']` is always valid
     // regardless of which base component (geo or globe) is active.
     // `visualMap` is part of the replace set so that turning the heatmap OFF
@@ -331,7 +339,53 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
     // the init effect builds the first option before `useDarkScheme` resolves,
     // so without this the light-scheme option could never be pushed to a chart
     // that has already been created.
-  }, [layers, highlightPoints, selectedEventKey, hoveredCountryIso, mode, scheme, skin, showCountryLabels, glReady, texVersion, box, chartNonce, handleCountryClick, handleCountryHover]);
+  }, [layers, highlightPoints, selectedEventKey, hoveredCountryIso, mode, scheme, skin, showCountryLabels, glReady, texVersion, box, chartNonce, handleCountryClick, handleCountryHover, isDragClick]);
+
+  // Track pointer travel so a released drag cannot also act as a click. A click
+  // that lands within 300 ms of a real drag is ignored by both the chart-level
+  // series/geo handler and the globe raycast handler.
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const zr = chart.getZr();
+    let pressed = false;
+    let downX = 0;
+    let downY = 0;
+    const onDown = (e: { offsetX?: number; offsetY?: number }) => {
+      pressed = true;
+      downX = e.offsetX ?? 0;
+      downY = e.offsetY ?? 0;
+      clickGuardUntilRef.current = 0;
+    };
+    const onMove = (e: {
+      offsetX?: number; offsetY?: number; buttons?: number; which?: number;
+      event?: { buttons?: number };
+    }) => {
+      if (!pressed) return;
+      const buttons = e.event?.buttons ?? e.buttons ?? e.which ?? 0;
+      if (!buttons) return;
+      const dx = (e.offsetX ?? 0) - downX;
+      const dy = (e.offsetY ?? 0) - downY;
+      if (dx * dx + dy * dy > 25) clickGuardUntilRef.current = Number.POSITIVE_INFINITY;
+    };
+    const release = () => {
+      if (!pressed) return;
+      pressed = false;
+      if (clickGuardUntilRef.current === Number.POSITIVE_INFINITY) {
+        clickGuardUntilRef.current = performance.now() + 300;
+      }
+    };
+    zr.on('mousedown', onDown);
+    zr.on('mousemove', onMove);
+    zr.on('mouseup', release);
+    zr.on('globalout', release);
+    return () => {
+      zr.off('mousedown', onDown);
+      zr.off('mousemove', onMove);
+      zr.off('mouseup', release);
+      zr.off('globalout', release);
+    };
+  }, [chartNonce]);
 
   /**
    * GLOBE country picking.
@@ -468,6 +522,7 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
 
     const onClick = (e: { offsetX: number; offsetY: number; target?: unknown }) => {
       if (e.target) return;
+      if (isDragClick()) return;
       const iso = pick(e.offsetX, e.offsetY);
       if (!iso) return;
       const name = featuresRef.current.find((f) => f.properties.iso2?.toUpperCase() === iso)?.properties.name ?? iso;
@@ -501,7 +556,7 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
       zr.off('globalout', onLeave);
       zr.off('mouseup', onUp);
     };
-  }, [mode, glReady, chartNonce, handleCountryClick]);
+  }, [mode, glReady, chartNonce, handleCountryClick, isDragClick]);
 
   const overlay = useMemo(() => {
     // A SCOPED loader, never `TopLoader`. TopLoader portals to `document.body`
