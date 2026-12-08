@@ -64,7 +64,7 @@ export function JournalReviews() {
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-serif text-lg font-semibold text-foreground">Reviews</h2>
+          <h2 className="text-lg font-semibold text-foreground">Reviews</h2>
           <p className="text-xs text-muted-foreground mt-0.5">Weekly performance reviews and your monthly trading wrapped.</p>
         </div>
         <TabBar
@@ -102,7 +102,7 @@ function WeeklyView({ weeks }: { weeks: WeekReview[] }) {
           <div key={w.periodStart} className="rounded-2xl glass-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
-                <h3 className="font-serif text-sm font-semibold text-foreground">
+                <h3 className="text-sm font-semibold text-foreground">
                   {fmtRange(w.periodStart, w.periodEnd)}
                 </h3>
                 <p className="font-mono text-[10px] text-muted-foreground">
@@ -183,11 +183,10 @@ function WrappedView({ wrapped }: { wrapped: Wrapped | null }) {
 
   return (
     <div className="rounded-2xl glass-card p-6 overflow-hidden relative">
-      <div className="absolute -top-16 -right-16 h-56 w-56 rounded-full bg-primary/10 blur-[70px] pointer-events-none" />
       <div className="relative z-10">
         <div className="flex items-center gap-2 mb-6">
           <Sparkles size={16} className="text-primary" />
-          <h3 className="font-serif text-2xl font-semibold text-foreground">Your {wrapped.label}</h3>
+          <h3 className="text-2xl font-semibold text-foreground">Your {wrapped.label}</h3>
         </div>
 
         <div className="flex flex-wrap items-end gap-8 mb-8">
@@ -246,7 +245,7 @@ function EmptyState({ text }: { text: string }) {
   return (
     <div className="rounded-2xl glass-card p-12 text-center">
       <MessageSquareText className="mx-auto text-primary" size={28} />
-      <h3 className="mt-3 font-serif text-base text-foreground">Nothing to review yet</h3>
+      <h3 className="mt-3 text-base text-foreground">Nothing to review yet</h3>
       <p className="mt-1 text-xs text-muted-foreground max-w-md mx-auto">{text}</p>
     </div>
   );
