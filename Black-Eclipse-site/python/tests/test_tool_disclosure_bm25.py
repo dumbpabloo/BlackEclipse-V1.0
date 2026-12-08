@@ -153,6 +153,22 @@ def test_enabled_disclosure_keeps_effectful_and_interactive_and_saves_tokens(mon
     assert "tool_search" in plan.catalogue_block
 
 
+def test_bound_schema_budget_removes_read_only_tools_only(monkeypatch):
+    """The hard bound budget never hides an effectful/interactive tool."""
+    monkeypatch.setenv("HARNESS_TOOL_DISCLOSURE", "on")
+    monkeypatch.setenv("HARNESS_BOUND_SCHEMA_BUDGET_TOKENS", "200")
+    reg = _registry(400)
+    allowed = set(reg.names())
+    plan = resolve_disclosure(allowed, reg, window=128_000, query="prices and volume")
+    assert plan.enabled
+    assert plan.bound_budget == 200
+    assert plan.budget_removed > 0
+    assert len(plan.allowed or ()) < len(allowed)
+    assert "portfolio_write" in plan.allowed  # effectful
+    assert "ask_user" in plan.allowed  # interactive
+    assert "market_read_399" in plan.hidden
+
+
 def test_coding_read_tools_stay_bound_on_a_coding_surface(monkeypatch):
     """A coding turn must keep its read/search/inspect tools without a discovery hop."""
     monkeypatch.setenv("HARNESS_TOOL_DISCLOSURE", "on")

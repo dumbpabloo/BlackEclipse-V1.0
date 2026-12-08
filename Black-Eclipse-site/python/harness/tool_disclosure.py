@@ -60,6 +60,21 @@ TIER3_TOKENS = 500
 #: above this budget the read-only long tail is hidden (and stays reachable).
 ABSOLUTE_SCHEMA_BUDGET_TOKENS = 20_000
 
+#: Hard ceiling for the BOUND schema after disclosure. `ABSOLUTE` decides
+#: WHETHER to narrow; this decides HOW FAR. Only discretionary READ-ONLY tools
+#: are removed (effectful, interactive and CORE tools stay bound by invariant),
+#: so the floor is their collective schema cost. Override with
+#: HARNESS_BOUND_SCHEMA_BUDGET_TOKENS.
+BOUND_SCHEMA_BUDGET_TOKENS = 20_000
+
+
+def _bound_budget_tokens(environ: Optional[Mapping[str, str]] = None) -> int:
+    try:
+        raw = int((environ or os.environ).get("HARNESS_BOUND_SCHEMA_BUDGET_TOKENS") or 0)
+        return raw if raw > 0 else BOUND_SCHEMA_BUDGET_TOKENS
+    except (TypeError, ValueError):
+        return BOUND_SCHEMA_BUDGET_TOKENS
+
 #: Read-only tools that stay bound even when the turn's query ranks nothing
 #: (greetings, one-word turns): the ordinary data path must never require a
 #: discovery round-trip. Only names present in the allowlist are kept.
@@ -130,6 +145,9 @@ class DisclosurePlan:
     hidden: tuple[str, ...] = ()
     advertised: tuple[str, ...] = ()
     schema_tokens: int = 0
+    bound_tokens: int = 0
+    bound_budget: int = 0
+    budget_removed: int = 0
     catalogue_tokens: int = 0
     saved_tokens: int = 0
     window: Optional[int] = None
@@ -146,6 +164,9 @@ class DisclosurePlan:
             "hiddenTools": len(self.hidden),
             "advertisedTools": len(self.advertised),
             "toolSchemaTokens": self.schema_tokens,
+            "boundSchemaTokens": self.bound_tokens,
+            "boundBudgetTokens": self.bound_budget,
+            "budgetRemoved": self.budget_removed,
             "catalogueTokens": self.catalogue_tokens,
             "savedTokens": self.saved_tokens,
             "window": self.window,
@@ -244,6 +265,49 @@ def _must_bind(tool: Any) -> bool:
     return str(getattr(tool, "permission", "read")) != "read"
 
 
+def _fit_bound_budget(
+    kept: set[str],
+    allowed: set[str],
+    registry: Any,
+    ranked_order: list[str],
+    budget: int,
+) -> tuple[set[str], int]:
+    """Remove discretionary READ-ONLY tools until the bound schema fits.
+
+    Effectful, interactive and CORE tools are never removed: hiding one would
+    put it outside `tool_invoke`'s read-only reach. Removal order is deliberate:
+    unranked tools first (the focus set's long tail), then ranked tools from the
+    WORST rank backwards. That keeps the query-relevant tools longest.
+    """
+    must: set[str] = set()
+    for name in allowed:
+        tool = registry.get(name) if hasattr(registry, "get") else None
+        if tool is not None and _must_bind(tool):
+            must.add(name)
+    protected = must | (CORE_TOOLS & allowed)
+    discretionary = [name for name in kept if name not in protected]
+    if not discretionary:
+        return kept, 0
+
+    rank_index = {name: index for index, name in enumerate(ranked_order)}
+    unranked = sorted((n for n in discretionary if n not in rank_index), reverse=True)
+    ranked_tail = sorted(
+        (n for n in discretionary if n in rank_index),
+        key=lambda n: rank_index[n],
+        reverse=True,
+    )
+    costs = {name: schema_tokens({name}, registry) for name in discretionary}
+    total = schema_tokens(kept & allowed, registry)
+    removed = 0
+    for name in [*unranked, *ranked_tail]:
+        if total <= budget:
+            break
+        kept.discard(name)
+        total -= costs.get(name, 0)
+        removed += 1
+    return kept, removed
+
+
 def resolve_disclosure(
     allowed: Optional[set[str]],
     registry: Any,
@@ -284,6 +348,10 @@ def resolve_disclosure(
 
     eager = schema_tokens(allowed, registry)
     plan.schema_tokens = eager
+    # Record the bound cost even when no narrowing happens, so a reader can
+    # compare it with the eager figure without inferring it.
+    plan.bound_tokens = eager
+    plan.bound_budget = _bound_budget_tokens(environ)
     if mode == "auto":
         if window:
             if eager < int(window * threshold / 100):
@@ -319,6 +387,7 @@ def resolve_disclosure(
         tool for tool in readable
         if str(getattr(tool, "name", "")) not in kept
     ]
+    ranked_order: list[str] = []
     if remaining and plan.max_read_tools:
         if str(query or "").strip():
             ranked = rank_tools(query, remaining, plan.max_read_tools)
@@ -326,7 +395,13 @@ def resolve_disclosure(
             ranked = sorted(remaining, key=lambda tool: str(getattr(tool, "name", "")))[
                 : plan.max_read_tools
             ]
-        kept |= {str(getattr(tool, "name", "")) for tool in ranked}
+        ranked_order = [str(getattr(tool, "name", "")) for tool in ranked]
+        kept |= set(ranked_order)
+
+    # `ABSOLUTE_SCHEMA_BUDGET_TOKENS` decides IF we narrow; this budget decides
+    # HOW FAR. Read-only tools only, so the safety surface is unchanged.
+    budget = plan.bound_budget
+    kept, budget_removed = _fit_bound_budget(kept, set(allowed), registry, ranked_order, budget)
 
     hidden_tools = [
         tool for tool in readable
@@ -346,6 +421,9 @@ def resolve_disclosure(
     plan.allowed = narrowed
     plan.hidden = tuple(str(getattr(tool, "name", "")) for tool in hidden_tools)
     plan.advertised = tuple(sorted(narrowed))
+    plan.bound_tokens = narrowed_tokens
+    plan.bound_budget = budget
+    plan.budget_removed = budget_removed
     plan.catalogue_tokens = catalogue_tokens
     plan.catalogue_block = block
     plan.saved_tokens = max(0, eager - narrowed_tokens - catalogue_tokens)
