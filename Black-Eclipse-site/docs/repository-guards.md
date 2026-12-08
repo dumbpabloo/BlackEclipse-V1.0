@@ -1,31 +1,77 @@
 ---
 title: Repository Guards
 status: Current
-last-verified: 2026-11-16
+last-verified: 2026-12-07
 ---
 
 # Repository Guards
 
-What stops an accidental `--force`, a stray secret, or an unannounced change from
-reaching the remote — and what still needs a GitHub plan change.
+What stops an accidental `--force`, a stray secret, an unannounced change, or a
+squash-merged branch from reaching `main`.
 
-## The gap GitHub shows you
+## Server-side guards (active)
 
-GitHub prints **"Your main branch isn't protected"** on
-`Settings → Branches` for this repository because it has **no branch protection
-rule and no ruleset** on `main`. Both APIs answer `403`:
+The repository is **public**, so GitHub enforces rulesets for free. The
+`protect-main` ruleset (versioned at `.github/ruleset.json`, imported
+2026-11-17) applies to `~DEFAULT_BRANCH` with:
 
-> Upgrade to GitHub Pro or make this repository public to enable this feature.
+| Rule | Value |
+|---|---|
+| Restrict deletions | on |
+| Block force pushes | on |
+| Require a pull request | on, 0 required approvals today (the file records the intended public posture; bump it when a second maintainer exists) |
+| Required status checks | `typecheck * lint * unit * python * evals`, `python suite (windows)`, `merge-base guard` - **strict** (the branch must be up to date before merging) |
+| Allowed merge methods | **merge only** (squash and rebase are disabled) |
+| Bypass list | one `RepositoryRole` admin actor, `always`, so a solo maintainer and a parallel agent session are not locked out |
 
-That is not a configuration mistake. The repository is **private**, and GitHub
-only enforces server-side branch protection for private repositories on a paid
-plan. No token, script, or workflow can turn it on for free.
+A bypass is a deliberate act; everything below catches mistakes.
 
-Server-side protection is the only thing that stops a **deliberate** actor with
-push access. Everything in this repository is a guard against **mistakes**, and
-is honest about it.
+## Merge policy: merge commits only (ADR-088)
 
-## What runs today (free, per clone)
+`main` only accepts **merge commits**. Squash- and rebase-merges rewrite history:
+the branch keeps commits `main` never sees, so `main` stops being an ancestor of
+the branch. On 2026-12-07 that left **49 pushed commits invisible on `main`** -
+PR #34 had been squash-merged while the branch kept its original commits, so the
+next PR reported `CONFLICTING` with an identical tree on both sides and GitHub
+offered no way to merge it.
+
+Three layers keep that from recurring:
+
+1. **Repository setting** - squash and rebase merge are disabled
+   (`allow_squash_merge=false`, `allow_rebase_merge=false`,
+   `allow_merge_commit=true`). This is a repository setting, not part of the
+   ruleset, so re-apply it if the repository is ever recreated.
+2. **Ruleset** - `allowed_merge_methods: ["merge"]` plus the required
+   `merge-base guard` check.
+3. **Guard** - `Black-Eclipse-site/scripts/check-branch-sync.js`
+   (`npm run check:branch-sync`, the `merge-base` job in
+   `.github/workflows/ci.yml`, and a step in `npm run check:all`). It fails when
+   the base tip is not an ancestor of the head **and** the branch carries:
+   - the **squash** signature: the base tip's tree already exists in the
+     branch's history (same content, different commit), or
+   - the **rebase** signature: `git cherry` reports every branch commit as
+     patch-equivalent to one upstream.
+
+   It prints the exact repair: `git merge origin/main -X ours`, then push. A
+   branch that is merely behind `main` passes - merging the base in is the
+   normal, correct action.
+
+If a squash somehow lands anyway, reset the branch onto `main` before the next
+commit; do not keep building on the old SHAs.
+
+Re-apply the settings and the ruleset from a clone:
+
+```sh
+gh api -X PATCH repos/OWNER/REPO \
+  -f allow_squash_merge=false -f allow_rebase_merge=false -f allow_merge_commit=true
+
+gh api -X PUT repos/OWNER/REPO/rulesets/<id> --input .github/ruleset.json
+```
+
+The ruleset file does not apply itself; editing it changes tracked content only.
+Re-import after every edit so the live settings match git.
+
+## Local hooks (free, per clone)
 
 `.githooks/` is the committed hook directory; `core.hooksPath` is pointed at it by
 `scripts/install-git-hooks.js`, which runs from `postinstall`, so a fresh
@@ -37,10 +83,9 @@ is honest about it.
 | `commit-msg` | a non-doc change committed without a `docs/CHANGELOG.md` entry | `SKIP_CHANGELOG_CHECK=1` |
 | `pre-push` | **deleting** or **rewriting** (non-fast-forward) `main` | `SKIP_PUSH_GUARD=1` |
 
-`pre-push` covers the two operations the GitHub banner names — force push and
-deletion — on the branches that matter. It reads the ref-update lines git feeds
-it, so it sees the real remote tip; a normal fast-forward push is untouched.
-Protected branches are `main` plus `PUSH_GUARD_BRANCHES` (space-separated).
+`pre-push` reads the ref-update lines git feeds it, so it sees the real remote
+tip; a normal fast-forward push is untouched. Protected branches are `main` plus
+`PUSH_GUARD_BRANCHES` (space-separated).
 
 Limits, stated plainly:
 
@@ -51,51 +96,5 @@ Limits, stated plainly:
   forced.
 - A **worktree** shares the main clone's hooks and config, so guards apply there
   too.
-
-## The actual fix: two options
-
-1. **Make the repository public** — free protection, but the source is public.
-   Usually the wrong trade for this project.
-2. **Upgrade the account to GitHub Pro** (`Settings → Billing`, ~$4/month for an
-   individual) — unlocks rulesets and branch protection on private repositories,
-   which are then enforced by GitHub, not by a hook.
-
-After the upgrade, the ruleset to create on `main`:
-
-| Rule | Value |
-|---|---|
-| Restrict deletions | on |
-| Block force pushes | on |
-| Require a pull request | on, **1** required approval (`.github/ruleset.json`) |
-| Required status check | `typecheck · lint · unit · python · evals` (the `ci` job in `.github/workflows/ci.yml`), strict |
-| Bypass list | empty |
-
-The approval count is **1, not 0**, because a public repository's merge queue is
-an untrusted input: a second pair of eyes is the point of publishing. A solo
-maintainer who needs to merge their own PR must either get a review or
-temporarily lower the count in the GitHub UI; the committed file is the intended
-public posture, not a promise that a second maintainer exists yet. Re-point the
-API URL below if the repository is recreated during the public release.
-
-Then `main` can only move forward through a green PR, and the `main`-rewrite
-recovery branches (`backup/main-wip-*`) stop being a recurring need.
-
-The intended ruleset is versioned at `.github/ruleset.json` so the exact
-configuration is reviewable and reproducible instead of living only in the
-GitHub UI. Import it with **Settings → Rules → Rulesets → New ruleset → Import a
-ruleset**, or apply it with one API call:
-
-```sh
-curl -X POST -H "Authorization: Bearer $GITHUB_TOKEN" \
-  -H "Accept: application/vnd.github+json" \
-  https://api.github.com/repos/dumbpabloo/BlackEclipse-V1.0/rulesets \
-  -d @.github/ruleset.json
-```
-
-Importing is still a manual, one-time step: the file does not apply itself, and
-it has no effect on the Free plan (the API answers `403`). Creating the ruleset
-changes repository settings, not tracked content, so re-running the import after
-editing the file is how the settings stay in sync with git.
-
-Keep `git push` direct-to-`main` until the ruleset exists; the pre-push guard
-allows fast-forwards, so the current workflow keeps working.
+- Server-side rules are the only thing that stops a deliberate actor with push
+  access. The bypass actor can override them by design.
