@@ -20,6 +20,20 @@ class PythonRuntime(BaseRuntime):
     def __init__(self, *, project_root: Optional[Path] = None) -> None:
         self._project_root = project_root
 
+    @staticmethod
+    def _env(root: Path, workdir: Optional[Path] = None) -> dict[str, str]:
+        """Runtime env for build/test.
+
+        Bytecode writes are disabled. This matters for the verify loop: a fix
+        that changes one operator (`a - b` -> `a + b`) keeps the SAME size and
+        often the same one-second mtime, so CPython can reuse a stale
+        `__pycache__/calc.pyc` and the "fixed" test keeps failing. The build
+        step forces a fresh compile (`compileall -f`); the test step then never
+        writes bytecode of its own. (A `PYTHONPYCACHEPREFIX` was tried first,
+        but the nested cache path exceeds Windows' MAX_PATH on deep temp dirs.)
+        """
+        return {"PYTHONPATH": str(root), "PYTHONDONTWRITEBYTECODE": "1"}
+
     def available(self) -> bool:
         return bool(self.resolve(None))
 
@@ -48,11 +62,11 @@ class PythonRuntime(BaseRuntime):
         if getattr(request, "code", ""):
             staged = self._stage(workdir, "main.py", request.code)
             argv = [interpreter, str(staged), *list(getattr(request, "args", []) or [])]
-            return PreparedCommand(argv=argv, cwd=workdir, env={"PYTHONPATH": str(workdir)}, description="python inline", cleanup=[workdir])
+            return PreparedCommand(argv=argv, cwd=workdir, env=self._env(workdir, workdir), description="python inline", cleanup=[workdir])
         entrypoint = getattr(request, "entrypoint", "") or "main.py"
         target = (root / entrypoint).resolve()
         argv = [interpreter, str(target), *list(getattr(request, "args", []) or [])]
-        return PreparedCommand(argv=argv, cwd=root, env={"PYTHONPATH": str(root)}, description=f"python {entrypoint}")
+        return PreparedCommand(argv=argv, cwd=root, env=self._env(root, workdir), description=f"python {entrypoint}")
 
     def build(self, root: Path, project: Optional[ProjectInfo], workdir: Path) -> Optional[PreparedCommand]:
         """Python has no compile step, but `python -m py_compile` validates syntax."""
@@ -62,8 +76,8 @@ class PythonRuntime(BaseRuntime):
         py_files = list(self._iter_files(root, (".py",), limit=200))
         if not py_files:
             return None
-        argv = [interpreter, "-m", "compileall", "-q", *py_files[:50]]
-        return PreparedCommand(argv=argv, cwd=root, env={"PYTHONPATH": str(root)}, description="python compileall")
+        argv = [interpreter, "-m", "compileall", "-f", "-q", *py_files[:50]]
+        return PreparedCommand(argv=argv, cwd=root, env=self._env(root, workdir), description="python compileall")
 
     def test(self, root: Path, project: Optional[ProjectInfo], test_policy: Optional[dict[str, Any]], workdir: Path) -> Optional[PreparedCommand]:
         interpreter = self.resolve(project)
@@ -74,10 +88,10 @@ class PythonRuntime(BaseRuntime):
         files = list(policy.get("files") or [])
         if framework == "unittest":
             argv = [interpreter, "-m", "unittest", "discover", "-v", *files]
-            return PreparedCommand(argv=argv, cwd=root, env={"PYTHONPATH": str(root)}, description="python unittest")
+            return PreparedCommand(argv=argv, cwd=root, env=self._env(root, workdir), description="python unittest")
         # Default to pytest (the harness's own choice); it is discovered by import.
         argv = [interpreter, "-m", "pytest", "-q", *files]
-        return PreparedCommand(argv=argv, cwd=root, env={"PYTHONPATH": str(root)}, description="python pytest")
+        return PreparedCommand(argv=argv, cwd=root, env=self._env(root, workdir), description="python pytest")
 
     def discover_tests(self, root: Path, project: Optional[ProjectInfo]) -> list[str]:
         found: list[str] = []
