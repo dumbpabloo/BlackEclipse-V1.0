@@ -673,7 +673,7 @@ export function Settings({
         <div className="flex items-center gap-3 px-5 h-16 border-b border-border/10">
           <IconBadge icon={Cog} size="sm" />
           <div>
-            <p className="font-serif text-sm font-semibold leading-none text-foreground">Settings</p>
+            <p className="text-sm font-semibold leading-none text-foreground">Settings</p>
             <p className="text-[10px] text-muted-foreground mt-1 tracking-wide">BlackEclipse Console</p>
           </div>
         </div>
@@ -985,7 +985,7 @@ export function Settings({
                             className={cn(
                               "w-full flex items-center justify-between gap-3 py-3.5 px-4 rounded-xl border transition-[color,background-color,border-color,opacity,transform] cursor-pointer text-left group",
                               active
-                                ? "bg-primary/10 border-primary/40 shadow-sm shadow-primary/10"
+                                ? "border-border/50 bg-white/[0.04]"
                                 : "glass-card-subtle border-border/20 hover:border-border/40 hover:bg-accent/30"
                             )}
                           >
@@ -1014,7 +1014,7 @@ export function Settings({
                               className={cn(
                                 "shrink-0",
                                 active
-                                  ? "text-primary bg-primary/10 border-primary/20"
+                                  ? "text-foreground bg-white/[0.05] border-border/40"
                                   : "text-muted-foreground bg-muted/40 border-transparent"
                               )}
                             >
