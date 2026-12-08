@@ -501,13 +501,19 @@ class ToolTurn:
                     data=getattr(slot.result, "data", None),
                 )
                 out_messages.append(
-                    ToolMessage(content=slot.result_text, tool_call_id=slot.call_id)
+                    ToolMessage(
+                        content=slot.result_text, tool_call_id=slot.call_id,
+                        name=slot.name,
+                    )
                 )
                 continue
 
             if slot.mode in ("budget", "duplicate"):
                 out_messages.append(
-                    ToolMessage(content=slot.result_text, tool_call_id=slot.call_id)
+                    ToolMessage(
+                        content=slot.result_text, tool_call_id=slot.call_id,
+                        name=slot.name,
+                    )
                 )
                 continue
             if slot.mode == "unknown":
@@ -528,12 +534,18 @@ class ToolTurn:
                     "reason": "outcome_unknown", "reconcile": True,
                 })
                 out_messages.append(
-                    ToolMessage(content=slot.result_text, tool_call_id=slot.call_id)
+                    ToolMessage(
+                        content=slot.result_text, tool_call_id=slot.call_id,
+                        name=slot.name,
+                    )
                 )
                 continue
             if slot.mode in ("halted", "skipped", "preflight"):
                 out_messages.append(
-                    ToolMessage(content=slot.result_text, tool_call_id=slot.call_id)
+                    ToolMessage(
+                        content=slot.result_text, tool_call_id=slot.call_id,
+                        name=slot.name,
+                    )
                 )
                 continue
 
@@ -628,7 +640,10 @@ class ToolTurn:
                 data=getattr(result, "data", None),
             )
             out_messages.append(
-                ToolMessage(content=result.text, tool_call_id=slot.call_id)
+                ToolMessage(
+                    content=result.text, tool_call_id=slot.call_id,
+                    name=slot.name,
+                )
             )
             data = getattr(result, "data", None)
             media = data.get("media") if isinstance(data, dict) else None
@@ -658,12 +673,24 @@ class ToolTurn:
         # Accumulate the route memory the answer guard needs: a name the run has
         # already called is never suggested again, and a route that answered
         # UNAVAILABLE is named as exhausted rather than retried unchanged.
-        turn_tools = [str(slot.name) for slot in slots]
-        turn_unavailable = [
-            str(slot.name) for slot in slots
-            if (slot.result is not None and not slot.result.ok)
-            or str(slot.result_text or "").lstrip().lower().startswith("unavailable")
-        ]
+        # Record the INNER target of a lazy `tool_invoke` too. Otherwise answer
+        # recovery sees only "tool_invoke" as used and keeps suggesting a route
+        # the run already exhausted inside the dispatcher.
+        turn_tools: list[str] = []
+        turn_unavailable: list[str] = []
+        for slot in slots:
+            turn_tools.append(str(slot.name))
+            inner = invoked_call(slot.name, slot.args) if isinstance(slot.args, dict) else None
+            if inner:
+                turn_tools.append(str(inner[0]))
+            failed = (
+                (slot.result is not None and not slot.result.ok)
+                or str(slot.result_text or "").lstrip().lower().startswith("unavailable")
+            )
+            if failed:
+                turn_unavailable.append(str(slot.name))
+                if inner:
+                    turn_unavailable.append(str(inner[0]))
         tools_used = sorted(set([*(state.get("tools_used") or []), *turn_tools]))
         unavailable_tools = sorted(set([
             *(state.get("unavailable_tools") or []), *turn_unavailable,

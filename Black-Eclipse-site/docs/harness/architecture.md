@@ -1,7 +1,7 @@
 ---
 title: Harness Architecture
 status: Current
-last-verified: 2026-12-07
+last-verified: 2026-12-08
 ---
 
 # Harness Architecture
@@ -1396,6 +1396,19 @@ at 200k chars, flagged in the row). `RunLineage.save_messages` is idempotent and
 deletes a stale tail; `load_messages` restores it. Resume prefers the cursor and
 falls back to the bounded 60-message legacy tail, so checkpoints written before
 this change still resume. A 200-step run therefore keeps its early evidence.
+
+**A rewritten message keeps its identity (pruning invariant).** The graph state
+declares `messages: Annotated[list[BaseMessage], add_messages]`, so LangGraph
+merges by message `id`. Any node that returns a *modified* message list must
+preserve the original `id` (or emit a `RemoveMessage`); a replacement with a new
+id is appended, not replaced. `context/pruning.py` prunes old tool text, so its
+replacement `ToolMessage` now carries the original id and a stable fallback. It
+also never prunes `tool_search` / `load_tool_schema` / `read_tool_output`
+results: deleting a discovered schema made the model search again, which
+produced the search → prune → search loop. A real run had 302 tool messages for
+40 distinct tool-call ids before this fix. `RunLineage.load_messages` also
+collapses legacy cursors to one tool result per `tool_call_id` (keeping the copy
+with the most content), so a run written before the fix resumes clean.
 
 **Connections are per-thread, not shared.** The store is used by FastAPI's worker
 threads and async tasks, so `AgentMemoryStore` hands each thread its own
