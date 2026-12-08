@@ -529,6 +529,7 @@ export function ArtifactsScreen({ onQuote }: { onQuote?: (quote: MessageQuote) =
   const [view, setView] = useState<ViewMode>('grid');
   const [tags, setTags] = useState<string[]>([]);
   const [activeTag, setActiveTag] = useState('');
+  const [showAllTags, setShowAllTags] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -671,16 +672,22 @@ export function ArtifactsScreen({ onQuote }: { onQuote?: (quote: MessageQuote) =
       {tags.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           <button type="button" onClick={() => setActiveTag('')}
-            className={cn('glass-card-subtle rounded-full px-2.5 py-0.5 text-[11px]', !activeTag ? 'text-foreground' : 'text-muted-foreground/70')}>
+            className={cn('glass-card-subtle rounded-md px-2.5 py-0.5 text-[11px]', !activeTag ? 'text-foreground' : 'text-muted-foreground/70')}>
             {t('artifacts.filter.all')}
           </button>
-          {tags.map((tag) => (
+          {(showAllTags ? tags : tags.slice(0, 18)).map((tag) => (
             <button key={tag} type="button" onClick={() => setActiveTag((cur) => (cur === tag ? '' : tag))}
-              className={cn('glass-card-subtle rounded-full px-2.5 py-0.5 text-[11px]',
+              className={cn('glass-card-subtle rounded-md px-2.5 py-0.5 text-[11px]',
                 activeTag === tag ? 'text-sky-400' : 'text-muted-foreground/70')}>
               {tag}
             </button>
           ))}
+          {tags.length > 18 && (
+            <button type="button" onClick={() => setShowAllTags((v) => !v)}
+              className="glass-card-subtle rounded-md px-2.5 py-0.5 text-[11px] text-muted-foreground/70 hover:text-foreground">
+              {showAllTags ? 'Show fewer' : `More (${tags.length - 18})`}
+            </button>
+          )}
         </div>
       ) : null}
 
