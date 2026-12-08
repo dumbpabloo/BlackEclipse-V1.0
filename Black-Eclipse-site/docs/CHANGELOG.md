@@ -6,6 +6,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-07
 
+- **fix(git): reconcile `main` with this branch after the squash merge.** PR #34
+  was squash-merged (`c0c81de6` → `b41932e8`) while the branch kept the original
+  commits, so `origin/main` was not an ancestor and PR #37 reported
+  `CONFLICTING` — the branch's work was invisible on `main`. `origin/main` is
+  merged back (its tree is identical to the already-contained `c0c81de6`, so the
+  branch's content is kept verbatim and the tree is unchanged) and `main` moves
+  forward to this commit. no doc change — repository history only.
+
 - **feat(chat): Plan / Quant / Choices are now `/plan`, `/quant`, `/choices`.**
   The three per-chat mode preferences moved out of the composer's "+" menu and
   became slash commands (`/plan on|off|auto`, `/quant …`, `/choices …`; a bare
