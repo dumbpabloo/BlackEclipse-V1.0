@@ -552,7 +552,12 @@ export async function executeCommandFromText(
 
 /** Whether a resolved spec should be intercepted by the router (vs. the agent/profile path). */
 export function isRoutedCommand(spec: CommandSpec | null): boolean {
-  return Boolean(spec && spec.handler.type !== "profile" && spec.handler.type !== "agent");
+  return Boolean(
+    spec &&
+    spec.handler.type !== "profile" &&
+    spec.handler.type !== "agent" &&
+    spec.handler.type !== "client",
+  );
 }
 
 export { listCommands };
