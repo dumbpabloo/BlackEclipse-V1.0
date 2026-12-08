@@ -224,4 +224,74 @@ describe("eclipseAgent chat — a refused request", () => {
       delete (globalThis as { __BE_STREAM_IDLE_MS__?: number }).__BE_STREAM_IDLE_MS__;
     }
   });
+
+  it("recovers when the stream dies before the first frame", async () => {
+    // The client mints the run id, so recovery must not depend on the server
+    // echoing it. A socket that dies immediately used to throw even though the
+    // run existed and its id was already known.
+    (globalThis as { __BE_STREAM_IDLE_MS__?: number }).__BE_STREAM_IDLE_MS__ = 25;
+    let minted = "";
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/harness/runs/")) {
+        return new Response(JSON.stringify({ run: { status: "completed", output: "recovered-early" } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      // Accept the POST, then never send a frame and never close.
+      return new Response(new ReadableStream<Uint8Array>({ start() {} }), {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const reply = await getAgentProvider().chat([{ role: "user", content: "hello" }], undefined, {
+        onEvent: () => {},
+        onRunId: (id) => {
+          minted = id;
+        },
+      });
+      expect(reply).toBe("recovered-early");
+      expect(minted).toMatch(/^run_/);
+      expect(
+        fetchMock.mock.calls.some(([url]) => String(url).includes(`/api/harness/runs/${minted}`)),
+      ).toBe(true);
+    } finally {
+      delete (globalThis as { __BE_STREAM_IDLE_MS__?: number }).__BE_STREAM_IDLE_MS__;
+    }
+  });
+
+  it("retries a transient failure while recovering the run", async () => {
+    (globalThis as { __BE_STREAM_IDLE_MS__?: number }).__BE_STREAM_IDLE_MS__ = 25;
+    let runReads = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/harness/runs/")) {
+        runReads += 1;
+        if (runReads === 1) throw new TypeError("Failed to fetch");
+        return new Response(JSON.stringify({ run: { status: "completed", output: "recovered-after-blip" } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(new ReadableStream<Uint8Array>({ start() {} }), {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const reply = await getAgentProvider().chat([{ role: "user", content: "hello" }], undefined, {
+        onEvent: () => {},
+      });
+      expect(reply).toBe("recovered-after-blip");
+      expect(runReads).toBeGreaterThanOrEqual(2);
+    } finally {
+      delete (globalThis as { __BE_STREAM_IDLE_MS__?: number }).__BE_STREAM_IDLE_MS__;
+    }
+  });
 });
