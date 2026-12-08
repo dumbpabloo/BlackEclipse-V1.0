@@ -18,6 +18,18 @@ _PROTECTED_PREFIXES = (
     "research_", "market_", "finance_", "retrieval_", "quant_", "portfolio_",
     "ledger_", "trade_", "source", "citation", "artifact", "document_",
 )
+
+# Discovery/tooling results must survive the prune stage: losing the discovered
+# schema forces the model to search again on the next step, which is exactly the
+# search -> prune -> search loop. Full-result handles are the same: pruning the
+# handle loses the only way back to the output.
+_PROTECTED_NAMES = frozenset({
+    "tool_search",
+    "load_tool_schema",
+    "read_tool_output",
+    "response_style_guide",
+    "response_block_schema",
+})
 _EVIDENCE_HINTS = re.compile(
     r'"(handles|sourceUrl|citation|artifact|computation|recordId|evidence)"',
     re.IGNORECASE,
@@ -27,7 +39,7 @@ _MIN_CHARS = 200
 
 def _is_protected(message: Any) -> bool:
     name = str(getattr(message, "name", "") or "")
-    if name.startswith(_PROTECTED_PREFIXES):
+    if name in _PROTECTED_NAMES or name.startswith(_PROTECTED_PREFIXES):
         return True
     content = str(getattr(message, "content", "") or "")
     return bool(_EVIDENCE_HINTS.search(content[:2_000]))
@@ -58,10 +70,17 @@ def prune_tool_messages(
         if len(content) < max(1, int(min_chars)):
             continue
         name = str(getattr(message, "name", "") or "tool")
+        call_id = getattr(message, "tool_call_id", "")
+        # Preserve the message ID: `GraphState.messages` uses LangGraph's
+        # `add_messages`, which merges by id. A replacement without the original
+        # id is APPENDED, so every prune pass would grow the conversation with a
+        # duplicate tool result per step. Fall back to a stable id derived from
+        # the call id when the runtime message had none.
         out[index] = ToolMessage(
             content=f"[pruned tool result: {name}, original_chars={len(content)}]",
-            tool_call_id=getattr(message, "tool_call_id", ""),
+            tool_call_id=call_id,
             name=name,
+            id=getattr(message, "id", None) or f"tool-{call_id or index}",
         )
         pruned += 1
     return out, pruned
