@@ -46,7 +46,7 @@ export function ThesisPanel({
         placeholder="Describe entries, exits, sizing and risk in plain English."
       />
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+        <label className="text-[10px] tracking-normal text-muted-foreground">
           Symbol
           <input
             value={value.symbol}
@@ -54,7 +54,7 @@ export function ThesisPanel({
             className={FIELD}
           />
         </label>
-        <label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+        <label className="text-[10px] tracking-normal text-muted-foreground">
           Timeframe
           <select
             value={value.timeframe}
@@ -68,15 +68,15 @@ export function ThesisPanel({
             ))}
           </select>
         </label>
-        <label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+        <label className="text-[10px] tracking-normal text-muted-foreground">
           Start
           <input type="date" value={value.start} onChange={(event) => onChange({ start: event.target.value })} className={FIELD} />
         </label>
-        <label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+        <label className="text-[10px] tracking-normal text-muted-foreground">
           End
           <input type="date" value={value.end} onChange={(event) => onChange({ end: event.target.value })} className={FIELD} />
         </label>
-        <label className="col-span-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+        <label className="col-span-2 text-[10px] tracking-normal text-muted-foreground">
           Initial capital
           <input
             type="number"

@@ -50,7 +50,7 @@ export function RslLineageTree({
             {t("evolution.lineage.subtitle")}
           </p>
         </div>
-        <div className="flex items-center gap-2 text-[9px] text-muted-foreground">
+        <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
           <span className="flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/80" />
             {t("evolution.lineage.legendStrong")}

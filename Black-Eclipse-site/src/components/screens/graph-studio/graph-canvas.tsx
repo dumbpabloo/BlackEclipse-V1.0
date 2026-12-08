@@ -423,10 +423,10 @@ function ContextMenu({
         {state.nodeId ? (
           <>
             <button type="button" className={item} onClick={() => { onDuplicate(); onClose(); }}>
-              <Copy size={12} /> Duplicate <span className="ml-auto text-[9px] text-muted-foreground">⌘D</span>
+              <Copy size={12} /> Duplicate <span className="ml-auto text-[10px] text-muted-foreground">⌘D</span>
             </button>
             <button type="button" className={item} onClick={() => { onCopy(); onClose(); }}>
-              <Copy size={12} /> Copy <span className="ml-auto text-[9px] text-muted-foreground">⌘C</span>
+              <Copy size={12} /> Copy <span className="ml-auto text-[10px] text-muted-foreground">⌘C</span>
             </button>
             <div className="my-1 h-px bg-white/10" />
             <button type="button" className={cn(item, 'text-rose-300 hover:bg-rose-500/10')} onClick={() => { onDelete(); onClose(); }}>
@@ -436,14 +436,14 @@ function ContextMenu({
         ) : (
           <>
             <button type="button" className={item} onClick={() => { onAddHere(); onClose(); }}>
-              <Plus size={12} /> Add node here <span className="ml-auto text-[9px] text-muted-foreground">Tab</span>
+              <Plus size={12} /> Add node here <span className="ml-auto text-[10px] text-muted-foreground">Tab</span>
             </button>
             <button type="button" className={item} onClick={() => { onPaste(); onClose(); }}>
-              <Copy size={12} /> Paste <span className="ml-auto text-[9px] text-muted-foreground">⌘V</span>
+              <Copy size={12} /> Paste <span className="ml-auto text-[10px] text-muted-foreground">⌘V</span>
             </button>
             <div className="my-1 h-px bg-white/10" />
             <button type="button" className={item} onClick={() => { onSelectAll(); onClose(); }}>
-              <Search size={12} /> Select all <span className="ml-auto text-[9px] text-muted-foreground">⌘A</span>
+              <Search size={12} /> Select all <span className="ml-auto text-[10px] text-muted-foreground">⌘A</span>
             </button>
             <button type="button" className={item} onClick={() => { onAutoLayout(); onClose(); }}>
               <Broom size={12} /> Tidy up
@@ -1067,7 +1067,7 @@ function CanvasInner({ onSave, onInspectNode }: GraphCanvasProps) {
           <Plus size={12} />
         </span>
         <span>Add node</span>
-        <kbd className="ml-1 rounded border border-black/10 bg-black/[0.03] px-1.5 py-0.5 font-mono text-[9px] font-normal text-muted-foreground/80 dark:border-white/10 dark:bg-white/[0.04]">
+        <kbd className="ml-1 rounded border border-black/10 bg-black/[0.03] px-1.5 py-0.5 font-mono text-[10px] font-normal text-muted-foreground/80 dark:border-white/10 dark:bg-white/[0.04]">
           Ctrl+Tab
         </kbd>
       </button>

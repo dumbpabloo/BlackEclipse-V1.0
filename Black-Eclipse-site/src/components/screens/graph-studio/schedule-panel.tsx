@@ -215,7 +215,7 @@ export function SchedulePanel({
   return (
     <div className="space-y-3 px-3 py-3">
       <div className="rounded-md border border-white/10 bg-white/[0.02] p-2">
-        <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+        <div className="flex items-center gap-1.5 text-[10px] tracking-wide text-muted-foreground">
           <Clock size={11} /> Schedule
         </div>
         <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">

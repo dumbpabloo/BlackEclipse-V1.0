@@ -63,7 +63,7 @@ export function DashboardOnboarding({
                   key={t.id}
                   onClick={() => setSelected(t.id)}
                   className={cn(
-                    'flex flex-col items-start gap-2 rounded-2xl border p-3.5 text-left transition-all cursor-pointer',
+                    'flex flex-col items-start gap-2 rounded-2xl border p-3.5 text-left transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
                     isSel
                       ? 'border-primary/50 bg-primary/10'
                       : 'border-white/10 dark:border-white/10 glass-card-subtle hover:border-primary/40 hover:bg-accent/40',
@@ -86,7 +86,7 @@ export function DashboardOnboarding({
             onClick={() => onComplete({ templateId: selected ?? 'trader', name: selected ?? 'Trader' })}
             disabled={!selected}
             className={cn(
-              'rounded-xl border px-4 py-2 text-xs font-bold transition-all cursor-pointer',
+              'rounded-xl border px-4 py-2 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
               selected
                 ? 'border-primary/40 bg-primary/15 text-primary hover:bg-primary/25'
                 : 'border-border/40 bg-accent/30 text-muted-foreground opacity-40 cursor-not-allowed',

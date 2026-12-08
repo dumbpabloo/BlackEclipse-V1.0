@@ -133,7 +133,7 @@ export function PortfolioPanel({ onExposureReady }: { onExposureReady?: (rows: A
                 {data.intersections.slice(0, 6).map((x) => (
                   <div key={x.event.id ?? x.event.dedupKey} className="rounded-lg border border-border/20 px-2 py-1">
                     <div className="line-clamp-2 text-[10px] text-foreground/90">{x.event.title}</div>
-                    <div className="mt-0.5 flex items-center gap-2 text-[9px] text-muted-foreground">
+                    <div className="mt-0.5 flex items-center gap-2 text-[10px] text-muted-foreground">
                       {x.matchedCountries.length > 0 && <span>{x.matchedCountries.join(', ')}</span>}
                       <span className={cn('font-mono', x.exposedWeight > 0.1 ? 'text-amber-400' : 'text-muted-foreground')}>
                         {(x.exposedWeight * 100).toFixed(1)}% exposed
@@ -145,7 +145,7 @@ export function PortfolioPanel({ onExposureReady }: { onExposureReady?: (rows: A
             )}
           </Sub>
 
-          <div className="text-[9px] italic leading-relaxed text-muted-foreground/60">{data.disclaimer}</div>
+          <div className="text-[10px] italic leading-relaxed text-muted-foreground/60">{data.disclaimer}</div>
         </>
       )}
     </Shell>
@@ -155,7 +155,7 @@ export function PortfolioPanel({ onExposureReady }: { onExposureReady?: (rows: A
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="glass-card rounded-xl border border-white/10 dark:border-white/5 px-3 py-2.5">
-      <div className="mb-2 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+      <div className="mb-2 text-[10px] font-bold tracking-normal text-muted-foreground">
         Portfolio Exposure
       </div>
       <div className="space-y-3">{children}</div>
@@ -166,7 +166,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 function Sub({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="mb-1 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/80">{title}</div>
+      <div className="mb-1 text-[10px] font-semibold tracking-wide text-muted-foreground/80">{title}</div>
       {children}
     </div>
   );

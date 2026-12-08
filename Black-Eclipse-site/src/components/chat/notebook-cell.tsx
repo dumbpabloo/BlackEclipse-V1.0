@@ -81,13 +81,13 @@ export function NotebookCellView({
           {t('notebook.cellLabel', { n: String(index + 1) })}
         </span>
         {cell.chartBlockId && (
-          <span className="rounded-full border border-border/40 px-1.5 py-0.5 text-[9px] text-muted-foreground">
+          <span className="rounded-full border border-border/40 px-1.5 py-0.5 text-[10px] text-muted-foreground">
             {t('notebook.fromChart')}
           </span>
         )}
         <span
           className={cn(
-            'rounded-full border px-1.5 py-0.5 text-[9px]',
+            'rounded-full border px-1.5 py-0.5 text-[10px]',
             STATUS_STYLE[cell.status] ?? STATUS_STYLE.idle,
           )}
         >
@@ -150,14 +150,14 @@ export function NotebookCellView({
                 alt={artifact.name}
                 className="max-h-72 w-auto rounded-lg border border-border/30"
               />
-              <figcaption className="mt-0.5 text-[9px] text-muted-foreground/70">{artifact.name}</figcaption>
+              <figcaption className="mt-0.5 text-[10px] text-muted-foreground/70">{artifact.name}</figcaption>
             </figure>
           ))}
         </div>
       )}
 
       {cell.figure && (
-        <p className="mt-1 text-[9px] text-muted-foreground/70">
+        <p className="mt-1 text-[10px] text-muted-foreground/70">
           {t('notebook.figure')}: {cell.figure.kind}
           {cell.figure.series?.length
             ? ` · ${cell.figure.series.map((s) => `${s.name} (${s.points})`).join(', ')}`
@@ -167,7 +167,7 @@ export function NotebookCellView({
 
       {rows.length > 0 && (
         <div className="mt-2">
-          <p className="mb-0.5 text-[9px] font-medium uppercase tracking-wider text-muted-foreground/60">
+          <p className="mb-0.5 text-[10px] font-medium tracking-normal text-muted-foreground/60">
             {t('notebook.output')}
           </p>
           <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-border/30 bg-black/30 p-2 font-mono text-[10px] text-foreground/90">

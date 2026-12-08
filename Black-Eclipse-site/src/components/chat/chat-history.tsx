@@ -658,7 +658,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                               Something went wrong
                             </p>
                             {msg.error.code && (
-                              <span className="rounded-full border border-rose-500/25 bg-rose-500/10 px-1.5 py-px font-mono text-[9.5px] uppercase tracking-wide text-rose-300/80">
+                              <span className="rounded-full border border-rose-500/25 bg-rose-500/10 px-1.5 py-px font-mono text-[9.5px] tracking-wide text-rose-300/80">
                                 {msg.error.code}
                               </span>
                             )}

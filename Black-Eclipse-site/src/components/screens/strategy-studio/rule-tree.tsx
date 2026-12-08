@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils';
 
 const INPUT =
   'glass-card-subtle rounded-lg px-2 py-1 font-mono text-[10px] text-foreground outline-none disabled:opacity-50';
-const LABEL = 'text-[10px] uppercase tracking-wide text-muted-foreground';
+const LABEL = 'text-[10px] tracking-wide text-muted-foreground';
 const MAX_DEPTH = 3;
 
 export function RuleTreeEditor({
@@ -50,7 +50,7 @@ export function RuleTreeEditor({
       <div className="mb-1 flex items-center gap-2">
         <p className={LABEL}>{title}</p>
         {tree.children.length > 1 ? (
-          <label className="ml-auto flex items-center gap-1 text-[9px] text-muted-foreground">
+          <label className="ml-auto flex items-center gap-1 text-[10px] text-muted-foreground">
             match
             <select
               value={tree.combine}
@@ -136,11 +136,11 @@ function NodeEditor({
     return (
       <div className="rounded-lg border border-white/10 bg-black/10 p-1.5">
         <div className="mb-1 flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[9px] text-muted-foreground">
+          <span className="font-mono text-[10px] text-muted-foreground">
             group {node.path.map((part) => part + 1).join('.')}
           </span>
           {group.children.length > 1 ? (
-            <label className="flex items-center gap-1 text-[9px] text-muted-foreground">
+            <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
               match
               <select
                 value={group.combine}
@@ -182,7 +182,7 @@ function NodeEditor({
             />
           ))}
           {!group.children.length ? (
-            <p className="text-[9px] text-muted-foreground">Empty group — add a condition or remove it.</p>
+            <p className="text-[10px] text-muted-foreground">Empty group — add a condition or remove it.</p>
           ) : null}
         </div>
 
@@ -191,7 +191,7 @@ function NodeEditor({
             type="button"
             disabled={disabled}
             onClick={() => onChange(addTreeNode(spec, groupPath, node.path, 'condition'))}
-            className="glass-button rounded-md px-1.5 py-0.5 text-[9px] disabled:opacity-50"
+            className="glass-button rounded-md px-1.5 py-0.5 text-[10px] disabled:opacity-50"
           >
             + condition
           </button>
@@ -200,13 +200,13 @@ function NodeEditor({
               type="button"
               disabled={disabled}
               onClick={() => onChange(addTreeNode(spec, groupPath, node.path, 'group'))}
-              className="glass-button rounded-md px-1.5 py-0.5 text-[9px] disabled:opacity-50"
+              className="glass-button rounded-md px-1.5 py-0.5 text-[10px] disabled:opacity-50"
             >
               + group
             </button>
           ) : null}
           {!canNest ? (
-            <span className="text-[9px] text-amber-200/80">deeper nesting is JSON-only</span>
+            <span className="text-[10px] text-amber-200/80">deeper nesting is JSON-only</span>
           ) : null}
         </div>
       </div>

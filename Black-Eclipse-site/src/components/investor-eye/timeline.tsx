@@ -107,9 +107,9 @@ export function Timeline({ value, onChange, events, windowHours }: TimelineProps
 
       {/* Severity rail legend — the tick colours, named (spec §34). */}
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/10 pt-1.5">
-        <span className="text-[8px] font-bold uppercase tracking-widest text-muted-foreground/70">Severity</span>
+        <span className="text-[10px] font-bold tracking-normal text-muted-foreground/70">Severity</span>
         {SEVERITY_ORDER.map((sev) => (
-          <span key={sev} className="inline-flex items-center gap-1 text-[9px] capitalize text-muted-foreground">
+          <span key={sev} className="inline-flex items-center gap-1 text-[10px] capitalize text-muted-foreground">
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: SEVERITY_COLORS[sev] }} />
             {sev}
           </span>

@@ -82,7 +82,7 @@ export function PresetTile({
       aria-pressed={active}
       title={description}
       className={cn(
-        'flex flex-col gap-2 rounded-xl border p-2.5 text-left transition-all cursor-pointer',
+        'flex flex-col gap-2 rounded-xl border p-2.5 text-left transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
         active
           ? 'bg-primary/10 border-primary/40 shadow-sm shadow-primary/10'
           : 'border-border/20 glass-card-subtle hover:border-border/40',

@@ -227,7 +227,7 @@ export function Sidebar({
 
   const sidebarContent = (
     <div 
-      className={`sidebar-root h-full flex flex-col glass-card-strong border-r-0 shrink-0 justify-between select-none text-foreground font-sans relative transition-all duration-300 group/sidebar ${
+      className={`sidebar-root h-full flex flex-col glass-card-strong border-r-0 shrink-0 justify-between select-none text-foreground font-sans relative transition-[color,background-color,border-color,opacity,transform] duration-300 group/sidebar ${
         isCollapsed ? 'w-12 px-0 items-center' : 'w-60 px-4'
       }`}
     >
@@ -244,13 +244,13 @@ export function Sidebar({
               <img
                 src={markSrc}
                 alt={appName}
-                className="h-6 w-6 object-contain transition-all duration-200 group-hover/sidebar:opacity-0 group-hover/sidebar:scale-75"
+                className="h-6 w-6 object-contain transition-[color,background-color,border-color,opacity,transform] duration-200 group-hover/sidebar:opacity-0"
               />
               <button
                 onClick={() => setDesktopCollapsed(false)}
                 aria-label="Expand Sidebar"
                 title="Expand Sidebar"
-                className="absolute inset-0 flex items-center justify-center rounded-xl border border-border/40 bg-card text-muted-foreground hover:text-foreground cursor-pointer shadow opacity-0 scale-75 group-hover/sidebar:opacity-100 group-hover/sidebar:scale-100 transition-all duration-200 hover:bg-accent"
+                className="absolute inset-0 flex items-center justify-center rounded-xl border border-border/40 bg-card text-muted-foreground hover:text-foreground cursor-pointer shadow opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 hover:bg-accent"
               >
                 <ChevronRight size={15} />
               </button>
@@ -309,7 +309,7 @@ export function Sidebar({
                 {hiddenUnread > 0 && (
                   <span
                     title="Unread notifications in other menus"
-                    className="flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white"
+                    className="flex h-4 min-w-4 items-center justify-center rounded-md bg-rose-500 px-1 text-[10px] font-medium leading-none text-white"
                   >
                     {hiddenUnread > 9 ? '9+' : hiddenUnread}
                   </span>
@@ -344,7 +344,7 @@ export function Sidebar({
                     <Icon size={14} className="shrink-0" />
                     <span className="flex-1">{t(labelKey)}</span>
                     {MODE_SHORTCUT_LABELS.has(id) && (
-                      <span className="shrink-0 rounded-md border border-border/40 px-1 py-0.5 text-[9px] font-mono font-bold leading-none text-muted-foreground">
+                      <span className="shrink-0 rounded-md border border-border/40 px-1 py-0.5 text-[10px] font-mono font-bold leading-none text-muted-foreground">
                         {MODE_SHORTCUT_LABELS.get(id)}
                       </span>
                     )}
@@ -451,19 +451,19 @@ export function Sidebar({
                     <span className="absolute -right-1.5 -top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-background" />
                   )}
                 </span>
-                <span className={`shrink-0 whitespace-nowrap transition-all duration-300 overflow-hidden flex-1 text-left ${
+                <span className={`shrink-0 whitespace-nowrap transition-[color,background-color,border-color,opacity,transform] duration-300 overflow-hidden flex-1 text-left ${
                   isCollapsed ? 'opacity-0 -translate-x-2 w-0' : 'opacity-100 translate-x-0 w-auto'
                 }`}>{tab.label}</span>
                 {unreadCount > 0 && !isCollapsed && (
                   <span
                     title={`${unreadCount} unread`}
-                    className="shrink-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white"
+                    className="shrink-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white"
                   >
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
                 {tab.shortcut && !isCollapsed && (
-                    <span className={`shrink-0 rounded-md border px-1 py-0.5 text-[9px] font-mono font-bold leading-none transition-colors duration-300 ${
+                    <span className={`shrink-0 rounded-md border px-1 py-0.5 text-[10px] font-mono font-bold leading-none transition-colors duration-300 ${
                       isSelected ? 'border-border/40 text-foreground' : 'border-border/40 text-muted-foreground'
                     }`}>{formatShortcutKeys(tab.shortcut)}</span>
                   )}
@@ -498,10 +498,10 @@ export function Sidebar({
             </button>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-2 px-1 text-[11px] transition-all duration-300">
+          <div className="flex items-center justify-between gap-2 px-1 text-[11px] transition-[color,background-color,border-color,opacity,transform] duration-300">
             <div className="flex flex-col min-w-0">
               <span className="font-semibold text-foreground truncate leading-tight">{appName}</span>
-              <span className="text-[9px] text-muted-foreground uppercase tracking-wide leading-tight">{t(activeMode.labelKey)}</span>
+              <span className="text-[10px] text-muted-foreground tracking-wide leading-tight">{t(activeMode.labelKey)}</span>
             </div>
             {/* Settings gear button — bottom-right of the Terminal footer */}
             <button
@@ -530,7 +530,7 @@ export function Sidebar({
   return (
     <>
       {/* Desktop sidebar */}
-      <div className={`hidden md:block h-screen select-none z-50 shrink-0 transition-all duration-300 ${
+      <div className={`hidden md:block h-screen select-none z-50 shrink-0 transition-[color,background-color,border-color,opacity,transform] duration-300 ${
         isCollapsed ? 'w-12' : 'w-60'
       }`}>
         {sidebarContent}

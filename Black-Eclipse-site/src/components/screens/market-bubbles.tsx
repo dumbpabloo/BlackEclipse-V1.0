@@ -906,11 +906,11 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
             <div className="flex items-center justify-end gap-3 flex-wrap">
             {/* Market Selector — the same market list the heatmaps use. */}
             <div className="flex items-center gap-2 glass-card-subtle p-1.5 rounded-3xl border border-border/40 shrink-0">
-              <span className="text-[10px] uppercase font-bold text-muted-foreground/80 px-2 tracking-wider">Market:</span>
+              <span className="text-[10px] font-bold text-muted-foreground/80 px-2 tracking-normal">Market:</span>
               <select
                 value={selectedMarket}
                 onChange={e => handleMarketChange(e.target.value)}
-                className="bg-background border border-border/60 hover:border-primary/50 rounded-3xl px-3 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary outline-none transition-all cursor-pointer font-semibold"
+                className="bg-background border border-border/60 hover:border-primary/50 rounded-3xl px-3 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer font-semibold"
                 title="Select the market to map"
               >
                 {HEATMAP_MARKETS.map(m => (
@@ -921,11 +921,11 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
 
             {/* How many of the market's most-traded instruments to draw */}
             <div className="flex items-center gap-2 glass-card-subtle p-1.5 rounded-3xl border border-border/40 shrink-0">
-              <span className="text-[10px] uppercase font-bold text-muted-foreground/80 px-2 tracking-wider">Top:</span>
+              <span className="text-[10px] font-bold text-muted-foreground/80 px-2 tracking-normal">Top:</span>
               <select
                 value={topN}
                 onChange={e => setTopN(Number(e.target.value))}
-                className="bg-background border border-border/60 hover:border-primary/50 rounded-3xl px-3 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary outline-none transition-all cursor-pointer font-semibold"
+                className="bg-background border border-border/60 hover:border-primary/50 rounded-3xl px-3 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer font-semibold"
                 title="Draw the N most-traded instruments in this market"
               >
                 {[20, 40, 60, 100, 140, 220].map(n => (
@@ -945,7 +945,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
                 placeholder="Search / Highlight Asset..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value.toUpperCase())}
-                className="w-full glass-card-subtle border border-border/40 rounded-xl pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary placeholder:text-muted-foreground/60 transition-all font-mono"
+                className="w-full glass-card-subtle border border-border/40 rounded-xl pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary placeholder:text-muted-foreground/60 transition-[color,background-color,border-color,opacity,transform] font-mono"
               />
             </div>
             </div>
@@ -1055,7 +1055,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
                     key={opt.key}
                     onClick={() => setSizeMetric(opt.key as 'marketCap' | 'turnover' | 'change')}
                     title={opt.hint}
-                    className={`px-3 py-1 rounded-md text-[10px] font-mono cursor-pointer transition-all ${
+                    className={`px-3 py-1 rounded-md text-[10px] font-mono cursor-pointer transition-[color,background-color,border-color,opacity,transform] ${
                       sizeMetric === opt.key 
                         ? 'bg-accent text-foreground border border-border/30' 
                         : 'text-muted-foreground hover:text-foreground border border-transparent'
@@ -1109,7 +1109,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
               <div className="flex items-center bg-black/40 rounded-lg p-0.5 border border-white/5 gap-1">
                 <button
                   onClick={() => setZoomScale(prev => Math.max(0.3, prev - 0.15))}
-                  className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-white/5 cursor-pointer transition-all"
+                  className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-white/5 cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                   title="Zoom Out"
                 >
                   <ZoomOut size={12} />
@@ -1119,14 +1119,14 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
                 </span>
                 <button
                   onClick={() => setZoomScale(prev => Math.min(2.5, prev + 0.15))}
-                  className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-white/5 cursor-pointer transition-all"
+                  className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-white/5 cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                   title="Zoom In"
                 >
                   <ZoomIn size={12} />
                 </button>
                 <button
                   onClick={() => setZoomScale(1.4)}
-                  className="px-2 py-0.5 rounded text-[9px] font-mono text-muted-foreground hover:text-foreground hover:bg-white/5 cursor-pointer transition-all border-l border-white/5"
+                  className="px-2 py-0.5 rounded text-[10px] font-mono text-muted-foreground hover:text-foreground hover:bg-white/5 cursor-pointer transition-[color,background-color,border-color,opacity,transform] border-l border-white/5"
                   title="Reset Zoom"
                 >
                   Reset
@@ -1140,7 +1140,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
           <div className="flex items-center gap-2">
             <button
               onClick={resetSimulationPhysics}
-              className="flex items-center gap-1.5 bg-black/30 hover:bg-black/60 border border-white/5 text-muted-foreground hover:text-foreground px-3.5 py-1.5 rounded-lg font-mono text-[10px] cursor-pointer transition-all"
+              className="flex items-center gap-1.5 bg-black/30 hover:bg-black/60 border border-white/5 text-muted-foreground hover:text-foreground px-3.5 py-1.5 rounded-lg font-mono text-[10px] cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
             >
               <RefreshCw size={11} /> Reset Physics
             </button>
@@ -1181,7 +1181,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
 
           {/* Ambient center instruction — only over a live board. */}
           {rawList.length > 0 && (
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 text-[9px] font-mono tracking-widest text-muted-foreground select-none uppercase">
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 text-[10px] font-mono tracking-normal text-muted-foreground select-none">
               Drag to throw • Click or use details table to query AI • Wheel to zoom
             </div>
           )}
@@ -1263,7 +1263,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
                         return (
                           <tr key={c.symbol} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors group">
                             <td className="py-3.5 px-4 text-muted-foreground/80">#{c.rank}</td>
-                            <td className="py-3.5 px-4 font-bold text-primary tracking-wider">{c.symbol}</td>
+                            <td className="py-3.5 px-4 font-bold text-primary tracking-normal">{c.symbol}</td>
                             <td className="py-3.5 px-4 text-muted-foreground font-sans truncate max-w-[150px]">{c.name}</td>
                             <td className="py-3.5 px-4 text-right font-semibold">
                               {formatPrice(c.price, currency)}
@@ -1279,7 +1279,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
                             <td className="py-1 px-4 text-center">
                               <button
                                 onClick={() => onAnalyzeTicker(c.symbol)}
-                                className="inline-flex items-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-3 py-1.5 rounded-lg text-[10px] cursor-pointer font-semibold transition-all group-hover:scale-105"
+                                className="inline-flex items-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-3 py-1.5 rounded-lg text-[10px] cursor-pointer font-semibold transition-[color,background-color,border-color,opacity,transform]"
                               >
                                 <Sparkles size={11} /> Ask AI
                               </button>
@@ -1330,7 +1330,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
                     <button
                       onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                       disabled={currentPage === 1}
-                      className="px-3 py-1.5 rounded-lg border border-white/5 bg-black/20 hover:bg-black/40 disabled:opacity-40 disabled:hover:bg-black/20 disabled:cursor-not-allowed transition-all cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg border border-white/5 bg-black/20 hover:bg-black/40 disabled:opacity-40 disabled:hover:bg-black/20 disabled:cursor-not-allowed transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                     >
                       Previous
                     </button>
@@ -1340,7 +1340,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
                     <button
                       onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                       disabled={currentPage === totalPages}
-                      className="px-3 py-1.5 rounded-lg border border-white/5 bg-black/20 hover:bg-black/40 disabled:opacity-40 disabled:hover:bg-black/20 disabled:cursor-not-allowed transition-all cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg border border-white/5 bg-black/20 hover:bg-black/40 disabled:opacity-40 disabled:hover:bg-black/20 disabled:cursor-not-allowed transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                     >
                       Next
                     </button>
@@ -1360,10 +1360,10 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
               top: `${hoverPos.y}px`,
               zIndex: 9999,
             }}
-            className="w-56 p-4 rounded-xl border border-border/50 glass-card-strong text-foreground shadow-2xl pointer-events-none text-left flex flex-col gap-2 transition-all duration-100 animate-fade-in"
+            className="w-56 p-4 rounded-xl border border-border/50 glass-card-strong text-foreground shadow-2xl pointer-events-none text-left flex flex-col gap-2 transition-[color,background-color,border-color,opacity,transform] duration-100 animate-fade-in"
           >
             <div className="flex items-center justify-between border-b border-border/20 pb-1.5">
-              <span className="font-mono text-sm font-bold tracking-wider text-primary">{hoveredData.symbol}</span>
+              <span className="font-mono text-sm font-bold tracking-normal text-primary">{hoveredData.symbol}</span>
               <span
                 className={`font-mono text-xs font-semibold px-2 py-0.5 rounded-full ${
                   hoveredData.changePercent >= 0
@@ -1378,7 +1378,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
 
             <div className="space-y-1 text-xs">
               <p className="text-muted-foreground font-semibold truncate leading-tight">{hoveredData.name}</p>
-              <p className="text-[9px] uppercase tracking-wider text-muted-foreground/60">{hoveredData.sector} · Rank #{hoveredData.rank}</p>
+              <p className="text-[10px] tracking-normal text-muted-foreground/60">{hoveredData.sector} · Rank #{hoveredData.rank}</p>
               <div className="flex justify-between mt-1 text-[11px]">
                 <span className="text-muted-foreground">Price:</span>
                 <span className="font-mono font-semibold">{formatPrice(hoveredData.price, currency)}</span>
@@ -1399,7 +1399,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
               </div>
             </div>
             
-            <div className="border-t border-border/20 pt-1.5 flex items-center gap-1.5 text-[9px] font-semibold text-primary font-sans">
+            <div className="border-t border-border/20 pt-1.5 flex items-center gap-1.5 text-[10px] font-semibold text-primary font-sans">
               <Sparkles size={10} /> Click bubble to query with AI
             </div>
           </div>

@@ -151,7 +151,7 @@ function FilterSelect({ value, onChange, placeholder, options, selectRef }: {
           return <option key={val} value={val} className="bg-background text-foreground">{label}</option>;
         })}
       </select>
-      <span className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] ${value ? 'text-primary' : 'text-muted-foreground/60'}`}>▼</span>
+      <span className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] ${value ? 'text-primary' : 'text-muted-foreground/60'}`}>▼</span>
     </div>
   );
 }
@@ -659,7 +659,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
     return (
       <div className="w-full text-center py-10 font-mono text-xs text-muted-foreground border border-dashed border-border/25 rounded-2xl p-6 glass-card-subtle">
         <p className="text-rose-400 font-bold mb-2">Error: {error}</p>
-        <button onClick={() => fetchNews()} className="px-4 py-2 bg-primary text-primary-foreground font-semibold rounded-xl cursor-pointer hover:bg-primary/90 transition-all">
+        <button onClick={() => fetchNews()} className="px-4 py-2 bg-primary text-primary-foreground font-semibold rounded-xl cursor-pointer hover:bg-primary/90 transition-[color,background-color,border-color,opacity,transform]">
           Retry News Feed Load
         </button>
       </div>
@@ -808,7 +808,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                   ? <TrendingUp size={16} className="text-emerald-400" />
                   : <TrendingDown size={16} className="text-rose-400" />}
                 <div>
-                  <p className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Market Pulse · 24h</p>
+                  <p className="text-[10px] font-bold tracking-normal text-muted-foreground">Market Pulse · 24h</p>
                   <p className="text-xs font-bold text-foreground">
                     {skew === 'bullish' ? 'Bullish tilt' : 'Bearish tilt'}
                     <span className="text-muted-foreground font-mono font-normal"> · {totalPulse} articles</span>
@@ -873,7 +873,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
           </span>
           <button
             onClick={() => setShowCustomize((v) => !v)}
-            className={`flex items-center gap-1.5 text-xs font-bold tracking-wider border rounded-lg px-3.5 py-2 transition-all cursor-pointer shrink-0 ${
+            className={`flex items-center gap-1.5 text-xs font-bold tracking-normal border rounded-lg px-3.5 py-2 transition-[color,background-color,border-color,opacity,transform] cursor-pointer shrink-0 ${
               showCustomize
                 ? 'text-primary bg-primary/10 border-primary/40'
                 : 'text-muted-foreground hover:text-primary bg-accent/40 hover:bg-accent/70 border-border/40'
@@ -888,10 +888,10 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
         {showCustomize && (
           <div className="p-3 sm:p-4 rounded-xl glass-card border border-white/10 dark:border-white/5 shadow-lg w-full max-w-full overflow-hidden animate-fade-in-up space-y-4">
             <div className="flex items-center justify-between">
-              <p className="text-[10px] font-bold text-foreground uppercase tracking-wider">Card Preferences</p>
+              <p className="text-[10px] font-bold text-foreground tracking-normal">Card Preferences</p>
               <button
                 onClick={resetCards}
-                className="text-[10px] font-bold text-muted-foreground hover:text-rose-400 uppercase tracking-wider cursor-pointer transition-colors"
+                className="text-[10px] font-bold text-muted-foreground hover:text-rose-400 tracking-normal cursor-pointer transition-colors"
               >
                 Reset to defaults
               </button>
@@ -899,9 +899,9 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
 
             {/* Feed / page size */}
             <div>
-              <p className="text-[9px] uppercase font-bold text-muted-foreground/70 tracking-wider mb-1.5">Feed</p>
+              <p className="text-[10px] font-bold text-muted-foreground/70 tracking-normal mb-1.5">Feed</p>
               <div className="flex flex-wrap gap-1.5">
-                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider self-center">Cards per page:</span>
+                <span className="text-[10px] text-muted-foreground font-bold tracking-normal self-center">Cards per page:</span>
                 {([10, 20, 30, 50] as const).map((n) => (
                   <button
                     key={n}
@@ -909,7 +909,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                       updateCards({ perPage: n });
                       fetchNews(1, filters, { ...cards, perPage: n });
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border whitespace-nowrap ${
                       cards.perPage === n ? 'bg-primary/15 text-primary border-primary/40' : 'text-muted-foreground border-border/40 hover:bg-accent/40'
                     }`}
                   >
@@ -927,7 +927,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                   }}
                 />
                 <span className="mx-2 w-px self-stretch bg-border/60" aria-hidden />
-                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider self-center">Sort:</span>
+                <span className="text-[10px] text-muted-foreground font-bold tracking-normal self-center">Sort:</span>
                 {(['newest', 'oldest', 'importance'] as const).map((s) => (
                   <button
                     key={s}
@@ -935,7 +935,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                       updateCards({ sort: s });
                       fetchNews(1, filters, { ...cards, sort: s });
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border capitalize whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border capitalize whitespace-nowrap ${
                       cards.sort === s ? 'bg-primary/15 text-primary border-primary/40' : 'text-muted-foreground border-border/40 hover:bg-accent/40'
                     }`}
                   >
@@ -943,10 +943,10 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                   </button>
                 ))}
                 <span className="mx-2 w-px self-stretch bg-border/60" aria-hidden />
-                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider self-center">Auto-refresh:</span>
+                <span className="text-[10px] text-muted-foreground font-bold tracking-normal self-center">Auto-refresh:</span>
                 <button
                   onClick={() => updateCards({ autoRefresh: !cards.autoRefresh })}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border whitespace-nowrap ${
                     cards.autoRefresh ? 'bg-primary/10 border-primary/40 text-primary' : 'bg-transparent border-border/40 text-muted-foreground opacity-60 hover:opacity-100'
                   }`}
                 >
@@ -957,7 +957,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                   <button
                     key={s}
                     onClick={() => updateCards({ refreshSec: s })}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border whitespace-nowrap ${
                       cards.refreshSec === s ? 'bg-primary/15 text-primary border-primary/40' : 'text-muted-foreground border-border/40 hover:bg-accent/40'
                     }`}
                   >
@@ -969,14 +969,14 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
 
             {/* Layout */}
             <div>
-              <p className="text-[9px] uppercase font-bold text-muted-foreground/70 tracking-wider mb-1.5">Layout</p>
+              <p className="text-[10px] font-bold text-muted-foreground/70 tracking-normal mb-1.5">Layout</p>
               <div className="flex flex-wrap gap-1.5">
-                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider self-center">Columns:</span>
+                <span className="text-[10px] text-muted-foreground font-bold tracking-normal self-center">Columns:</span>
                 {[1, 2, 3].map((n) => (
                   <button
                     key={n}
                     onClick={() => updateCards({ columns: n as CardSettings['columns'] })}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border whitespace-nowrap ${
                       cards.columns === n ? 'bg-primary/15 text-primary border-primary/40' : 'text-muted-foreground border-border/40 hover:bg-accent/40'
                     }`}
                   >
@@ -984,12 +984,12 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                   </button>
                 ))}
                 <span className="mx-2 w-px self-stretch bg-border/60" aria-hidden />
-                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider self-center">Density:</span>
+                <span className="text-[10px] text-muted-foreground font-bold tracking-normal self-center">Density:</span>
                 {(['compact', 'cozy'] as const).map((d) => (
                   <button
                     key={d}
                     onClick={() => updateCards({ density: d })}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border capitalize whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border capitalize whitespace-nowrap ${
                       cards.density === d ? 'bg-primary/15 text-primary border-primary/40' : 'text-muted-foreground border-border/40 hover:bg-accent/40'
                     }`}
                   >
@@ -997,12 +997,12 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                   </button>
                 ))}
                 <span className="mx-2 w-px self-stretch bg-border/60" aria-hidden />
-                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider self-center">Summary:</span>
+                <span className="text-[10px] text-muted-foreground font-bold tracking-normal self-center">Summary:</span>
                 {([2, 3, 4, 0] as const).map((n) => (
                   <button
                     key={n}
                     onClick={() => updateCards({ summaryLines: n })}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border whitespace-nowrap ${
                       cards.summaryLines === n ? 'bg-primary/15 text-primary border-primary/40' : 'text-muted-foreground border-border/40 hover:bg-accent/40'
                     }`}
                   >
@@ -1014,7 +1014,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
 
             {/* Visibility toggles */}
             <div>
-              <p className="text-[9px] uppercase font-bold text-muted-foreground/70 tracking-wider mb-1.5">Show on cards</p>
+              <p className="text-[10px] font-bold text-muted-foreground/70 tracking-normal mb-1.5">Show on cards</p>
               <div className="flex flex-wrap gap-1.5">
                 {([
                   ['showSummary', 'Summary'],
@@ -1029,7 +1029,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                     <button
                       key={key}
                       onClick={() => updateCards({ [key]: !on } as Partial<CardSettings>)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border whitespace-nowrap ${
                         on ? 'bg-primary/10 border-primary/40 text-primary' : 'bg-transparent border-border/40 text-muted-foreground opacity-60 hover:opacity-100'
                       }`}
                     >
@@ -1118,12 +1118,12 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                 key={item.id}
                 {...listNav.rowAttributes(item.id)}
                 onClick={() => openNews(item)}
-                className={`rounded-2xl border hover:shadow-lg transition-all duration-300 flex flex-col justify-between relative overflow-hidden text-left shadow-sm group cursor-pointer hover:scale-[1.005] focus:outline-none ${listNav.isSelected(item.id) ? 'ring-2 ring-primary/60 ring-offset-1 ring-offset-background' : ''} ${dens.card} ${borderStyle} ${bgGradient}`}
+                className={`rounded-2xl border hover:shadow-lg transition-[color,background-color,border-color,opacity,transform] duration-300 flex flex-col justify-between relative overflow-hidden text-left shadow-sm group cursor-pointer focus:outline-none ${listNav.isSelected(item.id) ? 'ring-2 ring-primary/60 ring-offset-1 ring-offset-background' : ''} ${dens.card} ${borderStyle} ${bgGradient}`}
               >
                 {/* Ambient glow badge based on sentiment */}
                 {cards.glow && (
                   <div
-                    className={`absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-48 h-48 rounded-full blur-[60px] pointer-events-none opacity-20 transition-all duration-300 ${
+                    className={`absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-48 h-48 rounded-full blur-[60px] pointer-events-none opacity-20 transition-[color,background-color,border-color,opacity,transform] duration-300 ${
                       isBullish ? 'bg-emerald-500' : isBearish ? 'bg-rose-500' : 'bg-primary'
                     }`}
                   />
@@ -1133,12 +1133,12 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                   {(cards.showBadges || cards.showTimestamp) && (
                     <div className="flex items-center gap-2 flex-wrap">
                       {cards.showBadges && item.source && (
-                        <span className="text-[10px] font-bold text-muted-foreground font-mono uppercase bg-accent/60 px-2 py-0.5 rounded border border-border/40">
+                        <span className="text-[10px] font-bold text-muted-foreground font-mono bg-accent/60 px-2 py-0.5 rounded border border-border/40">
                           {item.source}
                         </span>
                       )}
                       {cards.showBadges && item.category && (
-                        <span className="text-[10px] font-bold text-primary/80 font-mono uppercase bg-primary/5 border border-primary/15 px-2 py-0.5 rounded">
+                        <span className="text-[10px] font-bold text-primary/80 font-mono bg-primary/5 border border-primary/15 px-2 py-0.5 rounded">
                           {item.category}
                         </span>
                       )}
@@ -1191,7 +1191,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                   {cards.showSentiment && (
                     <div className="flex items-center gap-3 pt-0.5">
                       <span
-                        className={`text-[9px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+                        className={`text-[10px] font-bold tracking-normal px-2.5 py-0.5 rounded-full ${
                           isBullish
                             ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/35 shadow-[0_0_8px_rgba(16,185,129,0.08)]'
                             : isBearish
@@ -1236,7 +1236,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                     <Button
                       size="sm"
                       onClick={(e) => { e.stopPropagation(); handleDiscuss(item); }}
-                      className="text-[11px] h-8 rounded-lg px-4 inline-flex items-center justify-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 font-semibold cursor-pointer transition-all"
+                      className="text-[11px] h-8 rounded-lg px-4 inline-flex items-center justify-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 font-semibold cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                     >
                       <Sparkles size={11} /> Discuss with AI
                      </Button>
@@ -1291,15 +1291,15 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
               type="button"
               key={item.id}
               onClick={() => openNews(item)}
-              className={`p-3 rounded-xl border hover:bg-accent/30 hover:shadow-md transition-all duration-300 flex flex-col gap-1.5 cursor-pointer text-left group focus:outline-none ${cardBorder}`}
+              className={`p-3 rounded-xl border hover:bg-accent/30 hover:shadow-md transition-[color,background-color,border-color,opacity,transform] duration-300 flex flex-col gap-1.5 cursor-pointer text-left group focus:outline-none ${cardBorder}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold text-muted-foreground font-mono uppercase bg-accent/40 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-bold text-muted-foreground font-mono bg-accent/40 px-1.5 py-0.5 rounded">
                     {item.source}
                   </span>
                   {item.category && (
-                    <span className="text-[10px] font-bold text-primary/80 font-mono uppercase bg-primary/5 border border-primary/15 px-1.5 py-0.5 rounded">
+                    <span className="text-[10px] font-bold text-primary/80 font-mono bg-primary/5 border border-primary/15 px-1.5 py-0.5 rounded">
                       {item.category}
                     </span>
                   )}
@@ -1309,17 +1309,17 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                     </span>
                   )}
                   {item.alertLevel === 'critical' && (
-                    <span className="text-[9px] font-bold text-rose-300 font-mono bg-rose-500/10 border border-rose-500/30 px-1.5 py-0.5 rounded">
+                    <span className="text-[10px] font-bold text-rose-300 font-mono bg-rose-500/10 border border-rose-500/30 px-1.5 py-0.5 rounded">
                       CRITICAL
                     </span>
                   )}
                   {item.alertLevel === 'high' && (
-                    <span className="text-[9px] font-bold text-amber-300 font-mono bg-amber-400/10 border border-amber-400/30 px-1.5 py-0.5 rounded">
+                    <span className="text-[10px] font-bold text-amber-300 font-mono bg-amber-400/10 border border-amber-400/30 px-1.5 py-0.5 rounded">
                       HIGH
                     </span>
                   )}
                 </div>
-                <span className="text-[9px] text-muted-foreground font-mono">{relativeTime(item.timestamp)}</span>
+                <span className="text-[10px] text-muted-foreground font-mono">{relativeTime(item.timestamp)}</span>
               </div>
 
               <h3 className="text-xs font-semibold leading-snug text-foreground group-hover:text-primary transition-colors">
@@ -1329,7 +1329,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
               {/* Sentiment Badge */}
               <div className="flex items-center justify-between mt-0.5">
                 <span
-                  className={`text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                  className={`text-[10px] font-semibold tracking-normal px-2 py-0.5 rounded-full ${
                     isBullish
                       ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                       : isBearish
@@ -1339,7 +1339,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
                 >
                   {item.sentiment}
                 </span>
-                <span className="text-[9px] text-muted-foreground/80 font-mono">
+                <span className="text-[10px] text-muted-foreground/80 font-mono">
                   {relativeTime(item.timestamp)}
                 </span>
               </div>

@@ -196,7 +196,7 @@ export function GroupBubble({
           <div className="mb-0.5 flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
             <span>{message.authorName ?? groupName}</span>
             {message.scheduled && (
-              <span className="rounded-full border border-border/40 px-1.5 py-px text-[9px] font-normal uppercase tracking-wide text-muted-foreground/70">
+              <span className="rounded-full border border-border/40 px-1.5 py-px text-[10px] font-normal tracking-wide text-muted-foreground/70">
                 {t('bots.chat.autoRun')}
               </span>
             )}
@@ -229,7 +229,7 @@ export function GroupBubble({
             <div className="mb-0.5 flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
               <span>{message.authorName ?? groupName}</span>
               {message.scheduled && (
-                <span className="rounded-full border border-border/40 px-1.5 py-px text-[9px] font-normal uppercase tracking-wide text-muted-foreground/70">
+                <span className="rounded-full border border-border/40 px-1.5 py-px text-[10px] font-normal tracking-wide text-muted-foreground/70">
                   {t('bots.chat.autoRun')}
                 </span>
               )}

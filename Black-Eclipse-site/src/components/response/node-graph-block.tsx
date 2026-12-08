@@ -151,7 +151,7 @@ export function NodeGraphBlock({ block }: { block: NodeGraphBlockType }) {
 
       {selectedNode ? (
         <NoticeCard tone="info" icon={Info} title={selectedNode.label} className="mt-1.5">
-          {selectedNode.group && <p className="text-[10px] uppercase tracking-wide text-muted-foreground/70">{selectedNode.group}</p>}
+          {selectedNode.group && <p className="text-[10px] tracking-wide text-muted-foreground/70">{selectedNode.group}</p>}
           {selectedNode.detail && <p className="mt-0.5 whitespace-pre-wrap text-[12px] text-foreground/75">{selectedNode.detail}</p>}
         </NoticeCard>
       ) : (

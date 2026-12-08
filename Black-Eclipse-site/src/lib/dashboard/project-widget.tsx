@@ -139,22 +139,22 @@ export function ProjectScopeWidget() {
         <FolderPlus className="h-3.5 w-3.5 text-primary" />
         <span className="text-[11px] font-semibold text-foreground">Project scope</span>
         {active ? (
-          <span className="ml-auto truncate font-mono text-[9px] text-primary">
+          <span className="ml-auto truncate font-mono text-[10px] text-primary">
             {active.name}
           </span>
         ) : (
-          <span className="ml-auto font-mono text-[9px] text-muted-foreground">
+          <span className="ml-auto font-mono text-[10px] text-muted-foreground">
             no project
           </span>
         )}
       </div>
 
       {loading ? (
-        <p className="font-mono text-[9px] text-muted-foreground">Loading projects…</p>
+        <p className="font-mono text-[10px] text-muted-foreground">Loading projects…</p>
       ) : error ? (
-        <p className="font-mono text-[9px] text-rose-300">{error}</p>
+        <p className="font-mono text-[10px] text-rose-300">{error}</p>
       ) : projects.length === 0 ? (
-        <p className="font-mono text-[9px] text-muted-foreground">
+        <p className="font-mono text-[10px] text-muted-foreground">
           No projects yet. Create one below.
         </p>
       ) : (
@@ -175,7 +175,7 @@ export function ProjectScopeWidget() {
                   {project.name}
                 </span>
                 {project.symbols.length > 0 && (
-                  <span className="shrink-0 font-mono text-[8px] text-muted-foreground">
+                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
                     {project.symbols.slice(0, 3).join(' ')}
                   </span>
                 )}
@@ -190,13 +190,13 @@ export function ProjectScopeWidget() {
           <p className="text-[10px] text-foreground">{active.name}</p>
           {digest ? (
             <>
-              <p className="mt-0.5 text-[9px] leading-relaxed text-muted-foreground">
+              <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">
                 {digest.headline}
               </p>
               {digest.members.length > 0 && (
                 <ul className="mt-1 space-y-0.5">
                   {digest.members.slice(0, 3).map((m) => (
-                    <li key={m.id} className="font-mono text-[9px] text-muted-foreground">
+                    <li key={m.id} className="font-mono text-[10px] text-muted-foreground">
                       <span className="text-foreground">{m.kind}</span> {m.ref}
                       <span className="text-muted-foreground/70"> — {m.reason}</span>
                     </li>
@@ -204,36 +204,36 @@ export function ProjectScopeWidget() {
                 </ul>
               )}
               {digest.gaps.length > 0 && (
-                <p className="mt-1 text-[9px] leading-relaxed text-amber-300">
+                <p className="mt-1 text-[10px] leading-relaxed text-amber-300">
                   Still missing: {digest.gaps.join('; ')}
                 </p>
               )}
             </>
           ) : (
-            <p className="mt-0.5 text-[9px] text-muted-foreground">
+            <p className="mt-0.5 text-[10px] text-muted-foreground">
               {active.description || 'No description yet.'}
             </p>
           )}
           {proposals && proposals.proposals.length > 0 && (
             <div className="mt-1 border-t border-white/10 pt-1">
-              <p className="font-mono text-[9px] text-primary">Next step</p>
-              <p className="text-[9px] leading-relaxed text-foreground">
+              <p className="font-mono text-[10px] text-primary">Next step</p>
+              <p className="text-[10px] leading-relaxed text-foreground">
                 {proposals.proposals[0].title}
               </p>
-              <p className="mt-0.5 text-[9px] leading-relaxed text-muted-foreground/80">
+              <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground/80">
                 {proposals.proposals[0].rationale}
               </p>
               <button
                 type="button"
                 onClick={() => void runTopProposal()}
                 disabled={running}
-                className="glass-button mt-1 flex w-full items-center justify-center gap-1 rounded px-2 py-1 text-[9px] disabled:opacity-40"
+                className="glass-button mt-1 flex w-full items-center justify-center gap-1 rounded px-2 py-1 text-[10px] disabled:opacity-40"
               >
                 {running ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
                 {running ? 'Running…' : 'Run it'}
               </button>
               {runNote && (
-                <p className="mt-1 text-[9px] leading-relaxed text-muted-foreground">
+                <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">
                   {runNote}
                 </p>
               )}
@@ -264,7 +264,7 @@ export function ProjectScopeWidget() {
           {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
           Create project
         </button>
-        <p className="text-[8px] leading-relaxed text-muted-foreground/70">
+        <p className="text-[10px] leading-relaxed text-muted-foreground/70">
           The active project scopes the next chat turn: its strategies, backtests and
           artifacts are put in front of the agent. It grants nothing.
         </p>

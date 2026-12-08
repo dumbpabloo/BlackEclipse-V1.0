@@ -122,7 +122,7 @@ export function SavedPagesNav({
             </span>
             <span
               className={cn(
-                'shrink-0 whitespace-nowrap transition-all duration-300 overflow-hidden flex-1 text-left',
+                'shrink-0 whitespace-nowrap transition-[color,background-color,border-color,opacity,transform] duration-300 overflow-hidden flex-1 text-left',
                 collapsed ? 'opacity-0 -translate-x-2 w-0' : 'opacity-100 translate-x-0 w-auto',
               )}
             >

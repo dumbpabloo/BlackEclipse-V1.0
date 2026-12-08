@@ -224,12 +224,12 @@ export function TradeApprovalBanner({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-primary">
+                  <p className="text-[10px] font-bold tracking-wide text-primary">
                     Trade approval
                   </p>
                   <span
                     className={cn(
-                      'rounded-md border px-1.5 py-0.5 text-[9px] font-mono uppercase',
+                      'rounded-md border px-1.5 py-0.5 text-[10px] font-mono',
                       live
                         ? 'border-rose-500/40 text-rose-300'
                         : 'border-sky-500/30 text-sky-300',
@@ -238,7 +238,7 @@ export function TradeApprovalBanner({
                     {live ? 'live' : 'demo'}
                   </span>
                   {approval.risk && (
-                    <span className="rounded-md border border-border/40 px-1.5 py-0.5 text-[9px] font-mono uppercase text-muted-foreground">
+                    <span className="rounded-md border border-border/40 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
                       {approval.risk} risk
                     </span>
                   )}

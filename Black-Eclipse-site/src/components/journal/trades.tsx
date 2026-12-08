@@ -206,7 +206,7 @@ export function JournalTrades({ trades, onChanged, selectedDate }: TradesProps) 
           <button
             onClick={() => setShowFilters((v) => !v)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer',
+              'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
               showFilters || activeFilterCount > 0 ? 'border-primary/40 bg-primary/10 text-primary' : 'border-white/10 bg-white/[0.03] text-muted-foreground hover:text-foreground',
             )}
           >
@@ -214,7 +214,7 @@ export function JournalTrades({ trades, onChanged, selectedDate }: TradesProps) 
           </button>
           <button
             onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
             title="Export CSV"
           >
             <Download size={13} /> CSV
@@ -222,7 +222,7 @@ export function JournalTrades({ trades, onChanged, selectedDate }: TradesProps) 
           <button
             onClick={() => void exportPdf()}
             disabled={exporting || filtered.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-all cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
             title="Export PDF"
           >
             <FileText size={13} /> {exporting ? 'Building…' : 'PDF'}
@@ -230,7 +230,7 @@ export function JournalTrades({ trades, onChanged, selectedDate }: TradesProps) 
           <BrokerSyncButton onSynced={onChanged} />
           <button
             onClick={startAdding}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
           >
             <Plus size={13} /> Add Trade
           </button>
@@ -337,7 +337,7 @@ export function JournalTrades({ trades, onChanged, selectedDate }: TradesProps) 
                     ['Date / time', 'exitTime'], ['Symbol', 'symbol'], ['Dir', null], ['Entry', 'entry'], ['Exit', 'exit'],
                     ['R', 'rMultiple'], ['P&L', 'pnl'], ['Session', null], ['Setup', null], ['Emotion', null], ['', null],
                   ] as [string, SortKey | null][]).map(([h, key]) => (
-                    <th key={h} className="px-3 py-2 text-[9px] uppercase tracking-widest text-muted-foreground font-bold">
+                    <th key={h} className="px-3 py-2 text-[10px] tracking-normal text-muted-foreground font-bold">
                       {key ? (
                         <button onClick={() => toggleSort(key)} className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer">
                           {h}
@@ -360,7 +360,7 @@ export function JournalTrades({ trades, onChanged, selectedDate }: TradesProps) 
                     <td className="px-3 py-2 font-bold text-foreground">
                       {t.symbol}
                       {t.source === 'broker' && (
-                        <span className="ml-1.5 rounded border border-primary/25 bg-primary/10 px-1 py-0.5 align-middle font-mono text-[8px] font-bold tracking-widest text-primary">
+                        <span className="ml-1.5 rounded border border-primary/25 bg-primary/10 px-1 py-0.5 align-middle font-mono text-[10px] font-bold tracking-normal text-primary">
                           BROKER
                         </span>
                       )}
@@ -419,7 +419,7 @@ export function JournalTrades({ trades, onChanged, selectedDate }: TradesProps) 
 function Filter({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">{label}</span>
+      <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</span>
       {children}
     </label>
   );

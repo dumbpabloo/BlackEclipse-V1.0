@@ -92,7 +92,7 @@ export function ApplicationRuntimePanel() {
 
   return (
     <div className="flex h-full flex-col text-[11px]">
-      <div className="mb-1 flex items-center justify-between uppercase tracking-wide text-muted-foreground">
+      <div className="mb-1 flex items-center justify-between tracking-wide text-muted-foreground">
         <span>Applications</span>
         <div className="flex items-center gap-2">
           <button
@@ -188,7 +188,7 @@ function RuntimeAdapterFooter({
   if (all.length === 0) return null;
   return (
     <div className="mt-auto border-t border-white/5 pt-1.5 text-[10px] text-muted-foreground">
-      <span className="uppercase tracking-wide">Providers</span>
+      <span className="tracking-wide">Providers</span>
       <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
         {all.map((adapter) => (
           <span key={adapter.name} className={cn(adapter.available ? "text-emerald-300" : "text-zinc-500")}>

@@ -133,7 +133,7 @@ export function CheckpointBar({ chatId, messages, onRestore, className }: Checkp
                 <li key={cp.id} className="group flex items-center gap-1 rounded-lg px-1.5 py-1 hover:bg-white/5">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[11px] font-medium text-foreground">{cp.label}</p>
-                    <p className="truncate text-[9px] text-muted-foreground">
+                    <p className="truncate text-[10px] text-muted-foreground">
                       {cp.messageCount} turns · {new Date(cp.createdAt).toLocaleString()}
                     </p>
                   </div>

@@ -102,15 +102,15 @@ export function JournalCalendar({ trades, onSelectDay, onChanged }: CalendarProp
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1 rounded-xl glass-card-subtle p-1">
-            <button onClick={goPrev} aria-label="Previous month" className="rounded-lg p-1.5 text-muted-foreground hover:text-primary hover:bg-accent/40 transition-all cursor-pointer">
+            <button onClick={goPrev} aria-label="Previous month" className="rounded-lg p-1.5 text-muted-foreground hover:text-primary hover:bg-accent/40 transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
               <ChevronLeft size={15} />
             </button>
             <span className="min-w-[140px] text-center font-serif text-sm font-semibold text-foreground">{monthLabel}</span>
-            <button onClick={goNext} aria-label="Next month" className="rounded-lg p-1.5 text-muted-foreground hover:text-primary hover:bg-accent/40 transition-all cursor-pointer">
+            <button onClick={goNext} aria-label="Next month" className="rounded-lg p-1.5 text-muted-foreground hover:text-primary hover:bg-accent/40 transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
               <ChevronRight size={15} />
             </button>
             {!isCurrentMonth && (
-              <button onClick={goToday} className="ml-1 rounded-lg bg-accent/30 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground hover:text-primary transition-all cursor-pointer">
+              <button onClick={goToday} className="ml-1 rounded-lg bg-accent/30 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                 Today
               </button>
             )}
@@ -118,7 +118,7 @@ export function JournalCalendar({ trades, onSelectDay, onChanged }: CalendarProp
           <CsvImport onImported={onChanged} />
           <button
             onClick={startAdding}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
           >
             <Plus size={13} /> Add Trade
           </button>
@@ -187,15 +187,15 @@ function MonthStat({
     <div className="relative overflow-hidden rounded-2xl glass-card p-3.5">
       <div className="flex items-center gap-2">
         {icon && <span className="text-muted-foreground/60">{icon}</span>}
-        <p className="text-[9px] uppercase tracking-[0.18em] font-bold text-muted-foreground">{label}</p>
+        <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</p>
       </div>
       <p className={cn('mt-1.5 font-mono text-lg font-bold leading-none tabular-nums', accent ?? 'text-foreground')}>{value}</p>
-      {sub && <p className="mt-1 font-mono text-[9px] text-muted-foreground/70 truncate">{sub}</p>}
+      {sub && <p className="mt-1 font-mono text-[10px] text-muted-foreground/70 truncate">{sub}</p>}
 
       {progress != null && (
         <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border/40">
           <div
-            className={cn('h-full rounded-full transition-all', progress >= 0.5 ? 'bg-primary' : 'bg-destructive')}
+            className={cn('h-full rounded-full transition-[color,background-color,border-color,opacity,transform]', progress >= 0.5 ? 'bg-primary' : 'bg-destructive')}
             style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%` }}
           />
         </div>

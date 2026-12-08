@@ -59,7 +59,7 @@ function formatDate(iso: string | null | undefined): string | null {
 function StatusRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-white/5 py-2 last:border-0">
-      <span className="text-[10px] uppercase tracking-wide text-muted-foreground/70">{label}</span>
+      <span className="text-[10px] tracking-wide text-muted-foreground/70">{label}</span>
       <span className="truncate font-mono text-[11px] tabular-nums text-foreground/90">{value}</span>
     </div>
   );
@@ -142,7 +142,7 @@ export function UpdatesSettingsPanel() {
               )}
             </span>
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary">
+              <p className="text-[10px] font-bold tracking-normal text-primary">
                 Eclipse updates
               </p>
               <p className="mt-0.5 text-sm font-semibold tracking-tight text-foreground">

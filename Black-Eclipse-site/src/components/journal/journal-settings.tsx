@@ -87,7 +87,7 @@ export function JournalSettings({ onChanged }: { onChanged?: () => void }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
         title="Journal settings"
       >
         <Settings size={14} /> Settings
@@ -110,30 +110,30 @@ export function JournalSettings({ onChanged }: { onChanged?: () => void }) {
           <div className="flex flex-col gap-6 p-5">
             {/* Profile */}
             <section>
-              <h3 className="mb-3 text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Trader</h3>
+              <h3 className="mb-3 text-[10px] tracking-normal font-bold text-muted-foreground">Trader</h3>
               {profile ? (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <label className="flex flex-col gap-1">
-                    <span className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">Name</span>
+                    <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Name</span>
                     <input value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} className={inputCls} />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">Currency</span>
+                    <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Currency</span>
                     <input value={profile.currency} onChange={(e) => setProfile({ ...profile, currency: e.target.value.toUpperCase() })} className={inputCls} />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">Account Size</span>
+                    <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Account Size</span>
                     <input type="number" step="any" value={profile.accountSize} onChange={(e) => setProfile({ ...profile, accountSize: Number(e.target.value) })} className={inputCls} />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">Risk / Trade</span>
+                    <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Risk / Trade</span>
                     <div className="flex items-center gap-2">
                       <input type="number" step="0.1" min={0} value={(profile.riskPerTrade * 100).toFixed(2)} onChange={(e) => setProfile({ ...profile, riskPerTrade: Number(e.target.value) / 100 })} className={inputCls} />
                       <span className="text-xs text-muted-foreground">%</span>
                     </div>
                   </label>
                   <div className="col-span-full flex items-center gap-3">
-                    <button onClick={() => void saveProfile()} disabled={savingProfile} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-all cursor-pointer disabled:opacity-50">
+                    <button onClick={() => void saveProfile()} disabled={savingProfile} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50">
                       {savingProfile ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /> : <Check size={13} />} Save
                     </button>
                     {savedProfile && <span className="text-[11px] text-emerald-400 font-semibold">Saved</span>}
@@ -147,7 +147,7 @@ export function JournalSettings({ onChanged }: { onChanged?: () => void }) {
 
             {/* Accounts */}
             <section>
-              <h3 className="mb-3 text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Trading Accounts</h3>
+              <h3 className="mb-3 text-[10px] tracking-normal font-bold text-muted-foreground">Trading Accounts</h3>
               <div className="flex flex-col gap-2">
                 {accounts.map((a) => (
                   <div key={a.id} className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
@@ -168,7 +168,7 @@ export function JournalSettings({ onChanged }: { onChanged?: () => void }) {
                 <input value={newAccount.broker} onChange={(e) => setNewAccount({ ...newAccount, broker: e.target.value })} placeholder="Broker" className={inputCls} />
                 <input value={newAccount.currency} onChange={(e) => setNewAccount({ ...newAccount, currency: e.target.value.toUpperCase() })} placeholder="USD" className={inputCls} />
                 <input type="number" step="any" value={newAccount.initialBalance} onChange={(e) => setNewAccount({ ...newAccount, initialBalance: e.target.value })} placeholder="Balance" className={inputCls} />
-                <button onClick={() => void addAccount()} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-2 text-xs font-bold hover:bg-primary/25 transition-all cursor-pointer">
+                <button onClick={() => void addAccount()} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                   <Plus size={13} /> Add
                 </button>
               </div>
@@ -176,7 +176,7 @@ export function JournalSettings({ onChanged }: { onChanged?: () => void }) {
 
             {/* Broker sync */}
             <section>
-              <h3 className="mb-1 text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
+              <h3 className="mb-1 text-[10px] tracking-normal font-bold text-muted-foreground">
                 Broker Connection
               </h3>
               <p className="mb-3 text-[10px] text-muted-foreground/70">

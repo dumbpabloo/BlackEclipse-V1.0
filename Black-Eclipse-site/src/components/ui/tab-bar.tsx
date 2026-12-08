@@ -78,7 +78,7 @@ export function TabBar({
         const Icon = item.icon
         const active = item.active ?? item.id === activeId
         const classNameForTab = cn(
-          'group flex items-center gap-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0',
+          'group flex items-center gap-1.5 rounded-xl text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer whitespace-nowrap shrink-0',
           variant === 'glass' ? 'px-4 py-2' : 'px-3 py-1.5',
           active
             ? 'text-primary'

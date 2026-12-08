@@ -298,7 +298,7 @@ export function PagesScreen() {
             Custom pages you and Eclipse compose. Add or rearrange widgets like the Command Center, then save the arrangement to the page.
           </p>
           {pageLocked && (
-            <span className="mt-1 inline-flex items-center gap-1 rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wide text-amber-300">
+            <span className="mt-1 inline-flex items-center gap-1 rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide text-amber-300">
               <Lock size={9} /> Locked
             </span>
           )}
@@ -318,7 +318,7 @@ export function PagesScreen() {
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
         <aside className="glass-card flex min-h-0 flex-col rounded-xl p-3">
-          <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Your pages</h2>
+          <h2 className="mb-2 text-[11px] font-semibold tracking-wide text-muted-foreground">Your pages</h2>
           <div className="flex-1 space-y-1 overflow-y-auto">
             {blueprints.length === 0 && <p className="text-xs text-muted-foreground">No pages yet. Create one, or ask Eclipse to.</p>}
             {blueprints.map((b) => {

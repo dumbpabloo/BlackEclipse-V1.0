@@ -212,7 +212,7 @@ export function TradeForm({ form, onChange, onSubmit, onCancel, saving, error, s
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
         {/* Tags */}
         <div>
-          <p className="mb-2 text-[9px] uppercase tracking-widest font-bold text-muted-foreground">Tags</p>
+          <p className="mb-2 text-[10px] tracking-normal font-bold text-muted-foreground">Tags</p>
           <div className="flex flex-wrap gap-2">
             {tags.map((t) => (
               <button
@@ -220,7 +220,7 @@ export function TradeForm({ form, onChange, onSubmit, onCancel, saving, error, s
                 type="button"
                 onClick={() => onChange({ tagNames: form.tagNames.includes(t.name) ? form.tagNames.filter((x) => x !== t.name) : [...form.tagNames, t.name] })}
                 className={cn(
-                  'rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-all cursor-pointer',
+                  'rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
                   form.tagNames.includes(t.name) ? 'border-primary/40 bg-primary/15 text-primary' : 'border-white/10 bg-white/[0.03] text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -242,7 +242,7 @@ export function TradeForm({ form, onChange, onSubmit, onCancel, saving, error, s
 
         {/* Mistakes */}
         <div>
-          <p className="mb-2 text-[9px] uppercase tracking-widest font-bold text-muted-foreground">Mistakes</p>
+          <p className="mb-2 text-[10px] tracking-normal font-bold text-muted-foreground">Mistakes</p>
           <div className="flex flex-wrap gap-2">
             {MISTAKES.map((m) => (
               <button
@@ -250,7 +250,7 @@ export function TradeForm({ form, onChange, onSubmit, onCancel, saving, error, s
                 type="button"
                 onClick={() => onChange({ mistakes: form.mistakes.includes(m) ? form.mistakes.filter((x) => x !== m) : [...form.mistakes, m] })}
                 className={cn(
-                  'rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-all cursor-pointer',
+                  'rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
                   form.mistakes.includes(m) ? 'border-rose-500/40 bg-rose-500/10 text-rose-400' : 'border-white/10 bg-white/[0.03] text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -262,7 +262,7 @@ export function TradeForm({ form, onChange, onSubmit, onCancel, saving, error, s
 
         {/* Pre-trade checklist from the selected strategy's rules */}
         <div>
-          <p className="mb-2 text-[9px] uppercase tracking-widest font-bold text-muted-foreground">Pre-trade checklist</p>
+          <p className="mb-2 text-[10px] tracking-normal font-bold text-muted-foreground">Pre-trade checklist</p>
           {rules.length === 0 ? (
             <span className="text-[11px] text-muted-foreground/60 italic">Select a strategy with rules to get a checklist.</span>
           ) : (
@@ -303,13 +303,13 @@ export function TradeForm({ form, onChange, onSubmit, onCancel, saving, error, s
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-5 py-2.5 text-xs font-bold hover:bg-primary/25 transition-all cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-5 py-2.5 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
         >
           {saving ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /> : <Check size={13} />}
           {saving ? 'Saving…' : submitLabel}
         </button>
         {onCancel && (
-          <button type="button" onClick={onCancel} className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-accent/30 px-4 py-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-all cursor-pointer">
+          <button type="button" onClick={onCancel} className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-accent/30 px-4 py-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
             <X size={13} /> Cancel
           </button>
         )}
@@ -322,7 +322,7 @@ export function TradeForm({ form, onChange, onSubmit, onCancel, saving, error, s
 function Field({ label, children, required }: { label: string; children: React.ReactNode; required?: boolean }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">{label}{required && <span className="text-rose-400"> *</span>}</span>
+      <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}{required && <span className="text-rose-400"> *</span>}</span>
       {children}
     </label>
   );

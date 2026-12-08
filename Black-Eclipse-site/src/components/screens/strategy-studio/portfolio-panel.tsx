@@ -90,7 +90,7 @@ export function PortfolioPanel({
               <span className="min-w-0 flex-1 truncate text-foreground">
                 {strategy.name || strategy.id}
               </span>
-              <span className="shrink-0 font-mono text-[9px] text-muted-foreground">
+              <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
                 {strategy.id} · v{strategy.latestVersion}
               </span>
             </label>
@@ -107,7 +107,7 @@ export function PortfolioPanel({
             {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
             Run portfolio backtest
           </button>
-          <span className="text-[9px] text-muted-foreground/60">
+          <span className="text-[10px] text-muted-foreground/60">
             {selected.length < 2 ? 'Select at least two strategies.' : `${start || '—'} → ${end || '—'}`}
           </span>
         </div>

@@ -66,7 +66,7 @@ export function DemoDataBanner({ onChanged }: { onChanged?: () => void }) {
           type="button"
           onClick={clear}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-[10px] font-bold text-rose-400 transition-all hover:bg-rose-500/20 disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-[10px] font-bold text-rose-400 transition-[color,background-color,border-color,opacity,transform] hover:bg-rose-500/20 disabled:opacity-50 cursor-pointer"
         >
           <Trash2 size={11} /> {busy ? 'Removing…' : 'Remove demo data'}
         </button>

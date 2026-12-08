@@ -69,13 +69,13 @@ export function ExplainPanel({ eventId }: { eventId?: string }) {
   return (
     <div>
       <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+        <span className="text-[10px] font-bold tracking-normal text-muted-foreground">
           Analyst
         </span>
         {state.status === 'done' && (
           <button
             onClick={() => void run()}
-            className="flex items-center gap-1 text-[9px] text-muted-foreground hover:text-foreground cursor-pointer"
+            className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
             title="Re-run the analysis"
           >
             <RefreshCw size={9} /> re-run
@@ -92,7 +92,7 @@ export function ExplainPanel({ eventId }: { eventId?: string }) {
           >
             <Sparkles size={11} /> Explain this event
           </button>
-          <div className="mt-1 text-[9px] leading-relaxed text-muted-foreground/60">
+          <div className="mt-1 text-[10px] leading-relaxed text-muted-foreground/60">
             Runs the read-only world analyst over this event&apos;s record. It cites the feed and
             labels inferred exposure as potential.
           </div>
@@ -111,7 +111,7 @@ export function ExplainPanel({ eventId }: { eventId?: string }) {
           <div className="whitespace-pre-wrap rounded-lg border border-border/25 px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
             {state.answer}
           </div>
-          <div className="mt-1 text-[9px] text-muted-foreground/60">
+          <div className="mt-1 text-[10px] text-muted-foreground/60">
             Generated from this event&apos;s structured record
             {typeof state.toolCalls === 'number' ? ` and ${state.toolCalls} tool call${state.toolCalls === 1 ? '' : 's'}` : ''}.
             Treat inferred exposure as potential, not causal.
@@ -129,7 +129,7 @@ export function ExplainPanel({ eventId }: { eventId?: string }) {
       {state.status === 'unconfigured' && (
         <div className="space-y-1.5 rounded-lg border border-primary/25 bg-primary/5 px-2 py-1.5 text-[10px] text-muted-foreground">
           <div>No AI provider is configured, so the analyst is unavailable.</div>
-          {state.error ? <div className="text-[9px] text-muted-foreground/70">{state.error}</div> : null}
+          {state.error ? <div className="text-[10px] text-muted-foreground/70">{state.error}</div> : null}
           <button
             onClick={() => openSettingsSection(AI_SETTINGS_SECTION)}
             className="flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/15 px-2 py-1 text-[10px] font-semibold text-foreground hover:bg-primary/25 cursor-pointer"

@@ -311,7 +311,7 @@ function Lifecycle({ isOperator }: { isOperator: boolean }) {
             { label: "Rejected", value: overview.counts.rejected },
           ].map((tile) => (
             <div key={tile.label} className="rounded-2xl border border-white/10 glass-card p-3">
-              <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">{tile.label}</p>
+              <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{tile.label}</p>
               <p className="mt-1 text-[18px] font-semibold text-foreground">{tile.value}</p>
             </div>
           ))}
@@ -451,17 +451,17 @@ function Lifecycle({ isOperator }: { isOperator: boolean }) {
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <TypeBadge type={memory.memoryType} />
                     <StatusPill status={memory.status} />
-                    <span className="text-[9px] text-muted-foreground">
+                    <span className="text-[10px] text-muted-foreground">
                       {memory.authority === "automatic" ? "automatic" : "explicit"}
                     </span>
-                    {memory.subject && <span className="text-[9px] text-primary">#{memory.subject}</span>}
+                    {memory.subject && <span className="text-[10px] text-primary">#{memory.subject}</span>}
                   </div>
                   <p className="mt-1.5 text-[12px] text-foreground leading-relaxed line-clamp-2">{memory.content}</p>
                   {memory.statusReason && (
-                    <p className="mt-0.5 text-[9px] text-muted-foreground/80">{memory.statusReason}</p>
+                    <p className="mt-0.5 text-[10px] text-muted-foreground/80">{memory.statusReason}</p>
                   )}
                 </div>
-                <span className="shrink-0 text-[9px] text-muted-foreground">
+                <span className="shrink-0 text-[10px] text-muted-foreground">
                   {memory.lastUsedAt ? `used ${memory.lastUsedAt.slice(0, 10)}` : "never used"}
                 </span>
               </div>
@@ -523,7 +523,7 @@ function Lifecycle({ isOperator }: { isOperator: boolean }) {
             <p className="text-[12px] text-foreground leading-relaxed">{detail.memory.content}</p>
             {detail.explanation && (
               <div className="mt-4 rounded-2xl border border-white/10 glass-card-subtle p-3">
-                <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Why this memory exists</p>
+                <p className="text-[10px] tracking-normal font-bold text-muted-foreground">Why this memory exists</p>
                 <p className="mt-1 text-[11px] text-foreground/90">{detail.explanation.saveReason}</p>
                 <p className="mt-1 text-[11px] text-foreground/90">{detail.explanation.recallDisposition}</p>
                 <p className="mt-1 text-[10px] text-muted-foreground">
@@ -543,7 +543,7 @@ function Lifecycle({ isOperator }: { isOperator: boolean }) {
             </dl>
             {detail.explanation?.conflict && (
               <div className="mt-3 rounded-2xl border border-amber-400/20 glass-card-subtle p-3">
-                <p className="text-[10px] uppercase tracking-widest font-bold text-amber-400">Possible contradiction</p>
+                <p className="text-[10px] tracking-normal font-bold text-amber-400">Possible contradiction</p>
                 <p className="mt-1 text-[11px] text-foreground/90">{detail.explanation.conflict.reason}</p>
                 <p className="mt-1 text-[10px] text-muted-foreground">
                   detector: {detail.explanation.conflict.detector ?? "lexical"}
@@ -559,7 +559,7 @@ function Lifecycle({ isOperator }: { isOperator: boolean }) {
             )}
             {detail.links.filter((l) => l.relation === "superseded").length > 0 && (
               <div className="mt-3">
-                <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Conflict history</p>
+                <p className="text-[10px] tracking-normal font-bold text-muted-foreground">Conflict history</p>
                 <ul className="mt-1 space-y-1">
                   {detail.links.filter((l) => l.relation === "superseded").map((link) => (
                     <li key={link.id} className="text-[10px] text-muted-foreground">
@@ -684,7 +684,7 @@ function Profile({ isOperator }: { isOperator: boolean }) {
 
       {snap.excluded.length > 0 && (
         <div className="mt-4 rounded-2xl border border-white/10 glass-card p-4">
-          <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground mb-2">Excluded ({snap.excluded.length})</p>
+          <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-2">Excluded ({snap.excluded.length})</p>
           <ul className="space-y-0.5 max-h-48 overflow-auto">
             {snap.excluded.slice(0, 40).map((item, i) => (
               <li key={`${item.id}-${i}`} className="text-[10px] text-muted-foreground">
@@ -701,7 +701,7 @@ function Profile({ isOperator }: { isOperator: boolean }) {
       )}
 
       <div className="mt-4 rounded-2xl border border-white/10 glass-card p-4">
-        <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground mb-2">Prompt preview</p>
+        <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-2">Prompt preview</p>
         <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border border-border/20 bg-background/40 p-3 text-[10px] text-foreground/80">
           {data.prompt || "(empty — no eligible memory yet)"}
         </pre>
@@ -723,7 +723,7 @@ function Profile({ isOperator }: { isOperator: boolean }) {
 function ProfileSection({ title, entries, budget }: { title: string; entries: MemoryProfileResponse["snapshot"]["userEntries"]; budget?: number }) {
   return (
     <div className="rounded-2xl border border-white/10 glass-card-subtle p-3">
-      <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground mb-2">
+      <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-2">
         {title} <span className="font-normal normal-case tracking-normal">({entries.length}{budget ? ` · ≤${budget} chars` : ""})</span>
       </p>
       {entries.length === 0 ? <Muted>None selected.</Muted> : (
@@ -731,7 +731,7 @@ function ProfileSection({ title, entries, budget }: { title: string; entries: Me
           {entries.map((entry) => (
             <li key={entry.id} className="text-[11px] text-foreground/90">
               <span className="text-foreground/95">{entry.content}</span>
-              <span className="ml-1 text-[9px] text-muted-foreground">
+              <span className="ml-1 text-[10px] text-muted-foreground">
                 [{entry.memoryType} · {entry.provenance} · {Math.round(entry.confidence * 100)}%]
               </span>
             </li>
@@ -814,15 +814,15 @@ function Reviews({ isOperator }: { isOperator: boolean }) {
         ) : reviews.map((review) => (
           <div key={review.id} className="rounded-2xl border border-white/10 glass-card p-3.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className={cn("rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide",
+              <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide",
                 review.status === "completed" ? "border-emerald-400/30 text-emerald-300" :
                 review.status === "failed" ? "border-rose-400/30 text-rose-300" : "border-border/40 text-muted-foreground")}>
                 {review.status}
               </span>
-              <span className="text-[9px] text-muted-foreground">{review.mode}</span>
-              <span className="text-[9px] text-muted-foreground/70">run {review.runId.slice(0, 16)}…</span>
-              <span className="text-[9px] text-muted-foreground">{review.createdAt.slice(0, 19)}</span>
-              {review.model && <span className="text-[9px] text-muted-foreground">model: {review.model}</span>}
+              <span className="text-[10px] text-muted-foreground">{review.mode}</span>
+              <span className="text-[10px] text-muted-foreground/70">run {review.runId.slice(0, 16)}…</span>
+              <span className="text-[10px] text-muted-foreground">{review.createdAt.slice(0, 19)}</span>
+              {review.model && <span className="text-[10px] text-muted-foreground">model: {review.model}</span>}
             </div>
             {review.error && <p className="mt-1 text-[10px] text-rose-300">{review.error}</p>}
             {review.result?.outcomes?.length ? (
@@ -830,7 +830,7 @@ function Reviews({ isOperator }: { isOperator: boolean }) {
                 {review.result.outcomes.map((outcome, index) => (
                   <li key={index} className="flex items-start justify-between gap-2 rounded-xl border border-border/20 bg-background/30 p-2">
                     <div className="min-w-0">
-                      <span className="rounded-full border border-border/40 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{outcome.category}</span>
+                      <span className="rounded-full border border-border/40 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-muted-foreground">{outcome.category}</span>
                       <span className="ml-2 text-[10px] text-muted-foreground">{outcome.inert ? "inert" : "active"}{outcome.created ? " · created" : ""}</span>
                       {outcome.reason && <p className="mt-0.5 text-[10px] text-foreground/80">{outcome.reason}</p>}
                     </div>
@@ -938,9 +938,9 @@ function History() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="rounded-full border border-border/40 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{hit.role}/{hit.kind}</span>
-                  <span className="text-[9px] text-muted-foreground">{hit.createdAt.slice(0, 10)}</span>
-                  <span className="text-[9px] text-muted-foreground/70">run {hit.runId.slice(0, 14)}…</span>
+                  <span className="rounded-full border border-border/40 px-2 py-0.5 text-[10px] font-bold tracking-wide text-muted-foreground">{hit.role}/{hit.kind}</span>
+                  <span className="text-[10px] text-muted-foreground">{hit.createdAt.slice(0, 10)}</span>
+                  <span className="text-[10px] text-muted-foreground/70">run {hit.runId.slice(0, 14)}…</span>
                 </div>
                 <p className="mt-1 text-[12px] text-foreground/90">{hit.snippet}</p>
               </div>
@@ -975,7 +975,7 @@ function History() {
         <div className="space-y-2">
           {open?.messages.map((m) => (
             <div key={m.messageId} className="rounded-xl border border-border/20 bg-background/30 p-2.5">
-              <p className="text-[9px] uppercase tracking-wide text-muted-foreground">{m.role}/{m.kind} · {m.createdAt}</p>
+              <p className="text-[10px] tracking-wide text-muted-foreground">{m.role}/{m.kind} · {m.createdAt}</p>
               <p className="mt-1 text-[11px] text-foreground/90 whitespace-pre-wrap">{m.content ?? m.snippet}</p>
             </div>
           ))}
@@ -1029,7 +1029,7 @@ function Overview() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {tiles.map((tile) => (
           <div key={tile.label} className="rounded-2xl border border-white/10 dark:border-white/5 glass-card p-4">
-            <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">{tile.label}</p>
+            <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{tile.label}</p>
             <p className="mt-1.5 font-serif text-2xl font-semibold text-foreground tabular-nums">{tile.value}</p>
             <p className="text-[10px] text-muted-foreground">{tile.sub}</p>
           </div>
@@ -1049,7 +1049,7 @@ function Overview() {
 
       {Object.keys(data.memories.byType).length > 0 && (
         <div className="mt-6 rounded-2xl border border-white/10 glass-card p-4">
-          <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground mb-3">Memory by type</p>
+          <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-3">Memory by type</p>
           <div className="flex flex-wrap gap-2">
             {Object.entries(data.memories.byType).map(([type, count]) => (
               <span key={type} className="rounded-lg border border-border/30 bg-accent/30 px-2 py-1 text-[11px] text-foreground">
@@ -1135,7 +1135,7 @@ function Sessions({ isOperator }: { isOperator: boolean }) {
       {results.length > 0 && (
         <div className="mb-4 rounded-2xl border border-white/10 glass-card p-3">
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">{results.length} result(s)</p>
+            <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{results.length} result(s)</p>
             <button className="text-[10px] text-muted-foreground hover:text-foreground cursor-pointer" onClick={() => setResults([])}>Clear</button>
           </div>
           <div className="space-y-1.5">
@@ -1218,7 +1218,7 @@ function Sessions({ isOperator }: { isOperator: boolean }) {
 
             {detail.summary && (
               <div className="mt-3 rounded-xl border border-border/20 bg-background/30 p-3">
-                <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Summary</p>
+                <p className="text-[10px] tracking-normal font-bold text-muted-foreground">Summary</p>
                 {detail.summary.objective ? <p className="mt-1 text-[11px] text-foreground/90">Objective: {String(detail.summary.objective)}</p> : null}
                 {Array.isArray(detail.summary.nextActions) && detail.summary.nextActions.length > 0 && (
                   <p className="mt-1 text-[11px] text-foreground/90">Next: {(detail.summary.nextActions as string[]).join("; ")}</p>
@@ -1226,7 +1226,7 @@ function Sessions({ isOperator }: { isOperator: boolean }) {
                 {Array.isArray(detail.summary.instruments) && detail.summary.instruments.length > 0 && (
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {(detail.summary.instruments as string[]).map((t) => (
-                      <span key={t} className="rounded-md border border-border/30 bg-accent/30 px-1.5 py-0.5 font-mono text-[9px] text-foreground">{t}</span>
+                      <span key={t} className="rounded-md border border-border/30 bg-accent/30 px-1.5 py-0.5 font-mono text-[10px] text-foreground">{t}</span>
                     ))}
                   </div>
                 )}
@@ -1236,7 +1236,7 @@ function Sessions({ isOperator }: { isOperator: boolean }) {
             <div className="mt-3 space-y-1.5">
               {detail.messages.slice(0, 60).map((m) => (
                 <div key={m.messageId} className="rounded-xl border border-border/20 bg-background/30 p-2.5">
-                  <p className="text-[9px] uppercase tracking-wide text-muted-foreground">{m.role}/{m.kind} · {m.createdAt?.slice(0, 16)}</p>
+                  <p className="text-[10px] tracking-wide text-muted-foreground">{m.role}/{m.kind} · {m.createdAt?.slice(0, 16)}</p>
                   <p className="mt-1 text-[11px] text-foreground/90 whitespace-pre-wrap">{m.content ?? m.snippet}</p>
                 </div>
               ))}
@@ -1369,14 +1369,14 @@ function FilesTab({ isOperator }: { isOperator: boolean }) {
           )}
           {activeFile && (
             <div className="rounded-2xl border border-white/10 glass-card p-3.5">
-              <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Entries · {activeFile}</p>
+              <p className="text-[10px] tracking-normal font-bold text-muted-foreground">Entries · {activeFile}</p>
               <div className="mt-2 max-h-60 space-y-1.5 overflow-auto">
                 {parsed.length === 0 && <p className="text-[11px] text-muted-foreground">No marked entries.</p>}
                 {parsed.map((entry, i) => (
                   <div key={`${entry.id}-${i}`} className="rounded-xl border border-border/20 bg-background/30 p-2">
                     <p className="text-[11px] text-foreground/90">{entry.content}</p>
                     <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="font-mono text-[9px] text-muted-foreground">{entry.id ?? "(new)"} · {entry.version ?? "no version"}</span>
+                      <span className="font-mono text-[10px] text-muted-foreground">{entry.id ?? "(new)"} · {entry.version ?? "no version"}</span>
                       {isOperator && entry.id && (
                         <div className="flex gap-1.5">
                           <button className="text-[10px] text-primary hover:underline cursor-pointer"
@@ -1391,7 +1391,7 @@ function FilesTab({ isOperator }: { isOperator: boolean }) {
 
               {editing && (
                 <div className="mt-3 rounded-xl border border-border/20 bg-background/30 p-2.5">
-                  <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Edit {editing.memoryId} (v {editing.expectedVersion || "—"})</p>
+                  <p className="text-[10px] tracking-normal font-bold text-muted-foreground">Edit {editing.memoryId} (v {editing.expectedVersion || "—"})</p>
                   <textarea value={editing.content} onChange={(e) => setEditing({ ...editing, content: e.target.value })}
                     className="mt-2 w-full rounded-lg border border-border/30 bg-background/60 p-2 text-[11px] text-foreground" rows={3} />
                   <div className="mt-2 flex gap-2">
@@ -1401,13 +1401,13 @@ function FilesTab({ isOperator }: { isOperator: boolean }) {
                     </Button>
                     <Button size="sm" variant="outline" className="rounded-xl cursor-pointer" onClick={() => setEditing(null)}>Cancel</Button>
                   </div>
-                  <p className="mt-1 text-[9px] text-muted-foreground">Rejected if the entry changed since it was loaded (expectedVersion guard).</p>
+                  <p className="mt-1 text-[10px] text-muted-foreground">Rejected if the entry changed since it was loaded (expectedVersion guard).</p>
                 </div>
               )}
 
               <div className="mt-3 border-t border-border/20 pt-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Revision history ({revisions.length})</p>
+                  <p className="text-[10px] tracking-normal font-bold text-muted-foreground">Revision history ({revisions.length})</p>
                   {isOperator && revisions.length > 0 && (
                     <button className="text-[10px] text-primary hover:underline cursor-pointer"
                       onClick={async () => {
@@ -1577,12 +1577,12 @@ function Memories({ isOperator }: { isOperator: boolean }) {
                     <TypeBadge type={memory.memoryType} />
                     <StatusPill status={memory.status} />
                     <OriginBadge memory={memory} />
-                    <span className="text-[9px] text-muted-foreground">scope: {memory.scope}{memory.scopeId ? `:${memory.scopeId}` : ""}</span>
-                    {memory.subject && <span className="text-[9px] text-primary">#{memory.subject}</span>}
+                    <span className="text-[10px] text-muted-foreground">scope: {memory.scope}{memory.scopeId ? `:${memory.scopeId}` : ""}</span>
+                    {memory.subject && <span className="text-[10px] text-primary">#{memory.subject}</span>}
                   </div>
                   <p className="mt-1.5 text-[12px] text-foreground leading-relaxed line-clamp-2">{memory.content}</p>
                 </div>
-                <span className="shrink-0 text-[9px] text-muted-foreground">
+                <span className="shrink-0 text-[10px] text-muted-foreground">
                   {formatConfidence(memory.confidence)} · {memory.verification}
                 </span>
               </div>
@@ -1643,7 +1643,7 @@ function Memories({ isOperator }: { isOperator: boolean }) {
             <p className="mt-3 text-[12px] text-foreground leading-relaxed">{detail.memory.content}</p>
             {detail.explanation && (
               <div className="mt-3 rounded-2xl border border-white/10 glass-card-subtle p-3">
-                <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Why this memory exists</p>
+                <p className="text-[10px] tracking-normal font-bold text-muted-foreground">Why this memory exists</p>
                 <p className="mt-1 text-[11px] text-foreground/90">{detail.explanation.saveReason}</p>
                 <p className="mt-1 text-[11px] text-foreground/90">{detail.explanation.recallDisposition}</p>
                 {detail.explanation.statusReason && (
@@ -1679,7 +1679,7 @@ function Memories({ isOperator }: { isOperator: boolean }) {
             </dl>
             {detail.explanation?.conflict && (
               <div className="mt-3 rounded-2xl border border-amber-400/25 bg-amber-400/5 p-3">
-                <p className="text-[10px] uppercase tracking-widest font-bold text-amber-300">Competing memory</p>
+                <p className="text-[10px] tracking-normal font-bold text-amber-300">Competing memory</p>
                 <p className="mt-1 text-[11px] text-foreground/90">
                   {detail.explanation.conflict.reason}
                 </p>
@@ -1697,7 +1697,7 @@ function Memories({ isOperator }: { isOperator: boolean }) {
 
             {detail.evidence.length > 0 && (
               <div className="mt-4">
-                <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Evidence</p>
+                <p className="text-[10px] tracking-normal font-bold text-muted-foreground">Evidence</p>
                 <ul className="mt-1 space-y-1">
                   {detail.evidence.map((ev) => (
                     <li key={ev.id} className="text-[10px] text-muted-foreground">
@@ -1710,7 +1710,7 @@ function Memories({ isOperator }: { isOperator: boolean }) {
 
             {detail.links.length > 0 && (
               <div className="mt-4">
-                <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Links</p>
+                <p className="text-[10px] tracking-normal font-bold text-muted-foreground">Links</p>
                 <ul className="mt-1 space-y-1">
                   {detail.links.map((link) => (
                     <li key={link.id} className="text-[10px] text-muted-foreground">{link.relation}: {link.toId === detail.memory.id ? link.fromId : link.toId}</li>
@@ -1777,10 +1777,10 @@ function ConflictReview({
   const Row = ({ record, label }: { record: MemoryConflictReview["self"]; label: string }) => (
     <div className="rounded-2xl border border-white/10 glass-card-subtle p-3">
       <div className="flex items-center gap-1.5 flex-wrap">
-        <span className="text-[9px] font-bold uppercase tracking-wide text-primary">{label}</span>
+        <span className="text-[10px] font-bold tracking-wide text-primary">{label}</span>
         <TypeBadge type={record.memoryType} />
         <StatusPill status={record.status} />
-        <span className="text-[9px] text-muted-foreground">{record.authority}</span>
+        <span className="text-[10px] text-muted-foreground">{record.authority}</span>
       </div>
       <p className="mt-1.5 text-[12px] text-foreground leading-relaxed">{record.content}</p>
       <p className="mt-1 text-[10px] text-muted-foreground">
@@ -1833,7 +1833,7 @@ function ConflictReview({
           </div>
           {mergeText && (
             <div className="mt-3 rounded-2xl border border-primary/20 glass-card p-3">
-              <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Merge into a new fact</p>
+              <p className="text-[10px] tracking-normal font-bold text-muted-foreground">Merge into a new fact</p>
               <textarea value={mergeText} onChange={(e) => setMergeText(e.target.value)} rows={3}
                 className="mt-1 w-full rounded-xl border border-border/30 bg-background/60 px-3 py-2 text-[12px] outline-none focus:border-primary/40" />
               <div className="mt-2 flex gap-2">
@@ -1903,8 +1903,8 @@ function Suggestions({ isOperator }: { isOperator: boolean }) {
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <TypeBadge type={s.memoryType} />
-                    <span className="text-[9px] text-muted-foreground">{s.scope}{s.scopeId ? `:${s.scopeId}` : ""}</span>
-                    <span className="text-[9px] text-muted-foreground">{s.createdAt.slice(0, 10)}</span>
+                    <span className="text-[10px] text-muted-foreground">{s.scope}{s.scopeId ? `:${s.scopeId}` : ""}</span>
+                    <span className="text-[10px] text-muted-foreground">{s.createdAt.slice(0, 10)}</span>
                   </div>
                   <p className="mt-1 text-[12px] text-foreground/90">{s.content}</p>
                   {s.reason && <p className="mt-0.5 text-[10px] text-muted-foreground/80">{s.reason}</p>}
@@ -1977,7 +1977,7 @@ function ActivityView() {
       <Header title="Activity & Diagnostics" hint="Corrections and mistakes are captured records. The retriever probe shows exactly what would be recalled and why." />
 
       <div className="rounded-2xl border border-white/10 glass-card p-4 mb-3">
-        <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground mb-2">Retrieval probe</p>
+        <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-2">Retrieval probe</p>
         <div className="flex gap-2">
           <Input value={probe} onChange={(e) => setProbe(e.target.value)} placeholder="What would be recalled for…" className="rounded-xl bg-background/60" />
           <Button size="sm" className="rounded-xl cursor-pointer" onClick={runProbe}>Run</Button>
@@ -1998,7 +1998,7 @@ function ActivityView() {
           {corrections.length === 0 ? <Muted>None recorded.</Muted> : corrections.map((c) => (
             <div key={c.id} className="rounded-xl border border-border/20 bg-background/30 p-2.5 mb-2">
               <p className="text-[11px] text-foreground">{c.subject ?? "general"}: {c.wrong} → {c.correction}</p>
-              <p className="mt-1 text-[9px] text-muted-foreground">{c.providedBy} · {c.scope} · generalizable: {c.generalizable ? "yes" : "no"}</p>
+              <p className="mt-1 text-[10px] text-muted-foreground">{c.providedBy} · {c.scope} · generalizable: {c.generalizable ? "yes" : "no"}</p>
             </div>
           ))}
           <ServerPaginationFooter
@@ -2015,7 +2015,7 @@ function ActivityView() {
           {mistakes.length === 0 ? <Muted>None captured.</Muted> : mistakes.map((m) => (
             <div key={m.id} className="rounded-xl border border-border/20 bg-background/30 p-2.5 mb-2">
               <p className="text-[11px] text-foreground">{m.category} · {m.severity}</p>
-              <p className="mt-1 text-[9px] text-muted-foreground">{m.expected} → {m.actual} · reusable: {m.reusable ? "yes" : "no"}</p>
+              <p className="mt-1 text-[10px] text-muted-foreground">{m.expected} → {m.actual} · reusable: {m.reusable ? "yes" : "no"}</p>
             </div>
           ))}
           <ServerPaginationFooter

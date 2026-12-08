@@ -126,10 +126,10 @@ export function NewsSavedView({
             <div key={item.id}
               className="rounded-xl border border-border/20 glass-card-subtle p-3.5 flex flex-col gap-2 hover:border-primary/30 transition-colors">
               <div className="flex items-center gap-2 flex-wrap text-[10px] font-mono">
-                <span className="font-bold uppercase text-muted-foreground bg-accent/60 px-2 py-0.5 rounded border border-border/40">{item.source}</span>
-                {item.category && <span className="text-primary/80 uppercase bg-primary/5 border border-primary/15 px-2 py-0.5 rounded">{item.category}</span>}
+                <span className="font-bold text-muted-foreground bg-accent/60 px-2 py-0.5 rounded border border-border/40">{item.source}</span>
+                {item.category && <span className="text-primary/80 bg-primary/5 border border-primary/15 px-2 py-0.5 rounded">{item.category}</span>}
                 {item.ticker && <span className="font-extrabold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded">{item.ticker}</span>}
-                <span className={`px-2 py-0.5 rounded-full border uppercase tracking-wider ${
+                <span className={`px-2 py-0.5 rounded-full border tracking-normal ${
                   item.sentiment === 'bullish' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                     : item.sentiment === 'bearish' ? 'bg-rose-500/10 text-rose-400 border-rose-500/30'
                       : 'bg-neutral-500/10 text-neutral-400 border-neutral-500/30'

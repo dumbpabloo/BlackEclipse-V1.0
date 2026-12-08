@@ -127,7 +127,7 @@ function ProviderOption({
             {provider.name}
           </span>
           {provider.local && (
-            <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[8px] font-bold text-emerald-300">
+            <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
               LOCAL
             </span>
           )}

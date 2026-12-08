@@ -169,7 +169,7 @@ export function GitPanel() {
               <li key={f.path} className="flex items-center gap-2 px-4 py-2 hover:bg-accent/20">
                 <span
                   className={cn(
-                    "w-7 shrink-0 rounded px-1 py-0.5 text-center text-[9px] font-mono",
+                    "w-7 shrink-0 rounded px-1 py-0.5 text-center text-[10px] font-mono",
                     f.staged ? "bg-emerald-400/15 text-emerald-400" : "bg-white/5 text-muted-foreground"
                   )}
                 >
@@ -263,7 +263,7 @@ export function GitPanel() {
               <li key={c.hash} className="flex items-center gap-2 px-4 py-2">
                 <span className="font-mono text-[10px] text-primary">{c.shortHash}</span>
                 <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">{c.subject}</span>
-                <span className="text-[9px] text-muted-foreground">{c.author}</span>
+                <span className="text-[10px] text-muted-foreground">{c.author}</span>
               </li>
             ))}
           </ul>

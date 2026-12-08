@@ -54,9 +54,9 @@ export function EventDossierOverlay() {
             title="Back to map (Esc)"
           >
             <ArrowLeft size={12} /> Back to map
-            <kbd className="ml-0.5 rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[9px]">Esc</kbd>
+            <kbd className="ml-0.5 rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px]">Esc</kbd>
           </button>
-          <span className="truncate text-[9px] font-mono uppercase tracking-widest text-muted-foreground/70">
+          <span className="truncate text-[10px] font-mono tracking-normal text-muted-foreground/70">
             Event dossier
           </span>
           <button

@@ -38,8 +38,8 @@ export function WhatChanged({ events, markets, windowHours }: WhatChangedProps) 
   return (
     <div className="glass-card rounded-xl border border-white/10 dark:border-white/5 px-3 py-2.5">
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">What Changed</span>
-        <span className="text-[9px] font-mono text-muted-foreground/70">{windowHours}h window</span>
+        <span className="text-[10px] font-bold tracking-normal text-muted-foreground">What Changed</span>
+        <span className="text-[10px] font-mono text-muted-foreground/70">{windowHours}h window</span>
       </div>
 
       <div className="space-y-1.5">
@@ -61,7 +61,7 @@ export function WhatChanged({ events, markets, windowHours }: WhatChangedProps) 
 
       {summary.movers.length > 0 && (
         <div className="mt-3 border-t border-border/10 pt-2">
-          <div className="mb-1 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Markets</div>
+          <div className="mb-1 text-[10px] font-bold tracking-normal text-muted-foreground">Markets</div>
           <div className="space-y-1">
             {summary.movers.map((m) => (
               <div key={m.marketId} className="flex items-center justify-between gap-2 text-[10px]">
@@ -77,7 +77,7 @@ export function WhatChanged({ events, markets, windowHours }: WhatChangedProps) 
               </div>
             ))}
           </div>
-          <div className="mt-1.5 text-[9px] italic text-muted-foreground/60">
+          <div className="mt-1.5 text-[10px] italic text-muted-foreground/60">
             Observations only — not predictions.
           </div>
         </div>

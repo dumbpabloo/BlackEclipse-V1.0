@@ -88,7 +88,7 @@ export function ExposureTable({ rows, selectedIso, onSelect, portfolioCountries 
             type="button"
             onClick={() => { setSort(s.id); setDesc(true); }}
             className={cn(
-              'rounded-md border px-1.5 py-0.5 text-[8px] font-semibold transition-colors cursor-pointer',
+              'rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer',
               sort === s.id
                 ? 'border-primary/35 bg-primary/15 text-primary'
                 : 'border-transparent text-muted-foreground hover:bg-accent/40 hover:text-foreground',
@@ -99,7 +99,7 @@ export function ExposureTable({ rows, selectedIso, onSelect, portfolioCountries 
         ))}
       </div>
 
-      <div className="mt-1.5 flex items-center justify-between px-1 font-mono text-[8px] text-muted-foreground/50">
+      <div className="mt-1.5 flex items-center justify-between px-1 font-mono text-[10px] text-muted-foreground/50">
         <span>{visible.length} countries</span>
         <span>{portfolioCountries > 0 ? `${portfolioCountries} in portfolio` : 'portfolio not loaded'}</span>
       </div>
@@ -129,19 +129,19 @@ export function ExposureTable({ rows, selectedIso, onSelect, portfolioCountries 
               <span className="min-w-0">
                 <span className="flex items-center gap-1">
                   <span className="truncate text-[10px] font-medium text-foreground/95">{row.name}</span>
-                  <span className="shrink-0 font-mono text-[8px] text-muted-foreground/60">{row.iso2}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground/60">{row.iso2}</span>
                   {row.portfolioWeight > 0 && <span className="h-1 w-1 shrink-0 rounded-full bg-primary" title="In portfolio" />}
                 </span>
                 <span className="mt-0.5 block h-1 overflow-hidden rounded-full bg-white/[0.05]">
                   <span className="block h-full rounded-full" style={{ width: `${Math.max(2, row.exposureScore * 100)}%`, backgroundColor: tone }} />
                 </span>
               </span>
-              <span className="text-right font-mono text-[9px] text-foreground/85" title="Events in window">
+              <span className="text-right font-mono text-[10px] text-foreground/85" title="Events in window">
                 {row.eventCount}
               </span>
               <span
                 className={cn(
-                  'text-right font-mono text-[9px]',
+                  'text-right font-mono text-[10px]',
                   row.marketChangePct == null
                     ? 'text-muted-foreground/40'
                     : row.marketChangePct >= 0 ? 'text-emerald-400' : 'text-red-400',
@@ -150,7 +150,7 @@ export function ExposureTable({ rows, selectedIso, onSelect, portfolioCountries 
               >
                 {row.marketChangePct == null ? '—' : formatPct(row.marketChangePct)}
               </span>
-              <span className="text-right font-mono text-[9px] text-muted-foreground" title="Portfolio weight">
+              <span className="text-right font-mono text-[10px] text-muted-foreground" title="Portfolio weight">
                 {row.portfolioWeight > 0 ? `${(row.portfolioWeight * 100).toFixed(1)}%` : '—'}
               </span>
             </button>
@@ -159,7 +159,7 @@ export function ExposureTable({ rows, selectedIso, onSelect, portfolioCountries 
       </div>
 
       {rows.length > 0 && (
-        <div className="mt-1.5 flex items-start gap-1 border-t border-white/[0.06] pt-1.5 text-[8px] leading-relaxed text-muted-foreground/50">
+        <div className="mt-1.5 flex items-start gap-1 border-t border-white/[0.06] pt-1.5 text-[10px] leading-relaxed text-muted-foreground/50">
           <MapPin size={9} className="mt-0.5 shrink-0" />
           <span>
             Composite = observed severity 50% · event breadth 20% · your concentration 20% ·

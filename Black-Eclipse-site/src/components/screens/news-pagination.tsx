@@ -26,7 +26,7 @@ function PageJump({ page, pageCount, onGo }: {
 
   return (
     <label className="flex items-center gap-1.5 ml-1">
-      <span className="text-[10px] uppercase tracking-wider text-muted-foreground/70">Go to</span>
+      <span className="text-[10px] tracking-normal text-muted-foreground/70">Go to</span>
       <input
         type="number"
         min={1}
@@ -64,7 +64,7 @@ export function NewsPagination({
       key={n}
       onClick={() => onPage(n)}
       aria-current={active ? 'page' : undefined}
-      className={`h-8.5 min-w-[34px] px-2 rounded-lg text-[12px] font-mono font-semibold cursor-pointer transition-all border ${
+      className={`h-8.5 min-w-[34px] px-2 rounded-lg text-[12px] font-mono font-semibold cursor-pointer transition-[color,background-color,border-color,opacity,transform] border ${
         active
           ? 'bg-primary/15 text-primary border-primary/40 shadow-[0_0_10px_rgba(139,92,246,0.15)]'
           : 'bg-accent/30 text-muted-foreground border-border/30 hover:border-primary/30 hover:text-foreground'
@@ -78,7 +78,7 @@ export function NewsPagination({
     <button
       onClick={() => !disabled && onPage(target)}
       disabled={disabled}
-      className="h-8.5 px-3 rounded-lg text-[12px] font-semibold cursor-pointer transition-all border inline-flex items-center gap-1.5 bg-accent/30 text-muted-foreground border-border/30 hover:border-primary/30 hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:border-border/30 disabled:hover:text-muted-foreground"
+      className="h-8.5 px-3 rounded-lg text-[12px] font-semibold cursor-pointer transition-[color,background-color,border-color,opacity,transform] border inline-flex items-center gap-1.5 bg-accent/30 text-muted-foreground border-border/30 hover:border-primary/30 hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:border-border/30 disabled:hover:text-muted-foreground"
     >
       {arrow} {label}
     </button>

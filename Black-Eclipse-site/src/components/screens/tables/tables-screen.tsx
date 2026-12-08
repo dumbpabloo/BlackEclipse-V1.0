@@ -110,7 +110,7 @@ export function TablesScreen({ onOpenDataSources }: { onOpenDataSources?: () => 
       <div className="w-full px-4 py-6 md:px-6 lg:px-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-sky-400">
+            <div className="flex items-center gap-2 text-[11px] font-medium tracking-normal text-sky-400">
               <Database size={14} /> Data
             </div>
             <h1 className="mt-1 text-[24px] font-semibold tracking-tight text-foreground">Tables</h1>

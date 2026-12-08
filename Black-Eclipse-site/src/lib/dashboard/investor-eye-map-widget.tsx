@@ -85,7 +85,7 @@ function MapLoader() {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-2">
       <Loader2 size={18} className="animate-spin text-muted-foreground/60" />
-      <span className="font-mono text-[9px] uppercase tracking-widest text-muted-foreground">Loading map</span>
+      <span className="font-mono text-[10px] tracking-normal text-muted-foreground">Loading map</span>
     </div>
   );
 }
@@ -196,14 +196,14 @@ export function InvestorEyeMapWidget({ placement }: { placement: WidgetPlacement
         <ScanEye size={13} className="shrink-0 text-primary" />
         <h3 className="font-serif text-sm font-semibold text-foreground truncate">Investor Eye Map</h3>
         {state && (
-          <span className="font-mono text-[9px] text-muted-foreground/70">
+          <span className="font-mono text-[10px] text-muted-foreground/70">
             {state.events.length} events · {state.markets.length} markets
           </span>
         )}
       </div>
       <div className="flex items-center gap-1">
         {unavailable && (
-          <span className="rounded-md border border-red-500/25 bg-red-500/10 px-1.5 py-0.5 font-mono text-[9px] text-red-300">
+          <span className="rounded-md border border-red-500/25 bg-red-500/10 px-1.5 py-0.5 font-mono text-[10px] text-red-300">
             UNAVAILABLE{lastKnownAt ? ` · LAST ${formatClock(lastKnownAt, tz)}` : ''}
           </span>
         )}
@@ -220,7 +220,7 @@ export function InvestorEyeMapWidget({ placement }: { placement: WidgetPlacement
           onClick={() => setLayersOpen((v) => !v)}
           aria-pressed={layersOpen}
           className={cn(
-            'flex items-center gap-1 rounded-lg border p-1.5 text-muted-foreground transition-all cursor-pointer',
+            'flex items-center gap-1 rounded-lg border p-1.5 text-muted-foreground transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
             layersOpen
               ? 'border-primary/40 bg-primary/15 text-primary'
               : 'border-white/15 dark:border-white/10 bg-accent/30 hover:border-primary/40 hover:text-primary',
@@ -248,7 +248,7 @@ export function InvestorEyeMapWidget({ placement }: { placement: WidgetPlacement
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="rounded-lg border border-white/15 dark:border-white/10 bg-accent/30 p-1.5 text-muted-foreground transition-all hover:border-primary/40 hover:text-primary cursor-pointer"
+          className="rounded-lg border border-white/15 dark:border-white/10 bg-accent/30 p-1.5 text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer"
           title={expanded ? 'Exit fullscreen (Esc)' : 'Expand map'}
         >
           {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
@@ -256,7 +256,7 @@ export function InvestorEyeMapWidget({ placement }: { placement: WidgetPlacement
         <button
           type="button"
           onClick={openFullScreen}
-          className="rounded-lg border border-white/15 dark:border-white/10 bg-accent/30 px-2 py-1.5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground transition-all hover:border-primary/40 hover:text-primary cursor-pointer"
+          className="rounded-lg border border-white/15 dark:border-white/10 bg-accent/30 px-2 py-1.5 text-[10px] font-bold tracking-wide text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer"
           title="Open Investor Eye for the full intelligence panels"
         >
           Open
@@ -270,11 +270,11 @@ export function InvestorEyeMapWidget({ placement }: { placement: WidgetPlacement
       {loading && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-background/40">
           <Loader2 size={18} className="animate-spin text-muted-foreground/60" />
-          <span className="font-mono text-[9px] uppercase tracking-widest text-muted-foreground">Loading world state</span>
+          <span className="font-mono text-[10px] tracking-normal text-muted-foreground">Loading world state</span>
         </div>
       )}
       {map}
-      <div className="pointer-events-none absolute bottom-1.5 left-2 z-10 font-mono text-[8px] text-muted-foreground/50">
+      <div className="pointer-events-none absolute bottom-1.5 left-2 z-10 font-mono text-[10px] text-muted-foreground/50">
         NATURAL EARTH · BLACKECLIPSE{mapMode === 'globe' ? ' · 3D GLOBE' : ''}
       </div>
     </div>

@@ -72,7 +72,7 @@ function PermissionCard({
           {permission.summary && <p className="mt-0.5 text-[11px] text-muted-foreground/70">{permission.summary}</p>}
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {risk && (
-              <span className={cn('rounded-md border px-1.5 py-0.5 text-[10px] uppercase tracking-wide', RISK_TONE[risk] ?? 'border-white/10 text-muted-foreground')}>
+              <span className={cn('rounded-md border px-1.5 py-0.5 text-[10px] tracking-wide', RISK_TONE[risk] ?? 'border-white/10 text-muted-foreground')}>
                 {t('workspace.permission.risk')}: {permission.risk}
               </span>
             )}

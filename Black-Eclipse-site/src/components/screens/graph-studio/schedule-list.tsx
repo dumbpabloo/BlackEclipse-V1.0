@@ -70,7 +70,7 @@ export function ScheduleList({ workflowId }: { workflowId: string | null }) {
     <div className="border-t border-white/10 px-3 py-2">
       <div className="mb-1.5 flex items-center gap-1.5">
         <Clock size={12} className="text-muted-foreground" />
-        <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Schedules</span>
+        <span className="text-[10px] font-medium tracking-wide text-muted-foreground">Schedules</span>
         <button
           type="button"
           onClick={() => setAdding((v) => !v)}

@@ -111,7 +111,7 @@ export function MessageQueue({
               className="group flex items-start gap-1.5 rounded-lg bg-background/30 px-1.5 py-1"
             >
               <span
-                className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold tabular-nums text-primary"
+                className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold tabular-nums text-primary"
                 aria-hidden
               >
                 {index + 1}

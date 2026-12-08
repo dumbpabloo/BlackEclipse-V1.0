@@ -29,7 +29,7 @@ interface ForexRow { symbol: string; name: string; price: number; changePct: num
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2 block">
+    <span className="text-[10px] font-bold tracking-normal text-muted-foreground mb-2 block">
       {children}
     </span>
   );
@@ -38,7 +38,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 /** Header showing which market the widget is currently rendering. */
 function MarketChip({ market }: { market: string }) {
   return (
-    <span className="font-mono text-[9px] font-bold uppercase tracking-wide text-primary shrink-0">
+    <span className="font-mono text-[10px] font-bold tracking-wide text-primary shrink-0">
       {marketViewName(market)}
     </span>
   );
@@ -64,7 +64,7 @@ function FearGreedWidget({ placement }: { placement?: WidgetPlacement }) {
   return (
     <div className="flex h-full flex-col p-3">
       <div className="flex items-center justify-between mb-2">
-        <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+        <span className="flex items-center gap-1.5 text-[10px] font-bold tracking-normal text-muted-foreground">
           <Gauge size={11} className="text-primary" /> Fear &amp; Greed
         </span>
         <span className="flex items-center gap-2">
@@ -75,7 +75,7 @@ function FearGreedWidget({ placement }: { placement?: WidgetPlacement }) {
       <div className="h-2 rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 overflow-hidden">
         <div className="h-full bg-background/70" style={{ width: `${100 - fearGreed}%`, marginLeft: 'auto' }} />
       </div>
-      <div className="mt-1 flex justify-between text-[8px] text-muted-foreground/60">
+      <div className="mt-1 flex justify-between text-[10px] text-muted-foreground/60">
         <span>Extreme Fear</span><span>Neutral</span><span>Extreme Greed</span>
       </div>
     </div>
@@ -94,7 +94,7 @@ function MarketBreadthWidget({ placement }: { placement?: WidgetPlacement }) {
   return (
     <div className="flex h-full flex-col p-3">
       <span className="mb-2 flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+        <span className="flex items-center gap-1.5 text-[10px] font-bold tracking-normal text-muted-foreground">
           <Activity size={11} className="text-primary" /> Market Breadth
         </span>
         <MarketPicker placement={placement} />
@@ -133,7 +133,7 @@ function TopMoversPanelWidget({ placement }: { placement?: WidgetPlacement }) {
       </span>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <span className="flex items-center gap-1 text-[9px] font-bold text-emerald-400 mb-1"><TrendingUp size={10} /> Gainers</span>
+          <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-400 mb-1"><TrendingUp size={10} /> Gainers</span>
           {gainers.map(s => (
             <div key={s.symbol} className="flex items-center justify-between text-[10px] py-0.5">
               <span className="font-mono font-bold text-foreground">{s.symbol}</span>
@@ -142,7 +142,7 @@ function TopMoversPanelWidget({ placement }: { placement?: WidgetPlacement }) {
           ))}
         </div>
         <div>
-          <span className="flex items-center gap-1 text-[9px] font-bold text-rose-400 mb-1"><TrendingUp size={10} className="rotate-180" /> Losers</span>
+          <span className="flex items-center gap-1 text-[10px] font-bold text-rose-400 mb-1"><TrendingUp size={10} className="rotate-180" /> Losers</span>
           {losers.map(s => (
             <div key={s.symbol} className="flex items-center justify-between text-[10px] py-0.5">
               <span className="font-mono font-bold text-foreground">{s.symbol}</span>
@@ -406,7 +406,7 @@ function CountryWatchWidget({ placement }: { placement?: WidgetPlacement }) {
             </div>
           ))}
           {group?.indexName && (
-            <p className="mt-1 text-[9px] uppercase tracking-widest text-muted-foreground/60">{group.indexName}</p>
+            <p className="mt-1 text-[10px] tracking-normal text-muted-foreground/60">{group.indexName}</p>
           )}
         </div>
       )}

@@ -27,7 +27,7 @@ function Header({ icon: Icon, title, hint }: {
         <Icon size={14} className="shrink-0 text-primary" />
         <h3 className="truncate font-serif text-sm font-semibold text-foreground">{title}</h3>
       </div>
-      {hint && <span className="shrink-0 font-mono text-[9px] text-muted-foreground/70">{hint}</span>}
+      {hint && <span className="shrink-0 font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
     </div>
   );
 }
@@ -140,7 +140,7 @@ export function StatusIndicatorWidget({ placement }: { placement: WidgetPlacemen
     <div className="flex h-full flex-col p-4">
       <Header icon={HeartPulse} title={str(cfg.title) || 'Status'} />
       <div className="flex flex-1 items-center justify-center">
-        <span className={cn('rounded-full border px-3 py-1 font-mono text-xs font-bold uppercase tracking-wide', STATUS_STYLE[status] ?? STATUS_STYLE.unknown)}>
+        <span className={cn('rounded-full border px-3 py-1 font-mono text-xs font-bold tracking-wide', STATUS_STYLE[status] ?? STATUS_STYLE.unknown)}>
           {label}
         </span>
       </div>

@@ -106,11 +106,11 @@ function ProviderRow({
           <p className="text-[11px] font-medium text-foreground flex items-center gap-1.5 flex-wrap">
             <span className="truncate">{provider.name}</span>
             {provider.recommended && (
-              <span className="px-1.5 py-0.5 rounded-full text-[8px] font-bold border border-primary/30 bg-primary/10 text-primary shrink-0">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold border border-primary/30 bg-primary/10 text-primary shrink-0">
                 RECOMMENDED
               </span>
             )}
-            <span className="text-[8px] font-bold uppercase tracking-wider text-muted-foreground/70 shrink-0">
+            <span className="text-[10px] font-bold tracking-normal text-muted-foreground/70 shrink-0">
               {TIER_LABEL[meta.tier]}
             </span>
           </p>
@@ -121,7 +121,7 @@ function ProviderRow({
           </p>
           {/* Used-by — "which feature uses it?" */}
           {meta.usedBy.length > 0 && (
-            <p className="text-[9px] text-muted-foreground/70 mt-1">
+            <p className="text-[10px] text-muted-foreground/70 mt-1">
               Used by: {meta.usedBy.join(", ")}
             </p>
           )}
@@ -129,12 +129,12 @@ function ProviderRow({
 
         <div className="flex items-center gap-2 shrink-0">
           {provider.status === "not_configured" && provider.envVar && (
-            <span className="text-[9px] text-amber-400/90 font-mono hidden sm:inline">needs {provider.envVar}</span>
+            <span className="text-[10px] text-amber-400/90 font-mono hidden sm:inline">needs {provider.envVar}</span>
           )}
           {available ? (
             <span className="flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span className="text-[9px] uppercase tracking-wider text-muted-foreground">
+              <span className="text-[10px] tracking-normal text-muted-foreground">
                 {provider.status === "builtin" ? "Built-in" : "Key set"}
               </span>
             </span>
@@ -153,7 +153,7 @@ function ProviderRow({
               {provider.configure.target === "wizard" ? "Add" : "Configure"}
             </Button>
           ) : (
-            <span className="text-[9px] uppercase tracking-wider text-muted-foreground">Off</span>
+            <span className="text-[10px] tracking-normal text-muted-foreground">Off</span>
           )}
         </div>
       </div>
@@ -214,7 +214,7 @@ export function ProviderList({
         onClick={() => collapsible && setOpen((v) => !v)}
       >
         <div className="text-left">
-          <p className="text-[10px] uppercase tracking-[0.15em] font-bold text-primary">
+          <p className="text-[10px] tracking-normal font-bold text-primary">
             {title ?? (groups.length === 1 ? groups[0].label : "Providers")}
           </p>
           <p className="text-[10px] text-muted-foreground mt-0.5">
@@ -251,7 +251,7 @@ export function ProviderList({
               <p className="px-4 py-4 text-[10px] text-muted-foreground">No providers match “{filter}”.</p>
             )}
           </div>
-          <p className="px-4 py-2.5 border-t border-border/10 text-[9px] text-muted-foreground flex items-center gap-1.5">
+          <p className="px-4 py-2.5 border-t border-border/10 text-[10px] text-muted-foreground flex items-center gap-1.5">
             <Check className="w-3 h-3 text-primary shrink-0" />
             Key-gated providers are set with an environment variable or the encrypted vault; this list links you to the right screen.
           </p>

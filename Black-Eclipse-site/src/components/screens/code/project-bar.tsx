@@ -99,7 +99,7 @@ export function ProjectBar({ onChange }: ProjectBarProps) {
   return (
     <div className="glass-card-subtle relative flex items-center justify-between gap-2 rounded-xl border border-border/40 px-2.5 py-1.5" ref={wrapRef}>
       <div className="min-w-0">
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground/60">{t('code.project.label')}</p>
+        <p className="text-[10px] tracking-wide text-muted-foreground/60">{t('code.project.label')}</p>
         <p className="flex items-center gap-1.5 truncate text-[12px] text-foreground" title={current?.path ?? ''}>
           {current ? <FolderOpen size={12} className="shrink-0" /> : <Folder size={12} className="shrink-0" />}
           <span className="truncate">{label}</span>

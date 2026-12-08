@@ -35,7 +35,7 @@ function WidgetHeader({ title, hint, right }: { title: string; hint?: React.Reac
       <h3 className="font-serif text-sm font-semibold text-foreground truncate">{title}</h3>
       <span className="flex items-center gap-2 shrink-0">
         {hint && (typeof hint === 'string'
-          ? <span className="font-mono text-[9px] text-muted-foreground/70">{hint}</span>
+          ? <span className="font-mono text-[10px] text-muted-foreground/70">{hint}</span>
           : hint)}
         {right}
       </span>
@@ -238,7 +238,7 @@ export function TopMoversWidget({ placement }: { placement?: WidgetPlacement }) 
       {stocks.length === 0 ? <EmptyNote>Loading movers…</EmptyNote> : (
         <div className="grid flex-1 grid-cols-2 gap-2">
           <div>
-            <p className="text-[9px] font-bold text-emerald-400 mb-1">Gainers</p>
+            <p className="text-[10px] font-bold text-emerald-400 mb-1">Gainers</p>
             {gainers.map(s => (
               <div key={s.symbol} className="flex items-center justify-between text-[10px] py-0.5">
                 <span className="font-mono font-bold text-foreground">{s.symbol}</span>
@@ -247,7 +247,7 @@ export function TopMoversWidget({ placement }: { placement?: WidgetPlacement }) 
             ))}
           </div>
           <div>
-            <p className="text-[9px] font-bold text-rose-400 mb-1">Losers</p>
+            <p className="text-[10px] font-bold text-rose-400 mb-1">Losers</p>
             {losers.map(s => (
               <div key={s.symbol} className="flex items-center justify-between text-[10px] py-0.5">
                 <span className="font-mono font-bold text-foreground">{s.symbol}</span>
@@ -323,7 +323,7 @@ export function NewsFeedWidget() {
             type="button"
             onClick={() => setSentiment(s.id)}
             className={cn(
-              'cursor-pointer rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide transition-colors',
+              'cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide transition-colors',
               sentiment === s.id
                 ? s.id === 'bullish'
                   ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400'
@@ -341,7 +341,7 @@ export function NewsFeedWidget() {
             value={category}
             onChange={e => setCategory(e.target.value)}
             title="Filter headlines by topic"
-            className="cursor-pointer appearance-none rounded-full border border-border/20 bg-background/60 py-0.5 pl-2 pr-5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground outline-none transition-colors hover:text-foreground focus:ring-1 focus:ring-primary"
+            className="cursor-pointer appearance-none rounded-full border border-border/20 bg-background/60 py-0.5 pl-2 pr-5 text-[10px] font-bold tracking-wide text-muted-foreground outline-none transition-colors hover:text-foreground focus:ring-1 focus:ring-primary"
           >
             <option value="" className="bg-[#121212] text-foreground">All topics</option>
             {NEWS_CATEGORIES.map(c => (
@@ -359,11 +359,11 @@ export function NewsFeedWidget() {
           {filtered.slice(0, 8).map(n => (
             <div key={n.id} className="rounded-xl border border-border/10 glass-card-subtle px-2.5 py-2">
               <p className="text-xs text-foreground leading-snug">{n.headline}</p>
-              <div className="mt-1 flex items-center gap-2 text-[9px] text-muted-foreground">
+              <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
                 <span className="font-mono">{n.source}</span>
                 {n.ticker && <span className="font-mono text-primary">{n.ticker}</span>}
                 <span className={cn('font-mono capitalize', n.sentiment === 'bullish' ? 'text-emerald-400' : n.sentiment === 'bearish' ? 'text-rose-400' : 'text-muted-foreground')}>{n.sentiment}</span>
-                {n.category && <span className="ml-auto font-mono uppercase tracking-wide text-muted-foreground/60">{n.category}</span>}
+                {n.category && <span className="ml-auto font-mono tracking-wide text-muted-foreground/60">{n.category}</span>}
               </div>
             </div>
           ))}
@@ -552,7 +552,7 @@ export function WatchlistWidget() {
           type="button"
           onClick={() => setFavOnly(v => !v)}
           className={cn(
-            'inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[9px] font-bold uppercase tracking-wide transition-colors cursor-pointer',
+            'inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold tracking-wide transition-colors cursor-pointer',
             favOnly ? 'border-amber-400/40 bg-amber-400/15 text-amber-400' : 'border-border/20 text-muted-foreground hover:text-foreground',
           )}
           title="Show favourites only"
@@ -698,7 +698,7 @@ export function StockScreenerWidget({ placement }: { placement?: WidgetPlacement
             <thead className="sticky top-0 z-10">
               <tr className="glass-card-subtle">
                 {['Symbol', 'Price', 'Chg', 'Cap'].map((h, i) => (
-                  <th key={h} className={cn('border-b border-white/10 py-2 px-2.5 text-[9px] uppercase tracking-widest text-muted-foreground/80 font-mono whitespace-nowrap', i === 0 ? 'text-left' : 'text-right')}>{h}</th>
+                  <th key={h} className={cn('border-b border-white/10 py-2 px-2.5 text-[10px] tracking-normal text-muted-foreground/80 font-mono whitespace-nowrap', i === 0 ? 'text-left' : 'text-right')}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -715,7 +715,7 @@ export function StockScreenerWidget({ placement }: { placement?: WidgetPlacement
           </table>
         </div>
       )}
-      {t.data?.simulated && <p className="mt-1.5 shrink-0 font-mono text-[9px] text-amber-400/70">Demo universe — JDDS has no priced rows for this market yet.</p>}
+      {t.data?.simulated && <p className="mt-1.5 shrink-0 font-mono text-[10px] text-amber-400/70">Demo universe — JDDS has no priced rows for this market yet.</p>}
     </div>
   );
 }
@@ -783,7 +783,7 @@ export function TradeTapeWidget() {
             <thead className="sticky top-0 z-10">
               <tr className="glass-card-subtle">
                 {['Pair', 'Last', 'Chg'].map((h, i) => (
-                  <th key={h} className={cn('border-b border-white/10 py-2 px-2.5 text-[9px] uppercase tracking-widest text-muted-foreground/80 font-mono whitespace-nowrap', i === 0 ? 'text-left' : 'text-right')}>{h}</th>
+                  <th key={h} className={cn('border-b border-white/10 py-2 px-2.5 text-[10px] tracking-normal text-muted-foreground/80 font-mono whitespace-nowrap', i === 0 ? 'text-left' : 'text-right')}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -799,7 +799,7 @@ export function TradeTapeWidget() {
           </table>
         </div>
       )}
-      <p className="mt-1.5 shrink-0 font-mono text-[9px] text-muted-foreground/60">Live crypto quotes — exchange tick data not connected.</p>
+      <p className="mt-1.5 shrink-0 font-mono text-[10px] text-muted-foreground/60">Live crypto quotes — exchange tick data not connected.</p>
     </div>
   );
 }
@@ -836,11 +836,11 @@ function InvestorEyeLensWidget({ lens, title, hint }: { lens: 'geopolitics' | 'm
           {rows.map(e => (
             <div key={e.id ?? e.dedupKey} className="border-b border-border/5 pb-1.5 last:border-b-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[9px] text-muted-foreground">{formatClock(e.publishedAt, tz)}</span>
-                <span className="rounded-sm bg-primary/10 px-1 text-[8px] font-bold uppercase tracking-wide text-primary">{e.eventType.replace(/_/g, ' ')}</span>
+                <span className="font-mono text-[10px] text-muted-foreground">{formatClock(e.publishedAt, tz)}</span>
+                <span className="rounded-sm bg-primary/10 px-1 text-[10px] font-bold tracking-wide text-primary">{e.eventType.replace(/_/g, ' ')}</span>
               </div>
               <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-foreground">{e.headline ?? formatEventTitle(e.title, e.placeName)}</p>
-              <p className="mt-0.5 truncate text-[9px] text-muted-foreground/70">{e.countries.slice(0, 3).join(', ') || 'location unknown'}</p>
+              <p className="mt-0.5 truncate text-[10px] text-muted-foreground/70">{e.countries.slice(0, 3).join(', ') || 'location unknown'}</p>
             </div>
           ))}
         </div>
@@ -876,7 +876,7 @@ export function NewsCategoryWidget() {
             key={c}
             type="button"
             onClick={() => setCategory(c)}
-            className={cn('cursor-pointer rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide transition-colors',
+            className={cn('cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide transition-colors',
               category === c ? 'border-primary/40 bg-primary/15 text-primary' : 'border-border/20 text-muted-foreground hover:text-foreground')}
           >{c}</button>
         ))}
@@ -886,7 +886,7 @@ export function NewsCategoryWidget() {
           {rows.slice(0, 8).map(n => (
             <div key={n.id} className="rounded-xl border border-border/10 glass-card-subtle px-2.5 py-2">
               <p className="text-xs leading-snug text-foreground">{n.headline}</p>
-              <div className="mt-1 flex items-center gap-2 text-[9px] text-muted-foreground">
+              <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
                 <span className="font-mono">{n.source}</span>
                 {n.ticker && <span className="font-mono text-primary">{n.ticker}</span>}
                 <span className={cn('font-mono capitalize', n.sentiment === 'bullish' ? 'text-emerald-400' : n.sentiment === 'bearish' ? 'text-rose-400' : '')}>{n.sentiment}</span>
@@ -930,7 +930,7 @@ export function PortfolioSummaryWidget() {
       {!has ? <EmptyNote>No positions yet — add transactions in the Portfolio page.</EmptyNote> : (
         <div className="flex flex-1 flex-col gap-3">
           <div>
-            <p className="text-[9px] uppercase tracking-widest text-muted-foreground">Total value (USD)</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground">Total value (USD)</p>
             <div className="flex items-baseline gap-2">
               <span className="font-mono text-2xl font-bold text-foreground">${fmt(stats.totalValue)}</span>
               <span className={cn('font-mono text-xs font-bold', tone(stats.dailyChangePercent))}>
@@ -945,7 +945,7 @@ export function PortfolioSummaryWidget() {
             <StatTile label="ROI" value={`${fmt(stats.roiPercent)}%`} tone={stats.roiPercent} />
           </div>
           <div>
-            <p className="mb-1.5 text-[9px] uppercase tracking-widest text-muted-foreground">Allocation</p>
+            <p className="mb-1.5 text-[10px] tracking-normal text-muted-foreground">Allocation</p>
             <AllocationBar holdings={stats.holdings} />
           </div>
         </div>
@@ -1058,11 +1058,11 @@ export function AlertCountWidget() {
       <div className="grid flex-1 grid-cols-2 gap-2 content-center">
         <div className="rounded-xl glass-card-subtle p-3 text-center">
           <p className="font-mono text-2xl font-bold text-foreground">{active}</p>
-          <p className="text-[9px] uppercase tracking-widest text-muted-foreground">Active</p>
+          <p className="text-[10px] tracking-normal text-muted-foreground">Active</p>
         </div>
         <div className="rounded-xl glass-card-subtle p-3 text-center">
           <p className="font-mono text-2xl font-bold text-amber-400">{triggered}</p>
-          <p className="text-[9px] uppercase tracking-widest text-muted-foreground">Triggered</p>
+          <p className="text-[10px] tracking-normal text-muted-foreground">Triggered</p>
         </div>
       </div>
     </div>
@@ -1105,7 +1105,7 @@ export function JournalPerformanceWidget() {
 function StatTile({ label, value, tone: t }: { label: string; value: string; tone?: number }) {
   return (
     <div className="rounded-xl glass-card-subtle p-2.5">
-      <p className="text-[9px] uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal text-muted-foreground">{label}</p>
       <p className={cn('font-mono text-sm font-bold', t == null ? 'text-foreground' : t > 0 ? 'text-emerald-400' : t < 0 ? 'text-rose-400' : 'text-foreground')}>{value}</p>
     </div>
   );

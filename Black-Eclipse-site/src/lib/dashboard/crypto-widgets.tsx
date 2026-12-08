@@ -28,7 +28,7 @@ function WidgetHeader({ title, hint }: { title: string; hint?: React.ReactNode }
   return (
     <div className="flex items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
       <h3 className="font-serif text-sm font-semibold text-foreground truncate">{title}</h3>
-      {hint && <span className="font-mono text-[9px] text-muted-foreground/70 shrink-0">{hint}</span>}
+      {hint && <span className="font-mono text-[10px] text-muted-foreground/70 shrink-0">{hint}</span>}
     </div>
   );
 }
@@ -134,7 +134,7 @@ export function CryptoLiquidationsWidget() {
                 <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-accent/40">
                   <div className="h-full bg-emerald-400/70" style={{ width: `${Math.max(0, Math.min(100, longPct))}%` }} />
                 </div>
-                <div className="mt-0.5 flex justify-between font-mono text-[9px] text-muted-foreground">
+                <div className="mt-0.5 flex justify-between font-mono text-[10px] text-muted-foreground">
                   <span className="text-emerald-400/80">L {fmtUsd(r.long)}</span>
                   <span className="text-rose-400/80">S {fmtUsd(r.short)}</span>
                 </div>

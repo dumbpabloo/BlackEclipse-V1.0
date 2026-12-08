@@ -157,7 +157,7 @@ export function TasksScreen({ active = true }: { active?: boolean }) {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[18rem_1fr]">
         <aside className="glass-card rounded-lg p-3">
-          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h2 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground">
             Plans
           </h2>
           {plans.length === 0 ? (
@@ -176,7 +176,7 @@ export function TasksScreen({ active = true }: { active?: boolean }) {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate">{plan.name}</span>
-                      <span className="text-[10px] uppercase text-muted-foreground">
+                      <span className="text-[10px] text-muted-foreground">
                         {plan.status}
                       </span>
                     </div>
@@ -262,7 +262,7 @@ function TaskRow({
             </span>
             <span>
               <span className="text-sm font-medium">{task.title}</span>
-              <span className="ml-2 text-[10px] uppercase text-muted-foreground">
+              <span className="ml-2 text-[10px] text-muted-foreground">
                 {task.priority} · {task.status}
                 {task.retryCount > 0 ? ` · ${task.retryCount} retries` : ''}
                 {task.executionCount ? ` · ${task.executionCount} runs` : ''}

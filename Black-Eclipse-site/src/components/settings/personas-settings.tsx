@@ -60,7 +60,7 @@ function StatusPill({ persona }: { persona: PersonaSummary }) {
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide',
+        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold tracking-wide',
         active
           ? 'bg-primary/15 text-primary'
           : draft
@@ -541,7 +541,7 @@ export function PersonaSettingsPanel() {
 
                 <div className="overflow-hidden rounded-xl border border-white/10 bg-background/40">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span className="text-[11px] font-semibold tracking-normal text-muted-foreground">
                       Instruction overlay
                     </span>
                     <span
@@ -586,7 +586,7 @@ export function PersonaSettingsPanel() {
                 </div>
 
                 <div className="rounded-xl border border-white/10">
-                  <div className="flex items-center gap-1.5 border-b border-white/[0.06] px-3.5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <div className="flex items-center gap-1.5 border-b border-white/[0.06] px-3.5 py-2.5 text-[11px] font-semibold tracking-normal text-muted-foreground">
                     <History size={13} /> Version history
                   </div>
                   {versions.length === 0 ? (
@@ -630,7 +630,7 @@ export function PersonaSettingsPanel() {
           {preview && (
             <div className="space-y-2 border-t border-white/[0.06] bg-black/20 p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-normal text-muted-foreground">
                   <Eye size={13} /> Effective prompt
                 </span>
                 <button

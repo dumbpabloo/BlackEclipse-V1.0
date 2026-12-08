@@ -184,19 +184,19 @@ export function GraphPanel({ onSelectCountry }: { onSelectCountry?: (iso2: strin
     <>
       <div className="glass-card rounded-xl border border-white/10 dark:border-white/5 px-3 py-2.5">
         <div className="mb-1.5 flex items-center justify-between gap-2">
-          <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+          <span className="text-[10px] font-bold tracking-normal text-muted-foreground">
             Relationship Graph
           </span>
           <span className="flex items-center gap-2">
             {graph && (
-              <span className="text-[9px] font-mono text-muted-foreground/60">
+              <span className="text-[10px] font-mono text-muted-foreground/60">
                 {graph.nodes.length}n · {graph.links.length}e
               </span>
             )}
             {hasGraph && (
               <button
                 onClick={() => setExpanded(true)}
-                className="flex items-center gap-1 rounded-md border border-border/40 px-1.5 py-0.5 text-[9px] text-muted-foreground hover:border-primary/30 hover:text-foreground cursor-pointer"
+                className="flex items-center gap-1 rounded-md border border-border/40 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:border-primary/30 hover:text-foreground cursor-pointer"
                 title="Open the graph full page (Esc to exit)"
               >
                 <Maximize2 size={10} /> full page
@@ -222,7 +222,7 @@ export function GraphPanel({ onSelectCountry }: { onSelectCountry?: (iso2: strin
             {!expanded && <GraphChart graph={graph!} onSelectCountry={onSelectCountry} className="h-56 w-full" />}
             <div className="mt-1.5 flex flex-wrap gap-1">
               {stats?.byKind.map(([kind, count]) => (
-                <span key={kind} className="glass-card-subtle rounded border border-white/10 px-1.5 py-0.5 text-[9px] font-mono text-muted-foreground">
+                <span key={kind} className="glass-card-subtle rounded border border-white/10 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
                   <span
                     className="mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle"
                     style={{ backgroundColor: KIND_COLOR[kind] ?? '#94a3b8' }}
@@ -233,17 +233,17 @@ export function GraphPanel({ onSelectCountry }: { onSelectCountry?: (iso2: strin
             </div>
             <div className="mt-1 flex flex-wrap gap-1">
               {stats?.byClass.map(([cls, count]) => (
-                <span key={cls} className={cn('rounded border px-1.5 py-0.5 text-[9px] font-mono')} style={{ borderColor: `${CLASS_COLOR[cls]}55`, color: CLASS_COLOR[cls] }}>
+                <span key={cls} className={cn('rounded border px-1.5 py-0.5 text-[10px] font-mono')} style={{ borderColor: `${CLASS_COLOR[cls]}55`, color: CLASS_COLOR[cls] }}>
                   {cls.toLowerCase()} · {count}
                 </span>
               ))}
             </div>
             {graph!.totals.truncated && (
-              <div className="mt-1 text-[9px] italic text-muted-foreground/60">
+              <div className="mt-1 text-[10px] italic text-muted-foreground/60">
                 Showing the {graph!.nodes.length} most-connected of {graph!.totals.nodes} nodes.
               </div>
             )}
-            <div className="mt-1 text-[9px] italic text-muted-foreground/60">
+            <div className="mt-1 text-[10px] italic text-muted-foreground/60">
               Edges are co-mentions in real source records unless marked otherwise. Click a country to
               pivot the map.
             </div>
@@ -256,10 +256,10 @@ export function GraphPanel({ onSelectCountry }: { onSelectCountry?: (iso2: strin
       {expanded && hasGraph && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[86] flex flex-col bg-background">
           <div className="flex items-center gap-2 border-b border-border/10 px-4 py-2.5">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-foreground">
+            <span className="text-[10px] font-bold tracking-normal text-foreground">
               Relationship Graph
             </span>
-            <span className="font-mono text-[9px] text-muted-foreground">
+            <span className="font-mono text-[10px] text-muted-foreground">
               {graph!.nodes.length} nodes · {graph!.links.length} edges
               {graph!.totals.truncated ? ` · of ${graph!.totals.nodes} total` : ''}
             </span>
@@ -268,7 +268,7 @@ export function GraphPanel({ onSelectCountry }: { onSelectCountry?: (iso2: strin
                   self-explanatory rather than relying on the panel behind it. */}
               <span className="hidden flex-wrap items-center gap-2 lg:flex">
                 {stats?.byClass.map(([cls, count]) => (
-                  <span key={cls} className="text-[9px] font-mono" style={{ color: CLASS_COLOR[cls] }}>
+                  <span key={cls} className="text-[10px] font-mono" style={{ color: CLASS_COLOR[cls] }}>
                     {cls.toLowerCase()} · {count}
                   </span>
                 ))}
@@ -279,7 +279,7 @@ export function GraphPanel({ onSelectCountry }: { onSelectCountry?: (iso2: strin
                 title="Exit full page (Esc)"
               >
                 <Minimize2 size={11} /> Exit
-                <kbd className="ml-0.5 rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[9px]">Esc</kbd>
+                <kbd className="ml-0.5 rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px]">Esc</kbd>
               </button>
               <button
                 onClick={() => setExpanded(false)}
@@ -293,7 +293,7 @@ export function GraphPanel({ onSelectCountry }: { onSelectCountry?: (iso2: strin
           <div className="min-h-0 flex-1 p-3">
             <GraphChart graph={graph!} onSelectCountry={onSelectCountry} className="h-full w-full" />
           </div>
-          <div className="border-t border-border/10 px-4 py-2 text-[9px] italic text-muted-foreground/60">
+          <div className="border-t border-border/10 px-4 py-2 text-[10px] italic text-muted-foreground/60">
             Edges are co-mentions in real source records unless marked otherwise. Drag to rearrange,
             scroll to zoom. Click a country node to pivot the map behind this view.
           </div>

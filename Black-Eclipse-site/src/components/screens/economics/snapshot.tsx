@@ -205,9 +205,9 @@ export function SnapshotView() {
         <div className="p-4 rounded-xl bg-primary/[0.04] border border-primary/20 animate-fade-in-up">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <Sparkles size={13} className="text-primary" />
-            <span className="text-[11px] font-bold text-primary uppercase tracking-wider">Macro Regime Analysis</span>
+            <span className="text-[11px] font-bold text-primary tracking-normal">Macro Regime Analysis</span>
             {research.verdict && (
-              <span className="text-[10px] font-bold font-mono uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">{research.verdict}</span>
+              <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">{research.verdict}</span>
             )}
             {typeof research.confidence === 'number' && (
               <span className="text-[10px] font-mono text-muted-foreground">confidence {Math.round(research.confidence * 100)}%</span>
@@ -219,7 +219,7 @@ export function SnapshotView() {
 
       {/* Central-bank policy rates */}
       <div>
-        <p className="text-[12px] font-semibold uppercase tracking-[0.05em] text-muted-foreground mb-2.5">
+        <p className="text-[12px] font-semibold tracking-normal text-muted-foreground mb-2.5">
           Central-bank policy rates · FRED
         </p>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
@@ -233,7 +233,7 @@ export function SnapshotView() {
         if (regionPrints.length === 0) return null;
         return (
           <div key={region}>
-            <p className="text-[12px] font-semibold uppercase tracking-[0.05em] text-muted-foreground mb-2.5">
+            <p className="text-[12px] font-semibold tracking-normal text-muted-foreground mb-2.5">
               {region} · FRED
             </p>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
@@ -245,7 +245,7 @@ export function SnapshotView() {
 
       {/* Data provenance */}
       <div className="rounded-xl glass-card border border-border/10 p-5">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.05em] text-muted-foreground mb-2">
+        <p className="text-[12px] font-semibold tracking-normal text-muted-foreground mb-2">
           Data provenance
         </p>
         <p className="text-[13px] text-muted-foreground leading-relaxed">
@@ -267,7 +267,7 @@ function SnapCard({ m }: { m: SnapshotMetric }) {
   const displayUnit = isNfp ? 'M' : m.unit;
   return (
     <div className="rounded-xl glass-card border border-border/10 p-3.5 flex flex-col">
-      <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+      <div className="font-mono text-[10px] tracking-normal text-muted-foreground">
         {FLAG[m.id] ?? m.country}
       </div>
       <div className="text-[12px] text-muted-foreground mt-0.5">{m.label}</div>
@@ -292,7 +292,7 @@ function SnapCard({ m }: { m: SnapshotMetric }) {
             <div className={`font-mono text-[10px] mt-0.5 ${m.state === 'CACHED' ? 'text-amber-300/80' : 'text-primary'}`}>{m.source}</div>
           )}
           {m.state === 'CACHED' && m.cachedAt && (
-            <div className="font-mono text-[9px] text-muted-foreground/60 mt-0.5">
+            <div className="font-mono text-[10px] text-muted-foreground/60 mt-0.5">
               last confirmed {m.cachedAt.slice(0, 10)}
             </div>
           )}

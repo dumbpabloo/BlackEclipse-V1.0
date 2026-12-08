@@ -448,7 +448,7 @@ export function FileSourcePicker({
                   >
                     <FileIcon size={13} className="shrink-0 text-muted-foreground/70" />
                     <span className="min-w-0 flex-1 truncate text-[12px] text-foreground/90">{picked.file.name}</span>
-                    <span className="shrink-0 rounded-full bg-accent/40 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground/70">
+                    <span className="shrink-0 rounded-full bg-accent/40 px-1.5 py-0.5 text-[10px] tracking-wide text-muted-foreground/70">
                       Local
                     </span>
                     <span className="shrink-0 text-[10px] text-muted-foreground/60">{formatBytes(picked.file.size)}</span>

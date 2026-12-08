@@ -28,13 +28,13 @@ export function ConflictResearchPanel({ windowHours }: { windowHours: number }) 
   return (
     <div className="glass-card rounded-xl border border-white/10 dark:border-white/5 px-3 py-2">
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+        <span className="text-[10px] font-bold tracking-normal text-muted-foreground">
           Conflict research (AI, cited)
         </span>
         {(r.state === 'COMPLETED' || r.state === 'PARTIAL') && (
           <button
             onClick={() => r.run(question)}
-            className="flex items-center gap-1 text-[9px] text-muted-foreground hover:text-foreground cursor-pointer"
+            className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
             title="Run a fresh conflict search"
           >
             <RefreshCw size={9} /> re-run
@@ -50,7 +50,7 @@ export function ConflictResearchPanel({ windowHours }: { windowHours: number }) 
           >
             <Radio size={11} /> Find conflicts with AI
           </button>
-          <div className="mt-1 text-[9px] leading-relaxed text-muted-foreground/60">
+          <div className="mt-1 text-[10px] leading-relaxed text-muted-foreground/60">
             Asks the Evidence &amp; Research Engine for a cited conflict situation report over the last
             window. Research findings are labelled as such — they are not mapped as provider events.
           </div>

@@ -217,7 +217,7 @@ export function AiStep({
 
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="min-w-0 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-1.5">
-              <p className="text-[9.5px] uppercase tracking-wider text-muted-foreground">
+              <p className="text-[9.5px] tracking-normal text-muted-foreground">
                 Model
                 {switching && <Loader2 size={10} className="ml-1 inline animate-spin" />}
               </p>
@@ -242,7 +242,7 @@ export function AiStep({
               )}
             </div>
             <div className="min-w-0 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-1.5">
-              <p className="text-[9.5px] uppercase tracking-wider text-muted-foreground">Endpoint</p>
+              <p className="text-[9.5px] tracking-normal text-muted-foreground">Endpoint</p>
               <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground" title={baseUrl}>
                 {baseUrl || "—"}
               </p>

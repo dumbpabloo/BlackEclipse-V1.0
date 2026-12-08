@@ -55,7 +55,7 @@ export function MentionPalette({
       className="z-[120] max-h-[50vh] overflow-y-auto rounded-2xl glass-command-popover shadow-lg"
     >
       <div className="flex items-center justify-between px-3 pt-2 pb-1">
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground/60">{label}</span>
+        <span className="text-[10px] tracking-wide text-muted-foreground/60">{label}</span>
         {searching && <Loader2 size={11} className="animate-spin text-muted-foreground/50" />}
       </div>
       {options.map((option, i) => {
@@ -85,7 +85,7 @@ export function MentionPalette({
                   {folderOf(file.path) || file.rootLabel || '.'}
                 </span>
               </span>
-              <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/30 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground/70">
+              <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/30 px-1.5 py-0.5 text-[10px] tracking-wide text-muted-foreground/70">
                 {file.rootLabel?.trim() || 'Project'}
               </span>
             </button>
@@ -121,7 +121,7 @@ export function MentionPalette({
                 {m.description}
               </span>
             )}
-            <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/30 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground/70">
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/30 px-1.5 py-0.5 text-[10px] tracking-wide text-muted-foreground/70">
               {m.kind === 'group' ? <Users size={9} /> : <Bot size={9} />}
               {m.kind}
             </span>

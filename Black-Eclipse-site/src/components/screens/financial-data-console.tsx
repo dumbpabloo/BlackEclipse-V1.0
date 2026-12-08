@@ -189,7 +189,7 @@ export function FinancialDataConsole() {
 
           {declared.length > 0 && (
             <div className="mt-5">
-              <p className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="flex items-center gap-1.5 text-[10px] font-medium tracking-wide text-muted-foreground">
                 <Plug className="h-3 w-3" /> Credential-ready (no adapter yet)
               </p>
               <div className="mt-2 space-y-2">
@@ -216,7 +216,7 @@ export function FinancialDataConsole() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-white/10 glass-card-subtle px-3 py-2">
-      <p className="text-[9px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-wide text-muted-foreground">{label}</p>
       <p className="mt-0.5 text-sm font-medium tabular-nums">{value}</p>
     </div>
   );
@@ -234,7 +234,7 @@ function ProviderCard({ p }: { p: ProviderRow }) {
       >
         <span
           className={cn(
-            "rounded-md border px-1.5 py-0.5 text-[9px] uppercase tracking-wide",
+            "rounded-md border px-1.5 py-0.5 text-[10px] tracking-wide",
             TIER_STYLE[p.tier] ?? "text-muted-foreground border-white/10",
           )}
         >

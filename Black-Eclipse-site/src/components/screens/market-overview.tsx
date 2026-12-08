@@ -1185,17 +1185,17 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
         <PageHeader
           icon={GlobeStand}
           title="Market Discover"
-          description="Real-time asset indices, sector breakdowns, high-fidelity stock databases, and automated AI analysis."
+          description="Indices, earnings, sector returns and screener tables, live from JDDS"
           size="lg"
           className="animate-fade-in-up pb-6 mb-4 border-border/20"
           actions={
             <div className="flex flex-col items-end gap-1 shrink-0">
-              <div className="flex flex-wrap items-center gap-2 glass-card-subtle p-1.5 rounded-3xl border border-border/40">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground/80 px-2 tracking-wider">Market:</span>
+              <div className="flex flex-wrap items-center gap-2 glass-card-subtle p-1.5 rounded-xl border border-border/40">
+                <span className="text-[10px] font-medium text-muted-foreground px-1">Market</span>
                 <select
                   value={userCountry === 'CRYPTO' ? 'CRYPTO' : (userCountry === 'GLOBAL' && screenerTab === 'stocks') ? 'USA' : userCountry === 'US' ? 'USA' : userCountry}
                   onChange={e => handleMarketSelect(e.target.value)}
-                  className="bg-background border border-border/60 hover:border-primary/50 rounded-3xl px-3 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary outline-none transition-all cursor-pointer font-semibold"
+                  className="bg-background border border-border/60 hover:border-primary/50 rounded-lg px-3 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary outline-none transition-colors cursor-pointer font-medium"
                   title="Select country to load market data"
                 >
               <option value="GLOBAL">Global Market</option>
@@ -1260,7 +1260,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
             <h2 className="font-serif text-lg font-semibold tracking-tight text-foreground">Earnings Calendar</h2>
             <button
               onClick={() => toggleSection('earnings')}
-              className="ml-auto text-[10px] font-bold text-muted-foreground hover:text-rose-400 uppercase tracking-wider cursor-pointer transition-colors"
+              className="ml-auto text-[10px] font-medium text-muted-foreground/70 hover:text-foreground tracking-normal cursor-pointer transition-colors"
               title="Hide this section"
             >
               Hide
@@ -1274,20 +1274,20 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
       {sectionVisible('strip') && (
       <div className="animate-fade-in-up [animation-delay:100ms]">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[10px] uppercase font-bold text-muted-foreground/80 tracking-wider px-1">
+          <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal px-1">
             {stripMode === 'indices' ? 'Market Indices' : stripMode === 'gainers' ? 'Top Gainers' : stripMode === 'losers' ? 'Top Losers' : 'My Symbols'}
           </span>
           <span className="flex items-center gap-1.5">
             <button
               onClick={() => toggleSection('strip')}
-              className="text-[10px] font-bold text-muted-foreground hover:text-rose-400 uppercase tracking-wider cursor-pointer transition-colors"
+              className="text-[10px] font-medium text-muted-foreground/70 hover:text-foreground tracking-normal cursor-pointer transition-colors"
               title="Hide this section (re-enable from the Sections button below)"
             >
               Hide
             </button>
             <button
               onClick={() => setStripConfigOpen(o => !o)}
-              className={`flex items-center gap-1.5 text-xs font-bold tracking-wider border rounded-lg px-3.5 py-2 transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 text-xs font-bold tracking-normal border rounded-lg px-3.5 py-2 transition-[color,background-color,border-color,opacity,transform] cursor-pointer ${
                 stripConfigOpen
                   ? 'text-primary bg-primary/10 border-primary/40'
                   : 'text-muted-foreground hover:text-primary bg-accent/40 hover:bg-accent/70 border-border/40'
@@ -1312,7 +1312,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 <button
                   key={mode}
                   onClick={() => applyStripMode(mode)}
-                  className={`px-2 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap ${
+                  className={`px-2 py-1.5 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border whitespace-nowrap ${
                     stripMode === mode
                       ? 'bg-primary/15 text-primary border-primary/40'
                       : 'text-muted-foreground border-border/40 hover:bg-accent/40'
@@ -1347,7 +1347,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 </div>
                 {stripSuggestions.length > 0 && (
                   <div className="mt-2">
-                    <p className="text-[9px] uppercase font-bold text-muted-foreground/70 tracking-wider mb-1">Matches from database — click to pin</p>
+                    <p className="text-[10px] font-bold text-muted-foreground/70 tracking-normal mb-1">Matches from database — click to pin</p>
                     <div className="flex flex-col gap-1 max-h-64 overflow-y-auto">
                       {stripSuggestions.map(s => (
                         <button
@@ -1357,7 +1357,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                             setStripInput('');
                             setStripSuggestions([]);
                           }}
-                          className="flex items-center justify-between gap-2 w-full text-left bg-accent/20 hover:bg-primary/10 border border-border/40 hover:border-primary/40 rounded-lg px-2.5 py-1.5 transition-all cursor-pointer"
+                          className="flex items-center justify-between gap-2 w-full text-left bg-accent/20 hover:bg-primary/10 border border-border/40 hover:border-primary/40 rounded-lg px-2.5 py-1.5 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                         >
                           <span className="flex items-center gap-2 min-w-0">
                             <span className="font-mono text-[11px] font-bold text-foreground/80">{s.symbol}</span>
@@ -1365,7 +1365,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                           </span>
                           <span className="font-mono text-[11px] font-semibold text-foreground shrink-0">
                             {s.price > 0 ? priceWithCurrency(s.marketId || s.currency, s.price) : '—'}
-                            <span className="ml-1.5 text-[9px] text-muted-foreground/70">{s.marketId}</span>
+                            <span className="ml-1.5 text-[10px] text-muted-foreground/70">{s.marketId}</span>
                           </span>
                         </button>
                       ))}
@@ -1387,7 +1387,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                     ))}
                   </div>
                 )}
-                <p className="text-[9px] text-muted-foreground mt-2">Searches every market (US, PSX, India, crypto…). Pinned symbols stay fixed across all countries.</p>
+                <p className="text-[10px] text-muted-foreground mt-2">Searches every market (US, PSX, India, crypto…). Pinned symbols stay fixed across all countries.</p>
               </div>
             )}
           </div>
@@ -1415,11 +1415,11 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                     }
                   }}
                   title="Ctrl+click to open in new tab"
-                  className="p-3.5 rounded-2xl glass-card border border-white/10 dark:border-white/5 hover:border-primary/50 transition-all duration-300 flex flex-col justify-between group cursor-pointer"
+                  className="p-3.5 rounded-2xl glass-card border border-white/10 dark:border-white/5 hover:border-primary/50 transition-[color,background-color,border-color,opacity,transform] duration-300 flex flex-col justify-between group cursor-pointer"
                 >
                   <div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-muted-foreground font-semibold uppercase truncate" title={idxCard.name}>{idxCard.name}</span>
+                      <span className="text-[10px] text-muted-foreground font-semibold truncate" title={idxCard.name}>{idxCard.name}</span>
                       <span className="text-[10px] font-mono font-bold bg-accent/40 px-1.5 py-0.5 rounded text-foreground">{idxCard.symbol}</span>
                     </div>
                     <div className="mt-2 flex items-baseline gap-1">
@@ -1440,7 +1440,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                       </div>
                     )}
                     {pinned?.found && (
-                       <div className="text-[9px] font-mono text-muted-foreground/70 mt-1 truncate" title={`Source: ${pinned.source || 'db'} · ${pinned.updatedAt ? new Date(pinned.updatedAt).toLocaleString() : ''}`}>
+                       <div className="text-[10px] font-mono text-muted-foreground/70 mt-1 truncate" title={`Source: ${pinned.source || 'db'} · ${pinned.updatedAt ? new Date(pinned.updatedAt).toLocaleString() : ''}`}>
                         {pinned.marketId || pinned.currency} · {pinned.updatedAt ? `updated ${timeAgo(pinned.updatedAt)}` : 'from database'}
                       </div>
                     )}
@@ -1469,7 +1469,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
             <h2 className="font-serif text-lg font-semibold tracking-tight text-foreground">Sectors Daily Return Breakdown</h2>
             <button
               onClick={() => toggleSection('sectors')}
-              className="ml-auto text-[10px] font-bold text-muted-foreground hover:text-rose-400 uppercase tracking-wider cursor-pointer transition-colors"
+              className="ml-auto text-[10px] font-medium text-muted-foreground/70 hover:text-foreground tracking-normal cursor-pointer transition-colors"
               title="Hide this section"
             >
               Hide
@@ -1495,7 +1495,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                     {/* Slider Return Progress bar */}
                     <div className="w-full h-1.5 bg-accent/40 rounded-full overflow-hidden relative border border-border/10">
                       <div 
-                        className={`h-full rounded-full transition-all duration-500 ${
+                        className={`h-full rounded-full transition-[color,background-color,border-color,opacity,transform] duration-500 ${
                           isPositive ? 'bg-emerald-500/70 shadow-[0_0_8px_rgba(16,185,129,0.3)]' : 'bg-rose-500/70 shadow-[0_0_8px_rgba(239,68,68,0.3)]'
                         }`}
                         style={{ 
@@ -1525,7 +1525,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
             </div>
             <button
               onClick={() => toggleSection('shifters')}
-              className="text-[10px] font-bold text-muted-foreground hover:text-rose-400 uppercase tracking-wider cursor-pointer transition-colors"
+              className="text-[10px] font-medium text-muted-foreground/70 hover:text-foreground tracking-normal cursor-pointer transition-colors"
               title="Hide this section"
             >
               Hide
@@ -1545,7 +1545,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
               <>
                 {/* Gainers List */}
                 <div className="space-y-2">
-                  <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest flex items-center gap-1 mb-2">
+                  <span className="text-[10px] font-bold text-emerald-400 tracking-normal flex items-center gap-1 mb-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Top Gainers
                   </span>
                   {topGainers.map(item => (
@@ -1565,14 +1565,14 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                         <span className="font-mono text-[11px] font-bold text-foreground">{item.symbol}</span>
                         <span className="font-mono text-[10px] text-emerald-400 font-semibold">+{item.changePercent}%</span>
                       </div>
-                      <span className="text-[9px] text-muted-foreground truncate">{item.name}</span>
+                      <span className="text-[10px] text-muted-foreground truncate">{item.name}</span>
                     </div>
                   ))}
                 </div>
 
                 {/* Losers List */}
                 <div className="space-y-2">
-                  <span className="text-[10px] font-bold text-rose-400 uppercase tracking-widest flex items-center gap-1 mb-2">
+                  <span className="text-[10px] font-bold text-rose-400 tracking-normal flex items-center gap-1 mb-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-rose-400" /> Top Losers
                   </span>
                   {topLosers.map(item => (
@@ -1592,7 +1592,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                         <span className="font-mono text-[11px] font-bold text-foreground">{item.symbol}</span>
                         <span className="font-mono text-[10px] text-rose-400 font-semibold">{item.changePercent}%</span>
                       </div>
-                      <span className="text-[9px] text-muted-foreground truncate">{item.name}</span>
+                      <span className="text-[10px] text-muted-foreground truncate">{item.name}</span>
                     </div>
                   ))}
                 </div>
@@ -1622,7 +1622,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                     )}
                   </div>
                 </div>
-                <span className="text-[9px] bg-emerald-500/15 px-2 py-0.5 rounded font-mono font-bold">CACHE DATA</span>
+                <span className="text-[10px] bg-emerald-500/15 px-2 py-0.5 rounded font-mono font-bold">CACHE DATA</span>
               </div>
             )}
 
@@ -1635,7 +1635,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                     SIMULATED DATA — these are demo values, not live market prices. Import a universe or enable the scraper to load real data.
                   </div>
                 </div>
-                <span className="text-[9px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-bold">DEMO</span>
+                <span className="text-[10px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-bold">DEMO</span>
               </div>
             )}
         
@@ -1695,7 +1695,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
             {loadingApi && <span className="text-[10px] text-muted-foreground/80 animate-pulse bg-accent/20 px-2.5 py-1 rounded-xl font-mono">Syncing Exchange...</span>}
             <button
               onClick={() => setSectionsOpen(o => !o)}
-              className={`inline-flex items-center gap-1.5 text-[10px] font-bold tracking-wider border rounded-xl px-2.5 py-1.5 transition-all cursor-pointer shrink-0 uppercase ${
+              className={`inline-flex items-center gap-1.5 text-[10px] font-bold tracking-normal border rounded-xl px-2.5 py-1.5 transition-[color,background-color,border-color,opacity,transform] cursor-pointer shrink-0 ${
                 sectionsOpen
                   ? 'text-primary bg-primary/10 border-primary/40'
                   : hiddenSections.length > 0
@@ -1709,7 +1709,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
             {screenerTab !== 'markets' && (
               <button
                 onClick={() => handleMarketSelect('GLOBAL')}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-primary border border-border/40 hover:border-primary/40 bg-accent/30 hover:bg-accent/60 rounded-xl px-3 py-1.5 transition-all cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-primary border border-border/40 hover:border-primary/40 bg-accent/30 hover:bg-accent/60 rounded-xl px-3 py-1.5 transition-[color,background-color,border-color,opacity,transform] cursor-pointer shrink-0"
               >
                 <ArrowLeft size={13} /> Back to Market Discover
               </button>
@@ -1720,7 +1720,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
         {/* Hidden-sections manager — lists every table/section with a toggle */}
         {sectionsOpen && (
           <div className="mb-3 p-3 sm:p-4 rounded-xl bg-background border border-border shadow-lg w-full animate-fade-in-up">
-            <p className="text-[9px] uppercase font-bold text-muted-foreground/70 tracking-wider mb-2">Tables &amp; sections — click to show/hide</p>
+            <p className="text-[10px] font-bold text-muted-foreground/70 tracking-normal mb-2">Tables &amp; sections — click to show/hide</p>
             <div className="flex flex-wrap gap-1.5">
               {(Object.keys(SECTION_LABELS) as SectionKey[]).map(key => {
                 const hidden = hiddenSections.includes(key);
@@ -1728,7 +1728,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                   <button
                     key={key}
                     onClick={() => toggleSection(key)}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border ${
                       hidden
                         ? 'border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10'
                         : 'border-border/40 text-muted-foreground hover:bg-accent/40'
@@ -1749,7 +1749,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
             <div className="flex items-center gap-3 w-full flex-nowrap overflow-x-auto scrollbar-none py-0.5">
               <button
                 onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-                className={`filter-toggle px-4 py-2.5 rounded-xl text-xs font-bold tracking-tight transition-all duration-200 cursor-pointer flex items-center gap-2 border h-10 shrink-0 ${
+                className={`filter-toggle px-4 py-2.5 rounded-xl text-xs font-bold tracking-tight transition-[color,background-color,border-color,opacity,transform] duration-200 cursor-pointer flex items-center gap-2 border h-10 shrink-0 ${
                   showAdvancedFilters
                     ? 'bg-accent text-foreground border-border'
                     : 'text-muted-foreground border-border bg-background/50 hover:border-primary/50 hover:text-foreground hover:bg-accent/40'
@@ -1766,7 +1766,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                   placeholder="Search stocks by ticker or name..."
                   value={stockSearch}
                   onChange={e => setStockSearch(e.target.value)}
-                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-all font-mono"
+                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-[color,background-color,border-color,opacity,transform] font-mono"
                 />
               </div>
               {/* Type Selector (multi-select dropdown) */}
@@ -1774,7 +1774,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 <button
                   type="button"
                   onClick={() => setTypeMenuOpen((v) => !v)}
-                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all flex items-center justify-between gap-2"
+                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-[color,background-color,border-color,opacity,transform] flex items-center justify-between gap-2"
                 >
                   <span className="truncate">
                     {selectedTypes.length > 0 ? selectedTypes.join(', ') : 'All Types'}
@@ -1785,7 +1785,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setTypeMenuOpen(false)} />
                       <div className="absolute z-50 mt-1 w-56 max-h-72 overflow-y-auto rounded-xl border border-border/40 bg-popover p-1 shadow-xl">
-                        <div className="px-2 py-1.5 text-[10px] uppercase tracking-wider text-muted-foreground font-mono">Asset Types</div>
+                        <div className="px-2 py-1.5 text-[10px] tracking-normal text-muted-foreground font-mono">Asset Types</div>
                         <label className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs cursor-pointer hover:bg-accent/40">
                           <input
                             type="checkbox"
@@ -1822,7 +1822,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                   <select
                     value={sectorIndustryValue}
                     onChange={e => handleSectorIndustryChange(e.target.value)}
-                    className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all"
+                    className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                   >
                     <option value="All">All Sectors / Industries</option>
                     <optgroup label="Sectors">
@@ -1845,7 +1845,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
             <div className="flex items-center gap-3 w-full flex-nowrap overflow-x-auto scrollbar-none py-0.5">
               <button
                 onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-                className={`filter-toggle px-4 py-2.5 rounded-xl text-xs font-bold tracking-tight transition-all duration-200 cursor-pointer flex items-center gap-2 border h-10 shrink-0 ${
+                className={`filter-toggle px-4 py-2.5 rounded-xl text-xs font-bold tracking-tight transition-[color,background-color,border-color,opacity,transform] duration-200 cursor-pointer flex items-center gap-2 border h-10 shrink-0 ${
                   showAdvancedFilters
                     ? 'bg-accent text-foreground border-border'
                     : 'text-muted-foreground border-border bg-background/50 hover:border-primary/50 hover:text-foreground hover:bg-accent/40'
@@ -1862,7 +1862,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                   placeholder="Search crypto by symbol or name..."
                   value={stockSearch}
                   onChange={e => setStockSearch(e.target.value)}
-                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-all font-mono"
+                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-[color,background-color,border-color,opacity,transform] font-mono"
                 />
               </div>
               {/* Category Selector */}
@@ -1870,7 +1870,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 <select
                   value={filterSector}
                   onChange={e => setFilterSector(e.target.value)}
-                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all"
+                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                 >
                   <option value="All">All Categories</option>
                   {filterOptions.sectors.map((c) => (
@@ -1884,7 +1884,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                   <select
                     value={filterMetricType}
                     onChange={e => setFilterMetricType(e.target.value)}
-                    className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all"
+                    className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                   >
                     <option value="All">All Metrics (Filters)</option>
                     <option value="Top Liquidity">Top Liquidity</option>
@@ -1903,7 +1903,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
               <span className="text-xs font-bold text-foreground font-serif shrink-0">ETF Directory</span>
               <button
                 onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold tracking-tight transition-all duration-200 cursor-pointer flex items-center gap-2 border h-10 shrink-0 ${
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold tracking-tight transition-[color,background-color,border-color,opacity,transform] duration-200 cursor-pointer flex items-center gap-2 border h-10 shrink-0 ${
                   showAdvancedFilters
                     ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/25'
                     : 'text-muted-foreground border-border bg-background/50 hover:border-primary/50 hover:text-foreground hover:bg-accent/40'
@@ -1919,14 +1919,14 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                   placeholder="Search ETFs..."
                   value={etfSearch}
                   onChange={e => setEtfSearch(e.target.value)}
-                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-all font-mono"
+                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-[color,background-color,border-color,opacity,transform] font-mono"
                 />
               </div>
               <div className="relative w-[150px] shrink-0">
                 <select
                   value={etfCategory}
                   onChange={e => setEtfCategory(e.target.value)}
-                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all"
+                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                 >
                   <option value="All">All Categories</option>
                   {(etfCategories.length > 0
@@ -1946,7 +1946,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
               <span className="text-xs font-bold text-foreground font-serif shrink-0">Mutual Funds</span>
               <button
                 onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold tracking-tight transition-all duration-200 cursor-pointer flex items-center gap-2 border h-10 shrink-0 ${
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold tracking-tight transition-[color,background-color,border-color,opacity,transform] duration-200 cursor-pointer flex items-center gap-2 border h-10 shrink-0 ${
                   showAdvancedFilters
                     ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/25'
                     : 'text-muted-foreground border-border bg-background/50 hover:border-primary/50 hover:text-foreground hover:bg-accent/40'
@@ -1962,14 +1962,14 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                   placeholder="Search Funds..."
                   value={fundSearch}
                   onChange={e => setFundSearch(e.target.value)}
-                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-all font-mono"
+                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-[color,background-color,border-color,opacity,transform] font-mono"
                 />
               </div>
               <div className="relative w-[170px] shrink-0">
                 <select
                   value={fundCategory}
                   onChange={e => setFundCategory(e.target.value)}
-                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all"
+                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                 >
                   <option value="All">All Categories</option>
                   {(fundCategories.length > 0
@@ -1989,7 +1989,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
               <span className="text-xs font-bold text-foreground font-serif shrink-0">High Dividend Yield Stocks</span>
               <button
                 onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold tracking-tight transition-all duration-200 cursor-pointer flex items-center gap-2 border h-10 shrink-0 ${
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold tracking-tight transition-[color,background-color,border-color,opacity,transform] duration-200 cursor-pointer flex items-center gap-2 border h-10 shrink-0 ${
                   showAdvancedFilters
                     ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/25'
                     : 'text-muted-foreground border-border bg-background/50 hover:border-primary/50 hover:text-foreground hover:bg-accent/40'
@@ -2005,7 +2005,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                   placeholder="Search Dividends..."
                   value={dividendSearch}
                   onChange={e => setDividendSearch(e.target.value)}
-                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-all font-mono"
+                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-[color,background-color,border-color,opacity,transform] font-mono"
                 />
               </div>
             </div>
@@ -2022,7 +2022,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                   placeholder="Search markets..."
                   value={gmSearch}
                   onChange={e => setGmSearch(e.target.value)}
-                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-all font-mono"
+                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-[color,background-color,border-color,opacity,transform] font-mono"
                 />
               </div>
             </div>
@@ -2040,7 +2040,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                   placeholder="Search pairs e.g. EUR, PKR..."
                   value={forexSearch}
                   onChange={e => setForexSearch(e.target.value)}
-                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-all font-mono"
+                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-[color,background-color,border-color,opacity,transform] font-mono"
                 />
               </div>
               {/* Preference filters */}
@@ -2048,7 +2048,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 <select
                   value={forexChange}
                   onChange={e => setForexChange(e.target.value)}
-                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all"
+                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                 >
                   <option value="All">All Movers</option>
                   <option value="Gainers">Gainers only</option>
@@ -2061,7 +2061,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 <select
                   value={forexCurrency}
                   onChange={e => setForexCurrency(e.target.value)}
-                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all"
+                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                 >
                   <option value="All">All Currencies</option>
                   {Array.from(new Set(forexPairs.flatMap(p => [p.base, p.quote]))).sort().map((cur) => (
@@ -2085,7 +2085,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                   placeholder="Search commodities e.g. Gold, Oil..."
                   value={commoditySearch}
                   onChange={e => setCommoditySearch(e.target.value)}
-                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-all font-mono"
+                  className="w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50 transition-[color,background-color,border-color,opacity,transform] font-mono"
                 />
               </div>
               {/* Preference filters */}
@@ -2093,7 +2093,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 <select
                   value={commodityChange}
                   onChange={e => setCommodityChange(e.target.value)}
-                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all"
+                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                 >
                   <option value="All">All Movers</option>
                   <option value="Gainers">Gainers only</option>
@@ -2106,7 +2106,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 <select
                   value={commodityCategory}
                   onChange={e => setCommodityCategory(e.target.value)}
-                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all"
+                  className="w-full appearance-none bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
                 >
                   <option value="All">All Categories</option>
                   <option value="Energy">Energy</option>
@@ -2136,7 +2136,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                   setFilterChange('All'); setFilterVolume('All'); setFilterRecommendation('All');
                   setFilterType('All'); setSelectedTypes([]);
                 }}
-                className="text-[10px] text-muted-foreground hover:text-rose-400 font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1"
+                className="text-[10px] text-muted-foreground hover:text-rose-400 font-mono font-bold tracking-normal transition-colors cursor-pointer flex items-center gap-1"
               >
                 <X className="w-3 h-3" /> Reset All
               </button>
@@ -2146,12 +2146,12 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               {/* Type (multi-select dropdown) */}
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">Type</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">Type</span>
                 <div className="relative">
                   <button
                     type="button"
                     onClick={() => setTypeMenuOpen((v) => !v)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer flex items-center justify-between gap-2"
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer flex items-center justify-between gap-2"
                   >
                     <span className="truncate">
                       {selectedTypes.length > 0 ? selectedTypes.join(', ') : 'Any Type'}
@@ -2162,7 +2162,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setTypeMenuOpen(false)} />
                       <div className="absolute z-50 mt-1 w-56 max-h-72 overflow-y-auto rounded-xl border border-border/40 bg-popover p-1 shadow-xl">
-                        <div className="px-2 py-1.5 text-[10px] uppercase tracking-wider text-muted-foreground font-mono">Asset Types</div>
+                        <div className="px-2 py-1.5 text-[10px] tracking-normal text-muted-foreground font-mono">Asset Types</div>
                         <label className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs cursor-pointer hover:bg-accent/40">
                           <input
                             type="checkbox"
@@ -2198,10 +2198,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
 
               {/* Sector / Industry */}
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-primary/80 tracking-widest font-mono">Sector / Industry</span>
+                <span className="text-[10px] font-bold text-primary/80 tracking-normal font-mono">Sector / Industry</span>
                 <div className="relative">
                   <select value={sectorIndustryValue} onChange={e => handleSectorIndustryChange(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Sector / Industry</option>
                     <optgroup label="Sectors">
                       {filterOptions.sectors.map((s) => (
@@ -2220,10 +2220,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
 
               {/* Market Cap */}
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">Market Cap</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">Market Cap</span>
                 <div className="relative">
                   <select value={filterMarketCap} onChange={e => setFilterMarketCap(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Cap</option>
                     <option value="Mega">Mega ($100B+)</option>
                     <option value="Large">Large ($10B–$100B)</option>
@@ -2236,10 +2236,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
 
               {/* Country */}
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">Country</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">Country</span>
                 <div className="relative">
                   <select value={filterCountry} onChange={e => setFilterCountry(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Country</option>
                     {filterOptions.countries.map((c) => (
                       // Value stays the canonical code (matches the Country
@@ -2253,10 +2253,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
 
               {/* P/E Ratio */}
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">P/E Ratio</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">P/E Ratio</span>
                 <div className="relative">
                   <select value={filterPE} onChange={e => setFilterPE(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any P/E</option>
                     <option value="Under15">Under 15</option>
                     <option value="Under20">Under 20</option>
@@ -2270,10 +2270,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
 
               {/* Price */}
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">Price</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">Price</span>
                 <div className="relative">
                   <select value={filterPrice} onChange={e => setFilterPrice(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Price</option>
                     <option value="Under10">Under $10</option>
                     <option value="Under50">Under $50</option>
@@ -2287,10 +2287,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
 
               {/* 24h Change */}
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">Change %</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">Change %</span>
                 <div className="relative">
                   <select value={filterChange} onChange={e => setFilterChange(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Change</option>
                     <option value="Positive">Positive (&gt;0%)</option>
                     <option value="Negative">Negative (&lt;0%)</option>
@@ -2303,10 +2303,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
 
               {/* Dividend Yield */}
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">Dividend Yield</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">Dividend Yield</span>
                 <div className="relative">
                   <select value={filterDividendYield} onChange={e => setFilterDividendYield(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Yield</option>
                     <option value="None">No Dividend</option>
                     <option value="Positive">Pays Dividend</option>
@@ -2319,10 +2319,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
 
               {/* Volume */}
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">Volume</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">Volume</span>
                 <div className="relative">
                   <select value={filterVolume} onChange={e => setFilterVolume(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Volume</option>
                     <option value="Under1">Under 1M</option>
                     <option value="1to10">1M – 10M</option>
@@ -2345,16 +2345,16 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 <span className="font-semibold text-sm text-foreground">Crypto Filters</span>
               </div>
               <button onClick={() => { setFilterMarketCap('All'); setFilterChange('All'); setFilterSector('All'); }}
-                className="text-[10px] text-muted-foreground hover:text-rose-400 font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1">
+                className="text-[10px] text-muted-foreground hover:text-rose-400 font-mono font-bold tracking-normal transition-colors cursor-pointer flex items-center gap-1">
                 <X className="w-3 h-3" /> Reset
               </button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-primary/80 tracking-widest font-mono">Category</span>
+                <span className="text-[10px] font-bold text-primary/80 tracking-normal font-mono">Category</span>
                 <div className="relative">
                   <select value={filterSector} onChange={e => setFilterSector(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">All Categories</option>
                     {filterOptions.sectors.map((c) => (
                       <option key={c} value={c}>{c}</option>
@@ -2364,10 +2364,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">Market Cap</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">Market Cap</span>
                 <div className="relative">
                   <select value={filterMarketCap} onChange={e => setFilterMarketCap(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Cap</option>
                     <option value="Mega">Mega ($100B+)</option>
                     <option value="Large">Large ($10B–$100B)</option>
@@ -2378,10 +2378,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">24h Change</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">24h Change</span>
                 <div className="relative">
                   <select value={filterChange} onChange={e => setFilterChange(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Change</option>
                     <option value="Positive">Positive (&gt;0%)</option>
                     <option value="Negative">Negative (&lt;0%)</option>
@@ -2405,17 +2405,17 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
               </div>
               <button
                 onClick={() => { setEtfCategory('All'); }}
-                className="text-[10px] text-muted-foreground hover:text-rose-400 font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1"
+                className="text-[10px] text-muted-foreground hover:text-rose-400 font-mono font-bold tracking-normal transition-colors cursor-pointer flex items-center gap-1"
               >
                 <X className="w-3 h-3" /> Reset
               </button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-primary/80 tracking-widest font-mono">Category</span>
+                <span className="text-[10px] font-bold text-primary/80 tracking-normal font-mono">Category</span>
                 <div className="relative">
                   <select value={etfCategory} onChange={e => setEtfCategory(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">All Categories</option>
                     {(etfCategories.length > 0
                       ? etfCategories
@@ -2428,10 +2428,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">Change %</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">Change %</span>
                 <div className="relative">
                   <select value={filterChange} onChange={e => setFilterChange(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Change</option>
                     <option value="Positive">Positive (&gt;0%)</option>
                     <option value="Negative">Negative (&lt;0%)</option>
@@ -2442,10 +2442,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">Price</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">Price</span>
                 <div className="relative">
                   <select value={filterPrice} onChange={e => setFilterPrice(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Price</option>
                     <option value="Under10">Under $10</option>
                     <option value="Under50">Under $50</option>
@@ -2470,17 +2470,17 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
               </div>
               <button
                 onClick={() => { setFundCategory('All'); }}
-                className="text-[10px] text-muted-foreground hover:text-rose-400 font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1"
+                className="text-[10px] text-muted-foreground hover:text-rose-400 font-mono font-bold tracking-normal transition-colors cursor-pointer flex items-center gap-1"
               >
                 <X className="w-3 h-3" /> Reset
               </button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-primary/80 tracking-widest font-mono">Category</span>
+                <span className="text-[10px] font-bold text-primary/80 tracking-normal font-mono">Category</span>
                 <div className="relative">
                   <select value={fundCategory} onChange={e => setFundCategory(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">All Categories</option>
                     {(fundCategories.length > 0
                       ? fundCategories
@@ -2493,10 +2493,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">Change %</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">Change %</span>
                 <div className="relative">
                   <select value={filterChange} onChange={e => setFilterChange(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Change</option>
                     <option value="Positive">Positive (&gt;0%)</option>
                     <option value="Negative">Negative (&lt;0%)</option>
@@ -2510,7 +2510,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                   as N/A, not a fake 0), so this control is shown disabled rather
                   than silently bound to the Change filter (a previous duplicate). */}
               <div className="flex flex-col gap-1.5 opacity-50">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">YTD Return</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">YTD Return</span>
                 <div className="relative">
                   <select disabled value="All" title="YTD return is not available in JDDS for funds yet"
                     className="w-full appearance-none bg-background/80 border border-border/50 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none cursor-not-allowed">
@@ -2533,17 +2533,17 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
               </div>
               <button
                 onClick={() => { setFilterDividendYield('All'); }}
-                className="text-[10px] text-muted-foreground hover:text-rose-400 font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1"
+                className="text-[10px] text-muted-foreground hover:text-rose-400 font-mono font-bold tracking-normal transition-colors cursor-pointer flex items-center gap-1"
               >
                 <X className="w-3 h-3" /> Reset
               </button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-primary/80 tracking-widest font-mono">Dividend Yield</span>
+                <span className="text-[10px] font-bold text-primary/80 tracking-normal font-mono">Dividend Yield</span>
                 <div className="relative">
                   <select value={filterDividendYield} onChange={e => setFilterDividendYield(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Yield</option>
                     <option value="Positive">Positive</option>
                     <option value="Over2">Over 2%</option>
@@ -2553,10 +2553,10 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9px] uppercase font-bold text-muted-foreground/80 tracking-widest font-mono">Change %</span>
+                <span className="text-[10px] font-bold text-muted-foreground/80 tracking-normal font-mono">Change %</span>
                 <div className="relative">
                   <select value={filterChange} onChange={e => setFilterChange(e.target.value)}
-                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-all cursor-pointer">
+                    className="w-full appearance-none bg-background/80 border border-border/50 hover:border-primary/40 text-foreground text-[11px] rounded-lg pl-2.5 pr-7 py-2 outline-none transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                     <option value="All">Any Change</option>
                     <option value="Positive">Positive (&gt;0%)</option>
                     <option value="Negative">Negative (&lt;0%)</option>
@@ -2575,7 +2575,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
           filterDividendYield !== 'All' || filterChange !== 'All' || filterVolume !== 'All' ||
           filterIndustry !== 'All' || filterType !== 'All') && (
           <div className="flex items-center gap-2 flex-wrap p-3 rounded-xl border border-primary/20 bg-primary/5 text-[11px]">
-            <span className="text-[10px] font-bold text-primary/70 uppercase tracking-wider font-mono">Active:</span>
+            <span className="text-[10px] font-bold text-primary/70 tracking-normal font-mono">Active:</span>
             {filterSector !== 'All' && <span className="bg-primary/10 border border-primary/25 text-primary px-2 py-0.5 rounded-lg font-mono font-bold">{filterSector}</span>}
             {filterMarketCap !== 'All' && <span className="bg-primary/10 border border-primary/25 text-primary px-2 py-0.5 rounded-lg font-mono font-bold">Cap: {filterMarketCap}</span>}
             {filterPE !== 'All' && <span className="bg-primary/10 border border-primary/25 text-primary px-2 py-0.5 rounded-lg font-mono font-bold">P/E: {filterPE}</span>}
@@ -2592,7 +2592,7 @@ export function MarketOverviewScreen({ onAnalyzeTicker, onSelectChartSymbol, emb
                 setFilterCountry('All'); setFilterPrice('All'); setFilterRecommendation('All');
                 setFilterType('All'); setSelectedTypes([]);
               }}
-              className="ml-auto text-[10px] text-rose-400 hover:text-rose-300 font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1"
+              className="ml-auto text-[10px] text-rose-400 hover:text-rose-300 font-mono font-bold tracking-normal transition-colors cursor-pointer flex items-center gap-1"
             >
               <X className="w-3 h-3" /> Clear
             </button>

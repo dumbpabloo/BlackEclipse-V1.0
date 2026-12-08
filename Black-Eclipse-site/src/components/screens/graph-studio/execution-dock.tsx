@@ -74,7 +74,7 @@ export function ExecutionDock({
           className="flex min-w-0 flex-1 items-center gap-2 text-left"
         >
           {expanded ? <ChevronDown size={12} className="shrink-0 text-muted-foreground" /> : <ChevronUp size={12} className="shrink-0 text-muted-foreground" />}
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Execution</span>
+          <span className="text-[10px] font-semibold tracking-normal text-muted-foreground">Execution</span>
           {run ? (
             <>
               <span className={cn('flex items-center gap-1 text-[10.5px]', STATUS_TONE[run.status])}>

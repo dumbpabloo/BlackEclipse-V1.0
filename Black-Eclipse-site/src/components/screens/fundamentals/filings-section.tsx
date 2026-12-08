@@ -97,7 +97,7 @@ export function FilingsSection({ symbol, market }: { symbol: string; market: str
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-[13px] font-semibold uppercase tracking-[0.05em] text-foreground">
+          <p className="text-[13px] font-semibold tracking-normal text-foreground">
             {isUs ? 'SEC filings' : 'Company filings'}
           </p>
           <p className="mt-1 text-[12px] text-muted-foreground">
@@ -196,7 +196,7 @@ export function FilingsSection({ symbol, market }: { symbol: string; market: str
                   {['Form', 'Filed', 'Period', 'Description', ''].map((header) => (
                     <th
                       key={header || 'open'}
-                      className="text-left px-3 py-2.5 font-mono text-[10px] uppercase tracking-[0.05em] text-muted-foreground font-medium whitespace-nowrap"
+                      className="text-left px-3 py-2.5 font-mono text-[10px] tracking-normal text-muted-foreground font-medium whitespace-nowrap"
                     >
                       {header}
                     </th>

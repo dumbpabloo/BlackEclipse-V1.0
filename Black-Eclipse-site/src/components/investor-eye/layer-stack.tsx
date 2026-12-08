@@ -94,12 +94,12 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Settings2 size={12} className="text-primary" />
-            <span className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-primary/90">
+            <span className="font-mono text-[10px] font-bold tracking-normal text-primary/90">
               {embedded ? 'Data layers' : 'Layers'}
             </span>
           </div>
           <div className="flex items-center gap-1">
-            <span className="font-mono text-[9px] text-muted-foreground/70">
+            <span className="font-mono text-[10px] text-muted-foreground/70">
               {active.length}/{ALL_LAYER_IDS.length}
             </span>
             {onClose && (
@@ -118,14 +118,14 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
           <button
             type="button"
             onClick={() => setLayers([...ALL_LAYER_IDS])}
-            className="flex-1 rounded-md border border-border/30 px-1.5 py-1 text-[9px] font-semibold text-muted-foreground hover:border-primary/40 hover:text-foreground cursor-pointer"
+            className="flex-1 rounded-md border border-border/30 px-1.5 py-1 text-[10px] font-semibold text-muted-foreground hover:border-primary/40 hover:text-foreground cursor-pointer"
           >
             ALL
           </button>
           <button
             type="button"
             onClick={() => setLayers([])}
-            className="flex-1 rounded-md border border-border/30 px-1.5 py-1 text-[9px] font-semibold text-muted-foreground hover:border-primary/40 hover:text-foreground cursor-pointer"
+            className="flex-1 rounded-md border border-border/30 px-1.5 py-1 text-[10px] font-semibold text-muted-foreground hover:border-primary/40 hover:text-foreground cursor-pointer"
           >
             NONE
           </button>
@@ -136,7 +136,7 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
               key={preset.id}
               type="button"
               onClick={() => setLayers(preset.layers)}
-              className="rounded border border-white/10 bg-white/[0.025] px-1.5 py-0.5 font-mono text-[8px] tracking-wide text-muted-foreground hover:border-primary/40 hover:text-primary cursor-pointer"
+              className="rounded border border-white/10 bg-white/[0.025] px-1.5 py-0.5 font-mono text-[10px] tracking-wide text-muted-foreground hover:border-primary/40 hover:text-primary cursor-pointer"
               title={`Show the ${preset.label.toLowerCase()} layer set`}
             >
               {preset.label}
@@ -183,10 +183,10 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
                   aria-expanded={!isCollapsed}
                 >
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: group.color }} />
-                  <span className="truncate text-[8px] font-bold uppercase tracking-widest text-muted-foreground/80">
+                  <span className="truncate text-[10px] font-bold tracking-normal text-muted-foreground/80">
                     {group.name}
                   </span>
-                  <span className="font-mono text-[8px] text-muted-foreground/45">
+                  <span className="font-mono text-[10px] text-muted-foreground/45">
                     {groupActive.length}/{ids.length}
                   </span>
                 </button>
@@ -194,7 +194,7 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
                   type="button"
                   onClick={() => setLayers(ids)}
                   title={`Show only ${group.name}`}
-                  className="rounded px-1 py-0.5 font-mono text-[8px] text-muted-foreground/60 hover:bg-accent/50 hover:text-foreground cursor-pointer"
+                  className="rounded px-1 py-0.5 font-mono text-[10px] text-muted-foreground/60 hover:bg-accent/50 hover:text-foreground cursor-pointer"
                 >
                   SOLO
                 </button>
@@ -236,7 +236,7 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
                       <span className={cn('block truncate text-[10px] font-semibold', on ? 'text-foreground' : 'text-muted-foreground')}>
                         {meta.name}
                       </span>
-                      <span className="block truncate text-[8px] text-muted-foreground/55">
+                      <span className="block truncate text-[10px] text-muted-foreground/55">
                         {hasData ? `${meta.phase === 2 ? 'P2 · ' : ''}${meta.hint}` : 'No data in window'}
                       </span>
                     </span>
@@ -259,7 +259,7 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
             onClick={() => setShowCountryLabels(!showCountryLabels)}
             aria-pressed={showCountryLabels}
             className={cn(
-              'flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider cursor-pointer',
+              'flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] tracking-normal cursor-pointer',
               showCountryLabels ? 'border-primary/35 bg-primary/10 text-primary' : 'border-white/10 text-muted-foreground/65 hover:text-foreground',
             )}
           >
@@ -270,7 +270,7 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
             onClick={() => setShowStars(!showStars)}
             aria-pressed={showStars}
             className={cn(
-              'flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider cursor-pointer',
+              'flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] tracking-normal cursor-pointer',
               showStars ? 'border-primary/35 bg-primary/10 text-primary' : 'border-white/10 text-muted-foreground/65 hover:text-foreground',
             )}
           >
@@ -279,11 +279,11 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
         </div>
         {economyOn && (
           <label className="mt-1.5 block">
-            <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-muted-foreground/60">Economic metric</span>
+            <span className="font-mono text-[10px] tracking-normal text-muted-foreground/60">Economic metric</span>
             <select
               value={economicMetric}
               onChange={(e) => setEconomicMetric(e.target.value)}
-              className="mt-0.5 w-full rounded border border-white/10 bg-black/50 px-1.5 py-1 font-mono text-[9px] text-foreground outline-none focus:border-primary/40"
+              className="mt-0.5 w-full rounded border border-white/10 bg-black/50 px-1.5 py-1 font-mono text-[10px] text-foreground outline-none focus:border-primary/40"
             >
               {ECONOMIC_METRICS.map((m) => (
                 <option key={m.id} value={m.id}>{m.label}</option>
@@ -292,11 +292,11 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
           </label>
         )}
         <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-muted-foreground/70">
+          <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-normal text-muted-foreground/70">
             <Flame size={10} className="text-orange-400" />
             Heat intensity
           </span>
-          <span className="font-mono text-[8px] text-muted-foreground">{heatScale.toFixed(2)}×</span>
+          <span className="font-mono text-[10px] text-muted-foreground">{heatScale.toFixed(2)}×</span>
         </div>
         <input
           type="range"
@@ -308,7 +308,7 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
           className="mt-1.5 h-1 w-full accent-[color:var(--primary)]"
           aria-label="Event heatmap intensity"
         />
-        <div className="mt-1 flex justify-between font-mono text-[8px] text-muted-foreground/50">
+        <div className="mt-1 flex justify-between font-mono text-[10px] text-muted-foreground/50">
           <span>soft</span>
           <button
             type="button"

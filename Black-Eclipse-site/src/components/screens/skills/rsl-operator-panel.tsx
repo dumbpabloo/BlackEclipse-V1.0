@@ -674,7 +674,7 @@ export function RslOperatorPanel() {
               ? t("evolution.surface.modelRunning")
               : t("evolution.surface.modelCompare")}
           </button>
-          <span className="text-[9px] text-muted-foreground">
+          <span className="text-[10px] text-muted-foreground">
             {t("evolution.surface.modelTrialOnly")}
           </span>
         </div>

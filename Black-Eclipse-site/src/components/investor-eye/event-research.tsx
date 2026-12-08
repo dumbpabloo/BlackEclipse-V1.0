@@ -26,13 +26,13 @@ export function EventResearch({ event }: { event: NormalizedEvent }) {
   return (
     <div>
       <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+        <span className="text-[10px] font-bold tracking-normal text-muted-foreground">
           Evidence &amp; Research (engine)
         </span>
         {(r.state === 'COMPLETED' || r.state === 'PARTIAL') && (
           <button
             onClick={() => r.run(eventResearchQuestion(event))}
-            className="flex items-center gap-1 text-[9px] text-muted-foreground hover:text-foreground cursor-pointer"
+            className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
             title="Run a fresh web-research pass"
           >
             <RefreshCw size={9} /> re-run
@@ -49,7 +49,7 @@ export function EventResearch({ event }: { event: NormalizedEvent }) {
           >
             <BookOpen size={11} /> Research this event
           </button>
-          <div className="mt-1 text-[9px] leading-relaxed text-muted-foreground/60">
+          <div className="mt-1 text-[10px] leading-relaxed text-muted-foreground/60">
             Runs the shared Evidence &amp; Research Engine over this event — independent sources, cited
             findings and contradictions. Findings are the engine&apos;s, not synthesized here.
           </div>

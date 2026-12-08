@@ -568,7 +568,7 @@ export function GraphStudioScreen({
                 />
               }
             >
-              <span className="hidden text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/60 lg:inline">
+              <span className="hidden text-[10px] font-semibold tracking-normal text-muted-foreground/60 lg:inline">
                 Mode
               </span>
               <span className="capitalize">{ir.settings.executionMode}</span>
@@ -810,7 +810,7 @@ export function GraphStudioScreen({
               {rightPanel === 'issues' && (
                 <div className="flex h-full flex-col">
                   <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/10 px-3">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Issues</span>
+                    <span className="text-[11px] font-semibold tracking-normal text-muted-foreground">Issues</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -832,7 +832,7 @@ export function GraphStudioScreen({
               {rightPanel === 'history' && (
                 <div className="flex h-full flex-col">
                   <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/10 px-3">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">History</span>
+                    <span className="text-[11px] font-semibold tracking-normal text-muted-foreground">History</span>
                     <button type="button" onClick={() => setRightPanel(null)} className="rounded p-1 text-muted-foreground hover:text-foreground"><X size={12} /></button>
                   </div>
                   <div className="min-h-0 flex-1 overflow-y-auto">
@@ -858,7 +858,7 @@ export function GraphStudioScreen({
               {rightPanel === 'health' && (
                 <div className="flex h-full flex-col">
                   <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/10 px-3">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Health</span>
+                    <span className="text-[11px] font-semibold tracking-normal text-muted-foreground">Health</span>
                     <button type="button" onClick={() => setRightPanel(null)} className="rounded p-1 text-muted-foreground hover:text-foreground"><X size={12} /></button>
                   </div>
                   <div className="min-h-0 flex-1 overflow-y-auto"><GraphHealthPanel /></div>

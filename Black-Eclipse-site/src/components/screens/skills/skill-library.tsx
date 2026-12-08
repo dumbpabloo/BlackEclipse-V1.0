@@ -221,7 +221,7 @@ export function SkillLibrary({
           <FilterRow label="Status" options={statuses} value={status} onChange={setStatus} />
           <FilterRow label="Risk" options={RISKS} value={risk} onChange={setRisk} />
           <div className="flex items-center gap-1.5">
-            <span className="flex items-center gap-1 text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
+            <span className="flex items-center gap-1 text-[10px] tracking-normal font-bold text-muted-foreground">
               <ArrowUpDown size={11} /> Sort
             </span>
             <div className="flex flex-wrap gap-1">
@@ -305,7 +305,7 @@ export function SkillLibrary({
             <div key={skill.id} className="relative">
             <button
               onClick={() => onOpen(skill.id)}
-              className="group w-full text-left rounded-2xl border border-white/10 dark:border-white/5 glass-card p-4 pb-10 transition-all hover:border-primary/30 cursor-pointer"
+              className="group w-full text-left rounded-2xl border border-white/10 dark:border-white/5 glass-card p-4 pb-10 transition-[color,background-color,border-color,opacity,transform] hover:border-primary/30 cursor-pointer"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -316,19 +316,19 @@ export function SkillLibrary({
               </div>
               <p className="mt-2 text-[11px] text-muted-foreground leading-relaxed line-clamp-3">{skill.description}</p>
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <span className="rounded-md border border-border/30 bg-accent/30 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">
+                <span className="rounded-md border border-border/30 bg-accent/30 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-muted-foreground">
                   v{skill.latestVersion ?? skill.version}
                 </span>
                 {skill.provenance === "project" ? (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-sky-400/30 bg-sky-400/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-sky-300">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-sky-400/30 bg-sky-400/10 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-sky-300">
                     <FolderGit2 size={9} /> Project
                   </span>
                 ) : skill.provenance === "profile" || skill.origin === "author" ? (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-300">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-300">
                     <User size={9} /> Yours
                   </span>
                 ) : skill.provenance === "generated" || skill.origin === "learning" ? (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-violet-400/30 bg-violet-400/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-violet-300">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-violet-400/30 bg-violet-400/10 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-violet-300">
                     <Sparkles size={9} /> Generated
                   </span>
                 ) : null}
@@ -338,7 +338,7 @@ export function SkillLibrary({
               {skill.tags.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-1">
                   {skill.tags.slice(0, 4).map((tag) => (
-                    <span key={tag} className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[9px] text-primary/90">#{tag}</span>
+                    <span key={tag} className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary/90">#{tag}</span>
                   ))}
                 </div>
               )}
@@ -376,7 +376,7 @@ function FilterRow<T extends string>({
 }) {
   return (
     <div className="flex items-center gap-1.5">
-      <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">{label}</span>
+      <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</span>
       <div className="flex flex-wrap gap-1">
         {options.map((option) => (
           <button

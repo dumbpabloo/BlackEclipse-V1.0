@@ -89,7 +89,7 @@ export function MaritimePanel({
         <div className="rounded-xl border border-border/25 px-3 py-3 text-[10px] leading-relaxed text-muted-foreground">
           <div className="font-semibold text-foreground">Maritime feed unavailable</div>
           <p className="mt-1">IMF PortWatch did not return a usable daily baseline. No transit numbers are estimated.</p>
-          {payload?.errors?.[0] && <p className="mt-1 font-mono text-[8px] text-muted-foreground/60">{payload.errors[0]}</p>}
+          {payload?.errors?.[0] && <p className="mt-1 font-mono text-[10px] text-muted-foreground/60">{payload.errors[0]}</p>}
         </div>
         <AisStrip payload={ais ?? null} loading={aisLoading} />
       </div>
@@ -113,7 +113,7 @@ export function MaritimePanel({
             type="button"
             onClick={() => setFilter(f)}
             className={cn(
-              'rounded border px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider cursor-pointer',
+              'rounded border px-1.5 py-0.5 font-mono text-[10px] tracking-normal cursor-pointer',
               filter === f
                 ? 'border-primary/40 bg-primary/15 text-primary'
                 : 'border-white/10 text-muted-foreground hover:text-foreground',
@@ -122,14 +122,14 @@ export function MaritimePanel({
             {f}
           </button>
         ))}
-        <span className="ml-auto font-mono text-[8px] text-muted-foreground/50">SORT</span>
+        <span className="ml-auto font-mono text-[10px] text-muted-foreground/50">SORT</span>
         {(['pressure', 'change', 'annual'] as const).map((s) => (
           <button
             key={s}
             type="button"
             onClick={() => setSort(s)}
             className={cn(
-              'rounded px-1 py-0.5 font-mono text-[8px] uppercase tracking-wider cursor-pointer',
+              'rounded px-1 py-0.5 font-mono text-[10px] tracking-normal cursor-pointer',
               sort === s ? 'text-foreground' : 'text-muted-foreground/60 hover:text-foreground',
             )}
           >
@@ -139,7 +139,7 @@ export function MaritimePanel({
       </div>
 
       <div className="mt-1.5 min-h-0 flex-1 overflow-y-auto pr-0.5 scrollbar-hide">
-        <div className="grid grid-cols-[minmax(0,1.4fr)_46px_40px_42px_28px] gap-1 border-b border-white/[0.07] px-1 pb-1 font-mono text-[7px] uppercase tracking-wider text-muted-foreground/50">
+        <div className="grid grid-cols-[minmax(0,1.4fr)_46px_40px_42px_28px] gap-1 border-b border-white/[0.07] px-1 pb-1 font-mono text-[10px] tracking-normal text-muted-foreground/50">
           <span>Node</span>
           <span className="text-right">Latest</span>
           <span className="text-right">7d</span>
@@ -172,11 +172,11 @@ export function MaritimePanel({
                     : `NO FLOW · ${node.country ?? node.iso3 ?? '—'}`}
               </div>
             </div>
-            <span className="text-right font-mono text-[9px] text-foreground/80">{node.latest ?? '—'}</span>
-            <span className="text-right font-mono text-[8px] text-muted-foreground/70">{node.avg7 ?? '—'}</span>
+            <span className="text-right font-mono text-[10px] text-foreground/80">{node.latest ?? '—'}</span>
+            <span className="text-right font-mono text-[10px] text-muted-foreground/70">{node.avg7 ?? '—'}</span>
             <span
               className={cn(
-                'text-right font-mono text-[8px]',
+                'text-right font-mono text-[10px]',
                 node.changePct == null ? 'text-muted-foreground/40'
                   : node.changePct <= -10 ? 'text-red-400'
                     : node.changePct >= 20 ? 'text-emerald-400' : 'text-muted-foreground',
@@ -185,7 +185,7 @@ export function MaritimePanel({
               {node.changePct == null ? '—' : `${node.changePct > 0 ? '+' : ''}${node.changePct.toFixed(0)}%`}
             </span>
             <span
-              className="text-right font-mono text-[8px]"
+              className="text-right font-mono text-[10px]"
               style={{ color: nearbyCount > 0 ? SEVERITY_COLORS[topSeverity] : 'rgba(148,163,184,0.45)' }}
             >
               {nearbyCount}
@@ -216,11 +216,11 @@ function AisStrip({ payload, loading }: { payload: AisPayload | null; loading?: 
       <button
         type="button"
         onClick={() => openSettingsSection('investor-eye')}
-        className="mt-2 flex w-full items-center gap-1.5 rounded-lg border border-dashed border-white/[0.12] px-2 py-1.5 text-left text-[8px] leading-relaxed text-muted-foreground/70 transition-colors hover:border-primary/35 hover:text-foreground cursor-pointer"
+        className="mt-2 flex w-full items-center gap-1.5 rounded-lg border border-dashed border-white/[0.12] px-2 py-1.5 text-left text-[10px] leading-relaxed text-muted-foreground/70 transition-colors hover:border-primary/35 hover:text-foreground cursor-pointer"
       >
         <Ship size={9} className="shrink-0" />
         <span>
-          <span className="font-mono font-semibold uppercase tracking-wider text-foreground/80">Live AIS</span>
+          <span className="font-mono font-semibold tracking-normal text-foreground/80">Live AIS</span>
           {' '}— optional. Add an AISStream key in Settings → Investor Eye to sample live vessel positions.
         </span>
       </button>
@@ -229,8 +229,8 @@ function AisStrip({ payload, loading }: { payload: AisPayload | null; loading?: 
 
   if (payload.status !== 'ok') {
     return (
-      <div className="mt-2 rounded-lg border border-white/[0.07] px-2 py-1.5 text-[8px] leading-relaxed text-muted-foreground/55">
-        <span className="font-mono font-semibold uppercase tracking-wider text-foreground/70">Live AIS</span>
+      <div className="mt-2 rounded-lg border border-white/[0.07] px-2 py-1.5 text-[10px] leading-relaxed text-muted-foreground/55">
+        <span className="font-mono font-semibold tracking-normal text-foreground/70">Live AIS</span>
         {' '}— key present, but no position reports in the last sample window.
         {payload.error ? ` ${payload.error}` : ''}
       </div>
@@ -239,16 +239,16 @@ function AisStrip({ payload, loading }: { payload: AisPayload | null; loading?: 
 
   return (
     <div className="mt-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-2 py-1.5">
-      <div className="flex items-center gap-1.5 text-[8px]">
+      <div className="flex items-center gap-1.5 text-[10px]">
         <span className="relative flex h-1.5 w-1.5">
           <span className="absolute inline-flex h-full w-full rounded-full bg-cyan-400/70" />
         </span>
-        <span className="font-mono font-semibold uppercase tracking-[0.14em] text-cyan-300/90">Live AIS</span>
+        <span className="font-mono font-semibold tracking-normal text-cyan-300/90">Live AIS</span>
         <span className="font-mono text-foreground/80">{payload.nodes.length} vessels</span>
-        <span className="ml-auto font-mono text-[7px] text-muted-foreground/45">sample · not census</span>
+        <span className="ml-auto font-mono text-[10px] text-muted-foreground/45">sample · not census</span>
       </div>
       {top.length > 0 && (
-        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[8px] text-muted-foreground/70">
+        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground/70">
           {top.map((v) => (
             <span key={v.mmsi} className="truncate">
               {v.name} <span className="font-mono text-foreground/75">{v.sog == null ? '—' : `${v.sog.toFixed(1)} kn`}</span>
@@ -259,7 +259,7 @@ function AisStrip({ payload, loading }: { payload: AisPayload | null; loading?: 
           ))}
         </div>
       )}
-      <div className="mt-1 text-[7px] leading-relaxed text-muted-foreground/40">
+      <div className="mt-1 text-[10px] leading-relaxed text-muted-foreground/40">
         {payload.disclaimer}
       </div>
     </div>
@@ -269,7 +269,7 @@ function AisStrip({ payload, loading }: { payload: AisPayload | null; loading?: 
 function Kpi({ label, value, tone = 'default' }: { label: string; value: string; tone?: 'default' | 'danger' | 'warn' | 'muted' }) {
   return (
     <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-1.5 py-1">
-      <div className="text-[7px] uppercase tracking-widest text-muted-foreground/55">{label}</div>
+      <div className="text-[10px] tracking-normal text-muted-foreground/55">{label}</div>
       <div className={cn(
         'mt-0.5 font-mono text-[12px] font-semibold',
         tone === 'danger' ? 'text-red-400' : tone === 'warn' ? 'text-amber-300' : tone === 'muted' ? 'text-muted-foreground/60' : 'text-foreground',

@@ -156,7 +156,7 @@ function ProvenanceChip({ provenance }: { provenance: FundamentalsSnapshot['prov
     UNAVAILABLE: 'border-rose-400/30 text-rose-400',
   };
   return (
-    <span className={cn('rounded-md border px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wide', map[provenance])}>
+    <span className={cn('rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide', map[provenance])}>
       {provenance}
     </span>
   );
@@ -239,7 +239,7 @@ function StatementsSection({ data }: { data: FundamentalsSnapshot }) {
       />
 
       <section className="rounded-2xl glass-card border border-border/15 overflow-hidden">
-        <div className="grid grid-cols-3 gap-2 px-5 py-3 border-b border-border/10 text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
+        <div className="grid grid-cols-3 gap-2 px-5 py-3 border-b border-border/10 text-[10px] tracking-normal font-bold text-muted-foreground">
           <span>Line item</span>
           <span className="text-right">{fiscalLabel(current.endDate)}</span>
           <span className="text-right">{fiscalLabel(prior?.endDate ?? current.endDate)}</span>
@@ -307,7 +307,7 @@ function StatementGroup({
   return (
     <div className="border-b border-border/10 last:border-b-0">
       <div className="px-5 py-2 bg-white/[0.015]">
-        <span className="text-[10px] uppercase tracking-widest font-bold text-primary/80">{title}</span>
+        <span className="text-[10px] tracking-normal font-bold text-primary/80">{title}</span>
       </div>
       {rows.map(([label, value, prior, kind]) => {
         const tone = prior !== null && value !== null ? changeTone(value - prior) : 'flat';
@@ -373,7 +373,7 @@ function EarningsList({ rows, estimateOnly }: { rows: FundamentalsSnapshot['earn
   }
   return (
     <div className="flex flex-col">
-      <div className="grid grid-cols-3 gap-2 py-1.5 text-[9px] uppercase tracking-widest font-bold text-muted-foreground border-b border-border/10">
+      <div className="grid grid-cols-3 gap-2 py-1.5 text-[10px] tracking-normal font-bold text-muted-foreground border-b border-border/10">
         <span>Date</span><span className="text-right">Estimate</span><span className="text-right">Actual</span>
       </div>
       {shown.map((row) => (
@@ -408,7 +408,7 @@ function OwnershipBlock({ data }: { data: FundamentalsSnapshot }) {
     <div className="mt-4 grid grid-cols-2 gap-2">
       {items.map(([label, value]) => (
         <div key={label} className="rounded-lg glass-card-subtle p-2.5">
-          <p className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">{label}</p>
+          <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</p>
           <p className="mt-0.5 font-mono text-sm font-bold text-foreground">{value}</p>
         </div>
       ))}
@@ -466,7 +466,7 @@ function TimelineSection({ data }: { data: FundamentalsSnapshot }) {
 function ProfileItem({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="rounded-lg glass-card-subtle p-3">
-      <p className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</p>
       <p className="mt-0.5 text-sm text-foreground">{value ?? '—'}</p>
     </div>
   );
@@ -663,8 +663,8 @@ function MetricTile({ metric, currency }: { metric: FundamentalMetric; currency:
   return (
     <div className="group flex min-w-0 flex-col rounded-xl glass-card-subtle border border-border/10 p-3" title={metric.ref?.label}>
       <div className="flex items-start justify-between gap-1">
-        <p className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground truncate">{metric.label}</p>
-        <span className="shrink-0 rounded border border-border/25 px-1 py-px font-mono text-[8px] text-muted-foreground/80">
+        <p className="text-[10px] tracking-normal font-bold text-muted-foreground truncate">{metric.label}</p>
+        <span className="shrink-0 rounded border border-border/25 px-1 py-px font-mono text-[10px] text-muted-foreground/80">
           {SOURCE_LABEL[metric.source]}
         </span>
       </div>
@@ -672,9 +672,9 @@ function MetricTile({ metric, currency }: { metric: FundamentalMetric; currency:
         {fmtMetricValue(metric.value, metric.unit, currency)}
       </p>
       <div className="mt-0.5 flex items-center justify-between gap-1">
-        <span className="font-mono text-[9px] text-muted-foreground/70 truncate">{metric.period ? fiscalLabel(metric.period) : '—'}</span>
+        <span className="font-mono text-[10px] text-muted-foreground/70 truncate">{metric.period ? fiscalLabel(metric.period) : '—'}</span>
         {metric.yoy !== null && (
-          <span className={cn('font-mono text-[9px] font-semibold', TONE_CLASS[changeTone(metric.yoy)])}>
+          <span className={cn('font-mono text-[10px] font-semibold', TONE_CLASS[changeTone(metric.yoy)])}>
             {metric.yoy > 0 ? '+' : ''}{fmtPercent(metric.yoy)}
           </span>
         )}
@@ -698,7 +698,7 @@ function InsightCard({ insight }: { insight: FundamentalsSnapshot['insights'][nu
         <span className="text-xs font-bold">{insight.title}</span>
       </div>
       <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">{insight.detail}</p>
-      <p className="mt-2 font-mono text-[9px] text-muted-foreground/60">Evidence: {insight.evidence.join(', ')}</p>
+      <p className="mt-2 font-mono text-[10px] text-muted-foreground/60">Evidence: {insight.evidence.join(', ')}</p>
     </div>
   );
 }
@@ -715,7 +715,7 @@ function ChartCard({
     <div className={cn('rounded-2xl glass-card border border-border/15 p-4', className)}>
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="font-serif text-sm font-semibold text-foreground">{title}</h3>
-        {hint && <span className="font-mono text-[9px] text-muted-foreground/70">{hint}</span>}
+        {hint && <span className="font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
       </div>
       {children}
     </div>
@@ -725,7 +725,7 @@ function ChartCard({
 function SectionHead({ title, desc }: { title: string; desc: string }) {
   return (
     <div className="mb-4">
-      <p className="text-[13px] font-semibold uppercase tracking-[0.05em] text-foreground">{title}</p>
+      <p className="text-[13px] font-semibold tracking-normal text-foreground">{title}</p>
       <p className="text-[12px] text-muted-foreground mt-1 max-w-[70ch] leading-relaxed">{desc}</p>
       <div className="mt-3 h-px bg-border/20" />
     </div>

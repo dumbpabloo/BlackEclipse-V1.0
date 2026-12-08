@@ -72,7 +72,7 @@ export function StageRail({ current, completed }: { current: StudioStage; comple
             >
               <span
                 className={cn(
-                  'flex h-4 w-4 items-center justify-center rounded-full border font-mono text-[9px]',
+                  'flex h-4 w-4 items-center justify-center rounded-full border font-mono text-[10px]',
                   active && 'border-primary/50 text-primary',
                   complete && 'border-emerald-500/40 text-emerald-400',
                   !active && !complete && 'border-white/15',
@@ -85,7 +85,7 @@ export function StageRail({ current, completed }: { current: StudioStage; comple
           </React.Fragment>
         );
       })}
-      <span className="ml-auto hidden font-mono text-[9px] text-muted-foreground/60 sm:block">
+      <span className="ml-auto hidden font-mono text-[10px] text-muted-foreground/60 sm:block">
         paper only · live routing disabled
       </span>
     </nav>

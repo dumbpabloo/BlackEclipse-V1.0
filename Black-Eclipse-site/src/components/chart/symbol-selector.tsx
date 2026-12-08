@@ -133,7 +133,7 @@ export function SymbolSelector({
       'z-50 max-h-80 overflow-y-auto p-1 shadow-2xl',
       inline ? 'rounded-xl border border-border/40 glass-card-subtle' : 'absolute left-0 top-full mt-1.5 w-80 rounded-xl border border-border/40 glass-card-strong',
     )}>
-      <p className="px-2 pb-1 pt-0.5 text-[8px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60">
+      <p className="px-2 pb-1 pt-0.5 text-[10px] font-semibold tracking-normal text-muted-foreground/60">
         {query.trim() ? 'Matches' : 'Popular'}
       </p>
       {rows.map((s, i) => (
@@ -148,13 +148,13 @@ export function SymbolSelector({
         >
           <span className="flex min-w-0 flex-col">
             <span className="font-mono text-[11px] font-bold text-foreground">{s.symbol}</span>
-            <span className="truncate text-[9px] text-muted-foreground">{s.name}</span>
+            <span className="truncate text-[10px] text-muted-foreground">{s.name}</span>
           </span>
           <span className="ml-2 flex shrink-0 items-center gap-1.5">
             {s.price != null && s.price > 0 && (
               <span className="font-mono text-[10px] text-muted-foreground">{s.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
             )}
-            {showMarket && <span className="rounded bg-accent/40 px-1.5 py-0.5 text-[8px] font-bold uppercase text-muted-foreground">{s.marketId}</span>}
+            {showMarket && <span className="rounded bg-accent/40 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">{s.marketId}</span>}
           </span>
         </div>
       ))}
@@ -180,7 +180,7 @@ export function SymbolSelector({
         <button
           type="button"
           onMouseDown={(e) => { e.preventDefault(); chartTyped(); }}
-          className="mt-0.5 w-full rounded-lg px-2 py-1 text-left text-[9px] text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+          className="mt-0.5 w-full rounded-lg px-2 py-1 text-left text-[10px] text-muted-foreground hover:bg-accent/50 hover:text-foreground"
         >
           Chart <span className="font-mono font-bold text-foreground">{rawSymbol}</span> on {rawMarket} ↵
         </button>

@@ -289,7 +289,7 @@ export function FilesPanel() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-2 border-b border-border/10 px-3 py-1.5">
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground/60">Project files</span>
+        <span className="text-[10px] tracking-wide text-muted-foreground/60">Project files</span>
         <button
           type="button"
           onClick={() => void load(projectId)}
@@ -348,7 +348,7 @@ export function RunList({
             <span className="flex w-full items-center gap-2">
               <span className="min-w-0 flex-1 truncate">{run.input?.query || run.agentId || run.id}</span>
               <span className={cn(
-                'shrink-0 rounded-full px-1.5 py-0.5 text-[9px] uppercase tracking-wide',
+                'shrink-0 rounded-full px-1.5 py-0.5 text-[10px] tracking-wide',
                 run.status === 'failed' ? 'bg-rose-500/15 text-rose-300'
                   : run.status === 'running' ? 'bg-amber-500/15 text-amber-300'
                     : 'bg-white/5 text-muted-foreground/70',
@@ -441,7 +441,7 @@ export function RunsPanel() {
             return badge ? (
               <span
                 title={`${badge.programs} code program(s), ${badge.bridgedToolCalls} bridged tool call(s), ${badge.durationMs}ms`}
-                className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-primary"
+                className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] tracking-wide text-primary"
               >
                 {badge.label}
               </span>
@@ -457,7 +457,7 @@ export function RunsPanel() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-2 border-b border-border/10 px-3 py-1.5">
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground/60">Recent runs</span>
+        <span className="text-[10px] tracking-wide text-muted-foreground/60">Recent runs</span>
         <button
           type="button"
           onClick={() => void load()}
@@ -488,7 +488,7 @@ export function AutomationList({ automations }: { automations: AutomationView[] 
           <span className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate text-foreground/85">{automation.name}</span>
             <span className={cn(
-              'shrink-0 rounded-full px-1.5 py-0.5 text-[9px] uppercase tracking-wide',
+              'shrink-0 rounded-full px-1.5 py-0.5 text-[10px] tracking-wide',
               automation.state === 'active' ? 'bg-emerald-500/15 text-emerald-300'
                 : automation.state === 'paused' ? 'bg-amber-500/15 text-amber-300'
                   : 'bg-white/5 text-muted-foreground/70',
@@ -530,7 +530,7 @@ export function StatusPanel() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-2 border-b border-border/10 px-3 py-1.5">
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground/60">Automations & watches</span>
+        <span className="text-[10px] tracking-wide text-muted-foreground/60">Automations & watches</span>
         <button
           type="button"
           onClick={() => void load()}

@@ -106,7 +106,7 @@ export function HomeCard({
 
 export function Eyebrow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <p className={cn('text-[10px] font-medium uppercase tracking-[0.18em] text-white/45', className)}>
+    <p className={cn('text-[10px] font-medium tracking-normal text-white/45', className)}>
       {children}
     </p>
   );
@@ -146,7 +146,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em]',
+        'inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium tracking-normal',
         TONE_TEXT[tone],
         className,
       )}
@@ -172,7 +172,7 @@ export function StatTile({
 }) {
   return (
     <div className={cn('rounded-xl bg-white/[0.025] px-3 py-2.5', className)}>
-      <p className="text-[9px] font-medium uppercase tracking-[0.16em] text-muted-foreground/70">{label}</p>
+      <p className="text-[10px] font-medium tracking-normal text-muted-foreground/70">{label}</p>
       <p className={cn('mt-1 truncate text-lg font-semibold tabular-nums text-foreground', tone && TONE_TEXT[tone])}>
         {value}
       </p>
@@ -365,17 +365,17 @@ export function WeatherLine({
           })}
         </svg>
         {stale && (
-          <span className="absolute right-0 top-0 rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] text-white/60">
+          <span className="absolute right-0 top-0 rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] tracking-normal text-white/60">
             stale
           </span>
         )}
       </div>
-      <div className="mt-1 flex items-center justify-between text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">
+      <div className="mt-1 flex items-center justify-between text-[10px] tracking-normal text-muted-foreground/50">
         <span>{first}</span>
         <span>{mid}</span>
         <span>{last}</span>
       </div>
-      <div className="mt-2 flex items-center gap-3 text-[9px] uppercase tracking-[0.12em] text-muted-foreground/70">
+      <div className="mt-2 flex items-center gap-3 text-[10px] tracking-normal text-muted-foreground/70">
         <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />Bullish</span>
         <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-zinc-300" />Neutral</span>
         <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-rose-400" />Bearish</span>
@@ -411,7 +411,7 @@ export function HealthRing({ score, className }: { score: number | null; classNa
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-2xl font-semibold tabular-nums text-foreground">{score == null ? '—' : score}</span>
-        <span className="text-[8px] font-medium uppercase tracking-[0.18em] text-muted-foreground/70">score</span>
+        <span className="text-[10px] font-medium tracking-normal text-muted-foreground/70">score</span>
       </div>
     </div>
   );
@@ -574,7 +574,7 @@ export function SectorDonut({
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-lg font-semibold tabular-nums text-foreground">{slices.length}</span>
-        <span className="text-[8px] font-medium uppercase tracking-[0.16em] text-muted-foreground/70">groups</span>
+        <span className="text-[10px] font-medium tracking-normal text-muted-foreground/70">groups</span>
       </div>
     </div>
   );

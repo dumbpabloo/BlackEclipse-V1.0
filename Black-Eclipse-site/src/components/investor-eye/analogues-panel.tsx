@@ -63,10 +63,10 @@ export function AnaloguesPanel({
     <div className="glass-card rounded-xl border border-white/10 dark:border-white/5 px-3 py-2.5">
       <div className="mb-1.5 flex items-center gap-1.5">
         <TrendingUp size={11} className="text-muted-foreground" />
-        <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+        <span className="text-[10px] font-bold tracking-normal text-muted-foreground">
           Historical Analogues
         </span>
-        <span className="text-[9px] font-mono text-muted-foreground/60">{eventType.replace(/_/g, ' ')}</span>
+        <span className="text-[10px] font-mono text-muted-foreground/60">{eventType.replace(/_/g, ' ')}</span>
       </div>
 
       {loading && (
@@ -105,7 +105,7 @@ export function AnaloguesPanel({
           )}
 
           <div className="mt-2 border-t border-border/10 pt-1.5">
-            <div className="flex items-center justify-between text-[9px]">
+            <div className="flex items-center justify-between text-[10px]">
               <span className="text-muted-foreground">
                 {analogues.seriesLabel ? `${analogues.seriesLabel} history` : data?.symbol ? `${data.symbol} history` : 'Market history'}
               </span>
@@ -123,7 +123,7 @@ export function AnaloguesPanel({
             )}
           </div>
 
-          <div className="mt-1.5 text-[9px] italic leading-relaxed text-muted-foreground/60">
+          <div className="mt-1.5 text-[10px] italic leading-relaxed text-muted-foreground/60">
             {analogues.disclaimer}
           </div>
         </>

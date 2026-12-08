@@ -191,7 +191,7 @@ export function LearningMapBlock({
         {levels.map((ids, levelIdx) => (
           <div key={levelIdx} className="min-w-[240px] max-w-[320px] flex-1 shrink-0 snap-start">
             <div className="mb-1.5 flex items-center gap-1.5">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+              <span className="text-[10px] font-semibold tracking-wide text-muted-foreground/70">
                 Stage {levelIdx + 1}
               </span>
               <div className="h-px flex-1 bg-border/40" />
@@ -278,11 +278,11 @@ function LearningNodeCard({
             {node.label}
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
-            <span className={cn('rounded-full px-1.5 py-0.5 text-[9px] ring-1', LEVEL_TONE[node.level])}>{node.level}</span>
+            <span className={cn('rounded-full px-1.5 py-0.5 text-[10px] ring-1', LEVEL_TONE[node.level])}>{node.level}</span>
             {node.milestone ? (
-              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] text-primary">{node.milestone}</span>
+              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">{node.milestone}</span>
             ) : null}
-            <span className="text-[9px] text-muted-foreground/60">{STATUS_LABEL[status]}</span>
+            <span className="text-[10px] text-muted-foreground/60">{STATUS_LABEL[status]}</span>
           </span>
         </span>
       </button>
@@ -308,12 +308,12 @@ function LearningNodeCard({
                     <span className="truncate">{r.title}</span>
                     <ExternalLink size={10} className="shrink-0 opacity-60" />
                   </span>
-                  <span className="flex flex-wrap items-center gap-1 text-[9px] text-muted-foreground/60">
+                  <span className="flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground/60">
                     {r.type ? <span>{r.type}</span> : null}
                     {formatDuration(r.durationSeconds) ? <span>· {formatDuration(r.durationSeconds)}</span> : null}
                     {r.cost && r.cost !== 'unknown' ? <span>· {r.cost}</span> : null}
                   </span>
-                  {r.reason ? <span className="mt-0.5 block text-[9px] text-muted-foreground/50">{r.reason}</span> : null}
+                  {r.reason ? <span className="mt-0.5 block text-[10px] text-muted-foreground/50">{r.reason}</span> : null}
                 </span>
               </a>
             </li>
@@ -365,7 +365,7 @@ function DetailList({ label, items }: { label: string; items: string[] }) {
   if (items.length === 0) return null;
   return (
     <div>
-      <span className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
+      <span className="flex items-center gap-1 text-[10px] font-semibold tracking-wide text-muted-foreground/60">
         <Check size={9} /> {label}
       </span>
       <ul className="mt-0.5 list-disc pl-4 text-[10px] text-muted-foreground/80">
@@ -380,7 +380,7 @@ function DetailList({ label, items }: { label: string; items: string[] }) {
 function DetailLine({ label, value }: { label: string; value: string }) {
   return (
     <div className="text-[10px] text-muted-foreground/80">
-      <span className="font-semibold uppercase tracking-wide text-muted-foreground/60">{label}: </span>
+      <span className="font-semibold tracking-wide text-muted-foreground/60">{label}: </span>
       {value}
     </div>
   );

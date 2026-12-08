@@ -57,7 +57,7 @@ function OptionStrip({
 }) {
   return (
     <div className="space-y-1.5">
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">
         {label}
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -98,7 +98,7 @@ function ColorRow({
 }) {
   return (
     <div className="space-y-1.5">
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">
         {label}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -114,7 +114,7 @@ function ColorRow({
               aria-label={hex}
               className={cn(
                 'h-6 w-6 rounded-full border transition-transform cursor-pointer',
-                active ? 'scale-110 border-white/70' : 'border-white/20 hover:scale-105',
+                active ? 'scale-110 border-white/70' : 'border-white/20',
               )}
               style={{ backgroundColor: hex }}
             />

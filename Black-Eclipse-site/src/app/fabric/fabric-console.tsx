@@ -54,7 +54,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
 function Metric({ label, value, tone }: { label: string; value: ReactNode; tone?: string }) {
   return (
     <div className="glass-card-subtle rounded-xl p-3">
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-[10px] tracking-wide text-muted-foreground">{label}</div>
       <div className={`text-lg font-semibold ${tone ?? "text-foreground"}`}>{value}</div>
     </div>
   );
@@ -393,7 +393,7 @@ function JobDetail({
       </div>
       {job.error && <p className="mt-2 text-xs text-red-300">{job.errorClass ? `${job.errorClass}: ` : ""}{job.error}</p>}
 
-      <h3 className="mt-4 text-[11px] uppercase tracking-wide text-muted-foreground">Timeline</h3>
+      <h3 className="mt-4 text-[11px] tracking-wide text-muted-foreground">Timeline</h3>
       <ol className="mt-1 space-y-1 text-[11px]">
         {events.map((event) => (
           <li key={event.id} className="flex gap-2">
@@ -404,7 +404,7 @@ function JobDetail({
         {events.length === 0 && <li className="text-muted-foreground">No events.</li>}
       </ol>
 
-      <h3 className="mt-4 text-[11px] uppercase tracking-wide text-muted-foreground">Attempts</h3>
+      <h3 className="mt-4 text-[11px] tracking-wide text-muted-foreground">Attempts</h3>
       <ol className="mt-1 space-y-1 text-[11px]">
         {attempts.map((attempt) => (
           <li key={attempt.id} className="flex gap-2">

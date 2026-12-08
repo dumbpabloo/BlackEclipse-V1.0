@@ -326,7 +326,7 @@ export function MarketHeatmapWidget({ placement }: { placement?: WidgetPlacement
             </span>
           )}
         </div>
-        <p className="mt-0.5 truncate text-[9px] text-muted-foreground/70">
+        <p className="mt-0.5 truncate text-[10px] text-muted-foreground/70">
           {marketViewName(market)} · {data?.indexName ?? meta.index}
           {data && !data.empty ? ` · ${data.live} ${data.live === 1 ? 'instrument' : 'instruments'}` : ''}
           {!pinned ? ' · following tab' : ''}
@@ -369,7 +369,7 @@ export function MarketHeatmapWidget({ placement }: { placement?: WidgetPlacement
               setMarket(activeMarket);
               try { window.localStorage.removeItem(storageKey); } catch { /* ignore */ }
             }}
-            className="hidden rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 px-2 py-1.5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground transition-all hover:border-primary/40 hover:text-primary cursor-pointer sm:block"
+            className="hidden rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 px-2 py-1.5 text-[10px] font-bold tracking-wide text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer sm:block"
             title="Follow the active market tab"
           >
             Follow tab
@@ -379,7 +379,7 @@ export function MarketHeatmapWidget({ placement }: { placement?: WidgetPlacement
           <select
             value={market}
             onChange={e => chooseMarket(e.target.value)}
-            className="cursor-pointer appearance-none rounded-xl border border-white/15 dark:border-white/10 bg-background/60 py-1.5 pl-2.5 pr-7 text-[10px] font-semibold text-foreground outline-none transition-all hover:border-primary/40 focus:ring-1 focus:ring-primary"
+            className="cursor-pointer appearance-none rounded-xl border border-white/15 dark:border-white/10 bg-background/60 py-1.5 pl-2.5 pr-7 text-[10px] font-semibold text-foreground outline-none transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 focus:ring-1 focus:ring-primary"
             title="Select the market to map"
           >
             {HEATMAP_MARKETS.map(m => (
@@ -395,7 +395,7 @@ export function MarketHeatmapWidget({ placement }: { placement?: WidgetPlacement
         <button
           type="button"
           onClick={() => setExpanded(v => !v)}
-          className="rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 p-1.5 text-muted-foreground transition-all hover:border-primary/40 hover:text-primary cursor-pointer"
+          className="rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 p-1.5 text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer"
           title={expanded ? 'Exit fullscreen' : 'Expand heatmap'}
         >
           {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}

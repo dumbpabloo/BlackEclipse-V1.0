@@ -14,7 +14,7 @@ export function DataAttribution({ extra }: { extra?: string[] }) {
     ...(extra ?? []),
   ];
   return (
-    <p className="text-[9px] leading-relaxed text-muted-foreground/60">
+    <p className="text-[10px] leading-relaxed text-muted-foreground/60">
       Data sources: {items.join(" · ")}
     </p>
   );

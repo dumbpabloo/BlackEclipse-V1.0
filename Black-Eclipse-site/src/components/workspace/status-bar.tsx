@@ -71,7 +71,7 @@ export function StatusBar({
       <span className="flex items-center gap-1.5">
         <Radio size={11} className="text-primary" />
         {Object.entries(feeds).map(([k, on]) => (
-          <span key={k} className={cn('rounded px-1 py-0.5 text-[9px] font-bold', on ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400')}>
+          <span key={k} className={cn('rounded px-1 py-0.5 text-[10px] font-bold', on ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400')}>
             {k}
           </span>
         ))}
@@ -104,7 +104,7 @@ export function StatusBar({
 
       {/* Pending orders badge */}
       {pendingOrders > 0 && (
-        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-bold text-amber-400">
+        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-400">
           {pendingOrders} pending
         </span>
       )}
@@ -113,7 +113,7 @@ export function StatusBar({
       <span className="relative ml-auto">
         <Bell size={13} className="text-muted-foreground hover:text-primary cursor-pointer" />
         {notifications > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-rose-500 text-[8px] font-bold text-white">
+          <span className="absolute -right-1 -top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
             {notifications}
           </span>
         )}

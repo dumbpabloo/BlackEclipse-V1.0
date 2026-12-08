@@ -44,7 +44,7 @@ export function DebugPane({ routing }: Props) {
     <div className="space-y-3">
       <section className="glass-card flex flex-wrap items-end gap-3 rounded-2xl p-4">
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] uppercase tracking-wide text-muted-foreground">
+          <label className="text-[11px] tracking-wide text-muted-foreground">
             {t('modelRuntime.debug.task')}
           </label>
           <select
@@ -59,7 +59,7 @@ export function DebugPane({ routing }: Props) {
           </select>
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] uppercase tracking-wide text-muted-foreground">
+          <label className="text-[11px] tracking-wide text-muted-foreground">
             {t('modelRuntime.debug.explicitModel')}
           </label>
           <input

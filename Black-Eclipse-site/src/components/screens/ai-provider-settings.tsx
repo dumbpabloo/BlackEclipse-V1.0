@@ -125,7 +125,7 @@ function StatusChip({ state }: { state: ProviderState }) {
     "needs-key": "Not connected",
   };
   return (
-    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold", map[state])}>
+    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold", map[state])}>
       {state === "needs-key" ? <CircleDashed size={9} /> : <Check size={9} />}
       {label[state]}
     </span>
@@ -215,7 +215,7 @@ function ActiveConnection({
         <div className="flex min-w-0 items-center gap-3">
           <IconBadge icon={Cpu} size="sm" />
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary">
+            <p className="text-[10px] font-bold tracking-normal text-primary">
               Active connection
             </p>
             <p className="flex items-center gap-2 truncate text-sm font-semibold text-foreground">
@@ -241,7 +241,7 @@ function ActiveConnection({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
-          <p className="text-[9.5px] uppercase tracking-wider text-muted-foreground">
+          <p className="text-[9.5px] tracking-normal text-muted-foreground">
             Model {modelOptions.length > 0 ? `· ${modelOptions.length} available` : ""}
           </p>
           {modelOptions.length > 0 ? (
@@ -265,7 +265,7 @@ function ActiveConnection({
           )}
         </div>
         <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
-          <p className="text-[9.5px] uppercase tracking-wider text-muted-foreground">Endpoint</p>
+          <p className="text-[9.5px] tracking-normal text-muted-foreground">Endpoint</p>
           <p className="truncate font-mono text-[11px] text-muted-foreground" title={llm.baseUrl}>
             {llm.baseUrl || "—"}
           </p>
@@ -372,7 +372,7 @@ function ProviderRow({
         <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-foreground">
           {preset.name}
           {preset.recommended && (
-            <span className="rounded-full border border-white/10 bg-white/[0.06] px-1.5 py-0.5 text-[8px] font-bold text-foreground">
+            <span className="rounded-full border border-white/10 bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold text-foreground">
               RECOMMENDED
             </span>
           )}
@@ -446,7 +446,7 @@ function CustomConnectionItem({
       </div>
       <span
         className={cn(
-          "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold",
+          "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
           active
             ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
             : "border-white/12 bg-white/[0.04] text-muted-foreground",
@@ -579,10 +579,10 @@ function PrivacySettings({
         <IconBadge icon={privacy.localModelsOnly ? ShieldCheck : Cloud} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary">Privacy</p>
+            <p className="text-[10px] font-bold tracking-normal text-primary">Privacy</p>
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold",
+                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
                 privacy.localModelsOnly
                   ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
                   : "border-white/12 bg-white/[0.04] text-muted-foreground",
@@ -613,7 +613,7 @@ function PrivacySettings({
         >
           <span
             className={cn(
-              "absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-all",
+              "absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-[color,background-color,border-color,opacity,transform]",
               privacy.localModelsOnly ? "left-[18px]" : "left-0.5",
             )}
           />

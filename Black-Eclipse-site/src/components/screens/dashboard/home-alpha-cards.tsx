@@ -85,7 +85,7 @@ function Action({
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] font-medium uppercase tracking-[0.12em] transition-colors',
+        'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] font-medium tracking-normal transition-colors',
         variant === 'primary'
           ? 'bg-white/10 text-white hover:bg-white/15'
           : 'text-muted-foreground hover:bg-white/[0.04] hover:text-foreground',
@@ -126,7 +126,7 @@ export function GreetingHeader({ data, name }: { data: HomeData; name?: string }
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">
+          <span className="text-[10px] tracking-normal text-muted-foreground/50">
             {data.updatedAt ? `JDDS · refreshed ${formatAge(data.updatedAt)}` : 'Connecting · JDDS'}
           </span>
           <div className="relative">
@@ -208,7 +208,7 @@ export function DailyBriefCard({ data }: { data: HomeData }) {
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Action onClick={() => navigateTo({ tab: 'portfolio' })} variant="primary">Open portfolio</Action>
         <Action onClick={() => navigateTo({ tab: 'heatmap' })}>Market pulse</Action>
-        <span className="ml-auto inline-flex items-center gap-1 text-[9px] uppercase tracking-[0.12em] text-muted-foreground/40">
+        <span className="ml-auto inline-flex items-center gap-1 text-[10px] tracking-normal text-muted-foreground/40">
           <Sparkles size={10} /> JDDS · {data.marketLabel}
         </span>
       </div>
@@ -271,7 +271,7 @@ export function PortfolioValueCard({ data }: { data: HomeData }) {
     <HomeCard>
       <SectionTitle
         title="Portfolio value"
-        right={<span className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">{data.displayCurrency}</span>}
+        right={<span className="text-[10px] tracking-normal text-muted-foreground/50">{data.displayCurrency}</span>}
       />
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -291,16 +291,16 @@ export function PortfolioValueCard({ data }: { data: HomeData }) {
         </div>
         <div className="grid grid-cols-3 gap-5 text-right">
           <div>
-            <p className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Last day</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground/60">Last day</p>
             <p className="mt-1 text-sm font-medium tabular-nums">{data.positionsLoading ? <span className="text-muted-foreground/70">…</span> : <ChangeText value={data.portfolioChangePct} />}</p>
-            <p className="text-[9px] text-muted-foreground/60">{data.positionsLoading ? '—' : formatCompactMoney(data.portfolioChangeValue, data.displayCurrency)}</p>
+            <p className="text-[10px] text-muted-foreground/60">{data.positionsLoading ? '—' : formatCompactMoney(data.portfolioChangeValue, data.displayCurrency)}</p>
           </div>
           <div>
-            <p className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Holdings</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground/60">Holdings</p>
             <p className="mt-1 text-sm font-medium tabular-nums text-foreground">{data.holdingsCount}</p>
           </div>
           <div>
-            <p className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Cost basis</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground/60">Cost basis</p>
             <p className="mt-1 text-sm font-medium tabular-nums text-foreground">{formatCompactMoney(data.portfolioCostBasis, data.displayCurrency)}</p>
           </div>
         </div>
@@ -316,7 +316,7 @@ export function PortfolioValueCard({ data }: { data: HomeData }) {
           />
         )}
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] tracking-normal text-muted-foreground/50">
         <span className="inline-flex items-center gap-3">
           <span className="inline-flex items-center gap-1"><span className="h-1.5 w-4 rounded-full bg-emerald-400" />You</span>
           <span className="inline-flex items-center gap-1"><span className="h-1.5 w-4 rounded-full bg-white/35" />{data.benchmark?.label ?? 'Benchmark'}</span>
@@ -373,8 +373,8 @@ export function FeedCard({ data }: { data: HomeData }) {
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-1.5">
                   {item.symbol && <SymbolChip symbol={item.symbol} onClick={() => openChart(item.symbol!)} />}
-                  <span className="text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">{item.tag}</span>
-                  <span className="text-[9px] text-muted-foreground/40">{formatAge(item.at)}</span>
+                  <span className="text-[10px] tracking-normal text-muted-foreground/60">{item.tag}</span>
+                  <span className="text-[10px] text-muted-foreground/40">{formatAge(item.at)}</span>
                 </span>
                 <span className="mt-0.5 block line-clamp-2 text-[12px] leading-snug text-foreground/90">{item.title}</span>
                 {item.detail && <span className="mt-0.5 block truncate text-[10px] text-muted-foreground/70">{item.detail}</span>}
@@ -397,7 +397,7 @@ export function HoldingsHealthCard({ data }: { data: HomeData }) {
     <HomeCard>
       <SectionTitle
         title="How your holdings stand"
-        right={<span className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">{health.total} holdings</span>}
+        right={<span className="text-[10px] tracking-normal text-muted-foreground/50">{health.total} holdings</span>}
       />
       {data.historyLoading ? (
         <div className="mt-4 h-20 animate-pulse rounded-xl bg-white/[0.03]" />
@@ -409,7 +409,7 @@ export function HoldingsHealthCard({ data }: { data: HomeData }) {
             {states.map((state) => (
               <div key={state}>
                 <p className={cn('text-xl font-semibold tabular-nums', STATE_TONE[state])}>{health.counts[state]}</p>
-                <p className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">{STATE_LABEL[state]}</p>
+                <p className="text-[10px] tracking-normal text-muted-foreground/60">{STATE_LABEL[state]}</p>
               </div>
             ))}
           </div>
@@ -433,7 +433,7 @@ export function HoldingsHealthCard({ data }: { data: HomeData }) {
                     {row.unrealizedPct != null ? ` · ${formatSignedPct(row.unrealizedPct)} on cost` : ''}
                   </span>
                 </span>
-                <span className={cn('text-[10px] font-medium uppercase tracking-[0.1em]', STATE_TONE[row.state])}>{STATE_LABEL[row.state]}</span>
+                <span className={cn('text-[10px] font-medium tracking-normal', STATE_TONE[row.state])}>{STATE_LABEL[row.state]}</span>
               </button>
             ))}
           </div>
@@ -459,7 +459,7 @@ export function WeekCard({ data }: { data: HomeData }) {
       <div className="mt-3 grid grid-cols-7 gap-1">
         {days.map((date, index) => (
           <div key={date.toISOString()} className={cn('rounded-lg px-1 py-2 text-center', index === 0 && 'bg-white/[0.07]')}>
-            <p className="text-[8px] uppercase tracking-[0.1em] text-muted-foreground/60">{date.toLocaleDateString('en-US', { weekday: 'short' })}</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground/60">{date.toLocaleDateString('en-US', { weekday: 'short' })}</p>
             <p className="mt-0.5 text-[12px] tabular-nums text-foreground/80">{date.getDate()}</p>
           </div>
         ))}
@@ -480,12 +480,12 @@ export function WeekCard({ data }: { data: HomeData }) {
               onClick={() => event.symbol ? openChart(event.symbol) : navigateTo({ tab: 'economics' })}
               className="flex w-full items-start gap-3 py-2.5 text-left"
             >
-              <span className="w-16 shrink-0 text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">{event.dayLabel}</span>
+              <span className="w-16 shrink-0 text-[10px] tracking-normal text-muted-foreground/60">{event.dayLabel}</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[12px] text-foreground/90">{event.title}</span>
                 <span className="block truncate text-[10px] text-muted-foreground/70">{event.subtitle}</span>
               </span>
-              <span className="shrink-0 text-[9px] uppercase tracking-[0.1em] text-muted-foreground/50">{event.tag}</span>
+              <span className="shrink-0 text-[10px] tracking-normal text-muted-foreground/50">{event.tag}</span>
             </button>
           ))}
         </div>
@@ -503,7 +503,7 @@ export function MarketPulseCard({ data }: { data: HomeData }) {
     <HomeCard>
       <SectionTitle
         title="What moved in the market"
-        right={<span className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">{pulse.scopeLabel}</span>}
+        right={<span className="text-[10px] tracking-normal text-muted-foreground/50">{pulse.scopeLabel}</span>}
       />
       <div className="mt-4 grid grid-cols-3 gap-2">
         <StatTile label="Market" value={<ChangeText value={pulse.indexChange} />} sub="latest session" />
@@ -521,7 +521,7 @@ export function MarketPulseCard({ data }: { data: HomeData }) {
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div>
-          <p className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">Sectors</p>
+          <p className="text-[10px] tracking-normal text-muted-foreground/50">Sectors</p>
           <div className="mt-1.5 space-y-1.5">
             {pulse.sectors.slice(0, 4).map((sector) => (
               <div key={sector.name} className="flex items-center justify-between gap-2 text-[11px]">
@@ -533,7 +533,7 @@ export function MarketPulseCard({ data }: { data: HomeData }) {
           </div>
         </div>
         <div>
-          <p className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">Movers</p>
+          <p className="text-[10px] tracking-normal text-muted-foreground/50">Movers</p>
           <div className="mt-1.5 space-y-1.5">
             {pulse.movers.slice(0, 4).map((mover) => (
               <button key={`${mover.symbol}-${mover.market}`} type="button" onClick={() => openChart(mover.symbol)} className="flex w-full items-center justify-between gap-2 text-left text-[11px]">
@@ -558,7 +558,7 @@ export function ResultsSeasonCard({ data }: { data: HomeData }) {
     <HomeCard>
       <SectionTitle
         title="Results season"
-        right={<span className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">{season.source}</span>}
+        right={<span className="text-[10px] tracking-normal text-muted-foreground/50">{season.source}</span>}
       />
       {season.upcoming === 0 ? (
         <div className="mt-4 rounded-xl bg-white/[0.02] px-3 py-3 text-[11px] text-muted-foreground">
@@ -574,7 +574,7 @@ export function ResultsSeasonCard({ data }: { data: HomeData }) {
           <div className="mt-3 divide-y divide-white/5">
             {season.windows.map((window) => (
               <div key={window.date} className="flex items-center gap-3 py-2">
-                <span className="w-20 shrink-0 text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">{window.label}</span>
+                <span className="w-20 shrink-0 text-[10px] tracking-normal text-muted-foreground/60">{window.label}</span>
                 <span className="flex flex-1 flex-wrap gap-1">
                   {window.symbols.map((symbol) => <SymbolChip key={`${window.date}-${symbol}`} symbol={symbol} onClick={() => openChart(symbol)} />)}
                 </span>
@@ -582,7 +582,7 @@ export function ResultsSeasonCard({ data }: { data: HomeData }) {
               </div>
             ))}
           </div>
-          <p className="mt-2 text-[9px] text-muted-foreground/50">Profit up/down is unavailable unless JDDS has actual and prior-year figures.</p>
+          <p className="mt-2 text-[10px] text-muted-foreground/50">Profit up/down is unavailable unless JDDS has actual and prior-year figures.</p>
         </>
       )}
       <div className="mt-3">
@@ -597,7 +597,7 @@ export function LeadersCard({ data }: { data: HomeData }) {
     <HomeCard>
       <SectionTitle
         title="Leaders you don’t hold"
-        right={<span className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">Eclipse momentum</span>}
+        right={<span className="text-[10px] tracking-normal text-muted-foreground/50">Eclipse momentum</span>}
       />
       {data.leaders.length === 0 ? (
         <UnavailableNote className="mt-4">No leader data is available for this scope right now.</UnavailableNote>
@@ -615,7 +615,7 @@ export function LeadersCard({ data }: { data: HomeData }) {
               </span>
               <span className="shrink-0 text-right">
                 <ChangeText value={leader.changePct} className="text-[10px]" />
-                <span className="mt-0.5 block text-[9px] text-muted-foreground/50">{leader.reason}</span>
+                <span className="mt-0.5 block text-[10px] text-muted-foreground/50">{leader.reason}</span>
               </span>
             </button>
           ))}
@@ -655,12 +655,12 @@ export function ResearchCard({ data }: { data: HomeData }) {
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-1.5">
                   <SymbolChip symbol={row.symbol} onClick={() => openChart(row.symbol)} />
-                  <span className="text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">{row.watching ? 'Watching' : 'Held'}</span>
-                  <span className="text-[9px] text-muted-foreground/40">{formatAge(row.updatedAt)}</span>
+                  <span className="text-[10px] tracking-normal text-muted-foreground/60">{row.watching ? 'Watching' : 'Held'}</span>
+                  <span className="text-[10px] text-muted-foreground/40">{formatAge(row.updatedAt)}</span>
                 </span>
                 <span className="mt-1 block line-clamp-2 text-[12px] leading-snug text-foreground/90">{row.title}</span>
               </span>
-              <span className="shrink-0 text-[9px] uppercase tracking-[0.1em] text-muted-foreground/50">{row.status}</span>
+              <span className="shrink-0 text-[10px] tracking-normal text-muted-foreground/50">{row.status}</span>
             </button>
           ))}
         </div>
@@ -727,7 +727,7 @@ export function TrackRecordCard({ data }: { data: HomeData }) {
           <StatTile label="Theses" value={`${record.activeTheses}/${record.closedTheses}`} sub="active / closed" />
         </div>
       )}
-      <p className="mt-3 text-[9px] leading-relaxed text-muted-foreground/50">
+      <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground/50">
         This is your recorded journal and thesis history, not a proprietary model track record. Past results don’t promise future returns.
       </p>
       <div className="mt-2">

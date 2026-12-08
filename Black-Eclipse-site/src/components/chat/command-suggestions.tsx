@@ -42,7 +42,7 @@ export function CommandSuggestions({
       style={{ position: 'fixed', left: anchor.left, width: anchor.width, bottom: anchor.bottom }}
       className="z-[121] overflow-hidden rounded-2xl glass-command-popover shadow-lg"
     >
-      <div className="flex items-center gap-1.5 px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide text-muted-foreground/60">
+      <div className="flex items-center gap-1.5 px-3 pb-1 pt-2 text-[10px] tracking-wide text-muted-foreground/60">
         <Sparkles size={10} />
         {t('code.command.suggestions')} · {context.provider}
         {loading && <span className="ml-auto animate-pulse text-muted-foreground/40">…</span>}

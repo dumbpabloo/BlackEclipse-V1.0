@@ -174,7 +174,7 @@ export function DeskRoom({
           <div className="flex items-center gap-2">
             <Users size={16} className="text-muted-foreground" />
             <h2 className="truncate text-sm font-semibold">{bot.name}</h2>
-            <span className={`rounded-md border px-1.5 py-0.5 text-[10px] uppercase ${tone(latest?.state)}`}>
+            <span className={`rounded-md border px-1.5 py-0.5 text-[10px] ${tone(latest?.state)}`}>
               {latest?.state ?? 'no runs'}
             </span>
           </div>
@@ -232,7 +232,7 @@ export function DeskRoom({
                     {subtask.review ? ' · reviewed' : ''}
                   </div>
                 </div>
-                <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] uppercase ${tone(state)}`}>
+                <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] ${tone(state)}`}>
                   {state ?? 'pending'}
                 </span>
               </div>
@@ -249,7 +249,7 @@ export function DeskRoom({
 
         {latest?.output ? (
           <div className="mt-4">
-            <div className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground">
               Result
             </div>
             <pre className="max-h-[28rem] overflow-auto whitespace-pre-wrap rounded-xl border border-border/10 bg-white/[0.02] p-3 text-xs leading-relaxed text-foreground/90">
@@ -266,7 +266,7 @@ export function DeskRoom({
 
         {history.length > 1 && (
           <div className="mt-5">
-            <div className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground">
               History
             </div>
             <div className="space-y-1">
@@ -281,7 +281,7 @@ export function DeskRoom({
                   className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left text-[11px] hover:bg-white/5"
                 >
                   <span className="truncate text-muted-foreground">{when(execution.startedAt)}</span>
-                  <span className={`rounded-md border px-1.5 py-0.5 uppercase ${tone(execution.state)}`}>
+                  <span className={`rounded-md border px-1.5 py-0.5 ${tone(execution.state)}`}>
                     {execution.state}
                   </span>
                 </button>

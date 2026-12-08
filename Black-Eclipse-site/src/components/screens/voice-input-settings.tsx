@@ -174,7 +174,7 @@ export function VoiceInputSettings() {
                   : 'Not available — the on-device engine is missing from the Python runtime (run npm run setup:python)'}
           </span>
           {server && activeEngine === 'whisper' && (
-            <span className="rounded-full border border-border/40 px-1.5 py-px text-[9px] text-muted-foreground/80">
+            <span className="rounded-full border border-border/40 px-1.5 py-px text-[10px] text-muted-foreground/80">
               {server.keyConfigured ? 'key configured' : 'keyless endpoint'}
             </span>
           )}

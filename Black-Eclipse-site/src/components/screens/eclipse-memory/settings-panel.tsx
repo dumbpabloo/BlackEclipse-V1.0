@@ -58,7 +58,7 @@ export function Profiles({ isOperator }: { isOperator: boolean }) {
                     memory ns {profile.memoryNamespace} · retention {profile.retentionDays}d
                     {profile.inherits ? ` · inherits ${profile.inherits} (read-only)` : ""}
                   </p>
-                  <p className="mt-0.5 truncate font-mono text-[9px] text-muted-foreground/70">{profile.directory}</p>
+                  <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground/70">{profile.directory}</p>
                 </div>
                 {isOperator && profile.id !== "default" && (
                   <Button size="sm" variant="outline" className="shrink-0 rounded-xl cursor-pointer text-rose-300"
@@ -143,7 +143,7 @@ export function Providers() {
               <div key={p.name} className="rounded-2xl border border-white/10 glass-card p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className={cn("text-[12px] font-medium", p.health.ok ? "text-emerald-300" : "text-amber-300")}>{p.name}</span>
-                  <span className={cn("rounded-full border px-2 py-0.5 text-[9px] uppercase tracking-wide",
+                  <span className={cn("rounded-full border px-2 py-0.5 text-[10px] tracking-wide",
                     p.isNative ? "border-primary/40 text-primary" : "border-border/40 text-muted-foreground")}>
                     {p.isNative ? "native" : "external"}
                   </span>
@@ -169,7 +169,7 @@ export function Providers() {
                 )}
                 <div className="mt-2 flex flex-wrap gap-1">
                   {capList.map(([label, on]) => (
-                    <span key={label} className={cn("rounded-md border px-1.5 py-0.5 text-[9px]",
+                    <span key={label} className={cn("rounded-md border px-1.5 py-0.5 text-[10px]",
                       on ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300" : "border-border/30 text-muted-foreground/60")}>
                       {label}
                     </span>
@@ -180,7 +180,7 @@ export function Providers() {
                     onClick={() => void test(p.name)}>
                     {testing === p.name ? <Loader2 size={10} className="animate-spin" /> : "Test"}
                   </Button>
-                  {!p.isNative && <span className="text-[9px] text-muted-foreground">not Eclipse-verified</span>}
+                  {!p.isNative && <span className="text-[10px] text-muted-foreground">not Eclipse-verified</span>}
                 </div>
               </div>
             );
@@ -194,7 +194,7 @@ export function Providers() {
       <div className="space-y-2">
         {results.map((r, i) => (
           <div key={`${r.provider}-${i}`} className={cn("rounded-2xl border glass-card p-3", r.verified ? "border-emerald-400/20" : "border-amber-400/20")}>
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+            <p className="text-[10px] tracking-wide text-muted-foreground">
               {r.provider} · {r.verified ? "verified" : "unverified context"}
             </p>
             <p className="mt-1 text-[11px] text-foreground/90">{r.content}</p>
@@ -343,7 +343,7 @@ export function Policies({ isOperator }: { isOperator: boolean }) {
             return (
               <div key={key} className="rounded-2xl border border-white/10 glass-card p-3.5">
                 <p className="text-[12px] text-foreground">{POLICY_LABELS[key] ?? key}</p>
-                <p className="font-mono text-[9px] text-muted-foreground">{key}</p>
+                <p className="font-mono text-[10px] text-muted-foreground">{key}</p>
                 {POLICY_HINTS[key] && <p className="mt-1 text-[10px] text-muted-foreground/80">{POLICY_HINTS[key]}</p>}
                 <div className="mt-2 flex flex-wrap gap-2">
                   {MEMORY_TYPES.filter((t) => t !== "all").map((t) => (
@@ -374,7 +374,7 @@ export function Policies({ isOperator }: { isOperator: boolean }) {
             <div key={key} className="rounded-2xl border border-white/10 glass-card p-3.5 flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-[12px] text-foreground">{POLICY_LABELS[key] ?? key}</p>
-                <p className="font-mono text-[9px] text-muted-foreground">{key}{locked ? " · locked" : ""}</p>
+                <p className="font-mono text-[10px] text-muted-foreground">{key}{locked ? " · locked" : ""}</p>
                 {POLICY_HINTS[key] && <p className="mt-1 text-[10px] text-muted-foreground/80">{POLICY_HINTS[key]}</p>}
                 {isMode && (
                   <p className="mt-1 text-[10px] text-muted-foreground/80">

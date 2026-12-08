@@ -55,7 +55,7 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
       <div className="glass-card mb-5 flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
         <button
           onClick={onBack}
-          className="glass-button inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-primary rounded-xl px-3 py-1.5 transition-all cursor-pointer"
+          className="glass-button inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-primary rounded-xl px-3 py-1.5 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
         >
           <ArrowLeft size={13} /> All Funds
         </button>
@@ -76,7 +76,7 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
             {/* The engine's cost-basis method, persisted — not a display toggle. */}
             <label
               title="Cost-basis method (saved on the fund and used by the engine)"
-              className="glass-button inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[10px] font-bold text-muted-foreground hover:text-primary transition-all"
+              className="glass-button inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[10px] font-bold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform]"
             >
               <RefreshCw size={10} />
               <select
@@ -102,7 +102,7 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
                   ? 'Positions, cost basis and P&L come from the Python Portfolio Accounting Engine.'
                   : 'Waiting for the Python engine…'}
               className={cn(
-                'rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider',
+                'rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tracking-normal',
                 data.engine.source === 'engine'
                   ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300'
                   : 'border-amber-400/30 bg-amber-400/10 text-amber-300',
@@ -113,7 +113,7 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
           </div>
           <button
             onClick={() => setAddTxOpen(true)}
-            className="glass-button-add inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all cursor-pointer"
+            className="glass-button-add inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
           >
             <Plus size={13} /> Transaction
           </button>
@@ -151,7 +151,7 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
 function StatChip({ label, value, tone, sub, loading }: { label: string; value: string; tone?: number; sub?: string; loading?: boolean }) {
   return (
     <div className="rounded-xl glass-card-subtle px-2.5 py-1 min-w-0">
-      <p className="text-[8px] uppercase tracking-widest font-bold text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</p>
       {loading ? (
         <span className="mt-0.5 block h-3.5 w-3.5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground/70" aria-hidden />
       ) : (

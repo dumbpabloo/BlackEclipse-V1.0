@@ -107,8 +107,8 @@ export function QuickAddTrade({
           onClick={openDialog}
           className={
             variant === 'header'
-              ? 'inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-3.5 py-2 text-xs font-bold hover:bg-primary/25 transition-all cursor-pointer shadow-sm shadow-primary/10'
-              : 'inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-2.5 py-1.5 text-[11px] font-bold hover:bg-primary/25 transition-all cursor-pointer'
+              ? 'inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-3.5 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer shadow-sm shadow-primary/10'
+              : 'inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-2.5 py-1.5 text-[11px] font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer'
           }
         >
           <Plus size={14} /> {label}

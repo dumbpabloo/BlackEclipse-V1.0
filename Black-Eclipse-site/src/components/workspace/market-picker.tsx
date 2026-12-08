@@ -31,7 +31,7 @@ export function MarketPicker({
   // No write channel (widget rendered outside a workspace) → static label.
   if (!api || !placement) {
     return (
-      <span className={cn('font-mono text-[9px] font-bold uppercase tracking-wide text-primary shrink-0', className)}>
+      <span className={cn('font-mono text-[10px] font-bold tracking-wide text-primary shrink-0', className)}>
         {marketViewName(market)}
       </span>
     );
@@ -47,7 +47,7 @@ export function MarketPicker({
         onClick={e => e.stopPropagation()}
         title="Choose the market this widget shows"
         className={cn(
-          'cursor-pointer appearance-none rounded-lg border bg-background/60 py-0.5 pl-5 pr-4 text-[9px] font-bold uppercase tracking-wide outline-none transition-colors focus:ring-1 focus:ring-primary',
+          'cursor-pointer appearance-none rounded-lg border bg-background/60 py-0.5 pl-5 pr-4 text-[10px] font-bold tracking-wide outline-none transition-colors focus:ring-1 focus:ring-primary',
           pinned ? 'border-primary/40 text-primary' : 'border-border/30 text-muted-foreground hover:text-foreground',
         )}
       >

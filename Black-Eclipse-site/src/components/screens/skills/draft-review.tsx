@@ -97,7 +97,7 @@ export function DraftReview({
               <div className="mt-2 flex flex-wrap gap-1">
                 {latestEvaluation.dimensions.map((dimension) => (
                   <span key={dimension.name} className={cn(
-                    "rounded-md px-1.5 py-0.5 text-[9px] font-semibold",
+                    "rounded-md px-1.5 py-0.5 text-[10px] font-semibold",
                     dimension.status === "passed" ? "bg-emerald-400/10 text-emerald-300"
                     : dimension.status === "failed" ? "bg-rose-400/10 text-rose-300"
                     : "bg-amber-400/10 text-amber-300"

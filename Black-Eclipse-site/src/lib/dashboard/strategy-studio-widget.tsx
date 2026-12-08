@@ -55,21 +55,21 @@ export function StrategyStudioWidget() {
       <div className="flex items-center gap-2">
         <FlaskConical className="h-3.5 w-3.5 text-primary" />
         <span className="text-[11px] font-semibold text-foreground">Strategy Studio</span>
-        <span className="ml-auto font-mono text-[9px] text-muted-foreground">
+        <span className="ml-auto font-mono text-[10px] text-muted-foreground">
           {loading ? 'loading…' : `${strategies.length} saved`}
         </span>
       </div>
 
-      {error ? <p className="font-mono text-[9px] text-rose-300">{error}</p> : null}
+      {error ? <p className="font-mono text-[10px] text-rose-300">{error}</p> : null}
 
       {!error && !loading && strategies.length === 0 ? (
         <div className="flex flex-1 flex-col items-start justify-center gap-1">
-          <p className="font-mono text-[9px] leading-relaxed text-muted-foreground">
+          <p className="font-mono text-[10px] leading-relaxed text-muted-foreground">
             No strategies yet. Draft one from a thesis or a template.
           </p>
           <a
             href={hrefForTab('strategy-studio')}
-            className="flex items-center gap-1 rounded border border-primary/40 px-1.5 py-0.5 text-[9px] text-primary"
+            className="flex items-center gap-1 rounded border border-primary/40 px-1.5 py-0.5 text-[10px] text-primary"
           >
             Open the studio <ChevronRight className="h-2.5 w-2.5" />
           </a>
@@ -87,13 +87,13 @@ export function StrategyStudioWidget() {
               <span className="block truncate text-[10px] text-foreground">
                 {strategy.name || strategy.id}
               </span>
-              <span className="block truncate font-mono text-[8px] text-muted-foreground">
+              <span className="block truncate font-mono text-[10px] text-muted-foreground">
                 {strategy.id} · v{strategy.latestVersion}
                 {strategy.updatedAt ? ` · ${strategy.updatedAt.slice(0, 10)}` : ''}
               </span>
             </span>
             {grades[strategy.id] ? (
-              <span className="shrink-0 rounded border border-primary/40 bg-primary/10 px-1 font-mono text-[8px] text-primary">
+              <span className="shrink-0 rounded border border-primary/40 bg-primary/10 px-1 font-mono text-[10px] text-primary">
                 {grades[strategy.id]}
               </span>
             ) : null}
@@ -105,7 +105,7 @@ export function StrategyStudioWidget() {
       <div className="flex items-center gap-2">
         <a
           href={hrefForTab('strategy-studio')}
-          className="ml-auto flex items-center gap-1 font-mono text-[9px] text-muted-foreground hover:text-foreground"
+          className="ml-auto flex items-center gap-1 font-mono text-[10px] text-muted-foreground hover:text-foreground"
         >
           open studio <ChevronRight className="h-2.5 w-2.5" />
         </a>

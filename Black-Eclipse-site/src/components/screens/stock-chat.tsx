@@ -1709,7 +1709,7 @@ function StockChatContent() {
               <div className="flex-1 w-full px-4 md:px-8 py-6 h-full">
                 <button
                   onClick={() => setActiveTab('discovery')}
-                  className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-primary border border-border/40 hover:border-primary/40 bg-accent/30 hover:bg-accent/60 rounded-xl px-3 py-1.5 transition-all cursor-pointer"
+                  className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-primary border border-border/40 hover:border-primary/40 bg-accent/30 hover:bg-accent/60 rounded-xl px-3 py-1.5 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                 >
                   <ArrowLeft size={13} /> Back to Market Discover
                 </button>

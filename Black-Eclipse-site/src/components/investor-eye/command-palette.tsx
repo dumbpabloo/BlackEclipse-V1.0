@@ -318,7 +318,7 @@ export function CommandPalette({ open, onClose, events, onRefresh }: CommandPale
             className="min-w-0 flex-1 bg-transparent text-[12px] text-foreground outline-none placeholder:text-muted-foreground/60"
             aria-label="Command palette search"
           />
-          <kbd className="rounded border border-white/10 bg-white/[0.04] px-1 py-0.5 font-mono text-[9px] text-muted-foreground">ESC</kbd>
+          <kbd className="rounded border border-white/10 bg-white/[0.04] px-1 py-0.5 font-mono text-[10px] text-muted-foreground">ESC</kbd>
           <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground cursor-pointer" aria-label="Close command palette">
             <X size={12} />
           </button>
@@ -332,7 +332,7 @@ export function CommandPalette({ open, onClose, events, onRefresh }: CommandPale
           )}
           {[...grouped.entries()].map(([group, list]) => (
             <section key={group} className="mb-1">
-              <div className="px-2 py-1 text-[8px] font-bold uppercase tracking-widest text-muted-foreground/60">
+              <div className="px-2 py-1 text-[10px] font-bold tracking-normal text-muted-foreground/60">
                 {group}
               </div>
               {list.map((item) => {
@@ -361,7 +361,7 @@ export function CommandPalette({ open, onClose, events, onRefresh }: CommandPale
                       <span className="block truncate text-[10.5px] font-medium text-foreground/90">{item.label}</span>
                       <span className="block truncate text-[8.5px] text-muted-foreground/60">{item.hint}</span>
                     </span>
-                    <span className="shrink-0 font-mono text-[8px] text-muted-foreground/35">↵</span>
+                    <span className="shrink-0 font-mono text-[10px] text-muted-foreground/35">↵</span>
                   </button>
                 );
               })}
@@ -369,7 +369,7 @@ export function CommandPalette({ open, onClose, events, onRefresh }: CommandPale
           ))}
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/10 px-3 py-1.5 font-mono text-[8px] text-muted-foreground/55">
+        <div className="flex items-center justify-between border-t border-white/10 px-3 py-1.5 font-mono text-[10px] text-muted-foreground/55">
           <span>↑↓ navigate · ↵ run · esc close</span>
           <span>⌘K</span>
         </div>

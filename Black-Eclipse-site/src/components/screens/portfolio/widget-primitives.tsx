@@ -22,7 +22,7 @@ export function WidgetHeader({ icon: Icon, title, hint }: { icon: React.Componen
         <Icon size={14} className="text-primary shrink-0" />
         <h3 className="font-serif text-sm font-semibold text-foreground truncate">{title}</h3>
       </div>
-      {hint && <span className="font-mono text-[9px] text-muted-foreground/70 shrink-0">{hint}</span>}
+      {hint && <span className="font-mono text-[10px] text-muted-foreground/70 shrink-0">{hint}</span>}
     </div>
   );
 }
@@ -40,7 +40,7 @@ export const Tile = React.forwardRef<HTMLDivElement, {
 }>(function Tile({ label, value, tone, sub, loading }, ref) {
   return (
     <div ref={ref} className="flex min-w-0 flex-col justify-center rounded-xl glass-card-subtle p-3">
-      <p className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground truncate">{label}</p>
+      <p className="text-[10px] tracking-normal font-bold text-muted-foreground truncate">{label}</p>
       {loading ? (
         <span className="mt-1.5 block h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground/70" aria-hidden />
       ) : (

@@ -214,7 +214,7 @@ export function MobileBottomNav({
 
             {more.length > 0 && (
               <div>
-                <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/60">
+                <p className="mb-2 px-1 text-[10px] font-bold tracking-normal text-muted-foreground/60">
                   {t(MODE_LABEL_KEY[mode])}
                 </p>
                 <div className="grid grid-cols-3 gap-2">
@@ -227,7 +227,7 @@ export function MobileBottomNav({
 
             {/* Desktop-grade labs â€” reachable but flagged. */}
             <div>
-              <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/60">
+              <p className="mb-2 px-1 text-[10px] font-bold tracking-normal text-muted-foreground/60">
                 Labs Â· best on desktop
               </p>
               <div className="grid grid-cols-3 gap-2">

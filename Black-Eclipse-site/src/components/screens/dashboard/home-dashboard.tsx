@@ -162,7 +162,7 @@ export function HomeDashboardScreen({ active = true }: { active?: boolean }) {
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {selected && (
-              <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] uppercase tracking-[0.1em] text-foreground/80">
+              <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] tracking-normal text-foreground/80">
                 Selected · {selected} <span className="text-muted-foreground/60">Enter open · A alert</span>
               </span>
             )}
@@ -171,7 +171,7 @@ export function HomeDashboardScreen({ active = true }: { active?: boolean }) {
           <button
             type="button"
             onClick={() => setCustomizeOpen((value) => !value)}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground hover:bg-white/[0.05] hover:text-foreground"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[10px] font-medium tracking-normal text-muted-foreground hover:bg-white/[0.05] hover:text-foreground"
           >
             <Settings2 size={12} /> Customize
           </button>
@@ -179,10 +179,10 @@ export function HomeDashboardScreen({ active = true }: { active?: boolean }) {
 
         {customizeOpen && (
           <div className="mb-3 rounded-2xl bg-white/[0.03] p-3">
-            <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground/60">Personalize</p>
+            <p className="text-[10px] tracking-normal text-muted-foreground/60">Personalize</p>
             <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,16rem)_1fr]">
               <label className="flex flex-col gap-1">
-                <span className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Your name</span>
+                <span className="text-[10px] tracking-normal text-muted-foreground/60">Your name</span>
                 <input
                   type="text"
                   value={prefs.name}
@@ -193,7 +193,7 @@ export function HomeDashboardScreen({ active = true }: { active?: boolean }) {
                 />
               </label>
               <div className="flex flex-col gap-1">
-                <span className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Default lens</span>
+                <span className="text-[10px] tracking-normal text-muted-foreground/60">Default lens</span>
                 <div className="inline-flex w-fit rounded-lg border border-white/10 bg-white/[0.03] p-0.5">
                   {(['investor', 'trader', 'both'] as const).map((lens) => (
                     <button
@@ -209,10 +209,10 @@ export function HomeDashboardScreen({ active = true }: { active?: boolean }) {
                     </button>
                   ))}
                 </div>
-                <span className="text-[9px] text-muted-foreground/50">Changes the card order for your workflow.</span>
+                <span className="text-[10px] text-muted-foreground/50">Changes the card order for your workflow.</span>
               </div>
             </div>
-            <p className="mt-3 text-[10px] uppercase tracking-[0.14em] text-muted-foreground/60">Sections</p>
+            <p className="mt-3 text-[10px] tracking-normal text-muted-foreground/60">Sections</p>
             <div className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
               {defaultOrder.map((key, index) => {
                 const hidden = prefs.hiddenSections.includes(key);
@@ -221,7 +221,7 @@ export function HomeDashboardScreen({ active = true }: { active?: boolean }) {
                     <button
                       type="button"
                       onClick={() => toggleSection(key)}
-                      className={cn('flex h-5 w-5 items-center justify-center rounded border text-[9px]', hidden ? 'border-white/15 text-transparent' : 'border-white/30 bg-white/10 text-white')}
+                      className={cn('flex h-5 w-5 items-center justify-center rounded border text-[10px]', hidden ? 'border-white/15 text-transparent' : 'border-white/30 bg-white/10 text-white')}
                       aria-label={`${hidden ? 'Show' : 'Hide'} ${SECTION_LABELS[key]}`}
                     >
                       ✓

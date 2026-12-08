@@ -134,7 +134,7 @@ export function TradeReplayChart({ series, trade, height = 320 }: TradeReplayCha
         {trade.mae != null && <span className="font-mono text-[10px] text-muted-foreground">MAE: <b className="text-rose-400">{fmtR(trade.mae)}</b></span>}
       </div>
       <div ref={ref} style={{ width: '100%', height }} />
-      <div className="mt-2 flex flex-wrap gap-3 text-[9px] font-mono text-muted-foreground/70">
+      <div className="mt-2 flex flex-wrap gap-3 text-[10px] font-mono text-muted-foreground/70">
         <span className="flex items-center gap-1"><span className="h-0.5 w-4 bg-sky-400" /> Entry</span>
         <span className="flex items-center gap-1"><span className="h-0.5 w-4 bg-rose-400" /> Stop</span>
         <span className="flex items-center gap-1"><span className="h-0.5 w-4 bg-emerald-400" /> Target</span>

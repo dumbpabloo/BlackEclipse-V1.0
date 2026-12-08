@@ -397,7 +397,7 @@ export function AlertsClient({ active = true }: { active?: boolean }) {
           },
         ].map((s) => (
           <div key={s.label} className={cn(PANEL, "p-4 md:p-5 flex flex-col gap-1")}>
-            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
+            <span className="text-[10px] font-bold text-muted-foreground tracking-normal flex items-center gap-1.5">
               <s.icon className="w-3 h-3" /> {s.label}
             </span>
             <span className={cn("text-2xl md:text-3xl font-serif font-semibold", s.warn ? "text-rose-400" : "text-foreground")}>{s.value}</span>
@@ -417,7 +417,7 @@ export function AlertsClient({ active = true }: { active?: boolean }) {
             label: "Alert History",
             icon: History,
             badge: historyTotal > 0 ? (
-              <span className="text-[9px] px-1.5 py-0.5 rounded bg-accent/60 border border-border/30 text-muted-foreground uppercase tracking-wider">{historyTotal}</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/60 border border-border/30 text-muted-foreground tracking-normal">{historyTotal}</span>
             ) : undefined,
           },
         ]}
@@ -509,7 +509,7 @@ function WatchTable({ alerts, onEdit, onTest, onToggle, onDelete, tableRef, rowA
     <div ref={tableRef} className={cn(PANEL, "overflow-x-auto")}>
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-left text-[10px] uppercase tracking-widest text-muted-foreground border-b border-border/20">
+          <tr className="text-left text-[10px] tracking-normal text-muted-foreground border-b border-border/20">
             <th className="px-5 py-3.5 font-bold">Name</th>
             <th className="px-5 py-3.5 font-bold">Symbols</th>
             <th className="px-5 py-3.5 font-bold">Status</th>
@@ -536,7 +536,7 @@ function WatchTable({ alerts, onEdit, onTest, onToggle, onDelete, tableRef, rowA
                 </div>
               </td>
               <td className="px-5 py-3.5">
-                <span className={cn("inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border", STATUS_STYLES[a.status] || STATUS_STYLES.idle)}>
+                <span className={cn("inline-flex items-center gap-1.5 text-[10px] font-bold tracking-normal px-2.5 py-1 rounded-full border", STATUS_STYLES[a.status] || STATUS_STYLES.idle)}>
                   <CircleDot size={10} /> {a.status}
                 </span>
                 {a.statusMsg && <div className="text-[10px] text-muted-foreground mt-1 max-w-[220px] truncate">{a.statusMsg}</div>}
@@ -550,7 +550,7 @@ function WatchTable({ alerts, onEdit, onTest, onToggle, onDelete, tableRef, rowA
                   )}
                   title={a.active ? "Deactivate" : "Activate"}
                 >
-                  <span className={cn("absolute top-0.5 h-4.5 w-4.5 rounded-full bg-white shadow transition-all", a.active ? "left-5" : "left-0.5")} />
+                  <span className={cn("absolute top-0.5 h-4.5 w-4.5 rounded-full bg-white shadow transition-[color,background-color,border-color,opacity,transform]", a.active ? "left-5" : "left-0.5")} />
                 </button>
               </td>
               <td className="px-5 py-3.5">
@@ -648,7 +648,7 @@ function HistoryTable({
           <span className="text-foreground font-bold">{total}</span> archived alert{total === 1 ? "" : "s"}
           {loading ? " · refreshing…" : ""}
         </span>
-        <span className="text-[10px] uppercase tracking-wider">stored in JDDS · all sources</span>
+        <span className="text-[10px] tracking-normal">stored in JDDS · all sources</span>
       </div>
 
       <div ref={tableRef} className={cn(PANEL, "overflow-x-auto")}>
@@ -661,7 +661,7 @@ function HistoryTable({
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-[10px] uppercase tracking-widest text-muted-foreground border-b border-border/20">
+              <tr className="text-left text-[10px] tracking-normal text-muted-foreground border-b border-border/20">
                 <th className="px-5 py-3 font-bold">Time</th>
                 <th className="px-5 py-3 font-bold">Type</th>
                 <th className="px-5 py-3 font-bold">Alert</th>
@@ -680,10 +680,10 @@ function HistoryTable({
                 >
                   <td className="px-5 py-2.5 text-[11px] text-muted-foreground whitespace-nowrap">{new Date(r.at).toLocaleString()}</td>
                   <td className="px-5 py-2.5 whitespace-nowrap">
-                    <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider", HISTORY_KIND_STYLE[r.kind] ?? HISTORY_KIND_STYLE.alert)}>
+                    <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-normal", HISTORY_KIND_STYLE[r.kind] ?? HISTORY_KIND_STYLE.alert)}>
                       {r.kind}
                     </span>
-                    <span className="ml-1.5 text-[9px] font-mono text-muted-foreground/70">{r.tab}</span>
+                    <span className="ml-1.5 text-[10px] font-mono text-muted-foreground/70">{r.tab}</span>
                   </td>
                   <td className="px-5 py-2.5 text-xs font-semibold text-foreground max-w-[300px]">{r.title}</td>
                   <td className="px-5 py-2.5 text-xs text-muted-foreground">{r.body}</td>
@@ -840,11 +840,11 @@ function AlertBuilder({ editing, onSaved, onCancel }: {
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Watch name</Label>
+            <Label className="text-[10px] tracking-normal text-muted-foreground font-bold">Watch name</Label>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. AAPL above 200" className="rounded-xl" />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Market</Label>
+            <Label className="text-[10px] tracking-normal text-muted-foreground font-bold">Market</Label>
             <Select value={market} onValueChange={(v) => setMarket(v ?? "US")}>
               <SelectTrigger className="w-full rounded-xl"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -856,7 +856,7 @@ function AlertBuilder({ editing, onSaved, onCancel }: {
           </div>
         </div>
         <div className="space-y-1.5">
-          <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Symbols</Label>
+          <Label className="text-[10px] tracking-normal text-muted-foreground font-bold">Symbols</Label>
           <div className="relative">
             <div className="flex gap-2">
               <Input
@@ -887,7 +887,7 @@ function AlertBuilder({ editing, onSaved, onCancel }: {
                       <span className="text-muted-foreground truncate max-w-[240px]">{s.name}</span>
                     </span>
                     <span className="flex items-center gap-2 shrink-0">
-                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-accent/60 border border-border/30 text-muted-foreground uppercase tracking-wider">{s.marketId}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/60 border border-border/30 text-muted-foreground tracking-normal">{s.marketId}</span>
                       <span className="font-mono text-muted-foreground">{s.currency}{s.price?.toFixed?.(2) ?? s.price}</span>
                     </span>
                   </button>
@@ -927,7 +927,7 @@ function AlertBuilder({ editing, onSaved, onCancel }: {
         </h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="space-y-1.5">
-            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Timeframe</Label>
+            <Label className="text-[10px] tracking-normal text-muted-foreground font-bold">Timeframe</Label>
             <Select value={timeframe} onValueChange={(v) => setTimeframe(v ?? "1d")}>
               <SelectTrigger className="w-full rounded-xl"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -936,7 +936,7 @@ function AlertBuilder({ editing, onSaved, onCancel }: {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Data source</Label>
+            <Label className="text-[10px] tracking-normal text-muted-foreground font-bold">Data source</Label>
             <Select value={dataSource} onValueChange={(v) => setDataSource(v ?? "Auto")}>
               <SelectTrigger className="w-full rounded-xl"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -945,7 +945,7 @@ function AlertBuilder({ editing, onSaved, onCancel }: {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Poll interval</Label>
+            <Label className="text-[10px] tracking-normal text-muted-foreground font-bold">Poll interval</Label>
             <Select value={String(intervalSec)} onValueChange={(v) => setIntervalSec(Number(v))}>
               <SelectTrigger className="w-full rounded-xl"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -954,7 +954,7 @@ function AlertBuilder({ editing, onSaved, onCancel }: {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Cooldown</Label>
+            <Label className="text-[10px] tracking-normal text-muted-foreground font-bold">Cooldown</Label>
             <Select value={String(cooldownMin)} onValueChange={(v) => setCooldownMin(Number(v))}>
               <SelectTrigger className="w-full rounded-xl"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -964,14 +964,14 @@ function AlertBuilder({ editing, onSaved, onCancel }: {
           </div>
         </div>
         <div className="space-y-1.5">
-          <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Notify via</Label>
+          <Label className="text-[10px] tracking-normal text-muted-foreground font-bold">Notify via</Label>
           <div className="flex flex-wrap gap-2">
             {CHANNELS.map((c) => (
               <button
                 key={c}
                 onClick={() => setChannels(channels.includes(c) ? channels.filter((x) => x !== c) : [...channels, c])}
                 className={cn(
-                  "rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-all capitalize",
+                  "rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-[color,background-color,border-color,opacity,transform] capitalize",
                   channels.includes(c)
                     ? "bg-primary/15 border-primary/50 text-primary"
                     : "border-border/40 text-muted-foreground hover:text-foreground hover:border-primary/30 bg-card/40"
@@ -1018,7 +1018,7 @@ function ConditionTree({ group, onChange, logic, onLogicChange, depth = 0 }: {
     )}>
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">Match</span>
+          <span className="text-[10px] text-muted-foreground tracking-normal font-bold">Match</span>
           <Select value={logic} onValueChange={(v) => onLogicChange((v ?? "AND") as "AND" | "OR")}>
             <SelectTrigger className="h-7 w-[86px] text-xs rounded-lg"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -1132,7 +1132,7 @@ function ConditionTree({ group, onChange, logic, onLogicChange, depth = 0 }: {
                 />
               )}
               {isCandleIndicator(leaf.indicator) && (
-                <span className="text-[9px] font-bold uppercase tracking-widest text-amber-400">candles</span>
+                <span className="text-[10px] font-bold tracking-normal text-amber-400">candles</span>
               )}
               <ChildRemove group={group} onChange={onChange} i={i} />
             </div>

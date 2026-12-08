@@ -30,7 +30,7 @@ function Header({ icon: Icon, title, hint }: {
         <Icon size={14} className="shrink-0 text-primary" />
         <h3 className="truncate font-serif text-sm font-semibold text-foreground">{title}</h3>
       </div>
-      {hint && <span className="shrink-0 font-mono text-[9px] text-muted-foreground/70">{hint}</span>}
+      {hint && <span className="shrink-0 font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
     </div>
   );
 }

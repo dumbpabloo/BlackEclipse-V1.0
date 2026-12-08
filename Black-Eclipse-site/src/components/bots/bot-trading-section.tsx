@@ -577,7 +577,7 @@ export function BotTradingSection({ bot, onChanged }: Props) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-white/[0.03] px-2 py-1.5">
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-[10px] tracking-wide text-muted-foreground">{label}</div>
       <div className="truncate text-[11px] font-semibold" title={value}>
         {value}
       </div>
@@ -587,7 +587,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 function Badge({ label, tone }: { label: string; tone: "positive" | "warning" | "danger" | "info" | "muted" }) {
   return (
-    <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase", badgeClass(tone))}>
+    <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold", badgeClass(tone))}>
       {label}
     </span>
   );
@@ -718,7 +718,7 @@ function TierLadder({
               <div className="min-w-0">
                 <div className="text-[11px] text-foreground">
                   {row.label}
-                  {current ? <span className="ml-1 text-[9px] text-emerald-300">active</span> : null}
+                  {current ? <span className="ml-1 text-[10px] text-emerald-300">active</span> : null}
                 </div>
                 <div className="text-[10px] text-muted-foreground">{row.detail}</div>
               </div>

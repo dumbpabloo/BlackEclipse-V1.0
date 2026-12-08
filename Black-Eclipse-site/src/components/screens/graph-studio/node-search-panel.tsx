@@ -264,7 +264,7 @@ export function NodeSearchPanel({
           )}
           {groups.map(([category, defs]) => (
             <div key={category} className="mb-2">
-              <div className="mb-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+              <div className="mb-1 px-2 text-[9.5px] font-semibold tracking-normal text-muted-foreground/70">
                 {CATEGORY_LABELS[category]}
               </div>
               <div className="space-y-0.5">

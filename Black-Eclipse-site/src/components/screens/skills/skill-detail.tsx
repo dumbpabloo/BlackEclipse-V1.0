@@ -225,7 +225,7 @@ export function SkillDetailPanel({
 
           <div className="mt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
+              <label className="text-[10px] tracking-normal font-bold text-muted-foreground">
                 Run input
               </label>
               <div className="flex items-center gap-2">
@@ -277,11 +277,11 @@ export function SkillDetailPanel({
                     <label key={name} className="rounded-xl border border-border/20 bg-background/30 p-2.5">
                       <span className="flex items-center gap-1.5 text-[10px] font-semibold text-foreground">
                         {name}
-                        <span className="font-mono text-[9px] font-normal text-muted-foreground">{type}</span>
+                        <span className="font-mono text-[10px] font-normal text-muted-foreground">{type}</span>
                         {required && <span className="text-rose-300">required</span>}
                       </span>
                       {spec.description && (
-                        <span className="mt-0.5 block text-[9px] text-muted-foreground">{spec.description}</span>
+                        <span className="mt-0.5 block text-[10px] text-muted-foreground">{spec.description}</span>
                       )}
                       {type === "boolean" ? (
                         <input
@@ -341,12 +341,12 @@ export function SkillDetailPanel({
           <MetaRow label="Required tools">{skill.requiredTools.length ? skill.requiredTools.join(", ") : "none"}</MetaRow>
           {skill.dependencyGraph && skill.dependencyGraph.edges.length > 0 ? (
             <div className="py-1.5 border-b border-border/10">
-              <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground mb-1">Dependencies (resolved)</p>
+              <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-1">Dependencies (resolved)</p>
               <ul className="space-y-0.5">
                 {skill.dependencyGraph.edges.map((edge, i) => (
                   <li key={`${edge.from}-${edge.to}-${i}`} className="flex items-center gap-2 text-[11px]">
                     <span className={cn(
-                      "rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase",
+                      "rounded-full border px-1.5 py-0.5 text-[10px] font-bold",
                       edge.status === "ok" ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
                         : edge.status === "optional" ? "border-border/40 text-muted-foreground"
                         : "border-rose-400/30 bg-rose-400/10 text-rose-300"
@@ -496,8 +496,8 @@ function PatchVersionPanel({ skillId, isOperator }: { skillId: string; isOperato
             <span className="font-mono font-semibold text-foreground">{v.version}</span>
             <StatusBadge status={v.status} />
             <EvalBadge status={v.evaluationStatus ?? "not_evaluated"} />
-            {v.isActive && <span className="rounded-full border border-emerald-400/40 px-2 py-0.5 text-[9px] uppercase tracking-wide text-emerald-300">active</span>}
-            {v.canaryState && <span className="rounded-full border border-cyan-400/40 px-2 py-0.5 text-[9px] uppercase tracking-wide text-cyan-300">canary: {v.canaryState}</span>}
+            {v.isActive && <span className="rounded-full border border-emerald-400/40 px-2 py-0.5 text-[10px] tracking-wide text-emerald-300">active</span>}
+            {v.canaryState && <span className="rounded-full border border-cyan-400/40 px-2 py-0.5 text-[10px] tracking-wide text-cyan-300">canary: {v.canaryState}</span>}
             {v.baseVersion && <span className="text-muted-foreground">from {v.baseVersion}</span>}
             {v.patchAuthor && <span className="text-muted-foreground">author: {v.patchAuthor}</span>}
             {v.activatedAt && <span className="text-emerald-300">activated {formatWhen(v.activatedAt)}</span>}
@@ -517,10 +517,10 @@ function PatchVersionPanel({ skillId, isOperator }: { skillId: string; isOperato
           {(v.patch?.evidenceRuns?.length || v.patch?.regressionCases?.length) ? (
             <div className="mt-1.5 flex flex-wrap gap-1">
               {(v.patch?.evidenceRuns ?? []).map((run) => (
-                <span key={run} className="rounded-md border border-border/30 bg-accent/20 px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground">evidence {run.slice(0, 12)}</span>
+                <span key={run} className="rounded-md border border-border/30 bg-accent/20 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">evidence {run.slice(0, 12)}</span>
               ))}
               {(v.patch?.regressionCases ?? []).map((rc) => (
-                <span key={rc} className="rounded-md border border-border/30 bg-accent/20 px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground">regression {rc.slice(0, 18)}</span>
+                <span key={rc} className="rounded-md border border-border/30 bg-accent/20 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">regression {rc.slice(0, 18)}</span>
               ))}
             </div>
           ) : null}
@@ -563,7 +563,7 @@ function SchemaView({ schema }: { schema: Record<string, unknown> }) {
       {entries.map(([name, spec]) => (
         <li key={name} className="flex items-start gap-2 text-[11px]">
           <span className="font-mono text-foreground shrink-0">{name}{required.includes(name) ? "*" : ""}</span>
-          <span className="rounded-md bg-accent/40 px-1.5 py-0.5 text-[9px] text-muted-foreground">{spec.type ?? "any"}</span>
+          <span className="rounded-md bg-accent/40 px-1.5 py-0.5 text-[10px] text-muted-foreground">{spec.type ?? "any"}</span>
           {spec.description && <span className="text-muted-foreground min-w-0">{spec.description}</span>}
         </li>
       ))}
@@ -585,7 +585,7 @@ function HistoryList({
     <div className="overflow-x-auto">
       <table className="w-full text-[11px]">
         <thead>
-          <tr className="text-left text-[9px] uppercase tracking-widest text-muted-foreground">
+          <tr className="text-left text-[10px] tracking-normal text-muted-foreground">
             <th className="py-1 pr-3">Version</th>
             <th className="py-1 pr-3">Status</th>
             <th className="py-1 pr-3">Evaluation</th>
@@ -641,7 +641,7 @@ function EvaluationsList({ evaluations }: { evaluations: SkillDetailType["evalua
               <span
                 key={dimension.name}
                 className={cn(
-                  "rounded-md px-1.5 py-0.5 text-[9px] font-semibold",
+                  "rounded-md px-1.5 py-0.5 text-[10px] font-semibold",
                   dimension.status === "passed" ? "bg-emerald-400/10 text-emerald-300"
                   : dimension.status === "failed" ? "bg-rose-400/10 text-rose-300"
                   : "bg-amber-400/10 text-amber-300"
@@ -668,7 +668,7 @@ function ExecutionsList({ executions }: { executions: SkillDetailType["execution
     <div className="overflow-x-auto">
       <table className="w-full text-[11px]">
         <thead>
-          <tr className="text-left text-[9px] uppercase tracking-widest text-muted-foreground">
+          <tr className="text-left text-[10px] tracking-normal text-muted-foreground">
             <th className="py-1 pr-3">Run</th>
             <th className="py-1 pr-3">Mode</th>
             <th className="py-1 pr-3">Status</th>

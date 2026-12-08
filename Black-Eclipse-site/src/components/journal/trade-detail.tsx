@@ -189,7 +189,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
             <span className={trade.direction === 'LONG' ? 'text-emerald-400' : 'text-rose-400'}>{trade.direction}</span>
             <span className="font-mono text-xs text-muted-foreground">{trade.exitTime.slice(0, 10)}</span>
             {trade.source === 'broker' && (
-              <span className="rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest text-primary">
+              <span className="rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-normal text-primary">
                 Broker
               </span>
             )}
@@ -198,7 +198,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
             {trade.source !== 'broker' && (
               <button
                 onClick={() => setEditing((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-accent/30 px-2.5 py-1.5 text-[11px] font-semibold text-muted-foreground hover:text-primary transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-accent/30 px-2.5 py-1.5 text-[11px] font-semibold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
               >
                 <PencilLine size={12} /> {editing ? 'Cancel' : 'Edit'}
               </button>
@@ -229,7 +229,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
             <button
               onClick={saveEdit}
               disabled={savingEdit}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-all cursor-pointer disabled:opacity-50"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
             >
               {savingEdit ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /> : <Check size={13} />}
               {savingEdit ? 'Saving…' : 'Save Changes'}
@@ -347,7 +347,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
             <div className="overflow-x-auto">
               <table className="w-full text-[11px]">
                 <thead>
-                  <tr className="text-left font-mono text-[9px] uppercase tracking-widest text-muted-foreground">
+                  <tr className="text-left font-mono text-[10px] tracking-normal text-muted-foreground">
                     <th className="py-1 pr-3 font-normal">Time</th>
                     <th className="py-1 pr-3 font-normal">Deal</th>
                     <th className="py-1 pr-3 font-normal">Tag</th>
@@ -366,8 +366,8 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
                         {new Date(fill.dealtAt).toLocaleString()}
                       </td>
                       <td className="py-1.5 pr-3 text-muted-foreground">#{fill.dealTicket}</td>
-                      <td className="py-1.5 pr-3 uppercase text-muted-foreground">{fill.entry.replace(/_/g, ' ')}</td>
-                      <td className={cn('py-1.5 pr-3 uppercase', fill.side === 'buy' ? 'text-emerald-400' : 'text-rose-400')}>
+                      <td className="py-1.5 pr-3 text-muted-foreground">{fill.entry.replace(/_/g, ' ')}</td>
+                      <td className={cn('py-1.5 pr-3', fill.side === 'buy' ? 'text-emerald-400' : 'text-rose-400')}>
                         {fill.side}
                       </td>
                       <td className="py-1.5 pr-3 text-right">{fill.volume}</td>
@@ -427,7 +427,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
             <button
               onClick={addScreenshot}
               disabled={!shotUrl.trim()}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-all cursor-pointer disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
             >
               <ImagePlus size={13} /> Add
             </button>
@@ -444,7 +444,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
                       <Trash2 size={13} />
                     </button>
                   </div>
-                  {s.phase && <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[8px] font-mono uppercase text-muted-foreground">{s.phase}</span>}
+                  {s.phase && <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">{s.phase}</span>}
                 </div>
               ))}
             </div>
@@ -458,7 +458,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
 function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="rounded-xl bg-white/[0.03] p-2.5">
-      <p className="text-[9px] uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal text-muted-foreground">{label}</p>
       <p className={cn('mt-0.5 font-mono text-sm font-bold', tone ?? 'text-foreground')}>{value}</p>
     </div>
   );
@@ -467,7 +467,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 function Ctx({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="rounded-lg bg-white/[0.02] p-2">
-      <p className="text-[8px] uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal text-muted-foreground">{label}</p>
       <p className={cn('mt-0.5 font-mono text-[11px] font-bold', tone ?? 'text-foreground')}>{value}</p>
     </div>
   );
@@ -476,7 +476,7 @@ function Ctx({ label, value, tone }: { label: string; value: string; tone?: stri
 function EditField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[9px] uppercase tracking-widest text-muted-foreground">{label}</span>
+      <span className="text-[10px] tracking-normal text-muted-foreground">{label}</span>
       {children}
     </label>
   );

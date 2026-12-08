@@ -154,7 +154,7 @@ export function PaperPanel({
           <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
             {['total_return', 'sharpe', 'max_drawdown', 'trade_count', 'profit_factor'].map((key) => (
               <div key={key} className="rounded-lg bg-black/20 px-2 py-1">
-                <p className="text-[9px] uppercase text-muted-foreground">{key.replace(/_/g, ' ')}</p>
+                <p className="text-[10px] text-muted-foreground">{key.replace(/_/g, ' ')}</p>
                 <p className="font-mono text-xs">{formatMetric(key, paper.metrics[key])}</p>
               </div>
             ))}
@@ -170,7 +170,7 @@ export function PaperPanel({
           </span>
           <span
             className={cn(
-              'rounded-md border px-1.5 py-0.5 font-mono text-[9px] uppercase',
+              'rounded-md border px-1.5 py-0.5 font-mono text-[10px]',
               health.state === 'fresh'
                 ? 'border-emerald-500/30 text-emerald-400'
                 : health.state === 'stale'
@@ -184,7 +184,7 @@ export function PaperPanel({
           </span>
           <span className="text-[10px] text-muted-foreground">{health.headline}</span>
         </div>
-        <p className="mb-1 text-[9px] leading-relaxed text-muted-foreground/70">{health.detail}</p>
+        <p className="mb-1 text-[10px] leading-relaxed text-muted-foreground/70">{health.detail}</p>
         {track.length === 0 ? (
           <p className="text-[10px] leading-relaxed text-muted-foreground">
             No paper runs recorded. Each deployment appends a run here with its metrics and drift against the research
@@ -221,7 +221,7 @@ export function PaperPanel({
                             <span>{formatMetric(metric, run.metrics?.[metric])}</span>
                             <span
                               className={cn(
-                                'ml-1 text-[9px]',
+                                'ml-1 text-[10px]',
                                 diff === null
                                   ? 'text-muted-foreground/60'
                                   : diff >= 0
@@ -242,7 +242,7 @@ export function PaperPanel({
             </table>
           </div>
         )}
-        <p className="mt-1 text-[9px] leading-relaxed text-muted-foreground/60">
+        <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground/60">
           Δ vs the latest backtest is shown per metric (paper minus research) — descriptive, not a significance test.
           Return, Sharpe and drawdown are not combined into one score because they are different units.
         </p>

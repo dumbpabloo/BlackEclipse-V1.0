@@ -118,7 +118,7 @@ export function AnalysisRail({
     )}>
       <div className="border-b border-white/10 px-2.5 pt-2">
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <span className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-primary/90">
+          <span className="font-mono text-[10px] font-bold tracking-normal text-primary/90">
             {embedded ? `Intelligence · ${RAIL_TABS.find((t) => t.id === tab)?.label ?? 'Brief'}` : 'Analysis'}
           </span>
           <div className="flex items-center gap-1">
@@ -143,9 +143,9 @@ export function AnalysisRail({
             id: t.id,
             label: t.label,
             badge: t.id === 'exposure' && rows.length > 0
-              ? <span className="ml-0.5 rounded-sm bg-white/[0.06] px-1 font-mono text-[8px] text-muted-foreground">{rows.length}</span>
+              ? <span className="ml-0.5 rounded-sm bg-white/[0.06] px-1 font-mono text-[10px] text-muted-foreground">{rows.length}</span>
               : t.id === 'brief' && signals.length > 0
-                ? <span className="ml-0.5 rounded-sm bg-primary/15 px-1 font-mono text-[8px] text-primary">{signals.length}</span>
+                ? <span className="ml-0.5 rounded-sm bg-primary/15 px-1 font-mono text-[10px] text-primary">{signals.length}</span>
                 : undefined,
           }))}
           activeId={tab}
@@ -187,7 +187,7 @@ export function AnalysisRail({
             <Section title="Window read" aside={`${hours}h`}>
               <WhatChanged events={state.events} markets={state.markets} windowHours={hours} />
             </Section>
-            <p className="px-1 text-[8px] leading-relaxed text-muted-foreground/45">
+            <p className="px-1 text-[10px] leading-relaxed text-muted-foreground/45">
               Scores describe observed events and your own concentration. They are
               not probabilities, price targets, or investment advice.
             </p>
@@ -208,7 +208,7 @@ export function AnalysisRail({
 
             <div className="mt-2 rounded-xl border border-white/[0.07] bg-white/[0.015] px-2 py-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+                <span className="flex items-center gap-1 text-[10px] font-bold tracking-normal text-muted-foreground">
                   <Target size={10} className="text-primary" />
                   Focus radius
                 </span>
@@ -216,7 +216,7 @@ export function AnalysisRail({
                   <button
                     type="button"
                     onClick={() => setSelectedCountry(null)}
-                    className="flex items-center gap-0.5 text-[8px] text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="flex items-center gap-0.5 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     <X size={9} /> clear
                   </button>
@@ -225,11 +225,11 @@ export function AnalysisRail({
               {selectedCountry ? (
                 <>
                   <div className="mt-1 flex items-center gap-1.5">
-                    <span className="font-mono text-[9px] text-primary">{selectedCountry}</span>
-                    <span className="truncate text-[9px] text-muted-foreground">
+                    <span className="font-mono text-[10px] text-primary">{selectedCountry}</span>
+                    <span className="truncate text-[10px] text-muted-foreground">
                       {selectedRow?.name ?? countrySummary?.name ?? selectedCountry}
                     </span>
-                    <span className="ml-auto shrink-0 font-mono text-[8px] text-muted-foreground/70">
+                    <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground/70">
                       {radiusKm > 0 ? `${radiusEventCount} events in ${radiusKm} km` : 'radius off'}
                     </span>
                   </div>
@@ -240,7 +240,7 @@ export function AnalysisRail({
                         type="button"
                         onClick={() => setRadiusKm(km)}
                         className={cn(
-                          'rounded-md border px-1.5 py-0.5 font-mono text-[8px] transition-colors cursor-pointer',
+                          'rounded-md border px-1.5 py-0.5 font-mono text-[10px] transition-colors cursor-pointer',
                           radiusKm === km
                             ? 'border-primary/40 bg-primary/15 text-primary'
                             : 'border-border/30 text-muted-foreground hover:border-primary/30 hover:text-foreground',
@@ -264,7 +264,7 @@ export function AnalysisRail({
                   )}
                 </>
               ) : (
-                <p className="mt-1 text-[9px] leading-relaxed text-muted-foreground/60">
+                <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground/60">
                   Select a country on the map or in the table below, then scope the
                   event layers to a radius around it.
                 </p>
@@ -332,7 +332,7 @@ export function AnalysisRail({
               </div>
             ) : (
               <>
-                <div className="rounded-xl border border-dashed border-border/30 px-3 py-2 text-[9px] leading-relaxed text-muted-foreground/65">
+                <div className="rounded-xl border border-dashed border-border/30 px-3 py-2 text-[10px] leading-relaxed text-muted-foreground/65">
                   Click a pin, a country or a signal. The dossier opens here, beside
                   the map, instead of below the fold.
                 </div>
@@ -354,7 +354,7 @@ export function AnalysisRail({
                           <span className="line-clamp-2 text-[9.5px] leading-snug text-foreground/85">
                             {event.headline || event.title}
                           </span>
-                          <span className="mt-0.5 flex items-center gap-1 font-mono text-[8px] text-muted-foreground/55">
+                          <span className="mt-0.5 flex items-center gap-1 font-mono text-[10px] text-muted-foreground/55">
                             <span>{event.countries.slice(0, 3).join(' ') || '—'}</span>
                             <span>·</span>
                             <span>{relativeAge(event.publishedAt)}</span>
@@ -407,8 +407,8 @@ export function AnalysisRail({
           <div className="space-y-2">
             {state && (
               <div className="rounded-xl border border-white/[0.06] px-2.5 py-2">
-                <div className="flex items-center justify-between text-[9px]">
-                  <span className="font-bold uppercase tracking-widest text-muted-foreground">Window</span>
+                <div className="flex items-center justify-between text-[10px]">
+                  <span className="font-bold tracking-normal text-muted-foreground">Window</span>
                   <span className="font-mono text-muted-foreground/70">{state.windowHours}h · {state.events.length} events</span>
                 </div>
                 <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 font-mono text-[8.5px] text-muted-foreground/70">
@@ -426,7 +426,7 @@ export function AnalysisRail({
               <Section title="Sources in this state">
                 <div className="space-y-0.5">
                   {state.status.sources.map((source) => (
-                    <div key={source.id} className="flex items-start justify-between gap-2 px-1 py-0.5 text-[9px]">
+                    <div key={source.id} className="flex items-start justify-between gap-2 px-1 py-0.5 text-[10px]">
                       <span className="flex min-w-0 items-center gap-1.5">
                         <span className={cn(
                           'h-1.5 w-1.5 shrink-0 rounded-full',
@@ -437,7 +437,7 @@ export function AnalysisRail({
                         )} />
                         <span className="truncate text-muted-foreground">{source.name}</span>
                       </span>
-                      <span className="shrink-0 font-mono text-[8px] text-muted-foreground/60">
+                      <span className="shrink-0 font-mono text-[10px] text-muted-foreground/60">
                         {source.state === 'rate_limited' ? 'throttled' : source.state}
                       </span>
                     </div>
@@ -445,7 +445,7 @@ export function AnalysisRail({
                 </div>
               </Section>
             )}
-            <div className="flex items-start gap-1 px-1 text-[8px] leading-relaxed text-muted-foreground/45">
+            <div className="flex items-start gap-1 px-1 text-[10px] leading-relaxed text-muted-foreground/45">
               <MapPin size={9} className="mt-0.5 shrink-0" />
               <span>Layers without real data are disabled, never filled. Source latencies and licences live in Source health above.</span>
             </div>
@@ -462,8 +462,8 @@ function Section({
   return (
     <section>
       <div className="mb-1 flex items-baseline justify-between gap-2 px-0.5">
-        <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">{title}</span>
-        {aside && <span className="truncate font-mono text-[8px] text-muted-foreground/50">{aside}</span>}
+        <span className="text-[10px] font-bold tracking-normal text-muted-foreground">{title}</span>
+        {aside && <span className="truncate font-mono text-[10px] text-muted-foreground/50">{aside}</span>}
       </div>
       {children}
     </section>
@@ -473,7 +473,7 @@ function Section({
 function Kpi({ label, value, tone = 'default' }: { label: string; value: string; tone?: 'default' | 'primary' | 'danger' | 'muted' }) {
   return (
     <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-1.5 py-1">
-      <div className="text-[7.5px] uppercase tracking-widest text-muted-foreground/60">{label}</div>
+      <div className="text-[7.5px] tracking-normal text-muted-foreground/60">{label}</div>
       <div className={cn(
         'mt-0.5 font-mono text-[12px] font-semibold',
         tone === 'primary' ? 'text-primary' : tone === 'danger' ? 'text-red-400' : tone === 'muted' ? 'text-muted-foreground/60' : 'text-foreground',

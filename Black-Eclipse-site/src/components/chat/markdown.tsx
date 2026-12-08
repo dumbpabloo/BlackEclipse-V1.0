@@ -71,7 +71,7 @@ export function renderInline(nodes: InlineNode[]): ReactNode[] {
           return (
             <span
               key={i}
-              className="rounded border border-border/50 bg-accent/20 px-1.5 py-0.5 text-[0.8em] font-medium uppercase tracking-wide text-muted-foreground/80"
+              className="rounded border border-border/50 bg-accent/20 px-1.5 py-0.5 text-[0.8em] font-medium tracking-wide text-muted-foreground/80"
               title="Data not available from the source"
             >
               {node.value.trim()}
@@ -270,7 +270,7 @@ const Block = memo(function Block({
           className={cn(
             'tracking-tight text-foreground',
             sourceSection
-              ? 'text-[0.8em] font-medium uppercase tracking-wider text-muted-foreground/70'
+              ? 'text-[0.8em] font-medium tracking-normal text-muted-foreground/70'
               : compact ? 'text-[14px]' : size,
           )}
         >

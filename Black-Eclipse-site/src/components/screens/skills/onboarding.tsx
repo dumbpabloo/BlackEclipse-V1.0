@@ -67,7 +67,7 @@ export function OnboardingPanel({ onClose }: { onClose?: () => void }) {
               <div key={s.id} className="flex items-start gap-2 text-[11px]">
                 <Sparkles size={11} className="mt-0.5 text-primary shrink-0" />
                 <span className="text-foreground">{s.name}</span>
-                <span className="rounded-md border border-border/30 bg-accent/30 px-1.5 py-0.5 text-[9px] uppercase text-muted-foreground">{s.provenance}</span>
+                <span className="rounded-md border border-border/30 bg-accent/30 px-1.5 py-0.5 text-[10px] text-muted-foreground">{s.provenance}</span>
                 <span className="text-muted-foreground line-clamp-1">{s.description}</span>
               </div>
             ))}

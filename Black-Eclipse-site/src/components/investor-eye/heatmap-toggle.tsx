@@ -28,7 +28,7 @@ const VARIANTS = {
     off: 'text-muted-foreground hover:text-foreground',
   },
   accent: {
-    base: 'flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold transition-all cursor-pointer',
+    base: 'flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
     on: 'border-primary/40 bg-primary/15 text-primary',
     off: 'border-white/15 dark:border-white/10 bg-accent/30 text-muted-foreground hover:border-primary/40 hover:text-primary',
   },

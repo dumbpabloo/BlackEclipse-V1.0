@@ -36,10 +36,10 @@ export function TransmissionsPanel() {
   return (
     <div className="glass-card rounded-xl border border-white/10 dark:border-white/5 px-3 py-2.5">
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+        <span className="text-[10px] font-bold tracking-normal text-muted-foreground">
           Market Transmission
         </span>
-        <span className="text-[9px] font-mono text-muted-foreground/60">{transmissions.length}</span>
+        <span className="text-[10px] font-mono text-muted-foreground/60">{transmissions.length}</span>
       </div>
 
       {topic.source === 'UNAVAILABLE' && (
@@ -62,7 +62,7 @@ export function TransmissionsPanel() {
                   {i > 0 && <ArrowRight size={9} className="shrink-0 text-muted-foreground/40" />}
                   <span
                     className={cn(
-                      'rounded border px-1 py-0.5 text-[9px] font-medium',
+                      'rounded border px-1 py-0.5 text-[10px] font-medium',
                       CLASS_STYLE[step.relation],
                     )}
                     title={`${step.kind} · ${step.relation}${step.detail ? ` · ${step.detail}` : ''}`}
@@ -78,7 +78,7 @@ export function TransmissionsPanel() {
       </div>
 
       {transmissions.length > 0 && (
-        <div className="mt-2 border-t border-border/10 pt-1.5 text-[9px] italic leading-relaxed text-muted-foreground/60">
+        <div className="mt-2 border-t border-border/10 pt-1.5 text-[10px] italic leading-relaxed text-muted-foreground/60">
           Channel and asset links are <span className="text-amber-400">INFERRED</span> from an explicit
           rule — they are potential exposure, not causality. Event, country and price prints are observed.
         </div>
