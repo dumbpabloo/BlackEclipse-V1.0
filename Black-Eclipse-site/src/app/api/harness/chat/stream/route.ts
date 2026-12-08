@@ -26,6 +26,12 @@ const SSE_HEADERS = {
   "X-Accel-Buffering": "no",
 };
 
+// The authoritative run record is METADATA, not the answer: the answer already
+// arrived as `model.delta` frames. Fetching it must never gate `client.final`,
+// so it gets a short budget. The old 180 s default let a finished answer look
+// hung until the client's 45 s idle watchdog fired and re-derived it.
+const FINAL_FETCH_TIMEOUT_MS = 5_000;
+
 // POST /api/harness/chat/stream — streaming chat.
 //
 // Starts the run in the background, then relays the runtime's SSE stream to the
@@ -313,7 +319,7 @@ export async function POST(request: Request) {
 
       // Fetch the terminal result so the answer bubble has the final text.
       try {
-        const run = await getRunFromRuntime(id);
+        const run = await getRunFromRuntime(id, FINAL_FETCH_TIMEOUT_MS);
         if (run) {
           send("client.final", {
             runId: id,
@@ -355,7 +361,12 @@ export async function POST(request: Request) {
           send("client.error", { message: "run not found after stream ended" });
         }
       } catch (err) {
-        send("client.error", { message: err instanceof Error ? err.message : String(err) });
+        // Metadata only. The answer (if any) was already streamed; the client
+        // prefers its assembled text over this notice.
+        console.warn("[api/harness/chat/stream] final run fetch failed:", err);
+        send("client.error", {
+          message: "the run summary did not arrive in time; showing the streamed answer",
+        });
       } finally {
         send("stream.end", {});
         controller.close();

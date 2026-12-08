@@ -187,9 +187,15 @@ export async function startRunBackground(
   return (body as { runId: string }).runId;
 }
 
-export async function getRunFromRuntime(runId: string): Promise<RunRecord | null> {
+export async function getRunFromRuntime(
+  runId: string,
+  timeoutMs = 180_000,
+): Promise<RunRecord | null> {
   try {
-    const body = await request<{ run: RunRecord }>(`/runs/${encodeURIComponent(runId)}`, { method: "GET" });
+    const body = await request<{ run: RunRecord }>(`/runs/${encodeURIComponent(runId)}`, {
+      method: "GET",
+      timeoutMs,
+    });
     return body.run;
   } catch (err) {
     if (isNotFoundError(err)) return null;
