@@ -32,7 +32,9 @@ const SKIP_DIRS = new Set(["generated", "node_modules", ".next", ".next-dev", "v
 // entry is a near-term split candidate; the budget is the current height, so the
 // file can only get smaller until it is split and removed from this list.
 const RATCHET: Record<string, number> = {
-  "src/components/screens/market-overview.tsx": 2760,
+  "src/components/screens/market-overview.tsx": 2761,
+    // +1 (2026-12-07): an `active` prop so a hidden keep-alive tab's TopLoader
+    // portal cannot paint a second loader over the visible page. May only shrink.
   "src/components/screens/eclipse-memory/eclipse-memory-screen.tsx": 2488,
   "src/lib/i18n/dictionaries/index.ts": 1549,
   // The canonical English dictionary (`en.ts`) crossed the hard ceiling; the
@@ -266,7 +268,11 @@ const RATCHET: Record<string, number> = {
   // finalised by the verdict. The message builders are pure
   // (`lib/harness/goal-transcript.ts`), the polling is
   // `lib/harness/use-goal-verdict-watch.ts`.
-  "src/components/screens/stock-chat.tsx": 1784,
+  "src/components/screens/stock-chat.tsx": 1791,
+    // Re-pinned 1784→1791 (2026-12-07): Investor Eye full map now hides the
+    // shell chrome (sidebar, tab strip, docks) and leaving the tab exits it;
+    // the chunk skeleton also stops stacking a second full-window loader.
+    // May only shrink from here.
     // Re-pinned 1774→1784 for the Investor Eye per-page header rule (TopBar
     // hidden on that tab while the desktop tab strip/window controls remain).
     // The page itself lives in `components/screens/`. May only shrink from here.

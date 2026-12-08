@@ -599,7 +599,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
   }
 
   if (loading) {
-    const loadingBar = <TopLoader />;
+    const loadingBar = <TopLoader active={active} />;
 
     if (fullPage) {
       return (

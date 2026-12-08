@@ -1108,10 +1108,13 @@ export function bindLayerEvents(
      * countries). Used to isolate the Trade routes that touch the country.
      */
     onCountryHover?: (name: string | undefined) => void;
+    /** True when the click is really the tail of a pan/orbit drag. */
+    isDragClick?: () => boolean;
   },
 ): void {
   chart.off('click');
   chart.on('click', (params: unknown) => {
+    if (handlers.isDragClick?.()) return;
     const p = params as { seriesId?: string; data?: LayerDatum & { _datum?: LayerDatum }; name?: string; componentType?: string };
     if (p.seriesId) {
       const layer = layers.find((l) => l.id === p.seriesId);

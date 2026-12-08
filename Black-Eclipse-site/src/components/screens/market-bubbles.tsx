@@ -891,7 +891,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
 
   return (
     <>
-      {loading && <TopLoader />}
+      {loading && <TopLoader active={active} />}
       <div ref={rootRef} data-keyboard-scope="Market bubbles" className="flex-1 w-full px-4 md:px-8 py-6 space-y-6 flex flex-col pb-20 select-none overflow-y-auto">
         
         {/* Title Header Section */}
