@@ -66,7 +66,7 @@ export function NewsPagination({
       aria-current={active ? 'page' : undefined}
       className={`h-8.5 min-w-[34px] px-2 rounded-lg text-[12px] font-mono font-semibold cursor-pointer transition-[color,background-color,border-color,opacity,transform] border ${
         active
-          ? 'bg-primary/15 text-primary border-primary/40 shadow-[0_0_10px_rgba(139,92,246,0.15)]'
+          ? 'bg-primary/15 text-primary border-primary/40'
           : 'bg-accent/30 text-muted-foreground border-border/30 hover:border-primary/30 hover:text-foreground'
       }`}
     >
