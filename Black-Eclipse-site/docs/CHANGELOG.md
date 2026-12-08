@@ -6,10 +6,58 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-08
 
+- **style(ui): fix pass on the audit findings + one button system.** Every
+  button now shares the same radius (`rounded-lg`) across all sizes in
+  `ui/button.tsx`, and the duplicated accent CTA copy-pasted through 13 Journal
+  files lost its `font-bold`/`text-xl` variants. Fixes from the audit: Artifacts
+  caps its tag cloud at 18 chips with "More (N)" and drops the pill shape;
+  Skills collapses the repeated registry warnings into one summary line with a
+  `<details>` list; Journal's Calendar no longer shows two "Net P&L" cards (the
+  R-less month shows "Best trade" instead); pagination prints "Showing 0 of N"
+  and hides the pager when a page is empty; the Portfolio performance legend
+  dedupes funds that share a name; Strategy Studio's header keeps a readable
+  width when a strategy is bound; Settings no longer paints the active market row
+  or the selected persona with accent tint + border + dot + icon; AI/LLM drops
+  the coloured state pill for a dot + text; the violet pagination glow and both
+  blurred colour blobs are gone; and the floating chat dock narrows to 480px and
+  auto-collapses to its pill on scroll so it stops covering primary actions.
+  docs updated: `docs/reviews/2026-12-08-ui-slop-audit.md` (G21 now marks the
+  fixed items).
+
+- **docs(charts): reference teardown of OpenMarket "Titan Charts" + Eclipse-native
+  copy plan.** Recorded the observed layout (44/53/36/30 px chrome, 12-canvas
+  stack + WebGL2 surface, independent price/time axes), the bar-span viewport
+  maths (right-anchored wheel zoom, 2..10 000 bar clamp, direct-to-eased
+  demotion, fling pan), and the orderflow contract (six-number buckets, seven
+  footprint display modes, 15px legibility gate, shading/imbalance/profile
+  rules) with the client-derived data endpoints. Adds a P0-P6 Eclipse plan on
+  the existing canvas/orderflow primitives and marks the WebSocket frame schema
+  as unknown. docs updated: `docs/charting-and-orderflow.md` (section 9).
+
+- **feat(bots): replace ghost faces with a 64×64 professional pixel portrait
+  creator.** Bot mode now uses a transparent, layered corporate portrait with a
+  step-by-step Character wizard (Base, Skin, Face, Hair, Outfit, Accessories):
+  presentation/build/face shape, porcelain-to-ebony skin tones, separate
+  eyes/brows/nose/mouth/facial hair, natural hair colours, professional
+  suits/blazers/shirts/blouses/waistcoats/cardigans, fabric patterns, glasses,
+  headsets, lanyards and badges. Sixteen professional role templates include
+  nine female roles; each role gets a distinct face/eye/brow combination and
+  iris colour. The default eyes are larger anime-style eyes with a separate
+  eye-colour picker, six face shapes and a subtler hairline. The old ghost model is migrated into the pixel
+  model on first hydrate; playful star eyes/neon hair/hoodies/background plates
+  are removed from this creator. Files: `src/lib/bots/pixel.ts`,
+  `src/components/bots/pixel-avatar.tsx`, `live-pixel-avatar.tsx`,
+  `pixel-customizer.tsx`, `bot-avatar.tsx`, `avatar-store.ts`,
+  `create-bot-dialog.tsx`, `bot-detail.tsx`, bot/group/chat avatar call sites,
+  `docs/bot-mode.md`, `docs/NAVIGATION.md`, mobile architecture/reuse docs.
+  docs updated: `docs/bot-mode.md`, `docs/NAVIGATION.md`,
+  `docs/mobile/architecture.md`, `docs/mobile/repository-reuse-audit.md`,
+  `docs/mobile/implementation-roadmap.md`.
+
 - **style(ui): unslop pass across the interface — type floor, no all-caps labels,
   quiet chrome.** Mechanical sweep over `src/` (323 files): no whole-pixel
-  interface text below 10px (1,326 `text-[7-9px]` raised; fractional 8.5/9.5px
-  holdouts remain), `uppercase` + wide tracking removed from every
+  interface text below 10px (1,326 `text-[7-9px]` plus 190 fractional
+  7.5/8.5/9.5px holdouts raised), `uppercase` + wide tracking removed from every
   label (1,156 caps out, 706 wide-tracked labels to normal), `transition-all`
   replaced with named transition lists (287), and `hover:scale` dropped from
   non-press surfaces (18). Hand fixes in the shared layer: the phantom serif token
@@ -22,6 +70,43 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   its glow hover and AI sparkle; search placeholders shortened.
   docs updated: `.opencode/skills/black-eclipse-ui/SKILL.md` (type floor + no-caps
   label invariant).
+
+- **docs(ui): full slop audit of every user-facing surface.** `docs/reviews/2026-12-08-ui-slop-audit.md`
+  inventories all 10 routes, 18 primary tabs, 264 screen modules, 23 settings
+  sections, the Skills/Memory tabs and the standalone consoles, with a verdict
+  and `file:line` evidence per surface, plus a per-page appendix: each of the 23
+  settings sections, the Journal views, the 10 visible Skills tabs, the 7 Memory
+  tabs and their sub-views, the Strategy Studio and Graph Studio panels, the five
+  standalone consoles, and Pages/Tasks/Jobs, each with its own verdict and at
+  least one citation; Appendix D adds a per-module row for the remaining
+  workspaces (Portfolio, Charts, Backtest, ML Lab, Canvas, Code, Model Runtime,
+  MCP, Capability Studio, Artifacts, Fundamentals/Company, Factors, Plugins, UI
+  Builder) and Appendix E splits the Dashboard (10), Economics (6), Market News
+  sub-panels (6) and Market Discover sub-components (10), and Appendix F the
+  transcript stack (stock detail 3, chat 16, response blocks 22, bots 20, agent
+  workspace 10, pickers/palette 7) — 314 page rows in total. Appendix G is the
+  visual pass on the pinned build: Dashboard, Charts, Portfolio, Journal, Strategy
+  Studio, Skills, Eclipse Memory, Backtest and the Settings body rendered and
+  reviewed from pixels (greeting headline, duplicated chart legend, clipped fund
+  tabs, repeated registry warnings, equal-weight metric grids), and the chat dock
+  is confirmed as a blocking defect — it covers "Run backtest", the tenth Journal
+  card and "Memory by type". Also records the release defect where Market Discover
+  crashes on a missing lazy chunk. The sub-tab walk now covers all six Journal
+  views, all five Skills groups, all seven Memory tabs, Strategy stage 2, the
+  Command Center body and Artifacts: pills scale into walls (90 tag chips, 14
+  filter chips, six buttons per session row), Journal duplicates a Net P&L card,
+  Analytics is the only blue chart, and Memory prints "Showing 0.0 of 108".
+  The final sweep captures all 23 Settings sections and six General sub-tabs, all
+  four remaining Command Center layouts (identical toolbars, symbol-only changes)
+  and the Price Alerts body after an 85s warm-up; only Strategy stages 3-5 (needs a
+  saved spec that writes to user data) and the Investor Eye map body (never paints
+  in the web view) remain code-only.
+  Headline: the coarse tells are gone, but
+  three patterns remain — tinted `rounded-full` status pills (707 uses, one hue
+  per chip), accent tint on every active surface (385 `bg-primary/10|15`, so the
+  accent leads nowhere), and weight inflation on 10px labels (948 bold/extrabold).
+  Also fixes the last sub-10px text (190 fractional 7.5/8.5/9.5px → 10px, 50 files).
+  docs updated: `docs/reviews/2026-12-08-ui-slop-audit.md`.
 
 - **fix(runtime): pruning no longer duplicates tool results, and discovery
   results survive the prune.** `prune_tool_messages` replaced a `ToolMessage`
