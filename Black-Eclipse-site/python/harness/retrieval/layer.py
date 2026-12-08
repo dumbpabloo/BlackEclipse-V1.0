@@ -20,7 +20,9 @@ number.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
+import os
 import time
 from typing import Any, Optional
 
@@ -51,7 +53,7 @@ from .planner import (
 )
 from .ratelimit import RateLimitManager
 from .registry import ProviderRegistry
-from .retry import retrieve_with_retry, DEFAULT_MAX_RETRIES
+from .retry import retrieve_with_retry
 from .routing import classify_outcome, classify_skip
 from .sources import RetrievalSource, SourceOutcome, outcome_diagnostics
 from .structured import JddsSource, LiveStructuredSource, SecFilingsSource
@@ -66,6 +68,28 @@ from .authority import CRYPTO  # noqa: E402
 # the point of history, not a defect, so the per-observation check is skipped.
 _SERIES_TYPES = {"historical_prices", "macro_series"}
 
+#: Hard ceiling for ONE source attempt. The bridge's own structured timeout is
+#: 15 s, and the slowest measured structured read is ~8.6 s cold, so 10 s keeps
+#: a legitimate read while cutting a dead provider's wait. Override with
+#: HARNESS_RETRIEVAL_SOURCE_TIMEOUT_S.
+DEFAULT_SOURCE_TIMEOUT_S = 10.0
+#: Hard ceiling for one sequential plan (a fallback chain). Without this, three
+#: dead sources at 15 s x 3 attempts produced 49-60 s gaps in a traced run.
+DEFAULT_PLAN_BUDGET_S = 20.0
+#: One retry, not two. A timeout already consumed the source budget; a second
+#: retry doubles the wait before the layer can move on.
+DEFAULT_LAYER_RETRIES = 1
+#: How long a source that just timed out is skipped within one run.
+DEFAULT_NEGATIVE_TTL_S = 30.0
+
+
+def _env_positive(name: str, default: float) -> float:
+    try:
+        value = float((os.environ.get(name) or "").strip())
+        return value if value > 0 else default
+    except (TypeError, ValueError):
+        return default
+
 
 class FinancialRetrievalLayer:
     def __init__(
@@ -74,10 +98,12 @@ class FinancialRetrievalLayer:
         cache: Optional[RetrievalCache] = None,
         on_event: Optional[Any] = None,
         store: Optional[Any] = None,
-        max_retries: int = DEFAULT_MAX_RETRIES,
+        max_retries: int = DEFAULT_LAYER_RETRIES,
         mcp_sources: Optional[list[RetrievalSource]] = None,
         rate_limits: Optional[RateLimitManager] = None,
         registry: Optional[ProviderRegistry] = None,
+        source_timeout_s: Optional[float] = None,
+        plan_budget_s: Optional[float] = None,
     ) -> None:
         self._sources: dict[str, RetrievalSource] = {
             STRUCTURED_VAULT: JddsSource(bridge),
@@ -101,7 +127,24 @@ class FinancialRetrievalLayer:
         self._health_loaded = False
         self.cache = cache or RetrievalCache()
         self._on_event = on_event
-        self._max_retries = max(0, int(max_retries))
+        self._max_retries = max(0, min(2, int(max_retries)))
+        # Bounded waits (2026-12-07 latency audit): an unbounded/15 s source
+        # chain with two retries was the largest tool-side cost in a long run.
+        self._source_timeout_s = (
+            float(source_timeout_s) if source_timeout_s and source_timeout_s > 0
+            else _env_positive("HARNESS_RETRIEVAL_SOURCE_TIMEOUT_S", DEFAULT_SOURCE_TIMEOUT_S)
+        )
+        self._plan_budget_s = (
+            float(plan_budget_s) if plan_budget_s and plan_budget_s > 0
+            else _env_positive("HARNESS_RETRIEVAL_PLAN_BUDGET_S", DEFAULT_PLAN_BUDGET_S)
+        )
+        # A source that just timed out is not retried on every step of the same
+        # run. Short-lived and per-layer (one run): a recovered source is used
+        # again on the next run, and a skip is reported, never silent.
+        self._negative_ttl_s = _env_positive(
+            "HARNESS_RETRIEVAL_NEGATIVE_TTL_S", DEFAULT_NEGATIVE_TTL_S,
+        )
+        self._negative_until: dict[str, float] = {}
         # Centralized provider pacing (Financial Data Gateway). A layer built
         # without a manager keeps the previous behavior exactly — pacing is
         # additive. The registry carries each provider's declared limit spec.
@@ -308,7 +351,27 @@ class FinancialRetrievalLayer:
         # look suspect (e.g. "EURUSD is not in the instrument universe" beside a
         # valid FX quote).
         fallback_notes: list[str] = []
+        # A sequential fallback chain is bounded as a WHOLE, not just per source.
+        # Otherwise three dead providers each get their own timeout + retry.
+        deadline = time.monotonic() + self._plan_budget_s
         for name in plan.sources:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                diagnostics.append(
+                    {
+                        "provider": name,
+                        "category": "timeout",
+                        "routeCategory": "provider_failure",
+                        "normalizedStatus": "failed",
+                        "retryable": False,
+                        "detail": f"retrieval plan budget of {self._plan_budget_s:g}s exhausted",
+                    }
+                )
+                await self._emit(
+                    "retrieval.plan_budget_exhausted",
+                    {"source": name, "budgetS": self._plan_budget_s},
+                )
+                break
             source = self._sources.get(name)
             # Preserve the EXACT reason a route was skipped (ineligible /
             # not_implemented / unconfigured). A skipped route is never recorded
@@ -328,9 +391,26 @@ class FinancialRetrievalLayer:
                 )
                 await self._emit("retrieval.source_skipped", {"source": name, "category": category, "reason": reason})
                 continue
+            if self._skip_recently_unavailable(name):
+                diagnostics.append(
+                    {
+                        "provider": name,
+                        "category": "recently_unavailable",
+                        "routeCategory": "provider_failure",
+                        "normalizedStatus": "skipped",
+                        "retryable": True,
+                        "detail": f"{name} failed recently; skipped to avoid a repeated wait",
+                    }
+                )
+                await self._emit(
+                    "retrieval.source_skipped",
+                    {"source": name, "category": "recently_unavailable", "reason": "recent transient failure"},
+                )
+                continue
             self.metrics["sourceCalls"] += 1
             await self._emit("retrieval.source_start", {"source": name, "dataType": request.dataType})
-            outcome = await self._retrieve_one(source, request)
+            outcome = await self._retrieve_one(source, request, timeout_s=remaining)
+            self._note_outcome(name, outcome)
             attempts.append(outcome)
             for d in outcome_diagnostics(outcome):
                 # Tag each ran-outcome with its route category so "no data" is
@@ -407,6 +487,22 @@ class FinancialRetrievalLayer:
                 )
                 await self._emit("retrieval.source_skipped", {"source": name, "category": category, "reason": reason})
                 continue
+            if self._skip_recently_unavailable(name):
+                diagnostics.append(
+                    {
+                        "provider": name,
+                        "category": "recently_unavailable",
+                        "routeCategory": "provider_failure",
+                        "normalizedStatus": "skipped",
+                        "retryable": True,
+                        "detail": f"{name} failed recently; skipped to avoid a repeated wait",
+                    }
+                )
+                await self._emit(
+                    "retrieval.source_skipped",
+                    {"source": name, "category": "recently_unavailable", "reason": "recent transient failure"},
+                )
+                continue
             tasks.append((name, self._bind(source, request)))
             await self._emit("retrieval.source_start", {"source": name, "dataType": request.dataType})
 
@@ -423,12 +519,15 @@ class FinancialRetrievalLayer:
             )
 
         self.metrics["sourceCalls"] += len(tasks)
-        task_results = await run_parallel(tasks, on_start=lambda n: None, on_done=None)
+        task_results = await run_parallel(
+            tasks, on_start=lambda n: None, on_done=None, timeout_s=self._source_timeout_s,
+        )
 
         outcomes: list[SourceOutcome] = []
         for tr in task_results:
             if tr.outcome is not None:
                 outcomes.append(tr.outcome)
+                self._note_outcome(tr.name, tr.outcome)
                 for d in outcome_diagnostics(tr.outcome):
                     diagnostics.append({**d, "routeCategory": classify_outcome(tr.outcome)})
                 if tr.outcome.status == "OK" and (tr.outcome.objects or tr.outcome.evidence):
@@ -677,10 +776,32 @@ class FinancialRetrievalLayer:
 
         return _call
 
-    async def _retrieve_one(self, source: RetrievalSource, request: FinancialRetrievalRequest) -> SourceOutcome:
+    async def _retrieve_one(
+        self,
+        source: RetrievalSource,
+        request: FinancialRetrievalRequest,
+        *,
+        timeout_s: Optional[float] = None,
+    ) -> SourceOutcome:
+        budget = min(
+            self._source_timeout_s,
+            float(timeout_s) if timeout_s and timeout_s > 0 else self._source_timeout_s,
+        )
+
         async def _attempt() -> SourceOutcome:
             try:
-                return await source.retrieve(request)
+                # Hard per-attempt ceiling. The bridge has its own timeout, but
+                # an MCP/third-party source may not; a dead source must never
+                # hold the whole plan open.
+                return await asyncio.wait_for(source.retrieve(request), timeout=budget)
+            except asyncio.TimeoutError:
+                return SourceOutcome(
+                    source=source.name,
+                    status="UNAVAILABLE",
+                    error=f"{source.name} timed out after {budget:g}s",
+                )
+            except asyncio.CancelledError:
+                raise
             except Exception as exc:  # noqa: BLE001 - isolate source failures
                 return SourceOutcome(source=source.name, status="ERROR", error=str(exc))
 
@@ -718,6 +839,23 @@ class FinancialRetrievalLayer:
             await self.rate_limits.release(source.name)
         self._note_throttle(source.name, outcome)
         return outcome
+
+    def _skip_recently_unavailable(self, name: str) -> bool:
+        """A source that just failed transport-wise is not retried this run."""
+        return self._negative_until.get(name, 0.0) > time.monotonic()
+
+    def _note_outcome(self, name: str, outcome: SourceOutcome) -> None:
+        """Remember a transient failure; clear it on a real success."""
+        if outcome.status == "OK":
+            self._negative_until.pop(name, None)
+            return
+        transient = any(
+            str(diagnostic.get("category")) in ("timeout", "transport_error", "rate_limited")
+            for diagnostic in outcome.diagnostics
+        )
+        error = (outcome.error or "").lower()
+        if transient or "timed out" in error or "connect" in error or "connection" in error:
+            self._negative_until[name] = time.monotonic() + self._negative_ttl_s
 
     def _spec_for(self, provider: str):
         descriptor = self.registry.get(provider) if self.registry else None
