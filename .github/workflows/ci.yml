@@ -236,3 +236,27 @@ jobs:
 
       - name: Tests (Python)
         run: node scripts/test-python.js
+
+  # Squash and rebase merges rewrite history: the branch keeps commits `main`
+  # never sees, so `main` stops being an ancestor and the next PR is permanently
+  # CONFLICTING (2026-12-07: 49 commits were pushed but invisible on main).
+  # Merge commits keep the branch head an ancestor of `main`; this job proves it
+  # before a PR can land, and names the exact fix if someone squashes anyway.
+  # Required by `.github/ruleset.json` as the `merge-base guard` context.
+  merge-base:
+    name: merge-base guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the branch against its base
+        run: |
+          base="${GITHUB_BASE_REF:-main}"
+          git fetch --no-tags origin "+refs/heads/${base}:refs/remotes/origin/${base}"
+          node Black-Eclipse-site/scripts/check-branch-sync.js \
+            --base "origin/${base}" \
+            --head "${{ github.event.pull_request.head.sha || github.sha }}"

@@ -118,7 +118,12 @@ with both the sign-off and the CLA comment.
 3. Update the README if your change affects usage
 4. Add tests for new logic where practical
 5. If your change alters architecture, a data shape/contract, or setup steps, update the owning doc in [`docs/`](docs/) — see [`skills/DOCS.md`](skills/DOCS.md). Append a dated `docs/CHANGELOG.md` entry (the `commit-msg` hook enforces this for non-doc changes).
-6. Your PR will be reviewed
+6. **Merge with a merge commit, never squash or rebase.** `main` only accepts
+   merge commits; a branch you keep using after a squash merge is no longer an
+   ancestor of `main`, so its next PR stays `CONFLICTING` forever (ADR-088). The
+   required `merge-base guard` check (`npm run check:branch-sync`) fails such a
+   branch and prints the fix: `git merge origin/main -X ours`, then push.
+7. Your PR will be reviewed
 
 ## Reporting Issues
 
