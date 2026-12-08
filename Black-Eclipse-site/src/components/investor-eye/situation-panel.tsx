@@ -109,7 +109,7 @@ export function SituationPanel({ eventId, hours }: { eventId: string; hours: num
     <div>
       <div className="mb-1 flex items-center justify-between gap-2">
         <Label />
-        <span className="font-mono text-[9px] text-muted-foreground">
+        <span className="font-mono text-[10px] text-muted-foreground">
           {data.hours ? `${Math.round(data.hours / 24)}d window` : ''}
         </span>
       </div>
@@ -121,7 +121,7 @@ export function SituationPanel({ eventId, hours }: { eventId: string; hours: num
           </span>
           {s.escalating && (
             <span
-              className="flex shrink-0 items-center gap-1 rounded-sm border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-mono text-amber-300"
+              className="flex shrink-0 items-center gap-1 rounded-sm border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-mono text-amber-300"
               title="Severity rose across three or more occurrences. A description of the trend so far — not a forecast."
             >
               <TrendingUp size={9} /> escalating
@@ -129,7 +129,7 @@ export function SituationPanel({ eventId, hours }: { eventId: string; hours: num
           )}
         </div>
 
-        <div className="mt-1 text-[9px] text-muted-foreground/70">
+        <div className="mt-1 text-[10px] text-muted-foreground/70">
           over {humanSpan(s.spanHours)} · peak {s.maxSeverity}
           {/* Say plainly whether the incidents were concentrated or spread out,
               so a country-wide count is not read as one place. */}
@@ -155,19 +155,19 @@ export function SituationPanel({ eventId, hours }: { eventId: string; hours: num
           {s.occurrences.slice(0, 5).map((o) => (
             <div key={o.eventId} className="flex items-start gap-1.5">
               <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: severityColor(o.severity) }} />
-              <span className="min-w-0 flex-1 truncate text-[9px] text-muted-foreground">{o.title}</span>
-              <span className="shrink-0 font-mono text-[9px] text-muted-foreground/60">
+              <span className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground">{o.title}</span>
+              <span className="shrink-0 font-mono text-[10px] text-muted-foreground/60">
                 {timeInZone(o.publishedAt, tz)}
               </span>
             </div>
           ))}
           {s.count > 5 && (
-            <div className="text-[9px] text-muted-foreground/60">+{s.count - 5} more in this window</div>
+            <div className="text-[10px] text-muted-foreground/60">+{s.count - 5} more in this window</div>
           )}
         </div>
       </div>
 
-      <div className="mt-1 text-[9px] leading-relaxed text-muted-foreground/60">
+      <div className="mt-1 text-[10px] leading-relaxed text-muted-foreground/60">
         Counted from events in this window. Co-location in time and place only — not a claim that they are related.
       </div>
     </div>
@@ -184,7 +184,7 @@ function sevFromWeight(w: number): EventSeverity {
 
 function Label() {
   return (
-    <div className={cn('mb-1 flex items-center gap-1.5', 'text-[9px] font-bold uppercase tracking-widest text-muted-foreground')}>
+    <div className={cn('mb-1 flex items-center gap-1.5', 'text-[10px] font-bold tracking-normal text-muted-foreground')}>
       <Layers size={10} /> Situation
     </div>
   );

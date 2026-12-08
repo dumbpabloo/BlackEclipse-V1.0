@@ -34,7 +34,7 @@ export function SuggestionChip({ label, onPick }: { label: string; onPick: (v: s
 function ScheduledTag() {
   const t = useT();
   return (
-    <span className="rounded-full border border-border/40 px-1.5 py-px text-[9px] font-normal uppercase tracking-wide text-muted-foreground/70">
+    <span className="rounded-full border border-border/40 px-1.5 py-px text-[10px] font-normal tracking-wide text-muted-foreground/70">
       {t('bots.chat.autoRun')}
     </span>
   );

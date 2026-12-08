@@ -214,7 +214,7 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
                 {describeSchedule(data.schedule.cron)} Â· {data.schedule.timezone}
               </div>
               {data.schedule.lastError && (
-                <div className="mt-0.5 truncate text-[9px] text-rose-300" title={data.schedule.lastError}>
+                <div className="mt-0.5 truncate text-[10px] text-rose-300" title={data.schedule.lastError}>
                   {data.schedule.lastError}
                 </div>
               )}
@@ -250,7 +250,7 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
                 {webhookPathLabel(data.webhook.endpoint)}
               </div>
               {data.webhook.lastError && (
-                <div className="mt-0.5 truncate text-[9px] text-rose-300" title={data.webhook.lastError}>
+                <div className="mt-0.5 truncate text-[10px] text-rose-300" title={data.webhook.lastError}>
                   {data.webhook.lastError}
                 </div>
               )}
@@ -396,7 +396,7 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
             data.onAddNext?.(id, port.id);
           }}
           style={{ top: handleTop(index, data.outputs.length) }}
-          className="nodrag nopan absolute right-[-76px] z-20 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-background/95 text-muted-foreground opacity-0 shadow-[0_2px_10px_rgba(0,0,0,0.35)] backdrop-blur transition-all hover:scale-105 hover:border-black/20 hover:bg-white/10 hover:text-foreground group-hover/node:opacity-100 dark:border-white/15 dark:bg-[#17171b]/95 dark:hover:border-white/25"
+          className="nodrag nopan absolute right-[-76px] z-20 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-background/95 text-muted-foreground opacity-0 shadow-[0_2px_10px_rgba(0,0,0,0.35)] backdrop-blur transition-[color,background-color,border-color,opacity,transform] hover:border-black/20 hover:bg-white/10 hover:text-foreground group-hover/node:opacity-100 dark:border-white/15 dark:bg-[#17171b]/95 dark:hover:border-white/25"
         >
           <Plus size={11} />
         </button>
@@ -405,7 +405,7 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
       {/* Test result only appears after the hover play button has run. */}
       {test && (
         <div className="nodrag nopan nowheel relative z-10 border-t border-black/10 px-2.5 py-1.5 dark:border-white/10">
-          <div className="flex items-center gap-1.5 text-[9px] text-muted-foreground">
+          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
             <span
               className={cn(
                 'h-1.5 w-1.5 rounded-full',
@@ -423,10 +423,10 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
           )}
           {test.outputs && (
             <details className="mt-1">
-              <summary className="cursor-pointer text-[8.5px] uppercase tracking-wider text-muted-foreground">
+              <summary className="cursor-pointer text-[8.5px] tracking-normal text-muted-foreground">
                 Output Â· {Object.keys(test.outputs).length}
               </summary>
-              <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded bg-black/25 p-1.5 font-mono text-[9px] leading-relaxed text-slate-300">
+              <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded bg-black/25 p-1.5 font-mono text-[10px] leading-relaxed text-slate-300">
                 {jsonPreview(test.outputs)}
               </pre>
             </details>

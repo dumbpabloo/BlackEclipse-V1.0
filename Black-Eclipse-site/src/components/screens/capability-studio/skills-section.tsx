@@ -53,7 +53,7 @@ function StatCard({ label, value, tone }: { label: string; value: number; tone?:
       >
         {value}
       </div>
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-[10px] tracking-wide text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -107,7 +107,7 @@ export function SkillsSection({ onOpenSkills }: { onOpenSkills: () => void }) {
 
       <div className="glass-card rounded-xl p-3">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <h2 className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
             <Blocks size={12} /> {t('studio.section.skills')}
           </h2>
           <div className="flex items-center gap-1.5">
@@ -129,7 +129,7 @@ export function SkillsSection({ onOpenSkills }: { onOpenSkills: () => void }) {
                 <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{skill.status}</span>
                 <span
                   className={cn(
-                    'shrink-0 rounded-full border px-1.5 py-px font-mono text-[9px] uppercase tracking-wide',
+                    'shrink-0 rounded-full border px-1.5 py-px font-mono text-[10px] tracking-wide',
                     skill.evaluationStatus === 'passed'
                       ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
                       : skill.evaluationStatus === 'failed'

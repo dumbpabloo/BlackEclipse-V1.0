@@ -51,12 +51,12 @@ export function InfrastructurePanel() {
       </div>
 
       <div>
-        <div className="mb-1 font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-muted-foreground/60">
+        <div className="mb-1 font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
           Top operators by mapped sites
         </div>
         <div className="flex flex-wrap gap-1">
           {operators.map(([name, count]) => (
-            <span key={name} className="rounded border border-white/10 bg-white/[0.03] px-1.5 py-0.5 text-[8px] text-muted-foreground">
+            <span key={name} className="rounded border border-white/10 bg-white/[0.03] px-1.5 py-0.5 text-[10px] text-muted-foreground">
               {name} <span className="font-mono text-foreground/70">{count}</span>
             </span>
           ))}
@@ -64,21 +64,21 @@ export function InfrastructurePanel() {
       </div>
 
       <div>
-        <div className="mb-1 font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-muted-foreground/60">
+        <div className="mb-1 font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
           Largest hydro assets
         </div>
         <div className="space-y-0.5">
           {dams.slice(0, 7).map((dam) => (
-            <div key={dam.id} className="flex items-center gap-2 px-1 py-0.5 text-[9px]">
+            <div key={dam.id} className="flex items-center gap-2 px-1 py-0.5 text-[10px]">
               <span className="min-w-0 flex-1 truncate text-foreground/85">{dam.name}</span>
-              <span className="shrink-0 font-mono text-[8px] text-muted-foreground">{dam.capacityMw?.toLocaleString()} MW</span>
+              <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{dam.capacityMw?.toLocaleString()} MW</span>
             </div>
           ))}
         </div>
       </div>
 
       <div>
-        <div className="mb-1 font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-muted-foreground/60">
+        <div className="mb-1 font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
           Submarine cables
         </div>
         <div className="mb-1 grid grid-cols-3 gap-1">
@@ -88,7 +88,7 @@ export function InfrastructurePanel() {
         </div>
         <div className="flex flex-wrap gap-1">
           {cableOwners.map(([name, count]) => (
-            <span key={name} className="rounded border border-teal-400/15 bg-teal-400/[0.04] px-1.5 py-0.5 text-[8px] text-muted-foreground">
+            <span key={name} className="rounded border border-teal-400/15 bg-teal-400/[0.04] px-1.5 py-0.5 text-[10px] text-muted-foreground">
               {name} <span className="font-mono text-teal-300/80">{count}</span>
             </span>
           ))}
@@ -105,8 +105,8 @@ export function InfrastructurePanel() {
 function Mini({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded border border-white/[0.06] px-1.5 py-0.5">
-      <div className="text-[6.5px] uppercase tracking-widest text-muted-foreground/50">{label}</div>
-      <div className="truncate font-mono text-[9px] text-foreground/85">{value}</div>
+      <div className="text-[6.5px] tracking-normal text-muted-foreground/50">{label}</div>
+      <div className="truncate font-mono text-[10px] text-foreground/85">{value}</div>
     </div>
   );
 }
@@ -114,7 +114,7 @@ function Mini({ label, value }: { label: string; value: string }) {
 function Kpi({ label, value, icon: Icon }: { label: string; value: string; icon: typeof Database }) {
   return (
     <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-1.5 py-1">
-      <div className="flex items-center gap-1 text-[7px] uppercase tracking-widest text-muted-foreground/55">
+      <div className="flex items-center gap-1 text-[10px] tracking-normal text-muted-foreground/55">
         <Icon size={8} /> {label}
       </div>
       <div className="mt-0.5 font-mono text-[11px] font-semibold text-foreground">{value}</div>

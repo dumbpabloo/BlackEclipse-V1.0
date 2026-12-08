@@ -141,7 +141,7 @@ export function LearningJourneyPanel() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-1.5">
-        <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Kind</span>
+        <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Kind</span>
         <button onClick={() => setKindFilter("")} className={cn("rounded-lg px-2 py-0.5 text-[10px] font-semibold cursor-pointer", !kindFilter ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-accent/50")}>all</button>
         {kinds.map((k) => (
           <button key={k} onClick={() => setKindFilter(kindFilter === k ? "" : k)}
@@ -162,7 +162,7 @@ export function LearningJourneyPanel() {
         <div className="grid gap-4 lg:grid-cols-[1.7fr_1fr]">
           <div className="rounded-2xl border border-white/10 glass-card p-2">
             {graphBlock(false)}
-            <div className="flex flex-wrap items-center gap-3 px-2 pb-1 pt-2 text-[9px] text-muted-foreground/70">
+            <div className="flex flex-wrap items-center gap-3 px-2 pb-1 pt-2 text-[10px] text-muted-foreground/70">
               <span>{graph.stats.nodeCount} nodes · {graph.stats.edgeCount} edges{graph.stats.truncated ? " · truncated" : ""}</span>
               <span className="italic">Drag to rearrange · scroll to zoom · click a node for its relations</span>
             </div>
@@ -172,7 +172,7 @@ export function LearningJourneyPanel() {
             {selectedNode ? (
               <>
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className={cn("rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide", KIND_STYLE[selectedNode.kind] ?? "border-border/40 text-muted-foreground")}>{selectedNode.kind}</span>
+                  <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide", KIND_STYLE[selectedNode.kind] ?? "border-border/40 text-muted-foreground")}>{selectedNode.kind}</span>
                   <button onClick={() => setSelected(null)} className="rounded-md p-0.5 text-muted-foreground hover:text-foreground cursor-pointer" title="Clear selection">
                     <X size={12} />
                   </button>
@@ -184,7 +184,7 @@ export function LearningJourneyPanel() {
                   {selectedNode.createdAt ? <Meta label="created" value={formatWhen(selectedNode.createdAt)} /> : null}
                   <Meta label="relations" value={String(visibleEdges.length)} />
                 </dl>
-                <p className="mt-3 mb-1 text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Relations</p>
+                <p className="mt-3 mb-1 text-[10px] tracking-normal font-bold text-muted-foreground">Relations</p>
                 <div className="max-h-[300px] overflow-y-auto space-y-1.5">
                   {visibleEdges.length === 0 ? (
                     <p className="text-[10px] text-muted-foreground">No relations.</p>
@@ -204,7 +204,7 @@ export function LearningJourneyPanel() {
               </>
             ) : (
               <>
-                <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground mb-2">
+                <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-2">
                   All relations ({visibleEdges.length})
                 </p>
                 <div className="max-h-[520px] overflow-y-auto space-y-1.5">
@@ -230,14 +230,14 @@ export function LearningJourneyPanel() {
       {expanded && hasGraph && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[86] flex flex-col bg-background">
           <div className="flex items-center gap-2 border-b border-border/10 px-4 py-2.5">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-foreground">Learning journey</span>
-            <span className="font-mono text-[9px] text-muted-foreground">
+            <span className="text-[10px] font-bold tracking-normal text-foreground">Learning journey</span>
+            <span className="font-mono text-[10px] text-muted-foreground">
               {graph.stats.nodeCount} nodes · {graph.stats.edgeCount} edges{graph.stats.truncated ? " · truncated" : ""}
             </span>
             <div className="ml-auto flex items-center gap-1.5">
               <span className="hidden flex-wrap items-center gap-2 lg:flex">
                 {kinds.map((k) => (
-                  <span key={k} className="inline-flex items-center gap-1 text-[9px] font-mono text-muted-foreground">
+                  <span key={k} className="inline-flex items-center gap-1 text-[10px] font-mono text-muted-foreground">
                     <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ backgroundColor: KIND_COLOR[k] ?? "#94a3b8" }} />
                     {k} · {graph.stats.byKind[k]}
                   </span>
@@ -245,7 +245,7 @@ export function LearningJourneyPanel() {
               </span>
               <button onClick={() => setExpanded(false)} className="glass-button flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] font-semibold text-muted-foreground hover:text-foreground cursor-pointer" title="Exit full page (Esc)">
                 <Minimize2 size={11} /> Exit
-                <kbd className="ml-0.5 rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[9px]">Esc</kbd>
+                <kbd className="ml-0.5 rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px]">Esc</kbd>
               </button>
               <button onClick={() => setExpanded(false)} className="rounded-lg p-1.5 text-muted-foreground hover:text-rose-400 cursor-pointer" aria-label="Close full-page graph">
                 <X size={15} />
@@ -253,7 +253,7 @@ export function LearningJourneyPanel() {
             </div>
           </div>
           <div className="min-h-0 flex-1 p-3">{graphBlock(true)}</div>
-          <div className="border-t border-border/10 px-4 py-2 text-[9px] italic text-muted-foreground/60">
+          <div className="border-t border-border/10 px-4 py-2 text-[10px] italic text-muted-foreground/60">
             Drag to rearrange, scroll to zoom. Click a node to see its relations.
           </div>
         </div>,
@@ -266,7 +266,7 @@ export function LearningJourneyPanel() {
 function Meta({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-4 py-0.5 border-b border-border/10 last:border-0">
-      <dt className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground shrink-0">{label}</dt>
+      <dt className="text-[10px] tracking-normal font-bold text-muted-foreground shrink-0">{label}</dt>
       <dd className="text-[10px] text-foreground text-right break-words min-w-0">{value}</dd>
     </div>
   );

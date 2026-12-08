@@ -645,7 +645,7 @@ export function BotChat({
           type="button"
           onClick={() => setDetailsOpen(true)}
           title={t('bots.customize')}
-          className="shrink-0 rounded-2xl transition-transform hover:scale-105"
+          className="shrink-0 rounded-2xl transition-transform"
         >
           <BotAvatar botId={bot.id} spec={spec} size={36} title={bot.name} live mood={mood} />
         </button>
@@ -671,7 +671,7 @@ export function BotChat({
             {bot.action.type === 'execute_workflow' && (
               <span
                 title="This bot answers by running its workflow"
-                className="rounded-full border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[9px] font-medium text-primary"
+                className="rounded-full border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
               >
                 Workflow
               </span>

@@ -139,7 +139,7 @@ function HistoryTab({ onError }: { onError: (m: string) => void }) {
                     <span className="font-medium">{event.type}</span>
                     <span className="ml-2 text-xs text-zinc-500">{event.source}</span>
                   </span>
-                  <span className={`text-xs uppercase ${PRIORITY_TONE[event.priority] ?? "text-zinc-500"}`}>{event.priority}</span>
+                  <span className={`text-xs ${PRIORITY_TONE[event.priority] ?? "text-zinc-500"}`}>{event.priority}</span>
                 </button>
               </li>
             ))}

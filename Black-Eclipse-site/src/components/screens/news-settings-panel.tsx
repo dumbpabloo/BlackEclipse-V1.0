@@ -56,7 +56,7 @@ function Choice({
       title={title}
       onClick={onClick}
       className={cn(
-        "rounded-full border px-3 py-1 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed",
+        "rounded-full border px-3 py-1 text-[11px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed",
         active
           ? "bg-primary/15 border-primary/50 text-primary"
           : "border-border/40 text-muted-foreground hover:border-primary/30",
@@ -70,7 +70,7 @@ function Choice({
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className="text-[10px] font-bold tracking-normal text-muted-foreground">{label}</span>
       {children}
     </div>
   );
@@ -152,7 +152,7 @@ export function NewsSettingsPanel() {
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <LayoutGrid size={14} className="text-primary" />
-            <span className="text-xs font-semibold uppercase tracking-wide">News cards</span>
+            <span className="text-xs font-semibold tracking-wide">News cards</span>
           </div>
           <Button
             size="sm"
@@ -210,7 +210,7 @@ export function NewsSettingsPanel() {
               </Choice>
             ))}
             <span className="mx-1 w-px self-stretch bg-border/50" aria-hidden />
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Density</span>
+            <span className="text-[10px] font-bold tracking-normal text-muted-foreground">Density</span>
             {(["compact", "cozy"] as const).map((d) => (
               <Choice key={d} active={cards.density === d} onClick={() => updateCards({ density: d })}>
                 {d[0].toUpperCase() + d.slice(1)}
@@ -276,13 +276,13 @@ export function NewsSettingsPanel() {
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Bell size={14} className="text-primary" />
-            <span className="text-xs font-semibold uppercase tracking-wide">Pop-ups &amp; notifications</span>
+            <span className="text-xs font-semibold tracking-wide">Pop-ups &amp; notifications</span>
             {prefs.enabled ? (
-              <span className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest text-emerald-400">
+              <span className="flex items-center gap-1 text-[10px] font-bold tracking-normal text-emerald-400">
                 <Check size={9} /> watching
               </span>
             ) : (
-              <span className="text-[9px] uppercase tracking-widest text-muted-foreground">off</span>
+              <span className="text-[10px] tracking-normal text-muted-foreground">off</span>
             )}
           </div>
           <Toggle checked={prefs.enabled} onChange={(v) => update({ enabled: v })} />

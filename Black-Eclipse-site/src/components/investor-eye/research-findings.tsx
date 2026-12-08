@@ -43,7 +43,7 @@ export function ResearchFindings({ data }: { data: ResearchFindingsData }) {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1.5 text-[9px] font-mono text-muted-foreground">
+      <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-muted-foreground">
         <span className="rounded-sm border border-border/30 px-1.5 py-0.5">{sources.length} sources</span>
         <span className="rounded-sm border border-border/30 px-1.5 py-0.5">{claims.length} claims</span>
         {conflictCount > 0 && (
@@ -60,7 +60,7 @@ export function ResearchFindings({ data }: { data: ResearchFindingsData }) {
         <ul className="space-y-1">
           {claims.slice(0, 8).map((c, i) => (
             <li key={i} className="flex gap-1.5 text-[11px] leading-relaxed">
-              <span className={cn('mt-0.5 shrink-0 rounded-sm border px-1 text-[8px] font-mono uppercase', claimTone(c.status))}>
+              <span className={cn('mt-0.5 shrink-0 rounded-sm border px-1 text-[10px] font-mono', claimTone(c.status))}>
                 {c.status ?? c.kind ?? 'claim'}
               </span>
               <span className="text-muted-foreground">{c.text}</span>
@@ -84,7 +84,7 @@ export function ResearchFindings({ data }: { data: ResearchFindingsData }) {
             </div>
           ))}
           {citations.length > 0 && (
-            <div className="text-[9px] text-muted-foreground/60">{citations.length} citations linked</div>
+            <div className="text-[10px] text-muted-foreground/60">{citations.length} citations linked</div>
           )}
         </div>
       )}

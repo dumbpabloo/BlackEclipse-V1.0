@@ -45,19 +45,19 @@ export function WorkspaceDrawer({ onClose, workspace, widgets }: WorkspaceDrawer
           <div className="flex-1 overflow-y-auto scrollbar-hide p-4 flex flex-col gap-5">
             {/* Widgets palette */}
             <section>
-              <h4 className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground mb-2">Add widget</h4>
+              <h4 className="text-[10px] tracking-normal font-bold text-muted-foreground mb-2">Add widget</h4>
               <div className="flex flex-col gap-1.5">
                 {widgets.map((w) => (
                   <button
                     key={w.widgetId}
                     onClick={() => ops.addWidget(w.widgetId, undefined, { defaultHeight: w.defaultHeight, minHeight: w.minHeight })}
-                    className="group flex items-start gap-2 rounded-xl border border-white/10 dark:border-white/10 glass-card-subtle hover:bg-accent/50 hover:border-primary/40 px-3 py-2.5 text-left transition-all cursor-pointer"
+                    className="group flex items-start gap-2 rounded-xl border border-white/10 dark:border-white/10 glass-card-subtle hover:bg-accent/50 hover:border-primary/40 px-3 py-2.5 text-left transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                   >
                     <Plus size={13} className="mt-0.5 shrink-0 text-muted-foreground group-hover:text-primary transition-colors" />
                     <span className="min-w-0">
                       <span className="block text-xs font-bold text-foreground">
                         {w.label}
-                        {placed.has(w.widgetId) && <span className="ml-1.5 text-[9px] font-mono text-emerald-400">placed</span>}
+                        {placed.has(w.widgetId) && <span className="ml-1.5 text-[10px] font-mono text-emerald-400">placed</span>}
                       </span>
                       <span className="block text-[10px] text-muted-foreground leading-snug">{w.desc}</span>
                     </span>
@@ -68,7 +68,7 @@ export function WorkspaceDrawer({ onClose, workspace, widgets }: WorkspaceDrawer
 
             {/* Templates */}
             <section>
-              <h4 className="flex items-center gap-1.5 text-[9px] uppercase tracking-widest font-bold text-muted-foreground mb-2">
+              <h4 className="flex items-center gap-1.5 text-[10px] tracking-normal font-bold text-muted-foreground mb-2">
                 <LayoutTemplate size={11} /> Templates
               </h4>
               <div className="flex flex-col gap-1.5">
@@ -76,7 +76,7 @@ export function WorkspaceDrawer({ onClose, workspace, widgets }: WorkspaceDrawer
                   <button
                     key={t.id}
                     onClick={() => setConfirm({ kind: 'template', templateId: t.id })}
-                    className="rounded-xl border border-white/10 dark:border-white/10 glass-card-subtle hover:bg-accent/50 hover:border-primary/40 px-3 py-2.5 text-left transition-all cursor-pointer"
+                    className="rounded-xl border border-white/10 dark:border-white/10 glass-card-subtle hover:bg-accent/50 hover:border-primary/40 px-3 py-2.5 text-left transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                   >
                     <span className="block text-xs font-bold text-foreground">{t.name}</span>
                     <span className="block text-[10px] text-muted-foreground leading-snug">{t.desc}</span>
@@ -89,7 +89,7 @@ export function WorkspaceDrawer({ onClose, workspace, widgets }: WorkspaceDrawer
             <section>
               <button
                 onClick={() => setConfirm({ kind: 'reset' })}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/5 hover:bg-rose-500/10 px-3 py-2.5 text-xs font-bold text-rose-400 transition-all cursor-pointer"
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/5 hover:bg-rose-500/10 px-3 py-2.5 text-xs font-bold text-rose-400 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
               >
                 <RotateCcw size={12} /> Reset to default layout
               </button>
@@ -112,7 +112,7 @@ export function WorkspaceDrawer({ onClose, workspace, widgets }: WorkspaceDrawer
           <div className="mt-4 flex justify-end gap-2">
             <button
               onClick={() => setConfirm(null)}
-              className="rounded-xl border border-border/40 bg-accent/30 hover:bg-accent/60 px-3 py-2 text-xs font-bold text-muted-foreground hover:text-primary transition-all cursor-pointer"
+              className="rounded-xl border border-border/40 bg-accent/30 hover:bg-accent/60 px-3 py-2 text-xs font-bold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
             >Cancel</button>
             <button
               onClick={() => {
@@ -124,7 +124,7 @@ export function WorkspaceDrawer({ onClose, workspace, widgets }: WorkspaceDrawer
                 setConfirm(null);
               }}
               className={cn(
-                'rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer border',
+                'rounded-xl px-3 py-2 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border',
                 'border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20',
               )}
             >Replace</button>

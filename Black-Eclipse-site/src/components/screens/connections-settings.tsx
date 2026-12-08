@@ -301,7 +301,7 @@ export function ConnectionsSettingsPanel() {
                     </span>
                     <span
                       className={cn(
-                        "mt-0.5 rounded px-1.5 py-0.5 font-mono uppercase",
+                        "mt-0.5 rounded px-1.5 py-0.5 font-mono",
                         m.direction === "in" ? "bg-sky-500/15 text-sky-300" : "bg-emerald-500/15 text-emerald-300",
                       )}
                     >
@@ -324,12 +324,12 @@ export function ConnectionsSettingsPanel() {
 
 function StatusPill({ configured }: { configured: boolean }) {
   return configured ? (
-    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-300">
+    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-medium tracking-wide text-emerald-300">
       <span className="size-1.5 rounded-full bg-emerald-400" />
       connected
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+    <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium tracking-wide text-muted-foreground">
       <span className="size-1.5 rounded-full bg-muted-foreground/50" />
       not set
     </span>
@@ -449,7 +449,7 @@ function ChannelCard({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="hidden rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground sm:inline">
+          <span className="hidden rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] tracking-wide text-muted-foreground sm:inline">
             {entry.inbound === "push" ? "webhook" : entry.inbound === "both" ? "socket + webhook" : "poll"}
           </span>
           {configured && (

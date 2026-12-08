@@ -80,7 +80,7 @@ function ServerCard({
             {server.transport === "stdio" ? server.command : server.url}
           </span>
           <span className="text-[10px] text-muted-foreground font-mono">{dot.label}</span>
-          {server.untrusted && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-rose-500/40 bg-rose-500/15 text-rose-300">UNTRUSTED</span>}
+          {server.untrusted && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full border border-rose-500/40 bg-rose-500/15 text-rose-300">UNTRUSTED</span>}
           {server.secretCount > 0 && <span className="text-[10px] text-muted-foreground font-mono">· {server.secretCount} secret(s)</span>}
           <ChevronDown className={cn("w-3.5 h-3.5 text-muted-foreground transition-transform", open && "rotate-180")} />
         </button>
@@ -128,7 +128,7 @@ function ServerCard({
           <MCPLifecyclePanel server={server} busy={busy} onResetCircuit={onResetCircuit} />
           {isOauth && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/20 glass-card-subtle px-3 py-2">
-              <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">OAuth</span>
+              <span className="text-[10px] tracking-normal font-bold text-muted-foreground">OAuth</span>
               <Button size="sm" variant="outline" className="cursor-pointer rounded-xl" disabled={busy}
                 onClick={async () => setOauthState(await onOauthLogin())}>
                 Sign in
@@ -206,7 +206,7 @@ function ServerCard({
             <p className="text-[10px] font-mono text-muted-foreground">env keys: {server.envKeys.join(", ")}</p>
           )}
           <div className="rounded-xl border border-border/20 glass-card-subtle">
-            <div className="px-4 py-2 border-b border-border/10 text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
+            <div className="px-4 py-2 border-b border-border/10 text-[10px] tracking-normal font-bold text-muted-foreground">
               Tools ({server.tools.length} discovered)
             </div>
             {server.tools.length === 0 ? (
@@ -242,10 +242,10 @@ function ServerCard({
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-mono text-foreground">{tool.originalName}</span>
                           <EffectBadge effect={declared ?? tool.effect} />
-                          {declared && <span className="text-[9px] font-mono text-emerald-300">declared</span>}
-                          <span className="text-[9px] font-mono text-muted-foreground">→ {tool.eclipseName}</span>
-                          {selected && activatable && <span className="text-[9px] text-primary">active</span>}
-                          {globMode && <span className="text-[9px] font-mono text-muted-foreground">selected by your include/exclude globs</span>}
+                          {declared && <span className="text-[10px] font-mono text-emerald-300">declared</span>}
+                          <span className="text-[10px] font-mono text-muted-foreground">→ {tool.eclipseName}</span>
+                          {selected && activatable && <span className="text-[10px] text-primary">active</span>}
+                          {globMode && <span className="text-[10px] font-mono text-muted-foreground">selected by your include/exclude globs</span>}
                         </div>
                         {tool.description && <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-2">{tool.description}</p>}
                         {tool.note && <p className="text-[10px] text-amber-300 mt-0.5">{tool.note}</p>}
@@ -787,17 +787,17 @@ function MCPSupplyChainPanel() {
                         <div key={`${p.source}:${p.package}`} className="flex flex-col gap-1 px-3 py-2">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[11px] font-mono text-foreground truncate">{p.package}</span>
-                            <span className={cn("text-[9px] font-bold uppercase", p.pinned ? "text-emerald-400" : "text-amber-300")}>
+                            <span className={cn("text-[10px] font-bold", p.pinned ? "text-emerald-400" : "text-amber-300")}>
                               {p.pinned ? "pinned" : "unpinned"}
                             </span>
-                            <span className="text-[9px] font-mono text-muted-foreground">{p.source}</span>
-                            <span className="text-[9px] font-mono text-muted-foreground" title="last reviewed, not live-checked">
+                            <span className="text-[10px] font-mono text-muted-foreground">{p.source}</span>
+                            <span className="text-[10px] font-mono text-muted-foreground" title="last reviewed, not live-checked">
                               reviewed {p.checkedAt}
                             </span>
                           </div>
                           {live ? (
-                            <div className="flex items-center gap-2 flex-wrap text-[9px] font-mono">
-                              <span className={cn("font-bold uppercase",
+                            <div className="flex items-center gap-2 flex-wrap text-[10px] font-mono">
+                              <span className={cn("font-bold",
                                 live.code === "blocked" ? "text-rose-400"
                                   : live.code === "unknown" ? "text-amber-300" : "text-emerald-400")}>
                                 live: {live.code}
@@ -811,7 +811,7 @@ function MCPSupplyChainPanel() {
                               <span className="text-muted-foreground">checked {live.checkedAt}</span>
                             </div>
                           ) : (
-                            <span className="text-[9px] font-mono text-muted-foreground/60">
+                            <span className="text-[10px] font-mono text-muted-foreground/60">
                               no live check recorded (the spawn path checks at launch)
                             </span>
                           )}
@@ -931,7 +931,7 @@ function FinanceWorkflowWizard({
                 )}
               >
                 {w.name}
-                {w.requiresProvisioning && <span className="ml-1 text-[9px] text-amber-400">unavailable</span>}
+                {w.requiresProvisioning && <span className="ml-1 text-[10px] text-amber-400">unavailable</span>}
               </button>
             ))}
           </div>
@@ -950,7 +950,7 @@ function FinanceWorkflowWizard({
                 </div>
               )}
               <div>
-                <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground mb-1">Steps</p>
+                <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-1">Steps</p>
                 <ol className="space-y-1">
                   {active.steps.map((s) => (
                     <li key={s.id} className="flex items-start gap-2 text-[11px]">
@@ -965,7 +965,7 @@ function FinanceWorkflowWizard({
               </div>
               {active.integrations.length > 0 && (
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground mb-1">Integrations needed</p>
+                  <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-1">Integrations needed</p>
                   <div className="flex flex-wrap gap-2">
                     {active.integrations.map((id) => {
                       const spec = byId.get(id);
@@ -974,18 +974,18 @@ function FinanceWorkflowWizard({
                         <div key={id} className="rounded-xl border border-border/30 px-3 py-2">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-[11px] text-foreground">{spec.label}</span>
-                            {!spec.verified && <span className="text-[9px] text-amber-300">template (unverified)</span>}
-                            {spec.verified && spec.community && <span className="text-[9px] text-muted-foreground">community</span>}
-                            {spec.oauth && <span className="text-[9px] text-sky-300">OAuth sign-in</span>}
+                            {!spec.verified && <span className="text-[10px] text-amber-300">template (unverified)</span>}
+                            {spec.verified && spec.community && <span className="text-[10px] text-muted-foreground">community</span>}
+                            {spec.oauth && <span className="text-[10px] text-sky-300">OAuth sign-in</span>}
                           </div>
                           <p className="text-[10px] text-muted-foreground mt-0.5 max-w-xs">{spec.purpose}</p>
                           {spec.verified && spec.verified_at && (
-                            <p className="text-[9px] text-muted-foreground/80 mt-0.5">
+                            <p className="text-[10px] text-muted-foreground/80 mt-0.5">
                               verified {spec.verified_at}{spec.verified_against ? ` against ${spec.verified_against}` : ""}
                             </p>
                           )}
-                          {spec.notes && <p className="text-[9px] text-muted-foreground/70 mt-0.5 max-w-xs">{spec.notes}</p>}
-                          {spec.secret_label && <p className="text-[9px] text-muted-foreground/80 mt-0.5">Needs: {spec.secret_label}</p>}
+                          {spec.notes && <p className="text-[10px] text-muted-foreground/70 mt-0.5 max-w-xs">{spec.notes}</p>}
+                          {spec.secret_label && <p className="text-[10px] text-muted-foreground/80 mt-0.5">Needs: {spec.secret_label}</p>}
                           <div className="flex items-center gap-1.5 mt-1.5">
                             <Button
                               size="sm" variant="outline" className="h-6 cursor-pointer rounded-lg text-[10px]"
@@ -1003,7 +1003,7 @@ function FinanceWorkflowWizard({
                             </Button>
                           </div>
                           {installMsg[id] && (
-                            <p className="text-[9px] text-emerald-300 mt-1 max-w-xs">{installMsg[id]}</p>
+                            <p className="text-[10px] text-emerald-300 mt-1 max-w-xs">{installMsg[id]}</p>
                           )}
                         </div>
                       );
@@ -1084,7 +1084,7 @@ function DiagGroup({ title, checks }: { title: string; checks: MCPDiagnosticView
   if (!checks.length) return null;
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground mb-1">{title}</p>
+      <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-1">{title}</p>
       <div className="space-y-1">
         {checks.map((c) => (
           <div key={`${title}:${c.code}`} className="flex items-start gap-2 text-[11px]">

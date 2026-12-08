@@ -254,7 +254,7 @@ export function TableGrid({
             <table className="w-full min-w-[760px] border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm">
                 <tr className="border-b border-white/10">
-                  <th className="w-10 px-2 py-2 text-center text-[7.5px] font-semibold uppercase tracking-wider text-muted-foreground">#</th>
+                  <th className="w-10 px-2 py-2 text-center text-[7.5px] font-semibold tracking-normal text-muted-foreground">#</th>
                   {columns.map((column, index) => (
                     <th key={column.id} className="group/head min-w-[150px] border-l border-white/5 px-1 py-1.5">
                       <div className="flex items-center gap-0.5">
@@ -262,7 +262,7 @@ export function TableGrid({
                           value={column.name}
                           onChange={(event) => renameColumn(index, event.target.value)}
                           onBlur={() => void commitColumns(columns)}
-                          className="min-w-0 flex-1 rounded bg-transparent px-1 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground outline-none hover:bg-white/5 focus:bg-white/5 focus:text-foreground"
+                          className="min-w-0 flex-1 rounded bg-transparent px-1 py-0.5 text-[10.5px] font-semibold tracking-wide text-muted-foreground outline-none hover:bg-white/5 focus:bg-white/5 focus:text-foreground"
                         />
                         <Button
                           type="button"
@@ -276,7 +276,7 @@ export function TableGrid({
                           <X size={10} />
                         </Button>
                       </div>
-                      <div className="px-1 text-[8px] text-muted-foreground/60">{column.type}</div>
+                      <div className="px-1 text-[10px] text-muted-foreground/60">{column.type}</div>
                     </th>
                   ))}
                   <th className="w-9 px-1 py-2" />
@@ -292,7 +292,7 @@ export function TableGrid({
                 )}
                 {visibleRows.map((row, rowIndex) => (
                   <tr key={row.id} className="group/row border-b border-white/5 last:border-0 hover:bg-white/[0.03]">
-                    <td className="px-2 py-0 text-center text-[9px] text-muted-foreground/70">{rowIndex + 1}</td>
+                    <td className="px-2 py-0 text-center text-[10px] text-muted-foreground/70">{rowIndex + 1}</td>
                     {columns.map((column) => (
                       <td key={column.id} className="border-l border-white/5 p-0">
                         {column.type === 'boolean' ? (

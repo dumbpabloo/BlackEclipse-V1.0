@@ -544,16 +544,16 @@ export function InvestorEyeScreen() {
             <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-primary" />
           </span>
           <div>
-            <div className="font-mono text-[12px] font-bold leading-none tracking-[0.24em] text-foreground">
+            <div className="font-mono text-[12px] font-bold leading-none tracking-normal text-foreground">
               INVESTOR EYE
             </div>
-            <div className="mt-1 font-mono text-[7px] uppercase leading-none tracking-[0.18em] text-muted-foreground/60">
+            <div className="mt-1 font-mono text-[10px] leading-none tracking-normal text-muted-foreground/60">
               Geospatial investment intelligence · Black Eclipse
             </div>
           </div>
         </div>
 
-        <div className="pointer-events-none hidden items-center gap-3 self-center rounded-full border border-white/[0.07] bg-black/35 px-3 py-1 font-mono text-[8px] uppercase tracking-[0.16em] text-muted-foreground/70 backdrop-blur-md lg:flex">
+        <div className="pointer-events-none hidden items-center gap-3 self-center rounded-full border border-white/[0.07] bg-black/35 px-3 py-1 font-mono text-[10px] tracking-normal text-muted-foreground/70 backdrop-blur-md lg:flex">
           <span className="flex items-center gap-1.5 text-primary">
             <span className={cn('h-1.5 w-1.5 rounded-full', loading ? 'bg-amber-400' : unavailable ? 'bg-red-400' : 'bg-primary animate-pulse')} />
             {loading ? 'LOADING' : unavailable ? 'NO FEED' : 'LIVE'}
@@ -573,16 +573,16 @@ export function InvestorEyeScreen() {
           <button
             type="button"
             onClick={() => setCommandOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-primary/30 bg-black/45 px-2 py-1.5 font-mono text-[8px] font-bold uppercase tracking-wider text-primary backdrop-blur-md hover:bg-primary/15 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg border border-primary/30 bg-black/45 px-2 py-1.5 font-mono text-[10px] font-bold tracking-normal text-primary backdrop-blur-md hover:bg-primary/15 cursor-pointer"
             title="Command palette (⌘K / Ctrl+K)"
           >
             <Command size={12} /> <span className="hidden sm:inline">Command</span>
-            <kbd className="rounded bg-black/50 px-1 text-[7px] text-primary/70">⌘K</kbd>
+            <kbd className="rounded bg-black/50 px-1 text-[10px] text-primary/70">⌘K</kbd>
           </button>
           <button
             type="button"
             onClick={() => setAskOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-black/45 px-2 py-1.5 font-mono text-[8px] font-bold uppercase tracking-wider text-foreground/85 backdrop-blur-md hover:border-primary/35 hover:text-primary cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-black/45 px-2 py-1.5 font-mono text-[10px] font-bold tracking-normal text-foreground/85 backdrop-blur-md hover:border-primary/35 hover:text-primary cursor-pointer"
             title="Ask the map in natural language"
           >
             <ScanEye size={12} /> <span className="hidden sm:inline">Ask</span>
@@ -590,7 +590,7 @@ export function InvestorEyeScreen() {
           <button
             type="button"
             onClick={() => void handleRefresh()}
-            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/45 px-2 py-1.5 font-mono text-[8px] uppercase tracking-wider text-muted-foreground backdrop-blur-md hover:border-primary/30 hover:text-foreground cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/45 px-2 py-1.5 font-mono text-[10px] tracking-normal text-muted-foreground backdrop-blur-md hover:border-primary/30 hover:text-foreground cursor-pointer"
             title="Refresh from sources (R)"
           >
             {refreshing ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
@@ -623,7 +623,7 @@ export function InvestorEyeScreen() {
           <button
             type="button"
             onClick={() => setFullPage(!fullPage)}
-            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/45 px-2 py-1.5 font-mono text-[8px] uppercase tracking-wider text-muted-foreground backdrop-blur-md hover:border-primary/30 hover:text-foreground cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/45 px-2 py-1.5 font-mono text-[10px] tracking-normal text-muted-foreground backdrop-blur-md hover:border-primary/30 hover:text-foreground cursor-pointer"
             title={fullPage ? 'Exit full map (Esc)' : 'Full map'}
           >
             {fullPage ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
@@ -632,7 +632,7 @@ export function InvestorEyeScreen() {
       </header>
 
       {highlightNote && (
-        <div className="pointer-events-auto absolute left-1/2 top-[62px] z-40 flex max-w-[80%] -translate-x-1/2 items-center gap-2 rounded border border-primary/25 bg-black/70 px-2.5 py-1 font-mono text-[8px] text-foreground backdrop-blur-md">
+        <div className="pointer-events-auto absolute left-1/2 top-[62px] z-40 flex max-w-[80%] -translate-x-1/2 items-center gap-2 rounded border border-primary/25 bg-black/70 px-2.5 py-1 font-mono text-[10px] text-foreground backdrop-blur-md">
           <span className="truncate">{highlightNote}</span>
           <button type="button" onClick={clearHighlights} className="text-muted-foreground hover:text-foreground cursor-pointer" aria-label="Clear highlights">
             <X size={9} />
@@ -643,17 +643,17 @@ export function InvestorEyeScreen() {
       {/* State banners — above the map, below the brand bar. */}
       <div className="pointer-events-none absolute inset-x-0 top-[58px] z-20 flex flex-col items-center gap-1">
         {unavailable && (
-          <div className="rounded border border-red-500/25 bg-black/70 px-2.5 py-1 font-mono text-[8px] uppercase tracking-wider text-red-300 backdrop-blur-md">
+          <div className="rounded border border-red-500/25 bg-black/70 px-2.5 py-1 font-mono text-[10px] tracking-normal text-red-300 backdrop-blur-md">
             Data unavailable{lastKnownAt ? ` · last known ${formatClock(lastKnownAt, displayTz)}` : ''}
           </div>
         )}
         {!loading && !unavailable && staleGeneratedAt && (
-          <div className="rounded border border-sky-500/25 bg-black/70 px-2.5 py-1 font-mono text-[8px] uppercase tracking-wider text-sky-200 backdrop-blur-md">
+          <div className="rounded border border-sky-500/25 bg-black/70 px-2.5 py-1 font-mono text-[10px] tracking-normal text-sky-200 backdrop-blur-md">
             Last known {formatClock(staleGeneratedAt, displayTz)} · refreshing
           </div>
         )}
         {switchingWindow && (
-          <div className="flex items-center gap-1.5 rounded border border-primary/30 bg-black/70 px-2.5 py-1 font-mono text-[8px] uppercase tracking-wider text-foreground backdrop-blur-md">
+          <div className="flex items-center gap-1.5 rounded border border-primary/30 bg-black/70 px-2.5 py-1 font-mono text-[10px] tracking-normal text-foreground backdrop-blur-md">
             <Loader2 size={10} className="animate-spin text-primary" />
             Loading {TIME_RANGES.find((r) => r.id === timeRange)?.label ?? `${hours}h`} · still showing {state?.windowHours}h
           </div>
@@ -661,7 +661,7 @@ export function InvestorEyeScreen() {
         {loading && (
           <div className="mt-[16vh] flex flex-col items-center gap-2">
             <DotGrid size={38} />
-            <span className="font-mono text-[8px] uppercase tracking-[0.22em] text-muted-foreground/70">
+            <span className="font-mono text-[10px] tracking-normal text-muted-foreground/70">
               Acquiring world state
             </span>
           </div>
@@ -726,7 +726,7 @@ export function InvestorEyeScreen() {
       )}
 
       {/* Bottom coordinate / attribution readouts, outside the panels. */}
-      <div className="pointer-events-none absolute bottom-[142px] left-[54px] z-10 hidden font-mono text-[7px] uppercase tracking-[0.16em] text-muted-foreground/55 md:block">
+      <div className="pointer-events-none absolute bottom-[142px] left-[54px] z-10 hidden font-mono text-[10px] tracking-normal text-muted-foreground/55 md:block">
         <div className="text-primary/60">{readoutCountry ? `${readoutCountry.name} · ${readoutCountry.region}` : 'NO TARGET · HOVER OR CLICK A COUNTRY'}</div>
         {targetCoords && (
           <div className="mt-0.5">
@@ -737,7 +737,7 @@ export function InvestorEyeScreen() {
           <div className="mt-0.5 max-w-[420px] text-amber-200/70">{coverage.explanation}</div>
         )}
       </div>
-      <div className="pointer-events-none absolute bottom-[142px] right-[54px] z-10 hidden text-right font-mono text-[7px] uppercase tracking-[0.16em] text-muted-foreground/45 md:block">
+      <div className="pointer-events-none absolute bottom-[142px] right-[54px] z-10 hidden text-right font-mono text-[10px] tracking-normal text-muted-foreground/45 md:block">
         <div>{state?.markets.length ?? 0} MARKETS · {rows.length} COUNTRIES · {scopedEvents.length} EVENTS</div>
         <div className="mt-0.5">NATURAL EARTH · JDDS · BLACK SURFACE</div>
       </div>
@@ -752,10 +752,10 @@ export function InvestorEyeScreen() {
           title="Open the top-ranked signal dossier"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[7px] font-bold uppercase tracking-[0.2em] text-primary">
+            <span className="font-mono text-[10px] font-bold tracking-normal text-primary">
               Top signal
             </span>
-            <span className="font-mono text-[7px] uppercase text-muted-foreground/55">
+            <span className="font-mono text-[10px] text-muted-foreground/55">
               {signals[0].event.severity}
             </span>
           </div>
@@ -764,7 +764,7 @@ export function InvestorEyeScreen() {
           </div>
           <div className="mt-1 flex flex-wrap gap-1">
             {signals[0].reasons.slice(0, 2).map((reason) => (
-              <span key={reason} className="rounded-sm border border-white/10 bg-white/[0.04] px-1 py-0.5 font-mono text-[7px] text-muted-foreground/70">
+              <span key={reason} className="rounded-sm border border-white/10 bg-white/[0.04] px-1 py-0.5 font-mono text-[10px] text-muted-foreground/70">
                 {reason}
               </span>
             ))}
@@ -799,9 +799,9 @@ export function InvestorEyeScreen() {
           <button
             type="button"
             onClick={() => setFullPage(false)}
-            className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/70 px-3 py-1.5 font-mono text-[9px] uppercase tracking-wider text-foreground backdrop-blur-md hover:border-primary/40 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/70 px-3 py-1.5 font-mono text-[10px] tracking-normal text-foreground backdrop-blur-md hover:border-primary/40 cursor-pointer"
           >
-            <Minimize2 size={12} /> Exit map <kbd className="rounded bg-white/10 px-1 text-[7px]">ESC</kbd>
+            <Minimize2 size={12} /> Exit map <kbd className="rounded bg-white/10 px-1 text-[10px]">ESC</kbd>
           </button>
         </div>
       )}

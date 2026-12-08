@@ -68,7 +68,7 @@ export function HistoryPanel({
       </div>
       {groups.map(([day, dayRuns]) => (
         <div key={day} className="space-y-0.5">
-          <div className="px-0.5 text-[10px] uppercase tracking-wide text-muted-foreground/40">{day}</div>
+          <div className="px-0.5 text-[10px] tracking-wide text-muted-foreground/40">{day}</div>
           {dayRuns.map((run) => (
             <button
               key={run.id}

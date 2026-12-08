@@ -627,7 +627,7 @@ export function OnboardingShell({
                 </ol>
 
                 <div className="mt-8 shrink-0 space-y-1 border-t border-white/[0.07] pt-4">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/40">
+                  <p className="font-mono text-[10px] tracking-normal text-muted-foreground/40">
                     Local setup · 127.0.0.1
                   </p>
                   <p className="text-[11px] leading-relaxed text-muted-foreground/50">

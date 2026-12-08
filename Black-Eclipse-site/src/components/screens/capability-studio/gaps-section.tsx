@@ -73,7 +73,7 @@ export function GapsSection() {
   return (
     <div className="glass-card rounded-xl p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
           <Sparkles size={12} /> Gaps &amp; offers
         </h2>
         <button
@@ -111,7 +111,7 @@ export function GapsSection() {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <AlertTriangle size={11} className="text-amber-300" />
                     <span className="truncate text-xs font-medium text-foreground">{row.need}</span>
-                    <span className="rounded-full border border-border/30 px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground">
+                    <span className="rounded-full border border-border/30 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                       {row.kind}
                     </span>
                   </div>

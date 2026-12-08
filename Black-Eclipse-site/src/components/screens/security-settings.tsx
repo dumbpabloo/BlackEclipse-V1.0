@@ -153,7 +153,7 @@ export function SecuritySettingsPanel() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[12px]">{String(a.actionSummary ?? a.tool ?? id)}</div>
                     {risk && (
-                      <span className={`mt-1 inline-block rounded border px-1.5 py-0.5 text-[10px] uppercase ${RISK_TONE[risk] ?? RISK_TONE.medium}`}>
+                      <span className={`mt-1 inline-block rounded border px-1.5 py-0.5 text-[10px] ${RISK_TONE[risk] ?? RISK_TONE.medium}`}>
                         {risk}
                       </span>
                     )}
@@ -229,7 +229,7 @@ export function SecuritySettingsPanel() {
 function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="rounded-xl border border-border/20 glass-card-subtle px-3 py-2">
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground/60">{label}</div>
+      <div className="text-[10px] tracking-wide text-muted-foreground/60">{label}</div>
       <div className={`mt-0.5 text-[13px] font-medium ${tone ?? ""}`}>{value}</div>
     </div>
   );

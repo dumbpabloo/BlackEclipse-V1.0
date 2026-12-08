@@ -108,7 +108,7 @@ export function MonthCalendarCard({ trades, onSelectDay }: MonthCalendarCardProp
             <button
               onClick={goPrev}
               aria-label="Previous month"
-              className="rounded-lg p-1 text-muted-foreground transition-all hover:bg-accent/40 hover:text-primary cursor-pointer"
+              className="rounded-lg p-1 text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:bg-accent/40 hover:text-primary cursor-pointer"
             >
               <ChevronLeft size={13} />
             </button>
@@ -116,7 +116,7 @@ export function MonthCalendarCard({ trades, onSelectDay }: MonthCalendarCardProp
             <button
               onClick={goNext}
               aria-label="Next month"
-              className="rounded-lg p-1 text-muted-foreground transition-all hover:bg-accent/40 hover:text-primary cursor-pointer"
+              className="rounded-lg p-1 text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:bg-accent/40 hover:text-primary cursor-pointer"
             >
               <ChevronRight size={13} />
             </button>

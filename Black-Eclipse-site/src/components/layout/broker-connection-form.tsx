@@ -107,7 +107,7 @@ export function ConnectionForm({
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
         <label className="col-span-2 space-y-1">
-          <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Broker type</span>
+          <span className="text-[10px] tracking-normal text-muted-foreground">Broker type</span>
           {allowKindChange ? (
             <Select
               value={kind}
@@ -146,13 +146,13 @@ export function ConnectionForm({
             </p>
           )}
           {allowKindChange && selected && !selected.available && (
-            <span className="block text-[9px] text-amber-200/80">
+            <span className="block text-[10px] text-amber-200/80">
               {selected.unavailableReason ?? "This broker is unavailable on this host."}
             </span>
           )}
         </label>
         <label className="col-span-2 space-y-1">
-          <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Label</span>
+          <span className="text-[10px] tracking-normal text-muted-foreground">Label</span>
           <input
             value={label}
             onChange={(event) => setLabel(event.target.value)}
@@ -161,7 +161,7 @@ export function ConnectionForm({
           />
         </label>
         <label className="space-y-1">
-          <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Mode</span>
+          <span className="text-[10px] tracking-normal text-muted-foreground">Mode</span>
           <Select
             value={mode}
             onValueChange={(value) => setMode(value === "live" ? "live" : "demo")}
@@ -178,7 +178,7 @@ export function ConnectionForm({
           </Select>
         </label>
         <label className="space-y-1">
-          <span className="text-[9px] uppercase tracking-widest text-muted-foreground">
+          <span className="text-[10px] tracking-normal text-muted-foreground">
             Max margin / order (live)
           </span>
           <input
@@ -190,14 +190,14 @@ export function ConnectionForm({
         </label>
         {(isMt5 || isBridge) && (
           <label className="space-y-1">
-            <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Magic</span>
+            <span className="text-[10px] tracking-normal text-muted-foreground">Magic</span>
             <input value={magic} onChange={(event) => setMagic(event.target.value)} className={inputClass} />
           </label>
         )}
         {isBridge && (
           <>
             <label className="col-span-2 space-y-1">
-              <span className="text-[9px] uppercase tracking-widest text-muted-foreground">
+              <span className="text-[10px] tracking-normal text-muted-foreground">
                 Bridge URL
               </span>
               <input
@@ -208,7 +208,7 @@ export function ConnectionForm({
               />
             </label>
             <label className="col-span-2 space-y-1">
-              <span className="text-[9px] uppercase tracking-widest text-muted-foreground">
+              <span className="text-[10px] tracking-normal text-muted-foreground">
                 Secret name (env var or secret:// ref, optional)
               </span>
               <input
@@ -222,7 +222,7 @@ export function ConnectionForm({
         )}
         {isMt5 && (
           <label className="col-span-2 space-y-1">
-            <span className="text-[9px] uppercase tracking-widest text-muted-foreground">Terminal path</span>
+            <span className="text-[10px] tracking-normal text-muted-foreground">Terminal path</span>
             <input
               value={terminalPath}
               onChange={(event) => setTerminalPath(event.target.value)}
@@ -233,7 +233,7 @@ export function ConnectionForm({
         {isRest && (
           <>
             <label className="col-span-2 space-y-1">
-              <span className="text-[9px] uppercase tracking-widest text-muted-foreground">
+              <span className="text-[10px] tracking-normal text-muted-foreground">
                 {isIbkr ? "Client Portal gateway URL" : "API base URL (optional)"}
               </span>
               <input
@@ -245,7 +245,7 @@ export function ConnectionForm({
             </label>
             {isAlpaca && (
               <label className="col-span-2 space-y-1">
-                <span className="text-[9px] uppercase tracking-widest text-muted-foreground">
+                <span className="text-[10px] tracking-normal text-muted-foreground">
                   Market-data base URL
                 </span>
                 <input
@@ -257,7 +257,7 @@ export function ConnectionForm({
               </label>
             )}
             <label className="col-span-2 space-y-1">
-              <span className="text-[9px] uppercase tracking-widest text-muted-foreground">
+              <span className="text-[10px] tracking-normal text-muted-foreground">
                 Credential name (env var or secret:// ref)
               </span>
               <input
@@ -274,7 +274,7 @@ export function ConnectionForm({
               />
             </label>
             <label className="col-span-2 space-y-1">
-              <span className="text-[9px] uppercase tracking-widest text-muted-foreground">
+              <span className="text-[10px] tracking-normal text-muted-foreground">
                 Broker account id (optional)
               </span>
               <input
@@ -285,7 +285,7 @@ export function ConnectionForm({
               />
             </label>
             <label className="col-span-2 space-y-1">
-              <span className="text-[9px] uppercase tracking-widest text-muted-foreground">
+              <span className="text-[10px] tracking-normal text-muted-foreground">
                 Quote asset for spot closes (optional)
               </span>
               <input

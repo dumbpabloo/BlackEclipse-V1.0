@@ -114,7 +114,7 @@ export function InvestorEyeWidget({ placement }: { placement: WidgetPlacement })
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <Dot source={t.source} loading={loading} />
-          <span className="font-mono text-[9px] text-muted-foreground">{loading ? 'LOADING' : t.source}</span>
+          <span className="font-mono text-[10px] text-muted-foreground">{loading ? 'LOADING' : t.source}</span>
         </div>
       </div>
 
@@ -131,7 +131,7 @@ export function InvestorEyeWidget({ placement }: { placement: WidgetPlacement })
         </div>
       ) : (
         <>
-          <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] font-mono text-muted-foreground">
+          <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono text-muted-foreground">
             <span><span className="text-foreground">{events.length}</span> events</span>
             <span><span className="text-rose-400">{critical}</span> high/critical</span>
             <span><span className="text-foreground">{countries}</span> countries</span>
@@ -152,21 +152,21 @@ export function InvestorEyeWidget({ placement }: { placement: WidgetPlacement })
                     <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: sev }} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[9px] text-muted-foreground">{formatClock(e.publishedAt, tz)}</span>
+                        <span className="font-mono text-[10px] text-muted-foreground">{formatClock(e.publishedAt, tz)}</span>
                         <span
-                          className="rounded-sm px-1 text-[8px] font-bold uppercase tracking-wide"
+                          className="rounded-sm px-1 text-[10px] font-bold tracking-wide"
                           style={{ color: sev, backgroundColor: `${sev}1f` }}
                         >
                           {TYPE_LABEL[e.eventType] ?? e.eventType}
                         </span>
                         {e.sourceCount > 1 && (
-                          <span className="font-mono text-[8px] text-muted-foreground/70">×{e.sourceCount}</span>
+                          <span className="font-mono text-[10px] text-muted-foreground/70">×{e.sourceCount}</span>
                         )}
                       </div>
                       <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-foreground">
                         {e.headline ?? formatEventTitle(e.title, e.placeName)}
                       </p>
-                      <p className="mt-0.5 truncate text-[9px] text-muted-foreground/70">
+                      <p className="mt-0.5 truncate text-[10px] text-muted-foreground/70">
                         {e.countries.slice(0, 3).join(', ') || 'location unknown'}
                       </p>
                     </div>

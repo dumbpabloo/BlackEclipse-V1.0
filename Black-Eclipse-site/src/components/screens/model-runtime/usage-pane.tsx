@@ -37,7 +37,7 @@ export function UsagePane({ usage }: { usage: RuntimeUsageView | null }) {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {cards.map((c) => (
           <div key={c.label} className="glass-card-subtle rounded-xl p-3">
-            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{c.label}</div>
+            <div className="text-[10px] tracking-wide text-muted-foreground">{c.label}</div>
             <div className="mt-0.5 text-[15px] font-semibold text-foreground">{c.value}</div>
           </div>
         ))}
@@ -47,7 +47,7 @@ export function UsagePane({ usage }: { usage: RuntimeUsageView | null }) {
         <section className="glass-card overflow-x-auto rounded-2xl p-1">
           <table className="w-full min-w-[640px] border-collapse text-[12px] text-foreground">
             <thead>
-              <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+              <tr className="text-left text-[11px] tracking-wide text-muted-foreground">
                 <th className="px-3 py-2 font-semibold">{t('modelRuntime.col.model')}</th>
                 <th className="px-3 py-2 font-semibold">{t('modelRuntime.col.task')}</th>
                 <th className="px-3 py-2 font-semibold">{t('modelRuntime.col.tokens')}</th>

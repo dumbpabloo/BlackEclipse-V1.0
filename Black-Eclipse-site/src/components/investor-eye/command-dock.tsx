@@ -75,8 +75,8 @@ export function CommandDock({
         {/* WINDOW */}
         <section className="px-3 py-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[8px] font-bold uppercase tracking-[0.2em] text-primary/80">Window</span>
-            <span className="font-mono text-[8px] text-muted-foreground/60">
+            <span className="font-mono text-[10px] font-bold tracking-normal text-primary/80">Window</span>
+            <span className="font-mono text-[10px] text-muted-foreground/60">
               {events.length} EVENTS · {windowHours}H
             </span>
           </div>
@@ -88,7 +88,7 @@ export function CommandDock({
                 onClick={() => onTimeRange(range.id as TimeRangeId)}
                 aria-pressed={timeRange === range.id}
                 className={cn(
-                  'rounded border px-1.5 py-0.5 font-mono text-[8px] font-bold transition-colors cursor-pointer',
+                  'rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold transition-colors cursor-pointer',
                   timeRange === range.id
                     ? 'border-primary/45 bg-primary/15 text-primary'
                     : 'border-transparent text-muted-foreground/70 hover:border-white/10 hover:text-foreground',
@@ -112,7 +112,7 @@ export function CommandDock({
               />
             ))}
           </div>
-          <div className="mt-0.5 flex justify-between font-mono text-[7px] text-muted-foreground/40">
+          <div className="mt-0.5 flex justify-between font-mono text-[10px] text-muted-foreground/40">
             <span>-{windowHours}H</span>
             <span>NOW</span>
           </div>
@@ -121,14 +121,14 @@ export function CommandDock({
         {/* SCOPE */}
         <section className="px-3 py-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1 font-mono text-[8px] font-bold uppercase tracking-[0.2em] text-primary/80">
+            <span className="flex items-center gap-1 font-mono text-[10px] font-bold tracking-normal text-primary/80">
               <Target size={9} /> Scope
             </span>
             {targetIso ? (
               <button
                 type="button"
                 onClick={() => onRadius(0)}
-                className="flex items-center gap-0.5 font-mono text-[7px] text-muted-foreground/60 hover:text-foreground cursor-pointer"
+                className="flex items-center gap-0.5 font-mono text-[10px] text-muted-foreground/60 hover:text-foreground cursor-pointer"
                 aria-label="Clear focus radius"
               >
                 <X size={8} /> OFF
@@ -139,8 +139,8 @@ export function CommandDock({
             <>
               <div className="mt-1 flex items-baseline gap-1.5">
                 <span className="font-mono text-[13px] font-bold text-primary">{targetIso}</span>
-                <span className="min-w-0 truncate text-[9px] text-muted-foreground">{targetName}</span>
-                <span className="ml-auto shrink-0 font-mono text-[8px] text-muted-foreground/60">
+                <span className="min-w-0 truncate text-[10px] text-muted-foreground">{targetName}</span>
+                <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground/60">
                   {radiusKm > 0 ? `${scopedCount} in ${radiusKm}km` : 'radius off'}
                 </span>
               </div>
@@ -151,7 +151,7 @@ export function CommandDock({
                     type="button"
                     onClick={() => onRadius(km)}
                     className={cn(
-                      'rounded border px-1.5 py-0.5 font-mono text-[8px] transition-colors cursor-pointer',
+                      'rounded border px-1.5 py-0.5 font-mono text-[10px] transition-colors cursor-pointer',
                       radiusKm === km
                         ? 'border-primary/45 bg-primary/15 text-primary'
                         : 'border-white/10 text-muted-foreground/70 hover:border-primary/30 hover:text-foreground',
@@ -164,10 +164,10 @@ export function CommandDock({
             </>
           ) : (
             <div className="mt-1">
-              <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted-foreground/55">
+              <div className="font-mono text-[10px] tracking-normal text-muted-foreground/55">
                 No target selected
               </div>
-              <div className="mt-0.5 text-[8px] text-muted-foreground/40">
+              <div className="mt-0.5 text-[10px] text-muted-foreground/40">
                 Click a country to scope events, exposure and signals.
               </div>
             </div>
@@ -179,16 +179,16 @@ export function CommandDock({
           <button
             type="button"
             onClick={onCommand}
-            className="flex items-center gap-1.5 rounded-lg border border-primary/35 bg-primary/10 px-2.5 py-1.5 font-mono text-[9px] font-bold uppercase tracking-wider text-primary hover:bg-primary/20 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg border border-primary/35 bg-primary/10 px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-normal text-primary hover:bg-primary/20 cursor-pointer"
             title="Command palette (⌘K)"
           >
             <Command size={12} /> Command
-            <kbd className="rounded bg-black/40 px-1 text-[7px] text-primary/70">⌘K</kbd>
+            <kbd className="rounded bg-black/40 px-1 text-[10px] text-primary/70">⌘K</kbd>
           </button>
           <button
             type="button"
             onClick={() => onMapMode(mapMode === '2d' ? 'globe' : '2d')}
-            className="flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1.5 font-mono text-[8px] uppercase tracking-wider text-muted-foreground hover:border-primary/30 hover:text-foreground cursor-pointer"
+            className="flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1.5 font-mono text-[10px] tracking-normal text-muted-foreground hover:border-primary/30 hover:text-foreground cursor-pointer"
             title="Switch projection"
           >
             <Globe2 size={11} /> {mapMode === '2d' ? 'Globe' : 'Map'}
@@ -198,7 +198,7 @@ export function CommandDock({
             onClick={onToggleHeat}
             aria-pressed={heatOn}
             className={cn(
-              'flex items-center gap-1 rounded-lg border px-2 py-1.5 font-mono text-[8px] uppercase tracking-wider cursor-pointer',
+              'flex items-center gap-1 rounded-lg border px-2 py-1.5 font-mono text-[10px] tracking-normal cursor-pointer',
               heatOn
                 ? 'border-orange-400/40 bg-orange-400/10 text-orange-200'
                 : 'border-white/10 text-muted-foreground hover:border-primary/30 hover:text-foreground',
@@ -210,7 +210,7 @@ export function CommandDock({
           <div className="ml-2 hidden xl:flex items-center gap-1.5">
             <Layers2 size={10} className="text-muted-foreground/50" />
             {SEVERITY_ORDER.map((severity) => (
-              <span key={severity} className="flex items-center gap-0.5 font-mono text-[7px] uppercase text-muted-foreground/55">
+              <span key={severity} className="flex items-center gap-0.5 font-mono text-[10px] text-muted-foreground/55">
                 <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: SEVERITY_COLORS[severity] }} />
                 {severity[0]}
               </span>

@@ -153,7 +153,7 @@ export function MarketDataConsole() {
                   return (
                     <div key={p.id} className="flex items-center gap-2 rounded-lg border border-white/10 glass-card-subtle px-3 py-1.5">
                       <span className={cn(
-                        "rounded-md border px-1.5 py-0.5 text-[9px] uppercase tracking-wide",
+                        "rounded-md border px-1.5 py-0.5 text-[10px] tracking-wide",
                         p.implemented ? "border-emerald-400/20 text-emerald-400/90" : "border-white/10 text-muted-foreground",
                       )}>
                         {p.implemented ? "live" : "declared"}
@@ -222,7 +222,7 @@ export function MarketDataConsole() {
 function Section({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="mt-4">
-      <p className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+      <p className="flex items-center gap-1.5 text-[10px] font-medium tracking-wide text-muted-foreground">
         {icon} {title}
       </p>
       <div className="mt-2">{children}</div>
@@ -233,7 +233,7 @@ function Section({ title, icon, children }: { title: string; icon: React.ReactNo
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "warn" }) {
   return (
     <div className="rounded-xl border border-white/10 glass-card-subtle px-3 py-2">
-      <p className="text-[9px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-wide text-muted-foreground">{label}</p>
       <p className={cn("mt-0.5 text-sm font-medium tabular-nums", tone === "warn" && "text-amber-400/90")}>{value}</p>
     </div>
   );

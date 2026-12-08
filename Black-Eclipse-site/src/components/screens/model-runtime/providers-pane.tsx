@@ -24,7 +24,7 @@ export function ProvidersPane({ providers, models, health }: Props) {
   }
   return (
     <div className="glass-card rounded-2xl p-1">
-      <div className="grid grid-cols-[1.4fr_1fr_0.6fr_0.9fr_0.9fr] gap-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="grid grid-cols-[1.4fr_1fr_0.6fr_0.9fr_0.9fr] gap-2 px-3 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground">
         <span>{t('modelRuntime.col.provider')}</span>
         <span>{t('modelRuntime.col.kind')}</span>
         <span>{t('modelRuntime.col.models')}</span>

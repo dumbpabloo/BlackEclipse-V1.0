@@ -140,7 +140,7 @@ function CueRow({ name }: { name: SoundName }) {
         <div className="min-w-0">
           <p className="text-xs font-semibold text-foreground flex items-center gap-2">
             {def.label}
-            {customized && <span className="text-[9px] font-bold text-primary border border-primary/30 rounded-full px-1.5 py-0.5">custom</span>}
+            {customized && <span className="text-[10px] font-bold text-primary border border-primary/30 rounded-full px-1.5 py-0.5">custom</span>}
           </p>
           <p className="text-[10px] text-muted-foreground/70 mt-0.5">{def.hint}</p>
         </div>
@@ -277,7 +277,7 @@ export function SoundSettingsPanel() {
                 aria-pressed={prefs.mode === m.id}
                 onClick={() => setMode(m.id)}
                 className={cn(
-                  "flex flex-col items-start gap-0.5 px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-40",
+                  "flex flex-col items-start gap-0.5 px-3 py-2.5 rounded-xl border text-left transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-40",
                   prefs.mode === m.id
                     ? "bg-primary/10 border-primary/40 shadow-sm shadow-primary/10"
                     : "border-border/40 hover:border-border",
@@ -322,7 +322,7 @@ export function SoundSettingsPanel() {
           <div className="flex items-center gap-2">
             <Volume2 size={13} className="text-primary" />
             <Label className="text-xs font-semibold">AI result voice</Label>
-            <span className="text-[9px] font-bold uppercase tracking-widest text-primary/80 border border-primary/30 rounded-full px-1.5 py-0.5">
+            <span className="text-[10px] font-bold tracking-normal text-primary/80 border border-primary/30 rounded-full px-1.5 py-0.5">
               recommended: Soft chime
             </span>
           </div>
@@ -343,7 +343,7 @@ export function SoundSettingsPanel() {
                     sound.play("message");
                   }}
                   className={cn(
-                    "flex items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer",
+                    "flex items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                     active
                       ? "bg-primary/10 border-primary/40 shadow-sm shadow-primary/10"
                       : "border-border/30 hover:border-border/60",
@@ -390,7 +390,7 @@ export function SoundSettingsPanel() {
                 aria-pressed={active}
                 onClick={() => auditionPack(pack.id)}
                 className={cn(
-                  "flex items-start gap-3 px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-40",
+                  "flex items-start gap-3 px-3 py-2.5 rounded-xl border text-left transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-40",
                   active
                     ? "bg-primary/10 border-primary/40 shadow-sm shadow-primary/10"
                     : "border-border/30 hover:border-border/60",

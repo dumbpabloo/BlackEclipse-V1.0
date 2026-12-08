@@ -69,7 +69,7 @@ function CtaButton({
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-white/80 transition-colors hover:border-white/30 hover:bg-white/[0.08] hover:text-white',
+        'inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[10px] font-medium tracking-normal text-white/80 transition-colors hover:border-white/30 hover:bg-white/[0.08] hover:text-white',
         className,
       )}
     >
@@ -93,7 +93,7 @@ function GhostButton({
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-foreground/80 transition-colors hover:border-white/20 hover:text-foreground',
+        'inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[10px] font-medium tracking-normal text-foreground/80 transition-colors hover:border-white/20 hover:text-foreground',
         className,
       )}
     >
@@ -152,7 +152,7 @@ export function MarketHero({ data }: { data: HomeData }) {
       <div className="relative mt-4 flex flex-wrap items-center gap-2">
         <CtaButton onClick={() => navigateTo({ tab: 'portfolio' })}>Open portfolio</CtaButton>
         <GhostButton onClick={() => navigateTo({ tab: 'heatmap' })}>Market pulse</GhostButton>
-        <span className="ml-auto text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">
+        <span className="ml-auto text-[10px] tracking-normal text-muted-foreground/50">
           Refreshed {formatAge(data.updatedAt)}
         </span>
       </div>
@@ -232,7 +232,7 @@ export function PortfolioHealthCard({ data }: { data: HomeData }) {
               ]}
             />
             <p className="mt-3 border-t border-white/5 pt-3 text-[11px] leading-relaxed text-muted-foreground">
-              <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-white/45">Key takeaway · </span>
+              <span className="text-[10px] font-medium tracking-normal text-white/45">Key takeaway · </span>
               {takeaway}
             </p>
           </div>
@@ -281,7 +281,7 @@ export function LeadershipCard({ data }: { data: HomeData }) {
           <div className="mt-4 space-y-1.5">
             {data.signals.slice(0, 4).map((signal, index) => (
               <div key={signal.name} className="flex items-center gap-2 rounded-lg border border-white/5 bg-white/[0.02] px-2.5 py-1.5">
-                <span className="w-3 shrink-0 text-[9px] tabular-nums text-muted-foreground/50">{index + 1}</span>
+                <span className="w-3 shrink-0 text-[10px] tabular-nums text-muted-foreground/50">{index + 1}</span>
                 <span className="min-w-0 flex-1 truncate text-[11px] text-foreground/85">{signal.name}</span>
                 {signal.topSymbol && (
                   <SymbolChip symbol={signal.topSymbol} onClick={() => openChart(signal.topSymbol!)} />
@@ -308,7 +308,7 @@ export function RegimeCard({ data }: { data: HomeData }) {
         title={data.regime?.label ?? 'Unavailable'}
         right={(
           <div className="flex items-center gap-2">
-            {data.benchmark && <span className="hidden text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50 sm:inline">{data.benchmark.label}</span>}
+            {data.benchmark && <span className="hidden text-[10px] tracking-normal text-muted-foreground/50 sm:inline">{data.benchmark.label}</span>}
             <Pill tone={data.regimeTone}>{TONE_LABEL[data.regimeTone]}</Pill>
           </div>
         )}
@@ -325,11 +325,11 @@ export function RegimeCard({ data }: { data: HomeData }) {
             <span className="text-2xl font-semibold tabular-nums text-foreground">
               {regime?.score == null ? '—' : regime.score.toFixed(2)}
             </span>
-            <span className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground/60">
+            <span className="text-[10px] tracking-normal text-muted-foreground/60">
               score · {regime ? Math.round(regime.confidence * 100) : 0}% confidence
             </span>
           </div>
-          <span className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">
+          <span className="text-[10px] tracking-normal text-muted-foreground/50">
             {regime?.asOf ? `as of ${formatAge(regime.asOf)}` : 'timestamp unavailable'}
           </span>
         </div>
@@ -339,7 +339,7 @@ export function RegimeCard({ data }: { data: HomeData }) {
         {data.benchmark ? (
           <WeatherLine closes={data.benchmark.closes} dates={data.benchmark.dates} stale={data.benchmark.stale} />
         ) : (
-          <div className="flex h-40 items-center justify-center rounded-xl border border-white/5 bg-white/[0.02] text-[10px] uppercase tracking-[0.14em] text-muted-foreground/50">
+          <div className="flex h-40 items-center justify-center rounded-xl border border-white/5 bg-white/[0.02] text-[10px] tracking-normal text-muted-foreground/50">
             benchmark history unavailable
           </div>
         )}
@@ -373,7 +373,7 @@ export function AttentionCard({ data }: { data: HomeData }) {
     <HomeCard className="md:col-span-2 lg:col-span-6">
       <CardTitle
         eyebrow="What needs attention"
-        right={<span className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">trend classified</span>}
+        right={<span className="text-[10px] tracking-normal text-muted-foreground/50">trend classified</span>}
       />
       {data.holdingsCount === 0 ? (
         <UnavailableNote className="mt-4">
@@ -391,7 +391,7 @@ export function AttentionCard({ data }: { data: HomeData }) {
             return (
               <div key={bucket.name} className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-medium tracking-normal text-muted-foreground">
                     <Icon size={12} className={TONE_TEXT[bucket.tone]} />
                     {bucket.name}
                   </span>
@@ -405,7 +405,7 @@ export function AttentionCard({ data }: { data: HomeData }) {
                   {bucket.rows.length > 6 && <span className="text-[10px] text-muted-foreground/50">+{bucket.rows.length - 6}</span>}
                 </div>
                 {bucket.rows[0] && !data.positionsLoading && (
-                  <p className="mt-2 truncate text-[9px] text-muted-foreground/60">
+                  <p className="mt-2 truncate text-[10px] text-muted-foreground/60">
                     Top weight: {bucket.rows[0].symbol} · {formatPct(bucket.rows[0].weightPct)}
                   </p>
                 )}
@@ -415,7 +415,7 @@ export function AttentionCard({ data }: { data: HomeData }) {
         </div>
       )}
       {data.holdingsCount > 0 && (
-        <p className="mt-3 text-[9px] uppercase tracking-[0.12em] text-muted-foreground/45">
+        <p className="mt-3 text-[10px] tracking-normal text-muted-foreground/45">
           Click a symbol to open its chart
         </p>
       )}
@@ -447,12 +447,12 @@ export function PortfolioWatchCard({ data }: { data: HomeData }) {
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] font-medium text-foreground">{holding.symbol}</span>
-                  <span className="block truncate text-[9px] text-muted-foreground/70">{holding.name}</span>
+                  <span className="block truncate text-[10px] text-muted-foreground/70">{holding.name}</span>
                 </span>
                 <span className="text-right">
                   <ChangeText value={holding.changePercent} className="text-[10px]" />
                   {!data.positionsLoading && (
-                    <span className="mt-0.5 block text-[9px] tabular-nums text-muted-foreground/60">{formatPct(holding.weightPct)}</span>
+                    <span className="mt-0.5 block text-[10px] tabular-nums text-muted-foreground/60">{formatPct(holding.weightPct)}</span>
                   )}
                 </span>
               </button>
@@ -499,16 +499,16 @@ export function WatchlistRadarCard({ data }: { data: HomeData }) {
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] font-medium text-foreground">{row.symbol}</span>
-                  <span className="block truncate text-[9px] text-muted-foreground/70">{row.name}</span>
+                  <span className="block truncate text-[10px] text-muted-foreground/70">{row.name}</span>
                 </span>
                 <span className="text-right">
                   <span className="block text-[10px] tabular-nums text-foreground/80">{formatPrice(row.price, row.currency)}</span>
-                  <ChangeText value={row.changePercent} className="text-[9px]" digits={2} />
+                  <ChangeText value={row.changePercent} className="text-[10px]" digits={2} />
                 </span>
               </button>
             ))}
           </div>
-          <p className="mt-auto pt-3 text-[9px] uppercase tracking-[0.12em] text-muted-foreground/45">
+          <p className="mt-auto pt-3 text-[10px] tracking-normal text-muted-foreground/45">
             Unheld names · latest session
           </p>
         </>
@@ -588,22 +588,6 @@ export function UniverseCard({ data }: { data: HomeData }) {
           tone={data.universe.advancing > data.universe.tracked / 2 ? 'bullish' : 'neutral'}
         />
       </div>
-      <div className="relative mt-4 h-16 overflow-hidden rounded-xl border border-white/5 bg-gradient-to-br from-white/[0.05] to-transparent">
-        <svg viewBox="0 0 160 60" className="absolute inset-0 h-full w-full" aria-hidden>
-          <defs>
-            <linearGradient id="universe-bars" x1="0" y1="1" x2="0" y2="0">
-              <stop offset="0%" stopColor="#f8fafc" stopOpacity="0.05" />
-              <stop offset="100%" stopColor="#f8fafc" stopOpacity="0.6" />
-            </linearGradient>
-          </defs>
-          {[12, 26, 40, 54, 68, 82, 96, 110, 124, 138].map((x, index) => {
-            const height = 10 + ((index * 17) % 34);
-            return <rect key={x} x={x} y={56 - height} width="5" height={height} rx="1.5" fill="url(#universe-bars)" />;
-          })}
-          <path d="M4 48 C30 44, 42 30, 62 34 S96 18, 116 22 S140 10, 156 8" fill="none" stroke="#e5e7eb" strokeOpacity="0.55" strokeWidth="1.2" />
-        </svg>
-        <div className="absolute inset-0 bg-gradient-to-r from-black/20 via-transparent to-black/20" />
-      </div>
       <div className="mt-4 flex items-center gap-2">
         <CtaButton onClick={() => navigateTo({ tab: 'discovery' })}>Open screener</CtaButton>
         <GhostButton onClick={() => navigateTo({ tab: 'heatmap' })}>Open heatmap</GhostButton>
@@ -619,11 +603,11 @@ export function AlertsCard({ data }: { data: HomeData }) {
       <div className="mt-3 flex items-center gap-4">
         <div>
           <p className="text-lg font-semibold tabular-nums text-foreground">{data.activeAlerts}</p>
-          <p className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">active watches</p>
+          <p className="text-[10px] tracking-normal text-muted-foreground/60">active watches</p>
         </div>
         <div>
           <p className="text-lg font-semibold tabular-nums text-foreground">{data.alerts.length}</p>
-          <p className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">total watches</p>
+          <p className="text-[10px] tracking-normal text-muted-foreground/60">total watches</p>
         </div>
       </div>
       <div className="mt-3 flex-1 space-y-1.5">
@@ -636,9 +620,9 @@ export function AlertsCard({ data }: { data: HomeData }) {
             <div key={alert.id} className="flex items-center gap-2 rounded-lg border border-white/5 bg-white/[0.02] px-2.5 py-1.5">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[11px] text-foreground/85">{alert.name}</span>
-                <span className="block truncate text-[9px] text-muted-foreground/60">{alert.symbols.join(', ')}</span>
+                <span className="block truncate text-[10px] text-muted-foreground/60">{alert.symbols.join(', ')}</span>
               </span>
-              <span className="shrink-0 text-right text-[9px] text-muted-foreground/60">
+              <span className="shrink-0 text-right text-[10px] text-muted-foreground/60">
                 {alert.lastFiredAt ? formatAge(alert.lastFiredAt) : alert.status}
               </span>
             </div>
@@ -657,11 +641,11 @@ export function MarketTapeStrip({ data }: { data: HomeData }) {
   if (top.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="inline-flex items-center gap-1.5 text-[9px] uppercase tracking-[0.14em] text-muted-foreground/50">
+      <span className="inline-flex items-center gap-1.5 text-[10px] tracking-normal text-muted-foreground/50">
         <Sparkles size={11} className="text-white/50" /> Tape
       </span>
       {top.map((signal) => (
-        <span key={signal.name} className="inline-flex items-center gap-1.5 rounded-full border border-white/5 bg-white/[0.02] px-2 py-0.5 text-[9px] text-muted-foreground">
+        <span key={signal.name} className="inline-flex items-center gap-1.5 rounded-full border border-white/5 bg-white/[0.02] px-2 py-0.5 text-[10px] text-muted-foreground">
           <span className="max-w-[8rem] truncate">{signal.name}</span>
           <span className={cn('tabular-nums', TONE_TEXT[toneForChange(signal.change)])}>{formatSignedPct(signal.change)}</span>
         </span>
@@ -672,7 +656,7 @@ export function MarketTapeStrip({ data }: { data: HomeData }) {
 
 export function DashboardFooter({ data }: { data: HomeData }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1 text-[9px] uppercase tracking-[0.12em] text-muted-foreground/40">
+    <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1 text-[10px] tracking-normal text-muted-foreground/40">
       <span className="inline-flex items-center gap-1.5">
         <ChartLine size={11} />
         {data.marketLabel} · {data.trackedLabel === 'markets' ? 'market breadth' : 'sector breadth'}

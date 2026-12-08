@@ -58,7 +58,7 @@ export function DriftStatusWidget() {
           </h3>
         </div>
         <span className={cn(
-          "shrink-0 rounded border px-1 py-0.5 font-mono text-[8px] font-bold uppercase tracking-wide",
+          "shrink-0 rounded border px-1 py-0.5 font-mono text-[10px] font-bold tracking-wide",
           drifting.length
             ? "border-rose-500/25 bg-rose-500/10 text-rose-400"
             : "border-emerald-500/25 bg-emerald-500/10 text-emerald-400",
@@ -74,7 +74,7 @@ export function DriftStatusWidget() {
           <span
             key={scope}
             className={cn(
-              "rounded border px-1.5 py-0.5 text-[9px]",
+              "rounded border px-1.5 py-0.5 text-[10px]",
               signal.status === "drift"
                 ? "border-rose-400/30 bg-rose-400/10 text-rose-300"
                 : signal.status === "stable"
@@ -103,7 +103,7 @@ export function DriftStatusWidget() {
             />
           ))}
         </div>
-        <p className="mt-1 text-[9px] text-muted-foreground">older ← now</p>
+        <p className="mt-1 text-[10px] text-muted-foreground">older ← now</p>
       </div>
     </div>
   );

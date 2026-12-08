@@ -42,7 +42,7 @@ export function NewsDetailDialog({
               {item.source}
             </span>
             {item.category && (
-              <span className="text-[10px] font-bold text-primary/80 font-mono uppercase bg-primary/5 border border-primary/15 px-2 py-1 rounded">
+              <span className="text-[10px] font-bold text-primary/80 font-mono bg-primary/5 border border-primary/15 px-2 py-1 rounded">
                 {item.category}
               </span>
             )}
@@ -59,7 +59,7 @@ export function NewsDetailDialog({
                 href={item.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-primary hover:underline decoration-primary transition-all cursor-pointer"
+                className="hover:text-primary hover:underline decoration-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
               >
                 {item.headline}
               </a>
@@ -97,18 +97,18 @@ export function NewsDetailDialog({
 
         <div className="relative z-10 py-4 space-y-3.5 text-left text-xs leading-relaxed text-muted-foreground">
           <div>
-            <span className="text-[10px] uppercase font-bold text-foreground tracking-wider block mb-1">Briefing Overview</span>
+            <span className="text-[10px] font-bold text-foreground tracking-normal block mb-1">Briefing Overview</span>
             <p>{item.summary || 'Open the source article for the full story.'}</p>
           </div>
           {(item.sourceCount ?? 1) > 1 && (
             <div className="p-2.5 bg-amber-400/5 border border-amber-400/20 rounded-xl">
-              <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider block mb-1">Story Coverage</span>
+              <span className="text-[10px] font-bold text-amber-400 tracking-normal block mb-1">Story Coverage</span>
               <p className="text-[11px] text-foreground">{(item.clusterSources || []).join(' · ')}</p>
             </div>
           )}
           {item.importanceReasons && item.importanceReasons.length > 0 && (
             <div className="p-2.5 bg-primary/5 border border-primary/20 rounded-xl">
-              <span className="text-[10px] uppercase font-bold text-primary tracking-wider block mb-1">
+              <span className="text-[10px] font-bold text-primary tracking-normal block mb-1">
                 Why this is flagged · signal, not advice
               </span>
               <p className="text-[11px] text-foreground">{item.importanceReasons.join(' · ')}</p>
@@ -145,7 +145,7 @@ export function NewsDetailDialog({
           </Button>
           <Button
             onClick={onDiscuss}
-            className="flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 text-xs py-2.5 h-auto rounded-xl font-semibold cursor-pointer transition-all hover:scale-105"
+            className="flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 text-xs py-2.5 h-auto rounded-xl font-semibold cursor-pointer transition-[color,background-color,border-color,opacity,transform]"
           >
             <Sparkles size={13} /> Discuss
           </Button>

@@ -253,7 +253,7 @@ export function MiniCalendar({
                         fill ? 'w-full aspect-square' : '',
                         cls,
                         cell.inFuture && 'opacity-25',
-                        has && 'cursor-pointer hover:scale-110 hover:ring-1 hover:ring-primary/60',
+                        has && 'cursor-pointer hover:ring-1 hover:ring-primary/60',
                       )}
                       style={fill
                         ? { borderRadius: 4 }

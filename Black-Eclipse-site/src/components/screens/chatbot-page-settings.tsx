@@ -71,7 +71,7 @@ function ColorRow({ value, fallback, pickFallback, onChange, label, resetLabel =
       <button
         type="button"
         onClick={() => onChange("")}
-        className={cn("rounded-xl border px-3 py-2 text-xs font-medium transition-all cursor-pointer", !value ? activeCls : idleCls)}
+        className={cn("rounded-xl border px-3 py-2 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer", !value ? activeCls : idleCls)}
       >
         {resetLabel}
       </button>
@@ -117,7 +117,7 @@ function ChatBackgroundCard() {
                   type="button"
                   onClick={() => setPrefs({ chatSurfaceFill: opt.id as ChatSurfaceFill })}
                   className={cn(
-                    "flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-all cursor-pointer",
+                    "flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                     fill === opt.id ? activeCls : cn("bg-transparent", idleCls),
                   )}
                 >
@@ -253,7 +253,7 @@ export function ChatbotPageSettings() {
               title={f.label}
               aria-pressed={font === f.value}
               className={cn(
-                "flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-all cursor-pointer",
+                "flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
                 font === f.value
                   ? "bg-primary/10 text-primary border-primary/40"
                   : "bg-transparent text-muted-foreground border-border/40 hover:text-foreground hover:border-border",

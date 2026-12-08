@@ -158,7 +158,7 @@ export function AskMap({
       <div className="w-full max-w-[720px] overflow-hidden rounded-2xl border border-white/12 bg-[#06080a]/95 shadow-[0_30px_100px_rgba(0,0,0,0.8)]">
         <div className="flex items-center gap-2 border-b border-white/[0.07] px-3 py-2.5">
           <ScanEye size={13} className="text-primary" />
-          <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-foreground">Ask the map</span>
+          <span className="font-mono text-[10px] font-bold tracking-normal text-foreground">Ask the map</span>
           <div className="ml-2 flex rounded-md border border-white/10 p-0.5">
             {(['map', 'ai'] as const).map((m) => (
               <button
@@ -168,15 +168,15 @@ export function AskMap({
                 aria-pressed={mode === m}
                 className={
                   mode === m
-                    ? 'rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[7.5px] uppercase tracking-wider text-primary'
-                    : 'rounded px-1.5 py-0.5 font-mono text-[7.5px] uppercase tracking-wider text-muted-foreground hover:text-foreground'
+                    ? 'rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[7.5px] tracking-normal text-primary'
+                    : 'rounded px-1.5 py-0.5 font-mono text-[7.5px] tracking-normal text-muted-foreground hover:text-foreground'
                 }
               >
                 {m === 'map' ? 'Map' : 'AI analyst'}
               </button>
             ))}
           </div>
-          <span className="ml-auto font-mono text-[7px] uppercase tracking-wider text-muted-foreground/45">
+          <span className="ml-auto font-mono text-[10px] tracking-normal text-muted-foreground/45">
             {mode === 'map' ? 'observed data only' : 'AI · not verified'}
           </span>
           <button type="button" onClick={onClose} className="ml-1 text-muted-foreground hover:text-foreground cursor-pointer" aria-label="Close ask the map">
@@ -200,7 +200,7 @@ export function AskMap({
           <button
             type="submit"
             disabled={busy || !query.trim()}
-            className="flex items-center gap-1 rounded border border-primary/35 bg-primary/10 px-2 py-1 font-mono text-[8px] font-bold uppercase tracking-wider text-primary hover:bg-primary/20 disabled:opacity-40 cursor-pointer"
+            className="flex items-center gap-1 rounded border border-primary/35 bg-primary/10 px-2 py-1 font-mono text-[10px] font-bold tracking-normal text-primary hover:bg-primary/20 disabled:opacity-40 cursor-pointer"
           >
             {busy && <Loader2 size={9} className="animate-spin" />}
             {mode === 'map' ? 'Ask' : busy ? 'Thinking' : 'Ask AI'}
@@ -222,7 +222,7 @@ export function AskMap({
                         key={example}
                         type="button"
                         onClick={() => { setQuery(example); void runAi(example); }}
-                        className="rounded border border-white/10 px-1.5 py-0.5 text-[8px] text-muted-foreground hover:border-primary/30 hover:text-foreground cursor-pointer"
+                        className="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:border-primary/30 hover:text-foreground cursor-pointer"
                       >
                         {example}
                       </button>
@@ -241,11 +241,11 @@ export function AskMap({
               {ai.error && (
                 <div className="rounded-lg border border-red-400/20 bg-red-400/[0.05] px-2 py-2 text-[10px] leading-relaxed text-red-200/90">
                   <div className="font-semibold">{ai.error}</div>
-                  {ai.hint && <div className="mt-1 text-[9px] text-red-200/70">{ai.hint}</div>}
+                  {ai.hint && <div className="mt-1 text-[10px] text-red-200/70">{ai.hint}</div>}
                   <button
                     type="button"
                     onClick={() => openSettingsSection('ai')}
-                    className="mt-1.5 rounded border border-red-300/30 px-1.5 py-0.5 font-mono text-[7.5px] uppercase tracking-wider text-red-100 hover:bg-red-300/10 cursor-pointer"
+                    className="mt-1.5 rounded border border-red-300/30 px-1.5 py-0.5 font-mono text-[7.5px] tracking-normal text-red-100 hover:bg-red-300/10 cursor-pointer"
                   >
                     Open AI settings
                   </button>
@@ -257,7 +257,7 @@ export function AskMap({
                   <div className="whitespace-pre-wrap text-[10.5px] leading-relaxed text-foreground/90">{ai.answer}</div>
                   {ai.citations.length > 0 && (
                     <div className="border-t border-white/[0.06] pt-2">
-                      <div className="mb-1 font-mono text-[7.5px] uppercase tracking-wider text-muted-foreground/50">
+                      <div className="mb-1 font-mono text-[7.5px] tracking-normal text-muted-foreground/50">
                         Cited events
                       </div>
                       <div className="flex flex-wrap gap-1">
@@ -267,7 +267,7 @@ export function AskMap({
                             type="button"
                             onClick={() => openCitation(c)}
                             title={c.source}
-                            className="max-w-full truncate rounded border border-white/12 bg-white/[0.03] px-1.5 py-0.5 text-left text-[8px] text-muted-foreground hover:border-primary/35 hover:text-foreground cursor-pointer"
+                            className="max-w-full truncate rounded border border-white/12 bg-white/[0.03] px-1.5 py-0.5 text-left text-[10px] text-muted-foreground hover:border-primary/35 hover:text-foreground cursor-pointer"
                           >
                             {c.title}
                           </button>
@@ -279,11 +279,11 @@ export function AskMap({
                     <button
                       type="button"
                       onClick={() => { setAi(EMPTY_AI); setQuery(''); inputRef.current?.focus(); }}
-                      className="rounded border border-white/10 px-2 py-1 font-mono text-[7.5px] uppercase tracking-wider text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="rounded border border-white/10 px-2 py-1 font-mono text-[7.5px] tracking-normal text-muted-foreground hover:text-foreground cursor-pointer"
                     >
                       Ask again
                     </button>
-                    <span className="ml-auto font-mono text-[7px] text-muted-foreground/40">
+                    <span className="ml-auto font-mono text-[10px] text-muted-foreground/40">
                       {ai.toolCalls} tool call{ai.toolCalls === 1 ? '' : 's'} · not a forecast · not advice
                     </span>
                   </div>
@@ -306,7 +306,7 @@ export function AskMap({
                         key={example}
                         type="button"
                         onClick={() => { setQuery(example); runMap(example); }}
-                        className="rounded border border-white/10 px-1.5 py-0.5 text-[8px] text-muted-foreground hover:border-primary/30 hover:text-foreground cursor-pointer"
+                        className="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:border-primary/30 hover:text-foreground cursor-pointer"
                       >
                         {example}
                       </button>
@@ -321,12 +321,12 @@ export function AskMap({
                   {(answer.layers.length > 0 || answer.highlights.length > 0) && (
                     <div className="flex flex-wrap items-center gap-1">
                       {answer.layers.map((id) => (
-                        <span key={id} className="rounded border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[7.5px] uppercase tracking-wider text-primary">
+                        <span key={id} className="rounded border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[7.5px] tracking-normal text-primary">
                           + {LAYER_META[id]?.name ?? id}
                         </span>
                       ))}
                       {answer.highlights.length > 0 && (
-                        <span className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[7.5px] uppercase tracking-wider text-muted-foreground">
+                        <span className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[7.5px] tracking-normal text-muted-foreground">
                           {answer.highlights.join(' · ')} highlighted
                         </span>
                       )}
@@ -336,18 +336,18 @@ export function AskMap({
                     <button
                       type="button"
                       onClick={() => { setAnswer(null); setQuery(''); inputRef.current?.focus(); }}
-                      className="rounded border border-white/10 px-2 py-1 font-mono text-[7.5px] uppercase tracking-wider text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="rounded border border-white/10 px-2 py-1 font-mono text-[7.5px] tracking-normal text-muted-foreground hover:text-foreground cursor-pointer"
                     >
                       Ask again
                     </button>
                     <button
                       type="button"
                       onClick={onClose}
-                      className="rounded border border-primary/30 bg-primary/10 px-2 py-1 font-mono text-[7.5px] uppercase tracking-wider text-primary hover:bg-primary/20 cursor-pointer"
+                      className="rounded border border-primary/30 bg-primary/10 px-2 py-1 font-mono text-[7.5px] tracking-normal text-primary hover:bg-primary/20 cursor-pointer"
                     >
                       Keep annotation
                     </button>
-                    <span className="ml-auto font-mono text-[7px] text-muted-foreground/40">no model · no forecast</span>
+                    <span className="ml-auto font-mono text-[10px] text-muted-foreground/40">no model · no forecast</span>
                   </div>
                 </div>
               )}

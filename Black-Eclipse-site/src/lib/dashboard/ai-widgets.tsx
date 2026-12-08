@@ -17,7 +17,7 @@ function WidgetHeader({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="flex items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
       <h3 className="font-serif text-sm font-semibold text-foreground truncate">{title}</h3>
-      {hint && <span className="font-mono text-[9px] text-muted-foreground/70 shrink-0">{hint}</span>}
+      {hint && <span className="font-mono text-[10px] text-muted-foreground/70 shrink-0">{hint}</span>}
     </div>
   );
 }
@@ -76,9 +76,9 @@ export function RecentResearchWidget() {
             <div key={r.id} className="rounded-lg border border-border/10 glass-card-subtle px-2 py-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] text-foreground truncate">{r.query}</span>
-                <span className={cn('font-mono text-[9px] capitalize shrink-0', STATUS_TONE[r.status] ?? 'text-muted-foreground')}>{r.status}</span>
+                <span className={cn('font-mono text-[10px] capitalize shrink-0', STATUS_TONE[r.status] ?? 'text-muted-foreground')}>{r.status}</span>
               </div>
-              <div className="mt-0.5 flex items-center gap-2 text-[9px] text-muted-foreground">
+              <div className="mt-0.5 flex items-center gap-2 text-[10px] text-muted-foreground">
                 {r.ticker && <span className="font-mono text-primary">{r.ticker}</span>}
                 {r.verdict && <span className="font-mono capitalize">{r.verdict}</span>}
                 {r.confidence != null && <span className="font-mono">{Math.round(r.confidence * 100)}%</span>}

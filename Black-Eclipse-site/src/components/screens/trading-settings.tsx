@@ -254,7 +254,7 @@ export function TradingSettingsPanel() {
           </div>
           <span
             className={cn(
-              "rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+              "rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide",
               availableKinds.length > 0
                 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                 : "border-amber-500/30 bg-amber-500/10 text-amber-300",
@@ -298,7 +298,7 @@ export function TradingSettingsPanel() {
                 </div>
                 <span
                   className={cn(
-                    "rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+                    "rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide",
                     account?.mode === "real"
                       ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
                       : "border-sky-500/30 bg-sky-500/10 text-sky-300",
@@ -641,7 +641,7 @@ function RiskLimits({
 
   return (
     <div className="space-y-2 rounded-xl border border-border/20 p-3">
-      <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Risk limits</p>
+      <p className="text-[10px] tracking-normal text-muted-foreground">Risk limits</p>
       <div className="grid grid-cols-3 gap-2">
         <Field label="Risk / trade %" hint="Equity risk at the stop. 0 = off.">
           <input value={risk} onChange={(event) => setRisk(event.target.value)} className={inputClass} />
@@ -657,7 +657,7 @@ function RiskLimits({
           />
         </Field>
       </div>
-      <p className="pt-1 text-[10px] uppercase tracking-widest text-muted-foreground">
+      <p className="pt-1 text-[10px] tracking-normal text-muted-foreground">
         Account fit
       </p>
       <div className="grid grid-cols-3 gap-2">
@@ -692,7 +692,7 @@ function RiskLimits({
           <input value={ddMax} onChange={(event) => setDdMax(event.target.value)} className={inputClass} />
         </Field>
       </div>
-      <p className="pt-1 text-[10px] uppercase tracking-widest text-muted-foreground">
+      <p className="pt-1 text-[10px] tracking-normal text-muted-foreground">
         Stop management
       </p>
       <div className="grid grid-cols-3 gap-2">
@@ -811,7 +811,7 @@ function ConnectionEditor({
   return (
     <div className="space-y-2 rounded-xl border border-border/20 p-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
+        <p className="text-[10px] tracking-normal text-muted-foreground">
           Connection settings
         </p>
         <button
@@ -909,7 +909,7 @@ function AutoLaunchToggle({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-border/30 px-2 py-1.5">
-      <p className="text-[9px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-wide text-muted-foreground">{label}</p>
       <p className="truncate text-[11px] text-foreground">{value}</p>
     </div>
   );

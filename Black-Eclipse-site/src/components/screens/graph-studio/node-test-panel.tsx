@@ -146,7 +146,7 @@ export function NodeTestPanel({
 
       <section>
         <div className="mb-1 flex items-center justify-between">
-          <span className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="text-[9.5px] font-semibold tracking-normal text-muted-foreground">
             Inputs
           </span>
           {canUseLast && (
@@ -217,7 +217,7 @@ export function NodeTestPanel({
             )}
           </div>
           <div>
-            <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">
               Output
             </div>
             <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md border border-white/10 bg-black/30 p-2 font-mono text-[10px] leading-relaxed text-slate-300">
@@ -226,7 +226,7 @@ export function NodeTestPanel({
           </div>
           {result.logs.length > 0 && (
             <details>
-              <summary className="cursor-pointer text-[9.5px] uppercase tracking-wider text-muted-foreground">
+              <summary className="cursor-pointer text-[9.5px] tracking-normal text-muted-foreground">
                 Log ({result.logs.length})
               </summary>
               <div className="mt-1 space-y-0.5">

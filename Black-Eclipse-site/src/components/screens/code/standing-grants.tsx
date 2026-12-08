@@ -65,11 +65,11 @@ export function StandingGrantsPanel() {
         <ul className="space-y-1.5">
           {grants.map((g) => (
             <li key={g.id} className="flex items-center gap-2">
-              <span className="rounded-md border border-border/40 px-1.5 py-0.5 text-[9px] font-mono uppercase text-muted-foreground">
+              <span className="rounded-md border border-border/40 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
                 {kindLabel(g.kind)}
               </span>
               <span className="min-w-0 flex-1 truncate font-mono text-foreground">{g.pattern}</span>
-              {g.risk && <span className="text-[9px] uppercase text-muted-foreground">{g.risk} risk</span>}
+              {g.risk && <span className="text-[10px] text-muted-foreground">{g.risk} risk</span>}
               <button
                 type="button"
                 onClick={() => void revoke(g.id)}

@@ -62,7 +62,7 @@ export function SkillQualityPanel({ skillId, version }: { skillId: string; versi
           <p className="text-[11px] font-semibold text-foreground mb-1">Failure causes</p>
           <div className="flex flex-wrap gap-1.5">
             {causes.map(([cause, count]) => (
-              <span key={cause} className="rounded-md border border-rose-400/25 bg-rose-400/10 px-1.5 py-0.5 text-[9px] text-rose-300">{cause} ×{count}</span>
+              <span key={cause} className="rounded-md border border-rose-400/25 bg-rose-400/10 px-1.5 py-0.5 text-[10px] text-rose-300">{cause} ×{count}</span>
             ))}
           </div>
         </Panel>
@@ -77,7 +77,7 @@ export function SkillQualityPanel({ skillId, version }: { skillId: string; versi
                 className="flex-1 rounded-sm bg-primary/60" style={{ height: `${Math.max(4, (day.successRate ?? 0) * 100)}%` }} />
             ))}
           </div>
-          <p className="mt-1 text-[9px] text-muted-foreground">Bars show success rate per active day.</p>
+          <p className="mt-1 text-[10px] text-muted-foreground">Bars show success rate per active day.</p>
         </Panel>
       )}
     </div>

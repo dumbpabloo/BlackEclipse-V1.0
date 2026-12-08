@@ -77,7 +77,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
             <span className="font-semibold font-mono text-foreground">{total}</span> {noun}
           </div>
           <div className="flex items-center gap-2 glass-card-subtle px-3 py-1.5 rounded-xl border border-border/30">
-            <span className="text-[10px] uppercase font-bold text-muted-foreground/80">Show:</span>
+            <span className="text-[10px] font-bold text-muted-foreground/80">Show:</span>
             <select
               value={limit}
               onChange={(e) => setLimitFn(Number(e.target.value))}
@@ -123,13 +123,13 @@ export function FundEtfTables(props: FundEtfTablesProps) {
               <div className="glass-card-subtle border border-amber-500/10 rounded-2xl p-3 flex items-center gap-3 text-amber-400 mb-3">
                 <Info className="w-4 h-4 shrink-0" />
                 <span className="text-xs font-semibold flex-1">SIMULATED DATA — no ETF universe loaded in JDDS; showing a curated demo list, not live prices.</span>
-                <span className="text-[9px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-bold">DEMO</span>
+                <span className="text-[10px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-bold">DEMO</span>
               </div>
             )}
           <div className="w-full overflow-x-auto custom-scrollbar glass-card-subtle border border-white/10 dark:border-white/5 rounded-2xl shadow-md">
             <table className="w-full text-left border-collapse text-[11px]">
               <thead>
-                <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] uppercase tracking-wider font-mono font-semibold bg-white/[0.01]">
+                <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] tracking-normal font-mono font-semibold bg-white/[0.01]">
                   <th className="py-3 px-4 cursor-pointer hover:text-foreground font-mono transition-colors whitespace-nowrap" onClick={() => toggleEtfSort('symbol')}>
                     Symbol {etfSortField === 'symbol' && (etfSortOrder === 'asc' ? <ArrowUp className="inline w-2.5 h-2.5" /> : <ArrowDown className="inline w-2.5 h-2.5" />)}
                   </th>
@@ -191,7 +191,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                           <Button
                             size="sm"
                             onClick={() => handleAction(etf.symbol)}
-                            className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[9px] font-semibold transition-all hover:scale-105 cursor-pointer"
+                            className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                           >
                             <Sparkles size={10} className="mr-1 inline" /> Analyze
                           </Button>
@@ -213,13 +213,13 @@ export function FundEtfTables(props: FundEtfTablesProps) {
               <div className="glass-card-subtle border border-amber-500/10 rounded-2xl p-3 flex items-center gap-3 text-amber-400 mb-3">
                 <Info className="w-4 h-4 shrink-0" />
                 <span className="text-xs font-semibold flex-1">SIMULATED DATA — no fund universe loaded in JDDS; showing a curated demo list, not live NAVs.</span>
-                <span className="text-[9px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-bold">DEMO</span>
+                <span className="text-[10px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-bold">DEMO</span>
               </div>
             )}
           <div className="w-full overflow-x-auto custom-scrollbar glass-card-subtle border border-white/10 dark:border-white/5 rounded-2xl shadow-md">
             <table className="w-full text-left border-collapse text-[11px]">
               <thead>
-                <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] uppercase tracking-wider font-mono font-semibold bg-white/[0.01]">
+                <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] tracking-normal font-mono font-semibold bg-white/[0.01]">
                   <th className="py-3 px-4 cursor-pointer hover:text-foreground font-mono transition-colors whitespace-nowrap" onClick={() => toggleFundSort('symbol')}>
                     Symbol {fundSortField === 'symbol' && (fundSortOrder === 'asc' ? <ArrowUp className="inline w-2.5 h-2.5" /> : <ArrowDown className="inline w-2.5 h-2.5" />)}
                   </th>
@@ -308,7 +308,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                           <Button
                             size="sm"
                             onClick={() => handleAction(fund.symbol)}
-                            className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[9px] font-semibold transition-all hover:scale-105 cursor-pointer"
+                            className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                           >
                             <Sparkles size={10} className="mr-1 inline" /> Analyze
                           </Button>
@@ -330,12 +330,12 @@ export function FundEtfTables(props: FundEtfTablesProps) {
             <div className="glass-card-subtle border border-amber-500/10 rounded-2xl p-3 flex items-center gap-3 text-amber-400 mb-3">
               <Info className="w-4 h-4 shrink-0" />
               <span className="text-xs font-semibold flex-1">SIMULATED DATA — dividend stock rows are a curated demo list, not live market prices.</span>
-              <span className="text-[9px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-bold">DEMO</span>
+              <span className="text-[10px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-bold">DEMO</span>
             </div>
             <div className="w-full overflow-x-auto custom-scrollbar glass-card-subtle border border-white/10 dark:border-white/5 rounded-2xl shadow-md">
             <table className="w-full text-left border-collapse text-[11px]">
               <thead>
-                <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] uppercase tracking-wider font-mono font-semibold bg-white/[0.01]">
+                <tr className="border-b border-white/5 text-muted-foreground/80 text-[10px] tracking-normal font-mono font-semibold bg-white/[0.01]">
                   <th className="py-3 px-4 cursor-pointer hover:text-foreground font-mono transition-colors whitespace-nowrap" onClick={() => toggleDividendSort('symbol')}>
                     Symbol {dividendSortField === 'symbol' && (dividendSortOrder === 'asc' ? <ArrowUp className="inline w-2.5 h-2.5" /> : <ArrowDown className="inline w-2.5 h-2.5" />)}
                   </th>
@@ -401,7 +401,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                           <Button
                             size="sm"
                             onClick={() => handleAction(dividendStock.symbol)}
-                            className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[9px] font-semibold transition-all hover:scale-105 cursor-pointer"
+                            className="inline-flex items-center gap-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 hover:border-primary/40 px-2 rounded-lg py-0.5 h-auto text-[10px] font-semibold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
                           >
                             <Sparkles size={10} className="mr-1 inline" /> Analyze
                           </Button>

@@ -579,7 +579,7 @@ export function InteractiveBlock({
       {showSource && (
         <div className="border-t border-border/40">
           <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground/60">Source</span>
+            <span className="font-mono text-[10px] tracking-normal text-muted-foreground/60">Source</span>
             <button type="button" onClick={copySource} className={iconButton} aria-label="Copy source">
               {copied ? <Check size={12} /> : <Copy size={12} />}
               <span>{copied ? 'Copied' : 'Copy'}</span>

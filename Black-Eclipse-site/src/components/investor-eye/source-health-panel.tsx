@@ -117,9 +117,9 @@ export function SourceHealthPanel() {
         <span className="flex items-center gap-1.5">
           {open ? <ChevronDown size={12} className="text-muted-foreground" /> : <ChevronRight size={12} className="text-muted-foreground" />}
           <Activity size={12} className={cn(degraded > 0 ? 'text-amber-400' : 'text-muted-foreground')} />
-          <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Data Sources</span>
+          <span className="text-[10px] font-bold tracking-normal text-muted-foreground">Data Sources</span>
         </span>
-        <span className="flex items-center gap-2 font-mono text-[9px]">
+        <span className="flex items-center gap-2 font-mono text-[10px]">
           {loading && <Loader2 size={11} className="animate-spin text-muted-foreground" />}
           <span className={cn(degraded > 0 ? 'text-amber-300' : 'text-muted-foreground/70')}>
             {sources.length} sources{degraded > 0 ? ` · ${degraded} degraded` : ''}
@@ -130,14 +130,14 @@ export function SourceHealthPanel() {
       {open && (
         <div className="space-y-1 border-t border-border/10 px-3 py-2">
           {unlicensed > 0 && (
-            <div className="mb-1 flex items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/5 px-2 py-1 text-[9px] text-amber-200/90">
+            <div className="mb-1 flex items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/5 px-2 py-1 text-[10px] text-amber-200/90">
               <ShieldAlert size={11} className="shrink-0" />
               {unlicensed} source{unlicensed === 1 ? '' : 's'} can run without a declared license — governance gap.
             </div>
           )}
 
           {/* Column header — the spec §19 table shape, kept dense. */}
-          <div className="hidden items-center gap-2 px-1 pb-0.5 font-mono text-[8px] uppercase tracking-wider text-muted-foreground/50 sm:flex">
+          <div className="hidden items-center gap-2 px-1 pb-0.5 font-mono text-[10px] tracking-normal text-muted-foreground/50 sm:flex">
             <span className="w-[150px] shrink-0">Source</span>
             <span className="w-[74px] shrink-0">Category</span>
             <span className="w-[64px] shrink-0">Auth</span>
@@ -163,13 +163,13 @@ export function SourceHealthPanel() {
                     <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', DOT[s.state] ?? DOT.idle)} />
                     <span className="truncate text-[10px] text-foreground">{s.name}</span>
                   </div>
-                  <span className="w-[74px] shrink-0 truncate font-mono text-[9px] text-muted-foreground/70">
+                  <span className="w-[74px] shrink-0 truncate font-mono text-[10px] text-muted-foreground/70">
                     {cat?.category?.toUpperCase() ?? '—'}
                   </span>
-                  <span className="w-[64px] shrink-0 font-mono text-[9px] text-muted-foreground/70">
+                  <span className="w-[64px] shrink-0 font-mono text-[10px] text-muted-foreground/70">
                     {s.requiresCredentials ? 'Key' : 'None'}
                   </span>
-                  <span className="flex-1 truncate text-[9px] text-muted-foreground/70" title={cat?.license}>
+                  <span className="flex-1 truncate text-[10px] text-muted-foreground/70" title={cat?.license}>
                     {cat ? (
                       <>
                         {cat.license}
@@ -181,12 +181,12 @@ export function SourceHealthPanel() {
                       <span className="text-amber-300/80">No license declared</span>
                     )}
                   </span>
-                  <span className="w-[52px] shrink-0 text-right font-mono text-[9px] text-muted-foreground/60">
+                  <span className="w-[52px] shrink-0 text-right font-mono text-[10px] text-muted-foreground/60">
                     {ago(s.lastRunAt)}
                   </span>
                   <span
                     className={cn(
-                      'w-[58px] shrink-0 text-right font-mono text-[9px]',
+                      'w-[58px] shrink-0 text-right font-mono text-[10px]',
                       s.state === 'healthy' ? 'text-emerald-400'
                         : s.state === 'rate_limited' ? 'text-amber-400'
                           : s.state === 'error' ? 'text-red-400'
@@ -199,7 +199,7 @@ export function SourceHealthPanel() {
                 </button>
 
                 {isOpen && (
-                  <div className="mb-1 ml-3 space-y-0.5 rounded-lg border border-border/15 bg-background/30 px-2 py-1.5 font-mono text-[9px] text-muted-foreground/80">
+                  <div className="mb-1 ml-3 space-y-0.5 rounded-lg border border-border/15 bg-background/30 px-2 py-1.5 font-mono text-[10px] text-muted-foreground/80">
                     {cat ? (
                       <>
                         <div>Provider: <span className="text-foreground/80">{cat.provider}</span></div>
@@ -250,15 +250,15 @@ export function SourceHealthPanel() {
           })}
 
           {sources.length > 0 && (
-            <div className="pt-1 text-[9px] leading-relaxed text-muted-foreground/60">
+            <div className="pt-1 text-[10px] leading-relaxed text-muted-foreground/60">
               A throttled source is temporary, not broken. Failed sources render as UNAVAILABLE —
               the map never fills the gap with synthetic data.
             </div>
           )}
 
           {attributions.length > 0 && (
-            <div className="border-t border-border/10 pt-1.5 text-[9px] leading-relaxed text-muted-foreground/60">
-              <span className="font-bold uppercase tracking-wider text-muted-foreground/70">Attribution: </span>
+            <div className="border-t border-border/10 pt-1.5 text-[10px] leading-relaxed text-muted-foreground/60">
+              <span className="font-bold tracking-normal text-muted-foreground/70">Attribution: </span>
               {attributions.join(' · ')}
             </div>
           )}

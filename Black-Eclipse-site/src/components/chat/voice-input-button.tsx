@@ -207,7 +207,7 @@ export function VoiceInputButtonView({
             >
               <Square size={8} />
             </span>
-            <span className="font-mono text-[10px] uppercase tracking-wide tabular-nums">Stop</span>
+            <span className="font-mono text-[10px] tracking-wide tabular-nums">Stop</span>
             <span className="font-mono text-[10px] tabular-nums text-rose-300/80">
               {formatElapsed(voice.elapsedMs)}
             </span>

@@ -185,7 +185,7 @@ export function AgentsSettingsPanel() {
         <div className="grid gap-3 lg:grid-cols-[260px_minmax(0,1fr)]">
           <Panel className="p-2">
             <div className="mb-2 flex items-center justify-between px-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="text-[10px] font-semibold tracking-normal text-muted-foreground">
                 Your presets
               </span>
               <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(EMPTY)} className="gap-1">
@@ -358,7 +358,7 @@ export function AgentsSettingsPanel() {
                           <span className="truncate font-mono text-[10.5px] text-foreground">{tool.name}</span>
                           <span
                             className={cn(
-                              'rounded px-1 text-[9px]',
+                              'rounded px-1 text-[10px]',
                               tool.permission === 'read'
                                 ? 'bg-white/5 text-muted-foreground'
                                 : 'bg-amber-500/15 text-amber-200',

@@ -216,7 +216,7 @@ export function RslCorpusCardView({
                 })}
               </p>
             )}
-            <p className="text-[9px]">{t("evolution.corpus.previewOnly")}</p>
+            <p className="text-[10px]">{t("evolution.corpus.previewOnly")}</p>
           </div>
         )}
       </div>

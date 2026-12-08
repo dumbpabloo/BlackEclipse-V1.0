@@ -37,7 +37,7 @@ export function SymbolRail({
   return (
     <aside className="glass-card flex h-full min-h-0 flex-col rounded-xl border border-white/5">
       <div className="flex items-center justify-between px-3 py-2">
-        <h2 className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Symbols</h2>
+        <h2 className="text-[10px] font-bold tracking-normal text-muted-foreground">Symbols</h2>
         <button
           type="button"
           onClick={onClose}
@@ -109,7 +109,7 @@ export function SymbolRail({
                   )}
                 </span>
                 {(item.changePercent != null || item.currency) && (
-                  <span className="flex items-baseline justify-between gap-1 text-[9px]">
+                  <span className="flex items-baseline justify-between gap-1 text-[10px]">
                     <span className="truncate text-muted-foreground/55">{item.currency ?? ''}</span>
                     {item.changePercent != null && (
                       <span
@@ -169,7 +169,7 @@ export function StudiesRail({
   return (
     <aside className="glass-card flex h-full min-h-0 flex-col rounded-xl border border-white/5">
       <div className="flex items-center justify-between px-3 py-2">
-        <h2 className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Studies</h2>
+        <h2 className="text-[10px] font-bold tracking-normal text-muted-foreground">Studies</h2>
         <button
           type="button"
           onClick={onClose}
@@ -180,7 +180,7 @@ export function StudiesRail({
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
-        <p className="px-2 pb-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60">
+        <p className="px-2 pb-1 text-[10px] font-semibold tracking-normal text-muted-foreground/60">
           Indicators
         </p>
         {indicators.map((def) => {
@@ -207,7 +207,7 @@ export function StudiesRail({
               {isActive && numeric.length > 0 && onUpdateIndicator && (
                 <div className="flex flex-wrap gap-1 px-2 pb-1 pt-0.5">
                   {numeric.map((input) => (
-                    <label key={input.key} className="flex items-center gap-1 text-[9px] text-muted-foreground/70">
+                    <label key={input.key} className="flex items-center gap-1 text-[10px] text-muted-foreground/70">
                       <span>{input.label}</span>
                       <input
                         type="number"
@@ -219,7 +219,7 @@ export function StudiesRail({
                           const value = Number(event.target.value);
                           if (Number.isFinite(value)) onUpdateIndicator(def.id, input.key, value);
                         }}
-                        className="w-14 rounded border border-white/10 bg-background/60 px-1 py-0.5 font-mono text-[9px] text-foreground outline-none focus:border-white/25"
+                        className="w-14 rounded border border-white/10 bg-background/60 px-1 py-0.5 font-mono text-[10px] text-foreground outline-none focus:border-white/25"
                       />
                     </label>
                   ))}
@@ -229,7 +229,7 @@ export function StudiesRail({
           );
         })}
 
-        <p className="mt-3 px-2 pb-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60">
+        <p className="mt-3 px-2 pb-1 text-[10px] font-semibold tracking-normal text-muted-foreground/60">
           Orderflow
         </p>
         {capability?.trades || capability?.depth ? (
@@ -301,8 +301,8 @@ export function ChartsStatusBar({
 }: ChartsStatusBarProps) {
   const ageSec = updatedAt != null ? Math.max(0, Math.round((Date.now() - updatedAt) / 1000)) : null;
   return (
-    <footer className="glass-card-subtle flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--ct-line)] px-2 py-0.5 text-[8px] uppercase tracking-[0.06em] text-[var(--ct-dim)]">
-      <span className="font-mono uppercase tracking-wide">{source ?? 'source unknown'}</span>
+    <footer className="glass-card-subtle flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--ct-line)] px-2 py-0.5 text-[10px] tracking-normal text-[var(--ct-dim)]">
+      <span className="font-mono tracking-wide">{source ?? 'source unknown'}</span>
       <span aria-hidden>·</span>
       <span>{timeframe}</span>
       <span aria-hidden>·</span>

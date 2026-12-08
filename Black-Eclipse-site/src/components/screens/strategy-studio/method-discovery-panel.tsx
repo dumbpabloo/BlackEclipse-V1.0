@@ -139,7 +139,7 @@ export function MethodDiscoveryPanel({ symbol, symbols, interval, onUseSpec, onE
 
       {recs.length > 0 ? (
         <div className="mt-3 space-y-1.5">
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          <p className="text-[10px] tracking-wide text-muted-foreground">
             Method fit — a prior, not an edge
           </p>
           {recs.map((r) => (
@@ -147,11 +147,11 @@ export function MethodDiscoveryPanel({ symbol, symbols, interval, onUseSpec, onE
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium">{r.name}</span>
                 <span className="font-mono text-[10px] text-muted-foreground">{r.fitPercent}%</span>
-                <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[9px] text-muted-foreground">
+                <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[10px] text-muted-foreground">
                   {r.category}
                 </span>
                 {r.requires.length ? (
-                  <span className="text-[9px] text-amber-300">needs {r.requires.join(', ')}</span>
+                  <span className="text-[10px] text-amber-300">needs {r.requires.join(', ')}</span>
                 ) : (
                   <button type="button" onClick={() => void applyMethod(r.methodId)}
                     disabled={Boolean(busy)}
@@ -183,7 +183,7 @@ export function MethodDiscoveryPanel({ symbol, symbols, interval, onUseSpec, onE
 
       {universeMine ? (
         <div className="mt-3 rounded-xl border border-white/5 bg-black/10 px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          <p className="text-[10px] tracking-wide text-muted-foreground">
             Universe mine · {universeMine.perSymbol.length} symbols ·{' '}
             {universeMine.failures.length} failed
           </p>
@@ -199,13 +199,13 @@ export function MethodDiscoveryPanel({ symbol, symbols, interval, onUseSpec, onE
           ) : (
             <p className="mt-1 text-[11px] text-muted-foreground">No method survived across the universe.</p>
           )}
-          <p className="mt-1 text-[9px] text-muted-foreground">{universeMine.note}</p>
+          <p className="mt-1 text-[10px] text-muted-foreground">{universeMine.note}</p>
         </div>
       ) : null}
 
       {universe ? (
         <div className="mt-3 rounded-xl border border-white/5 bg-black/10 px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          <p className="text-[10px] tracking-wide text-muted-foreground">
             Watchlist scan · {universe.activeCount} setup(s) across {universe.symbolsWithSetups} of{' '}
             {universe.symbols.length} symbols
           </p>
@@ -221,17 +221,17 @@ export function MethodDiscoveryPanel({ symbol, symbols, interval, onUseSpec, onE
             <p className="mt-1 text-[11px] text-muted-foreground">No active entry conditions.</p>
           )}
           {universe.failures.length ? (
-            <p className="mt-1 text-[9px] text-amber-300">
+            <p className="mt-1 text-[10px] text-amber-300">
               {universe.failures.length} symbol(s) could not be scanned.
             </p>
           ) : null}
-          <p className="mt-1 text-[9px] text-muted-foreground">{universe.note}</p>
+          <p className="mt-1 text-[10px] text-muted-foreground">{universe.note}</p>
         </div>
       ) : null}
 
       {playbook ? (
         <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          <p className="text-[10px] tracking-wide text-muted-foreground">
             Playbook — {String(playbook.name)} on {String(playbook.symbol)}
           </p>
           <div className="mt-1 grid gap-1 text-[10px] sm:grid-cols-2">
@@ -252,13 +252,13 @@ export function MethodDiscoveryPanel({ symbol, symbols, interval, onUseSpec, onE
               {(playbook.whenItFails as string[] | undefined)?.slice(0, 3).map((x) => <p key={x}>• {x}</p>)}
             </div>
           </div>
-          <p className="mt-1 text-[9px] text-muted-foreground">{String(playbook.disclaimer)}</p>
+          <p className="mt-1 text-[10px] text-muted-foreground">{String(playbook.disclaimer)}</p>
         </div>
       ) : null}
 
       {structure ? (
         <div className="mt-3 rounded-xl border border-white/5 bg-black/10 px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          <p className="text-[10px] tracking-wide text-muted-foreground">
             {symbol} · {interval} structure
           </p>
           <p className="mt-0.5 text-xs font-medium">{structure.structure.replace(/_/g, ' ')}</p>
@@ -273,7 +273,7 @@ export function MethodDiscoveryPanel({ symbol, symbols, interval, onUseSpec, onE
 
       {setups ? (
         <div className="mt-3 rounded-xl border border-white/5 bg-black/10 px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          <p className="text-[10px] tracking-wide text-muted-foreground">
             Setups on the latest closed bar
           </p>
           {setups.active.length ? (
@@ -287,7 +287,7 @@ export function MethodDiscoveryPanel({ symbol, symbols, interval, onUseSpec, onE
           ) : (
             <p className="mt-1 text-[11px] text-muted-foreground">No active entry condition.</p>
           )}
-          <p className="mt-1 text-[9px] text-muted-foreground">
+          <p className="mt-1 text-[10px] text-muted-foreground">
             A setup is a condition, not an order or a recommendation.
           </p>
         </div>
@@ -296,7 +296,7 @@ export function MethodDiscoveryPanel({ symbol, symbols, interval, onUseSpec, onE
       {mined ? (
         <div className="mt-3 rounded-xl border border-white/5 bg-black/10 px-3 py-2">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+            <p className="text-[10px] tracking-wide text-muted-foreground">
               Bounded search · {mined.trialCount} trials
             </p>
             <span className="font-mono text-[10px] text-muted-foreground">
@@ -322,7 +322,7 @@ export function MethodDiscoveryPanel({ symbol, symbols, interval, onUseSpec, onE
           ) : (
             <p className="mt-1 text-[11px] text-amber-300">No candidate survived the OOS split.</p>
           )}
-          <p className="mt-1 text-[9px] text-muted-foreground">
+          <p className="mt-1 text-[10px] text-muted-foreground">
             A candidate is not a validated strategy. Run walk-forward and robustness next.
           </p>
         </div>

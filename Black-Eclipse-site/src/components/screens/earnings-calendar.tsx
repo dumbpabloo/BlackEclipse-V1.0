@@ -108,7 +108,7 @@ export function EarningsCalendar({ dense = false }: { dense?: boolean }) {
 
   // Cell sizing differs between the compact widget and the roomy screener embed.
   const minCell = dense ? 'min-h-[38px]' : 'min-h-[56px]';
-  const chipText = dense ? 'text-[6.5px]' : 'text-[9px]';
+  const chipText = dense ? 'text-[6.5px]' : 'text-[10px]';
 
   // Month navigation — shared by both layouts.
   const Nav = (
@@ -125,7 +125,7 @@ export function EarningsCalendar({ dense = false }: { dense?: boolean }) {
         <button
           type="button"
           onClick={() => { const n = new Date(); setMonthCursor(new Date(n.getFullYear(), n.getMonth(), 1)); setSelectedDay(today); }}
-          className="rounded-lg px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-muted-foreground transition-colors hover:bg-accent hover:text-primary cursor-pointer"
+          className="rounded-lg px-2 py-1 text-[10px] font-bold tracking-wide text-muted-foreground transition-colors hover:bg-accent hover:text-primary cursor-pointer"
           title="Jump to today"
         >Today</button>
         <button
@@ -144,7 +144,7 @@ export function EarningsCalendar({ dense = false }: { dense?: boolean }) {
     <div className={cn('shrink-0 rounded-xl glass-card-subtle', dense ? 'p-1.5' : 'p-2.5')}>
       <div className="grid grid-cols-7 gap-px">
         {WEEKDAYS.map((w, i) => (
-          <span key={i} className={cn('py-0.5 text-center font-bold uppercase tracking-widest text-muted-foreground/60', dense ? 'text-[8px]' : 'text-[9px]')}>{w}</span>
+          <span key={i} className={cn('py-0.5 text-center font-bold tracking-normal text-muted-foreground/60', dense ? 'text-[10px]' : 'text-[10px]')}>{w}</span>
         ))}
       </div>
       <div className="grid grid-cols-7 gap-px">
@@ -169,7 +169,7 @@ export function EarningsCalendar({ dense = false }: { dense?: boolean }) {
             >
               <span className={cn(
                 'flex items-center justify-center rounded-full font-mono leading-none',
-                dense ? 'h-4 w-4 text-[9px]' : 'h-5 w-5 text-[10px]',
+                dense ? 'h-4 w-4 text-[10px]' : 'h-5 w-5 text-[10px]',
                 isToday ? 'bg-primary text-primary-foreground font-bold' : 'text-muted-foreground',
               )}>{cell.day}</span>
               {count > 0 && (
@@ -194,7 +194,7 @@ export function EarningsCalendar({ dense = false }: { dense?: boolean }) {
   // Selected-day detail list.
   const DayDetail = (
     <div className={cn('flex min-h-0 flex-col', dense ? 'mt-2 flex-1' : 'flex-1')}>
-      <p className={cn('mb-1.5 shrink-0 font-bold uppercase tracking-widest text-muted-foreground/70', dense ? 'text-[9px]' : 'text-[9px]')}>
+      <p className={cn('mb-1.5 shrink-0 font-bold tracking-normal text-muted-foreground/70', dense ? 'text-[10px]' : 'text-[10px]')}>
         {selectedDay === today ? 'Today' : selectedDay} · {selectedRows.length} report{selectedRows.length === 1 ? '' : 's'}
       </p>
       {selectedRows.length === 0 ? (
@@ -212,8 +212,7 @@ export function EarningsCalendar({ dense = false }: { dense?: boolean }) {
               <span className={cn('font-mono font-bold text-foreground shrink-0', dense ? 'text-[10px]' : 'text-xs')}>{r.symbol}</span>
               <span className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground">{r.name}</span>
               {r.time && (
-                <span className={cn('shrink-0 rounded px-1 py-0.5 text-[8px] font-bold',
-                  r.time === 'BMO' ? 'bg-sky-500/10 text-sky-400' : 'bg-violet-500/10 text-violet-400')}>{r.time}</span>
+                <span className="shrink-0 rounded border border-border/30 px-1 py-0.5 text-[10px] font-medium text-muted-foreground">{r.time}</span>
               )}
               <span className={cn('shrink-0 font-mono tabular-nums text-foreground', dense ? 'text-[10px]' : 'text-xs')}>
                 {r.epsEstimate != null ? r.epsEstimate.toFixed(2) : '—'}
@@ -227,7 +226,7 @@ export function EarningsCalendar({ dense = false }: { dense?: boolean }) {
 
   // Provenance — source + last updated, never fabricated.
   const Provenance = (
-    <p className={cn('shrink-0 font-mono text-muted-foreground/60', dense ? 'mt-1.5 text-[9px]' : 'mt-0.5 text-[9px]')}>
+    <p className={cn('shrink-0 font-mono text-muted-foreground/60', dense ? 'mt-1.5 text-[10px]' : 'mt-0.5 text-[10px]')}>
       {unavailable
         ? `UNAVAILABLE · ${t.data?.reason ?? 'source not reachable'}`
         : `${t.data?.source === 'nasdaq' ? 'Nasdaq' : 'Alpha Vantage'} · ${t.data?.fetchedAt ? `updated ${new Date(t.data.fetchedAt).toLocaleTimeString()}` : '—'}`}

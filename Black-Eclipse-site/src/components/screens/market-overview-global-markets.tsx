@@ -125,7 +125,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
               <div className="flex items-center justify-between gap-3 mb-3 px-1">
                 <span className="flex items-center gap-2 min-w-0">
                   <Globe className="text-primary w-4 h-4 shrink-0" />
-                  <span className="text-xs font-bold text-foreground uppercase tracking-wider font-mono">Global Markets Overview</span>
+                  <span className="text-xs font-bold text-foreground tracking-normal font-mono">Global Markets Overview</span>
                   <span className="text-[10px] text-muted-foreground font-mono hidden md:inline">
                     {groups.length} markets · top {gmConfig.rows} by{' '}
                     {gmConfig.sortBy === 'change' ? 'change' : gmConfig.sortBy === 'price' ? 'price' : gmConfig.sortBy === 'name' ? 'name' : 'market cap'}
@@ -134,7 +134,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                 </span>
                 <button
                   onClick={() => setGmConfigOpen(o => !o)}
-                  className={`flex items-center gap-1.5 text-xs font-bold tracking-wider border rounded-lg px-3.5 py-2 transition-all cursor-pointer shrink-0 ${
+                  className={`flex items-center gap-1.5 text-xs font-bold tracking-normal border rounded-lg px-3.5 py-2 transition-[color,background-color,border-color,opacity,transform] cursor-pointer shrink-0 ${
                     gmConfigOpen
                       ? 'text-primary bg-primary/10 border-primary/40'
                       : 'text-muted-foreground hover:text-primary bg-accent/40 hover:bg-accent/70 border-border/40'
@@ -149,17 +149,17 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
               {gmConfigOpen && (
                 <div className="mb-3 p-3 sm:p-4 rounded-xl glass-card border border-white/10 dark:border-white/5 shadow-lg w-full max-w-full overflow-hidden animate-fade-in-up space-y-4">
                   <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-bold text-foreground uppercase tracking-wider">Overview Preferences</p>
+                    <p className="text-[10px] font-bold text-foreground tracking-normal">Overview Preferences</p>
                     <button
                       onClick={() => applyGmConfig(GM_DEFAULTS)}
-                      className="text-[10px] font-bold text-muted-foreground hover:text-rose-400 uppercase tracking-wider cursor-pointer transition-colors"
+                      className="text-[10px] font-bold text-muted-foreground hover:text-rose-400 tracking-normal cursor-pointer transition-colors"
                     >
                       Reset to defaults
                     </button>
                   </div>
                   {/* Layout */}
                   <div>
-                    <p className="text-[9px] uppercase font-bold text-muted-foreground/70 tracking-wider mb-1.5">Layout <span className="normal-case font-medium text-muted-foreground/60">— drag any table by its header to reorder</span></p>
+                    <p className="text-[10px] font-bold text-muted-foreground/70 tracking-normal mb-1.5">Layout <span className="normal-case font-medium text-muted-foreground/60">— drag any table by its header to reorder</span></p>
                     <div className="flex flex-wrap gap-1.5">
                       {([
                         ['compact', 'Compact (3 cols)'],
@@ -169,7 +169,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                         <button
                           key={l}
                           onClick={() => applyGmConfig({ layout: l })}
-                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap ${
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border whitespace-nowrap ${
                             gmConfig.layout === l ? 'bg-primary/15 text-primary border-primary/40' : 'text-muted-foreground border-border/40 hover:bg-accent/40'
                           }`}
                         >
@@ -178,12 +178,12 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                       ))}
                       <span className="mx-2 w-px self-stretch bg-border/60" aria-hidden />
                       <span className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Rows:</span>
+                        <span className="text-[10px] text-muted-foreground font-bold tracking-normal">Rows:</span>
                         {[3, 5, 10].map(n => (
                           <button
                             key={n}
                             onClick={() => applyGmConfig({ rows: n })}
-                            className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                            className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border ${
                               gmConfig.rows === n ? 'bg-primary/15 text-primary border-primary/40' : 'text-muted-foreground border-border/40 hover:bg-accent/40'
                             }`}
                           >
@@ -196,18 +196,18 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
 
                   {/* Columns — toggle visibility + reorder (left/right) */}
                   <div>
-                    <p className="text-[9px] uppercase font-bold text-muted-foreground/70 tracking-wider mb-1.5">Columns <span className="normal-case font-medium text-muted-foreground/60">use drag to choose what shows first</span></p>
+                    <p className="text-[10px] font-bold text-muted-foreground/70 tracking-normal mb-1.5">Columns <span className="normal-case font-medium text-muted-foreground/60">use drag to choose what shows first</span></p>
                     <div className="flex flex-wrap gap-1.5">
                       {(gmConfig.columnOrder ?? GM_COLUMN_ORDER).map((key, idx, arr) => (
                         <span
                           key={key}
-                          className={`inline-flex items-center rounded-lg border transition-all ${
+                          className={`inline-flex items-center rounded-lg border transition-[color,background-color,border-color,opacity,transform] ${
                             col[key] ? 'bg-primary/10 border-primary/40' : 'bg-transparent border-border/40 opacity-60'
                           }`}
                         >
                           <button
                             onClick={() => applyGmConfig({ columns: { ...col, [key]: !col[key] } })}
-                            className={`pl-2.5 pr-1.5 py-1.5 text-[11px] font-bold transition-all cursor-pointer rounded-l-lg ${
+                            className={`pl-2.5 pr-1.5 py-1.5 text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer rounded-l-lg ${
                               col[key] ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
                             }`}
                             title={col[key] ? `Hide ${GM_COLUMN_LABELS[key]}` : `Show ${GM_COLUMN_LABELS[key]}`}
@@ -217,7 +217,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                           <button
                             onClick={() => moveGmColumn(key, -1)}
                             disabled={idx === 0}
-                            className="px-1 py-1.5 text-[9px] text-muted-foreground hover:text-primary disabled:opacity-25 disabled:cursor-default cursor-pointer"
+                            className="px-1 py-1.5 text-[10px] text-muted-foreground hover:text-primary disabled:opacity-25 disabled:cursor-default cursor-pointer"
                             title="Move earlier"
                           >
                             ?
@@ -225,7 +225,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                           <button
                             onClick={() => moveGmColumn(key, 1)}
                             disabled={idx === arr.length - 1}
-                            className="px-1 pr-2 py-1.5 text-[9px] text-muted-foreground hover:text-primary disabled:opacity-25 disabled:cursor-default cursor-pointer rounded-r-lg"
+                            className="px-1 pr-2 py-1.5 text-[10px] text-muted-foreground hover:text-primary disabled:opacity-25 disabled:cursor-default cursor-pointer rounded-r-lg"
                             title="Move later"
                           >
                             ?
@@ -237,10 +237,10 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
 
                   {/* Sorting & filters */}
                   <div>
-                    <p className="text-[9px] uppercase font-bold text-muted-foreground/70 tracking-wider mb-1.5">Sorting &amp; Filters</p>
+                    <p className="text-[10px] font-bold text-muted-foreground/70 tracking-normal mb-1.5">Sorting &amp; Filters</p>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                       <span className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Sort by</span>
+                        <span className="text-[10px] text-muted-foreground font-bold tracking-normal">Sort by</span>
                         {([
                           ['cap', 'Mkt Cap'],
                           ['change', 'Change %'],
@@ -250,7 +250,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                           <button
                             key={k}
                             onClick={() => applyGmConfig({ sortBy: k })}
-                            className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                            className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border ${
                               gmConfig.sortBy === k ? 'bg-primary/15 text-primary border-primary/40' : 'text-muted-foreground border-border/40 hover:bg-accent/40'
                             }`}
                           >
@@ -259,7 +259,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                         ))}
                       </span>
                       <span className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Show</span>
+                        <span className="text-[10px] text-muted-foreground font-bold tracking-normal">Show</span>
                         {([
                           ['all', 'All'],
                           ['gainers', 'Gainers'],
@@ -268,7 +268,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                           <button
                             key={k}
                             onClick={() => applyGmConfig({ movers: k })}
-                            className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                            className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border ${
                               gmConfig.movers === k ? 'bg-primary/15 text-primary border-primary/40' : 'text-muted-foreground border-border/40 hover:bg-accent/40'
                             }`}
                           >
@@ -279,7 +279,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2">
                       <span className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Rows</span>
+                        <span className="text-[10px] text-muted-foreground font-bold tracking-normal">Rows</span>
                         {([
                           ['dense', 'Dense'],
                           ['showRank', '# Rank'],
@@ -288,7 +288,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                           <button
                             key={String(key)}
                             onClick={() => applyGmConfig({ [key]: !gmConfig[key] } as Partial<GmConfig>)}
-                            className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                            className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border ${
                               gmConfig[key] ? 'bg-primary/15 text-primary border-primary/40' : 'text-muted-foreground border-border/40 hover:bg-accent/40'
                             }`}
                           >
@@ -297,7 +297,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                         ))}
                       </span>
                       <span className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Order markets</span>
+                        <span className="text-[10px] text-muted-foreground font-bold tracking-normal">Order markets</span>
                         {([
                           ['az', 'A ? Z'],
                           ['movers', 'Movers first'],
@@ -305,7 +305,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                           <button
                             key={k}
                             onClick={() => applyGmConfig({ groupOrder: k })}
-                            className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                            className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer border ${
                               gmConfig.groupOrder === k ? 'bg-primary/15 text-primary border-primary/40' : 'text-muted-foreground border-border/40 hover:bg-accent/40'
                             }`}
                           >
@@ -319,10 +319,10 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                   {/* Countries — visibility + ordering (what shows first) */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <p className="text-[9px] uppercase font-bold text-muted-foreground/70 tracking-wider">Countries <span className="normal-case font-medium text-muted-foreground/60">drag to order, first is default</span></p>
+                      <p className="text-[10px] font-bold text-muted-foreground/70 tracking-normal">Countries <span className="normal-case font-medium text-muted-foreground/60">drag to order, first is default</span></p>
                       <span className="flex gap-1.5">
-                        <button onClick={() => applyGmConfig({ countries: null })} className="text-[10px] font-bold text-primary hover:underline cursor-pointer uppercase tracking-wider">All</button>
-                        <button onClick={() => applyGmConfig({ countries: [] })} className="text-[10px] font-bold text-muted-foreground hover:text-rose-400 cursor-pointer uppercase tracking-wider">None</button>
+                        <button onClick={() => applyGmConfig({ countries: null })} className="text-[10px] font-bold text-primary hover:underline cursor-pointer tracking-normal">All</button>
+                        <button onClick={() => applyGmConfig({ countries: [] })} className="text-[10px] font-bold text-muted-foreground hover:text-rose-400 cursor-pointer tracking-normal">None</button>
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -332,7 +332,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                           <button
                             key={special}
                             onClick={() => toggleSection(special === 'FOREX' ? 'table_forex' : 'table_commodities')}
-                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono transition-all cursor-pointer border ${
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono transition-[color,background-color,border-color,opacity,transform] cursor-pointer border ${
                               active ? 'bg-primary/15 text-primary border-primary/40' : 'text-muted-foreground border-border/40 hover:bg-accent/40 opacity-60'
                             }`}
                             title={active ? `Hide ${special.toLowerCase()} card` : `Show ${special.toLowerCase()} card`}
@@ -348,7 +348,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                         return (
                           <span
                             key={g.id}
-                            className={`inline-flex items-center rounded-full border transition-all ${
+                            className={`inline-flex items-center rounded-full border transition-[color,background-color,border-color,opacity,transform] ${
                               active ? 'bg-primary/10 border-primary/40' : 'bg-transparent border-border/40 opacity-60'
                             }`}
                           >
@@ -358,7 +358,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                                 if (cur.has(g.id)) cur.delete(g.id); else cur.add(g.id);
                                 applyGmConfig({ countries: [...cur] });
                               }}
-                              className={`pl-2.5 pr-1 py-1 text-[10px] font-bold font-mono transition-all cursor-pointer rounded-l-full ${
+                              className={`pl-2.5 pr-1 py-1 text-[10px] font-bold font-mono transition-[color,background-color,border-color,opacity,transform] cursor-pointer rounded-l-full ${
                                 active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
                               }`}
                               title={active ? `Hide ${g.id}` : `Show ${g.id}`}
@@ -367,21 +367,21 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                             </button>
                             <button
                               onClick={() => applyGmConfig({ order: [g.id, ...(gmConfig.order ?? cardIdBaseOrder).filter((x) => x !== g.id)] })}
-                              className="px-0.5 py-1 text-[9px] text-muted-foreground hover:text-primary cursor-pointer"
+                              className="px-0.5 py-1 text-[10px] text-muted-foreground hover:text-primary cursor-pointer"
                               title={`${g.id} first`}
                             >
                               ?
                             </button>
                             <button
                               onClick={() => applyGmConfig({ order: reorderList(gmConfig.order ?? cardIdBaseOrder, g.id, -1) })}
-                              className="px-0.5 py-1 text-[9px] text-muted-foreground hover:text-primary cursor-pointer"
+                              className="px-0.5 py-1 text-[10px] text-muted-foreground hover:text-primary cursor-pointer"
                               title="Move up"
                             >
                               ?
                             </button>
                             <button
                               onClick={() => applyGmConfig({ order: reorderList(gmConfig.order ?? cardIdBaseOrder, g.id, 1) })}
-                              className="px-0.5 pr-2 py-1 text-[9px] text-muted-foreground hover:text-primary cursor-pointer rounded-r-full"
+                              className="px-0.5 pr-2 py-1 text-[10px] text-muted-foreground hover:text-primary cursor-pointer rounded-r-full"
                               title="Move down"
                             >
                               ?
@@ -420,7 +420,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                           data-gm-card
                           data-gm-id="FOREX"
                           className={cn(
-                            'rounded-2xl glass-card border border-white/10 dark:border-white/5 overflow-hidden flex flex-col transition-all',
+                            'rounded-2xl glass-card border border-white/10 dark:border-white/5 overflow-hidden flex flex-col transition-[color,background-color,border-color,opacity,transform]',
                             gmDragId === 'FOREX' && 'invisible'
                           )}
                         >
@@ -440,11 +440,11 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                             >
                               <GripVertical size={14} className="text-muted-foreground/60 shrink-0" aria-hidden />
                               <span className="font-serif font-semibold text-sm text-foreground truncate">Forex</span>
-                              <span className="text-[9px] text-muted-foreground font-mono truncate">Major Pairs</span>
+                              <span className="text-[10px] text-muted-foreground font-mono truncate">Major Pairs</span>
                             </span>
                             <button
                               onClick={() => handleTabChange('forex')}
-                              className="text-[9px] font-bold text-primary/90 uppercase tracking-wider shrink-0 hover:text-primary cursor-pointer bg-transparent border-none p-0"
+                              className="text-[10px] font-bold text-primary/90 tracking-normal shrink-0 hover:text-primary cursor-pointer bg-transparent border-none p-0"
                               title="Open Forex table"
                             >
                               Open <ArrowUpRight size={11} className="inline" />
@@ -452,7 +452,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                           </div>
                           <table className="w-full text-left text-[11px]">
                             <thead>
-                              <tr className="text-muted-foreground/70 text-[9px] uppercase tracking-wider font-mono">
+                              <tr className="text-muted-foreground/70 text-[10px] tracking-normal font-mono">
                                 <th className={`${rowPad} pl-3.5 pr-2 font-semibold`}>Pair</th>
                                 <th className={`${rowPad} px-2 text-right font-semibold`}>Rate (USD)</th>
                                 <th className={`${rowPad} pr-3.5 pl-2 text-right font-semibold`}>Chg%</th>
@@ -498,7 +498,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                           data-gm-card
                           data-gm-id="COMMODITIES"
                           className={cn(
-                            'rounded-2xl glass-card border border-white/10 dark:border-white/5 overflow-hidden flex flex-col transition-all',
+                            'rounded-2xl glass-card border border-white/10 dark:border-white/5 overflow-hidden flex flex-col transition-[color,background-color,border-color,opacity,transform]',
                             gmDragId === 'COMMODITIES' && 'invisible'
                           )}
                         >
@@ -518,11 +518,11 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                             >
                               <GripVertical size={14} className="text-muted-foreground/60 shrink-0" aria-hidden />
                               <span className="font-serif font-semibold text-sm text-foreground truncate">Commodities</span>
-                              <span className="text-[9px] text-muted-foreground font-mono truncate">Gold · Silver · Oil</span>
+                              <span className="text-[10px] text-muted-foreground font-mono truncate">Gold · Silver · Oil</span>
                             </span>
                             <button
                               onClick={() => handleTabChange('commodities')}
-                              className="text-[9px] font-bold text-primary/90 uppercase tracking-wider shrink-0 hover:text-primary cursor-pointer bg-transparent border-none p-0"
+                              className="text-[10px] font-bold text-primary/90 tracking-normal shrink-0 hover:text-primary cursor-pointer bg-transparent border-none p-0"
                               title="Open Commodities table"
                             >
                               Open <ArrowUpRight size={11} className="inline" />
@@ -530,7 +530,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                           </div>
                           <table className="w-full text-left text-[11px]">
                             <thead>
-                              <tr className="text-muted-foreground/70 text-[9px] uppercase tracking-wider font-mono">
+                              <tr className="text-muted-foreground/70 text-[10px] tracking-normal font-mono">
                                 <th className={`${rowPad} pl-3.5 pr-2 font-semibold`}>Commodity</th>
                                 <th className={`${rowPad} px-2 text-right font-semibold`}>Price (USD)</th>
                                 <th className={`${rowPad} pr-3.5 pl-2 text-right font-semibold`}>Chg%</th>
@@ -552,7 +552,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                                   >
                                     <td className={`${rowPad} pl-3.5 pr-2 font-bold whitespace-nowrap text-foreground/80`}>
                                       {c.name}
-                                      <span className="ml-1.5 text-[8px] font-mono text-muted-foreground/60 font-semibold">{c.unit}</span>
+                                      <span className="ml-1.5 text-[10px] font-mono text-muted-foreground/60 font-semibold">{c.unit}</span>
                                     </td>
                                     <td className={`${rowPad} px-2 text-right font-mono font-semibold text-foreground whitespace-nowrap`}>
                                       {c.found ? formatUsdPrice(c.symbol, c.price) : '—'}
@@ -579,7 +579,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                       data-gm-card
                       data-gm-id={g.id}
                       className={cn(
-                        'rounded-2xl glass-card border border-white/10 dark:border-white/5 overflow-hidden flex flex-col transition-all',
+                        'rounded-2xl glass-card border border-white/10 dark:border-white/5 overflow-hidden flex flex-col transition-[color,background-color,border-color,opacity,transform]',
                         isDragged && 'invisible'
                       )}
                     >
@@ -601,11 +601,11 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                         >
                           <GripVertical size={14} className="text-muted-foreground/60 shrink-0" aria-hidden />
                           <span className="font-serif font-semibold text-sm text-foreground truncate">{g.name || g.country}</span>
-                          <span className="text-[9px] text-muted-foreground font-mono truncate">{g.exchange}</span>
+                          <span className="text-[10px] text-muted-foreground font-mono truncate">{g.exchange}</span>
                         </span>
                         <button
                           onClick={() => handleMarketSelect(g.isCrypto ? 'CRYPTO' : g.id)}
-                          className="text-[9px] font-bold text-primary/90 uppercase tracking-wider shrink-0 hover:text-primary cursor-pointer bg-transparent border-none p-0"
+                          className="text-[10px] font-bold text-primary/90 tracking-normal shrink-0 hover:text-primary cursor-pointer bg-transparent border-none p-0"
                           title={`Open ${g.country} screener`}
                         >
                           Open <ArrowUpRight size={11} className="inline" />
@@ -635,7 +635,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                         return (
                           <table className="w-full text-left text-[11px]">
                             <thead>
-                              <tr className="text-muted-foreground/70 text-[9px] uppercase tracking-wider font-mono">
+                              <tr className="text-muted-foreground/70 text-[10px] tracking-normal font-mono">
                                 {(gmConfig.columnOrder ?? GM_COLUMN_ORDER).map((cKey) => {
                                   if (!col[cKey]) return null;
                                   if (cKey === 'ticker') return <th key={cKey} className={`${rowPad} pl-3.5 pr-2 font-semibold`}>Ticker</th>;
@@ -743,9 +743,9 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                                 <span className="flex items-center gap-2 min-w-0">
                                   <GripVertical size={14} className="text-primary shrink-0" aria-hidden />
                                   <span className="font-serif font-semibold text-sm text-foreground truncate">Forex</span>
-                                  <span className="text-[9px] text-muted-foreground font-mono truncate">Major Pairs</span>
+                                  <span className="text-[10px] text-muted-foreground font-mono truncate">Major Pairs</span>
                                 </span>
-                                <span className="text-[9px] font-bold text-primary uppercase tracking-wider shrink-0">moving…</span>
+                                <span className="text-[10px] font-bold text-primary tracking-normal shrink-0">moving…</span>
                               </div>
                               <div className="px-3.5 py-2.5 space-y-1.5">
                                 {rows.map(pair => (
@@ -754,7 +754,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                                     <span className="font-mono text-foreground/80">{pair.found ? formatUsdPrice(pair.symbol, pair.price) : '—'}</span>
                                   </div>
                                 ))}
-                                <div className="pt-1 text-[9px] font-mono text-muted-foreground/70">{filteredForex.length} pairs · drop to place</div>
+                                <div className="pt-1 text-[10px] font-mono text-muted-foreground/70">{filteredForex.length} pairs · drop to place</div>
                               </div>
                             </>
                           );
@@ -767,9 +767,9 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                                 <span className="flex items-center gap-2 min-w-0">
                                   <GripVertical size={14} className="text-primary shrink-0" aria-hidden />
                                   <span className="font-serif font-semibold text-sm text-foreground truncate">Commodities</span>
-                                  <span className="text-[9px] text-muted-foreground font-mono truncate">Gold · Silver · Oil</span>
+                                  <span className="text-[10px] text-muted-foreground font-mono truncate">Gold · Silver · Oil</span>
                                 </span>
-                                <span className="text-[9px] font-bold text-primary uppercase tracking-wider shrink-0">moving…</span>
+                                <span className="text-[10px] font-bold text-primary tracking-normal shrink-0">moving…</span>
                               </div>
                               <div className="px-3.5 py-2.5 space-y-1.5">
                                 {rows.map(c => (
@@ -778,7 +778,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                                     <span className="font-mono text-foreground/80">{c.found ? formatUsdPrice(c.symbol, c.price) : '—'}</span>
                                   </div>
                                 ))}
-                                <div className="pt-1 text-[9px] font-mono text-muted-foreground/70">{commodities.length} commodities · drop to place</div>
+                                <div className="pt-1 text-[10px] font-mono text-muted-foreground/70">{commodities.length} commodities · drop to place</div>
                               </div>
                             </>
                           );
@@ -790,9 +790,9 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                               <span className="flex items-center gap-2 min-w-0">
                                 <GripVertical size={14} className="text-primary shrink-0" aria-hidden />
                                 <span className="font-serif font-semibold text-sm text-foreground truncate">{src.name || src.country}</span>
-                                <span className="text-[9px] text-muted-foreground font-mono truncate">{src.exchange}</span>
+                                <span className="text-[10px] text-muted-foreground font-mono truncate">{src.exchange}</span>
                               </span>
-                              <span className="text-[9px] font-bold text-primary uppercase tracking-wider shrink-0">moving…</span>
+                              <span className="text-[10px] font-bold text-primary tracking-normal shrink-0">moving…</span>
                             </div>
                             <div className="px-3.5 py-2.5 space-y-1.5">
                               {src.stocks.slice(0, Math.min(3, gmConfig.rows)).map(s => (
@@ -801,7 +801,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                                   <span className="font-mono text-foreground/80">{priceWithCurrency(src.id, s.price)}</span>
                                 </div>
                               ))}
-                              <div className="pt-1 text-[9px] font-mono text-muted-foreground/70">
+                              <div className="pt-1 text-[10px] font-mono text-muted-foreground/70">
                                 {src.stocks.length} rows · drop to place
                               </div>
                             </div>

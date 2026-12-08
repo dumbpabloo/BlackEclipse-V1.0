@@ -59,18 +59,18 @@ export function AuthorityStrip({
       <div className="mt-1 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-3">
         {authority.mode === "live" && (
           <div>
-            <p className="text-[9px] uppercase tracking-wide text-muted-foreground">Live arm</p>
+            <p className="text-[10px] tracking-wide text-muted-foreground">Live arm</p>
             <p className={cn("font-mono", armExpired ? "text-rose-300" : "text-foreground")}>
               {remainingLabel(authority.armSecondsLeft)}
             </p>
           </div>
         )}
         <div>
-          <p className="text-[9px] uppercase tracking-wide text-muted-foreground">Mandate</p>
+          <p className="text-[10px] tracking-wide text-muted-foreground">Mandate</p>
           <p className="font-mono text-foreground">{remainingLabel(authority.mandateSecondsLeft)}</p>
         </div>
         <div>
-          <p className="text-[9px] uppercase tracking-wide text-muted-foreground">Orders left</p>
+          <p className="text-[10px] tracking-wide text-muted-foreground">Orders left</p>
           <p className="font-mono text-foreground">
             {authority.ordersRemaining ?? "—"}
             {authority.maxOrders != null ? ` / ${authority.maxOrders}` : ""}

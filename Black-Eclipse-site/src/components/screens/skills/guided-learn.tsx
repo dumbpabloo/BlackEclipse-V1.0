@@ -111,7 +111,7 @@ export function GuidedLearn({
           <div className="flex items-center gap-2">
             <GraduationCap size={14} className="text-emerald-300" />
             <p className="text-[12px] font-semibold text-foreground">{result.draft.name}</p>
-            <span className="rounded-full border border-slate-400/30 bg-slate-400/10 px-2 py-0.5 text-[9px] font-bold uppercase text-slate-300">draft · inert</span>
+            <span className="rounded-full border border-slate-400/30 bg-slate-400/10 px-2 py-0.5 text-[10px] font-bold text-slate-300">draft · inert</span>
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">{result.draft.description}</p>
 

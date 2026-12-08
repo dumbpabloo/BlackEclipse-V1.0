@@ -115,7 +115,7 @@ export function CommandPaletteDialog({ open, onOpenChange, onSelect }: CommandPa
             aria-label={t('code.command.searchPlaceholder')}
             className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
-          <kbd className="shrink-0 rounded border border-white/10 bg-accent/30 px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground/60">
+          <kbd className="shrink-0 rounded border border-white/10 bg-accent/30 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground/60">
             esc
           </kbd>
         </div>

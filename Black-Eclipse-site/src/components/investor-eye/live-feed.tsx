@@ -139,7 +139,7 @@ export function LiveFeed({ events, onSelect, onOpen, selectedKey, loading = fals
       <div className="flex items-center justify-between gap-2 border-b border-border/10 px-3 py-2">
         <div className="flex items-center gap-1.5">
           <Radio size={13} className="text-emerald-400" />
-          <span className="text-[11px] font-bold uppercase tracking-widest text-foreground">Live Event Stream</span>
+          <span className="text-[11px] font-bold tracking-normal text-foreground">Live Event Stream</span>
         </div>
         <span className="font-mono text-[10px] text-muted-foreground">{rows.length}</span>
       </div>
@@ -172,7 +172,7 @@ export function LiveFeed({ events, onSelect, onOpen, selectedKey, loading = fals
         {loading && rows.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 py-6">
             <DotGrid size={26} />
-            <span className="text-[9px] uppercase tracking-widest text-muted-foreground/70">Loading events…</span>
+            <span className="text-[10px] tracking-normal text-muted-foreground/70">Loading events…</span>
           </div>
         ) : rows.length === 0 ? (
           <div className="px-3 py-4 text-[12px] italic text-muted-foreground/70">
@@ -201,7 +201,7 @@ export function LiveFeed({ events, onSelect, onOpen, selectedKey, loading = fals
                   <span className="flex items-center gap-1.5">
                     <span className="font-mono text-[10px] text-muted-foreground">{formatClock(e.publishedAt, tz)}</span>
                     <span
-                      className="rounded-sm px-1 text-[10px] font-bold uppercase tracking-wide"
+                      className="rounded-sm px-1 text-[10px] font-bold tracking-wide"
                       style={{ color: sev, backgroundColor: `${sev}1f` }}
                     >
                       {TYPE_LABEL[e.eventType] ?? e.eventType}
