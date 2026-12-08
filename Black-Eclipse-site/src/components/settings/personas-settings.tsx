@@ -62,7 +62,7 @@ function StatusPill({ persona }: { persona: PersonaSummary }) {
       className={cn(
         'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold tracking-wide',
         active
-          ? 'bg-primary/15 text-primary'
+          ? 'bg-white/[0.06] text-foreground'
           : draft
             ? 'bg-amber-500/15 text-amber-200'
             : 'bg-white/5 text-muted-foreground',
@@ -104,7 +104,7 @@ function Avatar({
         box,
         muted
           ? 'border-white/10 bg-white/[0.04] text-muted-foreground'
-          : 'border-primary/25 bg-gradient-to-br from-primary/25 to-white/[0.03] text-primary',
+          : 'border-primary/25 bg-primary/10 text-primary',
       )}
     >
       {icon ?? (name ? initials(name) : <Bot size={16} />)}
@@ -137,7 +137,7 @@ function LibraryRow({
       className={cn(
         'flex w-full items-center gap-3 rounded-xl border p-2.5 text-left transition-colors',
         selected
-          ? 'border-primary/40 bg-primary/10'
+          ? 'border-border/60 bg-white/[0.05]'
           : 'border-transparent hover:border-white/10 hover:bg-white/[0.04]',
       )}
     >
