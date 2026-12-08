@@ -87,7 +87,7 @@ class _Service:
         self.active = active
         self.bus = _Bus()
 
-    def list_events(self, _run_id):
+    def list_events(self, _run_id, since: int = 0):
         return list(self._events)
 
     def is_active(self, _run_id):

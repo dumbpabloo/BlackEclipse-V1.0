@@ -20,6 +20,14 @@ def store():
     s.close()
 
 
+def test_list_events_since_filters_in_sql(store):
+    store.create_run("run_since", "a", {"query": "x"})
+    for i in range(5):
+        store.append_event("run_since", "model.delta", i + 1, {"i": i})
+    assert [e["seq"] for e in store.list_events("run_since")] == [1, 2, 3, 4, 5]
+    assert [e["seq"] for e in store.list_events("run_since", since=3)] == [4, 5]
+
+
 def test_two_emitters_for_one_run_never_collide(store):
     store.create_run("run_evt", "a", {"query": "x"})
     emitters = [RunEmitter("run_evt", store) for _ in range(2)]

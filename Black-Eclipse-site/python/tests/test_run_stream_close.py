@@ -48,7 +48,7 @@ class _Service:
         self.terminal_after_replay = terminal_after_replay
         self._reads = 0
 
-    def list_events(self, _run_id: str) -> list[dict[str, Any]]:
+    def list_events(self, _run_id: str, since: int = 0) -> list[dict[str, Any]]:
         self._reads += 1
         # First call is the replay; later calls are the timeout re-check.
         if self._reads == 1:
@@ -96,7 +96,7 @@ async def test_stream_replays_terminal_without_waiting(monkeypatch):
     service = _Service(run_exists=True, active=True, terminal_after_replay=True)
     # First read (the replay) already contains the terminal event.
     original = service.list_events
-    service.list_events = lambda run_id: [{"type": "run.failed", "seq": 1, "data": {}}]  # type: ignore[method-assign]
+    service.list_events = lambda run_id, since=0: [{"type": "run.failed", "seq": 1, "data": {}}]  # type: ignore[method-assign]
     body = await _drain_response(monkeypatch, service)
     service.list_events = original  # type: ignore[method-assign]
     assert "event: run.failed" in body
