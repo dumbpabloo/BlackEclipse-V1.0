@@ -335,16 +335,20 @@ a draft, warm the URL, publish, and verify that `update.js --check` reports the
 version. `--dry-run` signs without uploading; `--no-publish` leaves the signed
 draft for a manual flip.
 
-**Fast path (release train).** Push the version bump to `main`. The
-`release-train.yml` workflow builds that exact commit for Windows and macOS and
-attaches the assets to a **draft** release for `v<version>`; it never builds a
-version that already has a release, and it skips the slow offline `-full`
-installer. Then run `npm run release:publish -- <version>`. Nothing is compiled
-on the publish path, so publishing is a verify + sign + flip in ~1-2 minutes.
+**Fast path (release train).** Every push to `main` is built for Windows and
+macOS by `release-train.yml` (a newer push cancels a superseded build, so the
+queue only holds the newest commit). It uploads the artifacts to the workflow
+run, not to a release. Then run `npm run release:publish -- <version>`: it finds
+the successful train for HEAD, creates the tag + draft at that commit, uploads
+the prebuilt assets, signs `stable.json` locally, publishes and verifies. If HEAD
+was pushed moments ago, the command waits for that build; otherwise publishing
+is a verify + sign + upload + flip in ~1-2 minutes. Nothing is compiled on the
+publish path.
 
 **Manual path.** Dispatch **Desktop release** with `tag`, `upload_release: true`
-and optionally `only` / `offline_installer`, then run the same publish command.
-The commands below remain the reference and the fallback.
+and optionally `only` / `offline_installer`, then run
+`npm run release:publish -- <version> --from-release`. The commands below remain
+the reference and the fallback.
 
 ```bash
 # 1. Bump the version and commit normally
@@ -422,8 +426,10 @@ runs beside it.
 
 | Run | Inputs | Result |
 |---|---|---|
-| Push to `main` | version bumped, no release yet | train builds Windows + macOS and drafts `v<version>` |
-| Fast publish | `npm run release:publish -- <version>` | sign + upload `stable.json` + publish |
+| Push to `main` | any commit | train builds Windows + macOS artifacts for HEAD |
+| Fast publish | `npm run release:publish -- <version>` | tag + draft at HEAD, assets uploaded, signed, published |
+| Manual draft | `tag: v0.4.16`, `upload_release: true` | assets attached to a draft |
+| Publish draft | `npm run release:publish -- 0.4.16 --from-release` | sign + upload `stable.json` + publish |
 | Backfill | `tag: v0.4.16`, `only: macos-latest`, `upload_release: true` | `.dmg` attached to the same release |
 | Backfill | `tag: v0.4.16`, `only: ubuntu-latest`, `upload_release: true` | `.deb` attached |
 | Full manual | `tag: v0.4.16`, `upload_release: true` (blank `only`) | Windows only — name an OS for anything else |
