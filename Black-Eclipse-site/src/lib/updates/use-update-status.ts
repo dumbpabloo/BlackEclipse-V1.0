@@ -9,10 +9,11 @@
 // A new release is announced ONCE per version per session through the shared
 // toast channel (`be:alert-notify`), so it is not missed behind a small dot.
 //
-// Cadence: first check after 2 s, then every 10 min, plus a revalidation when
-// the window regains focus or the network returns (throttled). The server
-// revalidates the signed manifest at most every 5 min, so a just-published
-// release surfaces within minutes, not hours.
+// Cadence: first check after 2 s, then every ~2 min while the window is visible
+// (jittered so a release does not synchronize every install), plus a
+// revalidation when the window regains focus or the network returns (throttled).
+// The server revalidates the signed manifest at most every 60 s, so a
+// just-published release surfaces within a couple of minutes, not hours.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -26,8 +27,10 @@ import {
 import type { UpdateStatus } from './types';
 
 const FIRST_CHECK_MS = 2_000;
-const RECHECK_MS = 10 * 60 * 1000;
-/** Focus/resume checks are cheap (server cache 5 min), but not on every alt-tab. */
+const RECHECK_MS = 2 * 60 * 1000;
+/** ±20% so a published release does not wake every install at the same second. */
+const RECHECK_JITTER = 0.2;
+/** Focus/resume checks are cheap (server cache 60 s), but not on every alt-tab. */
 const WAKE_THROTTLE_MS = 60 * 1000;
 /** One announcement per version per app session. */
 const ANNOUNCED = new Set<string>();
@@ -99,10 +102,20 @@ export function useUpdateStatus(): UseUpdateStatus {
       return;
     }
     const first = window.setTimeout(() => void check(false), FIRST_CHECK_MS);
-    const timer = window.setInterval(() => void check(false), RECHECK_MS);
+    // A self-scheduling timeout (rather than setInterval) lets each tick carry
+    // jitter, and skips the request while the window is hidden. The server's
+    // 60 s TTL bounds upstream traffic; this only decides when to ask it.
+    let tickTimer = 0;
+    const scheduleTick = () => {
+      const delay = RECHECK_MS * (1 + (Math.random() * 2 - 1) * RECHECK_JITTER);
+      tickTimer = window.setTimeout(() => {
+        if (!document.hidden) void check(false);
+        scheduleTick();
+      }, delay);
+    };
+    scheduleTick();
     // A release published while the window was in the background should surface
-    // when the user comes back, not up to 10 minutes later. The server's TTL
-    // bounds the upstream traffic; this only decides when to ask it.
+    // when the user comes back, not up to two minutes later.
     let lastWake = 0;
     const onWake = () => {
       if (document.hidden) return;
@@ -117,7 +130,7 @@ export function useUpdateStatus(): UseUpdateStatus {
     window.addEventListener('online', onOnline);
     return () => {
       window.clearTimeout(first);
-      window.clearInterval(timer);
+      window.clearTimeout(tickTimer);
       document.removeEventListener('visibilitychange', onWake);
       window.removeEventListener('focus', onWake);
       window.removeEventListener('online', onOnline);

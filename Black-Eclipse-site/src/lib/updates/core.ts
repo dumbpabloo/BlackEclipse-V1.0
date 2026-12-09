@@ -34,9 +34,10 @@ const ENVELOPE_SCHEMA = 1;
 // How long a verified manifest answer may be reused WITHOUT revalidating.
 // It used to be 6 h, which meant a release published just after a check was
 // invisible for most of a day. The manifest is a sub-1 KB static asset on
-// GitHub's CDN, so a five-minute window is both safe and cheap; the UI polls
-// on a matching cadence and revalidates on focus/resume.
-const CACHE_TTL_MS = 5 * 60 * 1000;
+// GitHub's CDN, so a 60 s window is both safe and cheap; the UI polls on a
+// matching cadence and revalidates on focus/resume, and `?refresh=1` bypasses
+// this entirely.
+const CACHE_TTL_MS = 60 * 1000;
 // GitHub answers through a redirect to release-assets, and a cold connection
 // has been measured at 6.4 s. 8 s turned a slow check into "could not reach".
 const FETCH_TIMEOUT_MS = 20_000;
