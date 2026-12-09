@@ -109,7 +109,10 @@ const assetUrl = (name) => `https://github.com/${repo}/releases/download/${tag}/
 run("git", ["fetch", "origin", "--tags", "--quiet"], { allowFailure: true });
 const head = (run("git", ["rev-parse", "HEAD"], { stdio: "pipe" }).stdout || "").trim();
 const tagProbe = run("git", ["rev-parse", `${tag}^{commit}`], { stdio: "pipe", allowFailure: true });
-const tagCommit = (tagProbe.stdout || "").trim();
+const tagProbeOut = (tagProbe.stdout || "").trim();
+// `rev-parse` echoes an unknown revision instead of failing; only a real SHA
+// means the tag exists.
+const tagCommit = /^[0-9a-f]{40}$/.test(tagProbeOut) ? tagProbeOut : "";
 if (!fromRelease) {
   if (tagCommit && tagCommit !== head) {
     fail(
@@ -157,6 +160,10 @@ if (!fromRelease) {
   ];
   for (const [name, optional] of artifacts) {
     const dest = path.join(dlDir, name);
+    if (fs.existsSync(dest) && fs.readdirSync(dest).length > 0) {
+      console.log(`[release-publish] using cached ${name} artifact`);
+      continue;
+    }
     fs.rmSync(dest, { recursive: true, force: true });
     const result = gh(["run", "download", String(runId), "--name", name, "--dir", dest], optional);
     if ((result.status ?? 1) !== 0) {
@@ -203,7 +210,16 @@ if (!fromRelease) {
       exists = true;
     }
     console.log("[release-publish] uploading the prebuilt assets to the draft…");
-    const uploads = [...new Set([setupPath, buildPath, dmgPath, ...extraUploads].filter(Boolean))];
+    // Both the Windows and macOS artifacts carry `packs/manifest.json`; a
+    // release asset is keyed by NAME, so upload one file per basename.
+    const uploads = [];
+    const seenNames = new Set();
+    for (const file of [setupPath, buildPath, dmgPath, ...extraUploads].filter(Boolean)) {
+      const base = path.basename(file);
+      if (seenNames.has(base)) continue;
+      seenNames.add(base);
+      uploads.push(file);
+    }
     run("gh", ["release", "upload", tag, ...uploads, "--clobber"]);
   }
 } else {
