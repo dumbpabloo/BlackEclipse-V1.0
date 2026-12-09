@@ -418,3 +418,55 @@ def test_installing_a_desktop_app_stays_code_work() -> None:
         classify_code_request("build me a self-contained desktop app and install it").verdict
         == "code_change"
     )
+
+
+# ── live failure (2026-12-08): casual action phrasing must not dead-end ───────
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        # "do a backtest" was `not_code`: "do" was not a directive verb, so the
+        # turn never reached the quant engine and the model refused.
+        "do a backtest",
+        "do a backtest on EURUSD",
+        "perform a walk-forward test",
+        "make changes in eclipse",
+        "update the codebase",
+        "change eclipse's source",
+    ],
+)
+def test_casual_action_phrasing_reaches_a_work_surface(query: str) -> None:
+    verdict = classify_code_request(query).verdict
+    assert verdict in ("code_change", "data_task"), (query, verdict)
+    assert verdict != "not_code"
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        # A bare quant verb at the start is DATA work, even with no directive verb.
+        "backtest my strategy",
+        "simulate this portfolio",
+        "analyse the drawdown",
+        "monte carlo the returns",
+    ],
+)
+def test_a_leading_quant_verb_is_a_data_task(query: str) -> None:
+    intent = classify_code_request(query)
+    assert intent.verdict == "data_task", (query, intent)
+    assert "leading_verb" in intent.signals
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        # The object gate still protects ordinary finance phrasing from "do".
+        "do a DCF",
+        "do a comparison of AAPL and MSFT",
+        "do a risk summary",
+        "what changes in the market today",
+    ],
+)
+def test_perform_verbs_do_not_turn_finance_asks_into_code(query: str) -> None:
+    assert classify_code_request(query).verdict == "not_code", query
