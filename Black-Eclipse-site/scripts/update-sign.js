@@ -29,6 +29,9 @@
 //   --key <path>            private key (default .black-eclipse/update-keys/...)
 //   --out <path>            output file (default release/<channel>.json)
 //   --force                 allow re-signing an existing output file
+//   --merge-existing        keep installers/builds already signed in --out for
+//                           the same version (sign Windows, then macOS, into one
+//                           manifest instead of replacing the first platform)
 
 "use strict";
 
@@ -178,6 +181,30 @@ if (buildUrl || buildSha) {
   };
 }
 
+// A release ships one installer per platform, and signing each platform used to
+// REPLACE the map: signing win32-x64 and then darwin-arm64 left a manifest with
+// only the macOS asset (or vice versa). `--merge-existing` keeps the installers
+// (and the build entry) from the manifest already at --out, so one signed
+// manifest can advertise Windows and macOS together.
+const outPath = arg("out", path.join(ROOT, "release", `${channel}.json`));
+if (process.argv.includes("--merge-existing") && fs.existsSync(outPath)) {
+  try {
+    const previous = JSON.parse(fs.readFileSync(outPath, "utf8"));
+    const previousPayload = JSON.parse(Buffer.from(previous.payload, "base64url").toString("utf8"));
+    if (previousPayload.channel === channel && previousPayload.version === normalizedVersion) {
+      payload.installers = { ...(previousPayload.installers || {}), ...(payload.installers || {}) };
+      if (!payload.builds && previousPayload.builds) payload.builds = previousPayload.builds;
+    } else {
+      console.log(
+        `[update-sign] not merging ${path.relative(ROOT, outPath)}: it describes ` +
+          `v${previousPayload.version}, not v${normalizedVersion}`,
+      );
+    }
+  } catch (err) {
+    fail(`could not merge the existing manifest (${err.message}); pass --out elsewhere to sign fresh`);
+  }
+}
+
 const keyPath = arg("key", path.join(ROOT, ".black-eclipse", "update-keys", "update-signing-key.pem"));
 if (!fs.existsSync(keyPath)) fail(`private key not found: ${keyPath}`);
 
@@ -200,7 +227,6 @@ try {
   fail(`self-verification failed (public key does not match this private key?): ${err.message}`);
 }
 
-const outPath = arg("out", path.join(ROOT, "release", `${channel}.json`));
 if (fs.existsSync(outPath) && !process.argv.includes("--force")) {
   fail(`${outPath} already exists; pass --force to overwrite`);
 }
