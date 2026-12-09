@@ -329,32 +329,36 @@ re-upload, then publish the draft, in that order.
 ## Publishing a release
 
 `npm run release:publish -- <version>` performs the whole tail in the only safe
-order: wait for the tag workflow's draft assets, download them, sign
-`stable.json` locally for Windows and macOS (merging both platforms),
-upload it while the release is still a draft, warm the URL, publish, and
-verify that `update.js --check` reports the version. `--dry-run` signs without
-uploading; `--no-publish` leaves the signed draft for a manual flip. The manual
-commands below remain the fallback and the reference for what the script does.
+order: wait for the draft's assets, download them, sign `stable.json` locally for
+Windows and macOS (merging both platforms), upload it while the release is still
+a draft, warm the URL, publish, and verify that `update.js --check` reports the
+version. `--dry-run` signs without uploading; `--no-publish` leaves the signed
+draft for a manual flip.
+
+**Fast path (release train).** Push the version bump to `main`. The
+`release-train.yml` workflow builds that exact commit for Windows and macOS and
+attaches the assets to a **draft** release for `v<version>`; it never builds a
+version that already has a release, and it skips the slow offline `-full`
+installer. Then run `npm run release:publish -- <version>`. Nothing is compiled
+on the publish path, so publishing is a verify + sign + flip in ~1-2 minutes.
+
+**Manual path.** Dispatch **Desktop release** with `tag`, `upload_release: true`
+and optionally `only` / `offline_installer`, then run the same publish command.
+The commands below remain the reference and the fallback.
 
 ```bash
 # 1. Bump the version and commit normally
 npm version 0.4.0 --no-git-tag-version
 git add package.json package-lock.json && git commit -m "release: v0.4.0"
 
-# 2. Tag and push
-git tag v0.4.0
-git push origin main --tags
+# 2. Merge to main (the release train builds that commit) and publish:
+npm run release:publish -- 0.4.0
 
-# The tag must be on the commit you mean to ship. desktop-release.yml checks
-# out the tag, not main: v0.4.2 was tagged on a branch that forked before the
-# installer-branding commit, so its published setup still drew NSIS's stock
-# disk. desktop:installer now verifies the finished exe's embedded icon and
-# fails the release on a mismatch (`npm run installer:verify -- <setup.exe>`).
+# Pushing the tag yourself is optional and no longer starts a build: the tag is
+# created when the draft release is created, at the built commit. The script
+# refuses to publish if the tag does not point at HEAD.
 
-# 3. Create the GitHub release (source archive is automatic)
-gh release create v0.4.0 --title "v0.4.0" --notes-file docs/releases/v0.4.0.md
-
-# 4. Sign the manifest LOCALLY (offline key), then upload it
+# 3. Sign the manifest LOCALLY (offline key), then upload it
 node scripts/update-sign.js \
   --version 0.4.0 \
   --channel stable \
@@ -409,31 +413,36 @@ The app reads `stable.json` from the release's stable asset URL
 manifest on a `beta` release/tag and use the `beta` URL in
 `config/updates.json`; the wire format is identical.
 
-### Windows + macOS tags
+### Windows + macOS builds
 
-A tag push builds **Windows and macOS**. Both are advertised, so both must ship:
-the release body has a row for each and the README has a button for each. Window
-is still the first artifact to finish; the draft is complete once the macOS job
-attaches the `.dmg`.
+The release train builds **Windows and macOS** for the bumped commit. Both are
+advertised, so both must ship: the release body has a row for each and the README
+has a button for each. Windows is the long pole (~25 min because of NSIS); macOS
+runs beside it.
 
 | Run | Inputs | Result |
 |---|---|---|
-| Tag push | — | Windows installer + `SHA256SUMS.txt` + `BlackEclipse-mac-arm64.dmg`, as a draft |
+| Push to `main` | version bumped, no release yet | train builds Windows + macOS and drafts `v<version>` |
+| Fast publish | `npm run release:publish -- <version>` | sign + upload `stable.json` + publish |
 | Backfill | `tag: v0.4.16`, `only: macos-latest`, `upload_release: true` | `.dmg` attached to the same release |
 | Backfill | `tag: v0.4.16`, `only: ubuntu-latest`, `upload_release: true` | `.deb` attached |
-| Re-tag | `tag: v0.4.16`, `upload_release: true` (blank `only`) | Windows only — name an OS for anything else |
+| Full manual | `tag: v0.4.16`, `upload_release: true` (blank `only`) | Windows only — name an OS for anything else |
 
 A backfill preserves the release's existing state — `action-gh-release` updates
 with `draft: existingRelease.draft`, so it never re-drafts or unpublishes what
-you already shipped. A tag whose macOS job failed still publishes the platforms
-that succeeded (with a warning); a tag whose macOS job succeeded but uploaded no
+you already shipped. A run whose macOS job failed still publishes the platforms
+that succeeded (with a warning); a run whose macOS job succeeded but uploaded no
 `.dmg` fails the release step, because the README button would 404. Linux is not
 advertised; verify a backfill with `npm run check:downloads -- --all`.
 
+The offline `-full` Windows installer is **opt-in** (`offline_installer: true` on
+a dispatch). It was the single slowest step (17 of the Windows job's 25 minutes)
+and is not advertised in `stable.json`, so the train never builds it.
+
 ### Iterating on a release build
 
-A tag push builds Windows and macOS; a manual run builds one named OS. While
-iterating, run the workflow by hand (`workflow_dispatch`) instead:
+The train builds `main`; a manual dispatch builds one named OS. While iterating,
+run the workflow by hand (`workflow_dispatch`):
 
 - `tag: v0.4.16` names the release and checks out exactly that commit. A
   dispatch otherwise builds the branch, and a release built from a branch is not
