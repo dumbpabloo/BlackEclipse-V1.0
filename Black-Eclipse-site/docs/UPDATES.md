@@ -321,6 +321,14 @@ re-upload, then publish the draft, in that order.
 
 ## Publishing a release
 
+`npm run release:publish -- <version>` performs the whole tail in the only safe
+order: wait for the tag workflow's draft assets, download them, sign
+`stable.json` locally for Windows and macOS (merging both platforms),
+upload it while the release is still a draft, warm the URL, publish, and
+verify that `update.js --check` reports the version. `--dry-run` signs without
+uploading; `--no-publish` leaves the signed draft for a manual flip. The manual
+commands below remain the fallback and the reference for what the script does.
+
 ```bash
 # 1. Bump the version and commit normally
 npm version 0.4.0 --no-git-tag-version
