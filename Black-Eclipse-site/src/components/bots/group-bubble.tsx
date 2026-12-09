@@ -11,19 +11,19 @@ import {
   CheckCircle2, Copy, MessageSquareText, RefreshCw, SquarePen, ThumbsDown, ThumbsUp,
 } from '@/lib/icons';
 import { BotAvatar } from '@/components/bots/bot-avatar';
-import { GhostAvatar } from '@/components/bots/ghost-avatar';
+import { PixelAvatar } from '@/components/bots/pixel-avatar';
 import { Markdown } from '@/components/chat/markdown';
 import { ParallelAgentsPanel } from '@/components/chat/parallel-agents-panel';
 import { avatarFor, useBotAvatarStore } from '@/lib/bots/avatar-store';
 import { formatDateTime } from '@/lib/bots/state';
 import type { AutomationView } from '@/lib/harness/clients/automation-browser';
 import type { GroupMessage } from '@/lib/bots/groups-store';
-import type { GhostSpec } from '@/lib/bots/ghost';
+import type { PixelSpec } from '@/lib/bots/pixel';
 
 export interface GroupBubbleProps {
   message: GroupMessage;
   groupName: string;
-  groupSpec: GhostSpec;
+  groupSpec: PixelSpec;
   groupImage?: string;
   onEdit: (id: string) => void;
   replyParent?: GroupMessage;
@@ -56,10 +56,10 @@ export function GroupBubble({
   const [copied, setCopied] = useState(false);
   const isUser = message.role === 'user';
   const avatar = message.authorId
-    ? <BotAvatar botId={message.authorId} spec={avatarFor(avatars, message.authorId)} size={28} className="mt-0.5 shrink-0" title={message.authorName} />
+    ? <BotAvatar botId={message.authorId} spec={avatarFor(avatars, message.authorId)} size={30} className="mt-0.5 shrink-0" title={message.authorName} />
     : groupImage
       ? <img src={groupImage} alt="" className="mt-0.5 h-7 w-7 shrink-0 rounded-full object-cover" />
-      : <GhostAvatar spec={groupSpec} size={28} className="mt-0.5 shrink-0" />;
+      : <PixelAvatar spec={groupSpec} size={30} className="mt-0.5 shrink-0" />;
   const btn = 'flex h-5 w-5 cursor-pointer items-center justify-center rounded-md hover:bg-white/10 hover:text-foreground';
   const copy = () => {
     if (typeof navigator === 'undefined' || !navigator.clipboard) return;
