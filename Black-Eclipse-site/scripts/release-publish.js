@@ -1,44 +1,39 @@
 #!/usr/bin/env node
 /**
- * Publish a tagged release in the one order that cannot 404 users.
+ * Publish a release from artifacts that were already built.
  *
- * The workflow builds and attaches the installers, but it never holds the
- * signing key. The manifest must therefore be signed LOCALLY and uploaded to
- * the DRAFT before the release is published — `releases/latest/download/
- * stable.json` only starts serving it once `draft:false` flips.
+ * Two modes, one safe tail:
  *
- * This script performs the whole tail of the release:
+ *   release train (default) — the latest successful `Release train` run for HEAD
+ *     already holds the Windows installer, the macOS dmg and the prebuilt build
+ *     archive. This script verifies that run's commit, creates the tag + draft
+ *     release at that commit, uploads the assets, signs stable.json locally,
+ *     uploads it while the release is a draft, publishes, warms the URL and
+ *     verifies the live check. Nothing compiles.
  *
- *   1. wait for the tag workflow's draft release (and its assets)
- *   2. download the exact attached assets
- *   3. sign stable.json for win32-x64, and darwin-arm64 when a .dmg exists
- *      (private key stays on this machine; already signed platforms are merged)
- *   4. upload stable.json while the release is still a draft
- *   5. warm the manifest URL, publish, then verify the live check
+ *   existing draft (fallback) — a manual `Desktop release` dispatch already
+ *     created the draft with assets; this signs and publishes it.
  *
- * Usage (from Black-Eclipse-site/, with the offline key in place):
+ * The private key never leaves this machine, and the sign -> upload -> publish
+ * order is enforced here instead of by memory.
  *
- *   node scripts/release-publish.js --version 0.4.37
- *   node scripts/release-publish.js --version 0.4.37 --no-publish   # draft only
- *   node scripts/release-publish.js --version 0.4.37 --dry-run      # verify, sign, no upload
+ * Usage (from Black-Eclipse-site/):
+ *   node scripts/release-publish.js --version 0.4.38
+ *   node scripts/release-publish.js --version 0.4.38 --run 48372479706
+ *   node scripts/release-publish.js --version 0.4.38 --no-publish
+ *   node scripts/release-publish.js --version 0.4.38 --dry-run
+ *   node scripts/release-publish.js --version 0.4.38 --from-release
  *
- * The fast path assumes the release train (`.github/workflows/release-train.yml`)
- * has already built and attached the assets to a draft for this version. The
- * tag is created by that draft; this script fetches it and refuses to publish if
- * it does not point at HEAD (pass --allow-stale to override deliberately).
- *
- * This never creates a build and never pushes a branch.
+ * The tag must point at HEAD; a published release is never republished.
  */
 "use strict";
 
 const { spawnSync } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
-const REPO_ROOT = path.resolve(ROOT, "..");
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -67,10 +62,7 @@ function run(command, args, options = {}) {
   return result;
 }
 
-function gh(args, allowFailure = false) {
-  const result = run("gh", args, { stdio: "pipe", allowFailure });
-  return result;
-}
+const gh = (args, allowFailure = false) => run("gh", args, { stdio: "pipe", allowFailure });
 
 function ghJson(args) {
   const result = gh(args);
@@ -82,7 +74,20 @@ function ghJson(args) {
 }
 
 function sleep(ms) {
-  spawnSync(process.execPath, ["-e", `setTimeout(()=>{}, ${ms})`], { stdio: "ignore" });
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function walk(dir) {
+  const out = [];
+  const visit = (current) => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) visit(full);
+      else if (entry.isFile()) out.push(full);
+    }
+  };
+  if (fs.existsSync(dir)) visit(dir);
+  return out;
 }
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
@@ -90,85 +95,160 @@ const version = String(arg("version", pkg.version)).replace(/^v/, "");
 if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version)) fail(`invalid version "${version}"`);
 const channel = arg("channel", "stable");
 const tag = `v${version}`;
-const publish = !flag("no-publish") && !flag("dry-run");
 const dryRun = flag("dry-run");
+const publish = !flag("no-publish") && !dryRun;
+const fromRelease = flag("from-release");
 const timeoutMin = Number(arg("timeout-min", "120"));
-
-const commit = (() => {
-  // The train creates the tag on the remote when it drafts the release, so a
-  // fresh publish machine may not have it yet.
-  run("git", ["fetch", "origin", "--tags", "--quiet"], { allowFailure: true });
-  const resolved = run("git", ["rev-parse", `${tag}^{commit}`], {
-    stdio: "pipe",
-    allowFailure: true,
-  });
-  return (resolved.stdout || "").trim();
-})();
-if (!/^[0-9a-f]{40}$/.test(commit)) {
-  fail(
-    `${tag} does not resolve to a commit. Push it, or let the release train create it ` +
-      `(Actions → Release train), then retry.`,
-  );
-}
-const head = run("git", ["rev-parse", "HEAD"], { stdio: "pipe" }).stdout.trim();
-if (head !== commit && !flag("allow-stale")) {
-  fail(
-    `${tag} points at ${commit.slice(0, 8)}, but HEAD is ${head.slice(0, 8)}. ` +
-      `Publishing would ship ${commit.slice(0, 8)}. Check out that commit, bump the ` +
-      `version for a new train, or pass --allow-stale deliberately.`,
-  );
-}
-
-console.log(`[release-publish] ${tag} @ ${commit.slice(0, 8)} channel=${channel}`);
-
-// 1. Wait for the workflow's draft release. A tag build creates it only after
-//    the installers and the build archive are attached.
-console.log("[release-publish] waiting for the draft release and its assets…");
-const deadline = Date.now() + timeoutMin * 60_000;
-let release = null;
-while (Date.now() < deadline) {
-  const view = gh(["release", "view", tag, "--json", "isDraft,assets"], true);
-  if ((view.status ?? 1) === 0) {
-    release = JSON.parse(view.stdout);
-    if (!release.assets || release.assets.length === 0) {
-      release = null;
-    } else {
-      break;
-    }
-  }
-  sleep(30_000);
-}
-if (!release) fail(`no release assets for ${tag} after ${timeoutMin} minutes`);
-
-const assets = release.assets.map((asset) => asset.name);
-const buildName = `BlackEclipse-Build-${version}.zip`;
-const setupName = assets.includes(`BlackEclipse-Setup-${version}.exe`)
-  ? `BlackEclipse-Setup-${version}.exe`
-  : assets.includes("BlackEclipse-Setup.exe")
-    ? "BlackEclipse-Setup.exe"
-    : null;
-const dmgName = assets.find((name) => /^BlackEclipse-mac-arm64\.dmg$/.test(name)) || null;
-if (!assets.includes(buildName)) fail(`${buildName} is not attached to ${tag}`);
-if (!setupName) fail(`no Windows installer attached to ${tag}`);
-console.log(
-  `[release-publish] assets: ${setupName}, ${buildName}${dmgName ? `, ${dmgName}` : " (no macOS .dmg)"}`,
-);
-
-// 2. Download exactly the assets the manifest will describe (never a re-upload).
 const dlDir = path.join(ROOT, ".runtime", "release-publish", tag);
 fs.mkdirSync(dlDir, { recursive: true });
-for (const name of [setupName, buildName, dmgName].filter(Boolean)) {
-  const dest = path.join(dlDir, name);
-  if (fs.existsSync(dest) && fs.statSync(dest).size > 0) {
-    console.log(`[release-publish] using cached ${name}`);
-    continue;
+
+const repo = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "updates.json"), "utf8")).repository;
+const assetUrl = (name) => `https://github.com/${repo}/releases/download/${tag}/${name}`;
+
+// --- commit + tag -----------------------------------------------------------
+run("git", ["fetch", "origin", "--tags", "--quiet"], { allowFailure: true });
+const head = (run("git", ["rev-parse", "HEAD"], { stdio: "pipe" }).stdout || "").trim();
+const tagProbe = run("git", ["rev-parse", `${tag}^{commit}`], { stdio: "pipe", allowFailure: true });
+const tagCommit = (tagProbe.stdout || "").trim();
+if (!fromRelease) {
+  if (tagCommit && tagCommit !== head) {
+    fail(
+      `${tag} already points at ${tagCommit.slice(0, 8)}, but HEAD is ${head.slice(0, 8)}. ` +
+        `Bump the version for a new commit, or check out the tagged commit.`,
+    );
   }
-  console.log(`[release-publish] downloading ${name}…`);
-  run("gh", ["release", "download", tag, "--pattern", name, "--dir", dlDir, "--clobber"]);
+} else if (!tagCommit) {
+  fail(`--from-release needs ${tag} to exist (the dispatch created it)`);
 }
 
+let exists = false;
+const releaseProbe = gh(["release", "view", tag, "--json", "isDraft,assets"], true);
+if ((releaseProbe.status ?? 1) === 0) {
+  const existingRelease = JSON.parse(releaseProbe.stdout);
+  if (!existingRelease.isDraft) {
+    fail(`${tag} is already published. Bump the version instead of republishing it.`);
+  }
+  exists = true;
+}
+
+// --- collect the assets -----------------------------------------------------
+let setupPath;
+let buildPath;
+let dmgPath;
+let extraUploads = [];
+
+if (!fromRelease) {
+  const requestedRun = arg("run", "");
+  const commit = head;
+  const runId = requestedRun || findTrainRun(commit);
+  const view = JSON.parse(gh(["run", "view", String(runId), "--json", "headSha,status,conclusion,databaseId"]).stdout);
+  if (view.status !== "completed" || view.conclusion !== "success") {
+    fail(`train run ${runId} is ${view.status}/${view.conclusion}, not a successful build`);
+  }
+  if (view.headSha !== commit) {
+    fail(`train run ${runId} built ${view.headSha.slice(0, 8)}, but HEAD is ${commit.slice(0, 8)}`);
+  }
+  console.log(`[release-publish] ${tag} from train run ${runId} @ ${commit.slice(0, 8)}`);
+
+  const artifacts = [
+    ["release-build", false],
+    ["black-eclipse-windows", false],
+    ["black-eclipse-macos", true],
+  ];
+  for (const [name, optional] of artifacts) {
+    const dest = path.join(dlDir, name);
+    fs.rmSync(dest, { recursive: true, force: true });
+    const result = gh(["run", "download", String(runId), "--name", name, "--dir", dest], optional);
+    if ((result.status ?? 1) !== 0) {
+      if (optional) console.log(`[release-publish] no ${name} artifact; continuing without it`);
+      else fail(`could not download the ${name} artifact from run ${runId}`);
+    }
+  }
+
+  const files = walk(dlDir);
+  const byName = (re) => files.find((file) => re.test(path.basename(file)));
+  buildPath = byName(new RegExp(`^BlackEclipse-Build-${version.replace(/\./g, "\\.")}\\.zip$`));
+  setupPath =
+    byName(new RegExp(`^BlackEclipse-Setup-${version.replace(/\./g, "\\.")}\\.exe$`)) ||
+    byName(/^BlackEclipse-Setup\.exe$/);
+  dmgPath = byName(/^BlackEclipse-mac-arm64\.dmg$/);
+  if (!buildPath) fail(`the run has no BlackEclipse-Build-${version}.zip`);
+  if (!setupPath) fail("the run has no Windows installer");
+  console.log(
+    `[release-publish] assets: ${path.basename(setupPath)}, ${path.basename(buildPath)}` +
+      `${dmgPath ? `, ${path.basename(dmgPath)}` : " (no macOS dmg in this run)"}`,
+  );
+
+  // Keep the extra files the release normally carries: the versioned installer
+  // twin, SHA256SUMS and the feature packs.
+  const setupVersioned = byName(new RegExp(`^BlackEclipse-Setup-${version.replace(/\./g, "\\.")}(-full)?\\.exe$`));
+  const setupAlias = byName(/^BlackEclipse-Setup\.exe$/);
+  const sums = byName(/^SHA256SUMS\.txt$/);
+  const packs = files.filter((file) => /[\\/]packs[\\/][^\\/]+$/.test(file));
+  extraUploads = [setupAlias, setupVersioned, sums, ...packs].filter(Boolean);
+
+  if (!dryRun) {
+    if (!tagCommit) {
+      console.log(`[release-publish] creating ${tag} at ${commit.slice(0, 8)}…`);
+      run("git", ["tag", tag, commit]);
+      run("git", ["push", "origin", tag]);
+    }
+    if (!exists) {
+      const notesFile = path.join(ROOT, "docs", "releases", `${tag}.md`);
+      const args = ["release", "create", tag, "--draft", "--target", commit, "--title", tag];
+      if (fs.existsSync(notesFile)) args.push("--notes-file", notesFile);
+      else args.push("--generate-notes");
+      console.log(`[release-publish] creating the draft release ${tag}…`);
+      run("gh", args);
+      exists = true;
+    }
+    console.log("[release-publish] uploading the prebuilt assets to the draft…");
+    const uploads = [...new Set([setupPath, buildPath, dmgPath, ...extraUploads].filter(Boolean))];
+    run("gh", ["release", "upload", tag, ...uploads, "--clobber"]);
+  }
+} else {
+  console.log(`[release-publish] using the existing draft ${tag}…`);
+  console.log("[release-publish] waiting for the draft's assets…");
+  const deadline = Date.now() + timeoutMin * 60_000;
+  let release = null;
+  while (Date.now() < deadline) {
+    const view = gh(["release", "view", tag, "--json", "isDraft,assets"], true);
+    if ((view.status ?? 1) === 0) {
+      release = JSON.parse(view.stdout);
+      if (release.assets && release.assets.length > 0) break;
+      release = null;
+    }
+    sleep(20_000);
+  }
+  if (!release) fail(`no release assets for ${tag} after ${timeoutMin} minutes`);
+
+  const names = release.assets.map((asset) => asset.name);
+  const buildName = `BlackEclipse-Build-${version}.zip`;
+  const setupName = names.includes(`BlackEclipse-Setup-${version}.exe`)
+    ? `BlackEclipse-Setup-${version}.exe`
+    : names.includes("BlackEclipse-Setup.exe")
+      ? "BlackEclipse-Setup.exe"
+      : null;
+  const dmgName = names.find((name) => /^BlackEclipse-mac-arm64\.dmg$/.test(name)) || null;
+  if (!names.includes(buildName)) fail(`${buildName} is not attached to ${tag}`);
+  if (!setupName) fail(`no Windows installer attached to ${tag}`);
+
+  for (const name of [setupName, buildName, dmgName].filter(Boolean)) {
+    const dest = path.join(dlDir, name);
+    if (fs.existsSync(dest) && fs.statSync(dest).size > 0) {
+      console.log(`[release-publish] using cached ${name}`);
+      continue;
+    }
+    console.log(`[release-publish] downloading ${name}…`);
+    run("gh", ["release", "download", tag, "--pattern", name, "--dir", dlDir, "--clobber"]);
+  }
+  setupPath = path.join(dlDir, setupName);
+  buildPath = path.join(dlDir, buildName);
+  dmgPath = dmgName ? path.join(dlDir, dmgName) : null;
+}
+
+// --- sign locally -----------------------------------------------------------
 function readZipEntry(zip, entry) {
-  // The release archive stores the build under `.next/`; accept both spellings.
   const candidates = [
     ["tar", ["-xOf", zip, entry]],
     ["unzip", ["-p", zip, entry]],
@@ -182,69 +262,57 @@ function readZipEntry(zip, entry) {
   return "";
 }
 
-const buildId = readZipEntry(path.join(dlDir, buildName), "BUILD_ID");
-if (!buildId) fail(`could not read BUILD_ID from ${buildName}`);
+const buildId = readZipEntry(buildPath, "BUILD_ID");
+if (!buildId) fail(`could not read BUILD_ID from ${path.basename(buildPath)}`);
 const lockHash = crypto
   .createHash("sha256")
   .update(fs.readFileSync(path.join(ROOT, "package-lock.json")))
   .digest("hex");
+const commit = fromRelease ? tagCommit : head;
 
-const repo = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "updates.json"), "utf8")).repository;
-const assetUrl = (name) => `https://github.com/${repo}/releases/download/${tag}/${name}`;
-
-// 3. Sign locally. Sign Windows first, then merge macOS so one manifest
-//    advertises both (without --merge-existing the second run replaces the map).
 const out = path.join(ROOT, "release", `${channel}.json`);
-const signBase = [
-  "--version", version,
-  "--channel", channel,
-  "--commit", commit,
-  "--min-supported", "0.3.0",
-  "--out", out,
-];
+const signBase = ["--version", version, "--channel", channel, "--commit", commit, "--min-supported", "0.3.0", "--out", out];
+
 console.log("[release-publish] signing win32-x64 + build archive…");
 run(process.execPath, [
   path.join(__dirname, "update-sign.js"),
   ...signBase,
-  "--installer-file", path.join(dlDir, setupName),
-  "--installer-url", assetUrl(setupName),
+  "--installer-file", setupPath,
+  "--installer-url", assetUrl(path.basename(setupPath)),
   "--installer-platform", "win32-x64",
-  "--build-file", path.join(dlDir, buildName),
-  "--build-url", assetUrl(buildName),
+  "--build-file", buildPath,
+  "--build-url", assetUrl(`BlackEclipse-Build-${version}.zip`),
   "--build-id", buildId,
   "--build-lock-hash", lockHash,
   "--force",
 ]);
 
-if (dmgName) {
+if (dmgPath) {
   console.log("[release-publish] merging darwin-arm64 into the same manifest…");
   run(process.execPath, [
     path.join(__dirname, "update-sign.js"),
     ...signBase,
-    "--installer-file", path.join(dlDir, dmgName),
-    "--installer-url", assetUrl(dmgName),
+    "--installer-file", dmgPath,
+    "--installer-url", assetUrl("BlackEclipse-mac-arm64.dmg"),
     "--installer-platform", "darwin-arm64",
     "--merge-existing",
     "--force",
   ]);
 } else {
-  console.log("[release-publish] no macOS dmg on this release; manifest advertises Windows only.");
+  console.log("[release-publish] no macOS dmg; manifest advertises Windows only.");
 }
 
 const envelope = JSON.parse(fs.readFileSync(out, "utf8"));
 const payload = JSON.parse(Buffer.from(envelope.payload, "base64url").toString("utf8"));
 if (payload.version !== version) fail(`signed manifest is ${payload.version}, expected ${version}`);
-console.log(
-  `[release-publish] signed ${out}: installers=${Object.keys(payload.installers || {}).join(",") || "none"}`,
-);
+console.log(`[release-publish] signed ${out}: installers=${Object.keys(payload.installers || {}).join(",") || "none"}`);
 
 if (dryRun) {
   console.log("[release-publish] dry run — signed manifest written, nothing uploaded or published.");
   process.exit(0);
 }
 
-// 4. Upload while DRAFT, then publish. This order is the invariant that keeps
-//    releases/latest/download/stable.json from 404ing.
+// --- upload before publish, then flip --------------------------------------
 console.log("[release-publish] uploading stable.json to the draft…");
 run("gh", ["release", "upload", tag, out, "--clobber"]);
 if (publish) {
@@ -252,7 +320,6 @@ if (publish) {
   run("gh", ["release", "edit", tag, "--draft=false"]);
 }
 
-// 5. Warm the manifest and verify the live check sees this version.
 const manifestUrl = `https://github.com/${repo}/releases/${publish ? "latest/download" : `download/${tag}`}/stable.json`;
 console.log(`[release-publish] warming ${manifestUrl}…`);
 run(process.execPath, [
@@ -275,4 +342,32 @@ if (publish) {
   console.log(`\n[release-publish] ${tag} is live and the signed manifest is serving.`);
 } else {
   console.log(`\n[release-publish] ${tag} is a draft with a signed manifest; publish it when ready.`);
+}
+
+function findTrainRun(commit) {
+  console.log("[release-publish] waiting for the release train to finish HEAD…");
+  const deadline = Date.now() + timeoutMin * 60_000;
+  while (Date.now() < deadline) {
+    const runs = JSON.parse(
+      gh([
+        "run", "list", "--workflow", "release-train.yml", "--branch", "main", "--limit", "20",
+        "--json", "databaseId,headSha,status,conclusion,createdAt",
+      ]).stdout,
+    );
+    const mine = runs
+      .filter((item) => item.headSha === commit)
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    if (mine.length > 0) {
+      const latest = mine[0];
+      if (latest.status === "completed") {
+        if (latest.conclusion === "success") return latest.databaseId;
+        fail(`the release train for ${commit.slice(0, 8)} finished ${latest.conclusion}`);
+      }
+      console.log(`[release-publish] train ${latest.databaseId} is ${latest.status}…`);
+    } else {
+      console.log("[release-publish] no train run for this commit yet…");
+    }
+    sleep(20_000);
+  }
+  fail(`no successful release train for ${commit.slice(0, 8)} within ${timeoutMin} minutes`);
 }
