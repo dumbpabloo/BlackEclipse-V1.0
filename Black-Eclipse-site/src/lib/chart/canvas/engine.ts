@@ -19,10 +19,17 @@ import { calculateIndicator } from '@/lib/chart/indicators/registry';
 import { normalizePaneHeights } from '@/lib/chart/panes';
 import { clampViewportOffset, computeLayout, indexAtX } from './geometry';
 import { canvasTheme, type CanvasTheme } from './theme';
-import { drawChart, type CrosshairState, type RenderResult } from './renderer';
+import { drawChart, type CrosshairState, type FootprintRenderOptions, type RenderResult } from './renderer';
 import { hitTestDrawing, translateDrawing, type DrawingFrame } from './drawings';
 import type { FootprintFeed } from './footprint';
 import { makeDrawing } from '@/lib/chart/drawings/manager';
+import {
+  flingStep,
+  isFling,
+  panVelocityPxPerSec,
+  wheelZoomFactor,
+  type PanSample,
+} from './gestures';
 
 const MIN_SPACING = 2;
 const MAX_SPACING = 80;
@@ -53,6 +60,7 @@ export class ChartCanvasEngine {
   private compact: boolean;
   private showProfile = true;
   private footprint: FootprintFeed | null = null;
+  private footprintOptions: FootprintRenderOptions = {};
   private showFootprint = false;
 
   private spacing = 5;
@@ -77,6 +85,9 @@ export class ChartCanvasEngine {
   private dragging = false;
   private dragStartX = 0;
   private dragStartOffset = 0;
+  private panSamples: PanSample[] = [];
+  private flingRaf: number | null = null;
+  private flingVelocity = 0;
   private lastViewportKey = '';
   private onViewport?: (viewport: ChartViewport) => void;
   private onCrosshair?: (bar: PriceBar | null, index: number | null) => void;
@@ -124,6 +135,7 @@ export class ChartCanvasEngine {
     if (this.zoomRaf != null) cancelAnimationFrame(this.zoomRaf);
     this.zoomRaf = null;
     this.zoomAnim = null;
+    this.stopFling();
     this.canvas = null;
     this.ctx = null;
   }
@@ -205,6 +217,12 @@ export class ChartCanvasEngine {
   /** Stored-print footprint for the current window (null = none available). */
   setFootprint(feed: FootprintFeed | null): void {
     this.footprint = feed;
+    this.schedule();
+  }
+
+  /** Display mode / shading / imbalance rule for the footprint. */
+  setFootprintOptions(options: FootprintRenderOptions): void {
+    this.footprintOptions = { ...this.footprintOptions, ...options };
     this.schedule();
   }
 
@@ -502,15 +520,65 @@ export class ChartCanvasEngine {
     const plotWidth = Math.max(100, this.width - (this.compact ? 58 : 76));
     // Fit the whole series when it is shorter than the default window, so a
     // 15-bar intraday chart is not squeezed into the right edge.
-    const visible = Math.min(this.showFootprint ? 60 : 90, Math.max(1, this.bars.length));
+    // Footprint clusters need ~24px columns to show numbers; 30 columns is the
+    // widest window that still clears the legibility gate on a typical plot.
+    const visible = Math.min(this.showFootprint ? 30 : 90, Math.max(1, this.bars.length));
     return clampSpacing(plotWidth / visible);
   }
 
   panByPixels(dx: number): void {
+    this.stopFling();
     this.offset = this.clampOffset(this.offset - dx / this.spacing);
     this.userAdjusted = true;
     this.schedule();
     this.emitViewport();
+  }
+
+  /** Multiplicative zoom while keeping the bar under `cursorX` fixed. */
+  zoomAtFactor(factor: number, cursorX: number): void {
+    if (!Number.isFinite(factor) || factor <= 0) return;
+    this.stopFling();
+    const plot = this.plotRect();
+    const barCount = this.bars.length;
+    if (barCount === 0) return;
+    const base = this.zoomAnim?.toS ?? this.spacing;
+    const baseOffset = this.zoomAnim?.toO ?? this.offset;
+    const index = indexAtX(cursorX, barCount, plot, this.spacing, this.offset);
+    const nextSpacing = clampSpacing(base * factor);
+    const right = plot.x + plot.width - nextSpacing / 2 - 1;
+    const nextOffset = (right - cursorX) / nextSpacing - (barCount - 1 - index);
+    this.applyZoom(nextSpacing, Number.isFinite(nextOffset) ? nextOffset : baseOffset);
+  }
+
+  /** Continue a drag as an inertial glide, stopping when it decays or clamps. */
+  private startFling(velocityPxPerSec: number): void {
+    this.stopFling();
+    if (!isFling(velocityPxPerSec)) return;
+    this.flingVelocity = velocityPxPerSec;
+    let last = performance.now();
+    const step = (now: number): void => {
+      this.flingRaf = null;
+      const elapsed = Math.max(0, now - last);
+      last = now;
+      const { dx, velocity } = flingStep(this.flingVelocity, elapsed);
+      this.flingVelocity = velocity;
+      if (!Number.isFinite(dx) || dx === 0) return;
+      const before = this.offset;
+      this.offset = this.clampOffset(this.offset - dx / this.spacing);
+      this.userAdjusted = true;
+      this.schedule();
+      this.emitViewport();
+      if (this.offset !== before && isFling(this.flingVelocity)) {
+        this.flingRaf = requestAnimationFrame(step);
+      }
+    };
+    this.flingRaf = requestAnimationFrame(step);
+  }
+
+  private stopFling(): void {
+    if (this.flingRaf != null) cancelAnimationFrame(this.flingRaf);
+    this.flingRaf = null;
+    this.flingVelocity = 0;
   }
 
   /** Multiplicative zoom around the plot centre (0.7 = in, 1.4 = out). */
@@ -566,14 +634,20 @@ export class ChartCanvasEngine {
     const rect = this.canvas?.getBoundingClientRect();
     if (!rect) return;
     const x = event.clientX - rect.left;
-    // Normalise trackpads and wheels; a notch is ~100 deltaY.
-    const delta = -Math.max(-300, Math.min(300, event.deltaY)) / 100;
+    this.stopFling();
+    // Normalise line/page/trackpad deltas; one notch is a ~10% zoom.
+    const factor = wheelZoomFactor({
+      deltaY: event.deltaY,
+      deltaMode: event.deltaMode,
+      ctrlKey: event.ctrlKey,
+    });
+    if (factor === 1) return;
     // At the live edge, keep the newest bar pinned; once scrolled back, zoom
     // around the cursor so the price under the pointer stays put.
     if (Math.abs(this.offset) < 0.5) {
-      this.zoomBy(Math.exp((-delta * 4) / ZOOM_SENSITIVITY));
+      this.zoomBy(factor);
     } else {
-      this.zoomAt(delta * 4, x);
+      this.zoomAtFactor(factor, x);
     }
   };
 
@@ -581,6 +655,7 @@ export class ChartCanvasEngine {
     if (event.button !== 0) return;
     const rect = this.canvas?.getBoundingClientRect();
     if (!rect) return;
+    this.stopFling();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
     try {
@@ -633,6 +708,7 @@ export class ChartCanvasEngine {
     this.dragging = true;
     this.dragStartX = event.clientX;
     this.dragStartOffset = this.offset;
+    this.panSamples = [{ t: performance.now(), x: event.clientX }];
     if (this.canvas) this.canvas.style.cursor = 'grabbing';
   };
 
@@ -679,6 +755,9 @@ export class ChartCanvasEngine {
       const dx = event.clientX - this.dragStartX;
       this.offset = this.clampOffset(this.dragStartOffset - dx / this.spacing);
       this.userAdjusted = true;
+      // Keep a short sample window so a release can glide.
+      this.panSamples.push({ t: performance.now(), x: event.clientX });
+      if (this.panSamples.length > 8) this.panSamples.shift();
       this.updateCrosshair(x, y);
       this.schedule();
       this.emitViewport();
@@ -714,7 +793,15 @@ export class ChartCanvasEngine {
       this.moving = null;
       this.emitDrawings();
     }
-    this.dragging = false;
+    if (this.dragging) {
+      // A fast release keeps gliding; a slow one stops exactly where it ended.
+      const velocity = panVelocityPxPerSec(this.panSamples);
+      this.panSamples = [];
+      this.dragging = false;
+      this.startFling(velocity);
+    } else {
+      this.dragging = false;
+    }
     try {
       this.canvas?.releasePointerCapture?.(event.pointerId);
     } catch {
@@ -800,6 +887,8 @@ export class ChartCanvasEngine {
       showProfile: this.showProfile,
       footprint: this.footprint,
       showFootprint: this.showFootprint && Boolean(this.footprint),
+      dpr: this.dpr,
+      footprintOptions: this.footprintOptions,
     });
   }
 
