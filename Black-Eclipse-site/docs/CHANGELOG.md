@@ -6,18 +6,18 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-09
 
-- **feat(release): build on every version bump, publish from prebuilt artifacts.**
-  New `.github/workflows/release-train.yml` runs on `main` and, when
-  `package.json` names a version with no release yet, calls the reusable
-  `desktop-release.yml` to build Windows and macOS for that exact commit and
-  attach them to a draft. Publishing is then
-  `npm run release:publish -- <version>` — fetch the remote tag, refuse if it
-  does not point at HEAD, sign `stable.json` locally, upload to the draft,
-  publish, verify. Nothing compiles on the publish path, so a release goes from
-  merge to live in minutes. The offline `-full` installer is now opt-in (it was
-  17 of the Windows job's 25 minutes and is not advertised in `stable.json`),
-  and tag pushes no longer trigger a build (the draft creates the tag). A
-  manual `workflow_dispatch` remains the backfill/emergency path.
+- **feat(release): build on every `main` commit, publish from prebuilt artifacts.**
+  New `.github/workflows/release-train.yml` calls the reusable
+  `desktop-release.yml` to build Windows and macOS for every push to `main`
+  (superseded runs are cancelled so only HEAD builds), uploading the artifacts
+  to the run. Publishing is then `npm run release:publish -- <version>`: it finds
+  the successful train for HEAD, creates the tag + draft at that commit, uploads
+  the prebuilt assets, signs `stable.json` locally, publishes, and verifies.
+  Nothing compiles on the publish path, so a release goes from merge to live in
+  minutes. The offline `-full` installer is now opt-in (it was 17 of the Windows
+  job's 25 minutes and is not advertised in `stable.json`), and tag pushes no
+  longer trigger a build. A manual `workflow_dispatch` +
+  `--from-release` remains the backfill/emergency path.
   docs updated: `docs/UPDATES.md`, `docs/CHANGELOG.md`.
 
 - **chore(updates): publish v0.4.37 for Windows and macOS.** Signed manifest
