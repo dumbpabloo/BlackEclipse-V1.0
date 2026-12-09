@@ -97,8 +97,12 @@ const timeoutMin = Number(arg("timeout-min", "120"));
 const commit = (() => {
   // The train creates the tag on the remote when it drafts the release, so a
   // fresh publish machine may not have it yet.
-  spawnSync("git", ["fetch", "origin", "--tags", "--quiet"], { cwd: ROOT, stdio: "ignore" });
-  return run("git", ["rev-parse", `${tag}^{commit}`], { stdio: "pipe" }).stdout.trim();
+  run("git", ["fetch", "origin", "--tags", "--quiet"], { allowFailure: true });
+  const resolved = run("git", ["rev-parse", `${tag}^{commit}`], {
+    stdio: "pipe",
+    allowFailure: true,
+  });
+  return (resolved.stdout || "").trim();
 })();
 if (!/^[0-9a-f]{40}$/.test(commit)) {
   fail(
