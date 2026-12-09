@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IndicatorResult, PriceBar } from '@/lib/chart/types';
+import type { FootprintFeed } from './footprint';
 import { drawChart } from './renderer';
 import { canvasTheme } from './theme';
 
@@ -194,5 +195,79 @@ describe('canvas renderer', () => {
     const { result, calls } = render({ showFootprint: true, footprint: feed });
     expect(result.layout.panes).toHaveLength(3);
     expect(calls.filter((call) => call === 'fillRect').length).toBeGreaterThan(0);
+  });
+
+  it('only draws footprint numbers when the column clears the legibility gate', () => {
+    const day = 86_400_000;
+    const start = Date.UTC(2026, 0, 1);
+    const feed: FootprintFeed = {
+      symbol: 'AAPL',
+      timeframe: '1d',
+      bucketMs: day,
+      step: 1,
+      trades: 4,
+      derived: false,
+      columns: [
+        {
+          start,
+          end: start + 120 * day,
+          buy: 400,
+          sell: 250,
+          delta: 150,
+          poc: 100,
+          high: 106,
+          low: 94,
+          levels: [
+            { price: 96, buy: 120, sell: 40, buyCount: 3, sellCount: 1 },
+            { price: 100, buy: 200, sell: 150, buyCount: 4, sellCount: 3 },
+            { price: 105, buy: 80, sell: 60, buyCount: 2, sellCount: 2 },
+          ],
+        },
+      ],
+    };
+    const textCount = (calls: string[]) => calls.filter((call) => call === 'fillText').length;
+
+    const wide = render({ showFootprint: true, footprint: feed, spacing: 34 });
+    const narrow = render({ showFootprint: true, footprint: feed, spacing: 6 });
+    const baseline = render({ showFootprint: false, footprint: feed, spacing: 34 });
+
+    // Wide columns print cell values (plus the legend echo); narrow columns do not.
+    expect(textCount(wide.calls)).toBeGreaterThan(textCount(narrow.calls));
+    expect(textCount(wide.calls)).toBeGreaterThan(textCount(baseline.calls));
+  });
+
+  it('renders the stacked and delta footprint modes without throwing', () => {
+    const day = 86_400_000;
+    const start = Date.UTC(2026, 0, 1);
+    const feed: FootprintFeed = {
+      symbol: 'AAPL',
+      timeframe: '1d',
+      bucketMs: day,
+      step: 1,
+      trades: 4,
+      derived: false,
+      columns: [
+        {
+          start,
+          end: start + 120 * day,
+          buy: 400,
+          sell: 250,
+          delta: 150,
+          poc: 100,
+          high: 106,
+          low: 94,
+          levels: [{ price: 100, buy: 200, sell: 150, buyCount: 4, sellCount: 3 }],
+        },
+      ],
+    };
+    for (const mode of ['stacked', 'delta'] as const) {
+      const { calls } = render({
+        showFootprint: true,
+        footprint: feed,
+        spacing: 30,
+        footprintOptions: { mode },
+      });
+      expect(calls.filter((call) => call === 'fillRect').length).toBeGreaterThan(0);
+    }
   });
 });
