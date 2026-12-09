@@ -182,7 +182,7 @@ export function ChannelDeliveryView({
         <p className="mt-1 text-[10px] text-amber-300/80">Not sent: {result.reason ?? 'provider rejected the message'}</p>
       )}
       {error && <p className="mt-1 text-[10px] text-rose-300">{error}</p>}
-      <p className="mt-1 text-[9.5px] text-muted-foreground/50">
+      <p className="mt-1 text-[10px] text-muted-foreground/50">
         Requires HARNESS_SHARE_BASE_URL and a configured channel; a loopback-only base URL is refused.
       </p>
     </div>

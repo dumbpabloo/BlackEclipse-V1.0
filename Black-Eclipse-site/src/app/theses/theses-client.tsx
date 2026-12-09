@@ -65,7 +65,7 @@ export function ThesesClient() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
       <header className="mb-6">
-        <h1 className="font-serif text-2xl font-bold">Investment Theses</h1>
+        <h1 className="text-2xl font-bold">Investment Theses</h1>
         <p className="text-xs text-muted-foreground mt-1">
           Versioned hypotheses with supporting and contradicting evidence. The original thesis is never silently rewritten.
         </p>
@@ -214,7 +214,7 @@ function ThesisDetail({
       <section className="glass-card rounded-2xl p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-serif text-lg font-bold">{thesis.title}</h2>
+            <h2 className="text-lg font-bold">{thesis.title}</h2>
             <p className="text-xs text-muted-foreground font-mono">
               {thesis.symbol} · {thesis.marketId} · v{thesis.version}
               {thesis.reviewDate ? ` · review ${thesis.reviewDate.slice(0, 10)}` : ''}

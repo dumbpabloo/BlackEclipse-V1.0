@@ -87,7 +87,7 @@ export function MemoryDrawer({
       >
         <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-border/10 bg-background/70 px-5 py-3.5 backdrop-blur">
           <div className="min-w-0">
-            <h3 className="truncate font-serif text-sm font-semibold tracking-tight text-foreground">{title}</h3>
+            <h3 className="truncate text-sm font-semibold tracking-tight text-foreground">{title}</h3>
             {subtitle ? <div className="mt-0.5 text-[10px] text-muted-foreground">{subtitle}</div> : null}
           </div>
           <button
@@ -141,7 +141,7 @@ export function MemoryModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border/10 px-4 py-3">
-          <h3 className="truncate font-serif text-sm font-semibold text-foreground">{title}</h3>
+          <h3 className="truncate text-sm font-semibold text-foreground">{title}</h3>
           <button
             onClick={onClose}
             className="rounded-lg p-1 text-muted-foreground hover:text-foreground cursor-pointer"

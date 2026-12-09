@@ -160,7 +160,7 @@ export function HistoryPanel({
             )}
           >
             {label}
-            <span className="ml-1 text-[9.5px] text-muted-foreground">
+            <span className="ml-1 text-[10px] text-muted-foreground">
               {id === 'runs' ? runs.length : versions.length}
             </span>
           </button>
@@ -206,14 +206,14 @@ export function HistoryPanel({
                     <div className="flex items-center gap-1.5">
                       <RunStatusDot status={run.status} />
                       <span className="min-w-0 flex-1 truncate text-[11px] capitalize text-foreground">{run.status}</span>
-                      <span className="shrink-0 text-[9.5px] text-muted-foreground">{formatDuration(run.durationMs)}</span>
+                      <span className="shrink-0 text-[10px] text-muted-foreground">{formatDuration(run.durationMs)}</span>
                     </div>
-                    <div className="mt-0.5 truncate text-[9.5px] text-muted-foreground">
+                    <div className="mt-0.5 truncate text-[10px] text-muted-foreground">
                       {formatTimestamp(run.startedAt)} · {run.mode}
                       {run.workflowVersion != null ? ` · v${run.workflowVersion}` : ''}
                       {` · ${run.testRun ? 'test' : 'operator'}`}
                     </div>
-                    {run.error && <div className="mt-0.5 truncate text-[9.5px] text-rose-300">{run.error}</div>}
+                    {run.error && <div className="mt-0.5 truncate text-[10px] text-rose-300">{run.error}</div>}
                   </button>
                 </li>
               ))}
@@ -223,7 +223,7 @@ export function HistoryPanel({
 
         {section === 'versions' && (
           <>
-            <p className="mb-2 px-1 text-[9.5px] leading-relaxed text-muted-foreground">
+            <p className="mb-2 px-1 text-[10px] leading-relaxed text-muted-foreground">
               Versions are immutable. Opening an old one loads it into the editor; saving appends a new version.
             </p>
             <ul className="space-y-1">
@@ -242,7 +242,7 @@ export function HistoryPanel({
                       </span>
                       <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{shortHash(version.contentHash)}</span>
                     </div>
-                    <div className="mt-0.5 truncate text-[9.5px] text-muted-foreground">
+                    <div className="mt-0.5 truncate text-[10px] text-muted-foreground">
                       {formatTimestamp(version.createdAt)}
                       {version.note ? ` · ${version.note}` : ''}
                     </div>
@@ -252,7 +252,7 @@ export function HistoryPanel({
                     disabled={diffing !== null}
                     onClick={() => void compareVersion(version.version)}
                     title={`Diff v${version.version} against v${version.version - 1}`}
-                    className="shrink-0 rounded-md border border-white/10 px-1.5 text-[9.5px] text-muted-foreground hover:bg-white/5 hover:text-foreground disabled:opacity-40"
+                    className="shrink-0 rounded-md border border-white/10 px-1.5 text-[10px] text-muted-foreground hover:bg-white/5 hover:text-foreground disabled:opacity-40"
                   >
                     {diffing === version.version ? '…' : 'Diff'}
                   </button>
@@ -273,7 +273,7 @@ export function HistoryPanel({
                   <button
                     type="button"
                     onClick={() => { setDiff(null); setDiffVersion(null); }}
-                    className="text-[9.5px] text-muted-foreground hover:text-foreground"
+                    className="text-[10px] text-muted-foreground hover:text-foreground"
                   >
                     Close
                   </button>

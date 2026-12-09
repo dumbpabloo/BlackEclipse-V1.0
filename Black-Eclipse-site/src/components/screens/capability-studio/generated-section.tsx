@@ -222,7 +222,7 @@ export function GeneratedCapabilitiesSection() {
                         </span>
                         <span className="font-mono text-[10px] text-muted-foreground">v{record.version}</span>
                       </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px] text-muted-foreground/80">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground/80">
                         <span className="font-mono">{record.capabilityId}</span>
                         <span>{record.kind}</span>
                         <span>{t(`studio.generated.scope.${record.scope}` as TranslationKey)}</span>
@@ -338,7 +338,7 @@ export function GeneratedCapabilitiesSection() {
                   <span className="font-mono text-[10px] text-muted-foreground">{item.name}</span>
                 </div>
                 <p className="mt-0.5 text-[10px] text-muted-foreground/80">{item.description}</p>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px] text-muted-foreground/70">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground/70">
                   <span>{t('studio.generated.builtinInputs', { count: item.inputs.length })}</span>
                   {item.inputs.slice(0, 4).map((input) => (
                     <span key={input.name} className="font-mono">{input.name}</span>

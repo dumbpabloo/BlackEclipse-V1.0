@@ -299,7 +299,7 @@ export function ConnectionForm({
         )}
       </div>
       {!compact && (
-        <p className="text-[9.5px] text-muted-foreground">
+        <p className="text-[10px] text-muted-foreground">
           {isBridge ? (
             <>
               The bridge runs next to MT4 and owns the login. Eclipse reads the documented JSON
@@ -322,7 +322,7 @@ export function ConnectionForm({
         </p>
       )}
       {!compact && (
-        <p className="text-[9.5px] leading-relaxed text-muted-foreground/70">
+        <p className="text-[10px] leading-relaxed text-muted-foreground/70">
           {BROKER_RESPONSIBILITY_NOTICE}
         </p>
       )}

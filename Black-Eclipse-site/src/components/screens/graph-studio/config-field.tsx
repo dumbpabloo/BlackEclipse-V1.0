@@ -191,7 +191,7 @@ function JsonEditor({
         spellCheck={false}
         className={cn(BASE_INPUT, 'nodrag nowheel resize-y py-1.5 font-mono text-[11px]')}
       />
-      <div className="flex items-center gap-2 text-[9.5px]">
+      <div className="flex items-center gap-2 text-[10px]">
         <button
           type="button"
           onClick={() => {
@@ -363,7 +363,7 @@ function InlineRow({ field, children }: { field: ConfigFieldDef; children: React
   return (
     <div className="flex h-8 items-center gap-2.5">
       <span
-        className="w-[78px] shrink-0 truncate text-[9.5px] font-medium text-muted-foreground/85"
+        className="w-[78px] shrink-0 truncate text-[10px] font-medium text-muted-foreground/85"
         title={field.help ?? field.label}
       >
         {shortLabel}
@@ -478,7 +478,7 @@ function FileAssetPicker({
             {meta?.name ?? assetId}
           </span>
           {meta && (
-            <span className="shrink-0 text-[9.5px] text-muted-foreground">
+            <span className="shrink-0 text-[10px] text-muted-foreground">
               {formatBytes(meta.bytes)}
             </span>
           )}
@@ -487,14 +487,14 @@ function FileAssetPicker({
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                className="shrink-0 rounded border border-white/10 px-1.5 py-0.5 text-[9.5px] text-muted-foreground hover:text-foreground"
+                className="shrink-0 rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
               >
                 Replace
               </button>
               <button
                 type="button"
                 onClick={() => { setMeta(null); onCommit(''); }}
-                className="shrink-0 text-[9.5px] text-muted-foreground hover:text-rose-400"
+                className="shrink-0 text-[10px] text-muted-foreground hover:text-rose-400"
                 title="Remove the file reference"
               >
                 Remove
@@ -517,12 +517,12 @@ function FileAssetPicker({
         </button>
       )}
       {!inline && (
-        <p className="text-[9.5px] leading-snug text-muted-foreground/70">
+        <p className="text-[10px] leading-snug text-muted-foreground/70">
           Stored locally in the bounded graph asset store. Only the file reference is saved
           in the workflow; the file is never uploaded anywhere.
         </p>
       )}
-      {error && <p className="text-[9.5px] leading-snug text-rose-400">{error}</p>}
+      {error && <p className="text-[10px] leading-snug text-rose-400">{error}</p>}
     </div>
   );
 }
@@ -616,7 +616,7 @@ function ImageAssetPicker({
               {meta?.name ?? assetId}
             </div>
             {meta && !inline && (
-              <div className="text-[9.5px] text-muted-foreground">
+              <div className="text-[10px] text-muted-foreground">
                 {meta.width}×{meta.height} · {formatBytes(meta.bytes)}
               </div>
             )}
@@ -626,14 +626,14 @@ function ImageAssetPicker({
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                className="shrink-0 rounded border border-white/10 px-1.5 py-0.5 text-[9.5px] text-muted-foreground hover:text-foreground"
+                className="shrink-0 rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
               >
                 Replace
               </button>
               <button
                 type="button"
                 onClick={() => { setMeta(null); onCommit(''); }}
-                className="shrink-0 text-[9.5px] text-muted-foreground hover:text-rose-400"
+                className="shrink-0 text-[10px] text-muted-foreground hover:text-rose-400"
               >
                 Remove
               </button>
@@ -655,11 +655,11 @@ function ImageAssetPicker({
         </button>
       )}
       {!inline && (
-        <p className="text-[9.5px] leading-snug text-muted-foreground/70">
+        <p className="text-[10px] leading-snug text-muted-foreground/70">
           Stored locally. Image readings are model observations, never verified market data.
         </p>
       )}
-      {error && <p className="text-[9.5px] leading-snug text-rose-400">{error}</p>}
+      {error && <p className="text-[10px] leading-snug text-rose-400">{error}</p>}
     </div>
   );
 }
@@ -733,7 +733,7 @@ function ImageListPicker({
                 alt={`option ${index + 1}`}
                 className="aspect-square w-full object-cover"
               />
-              <span className="absolute left-0.5 top-0.5 rounded bg-black/70 px-1 text-[8.5px] text-white">
+              <span className="absolute left-0.5 top-0.5 rounded bg-black/70 px-1 text-[10px] text-white">
                 {index + 1}
               </span>
               {!disabled && (
@@ -760,7 +760,7 @@ function ImageListPicker({
           {busy ? 'Uploading…' : ids.length >= 8 ? '8 images (max)' : `Add images (${ids.length}/8)…`}
         </button>
       </div>
-      {error && <p className="text-[9.5px] leading-snug text-rose-400">{error}</p>}
+      {error && <p className="text-[10px] leading-snug text-rose-400">{error}</p>}
     </div>
   );
 }

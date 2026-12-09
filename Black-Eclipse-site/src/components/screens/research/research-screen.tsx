@@ -67,7 +67,7 @@ export function ResearchScreen() {
       <div className="glass-card mb-4 flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
         <span className="h-6 w-1 shrink-0 rounded-full bg-primary" />
         <div className="min-w-0">
-          <h1 className="font-serif text-xl font-semibold tracking-tight text-foreground">Research</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">Research</h1>
           <p className="font-mono text-[10px] text-muted-foreground">
             Evidence-driven runs · {state.runs.length} total
           </p>

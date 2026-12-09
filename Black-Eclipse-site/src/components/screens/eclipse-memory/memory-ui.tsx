@@ -60,7 +60,7 @@ export function Header({ title, hint }: { title: string; hint: string }) {
     <div className="mb-5 flex items-center gap-3">
       <IconBadge icon={Brain} size="sm" />
       <div>
-        <h2 className="font-serif text-lg font-semibold tracking-tight text-foreground">{title}</h2>
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">{title}</h2>
         <p className="text-xs text-muted-foreground mt-1 leading-relaxed max-w-2xl">{hint}</p>
       </div>
     </div>
