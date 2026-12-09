@@ -20,6 +20,17 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   docs updated: `docs/charting-and-orderflow.md` (§9 reference teardown + §9.8
   shipped slice), `docs/CHANGELOG.md`.
 
+- **docs(charts): reference teardown of OpenMarket "Titan Charts" + the
+  Eclipse-native copy plan.** Recorded the observed layout (44/53/36/30 px
+  chrome, 12-canvas stack + WebGL2 surface, independent price/time axes), the
+  bar-span viewport maths (right-anchored wheel zoom, 2..10 000 bar clamp,
+  direct-to-eased demotion, fling pan) and the orderflow contract (six-number
+  buckets, seven footprint display modes, 15 px legibility gate,
+  shading/imbalance/profile rules) with client-derived data endpoints. Adds a
+  P0-P6 Eclipse plan on the existing canvas/orderflow primitives; WebSocket frame
+  schema is marked unknown. docs updated: `docs/charting-and-orderflow.md`
+  (section 9).
+
 - **style(ui): unslop pass across the interface — type floor, no all-caps labels,
   quiet chrome.** Mechanical sweep over `src/` (323 files): no whole-pixel
   interface text below 10px (1,326 `text-[7-9px]` raised; fractional 8.5/9.5px
