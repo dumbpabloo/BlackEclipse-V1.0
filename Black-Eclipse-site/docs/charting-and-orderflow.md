@@ -1470,3 +1470,236 @@ filename alone; behavioural claims carry a file:line citation.
 | WS reconnect | 500 ms → 30 s, ±25% jitter | `ws.rs:937-968` |
 | Sockets | ≤100 trade/kline streams per socket | `adapter/client.rs:16-17` |
 | REST page default | 500 bars; trade page 400k rows | `fetch_plan.rs:7`, `fetcher.rs:22` |
+
+## 9. Reference teardown: OpenMarket "Titan Charts" (what to copy, what to leave)
+
+This is a **behavioural** study of a shipped third-party terminal
+(`openmarket.xyz/chart/<workspace>`). The Titan Charts bundle is proprietary
+(no licence grant was found in the page), so nothing here is code to vendor:
+copy the *interaction model and the maths*, never the source. It is included
+because Titan is the closest production example of the layout, zoom feel and
+orderflow data contract Eclipse wants, and because it resolves several open
+questions in `§8` with observed values rather than guesses.
+
+### 9.1 Method and evidence boundary
+
+- **Observed (live page, Chrome 158, DPR 1.25):** DOM/canvas inventory, computed
+  geometry, the `chart-geometry` layer stack, localStorage keys, the network
+  endpoint registry, the publicly served JS bundles
+  (`titan-core`, `titan-shared`, `titan-constants`, `chart-engine`, the
+  `*orderflow*` utils, the chart worker), and the footprint preview card.
+- **Inferred from those bundles:** the zoom/pan maths, renderer z-order, cell
+  shading and profile rules, because the code is minified but intact.
+- **Unknown:** the live WebSocket frame schema and the server-side aggregation
+  internals. A launched-session capture was blocked by a Cloudflare challenge,
+  and the in-app tab's sockets pre-dated instrumentation. Treat the wire
+  formats below as *client-derived contracts*, not verified server bytes.
+
+### 9.2 The layout (numbers worth matching)
+
+Page chrome: 44 px ticker bar (symbol, `1m/15m/1h` chips, interval, candle
+type, layout, market stats, indicators with a slot budget `n/3`, panels), a
+53 px left tool rail, a 36 px status footer (undo/redo, chat, market sessions,
+date jump, timezone, clock, RTT), and a 30 px time axis under the plot.
+
+The chart itself is **not one canvas**. The main area is a fixed-size stack of
+12 `2d` canvases plus one WebGL2 canvas, with DOM chrome on top:
+
+| z | Surface | Role |
+|---|---|---|
+| 0 | `main-grid` | grid, candles, volume, profiles under the pointer |
+| 2 | `heatmap-profile` + `heatmap-text` | orderbook heatmap and its labels |
+| 3 | `stats-strip`, `domain-panes`, `docked`, `cards` | profile stats, extra rows, docked panes |
+| 5 | `top-layer-shader` (GL) + `top-layer` | glow/liquid effects, crosshair-era overlay |
+| 6 | `sections-pane` (DOM) | legend, pane borders, scale sections |
+| 7 | `crosshair-container`, tooltip, SVG | hairline crosshair, tooltips, vector overlay |
+| side | price-scale canvas + shader | ticks/labels/ticks glow, 81 px wide |
+| bottom | time-axis canvas + shader | ticks/labels, 30 px high |
+
+Two consequences drive the Eclipse plan: (a) a repaint can be *scoped* to one
+surface (the code has explicit damage/`scene` passes and a `staticStripCache`);
+(b) the price scale and time axis are independent draw targets, not part of the
+plot canvas. The renderer z-order is explicit and worth copying:
+`heatmap 0, grids 10, profileUnderlay 15, profileViewportUnderlay 16,
+dockedUnderlay 17, railBadgeSegments 19, candle 20, tpo 30, footprint 40,
+shapes 50`.
+
+### 9.3 Zoom, pan and the price axis (the feel)
+
+Viewport state is a **bar-span**, not a pixel spacing: `startKey..endKey` in
+index units, with `spacing` derived. Constants from the published settings:
+`minBarCount 1`, `maxBarCount 10 000`, `defaultBarCount 2500`,
+`candleWidth 0.7`, `xAxisEndPadding 5`, `verticalPadding 0.05-0.08`.
+
+- **Wheel zoom is right-anchored** (`wheelZoomAnchor: "right"`). One wheel
+  `deltaY` becomes `e = clamp(delta * s, -0.1, 0.1)` where `s = 0.001`
+  (wheel) or `0.0002` (trackpad) times a user `xZoomConstant`. The per-step
+  factor is `clamp(1 + e, 0.05, 20)` and steps accumulate multiplicatively into
+  one pending scale.
+- **The anchor is the cursor fraction** `r = cursorX / width`; the new span is
+  `span*scale` with `start' = start - span*scale*r`,
+  `end' = end + span*scale*(1-r)`. With the right anchor the live edge stays
+  pinned and only the left edge moves.
+- **Two apply modes.** `direct` paints the zoom inside the same frame (budget
+  16.7 ms); if three of the last four frames overrun, it demotes to `eased`
+  (rate ~21.5/s) for the rest of the streak. This is why Titan feels crisp on
+  a good GPU and smooth on a weak one; copy the *demotion*, not a fixed ease.
+- **Min/max bars clamp.** With the right anchor the effective minimum is 2
+  bars; the maximum is 10 000. Zoom-out stops cleanly; there is no rubber-band
+  expiry at the live edge.
+- **Pan** is a fling model: friction 12, minimum fling 18 px/s, maximum
+  3 000 px/s, and only one viewport of scroll past data (`panScrollPastRangeFraction 0`).
+  Scrolling with the wheel pans; `Shift`/secondary axis behaves separately.
+- **Y is independent.** Auto-scale eases (~20/s), `priceScaleSide: right`,
+  dragging the axis pins `fixedLow/fixedHigh` (axis drag resize is enabled),
+  and A/L toggles are automotive vs logarithmic. Double-click resets.
+- **Pinch** uses `pinchZoomConstant .25` with two-finger pan off.
+
+### 9.4 Orderflow: one bucket shape, several renderers
+
+The client normalises any orderflow series into **buckets of four (or six)
+numbers**: `[priceLow, priceHigh, bidVolume, askVolume, bidVol2, askVol2]`
+(the last pair optional, used for TPO/second-side metrics). Everything else is
+derived: delta, POC, value area, VAH/VAL, VWAP, imbalance flags, stats rows.
+
+**Series families** (indicator ids observed in the worker catalog):
+`VOLUME_FOOTPRINT`, `SESSION_VOLUME_PROFILE`, `VISIBLE_RANGE_VOLUME_PROFILE`,
+`FIXED_RANGE_VOLUME_PROFILE`, `DEVELOPING_SESSION_PROFILE`, `DELTA_PROFILE`,
+`TIME_PRICE_OPPORTUNITY` (TPO), `CVD_BY_SIZE`, `CUMULATIVE_VOLUME_DELTA`,
+`ORDERBOOK_HEATMAP` (full-book depth), and the `AGGREGATED_*` variants.
+
+**Footprint display modes:** `stacked-bar`, `split-bar`, `cluster`,
+`imbalance-only`, `ladder`, `outline`, `columns` (plus `levels-only`).
+Bid is the left cell and ask the right cell; numbers compact to `K/M/B` with at
+most one decimal under 100.
+
+**Legibility gate:** footprint text/cells only render when the column is at
+least `15 * dpr` px wide; below that the bar falls back to plain candles.
+Zooming out therefore *degrades to candles*, it does not smear numbers.
+`ghostCandles` optionally draws faint candles behind the cluster.
+
+**Cell shading:** `off | volume | delta | buy | sell`, 2-8 steps (default 4),
+custom thresholds and per-side step colours. Imbalance is a separate flag:
+ratio default **10%**, minimum volume, `horizontal | vertical` method, and an
+optional stacked-imbalance count. `skipZeroValues`, `trimZeroTails` and
+`fullNumbers` clean the rows.
+
+**Profiles** add value area (default **70%**) computed by classic expansion
+from the POC, VAH/VAL, naked POC tracking, and a stats strip whose rows are
+`total, delta, poc, vah, val, vwap, volAbovePoc, volBelowPoc` (OI and
+liquidation profiles extend this). Session anchoring is
+`Targeted | 1d | custom` (1-90 hours/days, up to four extra windows, UTC/NY/Chicago).
+The volume-profile worker infers the price step from recent bars by GCD of
+scaled price differences, then folds/collapses cells when the bar height and
+grid disagree.
+
+### 9.5 Data path (client-derived)
+
+- Gateway: `wss://api.chart.ore.openmarket.xyz/v2/` and `/v3/` (history and
+  subscriptions), live feed `wss://<region>.ws.api.openmarket.xyz/ws` and
+  `/nonbook/ws`, REST under `https://openmarket.xyz/api/v1/`.
+- Message families observed in the worker: `TRADE`, `TRADE_AGG`,
+  `TICKER`/`TICKER_AGG`, `QUOTE`, `BOOK_SNAPSHOT`, `BOOK_CHANGE`,
+  `BLOCK_BOOK_SNAPSHOT(_AGG)`, `VOLUME_PROFILE_AGG`, `TPO_AGG`, `CANDLES`.
+- Volume-profile frames carry `bucketData`, OHLC, `timestamp`, `barHeight`,
+  `gridHeight`, `candleIntervalMs`, `isDelta`, `orderFlowGeneration` and the
+  subscription identity. One socket multiplexes subscriptions keyed by
+  `(type, exchange, symbol, interval, quote, groupByType, blockSize, maxDepth,
+  updateFrequency)`.
+
+### 9.6 Eclipse mapping and the native plan
+
+Eclipse already owns most of the primitives; the gap is the *composition*, not
+the maths. Reuse `src/lib/chart/viewport.ts` (spacing model), `canvas/engine.ts`,
+`canvas/renderer.ts`, `orderflow/{footprint,profile}.ts`,
+`canvas/volume-profile.ts`, `providers/eclipse-provider.ts`,
+`subscription-manager.ts`, `screens/charts/*` and the workspace widget contract.
+
+**P0 - layout shell (no new data).**
+Rebuild `charts-screen` chrome to the measured geometry (44/53/36/30 px),
+split the plot into independent surfaces (plot, orderflow, overlay, scale, time
+axis) behind a `ChartSurfaceStack`, and move the legend/scales out of the
+single canvas draw. Keep `drawChart` as the base plot painter so nothing
+regresses. Add a `ChartLayout` model for pane heights + surface widths.
+
+**P1 - viewport fidelity.**
+Promote the viewport to bar-span (`startKey/endKey`) with right-anchored wheel
+zoom, the 2..10 000 bar clamp, direct/eased-with-demotion, and the fling pan
+model. Keep `spacing` as a derived field for drawings/hit-tests. Add zoom
+buttons, reset, scroll-left/right and the `A`/`L` toggles to the same state.
+
+**P2 - orderflow renderer.**
+Extend `FootprintFeed` to the six-number bucket wire shape (server and client
+agree), add the seven display modes, the 15-px legibility gate, cell shading
+(steps/thresholds/per-side colours), imbalance flags, compact numbers, and the
+profile stats strip. Add visible-range/session/fixed-range profile variants and
+naked-POC tracking on top of `orderflow/profile.ts`.
+
+**P3 - session anchoring + aggregation.**
+Add `Targeted | 1d | custom` session windows (the worker in
+`python/harness/orderflow/`) and a `VOLUME_PROFILE`/`TPO` aggregation route.
+Anchor profiles to the last bar while forming and to the split bar when closed.
+
+**P4 - orderbook heatmap (WebGL2).**
+Add a `depth-heatmap` surface fed by `BOOK_SNAPSHOT`/`BLOCK_BOOK_SNAPSHOT_AGG`,
+with the same texture/dirty-column discipline Titan uses, a 2D fallback, and
+the 4 800-bucket retention. Until the stream exists, render an honest
+`UNAVAILABLE` (per `§4.2`) rather than a derived fake.
+
+**P5 - live transport.**
+Add a multiplexed subscription client (type-keyed subscribe/unsubscribe,
+batched frames, reconnect with backoff) in front of the existing REST
+`subscription-manager`, keeping the `LIVE/DELAYED/DEMO/CLOSED/UNAVAILABLE`
+taxonomy. Do not bypass the freshness labels.
+
+**P6 - agent + workspace.**
+Register the chart/orderflow surfaces as workspace widgets and expose
+`chart_*` read tools (footprint, profile, levels, heatmap window) so the agent
+can answer orderflow questions from the same verified data.
+
+**Leave out:** Titan's proprietary bundle, its Replay/pine runtime, its
+multi-hundred indicator marketplace, and its shader effects. Eclipse's edge is
+honest provenance and a small, auditable surface - not feature parity.
+
+### 9.7 Acceptance checks
+
+- Resize from 400 to 1600 px: scale and time axis stay independent, no plot
+  reflow, labels never overlap.
+- Wheel in/out 40 steps at 16.7 ms budget: no frame > 2x budget after the
+  demotion threshold, and the right edge never drifts unless panned.
+- Footprint at 14 px/column falls back to candles; at 15 px/column it renders
+  numbers, and both agree with the pure `orderflow.test.ts` buckets.
+- Profile POC/VAH/VAL match `value-area` fixtures for 68/70/95% and for
+  single-price and empty ranges.
+- Capability-gated panels show `UNAVAILABLE`, never a synthetic series.
+
+### 9.8 Shipped slice (2026-12-08)
+
+First implementation pass from this plan, landed on the existing canvas engine:
+
+- **Footprint legibility and layout** — `src/lib/chart/canvas/footprint-layout.ts`
+  is the new pure decision layer: a 20 CSS px (15 device px) text gate, adaptive
+  6-8 px labels, one label per row below 34 px, K/M/B compaction, 2-8 step
+  intensity shading, and a ratio + minimum-volume imbalance rule. The renderer
+  (`renderer.ts`) uses it for `split`, `stacked` and `delta` display modes,
+  shades cells by magnitude instead of a flat alpha, marks imbalances on the
+  outer edge, and keeps the POC line.
+- **Footprint defaults** — turning the study on now fits ~30 columns instead of
+  60, so clusters open at a readable width rather than as bars with the numbers
+  switched off (`engine.ts` `defaultSpacing`).
+- **Footprint readout** — the chart legend echoes the hovered bar's bid/ask and
+  delta (`B … · S … · Δ …`) when the footprint is on.
+- **Gesture maths** — `src/lib/chart/canvas/gestures.ts` normalises wheel
+  line/page/trackpad deltas into a per-event factor (10% notch, finer trackpad,
+  ±10% cap) and implements the inertial fling (friction 12, 18 px/s floor,
+  3 000 px/s ceiling). The engine consumes it for wheel zoom and releases a
+  fast drag as a glide that stops when it decays or hits the pan clamp.
+- **Mode control** — the Charts page shows a Bid | Ask / Stacked / Delta selector
+  next to the Footprint study when it is on.
+- **Tests** — `footprint-layout.test.ts` (10) and `gestures.test.ts` (9) cover
+  the pure rules, and `renderer.test.ts` proves text appears only above the gate
+  and that all three modes paint.
+
+Still open from the plan: the multi-surface split (P0), bar-span viewport with
+the full 2..10 000 clamp (P1), session profiles/aggregation (P3), the WebGL
+depth heatmap (P4) and the multiplexed live transport (P5).
