@@ -142,7 +142,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
           {busy && (
             <span
               className={cn(
-                'ml-1 rounded border px-1 py-0.5 text-[8.5px] font-medium normal-case tracking-normal',
+                'ml-1 rounded border px-1 py-0.5 text-[10px] font-medium normal-case tracking-normal',
                 status === 'paused'
                   ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
                   : status === 'awaiting_approval'
@@ -307,7 +307,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
                       setMode('edit');
                       inputRef.current?.focus();
                     }}
-                    className="rounded px-1 py-0.5 text-[9.5px] text-muted-foreground hover:text-foreground"
+                    className="rounded px-1 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
                     title="Edit and resend"
                   >
                     Edit
@@ -321,7 +321,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
                     <button
                       type="button"
                       onClick={() => regenerate(message.id)}
-                      className="rounded px-1 py-0.5 text-[9.5px] text-muted-foreground hover:text-foreground"
+                      className="rounded px-1 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
                       title="Regenerate"
                     >
                       Regenerate
@@ -330,7 +330,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
                 </span>
               )}
               {message.applied && (
-                <span className="mt-1 flex items-center gap-1 text-[9.5px] font-medium text-emerald-300">
+                <span className="mt-1 flex items-center gap-1 text-[10px] font-medium text-emerald-300">
                   <Check size={9} /> Applied to the canvas — undo with Ctrl+Z
                 </span>
               )}
@@ -593,7 +593,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
                 const last = [...messages].reverse().find((message) => message.role === 'user');
                 if (last) void send(last.content, mode, modelChoice);
               }}
-              className="shrink-0 rounded border border-rose-400/30 px-1.5 py-0.5 text-[9.5px] hover:bg-rose-500/15"
+              className="shrink-0 rounded border border-rose-400/30 px-1.5 py-0.5 text-[10px] hover:bg-rose-500/15"
             >
               Retry
             </button>
@@ -610,7 +610,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
             type="button"
             onClick={() => setMode('edit')}
             className={cn(
-              'rounded px-1.5 py-0.5 text-[9.5px] font-medium tracking-normal transition-colors',
+              'rounded px-1.5 py-0.5 text-[10px] font-medium tracking-normal transition-colors',
               mode === 'edit' ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -620,7 +620,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
             type="button"
             onClick={() => setMode('ask')}
             className={cn(
-              'rounded px-1.5 py-0.5 text-[9.5px] font-medium tracking-normal transition-colors',
+              'rounded px-1.5 py-0.5 text-[10px] font-medium tracking-normal transition-colors',
               mode === 'ask' ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -680,7 +680,7 @@ export function AssistantPanel({ onClose }: { onClose?: () => void }) {
           ) : status === 'awaiting_approval' ? (
             <span
               title="Waiting for an approval decision"
-              className="flex h-6 shrink-0 items-center rounded-md bg-primary/15 px-2 text-[9.5px] font-medium text-primary"
+              className="flex h-6 shrink-0 items-center rounded-md bg-primary/15 px-2 text-[10px] font-medium text-primary"
             >
               approval
             </span>

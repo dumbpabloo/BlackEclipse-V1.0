@@ -439,7 +439,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                               title="Drag to reorder"
                             >
                               <GripVertical size={14} className="text-muted-foreground/60 shrink-0" aria-hidden />
-                              <span className="font-serif font-semibold text-sm text-foreground truncate">Forex</span>
+                              <span className="font-semibold text-sm text-foreground truncate">Forex</span>
                               <span className="text-[10px] text-muted-foreground font-mono truncate">Major Pairs</span>
                             </span>
                             <button
@@ -517,7 +517,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                               title="Drag to reorder"
                             >
                               <GripVertical size={14} className="text-muted-foreground/60 shrink-0" aria-hidden />
-                              <span className="font-serif font-semibold text-sm text-foreground truncate">Commodities</span>
+                              <span className="font-semibold text-sm text-foreground truncate">Commodities</span>
                               <span className="text-[10px] text-muted-foreground font-mono truncate">Gold · Silver · Oil</span>
                             </span>
                             <button
@@ -600,7 +600,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                           title={`Drag to reorder ${g.country}`}
                         >
                           <GripVertical size={14} className="text-muted-foreground/60 shrink-0" aria-hidden />
-                          <span className="font-serif font-semibold text-sm text-foreground truncate">{g.name || g.country}</span>
+                          <span className="font-semibold text-sm text-foreground truncate">{g.name || g.country}</span>
                           <span className="text-[10px] text-muted-foreground font-mono truncate">{g.exchange}</span>
                         </span>
                         <button
@@ -742,7 +742,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                               <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-white/10">
                                 <span className="flex items-center gap-2 min-w-0">
                                   <GripVertical size={14} className="text-primary shrink-0" aria-hidden />
-                                  <span className="font-serif font-semibold text-sm text-foreground truncate">Forex</span>
+                                  <span className="font-semibold text-sm text-foreground truncate">Forex</span>
                                   <span className="text-[10px] text-muted-foreground font-mono truncate">Major Pairs</span>
                                 </span>
                                 <span className="text-[10px] font-bold text-primary tracking-normal shrink-0">moving…</span>
@@ -766,7 +766,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                               <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-white/10">
                                 <span className="flex items-center gap-2 min-w-0">
                                   <GripVertical size={14} className="text-primary shrink-0" aria-hidden />
-                                  <span className="font-serif font-semibold text-sm text-foreground truncate">Commodities</span>
+                                  <span className="font-semibold text-sm text-foreground truncate">Commodities</span>
                                   <span className="text-[10px] text-muted-foreground font-mono truncate">Gold · Silver · Oil</span>
                                 </span>
                                 <span className="text-[10px] font-bold text-primary tracking-normal shrink-0">moving…</span>
@@ -789,7 +789,7 @@ export function GlobalMarketsOverview(props: GlobalMarketsOverviewProps) {
                             <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-white/10">
                               <span className="flex items-center gap-2 min-w-0">
                                 <GripVertical size={14} className="text-primary shrink-0" aria-hidden />
-                                <span className="font-serif font-semibold text-sm text-foreground truncate">{src.name || src.country}</span>
+                                <span className="font-semibold text-sm text-foreground truncate">{src.name || src.country}</span>
                                 <span className="text-[10px] text-muted-foreground font-mono truncate">{src.exchange}</span>
                               </span>
                               <span className="text-[10px] font-bold text-primary tracking-normal shrink-0">moving…</span>

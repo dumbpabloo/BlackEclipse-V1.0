@@ -34,7 +34,7 @@ function WidgetHeader({ icon: Icon, title, hint, provenance }: {
     <div className="flex items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
       <div className="flex min-w-0 items-center gap-2">
         <Icon size={14} className="shrink-0 text-primary" />
-        <h3 className="truncate font-serif text-sm font-semibold text-foreground">{title}</h3>
+        <h3 className="truncate text-sm font-semibold text-foreground">{title}</h3>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {hint && <span className="font-mono text-[10px] text-muted-foreground/70">{hint}</span>}

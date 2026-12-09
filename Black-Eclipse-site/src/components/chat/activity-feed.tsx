@@ -169,7 +169,7 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
         >
           {filesChanged.length > 0 && (
             <div className="mb-1 flex flex-wrap items-center gap-1 rounded-md border border-border/30 bg-background/30 px-1.5 py-1">
-              <span className="text-[9.5px] tracking-wide text-muted-foreground/60">
+              <span className="text-[10px] tracking-wide text-muted-foreground/60">
                 Changed this turn
               </span>
               {filesChanged.slice(0, 8).map((path) => (
@@ -189,7 +189,7 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
           {groups.map((group, groupIndex) => (
             <div key={`${group.category}:${groupIndex}`} className={cn(groupIndex > 0 && 'pt-0.5')}>
               {groups.length > 1 && (
-                <div className="flex items-center gap-1.5 px-0.5 pb-0.5 text-[9.5px] tracking-wide text-muted-foreground/55">
+                <div className="flex items-center gap-1.5 px-0.5 pb-0.5 text-[10px] tracking-wide text-muted-foreground/55">
                   <span>{CATEGORY_LABEL[group.category]}</span>
                   <span className="text-muted-foreground/40">{group.items.length}</span>
                 </div>

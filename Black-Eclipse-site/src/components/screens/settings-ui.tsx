@@ -85,7 +85,7 @@ export function SectionHeader({
     <div className="mb-6">
       <div className="flex items-center gap-3">
         <IconBadge icon={Icon} size="sm" />
-        <h2 className="font-serif text-lg font-semibold tracking-tight text-foreground">{title}</h2>
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">{title}</h2>
       </div>
       <p className="text-xs text-muted-foreground mt-2 leading-relaxed max-w-lg">{description}</p>
     </div>

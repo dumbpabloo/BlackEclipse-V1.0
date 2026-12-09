@@ -293,7 +293,7 @@ export function PagesScreen() {
     <div className="flex h-full min-h-0 w-full flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-serif text-2xl font-semibold text-foreground">Pages</h1>
+          <h1 className="text-2xl font-semibold text-foreground">Pages</h1>
           <p className="text-xs text-muted-foreground">
             Custom pages you and Eclipse compose. Add or rearrange widgets like the Command Center, then save the arrangement to the page.
           </p>

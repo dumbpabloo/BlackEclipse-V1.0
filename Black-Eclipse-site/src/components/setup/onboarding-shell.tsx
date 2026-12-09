@@ -663,7 +663,7 @@ export function OnboardingShell({
                     <ActiveIcon size={20} />
                   </span>
                   <div className="min-w-0">
-                    <h1 className="font-serif text-[22px] font-semibold leading-[1.25] tracking-[-0.01em] text-foreground">
+                    <h1 className="text-[22px] font-semibold leading-[1.25] tracking-[-0.01em] text-foreground">
                       {active.title}
                     </h1>
                     <p className="mt-1 max-w-[56ch] text-[13px] leading-relaxed text-muted-foreground [@media(max-height:620px)]:hidden">

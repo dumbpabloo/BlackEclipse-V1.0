@@ -57,7 +57,7 @@ export function AuthPanel({ mode, error, busy = false, onSubmit }: AuthPanelProp
           <ShieldCheck className="h-5 w-5 text-primary" />
         </div>
         <div>
-          <div className="font-serif text-lg font-semibold tracking-tight">BlackEclipse</div>
+          <div className="text-lg font-semibold tracking-tight">BlackEclipse</div>
           <div className="text-[11px] tracking-normal text-muted-foreground">Operator access</div>
         </div>
       </div>

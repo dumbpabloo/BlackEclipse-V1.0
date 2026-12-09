@@ -60,7 +60,7 @@ export function GraphOnboarding() {
     <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-3">
       <div className="glass-card pointer-events-auto w-full max-w-[430px] rounded-xl p-3">
         <div className="mb-1.5 flex items-center gap-2">
-          <span className="text-[9.5px] font-semibold tracking-normal text-muted-foreground">
+          <span className="text-[10px] font-semibold tracking-normal text-muted-foreground">
             Quick tour · {index + 1}/{STEPS.length}
           </span>
           <span className="ml-auto flex items-center gap-1">

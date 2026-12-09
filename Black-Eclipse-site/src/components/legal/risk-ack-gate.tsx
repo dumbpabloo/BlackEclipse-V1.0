@@ -179,7 +179,7 @@ export function RiskAckGate() {
             <ShieldCheck size={16} />
           </span>
           <div className="min-w-0">
-            <h1 id="risk-ack-title" className="font-serif text-[17px] font-semibold leading-snug text-foreground">
+            <h1 id="risk-ack-title" className="text-[17px] font-semibold leading-snug text-foreground">
               Before you continue
             </h1>
             <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
@@ -219,7 +219,7 @@ export function RiskAckGate() {
           {busy ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />}
           Accept and continue
         </button>
-        <p className="mt-2 text-center text-[9.5px] leading-relaxed text-muted-foreground/50">
+        <p className="mt-2 text-center text-[10px] leading-relaxed text-muted-foreground/50">
           Version {RISK_DISCLOSURE_VERSION}. This is evidence of a named risk, not a waiver of
           your legal rights.
         </p>

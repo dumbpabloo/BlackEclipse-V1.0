@@ -228,7 +228,7 @@ export function ProjectChip({ chatId, compact = false }: { chatId?: string; comp
           <span
             className={cn(
               'min-w-0 truncate font-mono text-muted-foreground/60',
-              compact ? 'text-[9.5px]' : 'text-[10px]',
+              compact ? 'text-[10px]' : 'text-[10px]',
             )}
           >
             {effectivePath}

@@ -194,7 +194,7 @@ export function InvestorEyeMapWidget({ placement }: { placement: WidgetPlacement
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-1.5">
         <ScanEye size={13} className="shrink-0 text-primary" />
-        <h3 className="font-serif text-sm font-semibold text-foreground truncate">Investor Eye Map</h3>
+        <h3 className="text-sm font-semibold text-foreground truncate">Investor Eye Map</h3>
         {state && (
           <span className="font-mono text-[10px] text-muted-foreground/70">
             {state.events.length} events · {state.markets.length} markets
