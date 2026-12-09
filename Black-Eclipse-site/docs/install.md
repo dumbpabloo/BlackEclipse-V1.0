@@ -1,7 +1,7 @@
 ---
 title: Install
 status: Current
-last-verified: 2026-12-02
+last-verified: 2026-12-08
 ---
 
 # Install
@@ -123,6 +123,13 @@ The `.dmg` is **published and advertised**: every tag push builds
 `BlackEclipse-mac-arm64.dmg`. The README button resolves
 `releases/latest/download/BlackEclipse-mac-arm64.dmg`.
 
+> **v0.4.34 is the only release with a macOS asset, and its Python is
+> incomplete.** Installing it gives a working window but no agent runtime,
+> because the bundled interpreter shipped without its packages. v0.4.35 and
+> v0.4.36 have no macOS asset at all. Use a newer macOS build once one is
+> published; the workaround and the release gate are in
+> [`UPDATES.md`](./UPDATES.md#release-state-current).
+
 **Only Apple silicon is produced** (`macos-latest` is an arm64 runner). An Intel
 Mac cannot launch the arm64 binary, so there is no Intel download; do not add an
 `x64` button without a matching build.
@@ -157,9 +164,12 @@ three-step change as macOS, minus notarisation.
 ## How packaged installs update
 
 Exactly like Windows: a packaged install has no git checkout, so the in-app
-updater cannot rebuild it — the user installs the new `.dmg`/`.deb`. The release
-page is the download page. True in-app updates for packaged installs on every
-platform would mean adopting Tauri's updater plugin — a separate, larger change.
+updater cannot rebuild it — it downloads and verifies the signed installer for
+its platform. Windows runs the NSIS `.exe`. macOS opens the `.dmg`; the user
+drags **Black Eclipse** into **Applications** (a signed `.app` is never silently
+replaced, and an in-place swap would need Tauri's updater plugin). Linux opens
+the `.deb`. When the manifest has no installer for the host platform, the panel
+shows a download link instead of an update button that cannot work.
 
 ## Changing the delivery path
 
