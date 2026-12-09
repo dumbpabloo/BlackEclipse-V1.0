@@ -6,6 +6,25 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-09
 
+- **fix(release): the packaged-Python gate resolves its app path before spawning.**
+  `desktop-python-test.js --app dist/BlackEclipse/app` spawned the interpreter
+  with `cwd` set to that same relative path, so the executable resolved to
+  `dist/BlackEclipse/app/dist/...` and failed `ENOENT` — the v0.4.37 Windows job
+  died at the new gate for this reason, not because the payload was broken.
+  `APP` is now absolute, and a failed probe prints exit/signal/spawn error so a
+  future failure names the cause instead of "no result". The gate now passes
+  against the assembled payload (harness imports, 9 finance tools, 59-table
+  seeded database). no doc change — release-gate correctness.
+
+- **feat(release): one command publishes a release in the safe order.** New
+  `scripts/release-publish.js` (`npm run release:publish -- <version>`) waits
+  for the tag workflow's draft assets, downloads the exact attached files,
+  signs `stable.json` locally for Windows and macOS (merging both into one
+  manifest), uploads it while the release is a draft, warms the URL, publishes,
+  and verifies `update.js --check` reports the version. The private key never
+  leaves the machine, and the sign → upload → publish order is enforced by the
+  tool instead of by memory. docs updated: `docs/UPDATES.md`, `docs/CHANGELOG.md`.
+
 - **test(size): re-pin the `graph.py` ratchet to the measured tree.** The
   actionable-request routing and zero-tool refusal recovery added five lines to
   `python/harness/graph.py`; the pinned budget moves 3061 → 3066 so the size

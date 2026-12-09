@@ -134,7 +134,8 @@
     "check:oss": "node scripts/oss-preflight.js",
     "oss:prune-refs": "node scripts/prune-stale-refs.js",
     "sbom": "node scripts/generate-sbom.js",
-    "desktop:refresh": "node scripts/desktop-refresh.js"
+    "desktop:refresh": "node scripts/desktop-refresh.js",
+    "release:publish": "node scripts/release-publish.js"
   },
   "engines": {
     "node": ">=22"
