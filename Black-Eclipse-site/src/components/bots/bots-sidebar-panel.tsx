@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
 import { Archive, CalendarDays, Check, Copy, Download, MoreHorizontal, Pencil, Pin, PinOff, Plus, RefreshCw, Search, Trash2, Type, Upload, Users } from '@/lib/icons';
 import { BotAvatar } from '@/components/bots/bot-avatar';
-import { GhostAvatar } from '@/components/bots/ghost-avatar';
+import { PixelAvatar } from '@/components/bots/pixel-avatar';
 import { Button } from '@/components/ui/button';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -31,7 +31,7 @@ import { useWorkspaceStore } from '@/lib/agent-workspace/store';
 import { duplicateBot } from '@/lib/bots/duplicate';
 import { importBotInput } from '@/lib/bots/transfer';
 import { forgetBotLocally, forgetBotMemory } from '@/lib/bots/purge';
-import { ghostSpecFromId } from '@/lib/bots/ghost';
+import { pixelSpecFromId } from '@/lib/bots/pixel';
 import { botMatchesSearch, executionLabel, isTerminalExecution } from '@/lib/bots/state';
 import { archiveAutomation, createAutomation, deleteAutomation, updateAutomation } from '@/lib/harness/clients/automation-browser';
 import type { AutomationStatusSummaryView, AutomationView } from '@/lib/harness/clients/automation-browser';
@@ -336,7 +336,7 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
                 active ? 'bg-white/[0.08]' : 'hover:bg-accent/60',
               )}
             >
-              <BotAvatar botId={bot.id} spec={avatarFor(avatars, bot.id)} size={24} title={bot.name} />
+              <BotAvatar botId={bot.id} spec={avatarFor(avatars, bot.id)} size={28} title={bot.name} />
               {isUnread(bot.id) && (
                 <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background" />
               )}
@@ -358,7 +358,7 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
             {g.image ? (
               <img src={g.image} alt="" className="h-6 w-6 rounded-full object-cover" />
             ) : (
-              <GhostAvatar spec={ghostSpecFromId(g.id)} size={24} />
+              <PixelAvatar spec={pixelSpecFromId(g.id)} size={28} />
             )}
           </button>
         ))}
@@ -501,7 +501,7 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
                   onClick={() => open(bot.id)}
                   className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left"
                 >
-                  <BotAvatar botId={bot.id} spec={avatarFor(avatars, bot.id)} size={26} title={bot.name} />
+                  <BotAvatar botId={bot.id} spec={avatarFor(avatars, bot.id)} size={30} title={bot.name} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1">
                       <span className={cn('truncate text-xs', unread ? 'font-semibold text-foreground' : 'font-semibold')}>{bot.name}</span>
@@ -587,7 +587,7 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
                     {g.image ? (
                       <img src={g.image} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" />
                     ) : (
-                      <GhostAvatar spec={ghostSpecFromId(g.id)} size={26} />
+                      <PixelAvatar spec={pixelSpecFromId(g.id)} size={30} />
                     )}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold">{g.name}</span>
