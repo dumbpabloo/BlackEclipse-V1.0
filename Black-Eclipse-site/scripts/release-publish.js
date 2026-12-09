@@ -22,7 +22,12 @@
  *   node scripts/release-publish.js --version 0.4.37 --no-publish   # draft only
  *   node scripts/release-publish.js --version 0.4.37 --dry-run      # verify, sign, no upload
  *
- * The tag must already exist. This never creates a tag and never pushes.
+ * The fast path assumes the release train (`.github/workflows/release-train.yml`)
+ * has already built and attached the assets to a draft for this version. The
+ * tag is created by that draft; this script fetches it and refuses to publish if
+ * it does not point at HEAD (pass --allow-stale to override deliberately).
+ *
+ * This never creates a build and never pushes a branch.
  */
 "use strict";
 
@@ -89,8 +94,26 @@ const publish = !flag("no-publish") && !flag("dry-run");
 const dryRun = flag("dry-run");
 const timeoutMin = Number(arg("timeout-min", "120"));
 
-const commit = run("git", ["rev-parse", `${tag}^{commit}`], { stdio: "pipe" }).stdout.trim();
-if (!/^[0-9a-f]{40}$/.test(commit)) fail(`${tag} does not resolve to a commit (push the tag first)`);
+const commit = (() => {
+  // The train creates the tag on the remote when it drafts the release, so a
+  // fresh publish machine may not have it yet.
+  spawnSync("git", ["fetch", "origin", "--tags", "--quiet"], { cwd: ROOT, stdio: "ignore" });
+  return run("git", ["rev-parse", `${tag}^{commit}`], { stdio: "pipe" }).stdout.trim();
+})();
+if (!/^[0-9a-f]{40}$/.test(commit)) {
+  fail(
+    `${tag} does not resolve to a commit. Push it, or let the release train create it ` +
+      `(Actions → Release train), then retry.`,
+  );
+}
+const head = run("git", ["rev-parse", "HEAD"], { stdio: "pipe" }).stdout.trim();
+if (head !== commit && !flag("allow-stale")) {
+  fail(
+    `${tag} points at ${commit.slice(0, 8)}, but HEAD is ${head.slice(0, 8)}. ` +
+      `Publishing would ship ${commit.slice(0, 8)}. Check out that commit, bump the ` +
+      `version for a new train, or pass --allow-stale deliberately.`,
+  );
+}
 
 console.log(`[release-publish] ${tag} @ ${commit.slice(0, 8)} channel=${channel}`);
 

@@ -6,6 +6,20 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-09
 
+- **feat(release): build on every version bump, publish from prebuilt artifacts.**
+  New `.github/workflows/release-train.yml` runs on `main` and, when
+  `package.json` names a version with no release yet, calls the reusable
+  `desktop-release.yml` to build Windows and macOS for that exact commit and
+  attach them to a draft. Publishing is then
+  `npm run release:publish -- <version>` — fetch the remote tag, refuse if it
+  does not point at HEAD, sign `stable.json` locally, upload to the draft,
+  publish, verify. Nothing compiles on the publish path, so a release goes from
+  merge to live in minutes. The offline `-full` installer is now opt-in (it was
+  17 of the Windows job's 25 minutes and is not advertised in `stable.json`),
+  and tag pushes no longer trigger a build (the draft creates the tag). A
+  manual `workflow_dispatch` remains the backfill/emergency path.
+  docs updated: `docs/UPDATES.md`, `docs/CHANGELOG.md`.
+
 - **chore(updates): publish v0.4.37 for Windows and macOS.** Signed manifest
   uploaded while the release was a draft, then published; it carries
   `builds.any` (`BlackEclipse-Build-0.4.37.zip`, 24,434,880 bytes, buildId
