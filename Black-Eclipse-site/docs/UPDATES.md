@@ -459,14 +459,15 @@ every platform, not only Windows.
 
 ## How users are notified
 
-- `UpdateBanner` checks ~2 s after boot, then every 10 minutes, and revalidates
+- `UpdateBanner` checks ~2 s after boot, then every ~2 minutes while the window
+  is visible (jittered ±20%), and revalidates
   when the window regains focus or the network returns (throttled). A new signed
   release also raises a one-time toast per version, so it is not hidden behind
   the title-bar dot.
 - The local server fetches the public manifest (20 s timeout — GitHub answers
   through a redirect and a cold connection has measured 6.4 s), verifies it, and
-  compares versions. The result is cached in-process for **5 minutes** (a release
-  published just after a check must not stay invisible for hours). `?refresh=1`
+  compares versions. The result is cached in-process for **60 seconds** (a
+  release published just after a check must not stay invisible for minutes). `?refresh=1`
   (Settings › Check now, and the panel's refresh) bypasses the cache; the client
   interval plus focus checks make a short TTL timely without hammering GitHub.
 - The banner appears only when the manifest verifies and the version is newer.

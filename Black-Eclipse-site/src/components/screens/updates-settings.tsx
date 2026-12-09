@@ -355,7 +355,7 @@ export function UpdatesSettingsPanel() {
             />
           </div>
           <p className="border-t border-white/10 pt-3 text-[10px] leading-relaxed text-muted-foreground/70">
-            Checks run shortly after launch, every 10 minutes, and when the window regains focus.
+            Checks run shortly after launch, every ~2 minutes while the window is visible, and when the window regains focus.
             Releases are signature-checked before the app offers them.
           </p>
         </Panel>

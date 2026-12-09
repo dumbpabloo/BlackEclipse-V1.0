@@ -6,6 +6,16 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-09
 
+- **fix(updates): a published release surfaces in ~2 minutes, not ~15.** The
+  verified-manifest cache in `src/lib/updates/core.ts` drops from 5 minutes to
+  60 seconds, and `useUpdateStatus` rechecks every ~2 minutes while the window
+  is visible instead of every 10, with ±20% jitter so a release does not wake
+  every install at once; hidden windows skip the request and focus/online still
+  revalidate immediately. Users now see the update banner and toast within a
+  couple of minutes of `stable.json` being published, without more upstream
+  traffic than four anonymous GETs per hour. docs updated: `docs/UPDATES.md`,
+  `docs/releases/v0.4.37.md`, `docs/CHANGELOG.md`.
+
 - **release: v0.4.37.** Version bumped in `package.json`, `package-lock.json`,
   `pyproject.toml` and `harness.__version__`; the `v0.4.37` tag drives
   `desktop-release.yml`. Ships the installable provider presets (London
