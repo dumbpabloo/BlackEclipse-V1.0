@@ -714,7 +714,7 @@ function ChartCard({
   return (
     <div className={cn('rounded-2xl glass-card border border-border/15 p-4', className)}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="font-serif text-sm font-semibold text-foreground">{title}</h3>
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         {hint && <span className="font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
       </div>
       {children}

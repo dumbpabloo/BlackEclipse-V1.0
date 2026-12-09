@@ -64,11 +64,13 @@ export function UpdateBanner() {
   if (!mounted || hidden || !checked) return null;
 
   const status: UpdateStatus = checked;
-  // A packaged install has no repository, but the shell can still run the
-  // verified installer runner; only a window with no shell bridge is limited to
-  // a download link.
-  const manual = !status.canSelfUpdate && !canApplyFromShell;
-  const downloadHref = status.notesUrl ?? status.downloadUrl;
+  // A packaged install has no repository. It can update in place only when the
+  // signed manifest carries an installer for THIS platform and the shell can
+  // run the verified runner. A missing installer (the macOS v0.4.34 → 0.4.36
+  // case) must render as a download link, never as a "Try again" that can only
+  // fail the same way.
+  const manual = !status.canSelfUpdate && (!canApplyFromShell || !status.installer);
+  const downloadHref = status.installer?.url ?? status.notesUrl ?? status.downloadUrl;
   const ready = job?.status === "ready" && Boolean(job.toVersion) && job.toVersion !== status.currentVersion;
   const failed = job?.status === "failed" && !ready;
   const percent = job ? PHASE_PERCENT[job.phase] ?? 50 : 0;

@@ -20,7 +20,7 @@ export function WidgetHeader({ icon: Icon, title, hint }: { icon: React.Componen
     <div className="flex items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
       <div className="flex items-center gap-2 min-w-0">
         <Icon size={14} className="text-primary shrink-0" />
-        <h3 className="font-serif text-sm font-semibold text-foreground truncate">{title}</h3>
+        <h3 className="text-sm font-semibold text-foreground truncate">{title}</h3>
       </div>
       {hint && <span className="font-mono text-[10px] text-muted-foreground/70 shrink-0">{hint}</span>}
     </div>

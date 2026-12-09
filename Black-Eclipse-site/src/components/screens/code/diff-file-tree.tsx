@@ -77,7 +77,7 @@ export function DiffFileTree({ files, selected, onSelect, workspaceRoot }: DiffF
                   >
                     <span className={cn('w-2.5 shrink-0', STATUS_CLASS[file.status])}>{STATUS_MARK[file.status]}</span>
                     <span className="min-w-0 flex-1 truncate">{name}</span>
-                    <span className="shrink-0 text-[9.5px]">
+                    <span className="shrink-0 text-[10px]">
                       {file.additions > 0 && <span className="text-primary">+{file.additions}</span>}
                       {file.deletions > 0 && <span className="ml-0.5 text-destructive">-{file.deletions}</span>}
                     </span>

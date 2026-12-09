@@ -61,7 +61,7 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
         </button>
         <span className="h-6 w-1 rounded-full shrink-0" style={{ background: fund.accent }} />
         <div className="min-w-0">
-          <h1 className="font-serif text-xl font-semibold tracking-tight text-foreground truncate">{fund.name}</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground truncate">{fund.name}</h1>
           <p className="text-[10px] text-muted-foreground font-mono">
             {s.holdings.length} holdings · cost {fmtUsd(s.costBasis)}
           </p>

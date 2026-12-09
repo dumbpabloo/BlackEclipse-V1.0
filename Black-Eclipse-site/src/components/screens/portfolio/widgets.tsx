@@ -603,7 +603,7 @@ export function PortfolioHeatmapWidget({ data }: WidgetProps) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/10 pb-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <Grid3x3 size={14} className="text-primary shrink-0" />
-          <h3 className="font-serif text-sm font-semibold text-foreground truncate">Portfolio Heatmap</h3>
+          <h3 className="text-sm font-semibold text-foreground truncate">Portfolio Heatmap</h3>
           <span className={cn('font-mono text-[10px] font-bold', toneClass(weightedDay))}>
             {weightedDay >= 0 ? '+' : ''}{weightedDay.toFixed(2)}%
           </span>

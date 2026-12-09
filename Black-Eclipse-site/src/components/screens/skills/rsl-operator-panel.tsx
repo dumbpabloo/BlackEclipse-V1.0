@@ -451,7 +451,7 @@ export function RslOperatorPanel() {
                   )}
                 </div>
                 {outcome && outcome.outcomes.length > 0 && (
-                  <details className="mt-1.5 text-[9.5px] text-muted-foreground">
+                  <details className="mt-1.5 text-[10px] text-muted-foreground">
                     <summary className="cursor-pointer select-none">
                       {t("evolution.lesson.outcomeEvidence", {
                         count: outcome.outcomes.length,

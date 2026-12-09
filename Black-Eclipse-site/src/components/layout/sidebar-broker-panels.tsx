@@ -72,7 +72,7 @@ export function StatTile({
 }) {
   return (
     <div className="rounded-lg border border-border/25 bg-white/[0.02] px-2.5 py-1.5">
-      <p className="text-[8.5px] tracking-normal text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal text-muted-foreground">{label}</p>
       <p
         className={cn(
           "truncate font-mono text-[11px] text-foreground",
@@ -103,7 +103,7 @@ export function PanelBox({
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-[11px] font-semibold text-foreground">{title}</p>
-          {hint && <p className="text-[9.5px] text-muted-foreground">{hint}</p>}
+          {hint && <p className="text-[10px] text-muted-foreground">{hint}</p>}
         </div>
         {action}
       </div>
@@ -166,7 +166,7 @@ function Th({ children, align }: { children: ReactNode; align?: "right" }) {
   return (
     <th
       className={cn(
-        "whitespace-nowrap px-2 py-1.5 text-[8.5px] font-semibold tracking-normal text-muted-foreground",
+        "whitespace-nowrap px-2 py-1.5 text-[10px] font-semibold tracking-normal text-muted-foreground",
         align === "right" ? "text-right" : "text-left",
       )}
     >
@@ -229,7 +229,7 @@ export function BrokerOverviewPanel({
             <p className="truncate text-[11px] font-semibold text-foreground">
               {connection.label} · {connection.kind.toUpperCase()}
             </p>
-            <p className="truncate text-[9.5px] text-muted-foreground">
+            <p className="truncate text-[10px] text-muted-foreground">
               {connection.status}
               {connection.statusReason ? ` — ${connection.statusReason}` : ""}
               {account ? ` · ${account.mode.toUpperCase()}` : ""}
@@ -265,7 +265,7 @@ export function BrokerOverviewPanel({
                     ? "IBKR gateway"
                     : "Broker adapter"}
           </p>
-          <p className="text-[9.5px] text-muted-foreground">
+          <p className="text-[10px] text-muted-foreground">
             {bridge.available == null
               ? "Checking the runtime…"
               : bridge.available
@@ -277,7 +277,7 @@ export function BrokerOverviewPanel({
         </div>
         <span
           className={cn(
-            "shrink-0 rounded-full border px-2 py-0.5 text-[8.5px] font-bold tracking-wide",
+            "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide",
             bridge.available == null
               ? "border-border/30 bg-white/[0.04] text-muted-foreground"
               : bridge.available
@@ -296,7 +296,7 @@ export function BrokerOverviewPanel({
           action={
             <span
               className={cn(
-                "rounded-full border px-2 py-0.5 text-[8.5px] font-bold",
+                "rounded-full border px-2 py-0.5 text-[10px] font-bold",
                 account.mode === "real"
                   ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
                   : "border-sky-500/30 bg-sky-500/10 text-sky-300",
@@ -363,7 +363,7 @@ export function BrokerOverviewPanel({
             Get
           </MiniAction>
         </div>
-        {quoteError && <p className="text-[9.5px] text-rose-300">{quoteError}</p>}
+        {quoteError && <p className="text-[10px] text-rose-300">{quoteError}</p>}
         {quote && (
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             <StatTile label="Symbol" value={quote.symbol} />

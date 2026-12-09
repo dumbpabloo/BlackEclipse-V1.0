@@ -39,7 +39,7 @@ const TERMINAL = new Set(['COMPLETED', 'PARTIAL', 'FAILED', 'CANCELLED']);
 function WidgetHeader({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/10 pb-2.5">
-      <h3 className="truncate font-serif text-sm font-semibold text-foreground">{title}</h3>
+      <h3 className="truncate text-sm font-semibold text-foreground">{title}</h3>
       {hint && <span className="shrink-0 font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
     </div>
   );

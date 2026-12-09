@@ -3,34 +3,36 @@
 // ── BotAvatar ────────────────────────────────────────────────────────────────
 // The one place a bot's identity picture is rendered. Prefers an uploaded photo
 // (data URL, stored on the client) and otherwise falls back to the deterministic
-// ghost face. Every bot surface uses this so an uploaded photo and a customized
-// face can never render inconsistently between the list, chat and sidebar.
+// pixel character. Every bot surface uses this so an uploaded photo and a
+// customized character can never render inconsistently between the list, chat
+// and sidebar.
 
 import { cn } from '@/lib/utils';
-import { GhostAvatar } from '@/components/bots/ghost-avatar';
-import { LiveGhostAvatar } from '@/components/bots/live-ghost-avatar';
+import { PixelAvatar } from '@/components/bots/pixel-avatar';
+import { LivePixelAvatar } from '@/components/bots/live-pixel-avatar';
 import { useBotAvatarStore } from '@/lib/bots/avatar-store';
-import type { GhostSpec } from '@/lib/bots/ghost';
+import type { PixelSpec } from '@/lib/bots/pixel';
 import type { GhostMood } from '@/lib/bots/ghost-mood';
 
 export interface BotAvatarProps {
   botId: string;
-  spec: GhostSpec;
+  spec: PixelSpec;
   /** Rendered pixel size (square). Defaults to 48. */
   size?: number;
   className?: string;
   /** Accessible label; when set the picture exposes an image role. */
   title?: string;
   /**
-   * Opt into the ambient animated face (blink / breathe). Off by default so
-   * list rows and icons stay cheap and static. An uploaded photo is unaffected.
+   * Opt into the ambient animated character (blink / breathe / talk). Off by
+   * default so list rows and icons stay cheap and static. An uploaded photo is
+   * unaffected.
    */
   live?: boolean;
-  /** Cursor gaze + click bounce; implies `live`. */
+  /** Click bounce; implies `live`. */
   interactive?: boolean;
   /** Only animate while on screen. Default true. */
   inViewOnly?: boolean;
-  /** Face expression (only meaningful with `live`). */
+  /** Expression (only meaningful with `live`). */
   mood?: GhostMood;
 }
 
@@ -60,7 +62,7 @@ export function BotAvatar({
   }
   if (live || interactive) {
     return (
-      <LiveGhostAvatar
+      <LivePixelAvatar
         spec={spec}
         size={size}
         className={className}
@@ -71,5 +73,5 @@ export function BotAvatar({
       />
     );
   }
-  return <GhostAvatar spec={spec} size={size} className={className} title={title} />;
+  return <PixelAvatar spec={spec} size={size} className={className} title={title} />;
 }
