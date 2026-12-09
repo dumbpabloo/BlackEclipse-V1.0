@@ -6,6 +6,31 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-08
 
+- **feat(charts): readable footprint clusters, three display modes and inertial
+  pan.** New pure `src/lib/chart/canvas/footprint-layout.ts` owns the footprint
+  legibility rule (20 CSS px / 15 device px gate, adaptive 6-8 px labels, one
+  label per row below 34 px, K/M/B compaction, 2-8 step intensity shading,
+  ratio + minimum-volume imbalance). `renderer.ts` uses it for `split`,
+  `stacked` and `delta` modes, marks imbalances and adds a `B · S · Δ` legend
+  readout; `engine.ts` opens the study at ~30 columns, passes DPR and adds
+  friction-12 inertial panning via `gestures.ts` (normalised wheel/trackpad
+  deltas, 10% notch, ±10% cap). Charts page gains a Bid | Ask / Stacked / Delta
+  selector. Tests: `footprint-layout.test.ts` (10), `gestures.test.ts` (9),
+  renderer gate/mode cases.
+  docs updated: `docs/charting-and-orderflow.md` (§9 reference teardown + §9.8
+  shipped slice), `docs/CHANGELOG.md`.
+
+- **docs(charts): reference teardown of OpenMarket "Titan Charts" + the
+  Eclipse-native copy plan.** Recorded the observed layout (44/53/36/30 px
+  chrome, 12-canvas stack + WebGL2 surface, independent price/time axes), the
+  bar-span viewport maths (right-anchored wheel zoom, 2..10 000 bar clamp,
+  direct-to-eased demotion, fling pan) and the orderflow contract (six-number
+  buckets, seven footprint display modes, 15 px legibility gate,
+  shading/imbalance/profile rules) with client-derived data endpoints. Adds a
+  P0-P6 Eclipse plan on the existing canvas/orderflow primitives; WebSocket frame
+  schema is marked unknown. docs updated: `docs/charting-and-orderflow.md`
+  (section 9).
+
 - **style(ui): unslop pass across the interface — type floor, no all-caps labels,
   quiet chrome.** Mechanical sweep over `src/` (323 files): no whole-pixel
   interface text below 10px (1,326 `text-[7-9px]` raised; fractional 8.5/9.5px
