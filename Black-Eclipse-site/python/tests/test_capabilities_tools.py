@@ -249,3 +249,37 @@ def test_an_unknown_request_is_refused(tmp_path: Path):
         assert data["code"] == "REQUEST_NOT_FOUND"
     finally:
         memory.close()
+
+def test_capability_status_resolves_an_adapter_draft(tmp_path: Path):
+    """An adapter draft is not a generated capability, but it is not a dead end.
+
+    Before this, `capability_status("lse-data")` answered NOT_FOUND even though
+    the draft existed on disk. It now reports the real state and next step.
+    """
+    draft = tmp_path / ".black-eclipse" / "adapters" / "lse-data"
+    draft.mkdir(parents=True)
+    (draft / "plugin.yaml").write_text("id: lse-data\n", encoding="utf-8")
+    (draft / "plugin.py").write_text("plugin = None\n", encoding="utf-8")
+
+    memory = AgentMemoryStore(str(tmp_path / "agent-memory.db"))
+    try:
+        ctx = _ctx(tmp_path, memory)
+        text, data = asyncio.run(capability_status({"capabilityId": "lse-data"}, ctx))
+        assert data["status"] == "ok"
+        assert data["kind"] == "adapter_draft"
+        assert data["state"] == "draft"
+        assert data["installed"] is False
+        assert "plugin.yaml" in data["files"]
+        assert "DRAFT" in text
+
+        class _Manager:
+            def inspect(self, plugin_id: str):
+                return {"id": plugin_id, "status": "running", "enabled": True}
+
+        ctx.plugin_manager = _Manager()
+        text, data = asyncio.run(capability_status({"capabilityId": "lse-data"}, ctx))
+        assert data["state"] == "installed"
+        assert data["enabled"] is True
+        assert "installed adapter plugin" in text
+    finally:
+        memory.close()

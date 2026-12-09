@@ -1,0 +1,58 @@
+{
+  "provider": "London Strategic Edge (LSE Data 3.0)",
+  "verifiedAt": "2026-12-09",
+  "sources": [
+    "https://raw.githubusercontent.com/londonstrategicedge/lse-data/main/README.md",
+    "https://raw.githubusercontent.com/londonstrategicedge/lse-data/main/docs/api.md"
+  ],
+  "baseUrl": "https://download.londonstrategicedge.com",
+  "apiPrefix": "/v3",
+  "transport": "HTTPS, GET only",
+  "auth": {
+    "scheme": "api_key",
+    "header": "X-API-Key",
+    "acceptedQueryParam": "key",
+    "note": "The key never goes in a URL. Use the header; the ?key= form is accepted but leaks the key into logs."
+  },
+  "calls": {
+    "health": "/v3/health",
+    "usage": "/v3/usage",
+    "markets": "/v3/markets",
+    "pairs": "/v3/pairs",
+    "preview": "/v3/preview",
+    "estimate": "/v3/estimate",
+    "export": "/v3/export",
+    "candles": "/v3/candles"
+  },
+  "preview": {
+    "params": ["market", "symbol", "timeframe", "data"],
+    "dataDefault": "candles",
+    "columns": ["time", "open", "high", "low", "close", "volume", "trades"],
+    "timeframes": ["tick", "1s", "5s", "15s", "30s", "1m", "3m", "5m", "15m", "30m", "1h", "4h", "1d", "1w", "1mo"],
+    "sampleRow": {
+      "time": "2026-10-22 23:10:00",
+      "open": 348.34,
+      "high": 348.35,
+      "low": 348.155,
+      "close": 348.26,
+      "volume": 873,
+      "trades": 42
+    }
+  },
+  "candles": {
+    "note": "/v3/candles is a second name for /v3/export and returns a CSV/Parquet FILE, not JSON rows.",
+    "jsonRowsRoute": "/v3/preview"
+  },
+  "limits": {
+    "callsPerMinuteFree": 60,
+    "rowsPerExport": 2500000,
+    "rowsPerDayFree": 12500000,
+    "weeklyBytesFree": 13421772800,
+    "historyYearsFree": 10,
+    "downloadsAtOnce": 1
+  },
+  "licence": {
+    "freeKey": "Personal research, trading and model training.",
+    "commercial": "Company/fund use requires an LSE licence. Data may not be redistributed in bulk or exposed as a competing feed."
+  }
+}

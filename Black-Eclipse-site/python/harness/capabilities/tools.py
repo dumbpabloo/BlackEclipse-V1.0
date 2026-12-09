@@ -100,6 +100,84 @@ def _store(ctx: ToolContext) -> CapabilityStore:
     return CapabilityStore(getattr(ctx, "memory_store", None))
 
 
+def _adapter_status(ctx: ToolContext, capability_id: str) -> Optional[tuple[str, Any]]:
+    """Resolve an external ADAPTER DRAFT / installed plugin by id.
+
+    An adapter draft is not a generated capability, so it has no capability
+    record. Before this, `capability_status("lse-data")` answered NOT_FOUND even
+    though the draft existed on disk — a dead end for the operator. The status
+    now names the real state and the exact next step.
+    """
+    import re  # noqa: PLC0415 - only needed on this branch
+
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", capability_id or ""):
+        return None
+    root = _root(ctx)
+    candidates: list[Path] = []
+    if root is not None:
+        candidates.append(root / ".black-eclipse" / "adapters" / capability_id)
+    try:
+        # The operator-authored drafts live beside the runtime databases, which
+        # is not always the run's code workspace.
+        from ..plugins.paths import app_root  # noqa: PLC0415
+
+        candidates.append(app_root() / ".black-eclipse" / "adapters" / capability_id)
+    except Exception:  # noqa: BLE001 - an unavailable app root just narrows the search
+        pass
+    directory = next((c for c in candidates if c.is_dir()), None)
+    if directory is None:
+        return None
+    files = sorted(p.name for p in directory.iterdir() if p.is_file())
+
+    record: Optional[dict[str, Any]] = None
+    manager = getattr(ctx, "plugin_manager", None)
+    if manager is not None:
+        try:
+            record = manager.inspect(capability_id)
+        except Exception:  # noqa: BLE001 - not installed is data, not an error
+            record = None
+    # `inspect` wraps the record under "plugin"; tolerate a flat record too.
+    plugin = (
+        record.get("plugin")
+        if isinstance(record, dict) and isinstance(record.get("plugin"), dict)
+        else record
+    )
+    plugin = plugin or {}
+
+    installed = bool(record)
+    enabled = bool(plugin.get("enabled")) or plugin.get("status") == "running"
+    data = {
+        "status": "ok",
+        "kind": "adapter_draft",
+        "adapterId": capability_id,
+        "state": "installed" if installed else "draft",
+        "installed": installed,
+        "enabled": enabled,
+        "directory": str(directory),
+        "files": files,
+        "nextSteps": [
+            "review the draft's authentication scheme against the provider's docs",
+            "install it DISABLED through the plugin surface (POST /api/harness/plugins/install)",
+            "set the named secret in Settings; values never enter chat",
+            "enable it explicitly, then call its tools",
+        ],
+    }
+    if installed:
+        text = (
+            f"`{capability_id}` is an installed adapter plugin "
+            f"({'enabled' if enabled else 'disabled'}; state "
+            f"{plugin.get('status') or 'unknown'})."
+        )
+    else:
+        text = (
+            f"`{capability_id}` is an adapter DRAFT at {directory} — not installed "
+            "and not enabled. The operator installs it through the plugin surface "
+            "(POST /api/harness/plugins/install) or connects the reviewed preset in "
+            "Settings → Data Sources."
+        )
+    return text, data
+
+
 def _root(ctx: ToolContext) -> Optional[Path]:
     workspace = getattr(ctx, "workspace", None)
     root = getattr(workspace, "root", None)
@@ -429,6 +507,9 @@ async def capability_status(args: dict[str, Any], ctx: ToolContext) -> tuple[str
         return _refusal("INPUT_INVALID", "give me a request id or a capability id")
     records = store.records(capability_id=capability_id, limit=50)
     if not records:
+        adapter = _adapter_status(ctx, capability_id)
+        if adapter is not None:
+            return adapter
         return _refusal("NOT_FOUND", "there is no capability with that id")
     latest = records[0]
     return (
