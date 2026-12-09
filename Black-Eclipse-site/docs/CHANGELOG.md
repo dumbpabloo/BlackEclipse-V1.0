@@ -6,6 +6,19 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-09
 
+- **chore(updates): publish v0.4.37 for Windows and macOS.** Signed manifest
+  uploaded while the release was a draft, then published; it carries
+  `builds.any` (`BlackEclipse-Build-0.4.37.zip`, 24,434,880 bytes, buildId
+  `sheuAEsSKrPyYzEJvbM7i`) and installers for `win32-x64`
+  (`BlackEclipse-Setup-0.4.37.exe`, 198,042,234 bytes) and `darwin-arm64`
+  (`BlackEclipse-mac-arm64.dmg`, 114,389,807 bytes). The macOS job got a runner
+  this time and both platforms passed the packaged-Python gate; the live check
+  and the advertised download buttons were verified after publish.
+  `release:publish` also reuses already-downloaded assets and reads
+  `.next/BUILD_ID` from the archive, so a retry is seconds, not a re-download.
+  docs updated: `docs/UPDATES.md`, `docs/install.md`,
+  `docs/releases/v0.4.37.md`, `docs/CHANGELOG.md`.
+
 - **fix(release): the packaged-Python gate resolves its app path before spawning.**
   `desktop-python-test.js --app dist/BlackEclipse/app` spawned the interpreter
   with `cwd` set to that same relative path, so the executable resolved to

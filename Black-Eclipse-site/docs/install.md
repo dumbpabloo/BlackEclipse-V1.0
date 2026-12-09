@@ -123,11 +123,12 @@ The `.dmg` is **published and advertised**: every tag push builds
 `BlackEclipse-mac-arm64.dmg`. The README button resolves
 `releases/latest/download/BlackEclipse-mac-arm64.dmg`.
 
-> **v0.4.34 is the only release with a macOS asset, and its Python is
-> incomplete.** Installing it gives a working window but no agent runtime,
-> because the bundled interpreter shipped without its packages. v0.4.35 and
-> v0.4.36 have no macOS asset at all. Use a newer macOS build once one is
-> published; the workaround and the release gate are in
+> **Use v0.4.37 or newer for macOS.** It is the first release since v0.4.34 with
+> a macOS asset, and its packaged interpreter is verified by
+> `desktop-python-test.js` before the installer is published. v0.4.34 shipped a
+> `.dmg` whose Python had no packages (a working window, no agent runtime), and
+> v0.4.35/v0.4.36 shipped no macOS asset at all. The workaround for a v0.4.34
+> install and the release gate are in
 > [`UPDATES.md`](./UPDATES.md#release-state-current).
 
 **Only Apple silicon is produced** (`macos-latest` is an arm64 runner). An Intel
