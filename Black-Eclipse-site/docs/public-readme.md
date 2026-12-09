@@ -1,7 +1,7 @@
 ---
 title: The Public README
 status: Current
-last-verified: 2026-11-29
+last-verified: 2026-12-09
 ---
 
 # The Public README
@@ -270,10 +270,11 @@ cd Black-Eclipse-site
 node -e "require('sharp')('../.github/assets/social-card.svg',{density:144}).resize(1280,640).png().toFile('../.github/assets/social-card.png')"
 ```
 
-`.github/assets/download-windows.svg` is the README's only download button.
-`download-linux.svg` and `download-macos.svg` still exist, but they are **not
-linked**: macOS and Linux builds are produced on request and not published yet,
-and a button that 404s is worse than no button. When one ships, restore its
+`.github/assets/download-windows.svg` and `.github/assets/download-macos.svg`
+are the README's two download buttons. macOS is a native Apple-silicon app
+published on the release page; there is no browser version, so do not add a
+"Browser Version" label or button. Linux has no published asset, so it has no
+button — a button that 404s is worse than none. When Linux ships, restore a
 button on the same line (the row is measured: 249 + 220 + 231 px plus gaps = 716
 px inside an ~880 px column), with the download glyph on the **left** of the
 label. Shrink the existing buttons rather than letting the row wrap — a wrapped
