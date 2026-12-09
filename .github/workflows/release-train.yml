@@ -1,16 +1,17 @@
 name: Release train
 
-# Build the release artifacts for the exact commit on main, ahead of time.
-# A release then costs a local sign + a draft->published flip; nothing is
-# compiled on the publish path.
+# Build the release artifacts for every commit on main, ahead of time.
+# A release then costs a local verify + sign + publish of these artifacts;
+# nothing is compiled on the publish path.
 #
-# The train is version-gated: it runs only when package.json's version has no
-# GitHub release yet. Push the version bump as the LAST commit you intend to
-# ship, and the next push (a new version) starts the next build. A commit that
-# does not bump the version is not a release and does not rebuild.
+# `npm run release:publish -- <version>` finds the successful run for HEAD,
+# creates the tag + draft release at that commit, uploads the artifacts, signs
+# the manifest locally and publishes. If HEAD is newer than the last build, the
+# publish command waits for that run; a superseded run is cancelled here so the
+# queue only ever holds the newest commit.
 #
-# The heavy lifting is the reusable desktop-release.yml in "draft, no -full"
-# mode, so the two paths cannot drift.
+# The heavy lifting is the reusable desktop-release.yml in "artifacts only"
+# mode, so the manual/backfill path and the train cannot drift.
 
 on:
   push:
@@ -22,47 +23,14 @@ permissions:
 
 concurrency:
   group: release-train-main
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  meta:
-    name: resolve version
-    runs-on: ubuntu-latest
-    outputs:
-      build: ${{ steps.check.outputs.build }}
-      version: ${{ steps.check.outputs.version }}
-      tag: ${{ steps.check.outputs.tag }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ github.sha }}
-
-      - name: Is this version already built?
-        id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(node -p "require('./Black-Eclipse-site/package.json').version")
-          tag="v$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if gh release view "$tag" --json assets >/dev/null 2>&1; then
-            echo "build=false" >> "$GITHUB_OUTPUT"
-            echo "release $tag already exists; skipping the train"
-          else
-            echo "build=true" >> "$GITHUB_OUTPUT"
-            echo "release $tag does not exist; building it"
-          fi
-
   build:
-    name: build ${{ needs.meta.outputs.tag }}
-    needs: meta
-    if: needs.meta.outputs.build == 'true'
     uses: ./.github/workflows/desktop-release.yml
     with:
       ref: ${{ github.sha }}
-      tag: ${{ needs.meta.outputs.tag }}
-      upload_release: true
+      upload_release: false
       offline_installer: false
       smoke_tests: true
       publish: false
