@@ -128,7 +128,7 @@ console.log(
 );
 
 // 2. Download exactly the assets the manifest will describe (never a re-upload).
-const dlDir = path.join(REPO_ROOT, ".runtime", "release-publish", tag);
+const dlDir = path.join(ROOT, ".runtime", "release-publish", tag);
 fs.mkdirSync(dlDir, { recursive: true });
 for (const name of [setupName, buildName, dmgName].filter(Boolean)) {
   const dest = path.join(dlDir, name);
