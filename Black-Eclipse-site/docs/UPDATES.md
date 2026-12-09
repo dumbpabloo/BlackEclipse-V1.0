@@ -135,7 +135,21 @@ Updates are **published**: the repository is
 `"published": true`. A live check verifies the newest signed manifest and offers
 it as soon as it is newer than the running build.
 
-**v0.4.37 is the current release** (2026-12-09, signed with key id
+**v0.4.38 is the current release** (2026-12-09, signed with key id
+`47e545f302249385`, commit `516c3435…`). It is the first release published
+through the **release train**: every push to `main` builds Windows and macOS,
+and `npm run release:publish` created the tag + draft from that run, uploaded
+the prebuilt assets, signed both platforms locally and flipped the draft. The
+train run took **16.1 min** end-to-end (Windows 11.4, macOS 5.5, including the
+macOS runner queue) and the publish step was a verify + upload + sign + flip —
+no compile. It ships `builds.any` (`BlackEclipse-Build-0.4.38.zip`, 24,435,321
+bytes, buildId `SSJ7piH0-DKHDU8OEY7yj`) and `installers` for `win32-x64`
+(`BlackEclipse-Setup-0.4.38.exe`, 198,095,951 bytes) and `darwin-arm64`
+(`BlackEclipse-mac-arm64.dmg`, 251,244,383 bytes). The offline `-full` installer
+was intentionally not built (it was 17 of the 25-minute Windows job and is not
+advertised); dispatch with `offline_installer: true` when it is needed.
+
+**v0.4.37** (2026-12-09, signed with key id
 `47e545f302249385`, commit `0387ac8b…`). It ships `builds` (`any` —
 `BlackEclipse-Build-0.4.37.zip`, 24,434,880 bytes, buildId `sheuAEsSKrPyYzEJvbM7i`,
 lockHash `692a0651…`) and `installers` for both platforms: `win32-x64`
@@ -303,7 +317,7 @@ would fail with "Could not reach the update service", which is worse than an
 honest "not published yet".
 
 Because the manifest is a release asset, it must be re-signed and re-uploaded for
-**every** release. The current published one describes v0.4.37 - bump, re-sign,
+**every** release. The current published one describes v0.4.38 - bump, re-sign,
 re-upload, then publish the draft, in that order.
 
 > Keeping the **source** private forever means there is nothing for `black update`

@@ -6,6 +6,19 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-09
 
+- **chore(updates): publish v0.4.38 through the release train.** The train built
+  the release commit in **16.1 min** (Windows 11.4, macOS 5.5, including the
+  macOS queue) and `release:publish` created the tag + draft from that run,
+  uploaded the prebuilt assets, signed `win32-x64` + `darwin-arm64` locally,
+  uploaded `stable.json`, published and verified. The manifest carries
+  `builds.any` (24,435,321 bytes, buildId `SSJ7piH0-DKHDU8OEY7yj`),
+  `BlackEclipse-Setup-0.4.38.exe` (198,095,951) and
+  `BlackEclipse-mac-arm64.dmg` (251,244,383). The retry path also proved itself:
+  uploads are deduped by asset name (both platform artifacts carry
+  `packs/manifest.json`) and already-downloaded train artifacts are cached, so a
+  re-run finishes in minutes. docs updated: `docs/UPDATES.md`,
+  `docs/releases/v0.4.38.md`, `docs/CHANGELOG.md`.
+
 - **release: v0.4.38.** Version bumped in `package.json`, `package-lock.json`,
   `pyproject.toml` and `harness.__version__`. Maintenance release for the
   prebuilt release pipeline (train builds every `main` commit; publish creates
@@ -176,6 +189,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   `update-sign.js --merge-existing` lets one manifest carry Windows and macOS
   installers instead of the second signature replacing the first. docs updated:
   `docs/UPDATES.md`, `docs/install.md`.
+- **feat(bots): pixel portraits moved to a 64×64 bust crop.** The head is now
+  32×36 (was 22×32) with 10px eyes, a 4px iris and a lid shadow, brows at y19–20,
+  nose y31–33 and mouth y35–36; shoulders start at y48. Hair rebuilt as a crown
+  + tapered curtains with an inner shadow, a crown shine and a rounded bun;
+  feminine brows are a single thin arc, and blush/cheek light/under-jaw shadow
+  give the face volume. Verified on a contact sheet at 128/48/24 before building.
+  docs updated: `docs/bot-mode.md`.
+
 - **fix(bots): portraits are pixels again, with a face/hair redesign.** Reverted
   the vector renderer; `pixel-avatar.tsx` is the 64×64 grid compiler again. The
   face is 1px narrower per side (22px head) with a real jaw taper, cheek contour,
