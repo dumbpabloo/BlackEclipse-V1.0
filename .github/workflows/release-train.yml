@@ -1,17 +1,18 @@
 name: Release train
 
-# Build the release artifacts for every commit on main, ahead of time.
+# Build the release artifacts for main, ahead of time.
 # A release then costs a local verify + sign + publish of these artifacts;
 # nothing is compiled on the publish path.
 #
-# `npm run release:publish -- <version>` finds the successful run for HEAD,
-# creates the tag + draft release at that commit, uploads the artifacts, signs
-# the manifest locally and publishes. If HEAD is newer than the last build, the
-# publish command waits for that run; a superseded run is cancelled here so the
-# queue only ever holds the newest commit.
+# The train builds when the current version has no release yet (the bump commit)
+# or when its release is still a draft (a follow-up fix before publishing). Once
+# a version is published it stops, so ordinary commits do not rebuild a shipped
+# version; bump the version to start the next train.
 #
-# The heavy lifting is the reusable desktop-release.yml in "artifacts only"
-# mode, so the manual/backfill path and the train cannot drift.
+# `npm run release:publish -- <version>` finds the successful run for HEAD,
+# creates the tag + draft at that commit, uploads the artifacts, signs the
+# manifest locally and publishes. If HEAD is newer than the last build, the
+# publish command waits for that run; a superseded run is cancelled here.
 
 on:
   push:
@@ -26,7 +27,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  meta:
+    name: resolve version
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Build needed?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./Black-Eclipse-site/package.json').version")
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          draft=$(gh release view "$tag" --json isDraft -q .isDraft 2>/dev/null || echo "missing")
+          if [ "$draft" = "false" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "$tag is published; waiting for the next version bump"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "$tag is $draft; building it"
+          fi
+
   build:
+    name: build ${{ needs.meta.outputs.tag }}
+    needs: meta
+    if: needs.meta.outputs.build == 'true'
     uses: ./.github/workflows/desktop-release.yml
     with:
       ref: ${{ github.sha }}
