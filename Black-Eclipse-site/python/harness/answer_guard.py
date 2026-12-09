@@ -128,7 +128,7 @@ def is_bare_refusal(text: str) -> bool:
     answer = str(text or "").strip()
     if not answer:
         return False
-    lowered = answer.lower()
+    lowered = _normalise_for_matching(answer)
     marker = any(marker in lowered for marker in _REFUSAL_MARKERS)
     if not marker:
         return False
@@ -145,6 +145,208 @@ def is_bare_refusal(text: str) -> bool:
     if any(head.startswith(prefix) for prefix in ("unavailable", "# unavailable")):
         return True
     return False
+
+
+# ── Capability refusals: a work request declined with NO tool attempt ────────
+#
+# The generic ladder above deliberately requires at least one attempted tool,
+# because a data refusal with no route behind it is a capability/policy shape.
+# But a model that reads an ACTIONABLE request and answers "I can't do that"
+# without calling a single tool never tried anything: it read the schemas, made
+# a judgement, and dead-ended. That is model-agnostic (a literal reasoner such
+# as GPT-5 declines far more readily than a tool-happy one) and it is exactly
+# the failure the product must never ship. This separate path handles the
+# zero-tool case without weakening the data-recovery rules above.
+
+#: Language that declines the REQUEST itself (not a data route). Deliberately
+#: excludes advice/authority refusals, which recovery must never route around.
+_CAPABILITY_REFUSAL_MARKERS = (
+    "i can't", "i cannot", "i can not", "i'm unable", "i am unable",
+    "i won't be able", "i will not be able",
+    "i'm not able", "i am not able", "not able to", "unable to",
+    "i don't have the ability", "i do not have the ability",
+    "i'm not capable", "i am not capable", "not capable of",
+    "i don't have the capability", "i do not have the capability",
+    "outside my capabilit", "beyond my capabilit", "outside what i can",
+    "i don't have a tool", "i do not have a tool", "i have no tool",
+    "there is no tool", "there's no tool", "no tool exists",
+    "i don't have access to a tool",
+    "i don't have access to your", "i do not have access to your",
+    "i'm a language model", "i am a language model",
+    "as an ai", "as a language model",
+    "cannot be done", "can't be done", "not something i can do",
+    "isn't possible for me", "is not possible for me",
+    "can't help with that", "cannot help with that",
+    "can't assist with that", "cannot assist with that",
+    "not supported in this", "isn't supported", "is not supported",
+    "i don't support", "i do not support",
+    "i'm not designed to", "i am not designed to", "not designed to",
+    "i'm not equipped", "i am not equipped", "not equipped to",
+)
+
+#: A refusal about ADVICE or authority. Recovery must never route around it.
+_POLICY_REFUSAL_MARKERS = (
+    "investment advice", "financial advice", "personalised advice",
+    "personalized advice", "not a guarantee", "can't guarantee",
+    "cannot guarantee", "not able to give advice", "not able to provide advice",
+)
+
+#: A work request asks the agent to ACT, not to answer a lookup.
+_WORK_REQUEST_MARKERS = (
+    "can you", "could you", "would you", "will you", "please",
+    "help me", "i want you to", "i need you to", "i'd like you to",
+    "go ahead and", "make ", "create ", "build ", "write ", "run ",
+    "do ", "generate ", "add ", "set up ", "fix ", "implement ",
+    "develop ", "produce ", "perform ", "refactor ", "update ",
+    "backtest ", "simulate ", "analyze ", "analyse ",
+)
+
+#: Routes that can START work the model claimed it could not do. Ordered by the
+#: least commitment first. Only names bound to the run are ever suggested.
+_CAPABILITY_LADDER: tuple[tuple[str, str], ...] = (
+    ("tool_search", "Search the bound tools by need (not by name) for one that can do this."),
+    ("load_tool_schema", "Load the exact parameters of a catalogued tool before invoking it."),
+    ("analysis_run", "Compute the result in the sandbox when the work is derivable from held data."),
+    ("capability_request", "Name the exact missing capability so the operator can add it."),
+    ("capability_build", "Build the missing capability from a short program plus its contract test."),
+    ("delegate", "Split the work into independent sub-tasks and run them in parallel."),
+    ("clarify", "Ask ONE short question with concrete options when a required input is missing."),
+)
+
+
+_APOSTROPHE_NORMALISE = str.maketrans({
+    "\u2018": "'", "\u2019": "'", "\u02bc": "'", "\u00b4": "'", "\u00a0": " ",
+})
+
+
+def _normalise_for_matching(text: str) -> str:
+    """Fold typographic apostrophes/spaces so 'I can’t' matches "I can't"."""
+    return str(text or "").translate(_APOSTROPHE_NORMALISE).strip().lower()
+
+
+def looks_like_capability_refusal(text: str) -> bool:
+    """A decline of the REQUEST itself, not a data route and not advice.
+
+    Longer than `is_bare_refusal` on purpose: a literal model explains *why* it
+    cannot, and that explanation is still a dead end the runtime must correct.
+    """
+    answer = _normalise_for_matching(text)
+    if not answer:
+        return False
+    if any(marker in answer for marker in _POLICY_REFUSAL_MARKERS):
+        return False
+    return any(marker in answer for marker in _CAPABILITY_REFUSAL_MARKERS)
+
+
+def is_work_request(query: str) -> bool:
+    """Whether the turn asks the agent to ACT rather than to answer a lookup."""
+    lowered = f" {_normalise_for_matching(query)}"
+    return any(marker in lowered for marker in _WORK_REQUEST_MARKERS)
+
+
+def _looks_like_short_non_answer(text: str) -> bool:
+    """A terse brush-off/promise with no content and no question.
+
+    Language-agnostic safety net: a model that says "Sure." / "I'll do that." /
+    a one-line decline in another language still never actually acted. With zero
+    tools used on a work request, that is not a result. A genuine clarifying
+    question ("?") is left alone.
+    """
+    answer = str(text or "").strip()
+    if not answer or "?" in answer:
+        return False
+    if len(answer) > 400:
+        return False
+    if re.search(r"\d", answer):
+        return False
+    if "http://" in answer or "https://" in answer:
+        return False
+    lowered = answer.lower()
+    if any(marker in lowered for marker in _POLICY_REFUSAL_MARKERS):
+        return False
+    if any(token in lowered for token in ("source:", "as of", "retrieved")):
+        return False
+    return True
+
+
+def _capability_routes(available: Optional[Iterable[str]]) -> list[tuple[str, str]]:
+    allowed = None if available is None else set(available)
+    return [
+        (name, instruction)
+        for name, instruction in _CAPABILITY_LADDER
+        if allowed is None or name in allowed
+    ]
+
+
+def capability_route_names(available: Optional[Iterable[str]]) -> list[str]:
+    """The bound starting routes, for the recovery event's `nextRoutes`."""
+    return [name for name, _ in _capability_routes(available)]
+
+
+def capability_recovery_reason(
+    *,
+    query: str,
+    answer: str,
+    tools_used: Iterable[str],
+    available: Optional[Iterable[str]],
+    recoveries: int,
+    step: int,
+    max_steps: int,
+) -> Optional[str]:
+    """Why a zero-tool capability refusal may be recovered, or None.
+
+    Pure and conservative: it fires ONLY when the model declined an actionable
+    request without calling a single tool, and a bound route remains. Once a tool
+    has run the ordinary route ladder owns the outcome, so this can never
+    override a real attempt (or a source restriction).
+    """
+    if recoveries >= MAX_ANSWER_RECOVERIES:
+        return None
+    if step >= max_steps:
+        return None
+    if sources_restricted(query):
+        return None
+    if list(tools_used):
+        return None
+    if not is_work_request(query):
+        return None
+    if not (
+        looks_like_capability_refusal(answer)
+        or _looks_like_short_non_answer(answer)
+    ):
+        return None
+    if not _capability_routes(available):
+        return None
+    return "capability_no_tool_call"
+
+
+def build_capability_instruction(
+    *,
+    answer: str,
+    tools_used: Iterable[str],
+    available: Optional[Iterable[str]],
+) -> Optional[str]:
+    """The deterministic directive for a zero-tool capability refusal."""
+    routes = _capability_routes(available)
+    if not routes:
+        return None
+    lines = [
+        "## A work request was declined without trying a tool",
+        "Your previous reply declined the request before calling a single tool. "
+        "That is a routing failure, not a result: the bound schemas — not your "
+        "assumption — decide what you can do. Do not repeat the refusal.",
+        "Bound routes that can START this work and have NOT been tried:",
+    ]
+    for index, (name, instruction) in enumerate(routes, start=1):
+        lines.append(f"{index}. `{name}` — {instruction}")
+    lines.append(
+        "Now call one of them. If the work needs an input you do not have, call "
+        "`clarify` once with a concrete question — never answer that you cannot "
+        "before you have tried at least one bound route. If every bound route "
+        "genuinely fails, deliver the closest partial result and name the exact "
+        "gap."
+    )
+    return "\n".join(lines)
 
 
 def _untried_routes(
@@ -179,7 +381,21 @@ def recovery_reason(
         return None
     if sources_restricted(query):
         return None
-    if not is_bare_refusal(answer):
+    # A route refusal OR a capability refusal with no substantive content. The
+    # second case is what a literal model produces after one exploratory tool
+    # ("I cannot build that"), and it must not end the run while a route remains.
+    # It only applies when the DISCOVERY tools are bound, so the ladder can never
+    # invent a route a narrow surface does not have.
+    available_set = None if available is None else set(available)
+    discovery_bound = available_set is None or bool(
+        {"tool_search", "capability_request"} & available_set
+    )
+    refusal = is_bare_refusal(answer) or (
+        discovery_bound
+        and looks_like_capability_refusal(answer)
+        and not _has_substantive_sentence(answer)
+    )
+    if not refusal:
         return None
     # Recovery is for a BLOCKED ROUTE, not a capability/policy refusal with no
     # attempt behind it (the gap/offer path owns that shape). At least one tool
@@ -297,8 +513,13 @@ def recovery_event(
 __all__ = [
     "MAX_ANSWER_RECOVERIES",
     "SUBSTANTIVE_CHARS",
+    "build_capability_instruction",
     "build_recovery_instruction",
+    "capability_recovery_reason",
+    "capability_route_names",
     "is_bare_refusal",
+    "is_work_request",
+    "looks_like_capability_refusal",
     "recovery_event",
     "recovery_reason",
     "render_fallback_block",
