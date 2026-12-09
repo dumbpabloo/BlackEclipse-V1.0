@@ -1,11 +1,13 @@
 // ── Bot avatar store ────────────────────────────────────────────────────────
-// Persists each bot's ghost face on the client, keyed by bot id. This is
+// Persists each bot's pixel character on the client, keyed by bot id. This is
 // presentation-layer identity (how a bot looks), so it follows the repo's
 // client-side persistence convention for appearance settings — the same
 // approach as `lib/sidebar/store.ts` (hydrate on mount, write on change).
 //
-// A bot with no saved face gets a deterministic one derived from its id, so it
-// looks the same on every device before the user customizes it.
+// A bot with no saved character gets a deterministic one derived from its id, so
+// it looks the same on every device before the user customizes it. The old ghost
+// document is read once and mapped into the pixel model, so existing bots keep
+// their body/accent colours instead of resetting.
 
 'use client';
 
@@ -13,30 +15,33 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import {
   createRng,
-  ghostSpecFromId,
-  normalizeGhostSpec,
-  randomGhostSpec,
-  type GhostSpec,
-} from './ghost';
+  normalizePixelSpec,
+  pixelSpecFromId,
+  pixelSpecFromLegacy,
+  randomPixelSpec,
+  type PixelSpec,
+} from './pixel';
 
-export const BOT_AVATAR_KEY = 'be_bot_avatars_v1';
-/** Optional uploaded photo per bot, as a data URL. Takes precedence over the ghost face. */
+export const BOT_AVATAR_KEY = 'be_bot_pixels_v1';
+/** Read-only upgrade source: the pre-pixel ghost faces. */
+export const BOT_AVATAR_LEGACY_KEY = 'be_bot_avatars_v1';
+/** Optional uploaded photo per bot, as a data URL. Takes precedence over the pixel character. */
 export const BOT_AVATAR_IMAGE_KEY = 'be_bot_avatar_images_v1';
 
 interface BotAvatarStore {
-  /** Saved faces by bot id. Absent entries fall back to the id-derived face. */
-  avatars: Record<string, GhostSpec>;
-  /** Uploaded photos by bot id (data URLs). When present, shown instead of the face. */
+  /** Saved characters by bot id. Absent entries fall back to the id-derived character. */
+  avatars: Record<string, PixelSpec>;
+  /** Uploaded photos by bot id (data URLs). When present, shown instead of the character. */
   images: Record<string, string>;
   hydrated: boolean;
   hydrate: () => void;
-  setAvatar: (botId: string, spec: GhostSpec) => void;
+  setAvatar: (botId: string, spec: PixelSpec) => void;
   setImage: (botId: string, dataUrl: string | null) => void;
-  randomize: (botId: string) => GhostSpec;
+  randomize: (botId: string) => PixelSpec;
   resetAvatar: (botId: string) => void;
 }
 
-function persist(avatars: Record<string, GhostSpec>) {
+function persist(avatars: Record<string, PixelSpec>) {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(BOT_AVATAR_KEY, JSON.stringify(avatars));
@@ -54,9 +59,9 @@ function persistImages(images: Record<string, string>) {
   }
 }
 
-/** The face for a bot: its saved customization, else a deterministic default. */
-export function avatarFor(avatars: Record<string, GhostSpec>, botId: string): GhostSpec {
-  return avatars[botId] ?? ghostSpecFromId(botId);
+/** The character for a bot: its saved customization, else a deterministic default. */
+export function avatarFor(avatars: Record<string, PixelSpec>, botId: string): PixelSpec {
+  return avatars[botId] ?? pixelSpecFromId(botId);
 }
 
 export const useBotAvatarStore = create<BotAvatarStore>((setState, getState) => ({
@@ -65,7 +70,7 @@ export const useBotAvatarStore = create<BotAvatarStore>((setState, getState) => 
   hydrated: false,
 
   hydrate: () => {
-    let avatars: Record<string, GhostSpec> = {};
+    let avatars: Record<string, PixelSpec> = {};
     let images: Record<string, string> = {};
     if (typeof window !== 'undefined') {
       try {
@@ -74,7 +79,20 @@ export const useBotAvatarStore = create<BotAvatarStore>((setState, getState) => 
           const parsed = JSON.parse(raw) as Record<string, unknown>;
           if (parsed && typeof parsed === 'object') {
             for (const [id, value] of Object.entries(parsed)) {
-              avatars[id] = normalizeGhostSpec(value);
+              avatars[id] = normalizePixelSpec(value);
+            }
+          }
+        } else {
+          // One-way upgrade from the ghost document. A failed read is simply
+          // "no saved face" — the deterministic character still renders.
+          const legacyRaw = localStorage.getItem(BOT_AVATAR_LEGACY_KEY);
+          if (legacyRaw) {
+            const legacy = JSON.parse(legacyRaw) as Record<string, unknown>;
+            if (legacy && typeof legacy === 'object') {
+              for (const [id, value] of Object.entries(legacy)) {
+                avatars[id] = pixelSpecFromLegacy(value);
+              }
+              persist(avatars);
             }
           }
         }
@@ -99,7 +117,7 @@ export const useBotAvatarStore = create<BotAvatarStore>((setState, getState) => 
   },
 
   setAvatar: (botId, spec) => {
-    const avatars = { ...getState().avatars, [botId]: normalizeGhostSpec(spec) };
+    const avatars = { ...getState().avatars, [botId]: normalizePixelSpec(spec) };
     persist(avatars);
     setState({ avatars });
   },
@@ -113,7 +131,7 @@ export const useBotAvatarStore = create<BotAvatarStore>((setState, getState) => 
   },
 
   randomize: (botId) => {
-    const spec = randomGhostSpec(createRng());
+    const spec = randomPixelSpec(createRng());
     const avatars = { ...getState().avatars, [botId]: spec };
     persist(avatars);
     setState({ avatars });
@@ -128,7 +146,7 @@ export const useBotAvatarStore = create<BotAvatarStore>((setState, getState) => 
   },
 }));
 
-/** Hydrate bot faces from localStorage once, on the client. */
+/** Hydrate bot characters from localStorage once, on the client. */
 export function useHydrateBotAvatars() {
   const hydrate = useBotAvatarStore((s) => s.hydrate);
   const hydrated = useBotAvatarStore((s) => s.hydrated);
