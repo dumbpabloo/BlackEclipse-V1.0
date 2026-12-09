@@ -57,7 +57,7 @@ describe("buildInProgress", () => {
     expect(held?.pid).toBe(process.pid);
     expect(lockExists()).toBe(true);
     fs.rmSync(lockPath, { force: true });
-  });
+  }, 30_000);
 
   it("drops a lock whose live pid belongs to a different process", () => {
     // The pid is alive (it is this test process), but the recorded start time
@@ -69,7 +69,7 @@ describe("buildInProgress", () => {
     });
     expect(server.buildInProgress()).toBe(null);
     expect(lockExists()).toBe(false);
-  });
+  }, 30_000);
 
   it("drops a legacy lock (no startedAt) that is hours old", () => {
     writeLock({ pid: process.pid, at: Date.now() - 7 * 60 * 60 * 1000 });

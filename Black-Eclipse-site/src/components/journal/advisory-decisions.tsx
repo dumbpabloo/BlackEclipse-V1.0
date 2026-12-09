@@ -60,7 +60,7 @@ export function AdvisoryDecisions() {
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="font-serif text-lg font-semibold text-foreground">Advisory Decisions</h2>
+          <h2 className="text-lg font-semibold text-foreground">Advisory Decisions</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             Recommendations the agent recorded, and how they turned out. Computed ones rest on a
             portfolio calculation; unverified ones were disclosed as advice.
@@ -100,7 +100,7 @@ export function AdvisoryDecisions() {
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
                 <ShieldCheck size={14} className="text-primary shrink-0" />
-                <span className="font-serif text-sm font-semibold text-foreground truncate">
+                <span className="text-sm font-semibold text-foreground truncate">
                   {d.thesis || `${d.action} ${d.symbols.join(' ')}`}
                 </span>
               </div>
@@ -131,7 +131,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   return (
     <div className="rounded-2xl border border-white/10 glass-card p-3">
       <div className="text-[10px] tracking-wide text-muted-foreground">{label}</div>
-      <div className="font-serif text-lg font-semibold text-foreground">{value}</div>
+      <div className="text-lg font-semibold text-foreground">{value}</div>
       {hint && <div className="text-[10px] text-muted-foreground mt-0.5">{hint}</div>}
     </div>
   );

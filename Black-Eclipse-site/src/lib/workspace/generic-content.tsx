@@ -25,7 +25,7 @@ function Header({ icon: Icon, title, hint }: {
     <div className="flex items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
       <div className="flex min-w-0 items-center gap-2">
         <Icon size={14} className="shrink-0 text-primary" />
-        <h3 className="truncate font-serif text-sm font-semibold text-foreground">{title}</h3>
+        <h3 className="truncate text-sm font-semibold text-foreground">{title}</h3>
       </div>
       {hint && <span className="shrink-0 font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
     </div>
@@ -55,9 +55,9 @@ function MarkdownBody({ text }: { text: string }) {
       {lines.map((line, i) => {
         const trimmed = line.trim();
         if (!trimmed) return <span key={i} className="h-1" />;
-        if (trimmed.startsWith('### ')) return <h4 key={i} className="font-serif text-sm font-semibold">{renderInline(trimmed.slice(4), i)}</h4>;
-        if (trimmed.startsWith('## ')) return <h3 key={i} className="font-serif text-base font-semibold">{renderInline(trimmed.slice(3), i)}</h3>;
-        if (trimmed.startsWith('# ')) return <h2 key={i} className="font-serif text-lg font-semibold">{renderInline(trimmed.slice(2), i)}</h2>;
+        if (trimmed.startsWith('### ')) return <h4 key={i} className="text-sm font-semibold">{renderInline(trimmed.slice(4), i)}</h4>;
+        if (trimmed.startsWith('## ')) return <h3 key={i} className="text-base font-semibold">{renderInline(trimmed.slice(3), i)}</h3>;
+        if (trimmed.startsWith('# ')) return <h2 key={i} className="text-lg font-semibold">{renderInline(trimmed.slice(2), i)}</h2>;
         if (/^[-*] /.test(trimmed)) return <p key={i} className="pl-4 before:mr-2 before:content-['•']">{renderInline(trimmed.slice(2), i)}</p>;
         return <p key={i}>{renderInline(trimmed, i)}</p>;
       })}

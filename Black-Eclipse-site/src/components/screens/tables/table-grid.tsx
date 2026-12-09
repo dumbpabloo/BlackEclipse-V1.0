@@ -254,7 +254,7 @@ export function TableGrid({
             <table className="w-full min-w-[760px] border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm">
                 <tr className="border-b border-white/10">
-                  <th className="w-10 px-2 py-2 text-center text-[7.5px] font-semibold tracking-normal text-muted-foreground">#</th>
+                  <th className="w-10 px-2 py-2 text-center text-[10px] font-semibold tracking-normal text-muted-foreground">#</th>
                   {columns.map((column, index) => (
                     <th key={column.id} className="group/head min-w-[150px] border-l border-white/5 px-1 py-1.5">
                       <div className="flex items-center gap-0.5">

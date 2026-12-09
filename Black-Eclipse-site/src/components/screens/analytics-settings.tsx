@@ -42,7 +42,7 @@ function StatTile({ icon: Icon, label, value, sub }: { icon: React.ElementType; 
         <Icon size={13} className="text-primary shrink-0" />
         <span className="text-[10px] tracking-normal font-bold">{label}</span>
       </div>
-      <p className="mt-2 font-serif text-2xl font-semibold tracking-tight text-foreground tabular-nums">{value}</p>
+      <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">{value}</p>
       {sub && <p className="mt-1 text-[10px] text-muted-foreground">{sub}</p>}
     </div>
   );

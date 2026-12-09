@@ -79,7 +79,7 @@ export function SurfaceActivationCard({
         </div>
       )}
       {preview.evidence ? (
-        <details className="mt-1.5 text-[9.5px] text-muted-foreground">
+        <details className="mt-1.5 text-[10px] text-muted-foreground">
           <summary className="cursor-pointer select-none">
             {t("evolution.states.evidence", {
               count: preview.evidence.trials.length,
@@ -212,7 +212,7 @@ export function SurfaceActivationCard({
           </div>
         </details>
       ) : (
-        <p className="mt-1.5 text-[9.5px] text-muted-foreground">
+        <p className="mt-1.5 text-[10px] text-muted-foreground">
           {t("evolution.states.evidenceNone")}
         </p>
       )}

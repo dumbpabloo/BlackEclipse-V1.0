@@ -246,7 +246,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/10 pb-2.5">
       <div className="flex min-w-0 items-center gap-2">
         <Radio size={13} className={cn('shrink-0', activeStream?.status === 'live' ? 'text-emerald-400' : 'text-primary')} aria-hidden />
-        <h3 className="truncate font-serif text-sm font-semibold text-foreground">Live Intelligence</h3>
+        <h3 className="truncate text-sm font-semibold text-foreground">Live Intelligence</h3>
         {active && (
           <span className="hidden shrink-0 truncate text-[10px] font-mono text-muted-foreground/70 sm:inline">
             {active.name}

@@ -76,10 +76,15 @@ export function UpdateButton() {
   const available = Boolean(
     status?.ok && status.available && latest && latest !== prefs.skippedVersion,
   );
-  // A packaged install has no checkout, but it can still update in place: the
-  // desktop shell runs the verified installer runner (download + SHA-256
-  // check). Only a window with no shell bridge is limited to a download link.
-  const inAppUpdate = Boolean(available && status && (status.canSelfUpdate || shell));
+  // In-app update needs either a local checkout (verified build promote) or a
+  // signed installer FOR THIS PLATFORM that the shell can download and open.
+  // The shell alone is not enough: macOS packaged builds had a shell but the
+  // release carried no `darwin-arm64` installer, so "Update now" only ever
+  // produced "has no signed darwin-arm64 installer" (the v0.4.34 → 0.4.36
+  // report). With no installer, offer the honest download link instead.
+  const inAppUpdate = Boolean(
+    available && status && (status.canSelfUpdate || (shell && status.installer)),
+  );
   const downloadOnly = Boolean(available && status && !inAppUpdate);
   const downloadHref = status?.installer?.url ?? status?.notesUrl ?? status?.downloadUrl ?? null;
   // A finished stage is only worth showing while it is still the *next* version.

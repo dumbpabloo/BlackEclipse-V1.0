@@ -9,13 +9,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
-import { ChevronDown, Briefcase, ImagePlus, Landmark, Lock, Shuffle, Sparkles, TrendingUp } from '@/lib/icons';
+import { ChevronDown, ImagePlus, Sparkles } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
-import { GhostAvatar } from '@/components/bots/ghost-avatar';
+
 import { ScheduleEditor } from '@/components/bots/schedule-editor';
 import { RunBehaviourEditor } from '@/components/bots/run-behaviour-editor';
 import { BotModelPicker } from '@/components/bots/bot-model-picker';
@@ -33,25 +33,20 @@ import { useBotAvatarStore } from '@/lib/bots/avatar-store';
 import { fileToAvatarDataUrl } from '@/lib/bots/image';
 import { useAgentChoices } from '@/lib/agent-presets/use-agent-choices';
 import {
-  DEFAULT_GHOST_SPEC, createRng, ghostSpecFromId, ghostSpecKey, randomGhostSpec, type GhostSpec,
-} from '@/lib/bots/ghost';
+  DEFAULT_PIXEL_SPEC, createRng, randomPixelSpec, type PixelSpec,
+} from '@/lib/bots/pixel';
+import { PixelCustomizer } from '@/components/bots/pixel-customizer';
 import {
   buildModelConfig, buildPolicies, buildTrigger, detectSchedule, draftFromBot, emptyBotDraft,
   validateDraft, type BotDraft, type DraftIssue,
 } from '@/lib/bots/state';
 
-const FACE_COUNT = 12;
-
-type Tab = 'bot' | 'generate' | 'upload' | 'pet';
+type Tab = 'character' | 'upload';
 
 const TABS: ReadonlyArray<{ id: Tab; labelKey: string }> = [
-  { id: 'bot', labelKey: 'bots.dialog.tab.bot' },
-  { id: 'generate', labelKey: 'bots.dialog.tab.generate' },
+  { id: 'character', labelKey: 'bots.dialog.tab.bot' },
   { id: 'upload', labelKey: 'bots.dialog.tab.upload' },
-  { id: 'pet', labelKey: 'bots.dialog.tab.pet' },
 ];
-
-const PET_VARIANTS = [2, 3, 1, 2, 3, 0, 2, 1, 3, 0, 1, 2] as const;
 
 export interface CreateBotDialogProps {
   open: boolean;
@@ -60,30 +55,17 @@ export interface CreateBotDialogProps {
   /** The user's bots — a new bot can start from one of them. */
   bots?: AutomationView[];
   onCreated: (bot: AutomationView) => void;
-  /** Optional ready-made starters. Kept here so the empty page has two actions. */
-  onUseTemplate?: (template: 'desk' | 'institution' | 'finance' | 'eur1m') => void;
 }
 
-const TEMPLATES = [
-  { id: 'finance', icon: Sparkles, titleKey: 'bots.templates.finance', bodyKey: 'bots.templates.financeBody' },
-  { id: 'eur1m', icon: TrendingUp, titleKey: 'bots.templates.eur1m', bodyKey: 'bots.templates.eur1mBody' },
-  { id: 'institution', icon: Landmark, titleKey: 'bots.templates.institution', bodyKey: 'bots.templates.institutionBody' },
-  { id: 'desk', icon: Briefcase, titleKey: 'bots.templates.desk', bodyKey: 'bots.templates.deskBody' },
-] as const;
-
 export function CreateBotDialog({
-  open, onOpenChange, existingNames, bots = [], onCreated, onUseTemplate,
+  open, onOpenChange, existingNames, bots = [], onCreated,
 }: CreateBotDialogProps) {
   const t = useT();
   const setAvatar = useBotAvatarStore((s) => s.setAvatar);
   const setAvatarImage = useBotAvatarStore((s) => s.setImage);
 
-  const [tab, setTab] = useState<Tab>('bot');
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9));
-  const [variantLock, setVariantLock] = useState<number | null>(null);
-  const [spec, setSpec] = useState<GhostSpec>(() => randomGhostSpec(createRng()));
-  const [locked, setLocked] = useState(false);
-  const [followName, setFollowName] = useState(false);
+  const [tab, setTab] = useState<Tab>('character');
+  const [spec, setSpec] = useState<PixelSpec>(() => randomPixelSpec(createRng()));
   const [image, setImage] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [title, setTitle] = useState('');
@@ -130,12 +112,8 @@ export function CreateBotDialog({
   useEffect(() => {
     if (!open) return;
     const nextSeed = Math.floor(Math.random() * 1e9);
-    setTab('bot');
-    setSeed(nextSeed);
-    setVariantLock(null);
-    setSpec(randomGhostSpec(createRng(nextSeed)));
-    setLocked(false);
-    setFollowName(false);
+    setTab('character');
+    setSpec(randomPixelSpec(createRng(nextSeed)));
     setImage(null);
     setName('');
     setTitle('');
@@ -153,36 +131,16 @@ export function CreateBotDialog({
       .catch(() => setWorkflows([]));
   }, [open]);
 
-  const candidates = useMemo<GhostSpec[]>(() => {
-    const rng = createRng(seed);
-    return Array.from({ length: FACE_COUNT }, () => {
-      const face = randomGhostSpec(rng);
-      return variantLock === null ? face : { ...face, variant: variantLock };
-    });
-  }, [seed, variantLock]);
-
-  const petFaces = useMemo<GhostSpec[]>(() => {
-    const rng = createRng(seed + 7);
-    return Array.from({ length: FACE_COUNT }, (_, i) => ({
-      ...randomGhostSpec(rng),
-      variant: PET_VARIANTS[i % PET_VARIANTS.length],
-    }));
-  }, [seed]);
-
   const nameKey = useMemo(() => name.trim().toLowerCase(), [name]);
   const issueFor = (field: DraftIssue['field']) => issues.find((i) => i.field === field);
 
   const randomize = useCallback(() => {
-    if (locked) return;
     const nextSeed = Math.floor(Math.random() * 1e9);
-    setSeed(nextSeed);
-    setFollowName(false);
-    setSpec(randomGhostSpec(createRng(nextSeed)));
-  }, [locked]);
+    setSpec(randomPixelSpec(createRng(nextSeed)));
+  }, []);
 
   const onNameChange = (value: string) => {
     setName(value);
-    if (followName) setSpec(ghostSpecFromId(value.trim() || 'new-bot'));
   };
 
   // Read a schedule out of the description ("check my portfolio every 5 minutes")
@@ -205,17 +163,6 @@ export function CreateBotDialog({
         setAutoSchedule(false);
       }
     }
-  };
-
-  const pickFace = (face: GhostSpec) => {
-    setFollowName(false);
-    setSpec(face);
-  };
-
-  const useClassicShapes = () => {
-    setFollowName(false);
-    setVariantLock(0);
-    setSpec({ ...DEFAULT_GHOST_SPEC, bodyColor: spec.bodyColor, accentColor: spec.accentColor });
   };
 
   const reuseSource = useMemo(
@@ -259,7 +206,6 @@ export function CreateBotDialog({
     const face = avatarState.avatars[id];
     if (face) setSpec(face);
     setImage(avatarState.images[id] ?? null);
-    setFollowName(false);
   };
 
   const onUpload = async (file: File | undefined) => {
@@ -426,39 +372,16 @@ export function CreateBotDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
-      <DialogContent className="glass-card-strong max-h-[92vh] overflow-y-auto rounded-2xl border border-white/15 dark:border-white/10 sm:max-w-2xl">
-        <DialogHeader>
+      <DialogContent className="glass-card-strong flex max-h-[92vh] flex-col gap-4 overflow-hidden rounded-2xl border border-white/15 p-0 dark:border-white/10 sm:max-w-2xl">
+        <DialogHeader className="shrink-0 px-4 pt-4 pr-12">
           <DialogTitle>{t('bots.dialog.title')}</DialogTitle>
           <DialogDescription>{t('bots.dialog.subtitle')}</DialogDescription>
         </DialogHeader>
 
-        {/* Ready-made starters. They replace the six buttons that used to crowd
-            the empty Bots page; the page now offers only Create bot / Group chat. */}
-        {onUseTemplate && (
-          <div>
-            <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">
-              {t('bots.templates.title')}
-            </div>
-            <div className="grid gap-1.5 sm:grid-cols-2">
-              {TEMPLATES.map(({ id, icon: Icon, titleKey, bodyKey }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onUseTemplate(id)}
-                  className="group flex items-start gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-2.5 py-2 text-left transition-colors hover:border-white/20 hover:bg-white/[0.05]"
-                >
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-primary">
-                    <Icon size={14} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[12px] font-semibold">{t(titleKey)}</span>
-                    <span className="block text-[10px] leading-snug text-muted-foreground">{t(bodyKey)}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        {/* Only the body scrolls: a fixed header/footer keeps the close button and
+            Create action in place, and the slim scrollbar cannot cross the
+            rounded top/bottom corners. */}
+        <div className="bots-dialog-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
 
         {/* Start from an existing bot (a copy — the original is untouched). */}
         {bots.length > 0 && (
@@ -489,19 +412,8 @@ export function CreateBotDialog({
           </div>
         )}
 
-        {/* Face preview */}
-        <div className="flex justify-center">
-          <div className="glass-card-subtle flex h-20 w-20 items-center justify-center rounded-2xl">
-            {image ? (
-              <img src={image} alt="" className="h-16 w-16 rounded-xl object-cover" />
-            ) : (
-              <GhostAvatar spec={spec} size={62} />
-            )}
-          </div>
-        </div>
-
-        {/* Tab strip */}
-        <div role="tablist" className="grid grid-cols-4 gap-1 rounded-xl glass-card-subtle p-1">
+        {/* Character / upload */}
+        <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl glass-card-subtle p-1">
           {TABS.map(({ id, labelKey }) => (
             <button
               key={id}
@@ -543,75 +455,13 @@ export function CreateBotDialog({
             )}
           </div>
         ) : (
-          <div className="space-y-2.5">
-            <div className="grid grid-cols-6 gap-1.5">
-              {tab === 'bot' && (
-                <button
-                  type="button"
-                  onClick={randomize}
-                  disabled={locked}
-                  title={t('bots.dialog.auto')}
-                  className="flex h-11 items-center justify-center rounded-xl border border-transparent bg-white/[0.03] text-[10px] font-semibold text-muted-foreground hover:bg-white/[0.07] disabled:opacity-40"
-                >
-                  {t('bots.dialog.auto')}
-                </button>
-              )}
-              {(tab === 'pet' ? petFaces : tab === 'generate' ? candidates.slice(0, 1) : candidates).map((face, i) => {
-                const active = !image && ghostSpecKey(face) === ghostSpecKey(spec);
-                return (
-                  <button
-                    key={`${ghostSpecKey(face)}-${i}`}
-                    type="button"
-                    onClick={() => pickFace(face)}
-                    aria-pressed={active}
-                    className={cn(
-                      'flex h-11 items-center justify-center rounded-xl border transition-colors cursor-pointer',
-                      active ? 'border-white/40 bg-white/[0.10]' : 'border-transparent bg-white/[0.03] hover:bg-white/[0.07]',
-                    )}
-                  >
-                    <GhostAvatar spec={face} size={30} />
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center justify-center gap-2 pt-0.5">
-              <button
-                type="button"
-                onClick={randomize}
-                disabled={locked}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-white/[0.06] hover:text-foreground disabled:opacity-40 cursor-pointer"
-              >
-                <Shuffle size={13} /> {tab === 'generate' ? t('bots.dialog.generate') : t('bots.dialog.randomize')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setLocked((v) => !v)}
-                aria-pressed={locked}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer',
-                  locked ? 'bg-white/[0.09] text-foreground' : 'text-muted-foreground hover:bg-white/[0.06] hover:text-foreground',
-                )}
-              >
-                <Lock size={13} /> {locked ? t('bots.dialog.unlockFace') : t('bots.dialog.lockFace')}
-              </button>
-            </div>
-
-            {tab === 'bot' && (
-              <div className="flex items-center justify-center gap-4 text-[11px] text-muted-foreground">
-                <button
-                  type="button"
-                  onClick={() => { setFollowName(true); setSpec(ghostSpecFromId(name.trim() || 'new-bot')); setVariantLock(null); }}
-                  className={cn('hover:text-foreground cursor-pointer', followName && 'text-foreground')}
-                >
-                  {t('bots.dialog.followName')}
-                </button>
-                <button type="button" onClick={useClassicShapes} className="hover:text-foreground cursor-pointer">
-                  {t('bots.dialog.classicShapes')}
-                </button>
-              </div>
-            )}
-          </div>
+          <PixelCustomizer
+            spec={spec}
+            onChange={setSpec}
+            onRandomize={randomize}
+            onReset={() => setSpec({ ...DEFAULT_PIXEL_SPEC })}
+            onDone={() => document.getElementById('new-bot-name')?.focus()}
+          />
         )}
 
         <input
@@ -914,7 +764,9 @@ export function CreateBotDialog({
           );
         })()}
 
-        <DialogFooter className="gap-2">
+        </div>
+
+        <DialogFooter className="mx-0 mb-0 shrink-0 gap-2 rounded-b-2xl border-white/10 bg-white/[0.02] px-4 py-3">
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
             {t('bots.dialog.cancel')}
           </Button>

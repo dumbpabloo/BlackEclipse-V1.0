@@ -115,7 +115,7 @@ export function CapabilityCard({
         ) : null}
       </button>
 
-      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[9.5px] text-muted-foreground/80">
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-muted-foreground/80">
         {surface ? <span>{t('capabilityCard.surface')}: {t(surface)}</span> : null}
         {data.nextTool ? (
           <span>

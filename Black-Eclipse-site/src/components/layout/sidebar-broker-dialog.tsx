@@ -584,7 +584,7 @@ function SidebarBrokerDialog({
                 live
               </span>
             )}
-            <span className="ml-auto font-mono text-[9.5px] font-normal text-muted-foreground">
+            <span className="ml-auto font-mono text-[10px] font-normal text-muted-foreground">
               {connections.length} connection{connections.length === 1 ? "" : "s"}
             </span>
           </DialogTitle>
@@ -848,7 +848,7 @@ function SidebarBrokerDialog({
                         action={
                           <span
                             className={cn(
-                              "rounded-full border px-2 py-0.5 text-[8.5px] font-bold",
+                              "rounded-full border px-2 py-0.5 text-[10px] font-bold",
                               armed
                                 ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
                                 : "border-border/30 text-muted-foreground",
@@ -885,7 +885,7 @@ function SidebarBrokerDialog({
                           </Button>
                         </div>
                         {armed && armedUntil && (
-                          <p className="text-[9.5px] text-rose-200/80">
+                          <p className="text-[10px] text-rose-200/80">
                             Armed until {fmtStamp(armedUntil)}.
                           </p>
                         )}
@@ -997,7 +997,7 @@ function SidebarBrokerDialog({
                     </PanelBox>
 
                     {refreshedAt && (
-                      <p className="flex items-center gap-1.5 text-[9.5px] text-muted-foreground">
+                      <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                         <Activity size={11} /> Last live read {refreshedAt.toLocaleTimeString()}
                       </p>
                     )}
@@ -1021,7 +1021,7 @@ function SidebarBrokerDialog({
 
 function CountBadge({ value }: { value: number }) {
   return (
-    <span className="ml-0.5 rounded-full border border-border/40 px-1 text-[8.5px] leading-4 text-muted-foreground">
+    <span className="ml-0.5 rounded-full border border-border/40 px-1 text-[10px] leading-4 text-muted-foreground">
       {value}
     </span>
   );

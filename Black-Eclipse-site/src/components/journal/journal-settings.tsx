@@ -102,7 +102,7 @@ export function JournalSettings({ onChanged }: { onChanged?: () => void }) {
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/15">
               <Settings className="text-primary" size={16} />
             </span>
-            <DialogTitle className="font-serif text-base font-semibold tracking-tight text-foreground">
+            <DialogTitle className="text-base font-semibold tracking-tight text-foreground">
               Journal Settings
             </DialogTitle>
           </div>
@@ -133,7 +133,7 @@ export function JournalSettings({ onChanged }: { onChanged?: () => void }) {
                     </div>
                   </label>
                   <div className="col-span-full flex items-center gap-3">
-                    <button onClick={() => void saveProfile()} disabled={savingProfile} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50">
+                    <button onClick={() => void saveProfile()} disabled={savingProfile} className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50">
                       {savingProfile ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /> : <Check size={13} />} Save
                     </button>
                     {savedProfile && <span className="text-[11px] text-emerald-400 font-semibold">Saved</span>}
@@ -168,7 +168,7 @@ export function JournalSettings({ onChanged }: { onChanged?: () => void }) {
                 <input value={newAccount.broker} onChange={(e) => setNewAccount({ ...newAccount, broker: e.target.value })} placeholder="Broker" className={inputCls} />
                 <input value={newAccount.currency} onChange={(e) => setNewAccount({ ...newAccount, currency: e.target.value.toUpperCase() })} placeholder="USD" className={inputCls} />
                 <input type="number" step="any" value={newAccount.initialBalance} onChange={(e) => setNewAccount({ ...newAccount, initialBalance: e.target.value })} placeholder="Balance" className={inputCls} />
-                <button onClick={() => void addAccount()} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
+                <button onClick={() => void addAccount()} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-2 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
                   <Plus size={13} /> Add
                 </button>
               </div>

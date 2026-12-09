@@ -314,7 +314,7 @@ export function renderDashboardWidget(widgetId: string, placement: WidgetPlaceme
     return (
       <div className="flex h-full flex-col p-4">
         <div className="flex items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
-          <h3 className="truncate font-serif text-sm font-semibold text-foreground">Needs a renderer</h3>
+          <h3 className="truncate text-sm font-semibold text-foreground">Needs a renderer</h3>
           <span className="shrink-0 rounded border border-amber-500/25 bg-amber-500/10 px-1 py-0.5 font-mono text-[10px] font-bold tracking-wide text-amber-400">
             unavailable
           </span>
@@ -334,7 +334,7 @@ function UnavailableStub(label: string) {
   return (
     <div className="flex h-full flex-col p-4">
       <div className="flex items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
-        <h3 className="font-serif text-sm font-semibold text-foreground truncate">{label}</h3>
+        <h3 className="text-sm font-semibold text-foreground truncate">{label}</h3>
       </div>
       <div className="flex flex-1 items-center justify-center text-center">
         <p className="text-xs text-amber-400/80 italic max-w-[24ch]">UNAVAILABLE — data source not connected yet.</p>

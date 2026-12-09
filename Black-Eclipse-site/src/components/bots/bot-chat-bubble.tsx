@@ -55,7 +55,7 @@ export function ChatBubble({
   message: BotMessage;
   botId: string;
   botName: string;
-  spec: import('@/lib/bots/ghost').GhostSpec;
+  spec: import('@/lib/bots/pixel').PixelSpec;
   onEdit: (id: string) => void;
   onRegenerate?: () => void;
   onRetry?: () => void;

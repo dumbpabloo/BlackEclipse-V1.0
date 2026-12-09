@@ -44,7 +44,7 @@ export function JournalPsychology({ analytics, trades }: PsychologyProps) {
     return (
       <div className="rounded-2xl glass-card p-12 text-center">
         <Brain className="mx-auto text-primary" size={28} />
-        <h3 className="mt-3 font-serif text-base text-foreground">No psychology data yet</h3>
+        <h3 className="mt-3 text-base text-foreground">No psychology data yet</h3>
         <p className="mt-1 text-xs text-muted-foreground">Record emotions and confidence on your trades to see behavioral patterns.</p>
       </div>
     );
@@ -71,7 +71,7 @@ export function JournalPsychology({ analytics, trades }: PsychologyProps) {
       <div className="rounded-2xl glass-card p-4">
         <div className="flex items-center gap-2 mb-3">
           <Target size={14} className="text-primary" />
-          <h3 className="font-serif text-sm font-semibold text-foreground">Confidence vs Outcome</h3>
+          <h3 className="text-sm font-semibold text-foreground">Confidence vs Outcome</h3>
         </div>
         {corr == null ? (
           <p className="text-xs text-muted-foreground italic">Not enough confidence-tagged trades to compute a correlation (need at least 3).</p>
@@ -99,7 +99,7 @@ export function JournalPsychology({ analytics, trades }: PsychologyProps) {
         <div className="rounded-2xl glass-card p-4">
           <div className="flex items-center gap-2 mb-3">
             <AlertTriangle size={14} className="text-rose-400" />
-            <h3 className="font-serif text-sm font-semibold text-foreground">Most Costly Emotional State</h3>
+            <h3 className="text-sm font-semibold text-foreground">Most Costly Emotional State</h3>
           </div>
           {leaks.worstEmotion ? (
             <div className="flex items-center justify-between">
@@ -114,7 +114,7 @@ export function JournalPsychology({ analytics, trades }: PsychologyProps) {
         <div className="rounded-2xl glass-card p-4">
           <div className="flex items-center gap-2 mb-3">
             <AlertTriangle size={14} className="text-rose-400" />
-            <h3 className="font-serif text-sm font-semibold text-foreground">Most Costly Mistake</h3>
+            <h3 className="text-sm font-semibold text-foreground">Most Costly Mistake</h3>
           </div>
           {leaks.worstMistake ? (
             <div className="flex items-center justify-between">

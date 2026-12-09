@@ -90,7 +90,7 @@ export function JournalInsights({ analytics }: InsightsProps) {
     return (
       <div className="rounded-2xl glass-card p-12 text-center">
         <Sparkles className="mx-auto text-primary" size={28} />
-        <h3 className="mt-3 font-serif text-base text-foreground">No insights yet</h3>
+        <h3 className="mt-3 text-base text-foreground">No insights yet</h3>
         <p className="mt-1 text-xs text-muted-foreground">Add trades and BlackEclipse will surface behavioral patterns.</p>
       </div>
     );
@@ -99,7 +99,7 @@ export function JournalInsights({ analytics }: InsightsProps) {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="font-serif text-lg font-semibold text-foreground">BlackEclipse Insights</h2>
+        <h2 className="text-lg font-semibold text-foreground">BlackEclipse Insights</h2>
         <p className="text-xs text-muted-foreground mt-0.5">Deterministic observations from your trading data.</p>
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -117,7 +117,7 @@ export function JournalInsights({ analytics }: InsightsProps) {
             >
               <div className="flex items-center gap-2 mb-1.5">
                 <Icon size={14} className={ins.kind === 'positive' ? 'text-emerald-400' : ins.kind === 'negative' ? 'text-rose-400' : 'text-primary'} />
-                <h3 className="font-serif text-sm font-semibold text-foreground">{ins.title}</h3>
+                <h3 className="text-sm font-semibold text-foreground">{ins.title}</h3>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">{ins.body}</p>
             </div>

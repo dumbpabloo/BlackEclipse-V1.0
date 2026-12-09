@@ -41,7 +41,7 @@ export function WidgetConfigPanel({
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-fade-in" onClick={onClose} />
       <aside className="relative flex w-80 max-w-[85vw] flex-col h-full glass-drawer shadow-2xl shadow-black/40 animate-slide-in">
         <div className="flex items-center justify-between px-4 py-3 border-b border-border/10">
-          <span className="font-serif text-sm font-semibold text-foreground">Configure · {def?.label ?? placement.widgetId}</span>
+          <span className="text-sm font-semibold text-foreground">Configure · {def?.label ?? placement.widgetId}</span>
           <button onClick={onClose} className="rounded-lg p-1 text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer">
             <X size={14} />
           </button>

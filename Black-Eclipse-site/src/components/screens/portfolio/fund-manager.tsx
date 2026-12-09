@@ -167,7 +167,11 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
       const r = computeRiskMetrics([{ symbol: b.symbol, weight: 1 }], benchHist.closes, benchHist.dates, []);
       if (r.nav.length >= 2) out.push({ name: b.name, color: palette.lines.series[BENCHES.indexOf(b) % palette.lines.series.length], nav: r.nav, dates: r.navDates, dashed: true });
     }
-    return out;
+    // Funds can share a display name; the chart legend draws one entry per
+    // series, so duplicates became a wall of identical labels. Keep the first
+    // series per name.
+    const seen = new Set<string>();
+    return out.filter((s) => (seen.has(s.name) ? false : (seen.add(s.name), true)));
   }, [funds, statsByFund, histories, benchHist, palette.lines.series]);
 
   const chartRef = useEChart(() => {
@@ -310,7 +314,7 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
           <div className="flex items-center gap-2">
             <TrendingUp size={14} className="text-primary" />
-            <h3 className="font-serif text-sm font-semibold text-foreground">Overall Performance</h3>
+            <h3 className="text-sm font-semibold text-foreground">Overall Performance</h3>
             <span className="font-mono text-[10px] text-muted-foreground/70">FUNDS vs BENCHMARKS · 3MO · INDEXED</span>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -346,7 +350,7 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
       {funds.length === 0 ? (
         <div className="rounded-3xl glass-card p-12 text-center animate-fade-in-up">
           <Briefcase className="mx-auto text-primary" size={28} />
-          <h3 className="mt-3 font-serif text-lg text-foreground">No funds yet</h3>
+          <h3 className="mt-3 text-lg text-foreground">No funds yet</h3>
           <p className="mt-1 text-xs text-muted-foreground">Create your first fund to start tracking positions and performance.</p>
           <button
             onClick={() => setDialog({ kind: 'create' })}
@@ -409,7 +413,7 @@ export function FundManager({ funds, onOpenFund, onCreate, onUpdate, onDelete, o
                         style={{ background: `${fund.accent}1f`, color: fund.accent }}>
                         <Icon size={24} />
                       </span>
-                      <h3 className="font-serif text-lg font-semibold leading-snug text-foreground group-hover:text-primary transition-colors truncate">
+                      <h3 className="text-lg font-semibold leading-snug text-foreground group-hover:text-primary transition-colors truncate">
                         {fund.name}
                       </h3>
                     </div>

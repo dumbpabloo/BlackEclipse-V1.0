@@ -18,7 +18,7 @@ import {
 function WidgetHeader({ title, hint, right }: { title: string; hint?: string; right?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
-      <h3 className="font-serif text-sm font-semibold text-foreground truncate">{title}</h3>
+      <h3 className="text-sm font-semibold text-foreground truncate">{title}</h3>
       <span className="flex items-center gap-2 shrink-0">
         {hint && <span className="font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
         {right}

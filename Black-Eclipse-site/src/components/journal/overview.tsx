@@ -33,7 +33,7 @@ export function JournalOverview({ analytics, trades, onOpenTrades, onOpenCalenda
     return (
       <div className="rounded-3xl glass-card p-12 text-center">
         <p className="text-sm text-muted-foreground">No trades yet. Add your first trade to start building your journal.</p>
-        <button onClick={onAddTrade ?? onOpenTrades} className="mt-4 rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
+        <button onClick={onAddTrade ?? onOpenTrades} className="mt-4 rounded-lg border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer">
           + Add Trade
         </button>
       </div>
@@ -156,7 +156,7 @@ export function JournalOverview({ analytics, trades, onOpenTrades, onOpenCalenda
       {/* Recent trades */}
       <div className="rounded-2xl glass-card overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
-          <h3 className="font-serif text-sm font-semibold text-foreground">Recent Trades</h3>
+          <h3 className="text-sm font-semibold text-foreground">Recent Trades</h3>
           <button onClick={onOpenTrades} className="text-[11px] font-semibold text-primary hover:text-primary/80 cursor-pointer">View all →</button>
         </div>
         {recent.length === 0 ? (
@@ -213,7 +213,7 @@ function DisciplinePanel({ analytics }: { analytics: JournalAnalytics }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="font-serif text-sm font-semibold text-foreground flex items-center gap-2"><ShieldCheck size={14} className="text-primary" /> Discipline Score</h3>
+        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2"><ShieldCheck size={14} className="text-primary" /> Discipline Score</h3>
         <span className="font-mono text-2xl font-bold text-primary">{d.total}<span className="text-xs text-muted-foreground">/100</span></span>
       </div>
       <div className="flex flex-col gap-2">

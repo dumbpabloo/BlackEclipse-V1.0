@@ -539,7 +539,7 @@ export function GraphStudioScreen({
             title="Rename workflow"
             className="min-w-[10ch] max-w-[260px] rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-[13px] font-semibold tracking-tight text-foreground outline-none hover:border-white/10 focus:border-primary/50"
           />
-          <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-1.5 py-0.5 text-[9.5px] font-medium tabular-nums text-muted-foreground">
+          <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
             v{currentVersion}
           </span>
           <span

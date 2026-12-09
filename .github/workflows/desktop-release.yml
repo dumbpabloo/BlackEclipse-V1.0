@@ -329,6 +329,17 @@ jobs:
           }
           Write-Host "Payload hygiene: clean"
 
+      # The packaged interpreter must be able to run the agent, not merely exist.
+      # v0.4.34's macOS `.dmg` shipped a Python with an empty site-packages and
+      # every agent turn said "runtime unavailable"; no step looked. This imports
+      # the agent stack, runs a real tool and opens the seeded database with the
+      # payload's OWN interpreter.
+      - name: Verify the packaged Python runtime
+        working-directory: Black-Eclipse-site
+        shell: bash
+        timeout-minutes: 10
+        run: node scripts/desktop-python-test.js --app dist/BlackEclipse/app
+
       - name: Build the Windows installers
         if: matrix.os == 'windows-latest'
         working-directory: Black-Eclipse-site
@@ -355,10 +366,10 @@ jobs:
         run: |
           npm run desktop:bundle
           ls -l dist/BlackEclipse-linux-*.deb
-          # The direct-download alias a backfilled Linux release attaches. The
-          # README's Linux (Browser Version) button opens the releases page, so a
-          # normal tag release is not required to carry this file. If the runner
-          # arch ever changes, fail here rather than ship a misnamed asset.
+          # The direct-download alias a backfilled Linux release attaches.
+          # Linux has no README button and no published installer, so a normal
+          # tag release is not required to carry this file. If the runner arch
+          # ever changes, fail here rather than ship a misnamed asset.
           test -f dist/BlackEclipse-linux-amd64.deb
 
       - name: Build the macOS app and dmg

@@ -53,7 +53,7 @@ export function DriftStatusWidget() {
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/10 pb-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <Activity size={14} className="shrink-0 text-primary" />
-          <h3 className="truncate font-serif text-sm font-semibold text-foreground">
+          <h3 className="truncate text-sm font-semibold text-foreground">
             Production Drift
           </h3>
         </div>

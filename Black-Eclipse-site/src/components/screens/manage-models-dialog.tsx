@@ -111,7 +111,7 @@ export function ManageModelsDialog({
             <ProviderLogo provider={providerId} size={20} />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="font-serif text-lg font-semibold text-foreground">Manage models</h2>
+            <h2 className="text-lg font-semibold text-foreground">Manage models</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {providerLabel} lists <span className="text-foreground/80">{models.length}</span> model{models.length === 1 ? '' : 's'}.
               Enable the ones you want in the picker — {enabled.length} enabled.

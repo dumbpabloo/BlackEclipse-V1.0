@@ -231,15 +231,15 @@ export function SchedulePanel({
           <div className="flex items-center gap-1.5">
             <span className={cn('h-1.5 w-1.5 rounded-full', schedule.enabled ? 'bg-emerald-400' : 'bg-slate-600')} />
             <span className="text-[10.5px] text-foreground">{schedule.enabled ? 'Active' : 'Paused'}</span>
-            <span className="ml-auto text-[9.5px] text-muted-foreground">
+            <span className="ml-auto text-[10px] text-muted-foreground">
               {schedule.lastStatus ? `last ${schedule.lastStatus}` : 'never fired'}
             </span>
           </div>
-          <div className="mt-0.5 text-[9.5px] text-muted-foreground">
+          <div className="mt-0.5 text-[10px] text-muted-foreground">
             next {formatWhen(schedule.nextRunAt)}
             {schedule.lastRunAt ? ` · last ${formatWhen(schedule.lastRunAt)}` : ''}
           </div>
-          {schedule.lastError && <div className="text-[9.5px] text-rose-300">{schedule.lastError}</div>}
+          {schedule.lastError && <div className="text-[10px] text-rose-300">{schedule.lastError}</div>}
         </div>
       )}
 

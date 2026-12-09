@@ -330,6 +330,6 @@ surfaces, memory/history, settings, attachment UI, schedules.
 Do not port: Monaco, xterm, 3D, charts, the desktop tab bar, drag-and-drop
 workspaces, the scheduler dock.
 
-The visual identity stays Eclipse (dark-first, brand green, ghost faces, glass
+The visual identity stays Eclipse (dark-first, brand green, pixel portraits, glass
 used sparingly), but blur is disabled while scrolling and under
 `prefers-reduced-motion`; a solid-surface fallback is always available.

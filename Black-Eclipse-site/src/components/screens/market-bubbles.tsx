@@ -1203,7 +1203,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
         {/* Market Details Table */}
         <div className="glass-card border border-white/5 rounded-3xl p-6 space-y-4 shrink-0">
           <div className="flex items-center justify-between border-b border-white/5 pb-3">
-            <h2 className="font-serif text-lg font-semibold text-foreground">Market Details Table</h2>
+            <h2 className="text-lg font-semibold text-foreground">Market Details Table</h2>
             <span className="text-[10px] text-muted-foreground font-mono bg-white/5 px-2.5 py-1 rounded-full">
               Showing {filteredAndSortedList.length} instruments
             </span>

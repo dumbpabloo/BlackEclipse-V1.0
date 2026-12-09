@@ -80,7 +80,7 @@ export function OnboardingGate({ setupPending = false }: { setupPending?: boolea
     return (
       <div className="fixed inset-0 z-[200] flex items-center justify-center bg-background p-6">
         <div className="glass-card-strong w-full max-w-[420px] rounded-2xl border border-white/12 p-6">
-          <h1 className="font-serif text-[18px] font-semibold text-foreground">
+          <h1 className="text-[18px] font-semibold text-foreground">
             Setup state unavailable
           </h1>
           <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">

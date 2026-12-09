@@ -32,7 +32,7 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
   return (
     <div className="rounded-2xl glass-card border border-white/10 dark:border-white/5 p-4 flex flex-col min-h-[180px]">
       <div className="flex items-center justify-between border-b border-border/10 pb-2 mb-2">
-        <h3 className="font-serif text-sm font-semibold text-foreground">{title}</h3>
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         {hint && <span className="font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
       </div>
       {children}

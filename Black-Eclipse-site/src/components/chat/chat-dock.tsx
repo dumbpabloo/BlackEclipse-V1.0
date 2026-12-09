@@ -261,6 +261,30 @@ export function ChatDock({
   const agentRun = useAgentRun({ chatId: dockSessionId });
   useEffect(() => { setBusy(agentRun.active); }, [agentRun.active]);
 
+  // The dock floats over the page, so on a long screen it can sit on top of the
+  // content the user is reading (a chart, a form's primary button). Collapse it
+  // to the compact pill when the page scrolls and the composer is not in use.
+  useEffect(() => {
+    if (minimized) return;
+    let timer = 0;
+    const onScroll = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const el = textareaRef.current;
+        const typing = el && document.activeElement === el;
+        if (!typing && !busy) {
+          setMinimized(true);
+          saveMinimized(true);
+        }
+      }, 450);
+    };
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('scroll', onScroll, { capture: true } as EventListenerOptions);
+    };
+  }, [minimized, busy]);
+
   // The same real, persisted model picker the full ChatBot composer uses. The
   // dock's assistant can therefore change its model — the choice is persisted to
   // the settings vault and sent per-turn (belt-and-suspenders), exactly as on
@@ -700,7 +724,7 @@ export function ChatDock({
       data-nodrag
     >
       <NotebookProvider chatId={dockSessionId}>
-      <div className="pointer-events-auto flex w-[min(560px,100%)] flex-col gap-2">
+      <div className="pointer-events-auto flex w-[min(480px,100%)] flex-col gap-2">
         {minimized ? (
           // Minimized: a compact pill. Click restores; drag repositions (the
           // position is persisted). Defaults to the bottom-right corner, and
@@ -735,7 +759,7 @@ export function ChatDock({
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/15 text-primary">
                 <Bot size={12} />
               </span>
-              <p className="min-w-0 flex-1 truncate font-serif text-sm font-semibold text-foreground">{title}</p>
+              <p className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{title}</p>
               <button
                 type="button"
                 onClick={newChat}

@@ -65,7 +65,7 @@ export function EChartsContainer({
     <div className={cn('flex flex-col', className)}>
       {(title || hint) && (
         <div className="mb-2 flex items-center justify-between gap-2">
-          {title && <h3 className="font-serif text-sm font-semibold text-foreground truncate">{title}</h3>}
+          {title && <h3 className="text-sm font-semibold text-foreground truncate">{title}</h3>}
           {hint && <span className="font-mono text-[10px] text-muted-foreground/70 shrink-0">{hint}</span>}
         </div>
       )}

@@ -41,15 +41,15 @@ import { buildContextPacket, replyOwner, routeGroupRequest } from '@/lib/bots/gr
 import { isDesk } from '@/lib/bots/desk';
 import { forgetGroupMemory } from '@/lib/bots/purge';
 import { BotAvatar } from '@/components/bots/bot-avatar';
-import { GhostAvatar } from '@/components/bots/ghost-avatar';
-import { LiveGhostAvatar } from '@/components/bots/live-ghost-avatar';
+import { PixelAvatar } from '@/components/bots/pixel-avatar';
+import { LivePixelAvatar } from '@/components/bots/live-pixel-avatar';
 import { moodFromEvent, type GhostMood } from '@/lib/bots/ghost-mood';
 import { GroupSettingsDialog } from '@/components/bots/group-settings-dialog';
 import { avatarFor, useBotAvatarStore, useHydrateBotAvatars } from '@/lib/bots/avatar-store';
 import {
   useBotGroupsStore, useHydrateBotGroups, type BotGroup, type GroupMessage,
 } from '@/lib/bots/groups-store';
-import { ghostSpecFromId } from '@/lib/bots/ghost';
+import { pixelSpecFromId } from '@/lib/bots/pixel';
 import { formatDateTime } from '@/lib/bots/state';
 import {
   pauseAutomation, resumeAutomation, runAutomationNow,
@@ -157,7 +157,7 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
     [group.memberIds, bots],
   );
 
-  const groupSpec = useMemo(() => ghostSpecFromId(group.id), [group.id]);
+  const groupSpec = useMemo(() => pixelSpecFromId(group.id), [group.id]);
   // The latest member turn blocked on a decision, if any.
   const pendingMessage = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -785,7 +785,7 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
         {group.image ? (
           <img src={group.image} alt="" className="h-12 w-12 shrink-0 rounded-2xl object-cover" />
         ) : (
-          <LiveGhostAvatar spec={groupSpec} size={48} mood={groupMood} />
+          <LivePixelAvatar spec={groupSpec} size={48} mood={groupMood} />
         )}
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold">{group.name}</h2>
@@ -796,7 +796,7 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
                   key={b.id}
                   botId={b.id}
                   spec={avatarFor(avatars, b.id)}
-                  size={22}
+                  size={26}
                   className="rounded-full ring-2 ring-background"
                   title={b.name}
                   live
@@ -895,7 +895,7 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
             {group.image ? (
               <img src={group.image} alt="" className="mx-auto h-16 w-16 rounded-2xl object-cover" />
             ) : (
-              <GhostAvatar spec={groupSpec} size={64} className="mx-auto" />
+              <PixelAvatar spec={groupSpec} size={64} className="mx-auto" />
             )}
             <p className="mt-3 text-sm font-medium">{group.name}</p>
             <p className="mt-1 text-xs text-muted-foreground">
