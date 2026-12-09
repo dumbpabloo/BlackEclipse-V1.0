@@ -135,15 +135,22 @@ Updates are **published**: the repository is
 `"published": true`. A live check verifies the newest signed manifest and offers
 it as soon as it is newer than the running build.
 
-**v0.4.37 is the current release** (2026-12-09, tagged from the merge of
-`ui/unslop-audit-fixes`). It ships the installable data-source presets, the
-pixel-character bot creator, the packaged-Python/updater gate and the app-wide
-unslop pass. A tag build attaches the Windows installer and the build archive
-(and the macOS `.dmg` when a macOS runner is available); the signed manifest
-lists exactly the assets that were attached, with `--merge-existing` when both
-platforms are present. The commit, per-asset sizes and digests are recorded
-here after the manifest is signed and uploaded; do not infer an asset from the
-tag alone.
+**v0.4.37 is the current release** (2026-12-09, signed with key id
+`47e545f302249385`, commit `0387ac8b…`). It ships `builds` (`any` —
+`BlackEclipse-Build-0.4.37.zip`, 24,434,880 bytes, buildId `sheuAEsSKrPyYzEJvbM7i`,
+lockHash `692a0651…`) and `installers` for both platforms: `win32-x64`
+(`BlackEclipse-Setup-0.4.37.exe`, 198,042,234 bytes, sha256 `8ac1b139…`) and
+`darwin-arm64` (`BlackEclipse-mac-arm64.dmg`, 114,389,807 bytes, sha256
+`872f3aee…`). Unlike v0.4.35/v0.4.36, the macOS job got a runner and produced a
+`.dmg`; both platforms passed the packaged-Python gate
+(`desktop-python-test.js`). The tag build also attached a larger
+`BlackEclipse-0.4.37-arm64.dmg`; the manifest deliberately names
+`BlackEclipse-mac-arm64.dmg`, because that is the README button and the one the
+workflow verifies. Publish order was sign → upload while draft → publish, then
+`release:publish` verified `latest/download/stable.json` and `update.js --check`
+reports `v0.4.37`. The in-app check now surfaces a release in ~2 minutes (60 s
+server cache, ~2 min jittered poll while visible); builds older than v0.4.37
+keep their old 10-minute cadence.
 
 **v0.4.36 is published** (2026-12-07, signed with key id `47e545f302249385`,
 commit `212d9228…`). It ships `builds` (`any` — `BlackEclipse-Build-0.4.36.zip`,

@@ -131,14 +131,22 @@ console.log(
 const dlDir = path.join(REPO_ROOT, ".runtime", "release-publish", tag);
 fs.mkdirSync(dlDir, { recursive: true });
 for (const name of [setupName, buildName, dmgName].filter(Boolean)) {
+  const dest = path.join(dlDir, name);
+  if (fs.existsSync(dest) && fs.statSync(dest).size > 0) {
+    console.log(`[release-publish] using cached ${name}`);
+    continue;
+  }
   console.log(`[release-publish] downloading ${name}…`);
   run("gh", ["release", "download", tag, "--pattern", name, "--dir", dlDir, "--clobber"]);
 }
 
 function readZipEntry(zip, entry) {
+  // The release archive stores the build under `.next/`; accept both spellings.
   const candidates = [
     ["tar", ["-xOf", zip, entry]],
     ["unzip", ["-p", zip, entry]],
+    ["tar", ["-xOf", zip, `.next/${entry}`]],
+    ["unzip", ["-p", zip, `.next/${entry}`]],
   ];
   for (const [command, args] of candidates) {
     const result = spawnSync(command, args, { encoding: "utf8" });
@@ -222,7 +230,7 @@ const manifestUrl = `https://github.com/${repo}/releases/${publish ? "latest/dow
 console.log(`[release-publish] warming ${manifestUrl}…`);
 run(process.execPath, [
   "-e",
-  `fetch(${JSON.stringify(`${manifestUrl}?ts=${Date.now()}`)}, { headers: { "cache-control": "no-cache" } })
+  `fetch(${JSON.stringify(`${manifestUrl}?ts=${Date.now()}`)}, { cache: "no-store" })
      .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
      .then((j) => console.log("[release-publish] live manifest ok, schema", j.schema))
      .catch((e) => { console.error("[release-publish] warm failed:", e.message); process.exit(1); });`,
