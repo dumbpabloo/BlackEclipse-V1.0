@@ -31,6 +31,13 @@ import { timeTicks } from './time-axis';
 import { timeToX, type DrawingFrame } from './drawings';
 import { buildCandleVolumeProfile } from './volume-profile';
 import { columnForBucket, type FootprintFeed } from './footprint';
+import {
+  footprintColumnWidth,
+  footprintTextPlan,
+  formatFootprintValue,
+  layoutFootprintCell,
+  type FootprintDisplayMode,
+} from './footprint-layout';
 import type { CanvasTheme } from './theme';
 
 export interface CrosshairState {
@@ -68,6 +75,20 @@ export interface RenderInput {
   /** Stored trade footprint; rendered over the candles when enabled. */
   footprint?: FootprintFeed | null;
   showFootprint?: boolean;
+  /** Device pixel ratio, used for the footprint legibility gate. */
+  dpr?: number;
+  /** Footprint rendering options (display mode, shading, imbalance rule). */
+  footprintOptions?: FootprintRenderOptions;
+}
+
+export interface FootprintRenderOptions {
+  mode?: 'split' | 'stacked' | 'delta';
+  /** 2..8 shading steps (default 4). */
+  shadingSteps?: number;
+  /** Percentage advantage for an imbalance mark (default 10). */
+  imbalanceRatio?: number;
+  /** Absolute volume floor for an imbalance mark (default 0). */
+  imbalanceMinVolume?: number;
 }
 
 export interface RenderResult {
@@ -526,12 +547,20 @@ function drawFootprint(
   if (pairs.length === 0) return;
 
   let maxCell = 1;
+  let maxDelta = 1;
   for (const { column } of pairs) {
-    for (const level of column.levels) maxCell = Math.max(maxCell, level.buy, level.sell);
+    for (const level of column.levels) {
+      maxCell = Math.max(maxCell, level.buy, level.sell);
+      maxDelta = Math.max(maxDelta, Math.abs(level.buy - level.sell));
+    }
   }
 
-  const columnWidth = Math.max(2, input.spacing - 3);
+  const columnWidth = footprintColumnWidth(input.spacing);
   const half = columnWidth / 2;
+  const text = footprintTextPlan(columnWidth, input.dpr ?? 1);
+  const options = input.footprintOptions ?? {};
+  const mode: FootprintDisplayMode = options.mode ?? 'split';
+  const steps = options.shadingSteps ?? 4;
 
   for (const { index, column } of pairs) {
     const x = xFor(index);
@@ -554,27 +583,109 @@ function drawFootprint(
     }
     const rowGap = rows.length > 1 ? Math.abs(rows[1].y - rows[0].y) : 10;
     const rowHeight = Math.max(1, Math.min(9, rowGap - 0.5));
-    const showText = columnWidth >= 44 && rowGap >= 6;
+    const showText = text.showText && rowGap >= 6;
 
     for (const row of rows) {
-      const sellWidth = Math.max(row.sell > 0 ? 1 : 0, Math.min(1, row.sell / maxCell) * (half - 1));
-      const buyWidth = Math.max(row.buy > 0 ? 1 : 0, Math.min(1, row.buy / maxCell) * (half - 1));
-      ctx.globalAlpha = 0.7;
-      if (row.sell > 0) {
-        ctx.fillStyle = input.theme.down;
-        ctx.fillRect(Math.round(left + half - 1 - sellWidth), Math.round(row.y - rowHeight / 2), Math.max(1, Math.round(sellWidth)), Math.max(1, Math.round(rowHeight)));
-      }
-      if (row.buy > 0) {
-        ctx.fillStyle = input.theme.up;
-        ctx.fillRect(Math.round(right - half + 1), Math.round(row.y - rowHeight / 2), Math.max(1, Math.round(buyWidth)), Math.max(1, Math.round(rowHeight)));
-      }
-      ctx.globalAlpha = 1;
-      if (showText) {
-        setFont(ctx, input.theme, 7, 600);
-        drawText(ctx, formatCompact(row.sell), x - 2, row.y, input.theme.textDim, 'right');
-        drawText(ctx, formatCompact(row.buy), x + 2, row.y, input.theme.textDim, 'left');
+      const cellHeight = Math.max(1, Math.round(rowHeight));
+      const y0 = Math.round(row.y - rowHeight / 2);
+
+      if (mode === 'stacked') {
+        // One column: sells grow from the row's bottom half, buys from the top.
+        const sell = layoutFootprintCell({
+          value: row.sell, maxValue: maxCell, halfWidthPx: columnWidth, otherValue: row.buy,
+          text, side: 'bid', shadingSteps: steps,
+        });
+        const buy = layoutFootprintCell({
+          value: row.buy, maxValue: maxCell, halfWidthPx: columnWidth, otherValue: row.sell,
+          text, side: 'ask', shadingSteps: steps,
+        });
+        const eachHeight = Math.max(1, Math.floor(cellHeight / 2));
+        if (row.sell > 0) {
+          ctx.globalAlpha = 0.22 + 0.62 * sell.intensity;
+          ctx.fillStyle = input.theme.down;
+          ctx.fillRect(Math.round(left), y0 + eachHeight, Math.max(1, Math.round(sell.widthPx)), eachHeight);
+        }
+        if (row.buy > 0) {
+          ctx.globalAlpha = 0.22 + 0.62 * buy.intensity;
+          ctx.fillStyle = input.theme.up;
+          ctx.fillRect(Math.round(left), y0, Math.max(1, Math.round(buy.widthPx)), eachHeight);
+        }
+        ctx.globalAlpha = 1;
+        if (showText) {
+          setFont(ctx, input.theme, text.fontPx, 600);
+          drawText(ctx, formatCompact(row.buy + row.sell), right - 1, row.y, input.theme.textDim, 'right');
+        }
+      } else if (mode === 'delta') {
+        const delta = row.buy - row.sell;
+        const deltaWidth = Math.max(delta !== 0 ? 1 : 0, (Math.abs(delta) / maxDelta) * (columnWidth - 1));
+        ctx.globalAlpha = 0.7;
+        ctx.fillStyle = delta >= 0 ? input.theme.up : input.theme.down;
+        const w = Math.round(deltaWidth);
+        ctx.fillRect(Math.round(delta >= 0 ? x : x - w), y0, Math.max(1, w), cellHeight);
+        ctx.globalAlpha = 1;
+        if (showText) {
+          setFont(ctx, input.theme, text.fontPx, 600);
+          drawText(ctx, formatFootprintDelta(delta), x + 1, row.y, input.theme.textDim, 'left');
+        }
+      } else {
+        // split-bar: bid and ask in their own halves.
+        const sell = layoutFootprintCell({
+          value: row.sell, maxValue: maxCell, halfWidthPx: half, otherValue: row.buy,
+          text, side: 'bid', shadingSteps: steps,
+        });
+        const buy = layoutFootprintCell({
+          value: row.buy, maxValue: maxCell, halfWidthPx: half, otherValue: row.sell,
+          text, side: 'ask', shadingSteps: steps,
+        });
+        if (row.sell > 0) {
+          ctx.globalAlpha = 0.22 + 0.62 * sell.intensity;
+          ctx.fillStyle = input.theme.down;
+          ctx.fillRect(
+            Math.round(left + half - 1 - sell.widthPx),
+            y0,
+            Math.max(1, Math.round(sell.widthPx)),
+            cellHeight
+          );
+        }
+        if (row.buy > 0) {
+          ctx.globalAlpha = 0.22 + 0.62 * buy.intensity;
+          ctx.fillStyle = input.theme.up;
+          ctx.fillRect(
+            Math.round(right - half + 1),
+            y0,
+            Math.max(1, Math.round(buy.widthPx)),
+            cellHeight
+          );
+        }
+        ctx.globalAlpha = 1;
+
+        // Imbalance marks sit on the outside edge of the dominant side.
+        if (sell.imbalanced && columnWidth >= 8) {
+          ctx.fillStyle = input.theme.down;
+          ctx.fillRect(Math.round(left), y0, 1, cellHeight);
+        }
+        if (buy.imbalanced && columnWidth >= 8) {
+          ctx.fillStyle = input.theme.up;
+          ctx.fillRect(Math.round(right) - 1, y0, 1, cellHeight);
+        }
+
+        if (showText && text.twoSided) {
+          if (row.sell > 0) {
+            setFont(ctx, input.theme, text.fontPx, 600);
+            drawText(ctx, formatFootprintValue(row.sell), x - 1, row.y, input.theme.textDim, 'right');
+          }
+          if (row.buy > 0) {
+            setFont(ctx, input.theme, text.fontPx, 600);
+            drawText(ctx, formatFootprintValue(row.buy), x + 1, row.y, input.theme.textDim, 'left');
+          }
+        } else if (showText) {
+          // One label per row: the row total, right-aligned inside the bar.
+          setFont(ctx, input.theme, text.fontPx, 600);
+          drawText(ctx, formatFootprintValue(row.buy + row.sell), right - 1, row.y, input.theme.textDim, 'right');
+        }
       }
     }
+
     if (column.poc != null) {
       const y = crisp(yFor(pane, column.poc));
       ctx.strokeStyle = input.theme.series[1];
@@ -587,6 +698,15 @@ function drawFootprint(
       ctx.globalAlpha = 1;
     }
   }
+}
+
+function formatFootprintDelta(delta: number): string {
+  const sign = delta > 0 ? '+' : delta < 0 ? '-' : '';
+  const abs = Math.abs(delta);
+  if (abs >= 1e9) return `${sign}${(abs / 1e9).toFixed(1)}B`;
+  if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(1)}M`;
+  if (abs >= 1e3) return `${sign}${(abs / 1e3).toFixed(1)}K`;
+  return `${sign}${Math.round(abs)}`;
 }
 
 function drawVolumeProfile(
@@ -612,16 +732,47 @@ function drawVolumeProfile(
   const rowHeight = Math.max(1, pane.rect.height / profile.levels.length);
 
   ctx.save();
+
+  // Value-area band first, so individual rows sit on top of it.
+  if (profile.vah != null && profile.val != null) {
+    const yHigh = yFor(pane, profile.vah);
+    const yLow = yFor(pane, profile.val);
+    ctx.fillStyle = input.theme.series[1];
+    ctx.globalAlpha = 0.07;
+    ctx.fillRect(x0, Math.min(yHigh, yLow), width, Math.abs(yLow - yHigh));
+    ctx.globalAlpha = 1;
+  }
+
   for (const level of profile.levels) {
     const total = level.total / maxTotal;
     const barWidth = Math.max(1, total * width);
     const y = yFor(pane, level.price);
     const isPoc = level.price === profile.poc;
-    // Buy/sell split is an approximation (candle direction), so it is drawn as
-    // one translucent mass with a slightly stronger POC row.
-    ctx.fillStyle = isPoc ? input.theme.series[1] : input.theme.line;
-    ctx.globalAlpha = isPoc ? 0.34 : 0.14;
-    ctx.fillRect(x0 + width - barWidth, y - rowHeight / 2, barWidth, Math.max(1, rowHeight - 0.5));
+    const inValueArea = profile.vah != null && profile.val != null
+      && level.price <= profile.vah && level.price >= profile.val;
+    // Buy/sell split is a candle-direction approximation: draws as a stacked
+    // bid/ask pair, at lower opacity than trade-print footprints.
+    const sellShare = level.total > 0 ? level.sell / level.total : 0.5;
+    const sellWidth = barWidth * sellShare;
+    const buyWidth = barWidth - sellWidth;
+    const alpha = isPoc ? 0.55 : inValueArea ? 0.34 : 0.2;
+    const top = y - rowHeight / 2;
+    const height = Math.max(1, rowHeight - 0.5);
+    const start = x0 + width - barWidth;
+    ctx.globalAlpha = alpha;
+    if (buyWidth > 0) {
+      ctx.fillStyle = input.theme.up;
+      ctx.fillRect(start, top, buyWidth, height);
+    }
+    if (sellWidth > 0) {
+      ctx.fillStyle = input.theme.down;
+      ctx.fillRect(start + buyWidth, top, sellWidth, height);
+    }
+    if (isPoc) {
+      ctx.fillStyle = input.theme.series[1];
+      ctx.globalAlpha = 0.5;
+      ctx.fillRect(start, top, 2, height);
+    }
   }
   ctx.globalAlpha = 1;
 
@@ -641,8 +792,8 @@ function drawVolumeProfile(
     drawText(ctx, label, x0 + 2, y - 6, color, 'left');
   };
   if (profile.poc != null) line(profile.poc, input.theme.series[1], `POC ${formatPriceSmart(profile.poc)}`, false);
-  if (profile.vah != null) line(profile.vah, input.theme.textDim, 'VAH', true);
-  if (profile.val != null) line(profile.val, input.theme.textDim, 'VAL', true);
+  if (profile.vah != null) line(profile.vah, input.theme.textDim, `VAH ${formatPriceSmart(profile.vah)}`, true);
+  if (profile.val != null) line(profile.val, input.theme.textDim, `VAL ${formatPriceSmart(profile.val)}`, true);
 
   setFont(ctx, input.theme, 9, 600);
   drawText(ctx, 'VP · candles', x0, pane.rect.y + 22, input.theme.textDim, 'left');
@@ -930,6 +1081,23 @@ function drawLegend(
     drawText(ctx, 'Vol', x, y, input.theme.textDim, 'left');
     x += ctx.measureText('Vol').width + 3;
     drawText(ctx, formatCompact(bar.volume), x, y, input.theme.textDim, 'left');
+    x += ctx.measureText(formatCompact(bar.volume)).width + 8;
+  }
+
+  // Footprint bars carry a bid/ask readout so the orderflow numbers are visible
+  // without hovering the cluster itself.
+  if (input.showFootprint && input.footprint) {
+    const column = columnForBucket(input.footprint, barTime(bar, index));
+    if (column) {
+      const delta = column.delta;
+      const deltaColor = delta > 0 ? input.theme.up : delta < 0 ? input.theme.down : input.theme.textDim;
+      drawText(ctx, 'Δ', x, y, input.theme.textDim, 'left');
+      x += ctx.measureText('Δ').width + 3;
+      drawText(ctx, formatFootprintDelta(delta), x, y, deltaColor, 'left');
+      x += ctx.measureText(formatFootprintDelta(delta)).width + 8;
+      setFont(ctx, input.theme, 9, 400);
+      drawText(ctx, `B ${formatFootprintValue(column.buy)} · S ${formatFootprintValue(column.sell)}`, x, y, input.theme.textDim, 'left');
+    }
   }
 }
 
