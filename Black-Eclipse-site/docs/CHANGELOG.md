@@ -6,6 +6,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-09
 
+- **release: v0.4.38.** Version bumped in `package.json`, `package-lock.json`,
+  `pyproject.toml` and `harness.__version__`. Maintenance release for the
+  prebuilt release pipeline (train builds every `main` commit; publish creates
+  the release from those artifacts and signs locally). No product-behaviour or
+  database change from v0.4.37. docs updated: `docs/releases/v0.4.38.md`,
+  `docs/CHANGELOG.md`.
+
 - **feat(release): build on every `main` commit, publish from prebuilt artifacts.**
   New `.github/workflows/release-train.yml` calls the reusable
   `desktop-release.yml` to build Windows and macOS for every push to `main`
