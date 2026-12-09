@@ -6,6 +6,17 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-09
 
+- **release: v0.4.37.** Version bumped in `package.json`, `package-lock.json`,
+  `pyproject.toml` and `harness.__version__`; the `v0.4.37` tag drives
+  `desktop-release.yml`. Ships the installable provider presets (London
+  Strategic Edge OHLCV), the pixel-character bot creator, the packaged-Python
+  and per-platform installer update gate, the removal of the browser-version
+  download buttons, and the app-wide unslop pass. The signed manifest is
+  uploaded while the release is a draft (order: sign → upload → publish), with
+  `--merge-existing` when the macOS asset is present. docs updated:
+  `docs/UPDATES.md` (release state), `docs/releases/v0.4.37.md`,
+  `docs/CHANGELOG.md`.
+
 - **docs(download): remove the misleading "Browser Version" buttons.** There is
   no browser build — the macOS button merely opened the GitHub Releases page —
   and the label led a Mac user (and the assistant helping them) to install the
