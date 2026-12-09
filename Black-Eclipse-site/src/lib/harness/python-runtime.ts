@@ -756,8 +756,13 @@ async function ensurePythonRuntimeUncached(): Promise<boolean> {
     // dependency is a clear message rather than a crash loop.
     const py = await findPython(PYTHON_RUNTIME_DEPS);
     if (!py) {
+      // A packaged install does not have npm or a checkout; telling its user to
+      // run `npm run setup:python` is a dead end (and was the message a broken
+      // v0.4.34 macOS build surfaced). Name the interpreter we tried instead.
       console.error(
-        `[harness] Python with agent dependencies not found. Run: npm run setup:python`
+        `[harness] Python with agent dependencies not found (expected the bundled runtime under ` +
+          `${path.join(projectRoot, "scripts", "vendor", "python")}). In a source checkout run ` +
+          `"npm run setup:python"; in an installed app reinstall the release.`,
       );
       return false;
     }

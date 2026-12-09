@@ -4,12 +4,214 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-09
+
+- **release: v0.4.37.** Version bumped in `package.json`, `package-lock.json`,
+  `pyproject.toml` and `harness.__version__`; the `v0.4.37` tag drives
+  `desktop-release.yml`. Ships the installable provider presets (London
+  Strategic Edge OHLCV), the pixel-character bot creator, the packaged-Python
+  and per-platform installer update gate, the removal of the browser-version
+  download buttons, and the app-wide unslop pass. The signed manifest is
+  uploaded while the release is a draft (order: sign → upload → publish), with
+  `--merge-existing` when the macOS asset is present. docs updated:
+  `docs/UPDATES.md` (release state), `docs/releases/v0.4.37.md`,
+  `docs/CHANGELOG.md`.
+
+- **docs(download): remove the misleading "Browser Version" buttons.** There is
+  no browser build — the macOS button merely opened the GitHub Releases page —
+  and the label led a Mac user (and the assistant helping them) to install the
+  only `.dmg` there, the broken-Python v0.4.34 build. The README now shows
+  **Download for Windows** and **Download for macOS** (Apple silicon, native
+  desktop), drops the Linux button because no installer is published, and
+  states the current macOS build's Python status. `site/index.html` uses the
+  same wording, the two "browser version" SVG assets are deleted, and
+  `docs/public-readme.md` records that no browser label/button may return.
+  docs updated: `docs/public-readme.md`, `docs/CHANGELOG.md`.
+
+- **fix(harness): a model can no longer dead-end an actionable request with "I
+  can't".** A user on an OpenAI/ChatGPT (GPT-5) provider asked Eclipse for a
+  backtest and for a "London Strategic Edge" API integration; both turns ended in
+  a refusal. Root cause was system-level: the deterministic chat classifier read
+  casual phrasing ("do a backtest", "backtest my strategy", "make changes in
+  eclipse") as `not_code`, so the turn never received the quant/code surface, and
+  `answer_guard.recovery_reason` deliberately ignored refusals with zero tool
+  calls — exactly the shape a literal model produces. Fixes: `do`/`perform`/
+  `produce`/`develop`/`assemble` are now directives, a leading quant verb is a
+  `data_task`, and a change verb + Eclipse/codebase target is `code_change`
+  (`code/request_intent.py`). New model-agnostic `capability_no_tool_call`
+  recovery (`answer_guard.py` + `final_answer.py`) sends a zero-tool capability
+  refusal back once with only bound routes (`tool_search` → `load_tool_schema` →
+  `analysis_run` → `capability_request` → `capability_build` → `delegate` →
+  `clarify`); advice refusals and source restrictions stay final, and a
+  capability refusal after one exploratory tool now counts as a blocked route.
+  The classifier and the guard contain no provider/model branch, refusals are
+  matched through typographic-apostrophe normalisation, and a
+  provider-parametrized test runs the same recovery on OpenAI, Anthropic,
+  Google, DeepSeek, Groq, Ollama and a custom gateway.
+  The Eclipse prompt says never decline before trying a bound tool. Tests:
+  `python/tests/test_answer_guard.py`, `python/tests/test_code_request_intent.py`
+  (+ the zero-tool capability graph integration). docs updated:
+  `docs/harness/architecture.md`, `docs/harness/no-dead-ends.md`,
+  `docs/harness/failure-recovery.md`.
+
+- **feat(connectors): a reviewed provider preset can actually be installed and
+  read as OHLCV — the London Strategic Edge `lse-data` draft is no longer a dead
+  end.** The draft existed only on disk (`POST /api/data-sources` creates
+  connectors, but nothing exposed the draft and re-creating it was refused), the
+  registry was empty, and `capability_status("lse-data")` answered NOT_FOUND.
+  The contract was re-derived from LSE's own repo (`docs/api.md` + README) and
+  recorded in `src/lib/connectors/fixtures/lse-api-contract.json`: host
+  `https://download.londonstrategicedge.com`, `GET /v3/preview` for JSON candle
+  rows, key in `X-API-Key` (the earlier `Authorization: Bearer` guess was wrong),
+  and `/v3/candles` is an export FILE alias, not a JSON route. New
+  `presets.ts` (LSE limited to `OHLCV` + `CUSTOM_DATASET`), `install.ts`
+  (re-running UPDATES, blank key keeps the stored one), `ohlcv.ts` (canonical
+  `{timestamp,open,high,low,close,volume}`; refuses tick/quote payloads),
+  routes `GET /api/data-sources/presets`, `POST /api/data-sources/install`,
+  `GET /api/data-sources/candles`, and the onboarding card
+  `data-source-presets.tsx` wired into the Data Sources panel. Connector error
+  messages now scrub the resolved secret. `capability_status` resolves an
+  adapter draft/installed plugin id and names the next step. Tests:
+  `presets.test.ts`, `install.test.ts`, `ohlcv.test.ts`,
+  `secrets-in-errors.test.ts`, `presets/route.test.ts`, live
+  `lse.live.test.ts` (skipped without `LSE_API_KEY`) + python
+  `test_capabilities_tools.py` and `test_lse_adapter_install.py`. The on-disk
+  draft under
+  `.black-eclipse/adapters/lse-data` was corrected to `X-API-Key` and the
+  preview-only limits. docs updated: `docs/ARCHITECTURE.md`,
+  `docs/NAVIGATION.md`.
+
 ## 2026-12-08
+
+- **fix(release): a packaged Python without dependencies can no longer ship, and
+  macOS is no longer offered an update it cannot install.** The published
+  v0.4.34 `BlackEclipse-mac-arm64.dmg` contains
+  `scripts/vendor/python/bin/python3` but its site-packages holds only pip, so a
+  fresh macOS install opens, serves HTTP and then reports the agent runtime
+  unavailable (the screenshot's `npm run setup:python` message). No release step
+  verified the payload's interpreter. `desktop-package.js` now probes the
+  vendored interpreter for fastapi/uvicorn/langgraph/providers and refuses to
+  package on failure, uses the macOS/Linux `lib/python3.12/site-packages` path
+  for junk pruning and packs (it was hardcoded to Windows' `Lib/site-packages`),
+  and the release workflow runs `desktop-python-test.js` against the assembled
+  payload. `setup-portable-python.js` forces `PIP_USER=0` and imports the stack
+  before writing its `.ready` marker, so a cache-restored interpreter that pip
+  silently installed past (the likely cause of the empty site-packages) fails
+  provisioning instead of shipping. Separately, v0.4.35/v0.4.36 shipped no macOS asset and their manifest
+  has only `installers["win32-x64"]`; the UI treated the presence of a Tauri
+  shell as "can update in place", so a mac install retried forever and got
+  "v0.4.36 has no signed darwin-arm64 installer". In-app updating now requires
+  a signed installer for this platform (or a checkout); otherwise the panel
+  shows the download link. `update-apply.js` can download and open a signed
+  `.dmg`/`.deb` (macOS mounts it; nothing auto-replaces the app), and
+  `update-sign.js --merge-existing` lets one manifest carry Windows and macOS
+  installers instead of the second signature replacing the first. docs updated:
+  `docs/UPDATES.md`, `docs/install.md`.
+- **fix(bots): portraits are pixels again, with a face/hair redesign.** Reverted
+  the vector renderer; `pixel-avatar.tsx` is the 64×64 grid compiler again. The
+  face is 1px narrower per side (22px head) with a real jaw taper, cheek contour,
+  forehead/cheek light and feminine blush; the mouth has visible ink. Hair gained
+  a rounded crown, an inset shadow, a crown highlight and wider tapered curtains;
+  eyes got a lid shadow, a 4px iris and an outer-corner lash instead of an
+  inward wing. docs updated: `docs/bot-mode.md`.
+
+- **feat(bots): bot portraits are vector illustrations, not pixel grids.**
+  `pixel-avatar.tsx` now draws a 128×128 vector portrait from the same `PixelSpec`
+  (face, hair, eyes, brows, nose, mouth, facial hair, outfits + clipped fabric
+  patterns, glasses, headsets, chest details, jewellery, age, presentation,
+  build). Smooth hair with rim/highlight, almond eyes with iris, pupil and two
+  catch-lights, and shaded suits replace the 64×64 role grids; the live
+  blink/talk/mood animations keep targeting the same groups. Pixel grids remain
+  as the model's determinism-test surface. docs updated: `docs/bot-mode.md`.
+
+- **fix(bots): portrait art pass — one head, real eyes, no floating hair.** The
+  hair cap no longer stops above the hairline (it drew as a hat with a skin gap);
+  it is one dome whose last row is the hairline, with tapered side curtains and
+  rounded tips. Eyes were rebuilt as a 9px lash + sclera + 3px iris with pupil
+  and catch-light, using a dedicated near-white instead of the shirt colour, and
+  brows are 1-2px arcs above the lash. Mouths are one line plus one lower-lip
+  row rather than a three-row block. docs updated: `docs/bot-mode.md`.
+
+- **feat(bots): character roster gets women, teens and readable feminine cues.**
+  Age gains a third tier (Adult / Young adult / Teen) and the 31 presets are
+  ordered women → men → young women → young men → teen girls → teen boys
+  (18 feminine) without visible group tags. Feminine presets now get thinner brows, longer outer
+  lashes, a lip tint mixed from the skin tone, and wider bob/long/ponytail hair
+  silhouettes; teens get a rounder jaw, narrower shoulders and larger eyes.
+  Feminine eye shapes are no longer rotated onto the "tired"/bead styles, the
+  "black" hair swatch is lifted off pure black so dark hair keeps a visible
+  silhouette, and six teen presets were added. docs updated: `docs/bot-mode.md`.
+
+- **fix(bots): New bot dialog scrolls its body, not the whole card.** The dialog
+  is now a fixed header + scrollable body + pinned footer, so the scrollbar can no
+  longer paint over the rounded top/bottom corners; the new
+  `.bots-dialog-scroll` class gives it an inset neutral thumb, a stable gutter,
+  contained overscroll and no native arrow buttons (Chromium switches to the OS
+  scrollbar when `scrollbar-width` is set, so the class opts back into the
+  `::-webkit-scrollbar` treatment). no doc change — visual/scroll behaviour only.
+
+- **fix(bots): remove the “Start from a template” block from the New bot dialog.**
+  The finance pack / EUR-USD / institution / desk shortcut buttons are gone, so
+  the Character wizard is the single creation surface. Removed the now-unused
+  template-seeding wiring from `bots-screen.tsx` and the nine dead
+  `bots.templates.*` strings. docs updated: `docs/bot-mode.md` (starter/dialog
+  entry points are now library-only; desk builder entry corrected).
+
+- **style(ui): fix pass on the audit findings + one button system.** Every
+  button now shares the same radius (`rounded-lg`) across all sizes in
+  `ui/button.tsx`, and the duplicated accent CTA copy-pasted through 13 Journal
+  files lost its `font-bold`/`text-xl` variants. Fixes from the audit: Artifacts
+  caps its tag cloud at 18 chips with "More (N)" and drops the pill shape;
+  Skills collapses the repeated registry warnings into one summary line with a
+  `<details>` list; Journal's Calendar no longer shows two "Net P&L" cards (the
+  R-less month shows "Best trade" instead); pagination prints "Showing 0 of N"
+  and hides the pager when a page is empty; the Portfolio performance legend
+  dedupes funds that share a name; Strategy Studio's header keeps a readable
+  width when a strategy is bound; Settings no longer paints the active market row
+  or the selected persona with accent tint + border + dot + icon; AI/LLM drops
+  the coloured state pill for a dot + text; the violet pagination glow and both
+  blurred colour blobs are gone; and the floating chat dock narrows to 480px and
+  auto-collapses to its pill on scroll so it stops covering primary actions.
+  docs updated: `docs/reviews/2026-12-08-ui-slop-audit.md` (G21 now marks the
+  fixed items).
+
+- **docs(charts): reference teardown of OpenMarket "Titan Charts" + Eclipse-native
+  copy plan.** Recorded the observed layout (44/53/36/30 px chrome, 12-canvas
+  stack + WebGL2 surface, independent price/time axes), the bar-span viewport
+  maths (right-anchored wheel zoom, 2..10 000 bar clamp, direct-to-eased
+  demotion, fling pan), and the orderflow contract (six-number buckets, seven
+  footprint display modes, 15px legibility gate, shading/imbalance/profile
+  rules) with the client-derived data endpoints. Adds a P0-P6 Eclipse plan on
+  the existing canvas/orderflow primitives and marks the WebSocket frame schema
+  as unknown. docs updated: `docs/charting-and-orderflow.md` (section 9).
+
+- **feat(bots): replace ghost faces with a 64×64 professional pixel portrait
+  creator.** Bot mode now uses a transparent, layered corporate portrait with a
+  step-by-step Character wizard (Base, Skin, Face, Hair, Outfit, Accessories):
+  presentation/build/face shape, porcelain-to-ebony skin tones, separate
+  eyes/brows/nose/mouth/facial hair, natural hair colours, professional
+  suits/blazers/shirts/blouses/waistcoats/cardigans, fabric patterns, glasses,
+  headsets, lanyards and badges. Twenty-five professional role templates include
+  fifteen female roles and six young-professional roles; each role gets a
+  distinct face/eye/brow combination and iris colour. The default eyes are
+  larger anime-style eyes with a separate eye-colour picker, six face shapes,
+  a subtler hairline, stronger feminine jaw/cheek/lash styling, jewellery
+  (studs/hoops/necklace) and a rich-brown skin palette that no longer crushes
+  deep tones to black. The old ghost model is migrated into the pixel
+  model on first hydrate; playful star eyes/neon hair/hoodies/background plates
+  are removed from this creator. Files: `src/lib/bots/pixel.ts`,
+  `src/components/bots/pixel-avatar.tsx`, `live-pixel-avatar.tsx`,
+  `pixel-customizer.tsx`, `bot-avatar.tsx`, `avatar-store.ts`,
+  `create-bot-dialog.tsx`, `bot-detail.tsx`, bot/group/chat avatar call sites,
+  `docs/bot-mode.md`, `docs/NAVIGATION.md`, mobile architecture/reuse docs.
+  docs updated: `docs/bot-mode.md`, `docs/NAVIGATION.md`,
+  `docs/mobile/architecture.md`, `docs/mobile/repository-reuse-audit.md`,
+  `docs/mobile/implementation-roadmap.md`.
 
 - **style(ui): unslop pass across the interface — type floor, no all-caps labels,
   quiet chrome.** Mechanical sweep over `src/` (323 files): no whole-pixel
-  interface text below 10px (1,326 `text-[7-9px]` raised; fractional 8.5/9.5px
-  holdouts remain), `uppercase` + wide tracking removed from every
+  interface text below 10px (1,326 `text-[7-9px]` plus 190 fractional
+  7.5/8.5/9.5px holdouts raised), `uppercase` + wide tracking removed from every
   label (1,156 caps out, 706 wide-tracked labels to normal), `transition-all`
   replaced with named transition lists (287), and `hover:scale` dropped from
   non-press surfaces (18). Hand fixes in the shared layer: the phantom serif token
@@ -22,6 +224,43 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   its glow hover and AI sparkle; search placeholders shortened.
   docs updated: `.opencode/skills/black-eclipse-ui/SKILL.md` (type floor + no-caps
   label invariant).
+
+- **docs(ui): full slop audit of every user-facing surface.** `docs/reviews/2026-12-08-ui-slop-audit.md`
+  inventories all 10 routes, 18 primary tabs, 264 screen modules, 23 settings
+  sections, the Skills/Memory tabs and the standalone consoles, with a verdict
+  and `file:line` evidence per surface, plus a per-page appendix: each of the 23
+  settings sections, the Journal views, the 10 visible Skills tabs, the 7 Memory
+  tabs and their sub-views, the Strategy Studio and Graph Studio panels, the five
+  standalone consoles, and Pages/Tasks/Jobs, each with its own verdict and at
+  least one citation; Appendix D adds a per-module row for the remaining
+  workspaces (Portfolio, Charts, Backtest, ML Lab, Canvas, Code, Model Runtime,
+  MCP, Capability Studio, Artifacts, Fundamentals/Company, Factors, Plugins, UI
+  Builder) and Appendix E splits the Dashboard (10), Economics (6), Market News
+  sub-panels (6) and Market Discover sub-components (10), and Appendix F the
+  transcript stack (stock detail 3, chat 16, response blocks 22, bots 20, agent
+  workspace 10, pickers/palette 7) — 314 page rows in total. Appendix G is the
+  visual pass on the pinned build: Dashboard, Charts, Portfolio, Journal, Strategy
+  Studio, Skills, Eclipse Memory, Backtest and the Settings body rendered and
+  reviewed from pixels (greeting headline, duplicated chart legend, clipped fund
+  tabs, repeated registry warnings, equal-weight metric grids), and the chat dock
+  is confirmed as a blocking defect — it covers "Run backtest", the tenth Journal
+  card and "Memory by type". Also records the release defect where Market Discover
+  crashes on a missing lazy chunk. The sub-tab walk now covers all six Journal
+  views, all five Skills groups, all seven Memory tabs, Strategy stage 2, the
+  Command Center body and Artifacts: pills scale into walls (90 tag chips, 14
+  filter chips, six buttons per session row), Journal duplicates a Net P&L card,
+  Analytics is the only blue chart, and Memory prints "Showing 0.0 of 108".
+  The final sweep captures all 23 Settings sections and six General sub-tabs, all
+  four remaining Command Center layouts (identical toolbars, symbol-only changes)
+  and the Price Alerts body after an 85s warm-up; only Strategy stages 3-5 (needs a
+  saved spec that writes to user data) and the Investor Eye map body (never paints
+  in the web view) remain code-only.
+  Headline: the coarse tells are gone, but
+  three patterns remain — tinted `rounded-full` status pills (707 uses, one hue
+  per chip), accent tint on every active surface (385 `bg-primary/10|15`, so the
+  accent leads nowhere), and weight inflation on 10px labels (948 bold/extrabold).
+  Also fixes the last sub-10px text (190 fractional 7.5/8.5/9.5px → 10px, 50 files).
+  docs updated: `docs/reviews/2026-12-08-ui-slop-audit.md`.
 
 - **fix(runtime): pruning no longer duplicates tool results, and discovery
   results survive the prune.** `prune_tool_messages` replaced a `ToolMessage`
@@ -950,202 +1189,4 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   switch. docs updated: `docs/data-and-privacy.md`, `docs/ARCHITECTURE.md`,
   `docs/decision-models.md`, `docs/harness/vision.md`, `docs/NAVIGATION.md`,
   `docs/CHANGELOG.md`, `.env.example`.
-
-## 2026-12-02
-
-- **fix(python): use the vendored interpreter on macOS/Linux, not the system
-  one.** `setup-python.js` hardcoded `vendor/python/python.exe`, so on a
-  macOS/Linux host (and the new macOS release lane) it never saw the portable
-  runtime installed by `setup-portable-python.js` and fell through to the
-  runner's Homebrew `python3`. That interpreter is PEP 668 "externally
-  managed", so pip refused the installs, the chart stack stayed missing, and
-  the release job exited 1. The vendored path is now platform-aware
-  (`python.exe` on Windows, `bin/python3` elsewhere), matching `doctor.js` and
-  `setup-portable-python.js`, and a non-Windows host with no vendored runtime
-  provisions the portable one instead of silently using the system Python.
-  docs updated: `docs/UPDATES.md`, `docs/CHANGELOG.md`.
-- **release: v0.4.34.** Version bumped in `package.json` and
-  `package-lock.json`; the `v0.4.34` tag drives `desktop-release.yml`. Ships
-  the trade-turn execution guard (`TRADE_NOT_ATTEMPTED`), the code-first trade
-  surface fix, the quant SPY/QQQ + stale-data regressions, macOS releases on
-  every tag, clickable chat links, dashboard shortcuts, and the browser-version
-  download buttons. Signed manifest uploaded while the release was a draft
-  (order: sign → upload → publish). docs updated: `docs/UPDATES.md` (release
-  state), `docs/CHANGELOG.md`.
-- **docs(download): make the browser-version buttons the macOS/Linux path.**
-  Linux desktop remains opt-in and is not a supported installer path, so both
-  Browser Version buttons open the latest GitHub Release in the browser — they
-  work from macOS, Linux, ChromeOS, a phone or any other device and never point
-  at a `.deb` that a tag release may not carry. The redundant direct macOS
-  installer button was removed from the README and the Pages landing page (the
-  `.dmg` is still attached to every release and reachable from the browser
-  button). The README install table and Pages install section now list Windows
-  plus the two browser buttons, and `download-linux.svg` was widened/relabelled
-  while a matching `download-macos-browser.svg` was added. docs updated:
-  `README.md`, `site/index.html`, `docs/CHANGELOG.md`.
-- **fix(trading): a trade turn on a code-first agent advertises the whole trade
-  surface, not only the three effect tools.** `bound_surface` collapses a
-  `code_first` run's read-only schemas behind `tool_code` / `tool_search` +
-  `tool_invoke`, but the trade surface (`TRADE_SURFACE_TOOLS`) contains none of
-  those bridges. The result was exactly `order_submit`, `position_close` and
-  `position_modify` in the model's schema while the run's published surface still
-  said 18 allowed: the model could not see `broker_quote`, `broker_bars` or
-  `order_preview` and refused a trade it was able to execute (runs
-  `run_bae712ca…` / `run_59b82d97…`, 2026-12-03, 0 tool calls). `bound_surface`
-  now skips collapsing when the surface keeps none of the reachability bridges,
-  so the read-only tools stay visible; `CODE_FIRST_REACHABILITY` names the
-  contract. A second guard covers the model-behavior half: a trade/close/modify
-  turn that answers with **zero tool calls** now gets one bounded recovery
-  directive from `final_answer.maybe_recover` (`trade_recovery_instruction`),
-  naming only tools already bound and telling it an earlier surface claim is not
-  evidence. Previously the generic recovery skipped this case because it
-  required at least one tool to have run. If the bound is spent and the turn
-  still made no tool call, the run now ends as a named
-  `TRADE_NOT_ATTEMPTED` failure instead of accepting the prose as the answer.
-  Tests:
-  `test_bound_surface_never_hides_reads_the_surface_cannot_reach`,
-  `test_trade_recovery.py`, `test_trading_intent.py`. docs updated:
-  `docs/trading.md`, `docs/CHANGELOG.md`.
-- **fix(quant): make the strategy-finder pipeline resolve, validate and refuse
-  stale data instead of failing on SPY/QQQ and silently accepting a 2023 series.**
-  Four independent breaks were reproduced: (1) the instrument registry shipped
-  no liquid US ETFs and identity resolution required a live quote, so
-  `SPY`/`QQQ` were `SYMBOL_NOT_FOUND` for `get_historical_prices`,
-  `get_market_data` and `run_backtest` while the provider served bars; (2) the
-  `create_strategy` schema documented a flat `rules.entry` the validator
-  rejected; (3) float `commission`/`slippage` were rejected as non-dicts; (4)
-  the backtest loader accepted a series that ended years before the requested
-  window. Fixes: the shipped `MARKET_SEEDS` registry now includes SPY/QQQ/IWM/
-  DIA (+VTI/VOO), is merged into identity resolution by `(market, symbol)`, and
-  `market_snapshot` can return a registry identity with `price: null` so history
-  can proceed; the schema example is a real parsed spec and flat entry/exit is
-  normalised to `rules.entry.long`; cost models accept a float as fixed-cost
-  shorthand; `quant/datasets.py` raises `DATA_STALE` when the newest bar is
-  older than the window (default 7 days). Tests:
-  `python/tests/test_quant_pipeline_regressions.py`,
-  `src/lib/scraper/markets.test.ts`. docs updated:
-  `docs/quant-engine.md`, `docs/harness/market-data.md`, `docs/CHANGELOG.md`.
-- **feat(release): macOS is published, with a download button and install
-  instructions.** Mac users had no release asset (a tag built Windows only) and,
-  if they found a `.dmg`, Gatekeeper blocked the first launch with no explanation.
-  Every tag now builds `windows-latest` + `macos-latest`, the release body and
-  README carry a `BlackEclipse-mac-arm64.dmg` button, and both spell out the
-  right-click -> Open (or `xattr -dr com.apple.quarantine`) step. The release
-  job fails a tag when the macOS job went green but uploaded no `.dmg` (a 404
-  button), and warns rather than blocking when the macOS job failed, so a red
-  Mac runner cannot withhold a Windows fix. `check:downloads` now treats the
-  `.dmg` as an advertised asset. Notarisation (C5) is still off until Apple
-  secrets exist; Intel Macs remain unsupported (arm64 only).
-  docs updated: `docs/install.md`, `docs/UPDATES.md`,
-  `docs/desktop-cross-platform-plan.md`, `docs/CHANGELOG.md`.
-
-- **fix(runtime): stop the code index from indexing generated build/release
-  trees, which wedged the Python runtime.** The CIUE walker only ignored exact
-  `.next`/`.next-dev` names, so it descended into `.runtime/` (staged releases +
-  `deps-previous`, ~14.7k files) and every `.next-*` desktop/live build. One
-  workspace's index had grown to 2.6 GB (6.7M references, 2.4M call edges), and
-  `_delete_file_rows` did a full table scan of `call_edges` per changed file,
-  holding the index lock long enough that `/health` never answered and every chat
-  turn reported "Python agent runtime is not available". Fix: a reusable
-  `is_ignored_dir` prunes `.runtime` and all `.next-*` variants at the directory
-  level; the schema now has the `(project_id, rel)` / `(project_id, source)`
-  indexes those deletes and `/health` counts need; a full scan yields the GIL
-  every 32 files. Rebuilt the (generated, disposable) workspace index cleanly.
-  no doc change — bug fix; the ignore set and index schema are internal.
-- **docs(trading): design + ADR for multi-account Prop Desk baskets.** Prop-fund
-  traders run several funded/evaluation accounts and expect one decision to
-  reach all of them. The design defines a `TradeBasket` over existing
-  `BrokerConnection`s (allocation selectable per basket, `equal_volume` default),
-  one single-use `trade_basket` approval, per-leg sizing from each broker's own
-  contract, sequential fan-out into normal `BrokerOrder` rows (parent
-  `basketId`), all-or-nothing by default, group risk/margin budgets, and basket
-  arm/kill. Manual picker + per-leg preview and agent tools
-  (`basket_list`/`basket_preview`/`basket_submit`, demo-only unattended) are
-  scoped; no code exists yet. docs updated: `docs/trading-prop-desk.md` (new),
-  `docs/trading.md`, `docs/NAVIGATION.md`, `docs/DECISIONS.md`,
-  `skills/ARCHITECT.md` (ADR-086), `docs/CHANGELOG.md`.
-
-- **fix(chat): links in an assistant answer are clickable, and a link-only line
-  renders as a card.** Models often write `https://…`, `www.…` or
-  `<https://…>` as plain text, which the chat Markdown parser left as dead
-  text; only `[label](url)` became an anchor. The inline parser now autolinks
-  bare and angle-bracket URLs (trimming prose punctuation and keeping balanced
-  brackets), accepts a CommonMark title after the destination
-  (`[x](url "Title")`), gives a scheme-less web destination an `https:` origin,
-  and refuses non-web schemes. A paragraph that contains nothing but links is
-  rendered as a frosted-glass link card (host + destination + external icon)
-  so sources are visibly openable; ordinary prose keeps inline links.
-  docs updated: `docs/CHANGELOG.md`.
-
-- **fix(shortcuts): `/` no longer opens global search from another screen, and
-  the desktop tab strip gains management chords.** The Dashboard's single-key
-  handler stayed live after its first visit, so `/` opened the command center
-  while the Eclipse Agent tab was in front; it is now gated on the visible
-  screen and no longer owns `/` (that chord belongs to the chat composer).
-  **Ctrl/Cmd+N** now opens a fresh agent tab, with **Ctrl/Cmd+Alt+N** kept as an
-  alias; the strip also handles **Ctrl/Cmd+T**, **Ctrl/Cmd+W**,
-  **Ctrl/Cmd+Tab / Shift+Tab**, **Ctrl/Cmd+1…8 / 9** and Ctrl+Page Up/Down.
-  docs updated: `docs/OVERVIEW.md`, `docs/CHANGELOG.md`.
-
-- **fix(chat): stop rendering generic tool-result cards.** When a tool matched
-  no known shape the runtime still projected a `generic` card — a dump of
-  whatever scalars/rows came back (`MATCHCOUNT 155`, `RETURNED 12`, a payload
-  sha) — and the transcript put it under the answer. That is tool diagnostics,
-  not a figure the user asked for. `isDisplayableToolCard` drops `generic` at
-  render time, so existing threads lose them too; the typed cards (quote, price
-  history, screener, options, filing, web search) are unchanged, and the runtime
-  still builds the card. docs updated: `docs/interactive-response-engine.md`
-  (Deterministic tool cards), `docs/CHANGELOG.md`.
-
-- **fix(updates): never send `cache-control: no-cache` when fetching the
-  manifest.** GitHub answers 302 to a signed
-  `release-assets.githubusercontent.com` URL, and that URL returns **404** when
-  the request carries this header — same asset, 200 without it (measured twice
-  each way). A 404 is indistinguishable from "no update available", so the
-  desktop and `black update` could silently report up to date forever.
-  `scripts/lib/update-verify.js` and its mirror `src/lib/updates/core.ts` now
-  rely on the existing `?ts=` cache-buster (plus `cache: "no-store"`) alone.
-  docs updated: `docs/UPDATES.md` (check path + release state),
-  `docs/CHANGELOG.md`.
-
-- **fix(release): build the release archive with webpack and refuse a tag
-  release without it.** `release-build` used `next build --turbopack` and on the
-  hosted runner that **hangs**: v0.4.33 sat at "Creating an optimized production
-  build…" for the entire ceiling, twice (60 then 120 minutes), while the
-  `payload` job compiled the same tree with plain `next build` in ~4 minutes. The
-  job now sets `BE_BUILD_WEBPACK=1`, so the archive a checkout promotes is the
-  same bundler a packaged install runs. Added a tag-only guard in the release job
-  that fails when no `BlackEclipse-Build-*.zip` is among the artifacts — the
-  v0.4.33 run went green while shipping exactly that gap. docs updated:
-  `.github/workflows/desktop-release.yml` (comments), `docs/UPDATES.md`,
-  `docs/CHANGELOG.md`.
-
-- **chore(repo): ignore one-off `.tmp-*` scratch scripts.** Only
-  `.tmp-globe*.cjs` was ignored, so the ten throwaway diagnostics/screenshot
-  scripts beside the app made `git status` dirty. The in-app updater's
-  checkout+build fallback refuses a dirty tree, so every update on this machine
-  failed with "10 uncommitted change(s)" for files that are not source.
-  `.tmp-*.cjs`, `.tmp-*.py` and `.tmp-*.png` are now ignored. no doc change —
-  ignore rules only, no contract or workflow change.
-
-- **release: v0.4.33 published (installer manifest).** The tag run cancelled
-  `release build artifact` at its old 60-minute ceiling, so the draft had only
-  the installers. `stable.json` was signed offline (key id `47e545f302249385`)
-  against `BlackEclipse-Setup-0.4.33.exe` (197,359,113 bytes, sha256
-  `72d3a243…`), uploaded to the draft and published; `update.js --check` reports
-  `latest signed release: v0.4.33` and the live desktop `/api/updates` answers
-  `available: true`. **No `builds` entry yet** — a checkout falls back to
-  checkout + build until the archive is attached and the manifest is re-signed
-  with `--build-*`. docs updated: `docs/UPDATES.md` (release state),
-  `docs/CHANGELOG.md`.
-
-- **fix(release): raise the `release-build` job ceiling to 120 minutes.** The
-  v0.4.33 tag run cancelled that job at the 60-minute timeout mid
-  `next build --turbopack`, so the draft carried the Windows installer but no
-  `BlackEclipse-Build-0.4.33.zip`. The build archive is the update path for a
-  checkout (verified download + promote), and a release without it silently
-  degrades every user to checkout + build — which a dirty tree blocks. The
-  artifact is now rebuilt and attached before the manifest is signed.
-  docs updated: `.github/workflows/desktop-release.yml` (comment),
-  `docs/UPDATES.md` (release state), `docs/CHANGELOG.md`.
 

@@ -20,7 +20,8 @@ const RUNTIME_STARTING_MESSAGE =
   "Eclipse is starting its agent runtime. This normally takes under a minute; " +
   "your message will be sent automatically as soon as it is ready.";
 const RUNTIME_MISSING_MESSAGE =
-  "The Python agent runtime is not available. Install the runtime: npm run setup:python";
+  "The Python agent runtime is not available. In a source checkout run `npm run setup:python`; " +
+  "in the installed app, reinstall the latest release (its bundled Python should need no setup).";
 
 export class HarnessRuntimeUnavailable extends Error {
   /** `RUNTIME_STARTING` = a cold boot in progress; `RUNTIME_UNAVAILABLE` = cannot start. */

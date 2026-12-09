@@ -451,7 +451,7 @@ export function AssetDetailChart({
               <span className="shrink-0 rounded-lg bg-accent/60 px-2 py-0.5 font-mono text-base font-bold text-foreground md:text-lg">
                 {symbol}
               </span>
-              <h1 className="truncate font-serif text-sm font-semibold text-foreground md:text-base">{effName}</h1>
+              <h1 className="truncate text-sm font-semibold text-foreground md:text-base">{effName}</h1>
               {effSector && (
                 <span className="hidden shrink-0 rounded-md bg-accent/40 px-2 py-0.5 text-[10px] text-muted-foreground md:inline">
                   {effSector}

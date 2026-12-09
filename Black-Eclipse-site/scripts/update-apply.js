@@ -273,7 +273,14 @@ function resolveDataDir() {
   if (process.env.BE_DATA_DIR) return path.resolve(process.env.BE_DATA_DIR);
   // `server.js` next to the payload marks a packaged install (STANDALONE).
   if (fs.existsSync(path.join(ROOT, "server.js"))) {
-    const base = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
+    let base;
+    if (process.platform === "win32") {
+      base = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
+    } else if (process.platform === "darwin") {
+      base = path.join(os.homedir(), "Library", "Application Support");
+    } else {
+      base = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
+    }
     const dir = path.join(base, "BlackEclipse", "data");
     process.env.BE_DATA_DIR = dir;
     return dir;
@@ -370,9 +377,24 @@ async function downloadVerified(url, dest, sha256, expectedSize) {
  * lives in the data directory, so replacing `<install>\app` does not remove it.
  */
 function launchInstaller(installerPath) {
+  // macOS and Linux have no silent self-replacing installer here: the signed
+  // artifact is opened with the OS handler. On macOS that mounts the `.dmg`;
+  // the user drags the app into Applications (the same normal install step the
+  // release notes describe). On Linux it opens the package in the software
+  // center. Neither path kills the running app.
+  if (process.platform === "darwin") {
+    const child = spawn("open", [installerPath], { detached: true, stdio: "ignore" });
+    child.unref();
+    return;
+  }
+  if (process.platform === "linux") {
+    const child = spawn("xdg-open", [installerPath], { detached: true, stdio: "ignore" });
+    child.unref();
+    return;
+  }
   if (process.platform !== "win32") {
     throw new Error(
-      "Automatic installation is Windows-only today. Open the release page to download the update.",
+      `No automatic installer for ${process.platform}. Open the release page to download the update.`,
     );
   }
   const { channelFor } = require("./lib/channels");
@@ -450,8 +472,18 @@ async function installFromInstaller() {
     return;
   }
 
-  const extension = platform.startsWith("win32") ? ".exe" : "";
-  const name = `BlackEclipse-Setup-${manifest.version}${extension}`;
+  // Name the local file after the signed asset, so the extension is right and
+  // the log names the same artifact the release page serves (`.exe`, `.dmg`
+  // or `.deb`). Falling back to a versioned name keeps a manifest with a
+  // query-string URL working.
+  const extension = platform.startsWith("win32") ? ".exe" : platform.startsWith("darwin") ? ".dmg" : ".deb";
+  let assetName = "";
+  try {
+    assetName = path.basename(new URL(asset.url).pathname);
+  } catch {
+    assetName = "";
+  }
+  const name = assetName && assetName !== "/" ? assetName : `BlackEclipse-Setup-${manifest.version}${extension}`;
   const dest = path.join(downloadsDir(), name);
 
   setPhase("downloading", `Downloading v${manifest.version}…`);
@@ -474,12 +506,13 @@ async function installFromInstaller() {
     return;
   }
 
-  finish(
-    "ready",
-    "ready",
-    `v${manifest.version} downloaded and verified. The installer is opening — follow its steps.`,
-    null,
-  );
+  const handoff =
+    process.platform === "darwin"
+      ? `v${manifest.version} downloaded and verified. The .dmg is opening — drag Black Eclipse into Applications, then reopen it.`
+      : process.platform === "linux"
+        ? `v${manifest.version} downloaded and verified. Your package installer is opening.`
+        : `v${manifest.version} downloaded and verified. The installer is opening — follow its steps.`;
+  finish("ready", "ready", handoff, null);
 }
 
 /**

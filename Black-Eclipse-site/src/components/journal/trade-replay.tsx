@@ -127,7 +127,7 @@ export function TradeReplayChart({ series, trade, height = 320 }: TradeReplayCha
   return (
     <div className="flex flex-col">
       <div className="mb-2 flex flex-wrap items-center gap-3">
-        <span className="font-serif text-sm font-semibold text-foreground">{trade.symbol}</span>
+        <span className="text-sm font-semibold text-foreground">{trade.symbol}</span>
         <span className={trade.direction === 'LONG' ? 'text-emerald-400' : 'text-rose-400'}>{trade.direction}</span>
         <span className="font-mono text-[10px] text-muted-foreground">R: <b className={trade.rMultiple >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{trade.hasR === false ? 'UNAVAILABLE' : fmtR(trade.rMultiple)}</b></span>
         {trade.mfe != null && <span className="font-mono text-[10px] text-muted-foreground">MFE: <b className="text-emerald-400">{fmtR(trade.mfe)}</b></span>}

@@ -160,7 +160,7 @@ export function RiskAiSettingsPanel() {
               <ShieldCheck size={16} />
             </span>
             <div className="min-w-0">
-              <DialogTitle className="font-serif text-[17px] font-semibold leading-snug text-foreground">
+              <DialogTitle className="text-[17px] font-semibold leading-snug text-foreground">
                 Risk notice
               </DialogTitle>
               <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">

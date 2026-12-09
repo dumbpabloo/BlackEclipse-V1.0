@@ -49,7 +49,7 @@ export function DashboardOnboarding({
       >
         <DialogTitle className="sr-only">Build your workspace</DialogTitle>
         <div className="min-h-0 flex-1 overflow-y-auto p-6">
-          <h2 className="font-serif text-xl font-semibold text-foreground">Build your workspace</h2>
+          <h2 className="text-xl font-semibold text-foreground">Build your workspace</h2>
           <p className="mt-1 text-xs text-muted-foreground">
             What do you use BlackEclipse for? We&apos;ll set up a starting template — you can change everything later.
           </p>

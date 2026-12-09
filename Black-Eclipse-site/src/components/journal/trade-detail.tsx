@@ -185,7 +185,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
-            <h2 className="font-serif text-lg font-semibold text-foreground">{trade.symbol}</h2>
+            <h2 className="text-lg font-semibold text-foreground">{trade.symbol}</h2>
             <span className={trade.direction === 'LONG' ? 'text-emerald-400' : 'text-rose-400'}>{trade.direction}</span>
             <span className="font-mono text-xs text-muted-foreground">{trade.exitTime.slice(0, 10)}</span>
             {trade.source === 'broker' && (
@@ -229,7 +229,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
             <button
               onClick={saveEdit}
               disabled={savingEdit}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
             >
               {savingEdit ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /> : <Check size={13} />}
               {savingEdit ? 'Saving…' : 'Save Changes'}
@@ -280,7 +280,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
           <div className="rounded-2xl bg-white/[0.02] p-4 mb-4">
             <div className="flex items-center gap-2 mb-3">
               <Activity size={14} className="text-primary" />
-              <h3 className="font-serif text-sm font-semibold text-foreground">Market Context</h3>
+              <h3 className="text-sm font-semibold text-foreground">Market Context</h3>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               <Ctx label="Trend" value={marketContext.trend ?? '—'} tone={marketContext.trend === 'Bullish' ? 'text-emerald-400' : marketContext.trend === 'Bearish' ? 'text-rose-400' : undefined} />
@@ -300,7 +300,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
           <div className="rounded-2xl bg-white/[0.02] p-4">
             <div className="flex items-center gap-2 mb-3">
               <Layers size={14} className="text-primary" />
-              <h3 className="font-serif text-sm font-semibold text-foreground">Similar Historical Trades</h3>
+              <h3 className="text-sm font-semibold text-foreground">Similar Historical Trades</h3>
               {similarStats && (
                 <span className="ml-auto font-mono text-[10px] text-muted-foreground">
                   {similarStats.count} trades · {(similarStats.winRate * 100).toFixed(0)}% win{similarStats.hasR ? ` · avg ${fmtR(similarStats.averageR)}` : ''}
@@ -339,7 +339,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
           <div className="rounded-2xl bg-white/[0.02] p-4 mb-4">
             <div className="flex items-center gap-2 mb-3">
               <History size={14} className="text-primary" />
-              <h3 className="font-serif text-sm font-semibold text-foreground">Broker Fills</h3>
+              <h3 className="text-sm font-semibold text-foreground">Broker Fills</h3>
               <span className="ml-auto font-mono text-[10px] text-muted-foreground">
                 {fills.length} deal{fills.length === 1 ? '' : 's'} · broker ticket {trade.brokerPositionTicket ?? '—'}
               </span>
@@ -390,7 +390,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
           <div className="rounded-2xl bg-white/[0.02] p-4 mb-4">
             <div className="flex items-center gap-2 mb-3">
               <History size={14} className="text-primary" />
-              <h3 className="font-serif text-sm font-semibold text-foreground">Execution History</h3>
+              <h3 className="text-sm font-semibold text-foreground">Execution History</h3>
             </div>
             <ol className="flex flex-col gap-2">
               {executions.map((e) => (
@@ -410,7 +410,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
         <div className="rounded-2xl bg-white/[0.02] p-4">
           <div className="flex items-center gap-2 mb-3">
             <ImagePlus size={14} className="text-primary" />
-            <h3 className="font-serif text-sm font-semibold text-foreground">Screenshots</h3>
+            <h3 className="text-sm font-semibold text-foreground">Screenshots</h3>
           </div>
           <div className="flex items-center gap-2 mb-3">
             <input
@@ -427,7 +427,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
             <button
               onClick={addScreenshot}
               disabled={!shotUrl.trim()}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
             >
               <ImagePlus size={13} /> Add
             </button>

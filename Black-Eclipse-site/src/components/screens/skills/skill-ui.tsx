@@ -127,7 +127,7 @@ export function SectionTitle({ icon: Icon, title, hint }: { icon: React.ElementT
     <div className="mb-4">
       <div className="flex items-center gap-2">
         <Icon size={14} className="text-primary shrink-0" />
-        <h3 className="font-serif text-sm font-semibold tracking-tight text-foreground">{title}</h3>
+        <h3 className="text-sm font-semibold tracking-tight text-foreground">{title}</h3>
       </div>
       {hint && <p className="mt-1 text-[11px] text-muted-foreground leading-relaxed">{hint}</p>}
     </div>
@@ -155,7 +155,7 @@ export function PanelHeader({
       <div className="flex min-w-0 items-center gap-3">
         <IconBadge icon={icon} size="sm" />
         <div className="min-w-0">
-          <h2 className="font-serif text-lg font-semibold tracking-tight text-foreground">{title}</h2>
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">{title}</h2>
           {description && (
             <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-muted-foreground">{description}</p>
           )}

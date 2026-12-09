@@ -17,7 +17,10 @@ from langchain_core.messages import HumanMessage
 
 from .answer_guard import (
     MAX_ANSWER_RECOVERIES,
+    build_capability_instruction,
     build_recovery_instruction,
+    capability_recovery_reason,
+    capability_route_names,
     is_bare_refusal,
     recovery_event,
     recovery_reason,
@@ -93,6 +96,36 @@ async def maybe_recover(
                 },
             )
             return trade_instruction, recoveries + 1
+
+    # A work request declined with NO tool call is never a result: the model
+    # judged the request instead of trying the bound surface. This is
+    # model-agnostic — a literal reasoner refuses far more readily — so the
+    # runtime asks once for a real attempt before accepting anything. It precedes
+    # the generic route ladder, which requires an attempted tool by design.
+    capability_reason = capability_recovery_reason(
+        query=request.input.query,
+        answer=final_text,
+        tools_used=tools_used,
+        available=allowed,
+        recoveries=recoveries,
+        step=step,
+        max_steps=max_steps,
+    )
+    if capability_reason:
+        instruction = build_capability_instruction(
+            answer=final_text, tools_used=tools_used, available=allowed,
+        )
+        if instruction:
+            await emitter.emit(
+                "answer.recovery_started",
+                {
+                    "attempt": recoveries + 1,
+                    "reason": capability_reason,
+                    "answerChars": len(str(final_text or "")),
+                    "nextRoutes": capability_route_names(allowed)[:8],
+                },
+            )
+            return instruction, recoveries + 1
 
     reason = recovery_reason(
         query=request.input.query,

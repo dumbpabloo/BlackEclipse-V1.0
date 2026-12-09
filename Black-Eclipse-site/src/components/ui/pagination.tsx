@@ -258,13 +258,18 @@ export function ServerPaginationFooter({
     <div className={cn("mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/10 pt-3", className)}>
       <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground">
         <span>
-          Showing <span className="font-mono font-semibold text-foreground">{from}</span>–
-          <span className="font-mono font-semibold text-foreground">{to}</span> of{" "}
-          <span className="font-mono font-semibold text-foreground">{total}</span> {label}
+          {count === 0 ? (
+            <>Showing <span className="font-mono font-semibold text-foreground">0</span> of{" "}
+              <span className="font-mono font-semibold text-foreground">{total}</span> {label}</>
+          ) : (
+            <>Showing <span className="font-mono font-semibold text-foreground">{from}</span>–
+              <span className="font-mono font-semibold text-foreground">{to}</span> of{" "}
+              <span className="font-mono font-semibold text-foreground">{total}</span> {label}</>
+          )}
         </span>
         {onLimit ? <PageSizeInput pageSize={limit} max={maxPageSize} onCommit={onLimit} /> : null}
       </div>
-      {pageCount > 1 && (
+      {count > 0 && pageCount > 1 && (
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           <Button variant="outline" size="sm" className="h-7 cursor-pointer rounded-lg px-2"
             onClick={() => onOffset(0)} disabled={disabled || page === 1} aria-label="First page">
