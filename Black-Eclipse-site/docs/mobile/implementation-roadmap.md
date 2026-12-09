@@ -88,7 +88,7 @@ mobile/
     plugins/secure-store/           # or stronghold fallback
 ```
 
-**Reuses:** `ghost.ts`, `ghost-mood.ts`, `state.ts` helpers, `icons`, translator,
+**Reuses:** `pixel.ts`, `ghost-mood.ts`, `state.ts` helpers, `icons`, translator,
 token block from `globals.css`, fonts.
 
 **Dependencies:** React 19, Vite, Tailwind v4, zustand, wouter, Phosphor icons,

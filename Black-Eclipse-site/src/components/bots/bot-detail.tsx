@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { BotAvatar } from '@/components/bots/bot-avatar';
 import { BotTradingSection } from '@/components/bots/bot-trading-section';
-import { GhostCustomizer } from '@/components/bots/ghost-customizer';
+import { PixelCustomizer } from '@/components/bots/pixel-customizer';
 import { ScheduleEditor } from '@/components/bots/schedule-editor';
 import { RunBehaviourEditor } from '@/components/bots/run-behaviour-editor';
 import { downloadBot } from '@/lib/bots/transfer';
@@ -216,11 +216,12 @@ export function BotDetail({ bot, busy, refreshKey = 0, onClose, onChanged, onRun
 
       {editingAvatar && (
         <div className="p-4">
-          <GhostCustomizer
+          <PixelCustomizer
             spec={spec}
             onChange={(next) => setAvatar(bot.id, next)}
             onRandomize={() => randomize(bot.id)}
             onReset={() => resetAvatar(bot.id)}
+            onDone={() => setEditingAvatar(false)}
           />
         </div>
       )}

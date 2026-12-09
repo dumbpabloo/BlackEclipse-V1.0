@@ -27,8 +27,7 @@ import {
 } from '@/lib/harness/clients/automation-browser';
 import { isDesk } from '@/lib/bots/desk';
 import { duplicateBot } from '@/lib/bots/duplicate';
-import { useSeedFinancePack } from '@/lib/bots/finance-bots';
-import { useSeedEur1mBot } from '@/lib/bots/trading/eur-1m-seed';import { forgetBotLocally, forgetBotMemory } from '@/lib/bots/purge';
+import { forgetBotLocally, forgetBotMemory } from '@/lib/bots/purge';
 import { useBotsStore } from '@/lib/bots/bots-store';
 import { useHydrateBotAvatars } from '@/lib/bots/avatar-store';
 import { useBotGroupsStore, useHydrateBotGroups } from '@/lib/bots/groups-store';
@@ -58,8 +57,6 @@ export function BotsScreen({ active = true }: { active?: boolean }) {
 
   const groups = useBotGroupsStore((s) => s.groups);
   const createGroup = useBotGroupsStore((s) => s.createGroup);
-  const financePack = useSeedFinancePack();
-  const eurBot = useSeedEur1mBot();
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [institutionOpen, setInstitutionOpen] = useState(false);
@@ -194,30 +191,6 @@ export function BotsScreen({ active = true }: { active?: boolean }) {
     [setCreateOpen, hydrate, select],
   );
 
-  // Templates render inside the Create Bot dialog (one entry point, not six
-  // buttons on an empty page). The dialog closes first so the destination
-  // surface (desk builder, committee, seeded room) is not stacked on top of it.
-  const useTemplate = useCallback(
-    (template: 'desk' | 'institution' | 'finance' | 'eur1m') => {
-      setCreateOpen(false);
-      if (template === 'desk') {
-        setEditDesk(null);
-        setDeskOpen(true);
-        return;
-      }
-      if (template === 'institution') {
-        setInstitutionOpen(true);
-        return;
-      }
-      if (template === 'finance') {
-        void financePack.seed();
-        return;
-      }
-      void eurBot.seed();
-    },
-    [financePack, eurBot, setCreateOpen],
-  );
-
   return (
     <div className="bots-text-scope flex h-full min-h-0 w-full flex-col">
       {(actionError || error) && (
@@ -283,7 +256,6 @@ export function BotsScreen({ active = true }: { active?: boolean }) {
         existingNames={bots.map((b) => b.name)}
         bots={bots}
         onCreated={handleCreated}
-        onUseTemplate={useTemplate}
       />
 
       {/* Institution committee — seeds the seats and runs the durable pipeline. */}

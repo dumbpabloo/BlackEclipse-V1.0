@@ -1,4 +1,4 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 /* â”€â”€ Portfolio builder layout flow â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -303,172 +303,108 @@ html:not(.dark) .ws-glass {
     animation: none;
   }
 }
-/* â”€â”€ Live ghost avatar â€” ambient life â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
- * `GhostAvatar` is a pure SVG drawing; `LiveGhostAvatar` adds motion without
- * changing it. Three layers:
- *   â€¢ breathe â€” the body gently rises and falls            (ghostBreathe)
- *   â€¢ blink   â€” the eyes close for a beat                  (ghostBlink)
- *   â€¢ gaze    â€” the eyes ease toward the cursor, driven by  --look-x / --look-y
- *               custom properties set in JS (no re-render)
- *   â€¢ poke    â€” a small squash-and-rebound on click        (ghostPoke)
- * Everything is scoped under `.be-ghost-live[data-active]`, so the static
- * `GhostAvatar` used in lists and rows never animates, and off-screen faces are
- * inert. All of it sits inside the standard reduce-motion / animations-off kill
- * switches below â€” there is no exemption for the face. */
-.be-ghost-live[data-active] .be-ghost__body {
+/* ── Live pixel character ────────────────────────────────────────────────────
+ * `PixelAvatar` is a pure SVG character; `LivePixelAvatar` adds ambient life
+ * (breathe / blink / talk) plus a click bounce. The animation is scoped to
+ * `.be-pixel-live[data-active]`, so static
+ * avatars in lists stay inert and off-screen characters cost nothing. All of it
+ * sits inside the standard reduce-motion / animations-off kill switches. */
+/* A dark suit on a dark glass card needs a quiet edge; a light-theme portrait
+ * gets the same treatment in reverse. */
+html.dark .be-pixel {
+  filter: drop-shadow(0 0 0.7px rgba(255, 255, 255, 0.30));
+}
+html:not(.dark) .be-pixel {
+  filter: drop-shadow(0 0 0.7px rgba(0, 0, 0, 0.24));
+}
+.be-pixel-live[data-active] .be-pixel__body {
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  animation: ghostBreathe 4.6s ease-in-out infinite;
+  animation: pixelBreathe 4.6s ease-in-out infinite;
 }
-.be-ghost-live[data-active] .be-ghost__eyes {
+.be-pixel-live[data-active] .be-pixel__eyes {
   transform-box: fill-box;
   transform-origin: 50% 50%;
-  animation: ghostBlink 5.2s ease-in-out infinite;
+  animation: pixelBlink 5.2s ease-in-out infinite;
 }
-/* An already-closed eye style (happy ^^, sleepy lines) must not blink. */
-.be-ghost-live[data-active] .be-ghost[data-eyes-closed] .be-ghost__eyes {
+.be-pixel-live[data-active] .be-pixel[data-eyes-closed] .be-pixel__eyes {
   animation: none;
 }
-.be-ghost-live[data-interactive] .be-ghost__gaze {
-  transform: translate(    calc(var(--look-x, 0) * 3px),    calc(var(--look-y, 0) * 2.4px)  );
-  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.be-ghost-live[data-poke] .be-ghost {
+.be-pixel-live[data-poke] .be-pixel {
   transform-origin: 50% 100%;
-  animation: ghostPoke 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: pixelPoke 600ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-@keyframes ghostBreathe {
-  0%,  100% {
-    transform: scaleY(1);
-  }
-  50% {
-    transform: scaleY(1.025);
-  }
+@keyframes pixelBreathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.015); }
 }
-@keyframes ghostBlink {
-  0%,  90%,  100% {
-    transform: scaleY(1);
-  }
-  93% {
-    transform: scaleY(0.08);
-  }
-  96% {
-    transform: scaleY(1);
-  }
+@keyframes pixelBlink {
+  0%, 90%, 100% { transform: scaleY(1); }
+  93% { transform: scaleY(0.12); }
+  96% { transform: scaleY(1); }
 }
-@keyframes ghostPoke {
-  0% {
-    transform: scale(1, 1);
-  }
-  30% {
-    transform: scale(1.08, 0.9);
-  }
-  60% {
-    transform: scale(0.96, 1.05);
-  }
-  100% {
-    transform: scale(1, 1);
-  }
+@keyframes pixelPoke {
+  0% { transform: scale(1, 1); }
+  30% { transform: scale(1.06, 0.94); }
+  60% { transform: scale(0.97, 1.03); }
+  100% { transform: scale(1, 1); }
 }
-/* â”€â”€ Live ghost avatar â€” moods â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
- * The face expression for the agent's turn, driven by `data-mood` (see
- * `lib/bots/ghost-mood.ts`). Only the live, active wrapper is affected. The
- * gaze/eye transforms for a mood are scoped with :not([data-interactive]) so a
- * cursor-tracking face keeps following the pointer instead of snapping to a pose. */
-/* thinking â€” eyes lift, a slow ponder */
-.be-ghost-live[data-active]:not([data-interactive]) .be-ghost[data-mood="thinking"] .be-ghost__gaze {
-  transform: translateY(-2.6px);
+/* Pixel moods — `thinking`, `working`, `speaking`, `waiting`, `happy`, `sad`. */
+.be-pixel-live[data-active] .be-pixel[data-mood="thinking"] .be-pixel__eyes {
+  transform: translateY(-1px);
 }
-.be-ghost-live[data-active] .be-ghost[data-mood="thinking"] .be-ghost__body {
-  animation: ghostBreathe 3.4s ease-in-out infinite;
+.be-pixel-live[data-active] .be-pixel[data-mood="thinking"] .be-pixel__body {
+  animation: pixelBreathe 3.4s ease-in-out infinite;
 }
-/* working â€” eyes dart side to side */
-.be-ghost-live[data-active]:not([data-interactive]) .be-ghost[data-mood="working"] .be-ghost__gaze {
-  animation: ghostDart 1.15s ease-in-out infinite;
+.be-pixel-live[data-active] .be-pixel[data-mood="working"] .be-pixel__eyes {
+  animation: pixelDart 1.15s ease-in-out infinite;
 }
-.be-ghost-live[data-active] .be-ghost[data-mood="working"] .be-ghost__eyes {
-  animation: ghostBlink 2.6s ease-in-out infinite;
-}
-/* speaking â€” the mouth moves */
-.be-ghost-live[data-active] .be-ghost[data-mood="speaking"] .be-ghost__mouth {
+.be-pixel-live[data-active] .be-pixel[data-mood="speaking"] .be-pixel__mouth {
   transform-box: fill-box;
   transform-origin: 50% 45%;
-  animation: ghostTalk 0.44s ease-in-out infinite;
+  animation: pixelTalk 0.44s ease-in-out infinite;
 }
-/* waiting â€” eyes up and patient */
-.be-ghost-live[data-active]:not([data-interactive]) .be-ghost[data-mood="waiting"] .be-ghost__gaze {
-  transform: translateY(-2px);
+.be-pixel-live[data-active] .be-pixel[data-mood="waiting"] .be-pixel__eyes {
+  animation: pixelBlink 6s ease-in-out infinite;
 }
-.be-ghost-live[data-active] .be-ghost[data-mood="waiting"] .be-ghost__eyes {
-  animation: ghostBlink 6s ease-in-out infinite;
-}
-/* happy â€” a little hop and a squint */
-.be-ghost-live[data-active] .be-ghost[data-mood="happy"] {
+.be-pixel-live[data-active] .be-pixel[data-mood="happy"] {
   transform-origin: 50% 100%;
-  animation: ghostHop 0.62s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: pixelHop 0.62s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.be-ghost-live[data-active] .be-ghost[data-mood="happy"] .be-ghost__eyes {
+.be-pixel-live[data-active] .be-pixel[data-mood="happy"] .be-pixel__eyes {
   transform-box: fill-box;
   transform-origin: 50% 55%;
-  animation: ghostSquint 0.62s ease-in-out;
+  animation: pixelSquint 0.62s ease-in-out;
 }
-/* sad â€” a droop */
-.be-ghost-live[data-active] .be-ghost[data-mood="sad"] .be-ghost__body {
+.be-pixel-live[data-active] .be-pixel[data-mood="sad"] .be-pixel__body {
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  animation: ghostDroop 4.4s ease-in-out infinite;
+  animation: pixelDroop 4.4s ease-in-out infinite;
 }
-.be-ghost-live[data-active]:not([data-interactive]) .be-ghost[data-mood="sad"] .be-ghost__gaze {
-  transform: translateY(2.6px);
+.be-pixel-live[data-active] .be-pixel[data-mood="sad"] .be-pixel__eyes {
+  animation: pixelBlink 7s ease-in-out infinite;
 }
-.be-ghost-live[data-active] .be-ghost[data-mood="sad"] .be-ghost__eyes {
-  animation: ghostBlink 7s ease-in-out infinite;
+@keyframes pixelDart {
+  0%, 100% { transform: translateX(-1px); }
+  50% { transform: translateX(1px); }
 }
-@keyframes ghostDart {
-  0%,  100% {
-    transform: translateX(-2.6px);
-  }
-  50% {
-    transform: translateX(2.6px);
-  }
+@keyframes pixelTalk {
+  0%, 100% { transform: scaleY(0.72); }
+  50% { transform: scaleY(1.22); }
 }
-@keyframes ghostTalk {
-  0%,  100% {
-    transform: scaleY(0.72);
-  }
-  50% {
-    transform: scaleY(1.24);
-  }
+@keyframes pixelHop {
+  0% { transform: translateY(0) scale(1, 1); }
+  35% { transform: translateY(-2.5px) scale(0.98, 1.03); }
+  70% { transform: translateY(0) scale(1.03, 0.97); }
+  100% { transform: translateY(0) scale(1, 1); }
 }
-@keyframes ghostHop {
-  0% {
-    transform: translateY(0) scale(1, 1);
-  }
-  35% {
-    transform: translateY(-5px) scale(0.96, 1.05);
-  }
-  70% {
-    transform: translateY(0) scale(1.05, 0.95);
-  }
-  100% {
-    transform: translateY(0) scale(1, 1);
-  }
+@keyframes pixelSquint {
+  0%, 100% { transform: scaleY(1); }
+  40% { transform: scaleY(0.5); }
 }
-@keyframes ghostSquint {
-  0%,  100% {
-    transform: scaleY(1);
-  }
-  40% {
-    transform: scaleY(0.5);
-  }
-}
-@keyframes ghostDroop {
-  0%,  100% {
-    transform: translateY(0) scaleY(1);
-  }
-  50% {
-    transform: translateY(1.6px) scaleY(0.985);
-  }
+@keyframes pixelDroop {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(1px) scaleY(0.99); }
 }
 /* â”€â”€ Effort slider "Ultra" stop â€” an ENERGY fill â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
  * The top stop of the composer's model-intelligence slider. Everything is drawn
@@ -668,6 +604,44 @@ html:not(.dark) .ws-glass {
 * {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+/* Large dialogs (New bot): only the body scrolls, so the bar must
+   sit fully inside the glass card � a full-height bar on the dialog itself
+   painted over the rounded corners and read as a stray line. Track stays
+   invisible; the thumb is inset so it never touches the card edge. */
+.bots-dialog-scroll {
+  /* `auto` (not `thin`) is deliberate: Chromium switches to the OS scrollbar �
+     with its up/down arrow buttons � as soon as scrollbar-width/-color are set,
+     ignoring the ::-webkit-scrollbar rules below. Overriding the global `*`
+     thin/colored declaration is what keeps the custom, button-less bar. */
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+.bots-dialog-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.bots-dialog-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+/* Windows Chrome still paints the native up/down arrow buttons once the bar is
+   customised; they read as stray triangles at the body's top-right corner. */
+.bots-dialog-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.bots-dialog-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.bots-dialog-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
+  background-clip: padding-box;
 }
 /* Chat composer: the only visible scrollbar sits inside the glass input, so it   needs its own inset, low-contrast treatment â€” otherwise the 6px global thumb   crowds the text and the action buttons. Keep it short and hugging the right   edge with breathing room above/below. */
 .chat-composer-scroll {

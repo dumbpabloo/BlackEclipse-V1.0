@@ -1,34 +1,30 @@
-// ── LiveGhostAvatar ──────────────────────────────────────────────────────────
-// The animated layer on top of the pure `GhostAvatar` drawing. The drawing never
-// changes; this wrapper adds ambient life (blink / breathe) and, when asked,
-// interactivity (the eyes follow the cursor; a click gives a little bounce).
-//
-// Cheap by construction: animation only runs while the face is on screen (an
-// IntersectionObserver gates it), and all motion is CSS keyframes that the
-// repo's existing reduce-motion / animations-off kill switches silence. Static
-// `GhostAvatar` remains the right choice for lists, icons and rows.
+// ── LivePixelAvatar ──────────────────────────────────────────────────────────
+// The animated layer on top of the pure `PixelAvatar` drawing. It adds ambient
+// life (breathe / blink / talk) and, when asked, a click bounce. Cheap by
+// construction: animation only runs while the avatar is on screen, and all
+// motion is CSS keyframes that the repo's reduce-motion / animations-off kill
+// switches silence. Static `PixelAvatar` remains the right choice for lists.
 
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { GhostAvatar, type GhostAvatarProps } from './ghost-avatar';
-import { useGhostGaze } from '@/lib/bots/use-ghost-gaze';
+import { PixelAvatar, type PixelAvatarProps } from './pixel-avatar';
 
-export interface LiveGhostAvatarProps extends GhostAvatarProps {
-  /** Eyes ease toward the cursor and a click gives a small bounce. */
+export interface LivePixelAvatarProps extends PixelAvatarProps {
+  /** A click gives a small squash-and-rebound. */
   interactive?: boolean;
   /** Only animate while scrolled into view. Default true. */
   inViewOnly?: boolean;
 }
 
-export function LiveGhostAvatar({
+export function LivePixelAvatar({
   interactive = false,
   inViewOnly = true,
   className,
   mood,
   ...rest
-}: LiveGhostAvatarProps) {
+}: LivePixelAvatarProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const [active, setActive] = useState(!inViewOnly);
   const [poking, setPoking] = useState(false);
@@ -48,8 +44,6 @@ export function LiveGhostAvatar({
     return () => io.disconnect();
   }, [inViewOnly]);
 
-  useGhostGaze(ref, interactive && active);
-
   useEffect(() => {
     if (!poking) return;
     const id = window.setTimeout(() => setPoking(false), 620);
@@ -59,7 +53,7 @@ export function LiveGhostAvatar({
   return (
     <span
       ref={ref}
-      className="be-ghost-live inline-flex"
+      className="be-pixel-live inline-flex"
       data-active={active ? '' : undefined}
       data-interactive={interactive ? '' : undefined}
       data-poke={poking ? '' : undefined}
@@ -73,10 +67,10 @@ export function LiveGhostAvatar({
           : undefined
       }
     >
-      <GhostAvatar
+      <PixelAvatar
         {...rest}
         mood={active ? mood : undefined}
-        className={cn('be-ghost--live', className)}
+        className={cn('be-pixel--live', className)}
       />
     </span>
   );
