@@ -135,6 +135,16 @@ Updates are **published**: the repository is
 `"published": true`. A live check verifies the newest signed manifest and offers
 it as soon as it is newer than the running build.
 
+**v0.4.37 is the current release** (2026-12-09, tagged from the merge of
+`ui/unslop-audit-fixes`). It ships the installable data-source presets, the
+pixel-character bot creator, the packaged-Python/updater gate and the app-wide
+unslop pass. A tag build attaches the Windows installer and the build archive
+(and the macOS `.dmg` when a macOS runner is available); the signed manifest
+lists exactly the assets that were attached, with `--merge-existing` when both
+platforms are present. The commit, per-asset sizes and digests are recorded
+here after the manifest is signed and uploaded; do not infer an asset from the
+tag alone.
+
 **v0.4.36 is published** (2026-12-07, signed with key id `47e545f302249385`,
 commit `212d9228…`). It ships `builds` (`any` — `BlackEclipse-Build-0.4.36.zip`,
 24,370,225 bytes, buildId `55HyvGo3Wu-UCzd1NkzCB`, lockHash `38d8b429…`) and
@@ -286,7 +296,7 @@ would fail with "Could not reach the update service", which is worse than an
 honest "not published yet".
 
 Because the manifest is a release asset, it must be re-signed and re-uploaded for
-**every** release. The current published one describes v0.4.36 - bump, re-sign,
+**every** release. The current published one describes v0.4.37 - bump, re-sign,
 re-upload, then publish the draft, in that order.
 
 > Keeping the **source** private forever means there is nothing for `black update`
