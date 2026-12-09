@@ -50,6 +50,70 @@ const VENDOR_PY = path.join(ROOT, "scripts", "vendor", "python");
 // Packs contain compiled wheels, so they are per target. The manifest records
 // which target an archive belongs to; a downloader requests the matching one.
 const TARGET = `${process.platform}-${process.arch}`;
+
+// python-build-standalone (macOS/Linux) installs into `lib/pythonX.Y/site-packages`;
+// the Windows embeddable zip uses `Lib/site-packages`. Hardcoding the Windows
+// layout meant pack extraction and junk pruning silently did nothing off Windows,
+// and — worse — no check noticed a packaged interpreter with no dependencies.
+function sitePackagesDir(root) {
+  if (process.platform === "win32") {
+    return path.join(root, "scripts", "vendor", "python", "Lib", "site-packages");
+  }
+  const lib = path.join(root, "scripts", "vendor", "python", "lib");
+  try {
+    const versionDir = fs
+      .readdirSync(lib)
+      .find((name) => /^python3\.\d+$/.test(name));
+    if (versionDir) return path.join(lib, versionDir, "site-packages");
+  } catch {
+    /* fall through to the pinned version */
+  }
+  return path.join(lib, "python3.12", "site-packages");
+}
+
+function vendoredPythonBin(root) {
+  return process.platform === "win32"
+    ? path.join(root, "scripts", "vendor", "python", "python.exe")
+    : path.join(root, "scripts", "vendor", "python", "bin", "python3");
+}
+
+/**
+ * A package that ships the interpreter but not the agent stack opens, serves
+ * HTTP, and then fails every agent turn with "runtime unavailable". That is
+ * exactly what the v0.4.34 macOS `.dmg` did (its site-packages held only pip),
+ * because nothing between provisioning and bundling verified the result.
+ *
+ * This is a hard gate, not a warning: an installer that cannot run the agent
+ * must never be published. `desktop-python-test.js` proves more (imports,
+ * tools, SQLite); this cheap import probe catches the missing-dependency case
+ * on every platform before the expensive pack/bundle steps.
+ */
+function verifyVendoredPython() {
+  const bin = vendoredPythonBin(APP);
+  if (!fs.existsSync(bin)) {
+    fail(
+      `the payload has no vendored Python (${path.relative(ROOT, bin)}). ` +
+        `Run scripts/setup-portable-python.js (macOS/Linux) or scripts/setup-embedded-python.js (Windows) first.`
+    );
+  }
+  const probe =
+    "import fastapi, uvicorn, langgraph, langchain_openai, langchain_anthropic, pydantic, mcp, jsonschema";
+  const result = spawnSync(bin, ["-c", probe], {
+    cwd: APP,
+    encoding: "utf8",
+    env: { ...process.env, PYTHONPATH: path.join(APP, "python"), PYTHONDONTWRITEBYTECODE: "1" },
+  });
+  if (result.status !== 0) {
+    const detail = `${result.stderr || result.stdout || ""}`.trim().split(/\r?\n/).slice(-6).join("\n");
+    fail(
+      `the vendored Python cannot import the agent stack — refusing to package.\n` +
+        `  interpreter: ${bin}\n` +
+        `  site-packages: ${sitePackagesDir(APP)}\n${detail ? `  ${detail.replace(/\n/g, "\n  ")}\n` : ""}` +
+        `  Fix: run \`npm run setup:python\` (or scripts/setup-portable-python.js) and package again.`
+    );
+  }
+  console.log("  verified: vendored Python imports the agent stack");
+}
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 
 const LINK = process.argv.includes("--link");
@@ -279,6 +343,7 @@ ensureSeedDatabase({ appDir: APP, rootDir: ROOT, fail });
 // 5c-2. Hard gate: a leaking installer is worse than a failed build.
 assertNoLocalState(APP, fail);
 console.log("  verified: no local state in the payload");
+verifyVendoredPython();
 
 // 5d. Permanent junk: tests, metadata and caches that never run at runtime.
 // Removing them cannot change behaviour — they are not imported.
@@ -306,7 +371,7 @@ function pruneJunk() {
   remove(path.join(APP, "python", "tests"));
 
   // Python package test suites and distribution metadata.
-  const sitePackages = path.join(APP, "scripts", "vendor", "python", "Lib", "site-packages");
+  const sitePackages = sitePackagesDir(APP);
   const walk = (dir) => {
     let entries;
     try {
@@ -350,7 +415,7 @@ const PACKS = {
 };
 
 function buildPacks() {
-  const sitePackages = path.join(APP, "scripts", "vendor", "python", "Lib", "site-packages");
+  const sitePackages = sitePackagesDir(APP);
   const packsRoot = path.join(DIST_PACKS);
   fs.mkdirSync(packsRoot, { recursive: true });
 

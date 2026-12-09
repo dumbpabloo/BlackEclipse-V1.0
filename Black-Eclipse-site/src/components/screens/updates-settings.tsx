@@ -84,9 +84,13 @@ export function UpdatesSettingsPanel() {
   const available = Boolean(
     status?.ok && status.available && latest && latest !== prefs.skippedVersion,
   );
-  // A packaged install has no checkout, but the shell can still run the verified
-  // installer runner. Only a window with no shell bridge is download-only.
-  const inAppUpdate = Boolean(available && status && (status.canSelfUpdate || shell));
+  // A packaged install has no checkout. It can update in place only when the
+  // manifest carries a signed installer for this platform and the shell can run
+  // it; otherwise the honest action is a download link (macOS had no
+  // darwin-arm64 entry, so the old check offered a button that always failed).
+  const inAppUpdate = Boolean(
+    available && status && (status.canSelfUpdate || (shell && status.installer)),
+  );
   const downloadOnly = Boolean(available && status && !inAppUpdate);
   const downloadHref = status?.installer?.url ?? status?.notesUrl ?? status?.downloadUrl ?? null;
   const ready =
