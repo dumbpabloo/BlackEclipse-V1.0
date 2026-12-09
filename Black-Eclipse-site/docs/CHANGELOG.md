@@ -6,6 +6,12 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-09
 
+- **test(size): re-pin the `graph.py` ratchet to the measured tree.** The
+  actionable-request routing and zero-tool refusal recovery added five lines to
+  `python/harness/graph.py`; the pinned budget moves 3061 → 3066 so the size
+  gate measures the released tree instead of failing on it. no doc change —
+  budget re-pin only.
+
 - **fix(updates): a published release surfaces in ~2 minutes, not ~15.** The
   verified-manifest cache in `src/lib/updates/core.ts` drops from 5 minutes to
   60 seconds, and `useUpdateStatus` rechecks every ~2 minutes while the window
