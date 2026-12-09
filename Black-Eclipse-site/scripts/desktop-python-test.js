@@ -26,7 +26,10 @@ const argApp = (() => {
   return i !== -1 ? process.argv[i + 1] : null;
 })();
 
-const APP = argApp || path.join(ROOT, "dist", "BlackEclipse", "app");
+// Resolve to an absolute path: spawnSync runs with cwd=APP, so a relative
+// `--app dist/BlackEclipse/app` would be resolved AGAIN against that cwd and
+// the interpreter would be ENOENT (the v0.4.37 gate found exactly that).
+const APP = path.resolve(argApp || path.join(ROOT, "dist", "BlackEclipse", "app"));
 
 const PYTHON_CANDIDATES = [
   path.join(APP, "scripts", "vendor", "python", "python.exe"),
@@ -168,6 +171,10 @@ const out = `${r.stdout || ""}\n${r.stderr || ""}`;
 const line = out.split("\n").find((l) => l.includes("__PROBE__"));
 if (!line) {
   console.error("[py-test] FAIL — the probe produced no result");
+  console.error(
+    `[py-test] exit=${r.status} signal=${r.signal || "none"} ` +
+      `error=${r.error ? r.error.message : "none"} bytes=${out.length}`,
+  );
   console.error(out.split("\n").slice(-20).join("\n"));
   process.exit(1);
 }
