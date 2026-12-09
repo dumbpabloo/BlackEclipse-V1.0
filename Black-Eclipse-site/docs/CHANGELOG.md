@@ -4,6 +4,34 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-09
+
+- **fix(harness): a model can no longer dead-end an actionable request with "I
+  can't".** A user on an OpenAI/ChatGPT (GPT-5) provider asked Eclipse for a
+  backtest and for a "London Strategic Edge" API integration; both turns ended in
+  a refusal. Root cause was system-level: the deterministic chat classifier read
+  casual phrasing ("do a backtest", "backtest my strategy", "make changes in
+  eclipse") as `not_code`, so the turn never received the quant/code surface, and
+  `answer_guard.recovery_reason` deliberately ignored refusals with zero tool
+  calls — exactly the shape a literal model produces. Fixes: `do`/`perform`/
+  `produce`/`develop`/`assemble` are now directives, a leading quant verb is a
+  `data_task`, and a change verb + Eclipse/codebase target is `code_change`
+  (`code/request_intent.py`). New model-agnostic `capability_no_tool_call`
+  recovery (`answer_guard.py` + `final_answer.py`) sends a zero-tool capability
+  refusal back once with only bound routes (`tool_search` → `load_tool_schema` →
+  `analysis_run` → `capability_request` → `capability_build` → `delegate` →
+  `clarify`); advice refusals and source restrictions stay final, and a
+  capability refusal after one exploratory tool now counts as a blocked route.
+  The classifier and the guard contain no provider/model branch, refusals are
+  matched through typographic-apostrophe normalisation, and a
+  provider-parametrized test runs the same recovery on OpenAI, Anthropic,
+  Google, DeepSeek, Groq, Ollama and a custom gateway.
+  The Eclipse prompt says never decline before trying a bound tool. Tests:
+  `python/tests/test_answer_guard.py`, `python/tests/test_code_request_intent.py`
+  (+ the zero-tool capability graph integration). docs updated:
+  `docs/harness/architecture.md`, `docs/harness/no-dead-ends.md`,
+  `docs/harness/failure-recovery.md`.
+
 ## 2026-12-08
 
 - **style(ui): fix pass on the audit findings + one button system.** Every
