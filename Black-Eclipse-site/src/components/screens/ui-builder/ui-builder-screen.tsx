@@ -273,7 +273,7 @@ export function UiBuilderScreen({ embedded = false }: { embedded?: boolean } = {
       <header className="flex flex-wrap items-center justify-between gap-3">
         {embedded ? null : (
           <div>
-            <h1 className="font-serif text-2xl font-semibold text-foreground">UI Builder</h1>
+            <h1 className="text-2xl font-semibold text-foreground">UI Builder</h1>
             <p className="text-xs text-muted-foreground">Compose pages, workspaces and widgets over the live UI runtime.</p>
           </div>
         )}

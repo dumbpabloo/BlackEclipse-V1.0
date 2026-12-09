@@ -73,7 +73,7 @@ export function CapabilityStudioScreen({
     <div className="flex h-full w-full flex-col gap-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-serif text-2xl font-semibold text-foreground">{t('studio.title')}</h1>
+          <h1 className="text-2xl font-semibold text-foreground">{t('studio.title')}</h1>
           <p className="max-w-3xl text-xs text-muted-foreground">{t('studio.subtitle')}</p>
         </div>
         <nav aria-label={t('studio.title')} className="glass-card-subtle flex flex-wrap items-center gap-1 rounded-xl border border-border/20 p-1">

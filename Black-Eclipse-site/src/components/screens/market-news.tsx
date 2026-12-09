@@ -576,7 +576,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
       <div ref={rootRef} data-keyboard-scope="Saved news" className="w-full flex flex-col gap-6 select-none">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <h2 className="text-lg font-serif font-semibold text-foreground flex items-center gap-2">
+            <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
               <Bookmark size={16} className="text-amber-400" weight="fill" /> Saved articles
             </h2>
             <p className="text-xs text-muted-foreground">Bookmarked snapshots — search, filter and page independently of the live feed.</p>
@@ -1271,7 +1271,7 @@ export function MarketNews({ onDiscussNews, fullPage = false, onNewsSentiment, s
     <div className="w-full flex flex-col glass-card border border-white/10 dark:border-white/5 rounded-2xl p-4 overflow-hidden relative">
       <div className="flex items-center gap-2 mb-4 shrink-0">
         <Newspaper className="text-primary w-4.5 h-4.5" />
-        <span className="font-serif text-sm font-semibold tracking-tight">AI Financial Briefings</span>
+        <span className="text-sm font-semibold tracking-tight">AI Financial Briefings</span>
       </div>
 
       {/* News list */}

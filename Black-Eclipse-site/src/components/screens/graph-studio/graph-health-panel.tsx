@@ -95,28 +95,28 @@ export function GraphHealthPanel() {
             )}
             <div className="grid grid-cols-2 gap-1.5">
               <div className="rounded-md border border-white/10 bg-white/[0.02] px-2 py-1.5">
-                <div className="text-[9.5px] tracking-wide text-muted-foreground">Runs</div>
+                <div className="text-[10px] tracking-wide text-muted-foreground">Runs</div>
                 <div className="text-[13px] text-foreground">{health.runs.total}</div>
-                <div className="text-[9.5px] text-muted-foreground">{health.runs.throughputPerHour}/h</div>
+                <div className="text-[10px] text-muted-foreground">{health.runs.throughputPerHour}/h</div>
               </div>
               <div className="rounded-md border border-white/10 bg-white/[0.02] px-2 py-1.5">
-                <div className="text-[9.5px] tracking-wide text-muted-foreground">Success</div>
+                <div className="text-[10px] tracking-wide text-muted-foreground">Success</div>
                 <div className="text-[13px] text-foreground">{pct(health.runs.successRate)}</div>
-                <div className="text-[9.5px] text-muted-foreground">of {health.runs.terminal} terminal</div>
+                <div className="text-[10px] text-muted-foreground">of {health.runs.terminal} terminal</div>
               </div>
               <div className="rounded-md border border-white/10 bg-white/[0.02] px-2 py-1.5">
-                <div className="text-[9.5px] tracking-wide text-muted-foreground">Duration p95</div>
+                <div className="text-[10px] tracking-wide text-muted-foreground">Duration p95</div>
                 <div className="text-[13px] text-foreground">{formatDuration(health.durationMs.p95)}</div>
-                <div className="text-[9.5px] text-muted-foreground">p50 {formatDuration(health.durationMs.p50)}</div>
+                <div className="text-[10px] text-muted-foreground">p50 {formatDuration(health.durationMs.p50)}</div>
               </div>
               <div className="rounded-md border border-white/10 bg-white/[0.02] px-2 py-1.5">
-                <div className="text-[9.5px] tracking-wide text-muted-foreground">Queue wait p95</div>
+                <div className="text-[10px] tracking-wide text-muted-foreground">Queue wait p95</div>
                 <div className="text-[13px] text-foreground">{formatDuration(health.queueWaitMs.p95)}</div>
-                <div className="text-[9.5px] text-muted-foreground">avg {formatDuration(health.queueWaitMs.avg)}</div>
+                <div className="text-[10px] text-muted-foreground">avg {formatDuration(health.queueWaitMs.avg)}</div>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-1 text-[9.5px] text-muted-foreground">
+            <div className="flex flex-wrap gap-1 text-[10px] text-muted-foreground">
               {Object.entries(health.runs.byStatus).map(([status, count]) => (
                 <span key={status} className="rounded border border-white/10 px-1.5 py-0.5">
                   {status} {count}
@@ -125,7 +125,7 @@ export function GraphHealthPanel() {
             </div>
 
             <div>
-              <div className="mb-1 text-[9.5px] tracking-wide text-muted-foreground">
+              <div className="mb-1 text-[10px] tracking-wide text-muted-foreground">
                 Node runs · {health.nodeRuns.total} · {health.nodeRuns.failed} failed · checkpoint{' '}
                 {pct(health.nodeRuns.checkpointRate)}
               </div>
@@ -142,7 +142,7 @@ export function GraphHealthPanel() {
             </div>
 
             <div>
-              <div className="mb-1 text-[9.5px] tracking-wide text-muted-foreground">Slowest node types</div>
+              <div className="mb-1 text-[10px] tracking-wide text-muted-foreground">Slowest node types</div>
               {health.slowestNodes.length === 0 ? (
                 <p className="text-[10px] text-muted-foreground">No node durations in this window.</p>
               ) : (
@@ -157,7 +157,7 @@ export function GraphHealthPanel() {
             </div>
 
             <div>
-              <div className="mb-1 text-[9.5px] tracking-wide text-muted-foreground">
+              <div className="mb-1 text-[10px] tracking-wide text-muted-foreground">
                 Recent watch alerts
               </div>
               {health.alerts.length === 0 ? (
@@ -184,7 +184,7 @@ export function GraphHealthPanel() {
             </div>
 
             {(health.truncated.runs || health.truncated.nodeRuns) && (
-              <p className="rounded border border-amber-500/20 bg-amber-500/5 px-2 py-1 text-[9.5px] text-amber-200">
+              <p className="rounded border border-amber-500/20 bg-amber-500/5 px-2 py-1 text-[10px] text-amber-200">
                 Bounded read hit its cap; figures cover the most recent rows only.
               </p>
             )}

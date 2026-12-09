@@ -137,7 +137,7 @@ function RibbonConfig({ onClose }: { onClose: () => void }) {
       <div className="absolute inset-0 bg-black/30" onClick={onClose} />
       <aside className="relative m-3 ml-auto flex h-fit max-h-[80vh] w-80 max-w-[90vw] flex-col self-start rounded-2xl border border-white/10 glass-card-strong text-foreground shadow-2xl">
         <div className="flex items-center justify-between border-b border-border/10 px-4 py-3">
-          <span className="font-serif text-sm font-semibold">Customize price ribbon</span>
+          <span className="text-sm font-semibold">Customize price ribbon</span>
           <button onClick={onClose} className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer" title="Close">
             <X size={14} />
           </button>

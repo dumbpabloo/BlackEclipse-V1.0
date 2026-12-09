@@ -55,7 +55,7 @@ export function NewLayoutDialog({
           <div className="flex items-start gap-3">
             <IconBadge icon={LayoutGrid} size="sm" />
             <div className="min-w-0">
-              <h2 className="font-serif text-lg font-semibold text-foreground">New layout</h2>
+              <h2 className="text-lg font-semibold text-foreground">New layout</h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Give it a name and pick a starting preset. You can rearrange every widget afterwards.
               </p>

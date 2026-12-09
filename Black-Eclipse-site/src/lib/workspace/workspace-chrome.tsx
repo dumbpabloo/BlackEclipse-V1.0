@@ -34,7 +34,7 @@ export function ConfirmGhost({ onConfirm }: { onConfirm: () => void }) {
       className="w-full rounded-2xl border-2 border-dashed border-primary/70 bg-primary/10 px-4 py-3 flex items-center gap-2 animate-fade-in cursor-pointer text-left"
     >
       <GripVertical size={14} className="text-primary shrink-0" />
-      <span className="font-serif text-sm font-semibold text-primary truncate">Click again to confirm</span>
+      <span className="text-sm font-semibold text-primary truncate">Click again to confirm</span>
     </button>
   );
 }
@@ -133,7 +133,7 @@ export function EmptyMainZone({ dragging, grabbedId, isAdding, onPlace }: {
       )}
     >
       <Sparkles size={22} className="text-primary/70" />
-      <span className="font-serif text-sm font-semibold text-foreground">Centre is empty</span>
+      <span className="text-sm font-semibold text-foreground">Centre is empty</span>
       <span className="px-6 text-[11px] text-muted-foreground">
         {grabbedId
           ? 'Click here to place the held widget'

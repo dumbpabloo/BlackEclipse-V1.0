@@ -147,7 +147,7 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
             {data.label}
           </span>
           <span
-            className="mt-0.5 block truncate text-[9.5px] leading-none text-muted-foreground"
+            className="mt-0.5 block truncate text-[10px] leading-none text-muted-foreground"
             title={`${CATEGORY_LABEL[data.category]} Â· ${data.description}`}
           >
             {data.description}
@@ -180,7 +180,7 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
       </div>
 
       {unmet.length > 0 && (
-        <div className="relative z-10 border-t border-amber-400/20 bg-amber-400/[0.06] px-3 py-1 text-[9.5px] leading-tight text-amber-200/90">
+        <div className="relative z-10 border-t border-amber-400/20 bg-amber-400/[0.06] px-3 py-1 text-[10px] leading-tight text-amber-200/90">
           Connect {unmet.join(', ')}
         </div>
       )}
@@ -246,7 +246,7 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
                   {data.webhook.lastStatus ?? 'never received'}
                 </span>
               </div>
-              <div className="mt-0.5 truncate font-mono text-[9.5px] text-muted-foreground" title={data.webhook.endpoint}>
+              <div className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground" title={data.webhook.endpoint}>
                 {webhookPathLabel(data.webhook.endpoint)}
               </div>
               {data.webhook.lastError && (
@@ -310,7 +310,7 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
             event.stopPropagation();
             data.onToggleExpanded?.(id);
           }}
-          className="nodrag nopan relative z-10 flex w-full items-center gap-1.5 border-t border-black/10 px-3 py-1 text-left text-[9.5px] text-muted-foreground transition-colors hover:text-foreground dark:border-white/10"
+          className="nodrag nopan relative z-10 flex w-full items-center gap-1.5 border-t border-black/10 px-3 py-1 text-left text-[10px] text-muted-foreground transition-colors hover:text-foreground dark:border-white/10"
         >
           {data.expanded ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
           {data.expanded
@@ -345,7 +345,7 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
       {data.inputs.length > 1 && data.inputs.map((port, index) => (
         <span
           key={`in-label-${port.id}`}
-          className="pointer-events-none absolute left-[-9px] z-10 -translate-x-full -translate-y-1/2 whitespace-nowrap rounded bg-background/80 px-1 text-[8.5px] font-medium leading-none text-muted-foreground backdrop-blur-sm"
+          className="pointer-events-none absolute left-[-9px] z-10 -translate-x-full -translate-y-1/2 whitespace-nowrap rounded bg-background/80 px-1 text-[10px] font-medium leading-none text-muted-foreground backdrop-blur-sm"
           style={{ top: handleTop(index, data.inputs.length) }}
         >
           {port.name}
@@ -372,7 +372,7 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
         <span
           key={`out-label-${port.id}`}
           className={cn(
-            'pointer-events-none absolute right-[-9px] z-10 max-w-[64px] translate-x-full -translate-y-1/2 truncate whitespace-nowrap rounded px-1 text-[8.5px] font-medium leading-none backdrop-blur-sm',
+            'pointer-events-none absolute right-[-9px] z-10 max-w-[64px] translate-x-full -translate-y-1/2 truncate whitespace-nowrap rounded px-1 text-[10px] font-medium leading-none backdrop-blur-sm',
             port.kind === 'control'
               ? 'bg-background/85 text-foreground/90'
               : 'bg-background/70 text-muted-foreground',
@@ -417,13 +417,13 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
             {typeof test.durationMs === 'number' && <span>Â· {test.durationMs} ms</span>}
           </div>
           {test.error && (
-            <p className="mt-1 rounded bg-rose-500/10 px-1.5 py-1 text-[9.5px] text-rose-200">
+            <p className="mt-1 rounded bg-rose-500/10 px-1.5 py-1 text-[10px] text-rose-200">
               {test.error}
             </p>
           )}
           {test.outputs && (
             <details className="mt-1">
-              <summary className="cursor-pointer text-[8.5px] tracking-normal text-muted-foreground">
+              <summary className="cursor-pointer text-[10px] tracking-normal text-muted-foreground">
                 Output Â· {Object.keys(test.outputs).length}
               </summary>
               <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded bg-black/25 p-1.5 font-mono text-[10px] leading-relaxed text-slate-300">

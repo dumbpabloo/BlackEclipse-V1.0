@@ -228,7 +228,7 @@ function OutputRow({
           )}
           {single && entry?.codePreview && (
             <div className="mt-1 overflow-hidden rounded-md border border-white/10 bg-black/15">
-              <div className="flex items-center gap-2 px-2 py-1 text-[9.5px] tracking-wide text-muted-foreground/55">
+              <div className="flex items-center gap-2 px-2 py-1 text-[10px] tracking-wide text-muted-foreground/55">
                 <span className="font-mono">{entry.codePreview.language}</span>
                 <span className="text-muted-foreground/35">·</span>
                 <span>{entry.codePreview.text.split('\n').length} line(s)</span>

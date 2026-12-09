@@ -51,8 +51,8 @@ function statusLine(child: DelegationChildView): string {
 }
 
 // The same Bot glyph the ChatBot nav item uses. Delegated parts are one Eclipse
-// agent working in parallel, not distinct "bot faces", so the generated ghost
-// avatar was misleading (and the user asked for the nav icon).
+// agent working in parallel, not distinct "bot faces", so a generated avatar
+// was misleading (and the user asked for the nav icon).
 function AgentFace({ size = 32 }: { size?: number }) {
   return <Bot size={Math.round(size * 0.58)} aria-hidden />;
 }

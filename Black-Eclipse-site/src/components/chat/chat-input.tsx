@@ -36,9 +36,9 @@ import { isLongPaste } from '@/lib/chat/paste';
 import { originLabel, describeSource, type FileRef } from '@/lib/chat/file-sources';
 import type { FileOrigin } from '@/lib/chat/session-types';
 import { BotAvatar } from '@/components/bots/bot-avatar';
-import { GhostAvatar } from '@/components/bots/ghost-avatar';
+import { PixelAvatar } from '@/components/bots/pixel-avatar';
 import { avatarFor, useBotAvatarStore, useHydrateBotAvatars } from '@/lib/bots/avatar-store';
-import { ghostSpecFromId } from '@/lib/bots/ghost';
+import { pixelSpecFromId } from '@/lib/bots/pixel';
 import { useT } from '@/lib/i18n/use-t';
 import { isKeyboardScopeVisible } from '@/lib/keyboard';
 import { CHAT_FOCUS_EVENT } from '@/hooks/use-chat-focus-keybind';
@@ -740,7 +740,7 @@ export function ChatInput({
                   ) : (
                     <span className="min-w-0 flex-1 truncate">{file.name}</span>
                   )}
-                  <span className="shrink-0 rounded-full bg-accent/40 px-1.5 py-0.5 text-[8.5px] font-medium tracking-wide text-muted-foreground/70">
+                  <span className="shrink-0 rounded-full bg-accent/40 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-muted-foreground/70">
                     {originLabel(file.origin)}
                   </span>
                   {onRemoveAttachment && (
@@ -756,7 +756,7 @@ export function ChatInput({
                   )}
                 </span>
                 <span
-                  className="min-w-0 truncate pl-[18px] font-mono text-[9.5px] text-muted-foreground/60"
+                  className="min-w-0 truncate pl-[18px] font-mono text-[10px] text-muted-foreground/60"
                   title={file.sourcePath ?? source}
                 >
                   {file.sourcePath ?? source}
@@ -785,7 +785,7 @@ export function ChatInput({
               title={m.kind === 'group' ? `Group chat · ${m.description}` : m.description || m.name}
             >
               {m.kind === 'group'
-                ? <GhostAvatar spec={ghostSpecFromId(m.id)} size={16} title={m.name} />
+                ? <PixelAvatar spec={pixelSpecFromId(m.id)} size={16} title={m.name} />
                 : <BotAvatar botId={m.id} spec={avatarFor(mentionAvatars, m.id)} size={16} title={m.name} />}
               @{m.name}
               <span className="ml-0.5 rounded-full bg-accent/40 px-1.5 py-0.5 text-[10px] tracking-wide text-muted-foreground/70">
@@ -840,7 +840,7 @@ export function ChatInput({
       <form ref={formRef} onSubmit={handleSubmit} aria-busy={busy} data-voice={voiceActive ? 'active' : undefined} data-shell={shellMode ? 'active' : undefined} className={cn('relative flex flex-col w-full glass-composer border rounded-3xl px-1.5 sm:px-3 py-1.5 shadow-lg shadow-black/20 transition-colors overflow-visible', shellMode ? 'border-primary/45' : 'border-white/10 dark:border-white/5 focus-within:border-primary')}>
         <div className={cn('relative', voiceActive && 'h-[84px]')}>
           {shellMode && (
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0 px-2 pt-1.5 font-mono text-[9.5px] tracking-wide text-primary/80">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0 px-2 pt-1.5 font-mono text-[10px] tracking-wide text-primary/80">
               <Terminal size={11} />
               <span>Shell</span>
               <span className="normal-case tracking-normal text-muted-foreground/60">

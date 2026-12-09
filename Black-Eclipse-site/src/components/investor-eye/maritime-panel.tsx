@@ -162,9 +162,9 @@ export function MaritimePanel({
                       : nearbyCount > 0 ? SEVERITY_COLORS[topSeverity] : 'rgba(148,163,184,0.45)',
                   }}
                 />
-                <span className="truncate text-[9.5px] font-medium text-foreground/90">{node.name}</span>
+                <span className="truncate text-[10px] font-medium text-foreground/90">{node.name}</span>
               </div>
-              <div className="truncate pl-2.5 font-mono text-[7.5px] text-muted-foreground/55">
+              <div className="truncate pl-2.5 font-mono text-[10px] text-muted-foreground/55">
                 {node.latest != null
                   ? `${MARITIME_STATUS_LABEL[node.status]} · ${node.country ?? node.iso3 ?? '—'}`
                   : nearbyCount > 0
@@ -197,7 +197,7 @@ export function MaritimePanel({
         )}
       </div>
 
-      <div className="mt-1.5 flex items-start gap-1 border-t border-white/[0.06] pt-1.5 text-[7.5px] leading-relaxed text-muted-foreground/45">
+      <div className="mt-1.5 flex items-start gap-1 border-t border-white/[0.06] pt-1.5 text-[10px] leading-relaxed text-muted-foreground/45">
         <Ship size={9} className="mt-0.5 shrink-0" />
         <span>{payload.attribution} · {payload.disclaimer}</span>
       </div>

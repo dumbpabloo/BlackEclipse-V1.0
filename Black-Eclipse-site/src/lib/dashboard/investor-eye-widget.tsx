@@ -110,7 +110,7 @@ export function InvestorEyeWidget({ placement }: { placement: WidgetPlacement })
       <div className="flex items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <ScanEye size={13} className="shrink-0 text-primary" />
-          <h3 className="font-serif text-sm font-semibold text-foreground truncate">Investor Eye</h3>
+          <h3 className="text-sm font-semibold text-foreground truncate">Investor Eye</h3>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <Dot source={t.source} loading={loading} />

@@ -211,7 +211,7 @@ export function TablesScreen({ onOpenDataSources }: { onOpenDataSources?: () => 
                     </span>
                   </span>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[9.5px] text-muted-foreground">
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
                   <span className="rounded-full border border-white/10 px-1.5 py-0.5">{table.columnCount} columns</span>
                   <span className="rounded-full border border-white/10 px-1.5 py-0.5">{table.rowCount} rows</span>
                   <span className="flex items-center gap-1"><Clock size={9} /> {relativeDate(table.updatedAt)}</span>

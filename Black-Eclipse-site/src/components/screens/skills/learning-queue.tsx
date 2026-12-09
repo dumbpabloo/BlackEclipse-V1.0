@@ -102,7 +102,7 @@ export function LearningQueue({
                 </div>
                 <div className="text-right shrink-0">
                   <p className="text-[10px] text-muted-foreground">confidence</p>
-                  <p className="font-serif text-lg font-semibold text-foreground tabular-nums">{(candidate.confidence * 100).toFixed(0)}%</p>
+                  <p className="text-lg font-semibold text-foreground tabular-nums">{(candidate.confidence * 100).toFixed(0)}%</p>
                 </div>
               </div>
 
