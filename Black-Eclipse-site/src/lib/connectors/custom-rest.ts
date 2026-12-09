@@ -168,22 +168,34 @@ function authHeaders(auth: AuthConfig, secret?: string, username?: string): Reco
   }
 }
 
-function classifyError(err: unknown): { state: TestResult["state"]; message: string; status?: number } {
+function scrubSecret(text: string, secret?: string): string {
+  if (!secret) return text;
+  return text.split(secret).join("***");
+}
+
+function classifyError(err: unknown, secret?: string): { state: TestResult["state"]; message: string; status?: number } {
   if (err instanceof OutboundError) {
+    const message = scrubSecret(err.message, secret);
     switch (err.code) {
       case "blocked_host":
-        return { state: "ERROR", message: err.message };
+        return { state: "ERROR", message };
       case "timeout":
-        return { state: "ERROR", message: err.message };
+        return { state: "ERROR", message };
       case "too_large":
-        return { state: "ERROR", message: err.message };
+        return { state: "ERROR", message };
       case "redirect":
-        return { state: "ERROR", message: err.message };
+        return { state: "ERROR", message };
       default:
-        return { state: "ERROR", message: err.message };
+        return { state: "ERROR", message };
     }
   }
-  return { state: "ERROR", message: err instanceof Error ? err.message : String(err) };
+  if (err instanceof CustomRestConfigError) {
+    return { state: "ERROR", message: scrubSecret(err.message, secret) };
+  }
+  return {
+    state: "ERROR",
+    message: scrubSecret(err instanceof Error ? err.message : String(err), secret),
+  };
 }
 
 /** Injectable transport so tests never touch the network. */
@@ -204,6 +216,15 @@ export function buildCustomRestConnector(config: CustomConnectorConfig, deps: Cu
   function resolveSecret(): string | undefined {
     if (!config.authSecretEncrypted) return undefined;
     return decrypt(config.authSecretEncrypted);
+  }
+
+  /** A decryption failure must never turn into a thrown error in the catch path. */
+  function resolveSecretSafe(): string | undefined {
+    try {
+      return resolveSecret();
+    } catch {
+      return undefined;
+    }
   }
 
   async function perform(values: Record<string, string>, timeoutMs?: number) {
@@ -268,7 +289,7 @@ export function buildCustomRestConnector(config: CustomConnectorConfig, deps: Cu
           sample,
         };
       } catch (err) {
-        const { state, message, status } = classifyError(err);
+        const { state, message, status } = classifyError(err, resolveSecretSafe());
         return { ok: false, state, message, httpStatus: status };
       }
     },
@@ -323,7 +344,7 @@ export function buildCustomRestConnector(config: CustomConnectorConfig, deps: Cu
           latencyMs,
         };
       } catch (err) {
-        const { message } = classifyError(err);
+        const { message } = classifyError(err, resolveSecretSafe());
         const code =
           err instanceof CustomRestConfigError
             ? "invalid_config"
