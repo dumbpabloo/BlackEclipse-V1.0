@@ -104,7 +104,7 @@ export function VolumeAnalyticsPanel({
         <div className="flex items-center gap-2.5">
           <IconBadge icon={BarChart3} size="sm" />
           <div>
-            <h2 className="font-serif text-lg font-semibold text-foreground">Volume Analytics</h2>
+            <h2 className="text-lg font-semibold text-foreground">Volume Analytics</h2>
             <p className="text-[10px] text-muted-foreground font-mono">
               {marketLabel} · {summary.instruments} of {summary.marketAssets} instruments trading
             </p>

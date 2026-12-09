@@ -1030,7 +1030,7 @@ function Overview() {
         {tiles.map((tile) => (
           <div key={tile.label} className="rounded-2xl border border-white/10 dark:border-white/5 glass-card p-4">
             <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{tile.label}</p>
-            <p className="mt-1.5 font-serif text-2xl font-semibold text-foreground tabular-nums">{tile.value}</p>
+            <p className="mt-1.5 text-2xl font-semibold text-foreground tabular-nums">{tile.value}</p>
             <p className="text-[10px] text-muted-foreground">{tile.sub}</p>
           </div>
         ))}

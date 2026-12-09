@@ -35,7 +35,7 @@ export function SectionShell({
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           {icon}
-          <h2 className="font-serif text-sm font-bold">{title}</h2>
+          <h2 className="text-sm font-bold">{title}</h2>
           {subtitle && <span className="text-[10px] font-mono text-muted-foreground">{subtitle}</span>}
         </div>
         {right}

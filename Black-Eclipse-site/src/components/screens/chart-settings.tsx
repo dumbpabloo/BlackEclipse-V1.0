@@ -215,7 +215,7 @@ export function ChartSettingsPanel() {
       <div>
         <div className="flex items-center gap-3">
           <IconBadge icon={ChartNoAxesCombined} size="sm" />
-          <h2 id="chart-settings-title" className="font-serif text-lg font-semibold">Charts</h2>
+          <h2 id="chart-settings-title" className="text-lg font-semibold">Charts</h2>
         </div>
         <p className="text-xs text-muted-foreground mt-2 leading-relaxed">Customize chart colors per widget type. Changes apply instantly and save locally in this browser on this device, without an account or server setup.</p>
         <p className="text-xs text-muted-foreground mt-2 leading-relaxed">Charts render with the native Eclipse engine; theme tokens apply to the chart, drawings and axes.</p>

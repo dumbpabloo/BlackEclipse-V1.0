@@ -106,7 +106,7 @@ export function WidgetLibrary({
       <div className={cn('absolute inset-0 transition-colors animate-fade-in', dragActive ? 'bg-transparent' : 'bg-black/20')} onClick={onClose} />
       <aside className={cn('relative flex w-96 max-w-[90vw] flex-col h-full glass-drawer shadow-2xl shadow-black/40 animate-slide-in transition-opacity', dragActive && 'opacity-70')}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-border/10">
-          <span className="font-serif text-sm font-semibold text-foreground">Add Widget</span>
+          <span className="text-sm font-semibold text-foreground">Add Widget</span>
           <button onClick={onClose} className="rounded-lg p-1 text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer">
             <X size={14} />
           </button>

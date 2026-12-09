@@ -350,7 +350,7 @@ export function FolderPicker({
         <div className="space-y-1 border-b border-border/30 px-4 py-2">
           {roots.length > 0 && (
             <div className="flex flex-wrap items-center gap-1">
-              <span className="mr-1 text-[9.5px] tracking-wide text-muted-foreground/50">Approved</span>
+              <span className="mr-1 text-[10px] tracking-wide text-muted-foreground/50">Approved</span>
               {roots.map((root) => (
                 <button
                   key={root.id}
@@ -378,14 +378,14 @@ export function FolderPicker({
                 >
                   {segment.label}
                 </button>
-                {index === all.length - 1 && <span className="text-[9.5px] text-primary/70">here</span>}
+                {index === all.length - 1 && <span className="text-[10px] text-primary/70">here</span>}
               </span>
             ))}
             {!path && <span className="text-muted-foreground/50">Filesystem roots</span>}
           </div>
           {recent.length > 0 && (
             <div className="flex flex-wrap items-center gap-1">
-              <span className="mr-1 text-[9.5px] tracking-wide text-muted-foreground/50">Recent</span>
+              <span className="mr-1 text-[10px] tracking-wide text-muted-foreground/50">Recent</span>
               {recent.map((entry) => (
                 <button
                   key={entry}

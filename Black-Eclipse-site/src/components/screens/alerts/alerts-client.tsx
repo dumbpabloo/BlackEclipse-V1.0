@@ -400,7 +400,7 @@ export function AlertsClient({ active = true }: { active?: boolean }) {
             <span className="text-[10px] font-bold text-muted-foreground tracking-normal flex items-center gap-1.5">
               <s.icon className="w-3 h-3" /> {s.label}
             </span>
-            <span className={cn("text-2xl md:text-3xl font-serif font-semibold", s.warn ? "text-rose-400" : "text-foreground")}>{s.value}</span>
+            <span className={cn("text-2xl md:text-3xl font-semibold", s.warn ? "text-rose-400" : "text-foreground")}>{s.value}</span>
             <span className="text-[10px] text-muted-foreground">{s.sub}</span>
           </div>
         ))}
@@ -500,7 +500,7 @@ function WatchTable({ alerts, onEdit, onTest, onToggle, onDelete, tableRef, rowA
     return (
       <div className={cn(PANEL, "p-10 text-center")}>
         <Bell className="mx-auto text-muted-foreground w-8 h-8 mb-3" />
-        <p className="text-sm font-serif font-semibold text-foreground">No watches yet</p>
+        <p className="text-sm font-semibold text-foreground">No watches yet</p>
         <p className="text-xs text-muted-foreground mt-1">Create a watch and it starts polling immediately.</p>
       </div>
     );
@@ -525,7 +525,7 @@ function WatchTable({ alerts, onEdit, onTest, onToggle, onDelete, tableRef, rowA
               className={cn("border-b border-border/10 last:border-0 hover:bg-accent/10 transition-colors", isSelected(a.id) && "bg-primary/10 ring-1 ring-inset ring-primary/40")}
             >
               <td className="px-5 py-3.5">
-                <span className="font-serif font-semibold text-sm">{a.name}</span>
+                <span className="font-semibold text-sm">{a.name}</span>
                 <div className="text-[10px] text-muted-foreground mt-0.5">{a.market} · {a.timeframe} · every {a.intervalSec}s</div>
               </td>
               <td className="px-5 py-3.5">
@@ -834,7 +834,7 @@ function AlertBuilder({ editing, onSaved, onCancel }: {
     <div className={cn(PANEL, "p-5 md:p-8 space-y-7 animate-fade-in-up")}>
       {/* Step 1 — basics */}
       <div className="space-y-4">
-        <h3 className="text-md font-serif font-semibold flex items-center gap-2">
+        <h3 className="text-md font-semibold flex items-center gap-2">
           <span className="w-5 h-5 rounded-full bg-primary/15 text-primary text-[10px] font-bold flex items-center justify-center">1</span>
           Basics
         </h3>
@@ -910,7 +910,7 @@ function AlertBuilder({ editing, onSaved, onCancel }: {
 
       {/* Step 2 — conditions */}
       <div className="space-y-4">
-        <h3 className="text-md font-serif font-semibold flex items-center gap-2">
+        <h3 className="text-md font-semibold flex items-center gap-2">
           <span className="w-5 h-5 rounded-full bg-primary/15 text-primary text-[10px] font-bold flex items-center justify-center">2</span>
           Conditions
         </h3>
@@ -921,7 +921,7 @@ function AlertBuilder({ editing, onSaved, onCancel }: {
 
       {/* Step 3 — polling + delivery */}
       <div className="space-y-4">
-        <h3 className="text-md font-serif font-semibold flex items-center gap-2">
+        <h3 className="text-md font-semibold flex items-center gap-2">
           <span className="w-5 h-5 rounded-full bg-primary/15 text-primary text-[10px] font-bold flex items-center justify-center">3</span>
           Polling &amp; Delivery
         </h3>

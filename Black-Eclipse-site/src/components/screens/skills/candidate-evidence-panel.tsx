@@ -212,7 +212,7 @@ export function CandidateEvidencePanel({
               <button
                 type="button"
                 onClick={() => void copyId()}
-                className="rounded-lg border border-border/50 px-2 py-0.5 text-[9.5px] text-muted-foreground transition hover:text-foreground"
+                className="rounded-lg border border-border/50 px-2 py-0.5 text-[10px] text-muted-foreground transition hover:text-foreground"
               >
                 {copied === "copied"
                   ? t("evolution.evidence.copied")

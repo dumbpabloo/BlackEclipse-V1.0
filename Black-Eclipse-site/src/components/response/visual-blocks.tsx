@@ -159,7 +159,7 @@ export function StatHeroBlock({ block }: { block: StatHeroBlockType }) {
                 </div>
                 {stat.provenance && (stat.provenance.source || stat.provenance.asOf) && (
                   <p
-                    className="mt-1 truncate text-[9.5px] text-muted-foreground/50"
+                    className="mt-1 truncate text-[10px] text-muted-foreground/50"
                     title={stat.provenance.method ?? stat.provenance.source}
                   >
                     {stat.provenance.source}
@@ -169,7 +169,7 @@ export function StatHeroBlock({ block }: { block: StatHeroBlockType }) {
                 )}
                 {stat.provenance?.formula && (
                   <p
-                    className="mt-0.5 truncate font-mono text-[9.5px] text-muted-foreground/60"
+                    className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground/60"
                     title={stat.provenance.formula}
                   >
                     {stat.provenance.formula}

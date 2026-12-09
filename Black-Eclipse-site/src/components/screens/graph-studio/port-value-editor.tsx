@@ -116,7 +116,7 @@ export function PortValueEditor({
             }}
             className={cn(INPUT, 'resize-y font-mono text-[10.5px]')}
           />
-          <div className="flex items-center gap-2 text-[9.5px]">
+          <div className="flex items-center gap-2 text-[10px]">
             {error ? <span className="text-rose-300">{error}</span> : <span className="text-muted-foreground">JSON · commit with Tab</span>}
             {value !== undefined && (
               <button type="button" onClick={() => { onChange(undefined); setText(''); setError(null); }} className="ml-auto text-muted-foreground/70 hover:text-foreground">

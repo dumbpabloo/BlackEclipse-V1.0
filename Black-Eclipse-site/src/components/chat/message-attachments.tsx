@@ -40,18 +40,18 @@ export function MessageAttachments({
                 {att.pasted ? 'Pasted text' : att.name}
               </span>
               {att.pasted && (
-                <span className="rounded-full border border-border/50 px-1 py-px text-[8.5px] font-medium tracking-wide text-muted-foreground">
+                <span className="rounded-full border border-border/50 px-1 py-px text-[10px] font-medium tracking-wide text-muted-foreground">
                   pasted
                 </span>
               )}
               {att.chars != null && (
-                <span className="font-mono text-[9.5px] text-muted-foreground">
+                <span className="font-mono text-[10px] text-muted-foreground">
                   {att.chars.toLocaleString()} chars
                 </span>
               )}
             </span>
             {att.pasted && (
-              <span className="block truncate font-mono text-[9.5px] text-muted-foreground/60">
+              <span className="block truncate font-mono text-[10px] text-muted-foreground/60">
                 {att.name}
               </span>
             )}
@@ -62,7 +62,7 @@ export function MessageAttachments({
             )}
           </span>
           {onOpen && (
-            <span className="shrink-0 self-center text-[9.5px] text-muted-foreground/60 group-hover/attachment:text-foreground">
+            <span className="shrink-0 self-center text-[10px] text-muted-foreground/60 group-hover/attachment:text-foreground">
               Open
             </span>
           )}

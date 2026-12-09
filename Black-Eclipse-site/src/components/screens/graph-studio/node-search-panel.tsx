@@ -247,7 +247,7 @@ export function NodeSearchPanel({
             placeholder="Search nodes…"
             className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground/70"
           />
-          <span className="shrink-0 rounded border border-white/10 px-1.5 py-0.5 text-[9.5px] text-muted-foreground">Esc</span>
+          <span className="shrink-0 rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-muted-foreground">Esc</span>
         </div>
         {hint && (
           <p className="shrink-0 border-b border-white/10 bg-white/[0.02] px-3 py-1.5 text-[10px] leading-snug text-muted-foreground">
@@ -264,7 +264,7 @@ export function NodeSearchPanel({
           )}
           {groups.map(([category, defs]) => (
             <div key={category} className="mb-2">
-              <div className="mb-1 px-2 text-[9.5px] font-semibold tracking-normal text-muted-foreground/70">
+              <div className="mb-1 px-2 text-[10px] font-semibold tracking-normal text-muted-foreground/70">
                 {CATEGORY_LABELS[category]}
               </div>
               <div className="space-y-0.5">
@@ -289,7 +289,7 @@ export function NodeSearchPanel({
                         <span className="block truncate text-[12.5px] font-medium text-foreground">{def.label}</span>
                         <span className="block truncate text-[10.5px] text-muted-foreground">{def.description}</span>
                       </span>
-                      <span className="shrink-0 text-right text-[9.5px] leading-tight text-muted-foreground/70">
+                      <span className="shrink-0 text-right text-[10px] leading-tight text-muted-foreground/70">
                         <span className="block">
                           {def.inputs.length} in · {def.outputs.length} out
                         </span>
@@ -304,7 +304,7 @@ export function NodeSearchPanel({
             </div>
           ))}
         </div>
-        <div className="flex shrink-0 items-center gap-3 border-t border-white/10 px-3 py-1.5 text-[9.5px] text-muted-foreground">
+        <div className="flex shrink-0 items-center gap-3 border-t border-white/10 px-3 py-1.5 text-[10px] text-muted-foreground">
           <span className="flex items-center gap-1"><CornerDownLeft size={10} /> add</span>
           <span>↑↓ navigate</span>
           <span className="ml-auto">{results.length} node{results.length === 1 ? '' : 's'}</span>

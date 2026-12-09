@@ -167,7 +167,7 @@ function SourceGroup({ group }: { group: { label: string; ids: string[] } }) {
   return (
     <div className="rounded-xl border border-border/10 glass-card-subtle overflow-hidden">
       <div className="flex items-center gap-3 px-5 py-4 glass-card-subtle border-b border-border/10">
-        <span className="font-serif text-lg md:text-xl font-semibold tracking-tight text-foreground">{group.label}</span>
+        <span className="text-lg md:text-xl font-semibold tracking-tight text-foreground">{group.label}</span>
         <span className="h-px flex-1 bg-border/20" />
         <span className="font-mono text-[10px] text-muted-foreground">{group.ids.length} sources</span>
       </div>

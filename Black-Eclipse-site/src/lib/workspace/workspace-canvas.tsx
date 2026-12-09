@@ -686,7 +686,7 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
       {isEmpty && (
         <div className="rounded-3xl glass-card p-12 text-center animate-fade-in-up">
           <Sparkles className="mx-auto text-primary" size={28} />
-          <h3 className="mt-3 font-serif text-lg text-foreground">This workspace is empty</h3>
+          <h3 className="mt-3 text-lg text-foreground">This workspace is empty</h3>
           <p className="mt-1 text-xs text-muted-foreground">Open <span className="font-bold text-primary">Customize</span> to add widgets and shape the layout.</p>
         </div>
       )}
@@ -772,7 +772,7 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
               style={{ width: activeWidth }}
             >
               <GripVertical size={14} className="text-primary shrink-0" />
-              <span className="font-serif text-sm font-semibold text-foreground truncate">
+              <span className="text-sm font-semibold text-foreground truncate">
                 {grabbedId ? grabStateRef.current.label : activeLabel}
               </span>
             </div>
@@ -822,7 +822,7 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
             style={{ width: 280 }}
           >
             <Plus size={14} className="text-primary shrink-0" />
-            <span className="font-serif text-sm font-semibold text-foreground truncate">{addingLabel ?? 'New widget'}</span>
+            <span className="text-sm font-semibold text-foreground truncate">{addingLabel ?? 'New widget'}</span>
           </div>
         </div>,
         document.body,

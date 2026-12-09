@@ -359,7 +359,7 @@ export function CommandPalette({ open, onClose, events, onRefresh }: CommandPale
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[10.5px] font-medium text-foreground/90">{item.label}</span>
-                      <span className="block truncate text-[8.5px] text-muted-foreground/60">{item.hint}</span>
+                      <span className="block truncate text-[10px] text-muted-foreground/60">{item.hint}</span>
                     </span>
                     <span className="shrink-0 font-mono text-[10px] text-muted-foreground/35">↵</span>
                   </button>

@@ -146,14 +146,14 @@ export function NodeTestPanel({
 
       <section>
         <div className="mb-1 flex items-center justify-between">
-          <span className="text-[9.5px] font-semibold tracking-normal text-muted-foreground">
+          <span className="text-[10px] font-semibold tracking-normal text-muted-foreground">
             Inputs
           </span>
           {canUseLast && (
             <button
               type="button"
               onClick={() => setText(lastSerialized)}
-              className="text-[9.5px] text-muted-foreground hover:text-foreground"
+              className="text-[10px] text-muted-foreground hover:text-foreground"
             >
               Use last run inputs
             </button>
@@ -165,7 +165,7 @@ export function NodeTestPanel({
           <>
             <div className="mb-1.5 flex flex-wrap gap-x-3 gap-y-0.5">
               {definition.inputs.map((port) => (
-                <span key={port.id} className="flex items-center gap-1 text-[9.5px] text-muted-foreground">
+                <span key={port.id} className="flex items-center gap-1 text-[10px] text-muted-foreground">
                   <span className="h-1.5 w-1.5 rounded-full" style={{ background: portColor(port.type) }} />
                   <span className="font-mono">{port.id}</span>
                   <span>· {port.type}</span>
@@ -207,7 +207,7 @@ export function NodeTestPanel({
 
       {result && (
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-[9.5px] text-muted-foreground">
+          <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             <span>succeeded</span>
             <span>· {result.durationMs} ms</span>
@@ -217,7 +217,7 @@ export function NodeTestPanel({
             )}
           </div>
           <div>
-            <div className="mb-1 text-[9.5px] font-semibold tracking-normal text-muted-foreground">
+            <div className="mb-1 text-[10px] font-semibold tracking-normal text-muted-foreground">
               Output
             </div>
             <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md border border-white/10 bg-black/30 p-2 font-mono text-[10px] leading-relaxed text-slate-300">
@@ -226,7 +226,7 @@ export function NodeTestPanel({
           </div>
           {result.logs.length > 0 && (
             <details>
-              <summary className="cursor-pointer text-[9.5px] tracking-normal text-muted-foreground">
+              <summary className="cursor-pointer text-[10px] tracking-normal text-muted-foreground">
                 Log ({result.logs.length})
               </summary>
               <div className="mt-1 space-y-0.5">
