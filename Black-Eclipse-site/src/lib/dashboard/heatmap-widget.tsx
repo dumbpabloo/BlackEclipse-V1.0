@@ -319,7 +319,7 @@ export function MarketHeatmapWidget({ placement }: { placement?: WidgetPlacement
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/10 pb-2.5">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <h3 className="font-serif text-sm font-semibold text-foreground truncate">Market Heatmap</h3>
+          <h3 className="text-sm font-semibold text-foreground truncate">Market Heatmap</h3>
           {data && !data.empty && (
             <span className={cn('font-mono text-[10px] font-bold', overall >= 0 ? 'text-emerald-400' : 'text-rose-400')}>
               {pctLabel(overall)}

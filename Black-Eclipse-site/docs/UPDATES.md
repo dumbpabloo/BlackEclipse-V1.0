@@ -1,7 +1,7 @@
 ---
 title: Updates & Release Signing
 status: Current
-last-verified: 2026-12-07
+last-verified: 2026-12-08
 ---
 
 # Updates & Release Signing
@@ -135,6 +135,16 @@ Updates are **published**: the repository is
 `"published": true`. A live check verifies the newest signed manifest and offers
 it as soon as it is newer than the running build.
 
+**v0.4.37 is the current release** (2026-12-09, tagged from the merge of
+`ui/unslop-audit-fixes`). It ships the installable data-source presets, the
+pixel-character bot creator, the packaged-Python/updater gate and the app-wide
+unslop pass. A tag build attaches the Windows installer and the build archive
+(and the macOS `.dmg` when a macOS runner is available); the signed manifest
+lists exactly the assets that were attached, with `--merge-existing` when both
+platforms are present. The commit, per-asset sizes and digests are recorded
+here after the manifest is signed and uploaded; do not infer an asset from the
+tag alone.
+
 **v0.4.36 is published** (2026-12-07, signed with key id `47e545f302249385`,
 commit `212d9228…`). It ships `builds` (`any` — `BlackEclipse-Build-0.4.36.zip`,
 24,370,225 bytes, buildId `55HyvGo3Wu-UCzd1NkzCB`, lockHash `38d8b429…`) and
@@ -169,8 +179,34 @@ and is the first release to carry a macOS asset on the tag build. It ships
 `BlackEclipse-Setup-0.4.34.exe`, 197,372,179 bytes, sha256 `3db0eefd…`). The
 draft also attached `BlackEclipse-mac-arm64.dmg` (253,164,733 bytes) and
 `BlackEclipse-Setup-0.4.34-full.exe`; macOS is a download, not a signed
-`installers` entry, because the packaged updater is Windows-only.
+`installers` entry, because the packaged updater was Windows-only when it
+shipped.
 `node scripts/update.js --check` reports `latest signed release: v0.4.34`.
+
+**The v0.4.34 macOS asset is broken for agent features.** The `.dmg` carries
+`app/scripts/vendor/python/bin/python3` but its
+`lib/python3.12/site-packages` holds only `pip`: the interpreter exists and the
+window opens, then every agent turn reports the Python runtime unavailable.
+Nothing in the release pipeline checked the packaged interpreter, so the
+`site-packages` directory was never noticed. `desktop-package.js` now runs an
+import probe against the vendored interpreter (fastapi, uvicorn, langgraph, the
+provider packages, pydantic, mcp, jsonschema) and fails packaging if it cannot,
+and the release workflow runs `desktop-python-test.js` on the assembled payload.
+Do not re-publish 0.4.34 for macOS; build a new macOS asset from a tag whose
+package step passes that gate. **Workaround for an affected install** (the app
+must be quit first):
+
+```bash
+APP="/Applications/Black Eclipse.app/Contents/MacOS/app"
+"$APP/scripts/vendor/python/bin/python3" -m pip install \
+  -r "$APP/python/requirements.txt" -r "$APP/python/analysis-requirements.txt"
+```
+
+**v0.4.35 and v0.4.36 have no macOS asset at all.** Their manifests advertise
+only `installers["win32-x64"]`, so a mac install cannot use the verified
+installer path. It also must not be offered one: `Update now` now appears only
+when a signed installer exists for the host platform (or the app has a
+checkout); otherwise the panel shows the release download link.
 
 **The macOS lane's first tag failed in Python provisioning.** `setup-python.js`
 looked only for `scripts/vendor/python/python.exe`, so on the macOS runner it
@@ -260,7 +296,7 @@ would fail with "Could not reach the update service", which is worse than an
 honest "not published yet".
 
 Because the manifest is a release asset, it must be re-signed and re-uploaded for
-**every** release. The current published one describes v0.4.36 - bump, re-sign,
+**every** release. The current published one describes v0.4.37 - bump, re-sign,
 re-upload, then publish the draft, in that order.
 
 > Keeping the **source** private forever means there is nothing for `black update`
@@ -324,8 +360,23 @@ gh release upload v0.4.0 release/stable.json --clobber
 # then sign — the digest must describe the file that is actually uploaded.
 ```
 
-Without `--build-*` the manifest still works: clients fall back to the
-checkout + build path. Signing the build is what makes updates work from a dirty
+A release that ships both Windows and macOS is signed in two passes. Sign the
+Windows installer into `release/stable.json` first, then add the macOS `.dmg`
+with the same command plus `--merge-existing --force`:
+
+```bash
+node scripts/update-sign.js \
+  --version 0.4.37 --channel stable --commit "$(git rev-parse v0.4.37^{commit})" \
+  --installer-file "dist/BlackEclipse-0.4.37-arm64.dmg" \
+  --installer-url "https://github.com/<org>/<repo>/releases/download/v0.4.37/BlackEclipse-mac-arm64.dmg" \
+  --installer-platform darwin-arm64 \
+  --out release/stable.json --merge-existing --force
+```
+
+Without `--merge-existing` the second run replaces the whole `installers` map
+(`update-sign.js` writes one entry per invocation), which is how a manifest can
+end up advertising macOS but not Windows. Without `--build-*` the manifest still
+works: clients fall back to the checkout + build path. Signing the build is what makes updates work from a dirty
 checkout without a compile, so a release that forgets it silently degrades to
 the slow, fragile path. `npm run release:build` prints every value the flags
 need.
@@ -634,8 +685,12 @@ Notes:
   verified `artifact` (path/name/sha256/bytes). The panel says "downloaded and
   verified" and does **not** offer "Restart Eclipse" — the installer owns the
   restart.
-- Windows only today, matching the desktop product. Other platforms fall back to
-  the release page.
+- Installer handoff is per platform: Windows runs the NSIS `.exe` through the
+  detached PowerShell helper; macOS opens the signed `.dmg` with `open` (the user
+  drags the app into Applications — nothing silently replaces a signed bundle);
+  Linux opens the `.deb` with `xdg-open`. A manifest with no entry for the host
+  loses the in-app button and shows the release download link instead, rather
+  than offering an update that can only fail.
 - `scripts/desktop-package.js` must ship `update-apply.js` and `update.js` in
   `app/scripts` (it copied only the bootstrap before) and stamps
   `app/package.json` with the install version; without both, a packaged install

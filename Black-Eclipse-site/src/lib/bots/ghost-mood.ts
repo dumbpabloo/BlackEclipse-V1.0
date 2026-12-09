@@ -2,7 +2,7 @@
 // What the bot's face is *feeling*, derived from the agent turn it is running.
 // This is the one vocabulary that turns the runtime's lifecycle (a
 // `ResponseStatus` or a normalized `HarnessUiEvent`) into a face expression the
-// `LiveGhostAvatar` renders as a CSS animation.
+// `LivePixelAvatar` renders as a CSS animation.
 //
 // Pure data + mapping — no React, no DOM. The visual meaning of each mood lives
 // in `globals.css` (`.be-ghost[data-mood="…"]`), so this module stays a pure,

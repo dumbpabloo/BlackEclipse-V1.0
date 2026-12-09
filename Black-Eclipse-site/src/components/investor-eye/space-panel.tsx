@@ -78,7 +78,7 @@ export function SpacePanel({
               onClick={() => onGlobeBrightness(level)}
               aria-pressed={globeBrightness === level}
               className={cn(
-                'flex-1 rounded border px-1.5 py-1 font-mono text-[7.5px] tracking-normal cursor-pointer',
+                'flex-1 rounded border px-1.5 py-1 font-mono text-[10px] tracking-normal cursor-pointer',
                 globeBrightness === level
                   ? 'border-primary/40 bg-primary/12 text-primary'
                   : 'border-white/10 text-muted-foreground/65 hover:text-foreground',
@@ -156,7 +156,7 @@ export function SpacePanel({
         </div>
       </div>
 
-      <div className="border-t border-white/[0.06] pt-1.5 text-[7.5px] leading-relaxed text-muted-foreground/45">
+      <div className="border-t border-white/[0.06] pt-1.5 text-[10px] leading-relaxed text-muted-foreground/45">
         {satellites?.attribution ?? 'TLEs: CelesTrak.'} {flights?.attribution ?? ''} Imagery: NASA GIBS (public domain).
       </div>
     </div>

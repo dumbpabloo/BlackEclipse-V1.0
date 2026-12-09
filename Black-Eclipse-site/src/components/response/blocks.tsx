@@ -289,7 +289,7 @@ export function MetricGridBlock({
               </div>
               {metric.provenance && (metric.provenance.source || metric.provenance.asOf) && (
                 <p
-                  className="mt-1 truncate text-[9.5px] text-muted-foreground/50"
+                  className="mt-1 truncate text-[10px] text-muted-foreground/50"
                   title={metric.provenance.method ?? metric.provenance.source}
                 >
                   {metric.provenance.source}
@@ -299,7 +299,7 @@ export function MetricGridBlock({
               )}
               {metric.provenance?.formula && (
                 <p
-                  className="mt-0.5 truncate font-mono text-[9.5px] text-muted-foreground/60"
+                  className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground/60"
                   title={metric.provenance.formula}
                 >
                   {metric.provenance.formula}

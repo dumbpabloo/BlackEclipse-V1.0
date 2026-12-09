@@ -80,7 +80,7 @@ export function BrowserPanelView({
             <p className="text-[11px] text-muted-foreground/70">
               No preview is running. Start a code preview or enter a loopback URL above.
             </p>
-            <p className="text-[9.5px] text-muted-foreground/40">Only 127.0.0.1 / localhost is allowed.</p>
+            <p className="text-[10px] text-muted-foreground/40">Only 127.0.0.1 / localhost is allowed.</p>
           </div>
         )}
       </div>

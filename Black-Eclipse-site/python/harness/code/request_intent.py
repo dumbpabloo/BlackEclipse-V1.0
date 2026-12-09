@@ -30,6 +30,12 @@ Confidence = Literal["certain", "likely"]
 _DIRECTIVE_VERBS = (
     "build", "create", "add", "fix", "refactor", "rename", "delete", "remove",
     "test", "run", "implement", "write", "update", "change", "modify", "make",
+    # Perform-style directives ("do a backtest", "perform a walk-forward",
+    # "produce a report generator"). The software-object gate below keeps
+    # "do a DCF" / "do a comparison" on the ordinary finance path, so these are
+    # safe to add: without them "do a backtest" read as not_code and the turn
+    # never received the code/quant surface.
+    "do", "perform", "produce", "develop", "assemble",
     "move", "edit", "wire", "hook", "patch", "repair", "debug", "upgrade",
     "generate", "rewrite", "extract", "support", "handle", "convert", "migrate",
     # file-system style directives: without them, "count the files on my desktop"
@@ -254,6 +260,37 @@ _INLINE_APP_GUARD = (
 
 
 
+# A bare quant/analysis verb at the START of the turn ("backtest my strategy",
+# "simulate this portfolio", "analyse the drawdown") is DATA work even without a
+# directive verb. The native quant engine and the analysis sandbox serve it;
+# without this rule the turn fell to `not_code` and the model had no route to the
+# engine — the live "do a backtest → it refuses" failure.
+_LEADING_DATA_WORK_RE = re.compile(
+    r"^(?:please\s+|can you\s+|could you\s+|would you\s+|help me\s+"
+    r"|i want you to\s+|i need you to\s+)?"
+    r"(?:(?:do|perform|run)\s+(?:me\s+)?(?:a|an|the)\s+)?"
+    r"(backtest|simulate|analy[sz]e|optimize|optimise|stress[- ]test|"
+    r"walk[- ]forward|monte[- ]carlo)\b",
+    re.IGNORECASE,
+)
+
+
+# The product's OWN code/source. A bare "changes" is too generic for
+# `_SOFTWARE_OBJECTS` (it would catch "market changes"), so the change verb and
+# an explicit target are required together. "make changes in eclipse" otherwise
+# fell to `not_code` and the turn had no write surface at all.
+_SELF_EDIT_RE = re.compile(
+    r"\b(?:in|to|into)\s+(?:the\s+)?eclipse\b"
+    r"|\beclipse(?:'s)?\s+(?:code|source|app|ui)\b"
+    r"|\b(?:the\s+)?(?:codebase|source code)\b",
+    re.IGNORECASE,
+)
+_CHANGE_VERBS = (
+    "change", "changes", "changed", "modify", "modifies", "modifying",
+    "edit", "edits", "editing", "update", "updates", "updating",
+)
+
+
 @dataclass(frozen=True)
 class CodeIntent:
     """The classifier's verdict. `confidence` is never a float and never shown."""
@@ -421,6 +458,15 @@ def classify_code_request(
             ("app_control", "app_surface"),
         )
 
+    # An explicit request to change Eclipse's own code/source. The pair (change
+    # verb + self target) keeps generic "market changes" on the finance path.
+    if _SELF_EDIT_RE.search(text) and _has_word(text, _CHANGE_VERBS):
+        return _verdict(
+            "code_change", "certain",
+            "The turn asks to change Eclipse's own code, so the code profile serves it.",
+            ("self_edit", "change_verb"),
+        )
+
     if _APP_CONTROL_FOLLOW_UP_RE.match(text.strip()):
         previous = _last_user_turn(history)
         if previous:
@@ -528,6 +574,16 @@ def classify_code_request(
             "code_change", "likely",
             "The turn reports something broken in software.",
             ("symptom",),
+        )
+
+    # A bare quant/analysis verb at the START is DATA work even with no directive
+    # verb or object ("backtest my strategy"). The native engine and sandbox
+    # serve it; `not_code` here is what left the model with no route at all.
+    if _LEADING_DATA_WORK_RE.search(text):
+        return _verdict(
+            "data_task", "certain",
+            "The turn asks for quantitative work, so the analysis sandbox is available.",
+            ("data_work", "leading_verb"),
         )
 
     # Data work — extracting, scraping, cleaning, transforming, computing. The

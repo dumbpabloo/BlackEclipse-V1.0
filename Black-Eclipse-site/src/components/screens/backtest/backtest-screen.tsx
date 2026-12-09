@@ -202,7 +202,7 @@ export function BacktestScreen() {
       <div className="glass-card flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
         <span className="h-6 w-1 shrink-0 rounded-full bg-primary" />
         <div className="min-w-0 flex-1">
-          <h1 className="font-serif text-xl font-semibold tracking-tight text-foreground">Backtest</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">Backtest</h1>
           <p className="font-mono text-[10px] text-muted-foreground">
             Deterministic quant engine · {state.strategies.length} strategies · {state.experiments.length} experiments
           </p>

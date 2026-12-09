@@ -8,9 +8,9 @@
 import { createPortal } from 'react-dom';
 import { Bot, FileText, Loader2, Users } from '@/lib/icons';
 import { BotAvatar } from '@/components/bots/bot-avatar';
-import { GhostAvatar } from '@/components/bots/ghost-avatar';
+import { PixelAvatar } from '@/components/bots/pixel-avatar';
 import { avatarFor } from '@/lib/bots/avatar-store';
-import { ghostSpecFromId, type GhostSpec } from '@/lib/bots/ghost';
+import { pixelSpecFromId, type PixelSpec } from '@/lib/bots/pixel';
 import { folderOf, type FileRef } from '@/lib/chat/file-sources';
 import type { MentionTarget } from '@/lib/bots/mentions';
 import { cn } from '@/lib/utils';
@@ -29,7 +29,7 @@ export interface MentionPaletteProps {
   onSelect: (option: MentionOption) => void;
   searching: boolean;
   listRef: React.RefObject<HTMLDivElement | null>;
-  avatars: Record<string, GhostSpec>;
+  avatars: Record<string, PixelSpec>;
 }
 
 export function MentionPalette({
@@ -111,7 +111,7 @@ export function MentionPalette({
             )}
           >
             {m.kind === 'group' ? (
-              <GhostAvatar spec={ghostSpecFromId(m.id)} size={18} title={m.name} />
+              <PixelAvatar spec={pixelSpecFromId(m.id)} size={18} title={m.name} />
             ) : (
               <BotAvatar botId={m.id} spec={avatarFor(avatars, m.id)} size={18} title={m.name} />
             )}

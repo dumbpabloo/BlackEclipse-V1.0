@@ -1,7 +1,7 @@
 ---
 title: Architecture
 status: Current
-last-verified: 2026-12-03
+last-verified: 2026-12-09
 ---
 
 # Architecture
@@ -1714,6 +1714,10 @@ fabricates demo data.
 | `runtime.ts` | `runCapability`, `syncCustomConnectors` |
 | `custom-rest.ts` | declarative REST connector (GET, `{{param}}` substitution) |
 | `draft.ts` | unsaved wizard-draft validation (shared by test + save) |
+| `presets.ts` | reviewed, installable connector contracts (e.g. London Strategic Edge) |
+| `install.ts` | one-action preset install; re-run UPDATES, never silently no-ops |
+| `ohlcv.ts` | canonical bar normalisation; refuses tick/quote payloads |
+| `fixtures/` | recorded provider contract(s), the source of truth for a preset |
 | `security.ts` | SSRF/IP classification, pinned DNS, capped body, safe GET |
 | `secrets.ts` | AES-GCM credential encryption + key resolution |
 | `mapping.ts` | `recordPath`, field coercion, `recordKey` dedup |
@@ -1734,6 +1738,33 @@ connect** (rebinding-safe; TLS/SNI preserved), `redirect: manual`, a streamed
 Single-node installs auto-generate `.connector-key` (gitignored); hosted
 deployments must set `CONNECTOR_SECRET_KEY` because an instance-local file would
 differ per instance. The browser sees only `hasSecret: boolean` after saving.
+Error messages are scrubbed of the resolved secret before they leave the
+connector, so a transport that quotes a header cannot echo the key either.
+
+**Installable presets.** A provider whose contract has been read from its own
+docs ships as a *preset* (`presets.ts`) rather than a runtime draft: the code is
+the reviewed artifact. `POST /api/data-sources/install` (`{presetId, secret?}`)
+creates the connector, or **updates** the one it already owns when run again —
+an omitted/blank key keeps the stored key. `GET /api/data-sources/presets` feeds
+the one-click onboarding card in Settings → Data Sources, so an empty registry
+is never a dead end. `GET /api/data-sources/candles?symbol=…` runs the connector
+and normalises its payload to `{timestamp, open, high, low, close, volume}`
+(`ohlcv.ts`); a tick/quote/order-book payload is refused `422 NOT_OHLCV` rather
+than passed through as bars.
+
+**London Strategic Edge (LSE Data 3.0).** The `lse-data` preset is verified
+against `github.com/londonstrategicedge/lse-data` (README + `docs/api.md`) and
+recorded in `fixtures/lse-api-contract.json`: host
+`https://download.londonstrategicedge.com`, every call `GET /v3/<call>`, key in
+the **`X-API-Key`** header, JSON candle rows from `/v3/preview`
+(`data=candles`), and `/v3/candles` is an alias of `/v3/export` that returns a
+CSV/Parquet **file**. Capabilities are limited to `OHLCV` and
+`CUSTOM_DATASET`. Because the free plan allows 60 calls/minute, one download at a
+time and 10 years of history, this preset serves **previews and catalogue
+lookups**, not a chart/backtest history feed; bulk history is LSE's databank
+export (Parquet/CSV) and live data is its WebSocket feed. A free key is
+personal-use only — company/fund use requires an LSE licence and the data may
+not be redistributed as a competing feed.
 
 **Data integrity.** Custom records live in `CustomDataset` /
 `CustomDatasetField` / `CustomDatasetRecord`. `(datasetId, recordKey)` is

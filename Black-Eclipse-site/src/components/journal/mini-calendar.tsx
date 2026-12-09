@@ -172,7 +172,7 @@ export function MiniCalendar({
   return (
     <div className="flex flex-col">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="font-serif text-sm font-semibold text-foreground">
+        <h3 className="text-sm font-semibold text-foreground">
           Last {effWeeks} Weeks
         </h3>
         <span className={cn('font-mono text-[10px] font-bold', total > 0 ? 'text-emerald-400' : total < 0 ? 'text-rose-400' : 'text-muted-foreground/70')}>

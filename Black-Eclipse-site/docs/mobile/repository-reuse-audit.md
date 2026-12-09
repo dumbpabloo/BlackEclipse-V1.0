@@ -35,7 +35,7 @@ memory service and shell are not reusable.
 | Path | What it is | Verdict | Mobile action / why |
 | --- | --- | --- | --- |
 | `src/lib/bots/state.ts` | Bot draft, schedule builders, cron/interval summaries, status labels/tones, filters/search, formatting, model pin | **REUSE** | Pure apart from a type-only import of `AutomationView`. Move to `packages/bot-personas` or copy with the type replaced by the contract `Bot`. Keeps `buildTrigger`, `draftFromBot`, `validateDraft`, `botModelPin`, `isBotAutomation` semantics. |
-| `src/lib/bots/ghost.ts` | `GhostSpec`, FNV-1a hash, mulberry32, deterministic face, palette, normalizer | **REUSE** | No DOM, no framework. Tested by `ghost.test.ts`. |
+| `src/lib/bots/pixel.ts` | `PixelSpec`, 64×64 authored role grids, FNV-1a hash, mulberry32, deterministic portrait, palettes, normalizer | **REUSE** | No DOM, no framework. Tested by `pixel.test.ts`. |
 | `src/lib/bots/ghost-mood.ts` | Response status/event → mood | **REUSE** | Type-only imports; map the mobile run events to the same eight moods. |
 | `src/lib/bots/mentions.ts` | Bot/group mention projection, ranking and parsing | **REUSE** | Pure; use for `@`-targeting in group rooms. |
 | `src/lib/bots/run-error-help.ts` | Static `errorClass` → what/fix/retryable | **REUSE** | Pure lookup; the mobile runtime must emit the same class names. |
@@ -43,7 +43,7 @@ memory service and shell are not reusable.
 | `src/lib/bots/chat-store.ts` | localStorage `be_bot_chat_v1`, zustand, 2 s mirror | **REBUILD** | Single-device SQLite replaces localStorage + envelope sync. Keep the `BotMessage` field semantics (`runId`, `scheduled`, `pendingApproval`, delegations). |
 | `src/lib/bots/groups-store.ts` | Room + transcript localStorage | **REBUILD** | SQLite tables. Keep the 2–6 member rule and per-member transcript behaviour. |
 | `src/lib/bots/bots-store.ts` | Bot cache, seen/pinned ledgers, 20 s poll of `/api/automations` | **REBUILD** | Local SQLite is the source; no polling. Keep the "seen execution" idea for unread state. |
-| `src/lib/bots/avatar-store.ts` | Ghost/image maps in localStorage | **REBUILD** | Persist avatar JSON and image path in `bots`. Image bytes go to the app data dir, not base64 in the DB. |
+| `src/lib/bots/avatar-store.ts` | Pixel/image maps in localStorage | **REBUILD** | Persist character JSON and image path in `bots`. Image bytes go to the app data dir, not base64 in the DB. |
 | `src/lib/bots/state-sync.ts` | Newest-timestamp-wins mirror to `/api/bots/state/[key]` | **DESKTOP-ONLY** | Exists only because a browser can be cleared. A single device DB is durable; no merge engine should be invented. |
 | `src/lib/bots/purge.ts` | Forget bot/group memory + local store cleanup | **ADAPT** | Becomes one transactional `delete_bot` / `delete_group` command with cascade, plus explicit FTS rebuild. |
 | `src/lib/bots/duplicate.ts` | Copy an automation server-side | **ADAPT** | Local `duplicate_bot` command; copy brain/objective/schedule/face, pause a copied schedule (same rule). |
@@ -80,9 +80,9 @@ memory service and shell are not reusable.
 
 | Path | What it is | Verdict | Mobile action / why |
 | --- | --- | --- | --- |
-| `src/components/bots/ghost-avatar.tsx` | Pure inline SVG face, `data-mood` | **REUSE** | React + `useId`/`useMemo` + `cn` only. No Next, no canvas. |
-| `src/components/bots/live-ghost-avatar.tsx` | Blink/breathe wrapper gated by `IntersectionObserver` | **REUSE** | Works in WKWebView/Android WebView; keep `prefers-reduced-motion`. |
-| `src/components/bots/bot-avatar.tsx` | Ghost or uploaded photo | **ADAPT** | Image source becomes a `file://`/asset URL from Rust, not a data URL; keep the ghost fallback. |
+| `src/components/bots/pixel-avatar.tsx` | Pure inline SVG 64×64 portrait, `data-mood` | **REUSE** | React + `useMemo` + `cn` only. No Next, no canvas. |
+| `src/components/bots/live-pixel-avatar.tsx` | Blink/breathe wrapper gated by `IntersectionObserver` | **REUSE** | Works in WKWebView/Android WebView; keep `prefers-reduced-motion`. |
+| `src/components/bots/bot-avatar.tsx` | Pixel portrait or uploaded photo | **ADAPT** | Image source becomes a `file://`/asset URL from Rust, not a data URL; keep the pixel fallback. |
 | `src/lib/chat/markdown.ts` | Dependency-free streaming markdown parser (tables, math, code) | **REUSE** | Pure and already tested. This is the single biggest UI reuse win. |
 | `src/components/chat/markdown.tsx` | Renderer for the parser | **EXTRACT + ADAPT** | Keep headings/lists/code/tables/math/links. Strip the `eclipse-response` fence: `ResponseFenceLazy` pulls `next/dynamic` (`src/components/response/response-view.tsx`). Optional later: replace with `React.lazy`. |
 | `src/lib/chat/math.tsx` + `katex` | Lazy KaTeX formula renderer | **REUSE** | Portable; ship `katex.css`. |

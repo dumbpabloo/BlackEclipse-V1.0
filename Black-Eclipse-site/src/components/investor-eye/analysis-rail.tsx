@@ -351,7 +351,7 @@ export function AnalysisRail({
                           style={{ backgroundColor: SEVERITY_COLORS[event.severity] }}
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 text-[9.5px] leading-snug text-foreground/85">
+                          <span className="line-clamp-2 text-[10px] leading-snug text-foreground/85">
                             {event.headline || event.title}
                           </span>
                           <span className="mt-0.5 flex items-center gap-1 font-mono text-[10px] text-muted-foreground/55">
@@ -411,7 +411,7 @@ export function AnalysisRail({
                   <span className="font-bold tracking-normal text-muted-foreground">Window</span>
                   <span className="font-mono text-muted-foreground/70">{state.windowHours}h · {state.events.length} events</span>
                 </div>
-                <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 font-mono text-[8.5px] text-muted-foreground/70">
+                <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 font-mono text-[10px] text-muted-foreground/70">
                   <span>provenance <b className="text-foreground/80">{state.status.provenance}</b></span>
                   <span>generated <b className="text-foreground/80">{relativeAge(state.generatedAt)}</b></span>
                   <span>retained <b className="text-foreground/80">{state.events.filter((e) => e.replayed).length}</b></span>
@@ -473,7 +473,7 @@ function Section({
 function Kpi({ label, value, tone = 'default' }: { label: string; value: string; tone?: 'default' | 'primary' | 'danger' | 'muted' }) {
   return (
     <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-1.5 py-1">
-      <div className="text-[7.5px] tracking-normal text-muted-foreground/60">{label}</div>
+      <div className="text-[10px] tracking-normal text-muted-foreground/60">{label}</div>
       <div className={cn(
         'mt-0.5 font-mono text-[12px] font-semibold',
         tone === 'primary' ? 'text-primary' : tone === 'danger' ? 'text-red-400' : tone === 'muted' ? 'text-muted-foreground/60' : 'text-foreground',

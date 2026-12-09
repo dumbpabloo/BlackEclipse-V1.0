@@ -99,7 +99,7 @@ function ImageChange({
 
   const panel = (label: string, src: string | null, missing: string) => (
     <div className="min-w-0 flex-1">
-      <div className="text-[9.5px] tracking-wide text-muted-foreground/55">{label}</div>
+      <div className="text-[10px] tracking-wide text-muted-foreground/55">{label}</div>
       {src ? (
         <img
           src={src}
@@ -116,7 +116,7 @@ function ImageChange({
     <div className="rounded-lg border border-border/40 bg-background/40 p-2 text-[10.5px]">
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-muted-foreground/80">{file.path.slice(file.path.lastIndexOf('/') + 1)}</span>
-        <span className="rounded border border-border/30 px-1 py-0.5 text-[9.5px] text-muted-foreground/60">
+        <span className="rounded border border-border/30 px-1 py-0.5 text-[10px] text-muted-foreground/60">
           {t('code.diff.imageChanged')}
         </span>
       </div>
@@ -459,7 +459,7 @@ export function DiffViewer({
               <details key={file.path} className="rounded-lg bg-background/40" open={selectedPath === file.path || comments.some((c) => c.path === file.path)}>
                 <summary className="cursor-pointer px-2 py-1 font-mono text-[10.5px] text-muted-foreground/80">
                   {file.path}
-                  <span className="ml-1.5 text-[9.5px]">
+                  <span className="ml-1.5 text-[10px]">
                     {file.additions > 0 && <span className="text-primary">+{file.additions}</span>}
                     {file.deletions > 0 && <span className="ml-0.5 text-destructive">-{file.deletions}</span>}
                   </span>

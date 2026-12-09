@@ -35,9 +35,9 @@ import { TtsButton } from './tts-button';
 import { useAutoSpeak } from '@/lib/tts';
 import { AI_OUTPUT_FULL } from '@/lib/legal/disclosure';
 import { BotAvatar } from '@/components/bots/bot-avatar';
-import { GhostAvatar } from '@/components/bots/ghost-avatar';
+import { PixelAvatar } from '@/components/bots/pixel-avatar';
 import { avatarFor, useBotAvatarStore } from '@/lib/bots/avatar-store';
-import { ghostSpecFromId } from '@/lib/bots/ghost';
+import { pixelSpecFromId } from '@/lib/bots/pixel';
 import type { ResponseMode, TurnError } from '@/lib/agent/response-model';
 
 /**
@@ -632,7 +632,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                     // main Eclipse agent — show who produced it.
                     <div className="mb-1 flex items-center gap-1.5">
                       {msg.author.kind === 'group'
-                        ? <GhostAvatar spec={ghostSpecFromId(msg.author.id)} size={18} title={msg.author.name} />
+                        ? <PixelAvatar spec={pixelSpecFromId(msg.author.id)} size={18} title={msg.author.name} />
                         : <BotAvatar botId={msg.author.id} spec={avatarFor(avatars, msg.author.id)} size={18} title={msg.author.name} />}
                       <span className="text-[11px] font-semibold text-muted-foreground">{msg.author.name}</span>
                     </div>
@@ -658,7 +658,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                               Something went wrong
                             </p>
                             {msg.error.code && (
-                              <span className="rounded-full border border-rose-500/25 bg-rose-500/10 px-1.5 py-px font-mono text-[9.5px] tracking-wide text-rose-300/80">
+                              <span className="rounded-full border border-rose-500/25 bg-rose-500/10 px-1.5 py-px font-mono text-[10px] tracking-wide text-rose-300/80">
                                 {msg.error.code}
                               </span>
                             )}

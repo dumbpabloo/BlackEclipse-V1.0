@@ -106,7 +106,7 @@ function ChartCard({ chart }: { chart: StockChart }) {
     <div className="min-w-0 rounded-xl border border-border/30 glass-card-subtle p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="font-serif text-xs font-bold">{chart.title}</h3>
+          <h3 className="text-xs font-bold">{chart.title}</h3>
           <p className="mt-0.5 text-[10px] text-muted-foreground">{chart.subtitle}</p>
         </div>
         <SourceBadge state={chart.provenance.state} sources={chart.provenance.sources} />

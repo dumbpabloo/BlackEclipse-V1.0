@@ -50,7 +50,7 @@ const invalidateTradingSnapshot = invalidateBrokerSnapshot;
 function WidgetHeader({ title, hint }: { title: string; hint?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-2 border-b border-border/10 pb-2.5 mb-3">
-      <h3 className="truncate font-serif text-sm font-semibold text-foreground">{title}</h3>
+      <h3 className="truncate text-sm font-semibold text-foreground">{title}</h3>
       {hint != null && <span className="shrink-0 font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
     </div>
   );

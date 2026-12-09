@@ -15,9 +15,9 @@ sources, and keep a durable record of what they did — on your machine, with yo
 
 <br />
 
-[![Download for Windows](.github/assets/download-windows.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) [![macOS (Browser Version)](.github/assets/download-macos-browser.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest) [![Linux (Browser Version)](.github/assets/download-linux.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest) [![Join the Discord](.github/assets/join-discord.svg)](https://discord.gg/vR6MPAYcuW)
+[![Download for Windows](.github/assets/download-windows.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) [![Download for macOS](.github/assets/download-macos.svg)](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest) [![Join the Discord](.github/assets/join-discord.svg)](https://discord.gg/vR6MPAYcuW)
 
-<sub>Windows 10/11 x64 · **macOS/Linux Browser Version** buttons open the latest GitHub Release in your browser, so they work on any device · Linux desktop is opt-in (not a supported installer yet) · unsigned installer — [verify the SHA-256](#install) first · [all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)</sub>
+<sub>Windows 10/11 x64 · macOS (Apple silicon) · Linux has no published installer yet · unsigned installer — [verify the SHA-256](#install) first · [all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases)</sub>
 
 <br />
 
@@ -147,11 +147,13 @@ capability instead of blocking the install.
 | Platform | File |
 |---|---|
 | Windows 10/11 (x64) | [BlackEclipse-Setup.exe](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest/download/BlackEclipse-Setup.exe) |
-| macOS / Linux (Browser Version) | [All releases in your browser](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest) |
+| macOS (Apple silicon) | [BlackEclipse-mac-arm64.dmg](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases/latest) |
+| Linux | Not published yet — no installer |
 
-[all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases). Linux
-desktop installers are opt-in and not a supported path yet; the browser link
-lists every asset the current release carries.
+[all releases](https://github.com/dumbpabloo/BlackEclipse-V1.0/releases). The
+macOS link opens the release page where the `.dmg` is attached; it is a native
+desktop app, not a web app. Linux desktop installers are opt-in and not a
+supported path yet.
 
 **On macOS, first open needs one extra step.** The `.dmg` is not notarised yet,
 so Gatekeeper says it cannot verify the developer. That is expected, not a
@@ -165,6 +167,12 @@ corrupt download:
    Terminal, then open it normally.
 
 The macOS build is Apple silicon only; an Intel Mac cannot run it.
+
+**Known issue: the v0.4.34 `.dmg` ships an incomplete Python runtime.** The app
+opens but agent features report the runtime unavailable. Use a newer macOS build
+once one is published; the repeat-download trap is that v0.4.35 and v0.4.36 have
+no macOS asset at all. See [the update notes](Black-Eclipse-site/docs/UPDATES.md)
+for the repair and release status.
 
 **Or install from a terminal** — the same artifact, verified and installed:
 

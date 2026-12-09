@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { IconBadge } from "@/components/layout/page-header";
 import { ProviderList } from "./provider-list";
+import { DataSourcePresets } from "./data-source-presets";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -483,7 +484,7 @@ export function DataSourcesPanel() {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-3">
             <IconBadge icon={Database} size="sm" />
-            <h2 className="font-serif text-lg font-semibold tracking-tight text-foreground">Data Sources</h2>
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">Data Sources</h2>
           </div>
           <p className="text-xs text-muted-foreground mt-2 leading-relaxed max-w-lg">
             Bring your own data API. Connected sources are stored in JDDS; custom data never overwrites
@@ -518,6 +519,10 @@ export function DataSourcesPanel() {
           settings section for the page they serve (AI Agent, Market Data,
           Integrations). See `provider-list.tsx`. */}
       <ProviderList categories={["custom"]} onOpenWizard={() => setWizardOpen(true)} />
+
+      <div className="h-6" />
+
+      <DataSourcePresets onInstalled={() => void Promise.all([load(), loadDatasets()])} />
 
       <div className="h-6" />
 
@@ -808,9 +813,11 @@ export function DataSourcesPanel() {
           <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading data sources…
         </p>
       ) : connectors.length === 0 ? (
-        <div className="rounded-2xl border border-border/20 glass-card p-8 text-center">
-          <p className="text-xs text-muted-foreground">
-            No operator data sources yet. Built-in sources (scraper, Binance crypto) are always available.
+        <div className="rounded-2xl border border-border/20 glass-card p-8 text-center space-y-2">
+          <p className="text-xs text-muted-foreground">No operator data sources yet.</p>
+          <p className="text-[11px] text-muted-foreground">
+            Connect a reviewed preset above, or add your own REST API with the wizard.
+            Built-in sources (scraper, Binance crypto) are always available.
           </p>
         </div>
       ) : (

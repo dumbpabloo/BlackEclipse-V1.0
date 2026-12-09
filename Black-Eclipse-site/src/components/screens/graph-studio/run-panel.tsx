@@ -60,11 +60,11 @@ function NodeRow({ nodeRun }: { nodeRun: NodeRunRecord }) {
       >
         <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', NODE_TONE[nodeRun.status])} />
         <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">{nodeRun.label || nodeRun.nodeId}</span>
-        {nodeRun.attempt > 1 && <span className="shrink-0 text-[9.5px] text-amber-300">×{nodeRun.attempt}</span>}
+        {nodeRun.attempt > 1 && <span className="shrink-0 text-[10px] text-amber-300">×{nodeRun.attempt}</span>}
         {typeof nodeRun.durationMs === 'number' && (
-          <span className="shrink-0 text-[9.5px] text-muted-foreground">{nodeRun.durationMs} ms</span>
+          <span className="shrink-0 text-[10px] text-muted-foreground">{nodeRun.durationMs} ms</span>
         )}
-        <span className="shrink-0 text-[9.5px] text-muted-foreground">{nodeRun.status}</span>
+        <span className="shrink-0 text-[10px] text-muted-foreground">{nodeRun.status}</span>
       </button>
       {open && (
         <div className="space-y-1.5 border-t border-white/10 px-2 py-1.5">
@@ -76,7 +76,7 @@ function NodeRow({ nodeRun }: { nodeRun: NodeRunRecord }) {
           )}
           {inputKeys.length > 0 && (
             <div>
-              <div className="text-[9.5px] tracking-wide text-muted-foreground">In</div>
+              <div className="text-[10px] tracking-wide text-muted-foreground">In</div>
               {inputKeys.map((key) => (
                 <div key={key} className="truncate font-mono text-[10px] text-slate-300">
                   {key}: {preview(nodeRun.inputs[key])}
@@ -86,7 +86,7 @@ function NodeRow({ nodeRun }: { nodeRun: NodeRunRecord }) {
           )}
           {outputKeys.length > 0 && (
             <div>
-              <div className="text-[9.5px] tracking-wide text-muted-foreground">Out</div>
+              <div className="text-[10px] tracking-wide text-muted-foreground">Out</div>
               {outputKeys.map((key) => (
                 <div key={key} className="truncate font-mono text-[10px] text-slate-300">
                   {key}: {preview(nodeRun.outputs[key])}
@@ -157,7 +157,7 @@ function StepDebugger({ run }: { run: GraphRunRecord }) {
         </select>
       </div>
 
-      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[9.5px] text-muted-foreground">
+      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
         <span className={cn('tracking-wide', selected.status === 'failed' ? 'text-rose-300' : 'text-slate-300')}>
           {selected.status}
         </span>
@@ -177,7 +177,7 @@ function StepDebugger({ run }: { run: GraphRunRecord }) {
       <div className="mt-1.5 space-y-1">
         {inputKeys.length > 0 && (
           <div>
-            <div className="text-[9.5px] tracking-wide text-muted-foreground">In</div>
+            <div className="text-[10px] tracking-wide text-muted-foreground">In</div>
             {inputKeys.map((key) => (
               <div key={key} className="break-words font-mono text-[10px] text-slate-300">
                 {key}: {preview(selected.inputs[key])}
@@ -187,7 +187,7 @@ function StepDebugger({ run }: { run: GraphRunRecord }) {
         )}
         {outputKeys.length > 0 && (
           <div>
-            <div className="text-[9.5px] tracking-wide text-muted-foreground">Out</div>
+            <div className="text-[10px] tracking-wide text-muted-foreground">Out</div>
             {outputKeys.map((key) => (
               <div key={key} className="break-words font-mono text-[10px] text-slate-300">
                 {key}: {preview(selected.outputs[key])}
@@ -202,11 +202,11 @@ function StepDebugger({ run }: { run: GraphRunRecord }) {
 
       {selected.events.length > 0 && (
         <div className="mt-1.5">
-          <div className="text-[9.5px] tracking-wide text-muted-foreground">
+          <div className="text-[10px] tracking-wide text-muted-foreground">
             Events ({selected.events.length})
           </div>
           {selected.events.map((event, eventIndex) => (
-            <div key={`${event.at}-${eventIndex}`} className="flex gap-1.5 font-mono text-[9.5px] text-muted-foreground">
+            <div key={`${event.at}-${eventIndex}`} className="flex gap-1.5 font-mono text-[10px] text-muted-foreground">
               <span className="shrink-0 text-slate-500">{event.kind}</span>
               <span className="min-w-0 flex-1 break-words">{event.message}</span>
             </div>
@@ -293,7 +293,7 @@ export function RunPanel({
 
       {inputOpen && (
         <div className="shrink-0 border-b border-white/10 px-3 py-2">
-          <label className="text-[9.5px] tracking-wide text-muted-foreground" htmlFor="run-input">
+          <label className="text-[10px] tracking-wide text-muted-foreground" htmlFor="run-input">
             Run input (JSON)
           </label>
           <textarea
@@ -359,7 +359,7 @@ export function RunPanel({
               </summary>
               <div className="mt-1 space-y-0.5">
                 {(run.events ?? []).map((event, index) => (
-                  <div key={`${event.at}-${index}`} className="flex gap-1.5 font-mono text-[9.5px] text-muted-foreground">
+                  <div key={`${event.at}-${index}`} className="flex gap-1.5 font-mono text-[10px] text-muted-foreground">
                     <span className="shrink-0 text-slate-500">{event.kind}</span>
                     <span className="min-w-0 flex-1 truncate">
                       {event.nodeId ? `${event.nodeId}: ` : ''}
@@ -370,7 +370,7 @@ export function RunPanel({
               </div>
             </details>
           )}
-          <div className="mt-3 flex items-center gap-1 text-[9.5px] text-muted-foreground">
+          <div className="mt-3 flex items-center gap-1 text-[10px] text-muted-foreground">
             <SquareArrowOutUpRight size={10} /> run {run.id}
           </div>
         </div>

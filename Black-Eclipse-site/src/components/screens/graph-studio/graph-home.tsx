@@ -318,7 +318,7 @@ export function GraphHome({
                 <span className="mt-1 line-clamp-2 min-h-[28px] block text-[10.5px] leading-snug text-muted-foreground">
                   {summary.description || 'No description.'}
                 </span>
-                <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3 text-[9.5px] text-muted-foreground">
+                <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3 text-[10px] text-muted-foreground">
                   <span className="rounded-md border border-white/10 bg-white/[0.03] px-1.5 py-0.5 font-medium">v{summary.currentVersion}</span>
                   <span className="flex items-center gap-1 rounded-md bg-white/[0.03] px-1.5 py-0.5"><Clock size={9} /> {relativeDate(summary.updatedAt)}</span>
                   {summary.tags.slice(0, 2).map((tag) => (

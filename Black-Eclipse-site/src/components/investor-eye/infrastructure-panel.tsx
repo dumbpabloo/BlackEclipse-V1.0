@@ -95,7 +95,7 @@ export function InfrastructurePanel() {
         </div>
       </div>
 
-      <div className="border-t border-white/[0.06] pt-1.5 text-[7.5px] leading-relaxed text-muted-foreground/45">
+      <div className="border-t border-white/[0.06] pt-1.5 text-[10px] leading-relaxed text-muted-foreground/45">
         {INFRASTRUCTURE_ATTRIBUTION}. {CABLE_ATTRIBUTION} Regional context only, not a site-level survey.
       </div>
     </div>

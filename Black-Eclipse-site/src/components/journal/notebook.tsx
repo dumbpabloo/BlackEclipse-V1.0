@@ -59,7 +59,7 @@ export function JournalNotebook() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="font-serif text-lg font-semibold text-foreground flex items-center gap-2"><StickyNote size={16} className="text-primary" /> Notebook</h2>
+        <h2 className="text-lg font-semibold text-foreground flex items-center gap-2"><StickyNote size={16} className="text-primary" /> Notebook</h2>
         <p className="text-xs text-muted-foreground mt-0.5">Free-form journal — lessons, thesis, mental state. Not tied to a trade or day.</p>
       </div>
 
@@ -76,7 +76,7 @@ export function JournalNotebook() {
           <button
             onClick={() => void create()}
             disabled={saving || (!title.trim() && !body.trim())}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
           >
             {saving ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /> : <Plus size={13} />} Add entry
           </button>
@@ -97,7 +97,7 @@ export function JournalNotebook() {
             <div key={e.id} className="rounded-2xl glass-card p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h3 className="font-serif text-sm font-semibold text-foreground truncate">{e.title || 'Untitled'}</h3>
+                  <h3 className="text-sm font-semibold text-foreground truncate">{e.title || 'Untitled'}</h3>
                   <p className="font-mono text-[10px] text-muted-foreground">{new Date(e.createdAt).toLocaleString()}</p>
                 </div>
                 <button onClick={() => void remove(e.id)} className="text-muted-foreground hover:text-rose-400 transition-colors cursor-pointer shrink-0" title="Delete">

@@ -151,7 +151,7 @@ export function RslExperimentsPanel() {
     <section className="glass-card mt-5 p-5">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-serif text-sm font-semibold tracking-tight text-foreground">
+          <h3 className="text-sm font-semibold tracking-tight text-foreground">
             {t("evolution.experiment.title")}
           </h3>
           <p className="mt-1 text-[11px] text-muted-foreground">

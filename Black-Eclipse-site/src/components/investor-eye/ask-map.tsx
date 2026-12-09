@@ -168,8 +168,8 @@ export function AskMap({
                 aria-pressed={mode === m}
                 className={
                   mode === m
-                    ? 'rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[7.5px] tracking-normal text-primary'
-                    : 'rounded px-1.5 py-0.5 font-mono text-[7.5px] tracking-normal text-muted-foreground hover:text-foreground'
+                    ? 'rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] tracking-normal text-primary'
+                    : 'rounded px-1.5 py-0.5 font-mono text-[10px] tracking-normal text-muted-foreground hover:text-foreground'
                 }
               >
                 {m === 'map' ? 'Map' : 'AI analyst'}
@@ -245,7 +245,7 @@ export function AskMap({
                   <button
                     type="button"
                     onClick={() => openSettingsSection('ai')}
-                    className="mt-1.5 rounded border border-red-300/30 px-1.5 py-0.5 font-mono text-[7.5px] tracking-normal text-red-100 hover:bg-red-300/10 cursor-pointer"
+                    className="mt-1.5 rounded border border-red-300/30 px-1.5 py-0.5 font-mono text-[10px] tracking-normal text-red-100 hover:bg-red-300/10 cursor-pointer"
                   >
                     Open AI settings
                   </button>
@@ -257,7 +257,7 @@ export function AskMap({
                   <div className="whitespace-pre-wrap text-[10.5px] leading-relaxed text-foreground/90">{ai.answer}</div>
                   {ai.citations.length > 0 && (
                     <div className="border-t border-white/[0.06] pt-2">
-                      <div className="mb-1 font-mono text-[7.5px] tracking-normal text-muted-foreground/50">
+                      <div className="mb-1 font-mono text-[10px] tracking-normal text-muted-foreground/50">
                         Cited events
                       </div>
                       <div className="flex flex-wrap gap-1">
@@ -279,7 +279,7 @@ export function AskMap({
                     <button
                       type="button"
                       onClick={() => { setAi(EMPTY_AI); setQuery(''); inputRef.current?.focus(); }}
-                      className="rounded border border-white/10 px-2 py-1 font-mono text-[7.5px] tracking-normal text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="rounded border border-white/10 px-2 py-1 font-mono text-[10px] tracking-normal text-muted-foreground hover:text-foreground cursor-pointer"
                     >
                       Ask again
                     </button>
@@ -321,12 +321,12 @@ export function AskMap({
                   {(answer.layers.length > 0 || answer.highlights.length > 0) && (
                     <div className="flex flex-wrap items-center gap-1">
                       {answer.layers.map((id) => (
-                        <span key={id} className="rounded border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[7.5px] tracking-normal text-primary">
+                        <span key={id} className="rounded border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] tracking-normal text-primary">
                           + {LAYER_META[id]?.name ?? id}
                         </span>
                       ))}
                       {answer.highlights.length > 0 && (
-                        <span className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[7.5px] tracking-normal text-muted-foreground">
+                        <span className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[10px] tracking-normal text-muted-foreground">
                           {answer.highlights.join(' · ')} highlighted
                         </span>
                       )}
@@ -336,14 +336,14 @@ export function AskMap({
                     <button
                       type="button"
                       onClick={() => { setAnswer(null); setQuery(''); inputRef.current?.focus(); }}
-                      className="rounded border border-white/10 px-2 py-1 font-mono text-[7.5px] tracking-normal text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="rounded border border-white/10 px-2 py-1 font-mono text-[10px] tracking-normal text-muted-foreground hover:text-foreground cursor-pointer"
                     >
                       Ask again
                     </button>
                     <button
                       type="button"
                       onClick={onClose}
-                      className="rounded border border-primary/30 bg-primary/10 px-2 py-1 font-mono text-[7.5px] tracking-normal text-primary hover:bg-primary/20 cursor-pointer"
+                      className="rounded border border-primary/30 bg-primary/10 px-2 py-1 font-mono text-[10px] tracking-normal text-primary hover:bg-primary/20 cursor-pointer"
                     >
                       Keep annotation
                     </button>

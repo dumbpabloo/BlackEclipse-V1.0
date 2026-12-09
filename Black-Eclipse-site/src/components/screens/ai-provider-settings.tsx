@@ -215,7 +215,7 @@ function ActiveConnection({
         <div className="flex min-w-0 items-center gap-3">
           <IconBadge icon={Cpu} size="sm" />
           <div className="min-w-0">
-            <p className="text-[10px] font-bold tracking-normal text-primary">
+            <p className="text-[10px] font-medium tracking-normal text-muted-foreground">
               Active connection
             </p>
             <p className="flex items-center gap-2 truncate text-sm font-semibold text-foreground">
@@ -227,21 +227,16 @@ function ActiveConnection({
           </div>
         </div>
         <span
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold",
-            configured
-              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
-              : "border-amber-500/25 bg-amber-500/10 text-amber-200",
-          )}
+          className="inline-flex items-center gap-1.5 rounded-md border border-border/40 bg-white/[0.04] px-2.5 py-1 text-[10px] font-medium text-muted-foreground"
         >
-          {configured ? <Check size={10} /> : <CircleDashed size={10} />}
+          <span className={cn("h-1.5 w-1.5 rounded-full", configured ? "bg-emerald-400" : "bg-amber-400")} />
           {configured ? (local ? "Local endpoint" : "Connected") : "Needs setup"}
         </span>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
-          <p className="text-[9.5px] tracking-normal text-muted-foreground">
+          <p className="text-[10px] tracking-normal text-muted-foreground">
             Model {modelOptions.length > 0 ? `· ${modelOptions.length} available` : ""}
           </p>
           {modelOptions.length > 0 ? (
@@ -265,7 +260,7 @@ function ActiveConnection({
           )}
         </div>
         <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
-          <p className="text-[9.5px] tracking-normal text-muted-foreground">Endpoint</p>
+          <p className="text-[10px] tracking-normal text-muted-foreground">Endpoint</p>
           <p className="truncate font-mono text-[11px] text-muted-foreground" title={llm.baseUrl}>
             {llm.baseUrl || "—"}
           </p>

@@ -101,7 +101,7 @@ export function ScheduleList({ workflowId }: { workflowId: string | null }) {
             className="w-full rounded border border-white/10 bg-background/60 px-1.5 py-1 text-[11px] outline-none focus:border-primary/50"
           />
           <div className="flex items-center justify-between">
-            <span className="text-[9.5px] text-muted-foreground">minute hour day month weekday</span>
+            <span className="text-[10px] text-muted-foreground">minute hour day month weekday</span>
             <button
               type="button"
               onClick={() => void add()}
@@ -144,14 +144,14 @@ export function ScheduleList({ workflowId }: { workflowId: string | null }) {
                 <Trash2 size={11} />
               </button>
             </div>
-            <div className="mt-0.5 font-mono text-[9.5px] text-muted-foreground">
+            <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
               {schedule.cron} · {schedule.timezone}
             </div>
-            <div className="text-[9.5px] text-muted-foreground">
+            <div className="text-[10px] text-muted-foreground">
               next {formatWhen(schedule.nextRunAt)}
               {schedule.lastStatus ? ` · last ${schedule.lastStatus}` : ''}
             </div>
-            <div className="mt-0.5 flex items-center gap-2 text-[9.5px] text-muted-foreground">
+            <div className="mt-0.5 flex items-center gap-2 text-[10px] text-muted-foreground">
               <button
                 type="button"
                 onClick={() => void runScheduleNow(schedule.id).then(refresh).catch((err) => {
@@ -164,7 +164,7 @@ export function ScheduleList({ workflowId }: { workflowId: string | null }) {
               <span>· {schedule.catchUp === 'coalesce' ? 'coalesce missed' : 'skip missed'}</span>
               {schedule.nodeId && <span>· linked to node</span>}
             </div>
-            {schedule.lastError && <div className="text-[9.5px] text-rose-300">{schedule.lastError}</div>}
+            {schedule.lastError && <div className="text-[10px] text-rose-300">{schedule.lastError}</div>}
           </li>
         ))}
       </ul>

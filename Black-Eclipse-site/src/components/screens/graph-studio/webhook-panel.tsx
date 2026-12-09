@@ -157,7 +157,7 @@ export function WebhookPanel({
         <div className="rounded-md border border-emerald-400/30 bg-emerald-500/10 p-2">
           <div className="text-[10px] font-medium text-emerald-100">Copy this secret now — it is shown once</div>
           <div className="mt-1 flex items-center gap-1">
-            <code className="min-w-0 flex-1 break-all rounded bg-black/30 px-1.5 py-1 font-mono text-[9.5px] text-emerald-50">
+            <code className="min-w-0 flex-1 break-all rounded bg-black/30 px-1.5 py-1 font-mono text-[10px] text-emerald-50">
               {secret}
             </code>
             <button
@@ -172,7 +172,7 @@ export function WebhookPanel({
           <button
             type="button"
             onClick={() => setSecret(null)}
-            className="mt-1 text-[9.5px] text-emerald-200 underline-offset-2 hover:underline"
+            className="mt-1 text-[10px] text-emerald-200 underline-offset-2 hover:underline"
           >
             I saved it
           </button>
@@ -187,17 +187,17 @@ export function WebhookPanel({
               <span className="text-[10.5px] text-foreground">
                 {webhook.enabled ? 'Active' : 'Paused'} · {webhook.mode === 'armed' ? `armed v${webhook.version ?? '?'}` : 'safe'}
               </span>
-              <span className="ml-auto text-[9.5px] text-muted-foreground">
+              <span className="ml-auto text-[10px] text-muted-foreground">
                 {webhook.lastStatus ? `last ${webhook.lastStatus}` : 'never received'}
               </span>
             </div>
-            <div className="mt-0.5 text-[9.5px] text-muted-foreground">
+            <div className="mt-0.5 text-[10px] text-muted-foreground">
               last delivery {formatWhen(webhook.lastReceivedAt)}
               {webhook.lastRunId ? ` · run ${webhook.lastRunId}` : ''}
             </div>
-            {webhook.lastError && <div className="text-[9.5px] text-rose-300">{webhook.lastError}</div>}
+            {webhook.lastError && <div className="text-[10px] text-rose-300">{webhook.lastError}</div>}
             <div className="mt-1 flex items-center gap-1">
-              <code className="min-w-0 flex-1 truncate rounded bg-black/25 px-1.5 py-1 font-mono text-[9.5px] text-muted-foreground">
+              <code className="min-w-0 flex-1 truncate rounded bg-black/25 px-1.5 py-1 font-mono text-[10px] text-muted-foreground">
                 {endpoint}
               </code>
               <button
@@ -354,7 +354,7 @@ export function WebhookPanel({
             </button>
           </div>
 
-          <p className="text-[9.5px] leading-relaxed text-muted-foreground/80">
+          <p className="text-[10px] leading-relaxed text-muted-foreground/80">
             {webhook.mode === 'armed'
               ? 'Armed runs stay on the pinned version and grant above. A later save does not move the pin; re-arm to use a newer version.'
               : 'Safe mode can read and compute but cannot use the network, write files or trade. Arm the webhook for network integrations.'}

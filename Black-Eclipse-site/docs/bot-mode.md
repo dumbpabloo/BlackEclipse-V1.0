@@ -29,8 +29,21 @@ dialog owns Escape).
 
 ## A bot's parts
 
-- **Identity**: name, title/description, ghost face (Bot / Generate / Upload /
-  Pet) or an uploaded photo.
+- **Identity**: name, title/description, a 64×64 pixel corporate portrait
+  (step-by-step Character wizard) or an uploaded photo. The wizard covers skin
+  tone, face shape, anime-style eyes with an iris colour, brows/nose/mouth, hair
+  and facial hair, professional outfits and fabrics,
+  glasses/headsets/chest/jewellery details, age (adult/young adult/teen) and
+  presentation. The 31 role presets run in the order women → men → young women →
+  young men → teen girls → teen boys (18 feminine) with no visible group labels.
+  Feminine presets get thinner brows, outer lashes, a skin-derived lip tint,
+  a warm blush and long/bob/bun/ponytail silhouettes; teens get a rounder jaw,
+  narrower shoulders and larger eyes. The face is a 22px-wide head with a soft
+  cheek contour, forehead/cheek light and an under-jaw shadow; hair is one dome
+  (the hairline is its last row) with tapered side curtains, a crown highlight
+  and a shadow at the inner edge. Eyes are a lash + sclera + 4px iris with pupil,
+  catch-light and a lid shadow. No background plate is drawn; the portrait stays
+  transparent.
 - **Brain**: a live agent preset (built-ins + the operator's Settings › Agents
   presets), a saved Graph Studio workflow, or a saved quant **strategy** version.
   A workflow bot's message becomes the graph run's Start value. A strategy bot
@@ -140,7 +153,7 @@ this does not create a second order path.
   when a bot has none.
 
 ### The EUR/USD 1-minute starter
-The Bots empty state has one button, **EUR/USD 1-minute bot**. It seeds a complete,
+`seedEur1mBot()` (in `lib/bots/trading/eur-1m-seed.ts`) seeds a complete,
 honest vertical: the strategy `eurusd_m1_ema_rsi` (EMA 9/21 cross with an RSI veto,
 ATR 1.5 stop, 1.5R target, spread/slippage modelled), a **90-day 1-minute
 backtest** as evidence, an approval note for shadow execution, the automation
@@ -157,8 +170,10 @@ armed connection.
 
 A **desk** is a bot whose brain is a team, not a single agent:
 `action.type = "run_team"` with `action.config.team` holding the
-`TeamDefinition`, tagged `bot` + `desk`. It is created from the Bots empty state
-(**New desk**) and edited in the same builder. One list, one lifecycle: schedule,
+`TeamDefinition`, tagged `bot` + `desk`. `DeskBuilderDialog` creates/edits it;
+the dialog is mounted in `bots-screen.tsx` and currently opens from an existing
+desk's edit action (the old "New desk" starter card was removed with the
+template block). One list, one lifecycle: schedule,
 pause, delete, version and run history are the automation's own.
 
 - **Roles are stages.** Each stage is a full member of the team (real instructions
@@ -218,9 +233,12 @@ the same instant.
 ## First run and the composer
 
 The Bots home is deliberately two actions: **Create a bot** and **Start a group
-chat**. Everything advanced — desks, the finance pack, the institution
-committee, the EUR/USD starter — is a template card inside the Create Bot dialog
-(`create-bot-dialog.tsx`). The sidebar keeps `+` (new bot), the scheduler and one
+chat**. The Create Bot dialog (`create-bot-dialog.tsx`) only offers the blank bot
+(optionally seeded from an existing bot) plus the Character wizard; the old
+finance-pack / EUR-USD / institution / desk template cards were removed, so those
+seeders and dialogs currently have no starter entry point from the UI. The
+finance-pack and EUR-USD seeders remain library functions covered by tests. The
+sidebar keeps `+` (new bot), the scheduler and one
 `…` menu (import, diagnostics, refresh, text size); per-bot pause/resume lives in
 the status pill and thread rename/delete in the conversation's `…` menu.
 

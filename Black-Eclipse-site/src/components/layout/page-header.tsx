@@ -76,7 +76,7 @@ export function PageHeader({
     >
       <IconBadge icon={icon} size={size} iconClassName={iconClassName} />
       <div className="min-w-0">
-        <h1 className={cn("font-serif tracking-tight text-foreground", s.title)}>
+        <h1 className={cn("tracking-tight text-foreground", s.title)}>
           {title}
         </h1>
         {description && (

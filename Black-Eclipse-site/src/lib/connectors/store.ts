@@ -122,6 +122,11 @@ export async function listConnectorRows() {
   return prisma.dataConnector.findMany({ orderBy: { createdAt: "desc" } });
 }
 
+/** The connector an install preset already owns, matched by its stable name. */
+export async function findConnectorByName(name: string) {
+  return prisma.dataConnector.findFirst({ where: { name } });
+}
+
 /** Load every enabled connector into the in-process registry. */
 export async function loadConnectorsIntoRegistry(): Promise<void> {
   const rows = await listConnectorRows();

@@ -131,12 +131,28 @@ if (fs.existsSync(requirements)) {
     console.log("[python] dependency stack is already current — skipping pip install");
   } else {
     const bin = pythonBin();
-    run(bin, ["-m", "ensurepip", "--upgrade"]);
-    run(bin, ["-m", "pip", "install", "--no-warn-script-location", "-r", requirements]);
+    // `PIP_USER=0` is load-bearing. When the restored cache's site-packages is
+    // not writable, pip can fall back to the user site (`~/Library/Python/...`)
+    // and still exit 0 — the interpreter is left empty while `.ready` says the
+    // stack is installed. That failure mode matches v0.4.34's macOS `.dmg`
+    // (interpreter + pip only). Never allow the user site for a vendored runtime.
+    const pipEnv = { ...process.env, PIP_USER: "0" };
+    run(bin, ["-m", "ensurepip", "--upgrade"], { env: pipEnv });
+    run(bin, ["-m", "pip", "install", "--no-warn-script-location", "-r", requirements], {
+      env: pipEnv,
+    });
     const analysis = path.join(ROOT, "python", "analysis-requirements.txt");
     if (fs.existsSync(analysis)) {
-      run(bin, ["-m", "pip", "install", "--no-warn-script-location", "-r", analysis]);
+      run(bin, ["-m", "pip", "install", "--no-warn-script-location", "-r", analysis], {
+        env: pipEnv,
+      });
     }
+    // Do not write the marker on a false success: prove the packages are in THIS
+    // interpreter before declaring the runtime ready.
+    run(bin, [
+      "-c",
+      "import fastapi, uvicorn, langgraph, langchain_openai, pydantic, mcp, jsonschema",
+    ]);
   }
   if (!dependenciesCurrent()) {
     fs.writeFileSync(MARKER, `${requirementsDigest()}\n`);
