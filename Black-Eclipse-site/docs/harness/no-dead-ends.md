@@ -49,6 +49,24 @@ that shape **inside the graph loop**, before the answer seam:
 5. After the bound is spent, the refusal stands: an explicit `UNAVAILABLE` is a
    valid final answer once the permitted routes are exhausted.
 
+A second, **model-agnostic** path covers the opposite shape: a work request
+declined **without any tool call at all**. `looks_like_capability_refusal` +
+`is_work_request` detect a literal model that judged the request instead of
+trying the bound surface, and `capability_recovery_reason` /
+`build_capability_instruction` ask for one real attempt
+(`tool_search` → `load_tool_schema` → `analysis_run` → `capability_request` →
+`capability_build` → `delegate` → `clarify`), naming only bound routes.
+Advice/authority refusals are excluded, a source restriction still wins, and the
+same `MAX_ANSWER_RECOVERIES` bound applies. A terse brush-off/promise with no
+content (or a decline written in another language) is caught by the same
+zero-tool path; a genuine clarifying question is left alone. `recovery_reason`
+also treats a capability refusal **after** one exploratory tool as a blocked
+route (never a final answer) while an untried route remains — but only when a
+discovery tool (`tool_search`/`capability_request`) is bound, so the ladder can
+never invent a route a narrow surface does not have. This is what stops a
+GPT-style "I cannot do that" from dead-ending a turn another model would have
+attempted, and it has no provider/model branch.
+
 Events: `answer.recovery_started`, `answer.recovered`,
 `answer.recovery_exhausted`; `run_outcome.answerRecovery` records attempts,
 recovered/exhausted and the suggested routes. The graph state carries
