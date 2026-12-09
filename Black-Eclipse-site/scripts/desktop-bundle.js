@@ -144,9 +144,9 @@ function buildDeb() {
   console.log(`\n[bundle] ${path.relative(ROOT, out)}`);
 
   // Stable download alias — a backfilled Linux release attaches
-  // `BlackEclipse-linux-amd64.deb`, so the name must survive a version bump. The
-  // README's Linux (Browser Version) button opens the releases page rather than
-  // this alias, because a normal tag release does not build Linux. See
+  // `BlackEclipse-linux-amd64.deb`, so the name must survive a version bump.
+  // Linux has no README button (no published installer), and a normal tag
+  // release does not build Linux. See
   // docs/desktop-size-plan.md (download contract).
   const alias = path.join(DIST, `BlackEclipse-linux-${arch}.deb`);
   fs.copyFileSync(out, alias);
