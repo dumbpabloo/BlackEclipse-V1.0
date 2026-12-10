@@ -295,6 +295,73 @@ def _backtest_timeout_s() -> float:
 
 # ── Handlers ─────────────────────────────────────────────────────────────────
 
+def _indicator_guard(
+    spec: StrategySpec, ctx: Any, *, fallback_query: str = ""
+) -> Optional[tuple[str, Any]]:
+    """Refuse a spec that dropped an indicator the user explicitly named.
+
+    The check follows the MOST RECENT explicit instruction: if this turn names
+    indicators, those are the contract; otherwise the strategy's stored
+    `metadata.originRequest` is. That is what closes the repair loop — a model
+    that cannot fix a backtest by silently swapping the indicator out.
+
+    Returns the (text, data) refusal, or None when the spec is honest.
+    """
+    from ..quant_intent import indicator_mismatch, requested_indicators  # noqa: PLC0415
+
+    declared = [d.type for d in spec.indicators]
+    query = str(getattr(ctx, "user_message", "") or "")
+    # An explicit instruction on THIS turn replaces the contract. Only when the
+    # turn names no indicator does the strategy's own origin still bind.
+    if requested_indicators(query):
+        mismatch = indicator_mismatch(query, declared)
+        source = "request"
+    elif fallback_query:
+        mismatch = indicator_mismatch(fallback_query, declared)
+        source = "origin"
+    else:
+        mismatch = None
+        source = "request"
+    if mismatch is None:
+        return None
+    missing = mismatch["missing"]
+    names = mismatch["declared"]
+    if source == "origin":
+        lead = (
+            "This strategy was created for a request that named "
+            + ", ".join(missing)
+            + ", but the updated spec no longer declares "
+            + ("it" if len(missing) == 1 else "them")
+        )
+        fix = (
+            " Keep the named indicator(s) in `indicators` and in the rules, or "
+            "tell the user the strategy is being redefined and why."
+        )
+    else:
+        lead = (
+            "This request named " + ", ".join(missing)
+            + ", but the spec declares "
+            + (", ".join(names) or "no indicators")
+        )
+        fix = (
+            ". Declare the named indicator(s) and use them in the entry/exit "
+            "rules, then call again. A strategy that trades but implements a "
+            "different indicator is not an answer to this request."
+        )
+    return (
+        lead + fix,
+        {
+            "status": "REQUEST_MISMATCH",
+            "code": "STRATEGY_INDICATOR_MISMATCH",
+            "source": source,
+            "expected": mismatch["expected"],
+            "missing": missing,
+            "declared": names,
+            "hint": "declare and use the named indicators; do not substitute another",
+        },
+    )
+
+
 async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     try:
         spec = _spec_from_args(args)
@@ -311,7 +378,6 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         # already populated. Refuse the write and send the model back to the list.
         from ..quant_intent import (  # noqa: PLC0415
             catalog_only_turn,
-            indicator_mismatch,
             requested_trade_side,
         )
 
@@ -371,33 +437,9 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
                         "problems": problems,
                     },
                 )
-        # An explicit "RSI strategy" must not become an SMA crossover that
-        # validates, runs and trades but is not the strategy that was asked for.
-        # Only indicator names written in the request count, and only the ones
-        # the engine can actually declare.
-        mismatch = indicator_mismatch(
-            str(getattr(ctx, "user_message", "") or ""),
-            [d.type for d in spec.indicators],
-        )
-        if mismatch:
-            missing = mismatch["missing"]
-            declared = mismatch["declared"]
-            return (
-                "This request named " + ", ".join(missing)
-                + ", but the spec declares "
-                + (", ".join(declared) or "no indicators")
-                + ". Declare the named indicator(s) and use them in the entry/exit "
-                "rules, then call create_strategy again. A strategy that trades but "
-                "implements a different indicator is not an answer to this request.",
-                {
-                    "status": "REQUEST_MISMATCH",
-                    "code": "STRATEGY_INDICATOR_MISMATCH",
-                    "expected": mismatch["expected"],
-                    "missing": missing,
-                    "declared": declared,
-                    "hint": "declare and use the named indicators; do not substitute another",
-                },
-            )
+        refusal = _indicator_guard(spec, ctx)
+        if refusal is not None:
+            return refusal
         # Duplicate check AFTER schema validation, so an invalid spec still
         # fails on the schema first. This is what stops the registry minting a
         # new id for an idea that already exists under a version suffix.
@@ -468,6 +510,13 @@ async def update_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
                 "Updated strategy is invalid:\n" + "\n".join(f"  - {i.path}: {i.message}" for i in issues),
                 {"status": "INVALID", "issues": [i.to_dict() for i in issues]},
             )
+        # The creation-time promise follows the strategy into every later edit.
+        # Without this a repair turn can legally delete the named indicator and
+        # ship a working strategy that is no longer the one that was asked for.
+        origin = str((current.get("spec") or {}).get("metadata", {}).get("originRequest") or "")
+        refusal = _indicator_guard(spec, ctx, fallback_query=origin)
+        if refusal is not None:
+            return refusal
         record = store.save_strategy(spec)
         return (
             f"Strategy {spec.id!r} updated to v{spec.version}.",
