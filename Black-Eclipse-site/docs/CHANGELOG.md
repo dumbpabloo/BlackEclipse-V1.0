@@ -6,6 +6,11 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **refactor(settings): tab Investor Eye.** The feature map, keyless event
+  sources and the optional AIS/maritime key now sit on Feature map / Event
+  sources / Maritime tabs (`InvestorEyeHubSection`) instead of one scroll.
+  docs updated: `docs/CHANGELOG.md`.
+
 - **refactor(settings): tab Data & Storage.** Clearing local chats/watchlist/
   portfolio, optional component packs and the reset/removal zone were stacked in
   one scroll; they now sit on Local data / Components / Reset & removal tabs
