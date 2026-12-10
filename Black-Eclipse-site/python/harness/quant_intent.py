@@ -610,6 +610,7 @@ def strategy_recovery_instruction(
     # that skipped the whole engine is sent back.
     engine = {
         "list_strategies", "create_strategy", "validate_strategy", "run_backtest",
+        "review_strategy_intent",
         "list_method_families", "recommend_methods", "get_method_card",
         "synthesize_method_strategy", "combine_methods", "mine_methods",
         "quant_list_methods", "model_catalog",

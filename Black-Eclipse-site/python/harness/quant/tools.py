@@ -173,8 +173,26 @@ def _result_data(result: BacktestResult, exp_id: Optional[str]) -> dict[str, Any
         "warnings": result.warnings,
         "capability": result.capability,
         "signalDiagnostics": getattr(result, "signal_diagnostics", {}),
+        "edge": _edge_grade(result),
         "tradeCount": len(result.trades),
     }
+
+
+def _edge_grade(result: BacktestResult) -> Optional[dict[str, Any]]:
+    """Grade the evidence behind a run from the engine's own metric map.
+
+    Deterministic and offline: nothing extra is computed (so no Monte-Carlo is
+    run here) and an axis with no evidence is reported ungraded by `grade_edge`
+    rather than guessed. Never raises — a grade must not lose a result.
+    """
+    try:
+        from .verdict import grade_edge  # noqa: PLC0415
+
+        return grade_edge(
+            metrics=result.metrics, trades=result.trades, equity_curve=result.equity_curve,
+        )
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _render_result(result: BacktestResult, exp_id: Optional[str]) -> str:
@@ -207,6 +225,20 @@ def _render_result(result: BacktestResult, exp_id: Optional[str]) -> str:
             n=fmt("trade_count"), wr=fmt("win_rate"), pf=fmt("profit_factor"), ex=fmt("expectancy"),
         )
     )
+    # "Is this any good?" answered from the run itself, so a strategy turn cannot
+    # conclude without an edge judgement. The axes are the shared Edge Verdict.
+    edge = _edge_grade(result)
+    if edge and edge.get("available"):
+        axes = ", ".join(
+            f"{name} {'n/a' if (comp or {}).get('score') is None else round(comp['score'])}"
+            for name, comp in (edge.get("components") or {}).items()
+        )
+        lines.append(f"Edge: grade {edge['grade']} ({edge['score']:.0f}/100) — {axes}")
+        if edge.get("summary"):
+            lines.append("  " + str(edge["summary"]))
+        not_graded = (edge.get("assumptions") or {}).get("notGradedOn") or []
+        if not_graded:
+            lines.append(f"  not graded on: {', '.join(not_graded)}")
     diag = getattr(result, "signal_diagnostics", None) or {}
     if diag.get("consulted") and not diag.get("entryFired"):
         dead = diag.get("deadConditions") or []
@@ -360,6 +392,95 @@ def _indicator_guard(
             "hint": "declare and use the named indicators; do not substitute another",
         },
     )
+
+
+async def review_strategy_intent(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
+    """Advisory: does this spec still implement the idea it came from?
+
+    Deterministic when it can be: a request that named indicators is already
+    decided by the string check. Otherwise one bounded model call reviews
+    *fidelity* (never profitability). No model or a bad reply degrades to
+    `available: false` — never an invented verdict and never a failure.
+    """
+    try:
+        store = _store(ctx)
+        record = store.get_strategy(
+            str(args.get("strategyId")), normalize_version(args.get("version"))
+        )
+        spec = StrategySpec.model_validate(record["spec"])
+        request = str(
+            args.get("request")
+            or (record["spec"].get("metadata") or {}).get("originRequest")
+            or getattr(ctx, "user_message", "")
+            or ""
+        ).strip()
+
+        from ..quant_intent import indicator_mismatch, requested_indicators  # noqa: PLC0415
+        from . import intent_judge  # noqa: PLC0415
+
+        named = requested_indicators(request)
+        if named:
+            mismatch = indicator_mismatch(request, [d.type for d in spec.indicators])
+            verdict = "mismatch" if mismatch else "match"
+            data = {
+                "available": True,
+                "judgedBy": "deterministic",
+                "verdict": verdict,
+                "missing": list((mismatch or {}).get("missing") or []),
+                "reason": (
+                    "the request named " + ", ".join(named)
+                    + ("; the spec does not declare them" if mismatch
+                       else "; the spec declares them")
+                ),
+                "request": request[:500],
+            }
+            return (
+                f"Intent review (deterministic): {verdict} — {data['reason']}.",
+                data,
+            )
+        if not intent_judge.needs_semantic_review(request, named):
+            data = intent_judge.unavailable(
+                "the request names no indicator and describes no behaviour a "
+                "semantic review could check"
+            )
+            data["request"] = request[:500]
+            return ("Intent review: nothing to check (the request is not specific "
+                    "enough to be judged).", data)
+
+        settings = getattr(ctx, "model_settings", None)
+        if settings is None:
+            data = intent_judge.unavailable("no model is configured for this run")
+            data["request"] = request[:500]
+            return ("Intent review unavailable: no model is configured. The "
+                    "deterministic checks still apply.", data)
+
+        from ..models import build_chat_model  # noqa: PLC0415
+
+        model = build_chat_model(settings)
+        prompt = intent_judge.build_review_prompt(request, spec)
+        response = await asyncio.wait_for(model.ainvoke(prompt), timeout=60.0)
+        text = getattr(response, "content", response)
+        if isinstance(text, list):
+            text = " ".join(str(part) for part in text)
+        parsed = intent_judge.parse_review(str(text or ""))
+        if parsed is None:
+            data = intent_judge.unavailable("the reviewer's reply could not be parsed")
+            data["request"] = request[:500]
+            return ("Intent review unavailable: the reviewer's reply could not be "
+                    "parsed. It is advisory, so nothing was changed.", data)
+
+        data = {"available": True, "judgedBy": "model", **parsed, "request": request[:500]}
+        missing = parsed["missing"]
+        line = (
+            f"Intent review (advisory, model): {parsed['verdict']} — {parsed['reason']}"
+            + (f" Missing: {'; '.join(missing)}." if missing else "")
+        )
+        if parsed["verdict"] != "match":
+            line += (" This is advisory only: the spec runs and is valid, but it does "
+                     "not fully express the idea. Say so, or fix the spec and re-run.")
+        return (line, data)
+    except Exception as exc:  # noqa: BLE001 - an advisory tool must never fail a run
+        return _err(exc)
 
 
 async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
@@ -1344,6 +1465,18 @@ def register_quant_tools(registry: Any) -> list[str]:
     _def("validate_strategy",
          "Validate a strategy spec; returns all structural + semantic issues.",
          validate_strategy_tool, _STRATEGY_INPUT, 15_000)
+    _def("review_strategy_intent",
+         "Advisory review of whether a persisted strategy still implements the "
+         "idea it was created from. Deterministic when the request named "
+         "indicators; otherwise one bounded model call judges FIDELITY (never "
+         "profitability). Never blocks a run and never changes the spec.",
+         review_strategy_intent, {"type": "object", "properties": {
+             "strategyId": {"type": "string"},
+             "version": {"type": "string"},
+             "request": {"type": "string",
+                         "description": "Override the idea (defaults to the "
+                                        "strategy's stored origin request)."}},
+             "required": ["strategyId"]}, 75_000)
     _def("clone_strategy",
          "Clone a strategy under a new id/name at version 1.0.0.",
          clone_strategy, {"type": "object", "properties": {
@@ -1598,6 +1731,7 @@ def register_quant_tools(registry: Any) -> list[str]:
 # drifts from what is actually registered.
 QUANT_TOOLS: tuple[str, ...] = (
     "create_strategy", "load_strategy", "update_strategy", "validate_strategy",
+    "review_strategy_intent",
     "clone_strategy", "version_strategy", "list_strategies", "archive_strategy",
     "archive_strategies", "resolve_strategy",
     "compile_strategy_graph", "validate_strategy_graph", "list_strategy_nodes",
