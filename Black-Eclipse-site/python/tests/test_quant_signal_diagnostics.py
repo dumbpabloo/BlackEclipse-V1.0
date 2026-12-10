@@ -26,7 +26,7 @@ from harness.quant import fixtures as F
 from harness.quant import strategy as S
 from harness.quant.store import QuantStore
 from harness.quant.tools import register_quant_tools
-from harness.quant_intent import requested_indicators
+from harness.quant_intent import evaluate_quant_outcome, requested_indicators
 from harness.tools import ToolContext, ToolRegistry
 
 
@@ -252,3 +252,114 @@ def test_requested_indicators_ignores_vague_words():
     assert requested_indicators("find a mean-reversion idea") == []
     assert requested_indicators("RSI(14) with a MACD filter") == ["rsi", "macd"]
     assert requested_indicators("bollinger band breakout") == ["bollinger"]
+
+
+# ── The promise survives the repair loop ─────────────────────────────────────
+
+RSI_SPEC = {
+    "strategy": {"id": "rsi_mr", "name": "RSI Mean Reversion", "version": "1.0.0"},
+    "universe": {"symbols": ["TESTUSDT"]},
+    "indicators": [
+        {"id": "rsi_2", "type": "rsi", "params": {"period": 2}},
+        {"id": "ema_slow", "type": "ema", "params": {"period": 20}},
+    ],
+    "rules": {
+        "entry": {"long": {"conditions": [
+            {"left": {"ref": "rsi_2"}, "op": "<", "right": {"value": 10}}]}},
+        "exit": {"stop_loss": {"type": "percent", "value": 2}},
+    },
+    "position_sizing": {"type": "percent_equity", "value": 90},
+}
+EMA_ONLY = [{"id": "ema_slow", "type": "ema", "params": {"period": 20}}]
+
+
+async def test_update_cannot_drop_the_indicator_the_strategy_was_built_for(env):
+    registry, ctx, store = env
+    ctx.user_message = "build an RSI mean-reversion strategy on TESTUSDT"
+    r = await _call(registry, ctx, "create_strategy", {"strategy": RSI_SPEC})
+    assert r.data["status"] == "OK", r.text
+    before = store.get_strategy("rsi_mr")
+
+    # A repair turn with no indicator language of its own: the ORIGINAL request
+    # is still the contract, so silently swapping RSI out is refused.
+    ctx.user_message = "the backtest looks flat, try something else"
+    r = await _call(registry, ctx, "update_strategy", {
+        "strategyId": "rsi_mr",
+        "updates": {
+            "indicators": EMA_ONLY,
+            "rules": {"entry": {"long": {"conditions": [
+                {"left": {"ref": "ema_slow"}, "op": ">", "right": {"value": 0}}]}}},
+        },
+    })
+    assert r.data["status"] == "REQUEST_MISMATCH"
+    assert r.data["code"] == "STRATEGY_INDICATOR_MISMATCH"
+    assert r.data["source"] == "origin"
+    assert r.data["missing"] == ["rsi"]
+
+    # Nothing was written: the stored spec still declares the RSI.
+    after = store.get_strategy("rsi_mr")
+    assert after["version"] == before["version"]
+    assert {d["type"] for d in after["spec"]["indicators"]} == {"rsi", "ema"}
+
+
+async def test_update_is_allowed_when_this_turn_redefines_the_strategy(env):
+    registry, ctx, store = env
+    ctx.user_message = "build an RSI mean-reversion strategy on TESTUSDT"
+    r = await _call(registry, ctx, "create_strategy", {"strategy": RSI_SPEC})
+    assert r.data["status"] == "OK", r.text
+
+    # The user now asks for a MACD strategy: the NEW instruction wins.
+    ctx.user_message = "actually make it a MACD crossover"
+    r = await _call(registry, ctx, "update_strategy", {
+        "strategyId": "rsi_mr",
+        "updates": {
+            "indicators": [{"id": "macd_1", "type": "macd", "params": {}}],
+            "rules": {"entry": {"long": {"conditions": [
+                {"left": {"ref": "macd_1"}, "op": ">", "right": {"value": 0}}]}}},
+        },
+    })
+    assert r.data["status"] == "OK", r.text
+    assert {d["type"] for d in store.get_strategy("rsi_mr")["spec"]["indicators"]} == {"macd"}
+
+
+# ── "Complete" means the strategy acted, not just that a backtest ran ─────────
+
+def _plan(kind="strategy", tier="standard"):
+    return {"tier": tier, "kind": kind}
+
+
+def test_a_backtest_that_placed_nothing_is_not_a_complete_strategy_turn():
+    outcome = evaluate_quant_outcome(
+        _plan(),
+        ["create_strategy", "run_backtest"],
+        "Here is your strategy. Artifacts: exp_abcd1234",
+        ["Backtest complete\nTrades 0 | Win n/a | PF n/a\nSIGNALS: the entry rule was "
+         "evaluated on 280 bars and fired on none."],
+    )
+    assert outcome is not None
+    assert outcome["complete"] is False
+    assert any("can trade on the data" in item for item in outcome["missing"])
+
+
+def test_the_last_backtest_decides_not_the_first(  ):
+    # A first attempt that placed nothing, then a repair that traded: complete.
+    outcome = evaluate_quant_outcome(
+        _plan(),
+        ["create_strategy", "run_backtest"],
+        "Fixed it. Artifacts: exp_abcd1234",
+        ["Trades 0 | Win n/a", "Trades 7 | Win 42.9%"],
+    )
+    assert outcome is not None
+    assert not any("can trade on the data" in item for item in outcome["missing"])
+
+
+def test_a_non_strategy_backtest_is_not_graded_on_trades():
+    outcome = evaluate_quant_outcome(
+        _plan(kind="analysis"),
+        ["run_backtest"],
+        "The idea loses money. Artifacts: exp_abcd1234",
+        ["Trades 0 | Win n/a"],
+    )
+    assert outcome is not None
+    assert not any("can trade on the data" in item for item in outcome["missing"])
+
