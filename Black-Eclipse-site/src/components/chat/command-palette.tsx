@@ -139,12 +139,15 @@ function CommandRow({
       }}
       className={cn(
         'group flex w-full cursor-default items-center gap-2 px-3 py-2 text-left text-sm transition-colors',
-        active ? 'bg-accent/40' : 'hover:bg-accent/25',
+        active
+          ? 'bg-white/[0.08] ring-1 ring-inset ring-white/10'
+          : 'hover:bg-white/[0.04]',
         !available && 'opacity-60',
       )}
     >
-      <Command size={13} className={cn('shrink-0', available ? 'text-primary' : 'text-amber-400/70')} />
-      <span className="shrink-0 font-mono text-xs">/{spec.name}</span>
+      <span className={cn('shrink-0 font-mono text-xs', available ? 'text-primary' : 'text-amber-400/70')}>
+        /{spec.name}
+      </span>
       {hint && (
         <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground/50 sm:inline">
           {hint}
@@ -245,7 +248,7 @@ export function CommandPaletteBody({
         return (
           <div key={section.key}>
             {section.title && (
-              <div className="sticky top-0 z-[1] bg-background/90 px-3 pb-1 pt-2 text-[10px] tracking-wide text-muted-foreground/60 backdrop-blur">
+              <div className="sticky top-0 z-[1] bg-white/[0.05] px-3 pb-1 pt-2 text-[10px] tracking-wide text-muted-foreground/70 backdrop-blur-sm">
                 {section.titleKey ? t(section.titleKey) : section.title}
               </div>
             )}
@@ -275,7 +278,7 @@ export function CommandPaletteBody({
       <>
         {list}
         {active && (
-          <div className="border-t border-white/5 px-3 py-2">
+          <div className="border-t border-white/10 px-3 py-2">
             <div className="line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
               {active.description}
             </div>
@@ -297,7 +300,7 @@ export function CommandPaletteBody({
 
   return (
     <div className="flex min-h-0 flex-1">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col border-r border-white/5">{list}</div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col border-r border-white/10">{list}</div>
       <aside className="hidden min-h-0 w-72 shrink-0 flex-col gap-3 overflow-y-auto p-4 sm:flex">
         {active ? (
           <>
