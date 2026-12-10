@@ -6,6 +6,36 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **release: v0.4.40** is the launch-reliability fix release. Version aligned
+  across `package.json`, `package-lock.json`, `pyproject.toml` and
+  `harness.__version__`; release notes at `docs/releases/v0.4.40.md`. SBOM and
+  third-party notices regenerated for the new version.
+  docs updated: `docs/releases/v0.4.40.md`, `docs/CHANGELOG.md`,
+  `docs/UPDATES.md`.
+
+- **fix(desktop): a crashed or packaged install can no longer wedge the launch on
+  "port in use — use Task Manager".** Ownership was tied to the bootstrap PID:
+  Windows does not kill children when a parent dies, so a killed bootstrap left
+  `next start` holding 3100 while the marker named a dead PID, and `readOwner()`
+  rejected it. Packaged installs wrote no marker at all. The bootstrap now
+  records the listener PID as well, accepts a marker when *either* recorded PID
+  is alive, and reclaims a port held by a process whose command line verifiably
+  belongs to this install (`desktop-server.js`, Next's `start-server.js`/CLI, or
+  the packaged `server.js`) — foreign listeners are still never touched. A
+  parent-death watchdog stops the server tree instead of orphaning it, and the
+  CLI (`black stop`, channel restarts) uses the same shared, unit-tested policy
+  (`scripts/lib/desktop-ownership.js`). Verified end-to-end: dead-bootstrap
+  marker, no-marker install, and parent death all release the port.
+  docs updated: `docs/environments.md`, `docs/desktop-app-plan.md`,
+  `docs/UPDATES.md`, `docs/CHANGELOG.md`.
+
+- **fix(updates): an update can only move forward, to the latest signed
+  release.** `black update` refused an older manifest but with an "up to date"
+  message; `desktop-promote.js` would happily promote an older `--version`. A
+  stale signed manifest can no longer downgrade a window: promotion now compares
+  against the current release version and fails unless `--rollback` is used
+  deliberately. docs updated: `docs/UPDATES.md`, `docs/CHANGELOG.md`.
+
 - **release: v0.4.39** ships the quant-library bridge, sandbox compute imports,
   dead-signal diagnostics, strategy short/exit guards, `/subagents`, true pixel
   bots and the tabbed Market Data settings. Version aligned across

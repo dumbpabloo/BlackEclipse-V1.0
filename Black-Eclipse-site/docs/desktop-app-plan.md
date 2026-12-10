@@ -175,8 +175,15 @@ only for the Dev channel — forcing it for Stable pointed the real window at a
 checkout `jdds.db` with no schema, and every screen died with "table does not
 exist". A checkout's own `jdds.db` is schema-free until `prisma db push` runs.
 `channelDataDir()` now also resolves that same directory for the owner marker, and
-`black stop` clears the channel's app port: a packaged install pins no build, so
-it writes no owner marker and a stopped window used to leave its server behind.
+`black stop` clears the channel's app port.
+
+**Resolved (2026-12-10).** A packaged install *did* leave its server behind: it
+pins no build, so the bootstrap wrote no owner marker, and a stopped/ crashed
+window left `server.js` holding the port with nothing able to reclaim it. The
+bootstrap now writes a marker for the standalone entry too, records the listener
+pid beside the bootstrap pid, and `scripts/lib/desktop-ownership.js` lets either
+the marker or the listener's verified command line authorize a reclaim. See the
+"Orphaned server recovery" section of [`environments.md`](./environments.md).
 
 **WAL correctness.** `jdds.db-wal` and `jdds.db-shm` are part of the database. A
 snapshot must not copy the `.db` alone while the server is live — that loses the

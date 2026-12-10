@@ -21,6 +21,7 @@ const path = require("path");
 
 const { channelFor } = require("./lib/channels");
 const { buildInProgress } = require("./lib/server");
+const { compareVersions } = require("./lib/update-verify");
 const {
   ROOT,
   readBuildId,
@@ -174,6 +175,30 @@ function rollbackRelease() {
 }
 
 function promoteRelease() {
+  // Updates only move forward. A signed manifest older than the running release
+  // (a stale CDN edge, a stale download, or a hand-run `--from` + `--version`)
+  // must never be able to replace a newer build: downgrading silently is how a
+  // user loses a fix they already installed. Returning to an older build is the
+  // separate, deliberate `--rollback` command.
+  const currentPointer = readPointer(channel, "current");
+  const currentVersion =
+    (currentPointer && typeof currentPointer.version === "string" && currentPointer.version) ||
+    readVersion();
+  if (versionArg && currentVersion) {
+    let order = 0;
+    try {
+      order = compareVersions(versionArg, currentVersion);
+    } catch (err) {
+      fail(`cannot compare v${versionArg} with the running v${currentVersion}: ${err && err.message}`);
+    }
+    if (order < 0) {
+      fail(
+        `refusing to promote v${versionArg} over v${currentVersion} — updates only move forward. ` +
+          'Use "npm run desktop:rollback" to return to the previous release deliberately.',
+      );
+    }
+  }
+
   // A compile and a promotion only collide when the promoted source IS the live
   // build directory (`<app>/.next`), which `next build` wipes and rewrites. A
   // `--from` source is an already-finished verified build: copying it into
