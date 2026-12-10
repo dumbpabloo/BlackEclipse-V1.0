@@ -73,8 +73,7 @@ const InvestorEyeKeyProviders = dynamic(() => import("./provider-registry-panel"
 const AIProviderSettings = dynamic(() => import("./ai-provider-settings").then((m) => m.AIProviderSettings), { ssr: false, loading: PanelFallback });
 const AgentsSettingsPanel = dynamic(() => import("@/components/settings/agents-settings").then((m) => m.AgentsSettingsPanel), { ssr: false, loading: PanelFallback });
 const PersonaSettingsPanel = dynamic(() => import("@/components/settings/personas-settings").then((m) => m.PersonaSettingsPanel), { ssr: false, loading: PanelFallback });
-const NewsFeedsPanel = dynamic(() => import("./news-feeds-panel").then((m) => m.NewsFeedsPanel), { ssr: false, loading: PanelFallback });
-const NewsSettingsPanel = dynamic(() => import("./news-settings-panel").then((m) => m.NewsSettingsPanel), { ssr: false, loading: PanelFallback });
+const NewsHubSection = dynamic(() => import("./settings-hub-sections").then((m) => m.NewsHubSection), { ssr: false, loading: PanelFallback });
 const SearchRetrievalSettings = dynamic(() => import("./search-retrieval-settings").then((m) => m.SearchRetrievalSettings), { ssr: false, loading: PanelFallback });
 const UpdatesSettingsPanel = dynamic(() => import("./updates-settings").then((m) => m.UpdatesSettingsPanel), { ssr: false, loading: PanelFallback });
 
@@ -1109,21 +1108,15 @@ export function Settings({
                   title="News"
                   description="How news looks and reaches you — card layout on the News tab, pop-ups, desktop notifications and sound for high-impact stories — plus the RSS feeds and news APIs that power the bulletin and sentiment."
                 />
-                <NewsSettingsPanel />
-                <div className="mt-4">
-                  <NewsFeedsPanel
-                    feeds={feeds}
-                    saving={saving}
-                    onSave={(next) => {
-                      setFeeds(next);
-                      void persist({ newsFeeds: next });
-                    }}
-                  />
-                </div>
-
-                <div className="mt-4">
-                  <ProviderRegistry home="news" title="News providers" />
-                </div>
+                <NewsHubSection
+                  feeds={feeds}
+                  saving={saving}
+                  onSaveFeeds={(next) => {
+                    setFeeds(next);
+                    void persist({ newsFeeds: next });
+                  }}
+                  initialTab={initialAnchor === "news-notifications" ? "alerts" : "reading"}
+                />
               </div>
             )}
 
