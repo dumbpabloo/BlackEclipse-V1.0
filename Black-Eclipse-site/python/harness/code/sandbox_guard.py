@@ -10,9 +10,12 @@ module is the enforcement point that a program cannot talk around:
 2. **A safe ``os`` / ``sys`` / ``importlib``** — the modules that grant
    privilege are replaced by ones that carry none: no ``system``, no
    ``popen``, no frame walking, no ``import_module`` escape hatch.
-3. **Denied privilege modules** — ``subprocess``, ``socket``, ``ssl``,
+3. **Denied privilege modules** - ``subprocess``, ``socket``, ``ssl``,
    ``ctypes`` and ``multiprocessing`` can be IMPORTED (a library may need the
-   symbol) but every call raises.
+   symbol), but privileged use raises: no network, no process, no native load or
+   call. ``ctypes`` keeps pure type construction so an allowed C extension
+   (scipy) can import; ``CDLL``/``dlopen``/``call_function`` stay denied by the
+   audit hook.
 4. **An audit hook** (``sys.addaudithook``) — it fires for the operations a
    source check cannot see (a C-level ``fopen`` inside numpy, a socket
    connect, a subprocess spawn, a ctypes load). Hooks cannot be uninstalled.
@@ -37,6 +40,23 @@ GUARD_SOURCE = '''\
 import ast as _ast
 import os as _os
 import sys as _sys
+
+# PRELOAD (before the guard installs): a curated compute library imported by the
+# program is loaded with the interpreter's real import machinery so its own
+# init-time needs (a Windows OpenMP DLL, numba/llvmlite, sklearn's distributor
+# check) do not fight the sandbox's native-code denial. The audit hook below is
+# installed immediately after, so the program still cannot open a socket, spawn a
+# process, load arbitrary native code, or touch a file outside its folder. The
+# host sets this only for names already on the curated quant allowlist.
+try:
+    for _preload_name in _os.environ.get("BE_ANALYSIS_PRELOAD", "").split(","):
+        if _preload_name:
+            try:
+                __import__(_preload_name)
+            except Exception:
+                pass
+except Exception:
+    pass
 
 # The import machinery and the metadata helpers are loaded NOW, while the
 # interpreter's own import path is still intact: the frozen machinery reaches
@@ -379,6 +399,85 @@ def _guard_install(allowed_modules, read_roots, write_roots):
             raise PermissionError(message)
 
         source = _sys.modules.get(name)
+        if name == "ctypes":
+            # scipy's C extension imports `ctypes.CFUNCTYPE` at init to declare a
+            # Python-callback signature. The whole module stays denied, but the
+            # pure type-construction surface is safe: it cannot load a library
+            # (`CDLL`/`WinDLL` are refused) and a CFUNCTYPE instance built from an
+            # ADDRESS is refused; one built from a Python callable is a callback,
+            # which is what scipy needs. The audit hook still denies
+            # `ctypes.dlopen`/`dlsym`/`call_function`.
+            try:
+                import ctypes as _real_ctypes  # noqa: PLC0415
+            except Exception:
+                _real_ctypes = None
+            if _real_ctypes is not None:
+                for attr in (
+                    "c_void_p", "c_bool", "c_byte", "c_char", "c_char_p",
+                    "c_double", "c_float", "c_int", "c_int8", "c_int16",
+                    "c_int32", "c_int64", "c_long", "c_longlong", "c_short",
+                    "c_size_t", "c_ssize_t", "c_ubyte", "c_uint", "c_uint8",
+                    "c_uint16", "c_uint32", "c_uint64", "c_ulong", "c_ulonglong",
+                    "c_ushort", "c_wchar", "c_wchar_p", "c_longdouble",
+                    "py_object", "Structure", "Union", "Array", "POINTER",
+                    "pointer", "byref", "addressof", "sizeof",
+                ):
+                    value = getattr(_real_ctypes, attr, None)
+                    if value is not None:
+                        setattr(module, attr, value)
+
+                def _safe_cfunctype(*args, **kwargs):
+                    base = _real_ctypes.CFUNCTYPE(*args, **kwargs)
+
+                    class _SafeCallback(base):  # type: ignore[misc, valid-type]
+                        _flags_ = getattr(base, "_flags_", 1)
+
+                        def __init__(self, *cb_args, **cb_kwargs):
+                            if cb_args and not callable(cb_args[0]):
+                                raise PermissionError(
+                                    "an analysis may not create a native function "
+                                    "pointer from an address"
+                                )
+                            super().__init__(*cb_args, **cb_kwargs)
+
+                    return _SafeCallback
+
+                module.CFUNCTYPE = _safe_cfunctype
+                module.PYFUNCTYPE = _safe_cfunctype
+                if getattr(_real_ctypes, "WINFUNCTYPE", None) is not None:
+                    module.WINFUNCTYPE = _safe_cfunctype
+
+                def _safe_cast(obj, typ):  # noqa: ANN001
+                    # scipy casts a data pointer at import time. Invoking a
+                    # pointer is still denied by the `ctypes.call_function`
+                    # audit hook, and CFUNCTYPE-from-an-address is refused above,
+                    # so routing through cast does not grant a native call path.
+                    return _real_ctypes.cast(obj, typ)
+
+                module.cast = _safe_cast
+                _refuse_attr = _refuse
+
+                def _refuse_named(_attr_name):
+                    def _refuse_one(*_a, **_k):
+                        raise PermissionError(
+                            f"ctypes.{_attr_name} is not available: {message}"
+                        )
+                    return _refuse_one
+
+                for attr in dir(_real_ctypes):
+                    if attr.startswith("_") or hasattr(module, attr):
+                        continue
+                    try:
+                        value = getattr(_real_ctypes, attr)
+                    except Exception:
+                        continue
+                    if isinstance(value, type):
+                        setattr(module, attr, value)
+                    elif callable(value):
+                        setattr(module, attr, _refuse_named(attr))
+                    elif value is not None:
+                        setattr(module, attr, value)
+            return module
         for attr in dir(source) if source is not None else ():
             if attr.startswith("_"):
                 continue

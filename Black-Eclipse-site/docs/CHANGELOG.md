@@ -6,6 +6,33 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **feat(quant): curated compute libraries are importable directly in the
+  analysis sandbox.** `analysis_run` programs may now `import scipy,
+  statsmodels(.api), arch, hmmlearn, ruptures, pywt, empyrical, vectorbt,
+  backtesting, backtrader, QuantLib, sympy, pandas_ta_classic, talib, numba,
+  bottleneck, pandera, mlfinpy, tulipy` and use their full API on in-memory data.
+  A preloaded library is imported before the runtime guard installs (so
+  init-time DLL/cache needs do not fight the sandbox) with caches redirected into
+  staging; the guard then still denies network, processes, arbitrary native
+  loading and file access outside the program's folder. File-centric
+  (Polars/PyArrow/DuckDB) and native-model/ML runtimes stay behind the `ql_*` /
+  SQL / ML Lab surface. Added `tests/test_quantlibs_sandbox.py` (per-library
+  imports, real SciPy+statsmodels computation, refused file/network engines).
+  docs updated: `docs/quant-libraries.md`, `docs/CHANGELOG.md`.
+
+- **fix(quant): quantitative turns keep the `ql_*` tools on their surface, and
+  five real prompts now QA the bridge end-to-end.** The quant-intent surface
+  is a keep list whose prefixes lacked `ql_`, so prompts classified as
+  standard/deep (e.g. option pricing, library inventory) could strip a
+  quant-library tool while leaving the rest of the surface intact. Added `ql_`
+  to `_QUANT_SURFACE_PREFIXES` and registered `QUANTLIB_TOOLS` in the intent
+  engine list. The evaluation registry now also registers the bridge, and
+  `tests/quantlibs_qa_v1.json` + `tests/test_quantlibs_qa_prompts.py` run five
+  scripted user prompts (indicators, QuantLib pricing, stationarity,
+  performance, capabilities) through the REAL graph, asserting the intended
+  tool executes and completes with zero tool errors. docs updated:
+  `docs/quant-libraries.md`, `docs/CHANGELOG.md`.
+
 - **feat(quant): the optimizer cannot crown a one-trade winner, and the Studio
   shows why a strategy never fired.** `_MIN_TRADES = 1` meant a sweep could
   select the parameter set that traded twice and won — the selection analogue of
