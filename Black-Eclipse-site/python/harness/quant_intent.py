@@ -666,6 +666,44 @@ CATALOG_CONDITIONALS = (
 )
 
 
+
+#: "short" is overloaded: "short-term"/"short timeframe" is a horizon, while
+#: "short strategy"/"sell short" is a trade side. The horizon phrases are removed
+#: before the side check so a short-horizon long strategy is not misread.
+_SHORT_TERM_PHRASES = (
+    "short term", "short-term", "short timeframe", "short time frame",
+    "short horizon", "short duration", "short period", "shorter term",
+    "shorter-term",
+)
+_SHORT_SIDE_PHRASES = (
+    "short strategy", "short-only", "short only", "short selling",
+    "short-selling", "sell short", "selling short", "go short", "short side",
+    "short bias", "short-bias", "bearish strategy", "profit from a decline",
+    "profit from declines", "bet against", "downside strategy",
+)
+_LONG_SIDE_PHRASES = (
+    "long strategy", "long-only", "long only", "buy and hold strategy",
+    "bullish strategy", "long side",
+)
+
+
+def requested_trade_side(query: str) -> Optional[str]:
+    """The explicit side a create-strategy request asked for, or None.
+
+    Deterministic and narrow: a generic "create a strategy" returns None; only
+    an explicit short/long instruction does. This is what stops "create me a
+    short strategy" from silently producing a long-only spec.
+    """
+    text = _norm(query)
+    for phrase in _SHORT_TERM_PHRASES:
+        text = text.replace(phrase, " ")
+    if any(_has(text, phrase) for phrase in _SHORT_SIDE_PHRASES):
+        return "short"
+    if any(_has(text, phrase) for phrase in _LONG_SIDE_PHRASES):
+        return "long"
+    return None
+
+
 def explicit_no_code(query: str) -> bool:
     """True when the user explicitly ruled out code execution/writes."""
     text = _norm(query)
@@ -744,6 +782,22 @@ def quant_intent_block(
                 "bound chain above, validate it, then backtest it. "
                 "Do not use `scaffold_kit` for a trading strategy, and do not refuse "
                 "because a code-write route is unavailable."
+            )
+        requested_side = requested_trade_side(query)
+        if requested_side == "short":
+            lines.append(
+                "The user explicitly asked for a SHORT strategy. `rules.entry.short` "
+                "and `rules.exit.short` must be populated, with `risk.allow_short: "
+                "true` and `risk.allow_long: false`. A long-only spec is the wrong "
+                "answer to this request. If the short setup is genuinely not "
+                "defensible, say why in one sentence and offer a short alternative; "
+                "do not silently build the long version."
+            )
+        elif requested_side == "long":
+            lines.append(
+                "The user explicitly asked for a LONG strategy. Populate "
+                "`rules.entry.long` and `rules.exit.long`, with `risk.allow_long: "
+                "true` and `risk.allow_short: false`."
             )
 
     if query and catalog_only_turn(query):

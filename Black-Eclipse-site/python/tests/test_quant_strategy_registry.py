@@ -136,6 +136,71 @@ async def test_same_rules_on_a_new_instrument_is_not_a_duplicate(env):
     assert created.data["status"] == "OK", created.text
 
 
+def _short_spec(strategy_id="ema_cross_short", version="1.0.0"):
+    return {
+        "strategy": {"id": strategy_id, "name": "EMA Cross Short", "version": version,
+                     "description": "EMA 5/20 crossover short-only trend follower"},
+        "universe": {"symbols": ["TESTUSDT"]},
+        "indicators": [
+            {"id": "ema_fast", "type": "ema", "params": {"period": 5}},
+            {"id": "ema_slow", "type": "ema", "params": {"period": 20}},
+        ],
+        "rules": {
+            "entry": {"short": {"conditions": [
+                {"left": {"ref": "ema_fast"}, "op": "cross_below",
+                 "right": {"ref": "ema_slow"}}]}},
+            "exit": {"short": {"conditions": [
+                {"left": {"ref": "ema_fast"}, "op": "cross_above",
+                 "right": {"ref": "ema_slow"}}]}},
+        },
+        "risk": {"allow_long": False, "allow_short": True},
+        "position_sizing": {"type": "percent_equity", "value": 90},
+    }
+
+
+async def test_short_strategy_request_rejects_a_long_only_spec(env):
+    from harness.quant_intent import requested_trade_side
+
+    assert requested_trade_side("Create me a short strategy.") == "short"
+    assert requested_trade_side("Create me a short-term momentum strategy.") is None
+    registry, ctx, _store = env
+    ctx.user_message = "Create me a short strategy."
+    wrong = await _call(registry, ctx, "create_strategy", {"strategy": _base_spec()})
+    assert wrong.data["status"] == "REQUEST_MISMATCH"
+    assert wrong.data["code"] == "STRATEGY_SIDE_MISMATCH"
+    right = await _call(registry, ctx, "create_strategy", {"strategy": _short_spec()})
+    assert right.data["status"] == "OK", right.text
+    assert right.data["strategy"]["spec"]["rules"]["entry"]["short"]
+
+
+def test_time_stop_and_exit_signal_cannot_flip_a_short():
+    """Two exits on one bar must not close twice and leave a long position.
+
+    Reproduced by a short-only SPY strategy whose time stop and exit signal both
+    fired on 2010-09-03: two buy exits filled, the second flipped the book long.
+    """
+    spec = S.parse_strategy({
+        "id": "short_exit_guard",
+        "name": "Short exit guard",
+        "universe": {"symbols": ["TESTUSDT"]},
+        "rules": {
+            "entry": {"short": {"conditions": [
+                {"left": {"ref": "close"}, "op": ">", "right": {"value": 1}}]}},
+            "exit": {"short": {"conditions": [
+                {"left": {"ref": "close"}, "op": ">", "right": {"value": 0}}]},
+                "time_stop_bars": 1},
+        },
+        "risk": {"allow_long": False, "allow_short": True},
+    })
+    rows = F.bull_market("TESTUSDT", n=40)
+    dataset = D.build_dataset({
+        "TESTUSDT": D.series_from_rows("TESTUSDT", "1d", rows, source="synthetic"),
+    })
+    result = E.run_backtest(spec, dataset, E.BacktestConfig(initial_capital=100_000))
+    assert result.trades, "the fixture must trade"
+    assert {t["direction"] for t in result.trades} == {"short"}
+
+
 # 4 ── Suffix noise does not create a new family ───────────────────────────────
 
 def test_dedupe_suffix_normalisation():
