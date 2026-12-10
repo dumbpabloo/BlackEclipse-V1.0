@@ -2074,3 +2074,44 @@ select:-webkit-autofill {
   box-shadow: 0 0 0 1000px rgb(var(--card-rgb, 18 18 20)) inset;
   transition: background-color 9999s ease-in-out 0s;
 }
+
+/* ── Live goal strip ─────────────────────────────────────────────────────────
+ * A goal turn is a background task: nothing on screen moves unless the strip
+ * moves. These are quiet, non-layout-shifting cues that a turn is in flight —
+ * a slow sweep across the row, a breathing dot while a turn is queued, and one
+ * attention beat on the Pause control. All of it is silenced by the app-wide
+ * reduce-motion / animations-off switches below. */
+@keyframes goalLiveSweep {
+  from { background-position: 220% 0; }
+  to { background-position: -220% 0; }
+}
+@keyframes goalBreathe {
+  0%, 100% { opacity: 0.45; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+@keyframes goalAttention {
+  0% { box-shadow: 0 0 0 0 rgb(var(--brand-rgb) / 0.45); }
+  70% { box-shadow: 0 0 0 5px rgb(var(--brand-rgb) / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(var(--brand-rgb) / 0); }
+}
+.goal-live {
+  background-image: linear-gradient(
+    100deg,
+    transparent 38%,
+    rgb(255 255 255 / 0.045) 50%,
+    transparent 62%
+  );
+  background-size: 220% 100%;
+  animation: goalLiveSweep 5.5s linear infinite;
+}
+.goal-dot {
+  animation: goalBreathe 1.8s ease-in-out infinite;
+}
+.a11y-reduce-motion .goal-live,
+.theme-no-anim .goal-live {
+  background-image: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .goal-live { background-image: none; }
+  .goal-dot { animation: none; opacity: 1; transform: none; }
+}

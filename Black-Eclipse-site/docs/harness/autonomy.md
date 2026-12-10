@@ -1,7 +1,7 @@
 ---
 title: Autonomy — goals, gates, loops and heartbeats (W4)
 status: Current
-last-verified: 2026-11-17
+last-verified: 2026-12-10
 owner: Agent runtime
 ---
 
@@ -34,7 +34,7 @@ adding a second agent loop or scheduler.
 | Wiring | `python/harness/goals/bootstrap.py`, `python/harness/tasks/bootstrap.py` | Install on the service, subscribe terminal task events, register the heartbeat on the automation tick |
 | API | `python/harness/routers/autonomy.py`, `src/app/api/{goals,loops}` | Operator-gated create/read/control/verdicts/health |
 | Commands | `src/lib/harness/commands/*` | `/goal`, `/goal status|pause|resume|cancel`, `/loop`, `/heartbeat` |
-| UI | `src/components/chat/goal-bar.tsx`, `src/lib/harness/clients/autonomy-browser.ts` | Goal turns, gate status, last verdict, next tick; pause/resume/cancel. The browser calls the Next `/api/goals` + `/api/loops` front door (never the server-only `autonomy-client`, which imports the Python launcher) |
+| UI | `src/components/chat/goal-bar.tsx`, `src/components/chat/goal-row.tsx`, `src/lib/harness/clients/autonomy-browser.ts` | Goal turns, gate status, last verdict, next tick; pause/resume/cancel. The browser calls the Next `/api/goals` + `/api/loops` front door (never the server-only `autonomy-client`, which imports the Python launcher) |
 
 ## The turn loop
 
@@ -218,6 +218,30 @@ The Next.js front door mirrors them under `/api/goals`, `/api/loops` and
 credential is never stored on a goal or loop. `POST /goals` returns **409
 `GOAL_ENGINE_OFF`** when `HARNESS_GOAL_LOOP=off` — it refuses to create a goal
 the engine will never evaluate.
+
+## Status strip (UI)
+
+`GoalBar` is the composer strip over `/api/goals` + `/api/loops`; `GoalRowView`
+is the unit-testable row. Three behaviours are deliberate:
+
+- **Active goals are always visible.** `isLiveGoal` (`goal-visibility.ts`)
+  shows every `active` goal even before its first run id exists, because hiding
+  it would hide the only Pause control. The staleness heuristic (no run, no
+  wake, no turns, no verdict) still hides idle **paused/blocked** records.
+- **Pause is a control, not a label.** It renders for every non-terminal active
+  goal (including a queued first turn) with the accent treatment, a tooltip,
+  and a request spinner. Pause takes effect before the next turn; it does not
+  abort the run already executing.
+- **The row shows liveness without inventing progress.** While a turn is
+  working the row gets a spinner, a per-turn elapsed clock and a soft sweep; a
+  queued turn gets a breathing dot. The clock is presentation only (started
+  from the runtime's last write), never a percentage.
+
+The strip polls at 5s while work is active and 10s otherwise, refreshes on
+window focus/visibility, and subscribes to the browser event
+`be:goals-changed` (`src/lib/harness/goals-events.ts`). `/goal` mutations and
+new verdicts dispatch it, so a just-started goal appears immediately instead of
+on the next poll. The event carries no data — the runtime stays authoritative.
 
 ## Events
 
