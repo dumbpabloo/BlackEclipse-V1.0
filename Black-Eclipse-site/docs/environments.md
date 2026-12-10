@@ -1,7 +1,7 @@
 ---
 title: Development and production servers
 status: Current
-last-verified: 2026-11-21
+last-verified: 2026-12-10
 ---
 
 # Desktop channels — Stable and Dev
@@ -53,16 +53,37 @@ files that did not exist.
 
 **Orphaned server recovery.** A window can crash, be force-closed, or be
 promoted while its server tree is still exiting. The next launch then finds the
-channel port held. `scripts/desktop-server.js` records the bootstrap pid in
-`<data dir>/.runtime/desktop-owned.json`; when the listener is still that
-recorded bootstrap (command line re-verified, so a reused PID is never killed),
-the new launch stops the orphan and starts a fresh server instead of parking on
-the "leftover server" Retry screen. It also attaches to a healthy own server
-when its build matches the promoted release — not just the ad-hoc pin — and
-detects a bound-but-unresponsive listener (a liveness probe can miss a blocked
-event loop) before spawning, so `EADDRINUSE` no longer surfaces as a bare
-"server exited" panel. A listener with no matching owner marker is still never
-killed.
+channel port held. `scripts/desktop-server.js` records **both** the bootstrap pid
+and the listener pid in `<data dir>/.runtime/desktop-owned.json`; together with
+the watchdog below, that is what lets a launch recover instead of parking on the
+"leftover server" Retry screen. The rules:
+
+- A marker is usable when **either** recorded pid is still alive. Windows does
+  not kill a child when its parent dies, so after a crash only the listener is
+  alive — requiring the bootstrap pid made the recovery path unreachable exactly
+  when it was needed.
+- A listener may be stopped when its **command line** proves it is this install's
+  own server: `desktop-server.js`, Next's `start-server.js` / `dist/bin/next`, or
+  the packaged `server.js`, all resolved from this app root. This is also what
+  recovers a **packaged install**, which pins no build and historically wrote no
+  marker at all. A reused PID or a foreign program matches nothing and is never
+  killed.
+- The marker is written before readiness as well as after, with the listener
+  pid, so a bootstrap killed during a slow cold start still leaves something the
+  next launch can reclaim.
+- A bound-but-unresponsive listener (a liveness probe can miss a blocked event
+  loop) is probed first and reclaimed when verified, so `EADDRINUSE` no longer
+  surfaces as a bare "server exited" panel or a ~11 s doomed identity probe.
+- The launch still attaches to a healthy own server when its build matches the
+  promoted release — not just the ad-hoc pin.
+
+**The orphan is also prevented, not only recovered.** `desktop-server.js` runs a
+parent-death watchdog: if the shell/terminal that spawned it disappears, it takes
+its own server tree down and frees the port. A newer window records its attach
+attempt in `.runtime/desktop-attach.json` before probing, and an older bootstrap
+that sees it stands down instead of killing a server the new window is about to
+use. `scripts/lib/desktop-ownership.js` holds the shared (pure, unit-tested)
+policy; the CLI (`black stop`, channel restarts) uses the same one.
 
 ## Live mode — the window updates on every save
 

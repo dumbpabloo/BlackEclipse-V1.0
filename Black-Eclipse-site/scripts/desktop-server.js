@@ -36,6 +36,7 @@ const net = require("net");
 const { nextBin, root: SERVER_ROOT } = require("./lib/server");
 const { channelFromEnv, channelEnv } = require("./lib/channels");
 const { prepareChannelData } = require("./lib/desktop-data");
+const ownership = require("./lib/desktop-ownership");
 
 const ROOT = SERVER_ROOT || path.join(__dirname, "..");
 // The channel is fixed at launch (`BE_DESKTOP_CHANNEL`). Stable owns 3100,
@@ -281,44 +282,77 @@ async function ensurePinnedBuild() {
 
 /* ---------------------------------------------------- desktop ownership */
 
-// Written by a bootstrap that started a desktop server. It lets the NEXT shell
-// attach to its own orphaned server after a crash, while refusing to attach to
-// a checkout/website server that a rebuild could break mid-session.
+// Written by a bootstrap that started a desktop server. It records BOTH the
+// bootstrap pid and the pid of the server child it spawned: Windows does not
+// kill a child when its parent dies, so after a crash only the child is alive
+// and the marker has to remain usable through it. The shared, unit-tested
+// policy lives in scripts/lib/desktop-ownership.js.
+let serverChild = null;
+let watchdogTimer = null;
+
+// RUNTIME_DIR is already the `.runtime` directory.
 function ownerFile() {
   return path.join(RUNTIME_DIR, "desktop-owned.json");
 }
 
-function readOwner() {
+function attachHintFile() {
+  return path.join(RUNTIME_DIR, "desktop-attach.json");
+}
+
+function readOwnerRecord() {
   try {
     const info = JSON.parse(fs.readFileSync(ownerFile(), "utf8"));
-    if (!info || !Number.isFinite(info.pid) || !pidAlive(info.pid)) return null;
-    return info;
+    return info && typeof info === "object" ? info : null;
   } catch {
     return null;
   }
 }
 
-function writeOwner(buildId) {
+/** The marker, when at least one process it names is still alive. */
+function readOwner() {
+  const info = readOwnerRecord();
+  if (!info) return null;
+  if (!ownership.markerHasLivePid(info, pidAlive)) return null;
+  return info;
+}
+
+function writeOwner(buildId, childPid) {
   try {
     fs.mkdirSync(RUNTIME_DIR, { recursive: true });
     fs.writeFileSync(
       ownerFile(),
-      JSON.stringify({ pid: process.pid, port: PORT, buildId, startedAt: Date.now() }),
+      JSON.stringify({
+        pid: process.pid,
+        // The listener. Recorded so a crashed bootstrap's marker still resolves
+        // to the process that actually holds the port.
+        serverPid: childPid || null,
+        port: PORT,
+        channel: CHANNEL.id,
+        root: ROOT,
+        buildId: buildId || null,
+        startedAt: Date.now(),
+      }),
     );
-  } catch {}
+  } catch (err) {
+    // Reclaim depends on this file; a silent write failure must not be silent.
+    log(`could not record desktop ownership in ${RUNTIME_DIR}: ${err && err.message}`);
+  }
 }
 
 function clearOwner() {
   try {
-    const info = JSON.parse(fs.readFileSync(ownerFile(), "utf8"));
-    if (info && info.pid === process.pid) fs.rmSync(ownerFile(), { force: true });
+    const info = readOwnerRecord();
+    // Only remove a marker this bootstrap wrote, or one whose pids are all dead.
+    // A newer bootstrap may already own it.
+    if (!info || info.pid === process.pid || !ownership.markerHasLivePid(info, pidAlive)) {
+      fs.rmSync(ownerFile(), { force: true });
+    }
   } catch {}
 }
 
-/** True when `pid` is verifiably a desktop-server bootstrap (never a reused PID). */
-function isOwnedBootstrap(pid) {
-  if (!pidAlive(pid)) return false;
-  if (process.platform !== "win32") return true;
+/** Command line of `pid`, or "" when it cannot be read. */
+function commandLineOf(pid) {
+  if (process.platform !== "win32") return "";
   const script =
     "(Get-CimInstance Win32_Process -Filter " +
     JSON.stringify(`ProcessId=${pid}`) +
@@ -327,7 +361,30 @@ function isOwnedBootstrap(pid) {
     encoding: "utf8",
     windowsHide: true,
   });
-  return Boolean(out.stdout && out.stdout.includes("desktop-server.js"));
+  return out && out.stdout ? out.stdout.trim() : "";
+}
+
+/**
+ * True when `pid` is verifiably one of THIS install's server processes — the
+ * bootstrap, the Next CLI child, or the packaged `server.js`. A reused PID in a
+ * different program never matches, so it is never killed.
+ */
+function isOwnedProcess(pid) {
+  if (!pidAlive(pid)) return false;
+  // Non-Windows has no portable command-line read here; there the owner marker
+  // and the process group carry the guarantee.
+  if (process.platform !== "win32") return true;
+  return ownership.commandIsFromInstall(commandLineOf(pid), ROOT);
+}
+
+/** Listening pids on the channel port (Windows; [] elsewhere). */
+function listenersOnPort(port) {
+  if (process.platform !== "win32") return [];
+  const out = spawnSync("netstat", ["-ano", "-p", "tcp"], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  return ownership.parseNetstatListeners(out && out.stdout ? out.stdout : "", port);
 }
 
 /** Cheap async TCP probe: is anything accepting connections on this port? */
@@ -351,42 +408,125 @@ function portAccepts(port, timeoutMs = 400) {
  * Reclaim the channel port from THIS install's orphaned desktop server.
  *
  * A window can crash or be closed before its owned server tree exits, leaving a
- * listener that the next launch refuses to attach to (different build, failed
- * build-health probe, or an unresponsive event loop). Because the owner marker
- * records the exact bootstrap pid and we re-verify its command line, stopping it
- * stays within the "never kill a server this shell did not start" rule: a
- * foreign listener has no matching owner marker and is still left alone.
+ * listener that the next launch cannot attach to (different build, failed
+ * build-health probe, or an unresponsive event loop). Two states used to be a
+ * permanent dead end:
+ *
+ *   * a packaged install wrote no marker at all (it pins no build), and
+ *   * a killed bootstrap left a marker naming a DEAD pid while its `next start`
+ *     child kept running.
+ *
+ * Both are resolved by verifying the process itself, not the marker: anything on
+ * this channel port whose command line is this install's own server may be
+ * stopped. A foreign listener still matches nothing and is never touched.
  *
  * Returns true only when the port is actually free afterwards.
  */
 async function reclaimOwnedPort() {
-  const owner = readOwner();
-  if (!owner || !Number.isFinite(owner.pid) || owner.pid === process.pid) return false;
-  if (!isOwnedBootstrap(owner.pid)) return false;
+  const owner = readOwnerRecord();
+  const targets = ownership.reclaimTargets({
+    owner,
+    selfPid: process.pid,
+    isAlive: pidAlive,
+    isVerified: isOwnedProcess,
+    listenerPids: listenersOnPort(PORT),
+  });
+  if (targets.length === 0) return false;
 
-  log(`reclaiming the channel port from this install's orphaned server (pid ${owner.pid})`);
-  if (process.platform === "win32") {
-    spawnSync("taskkill", ["/F", "/T", "/PID", String(owner.pid)], { stdio: "ignore" });
-  } else {
-    try {
-      process.kill(owner.pid, "SIGTERM");
-    } catch {}
+  log(`reclaiming port ${PORT} from this install's orphaned server (pid ${targets.join(", ")})`);
+  for (const pid of targets) {
+    if (process.platform === "win32") {
+      spawnSync("taskkill", ["/F", "/T", "/PID", String(pid)], { stdio: "ignore" });
+    } else {
+      try {
+        process.kill(pid, "SIGTERM");
+      } catch {}
+    }
   }
 
-  const deadline = Date.now() + 8000;
+  const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
     if (!(await portAccepts(PORT))) {
-      // The dead bootstrap's lock/owner files are now stale; clear the owner so
-      // the fresh server writes its own identity.
-      try {
-        fs.rmSync(ownerFile(), { force: true });
-      } catch {}
+      // Drop the stale marker so the fresh server writes its own identity.
+      const info = readOwnerRecord();
+      if (!info || !ownership.markerHasLivePid(info, pidAlive)) {
+        try {
+          fs.rmSync(ownerFile(), { force: true });
+        } catch {}
+      }
       return true;
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
-  log(`orphaned server ${owner.pid} did not release port ${PORT}`);
+  log(`orphaned server ${targets.join(", ")} did not release port ${PORT}`);
   return false;
+}
+
+/* ------------------------------------------------------- crash watchdog */
+//
+// Windows does not kill a child when its parent dies. The shell that spawned
+// this bootstrap can be force-ended (Task Manager, a crash, a power loss) while
+// `next start` keeps the port — the exact orphan the reclaim path above exists
+// for. Stop creating it: when the parent is gone, take our own tree down. If a
+// newer window is already attaching (it records the attempt before probing),
+// stand down instead of pulling the server out from under it.
+
+function noteAttachAttempt() {
+  try {
+    fs.mkdirSync(RUNTIME_DIR, { recursive: true });
+    fs.writeFileSync(
+      attachHintFile(),
+      JSON.stringify({ pid: process.pid, port: PORT, at: Date.now() }),
+    );
+  } catch {}
+}
+
+function newerAttachThan(at) {
+  try {
+    const info = JSON.parse(fs.readFileSync(attachHintFile(), "utf8"));
+    return Boolean(info && info.pid !== process.pid && Number(info.at) > at);
+  } catch {
+    return false;
+  }
+}
+
+function stopOwnTree() {
+  try {
+    if (serverChild && serverChild.pid) {
+      if (process.platform === "win32") {
+        spawnSync("taskkill", ["/F", "/T", "/PID", String(serverChild.pid)], { stdio: "ignore" });
+      } else {
+        try {
+          process.kill(serverChild.pid, "SIGTERM");
+        } catch {}
+      }
+    }
+  } catch {}
+  try {
+    clearOwner();
+    releaseLock();
+  } catch {}
+}
+
+function startParentWatchdog() {
+  const parent = Number(process.ppid);
+  if (!Number.isInteger(parent) || parent <= 0) return;
+  const startedAt = Date.now();
+  watchdogTimer = setInterval(() => {
+    if (pidAlive(parent)) return;
+    if (newerAttachThan(startedAt)) {
+      log(`parent shell ${parent} exited, but a newer window is attaching — keeping the server`);
+      clearInterval(watchdogTimer);
+      watchdogTimer = null;
+      return;
+    }
+    log(`parent shell ${parent} exited — stopping this server tree so port ${PORT} cannot stay held`);
+    clearInterval(watchdogTimer);
+    watchdogTimer = null;
+    stopOwnTree();
+    process.exit(0);
+  }, 3_000);
+  watchdogTimer.unref?.();
 }
 
 function expectedVersion() {
@@ -808,7 +948,7 @@ function startServerLoopback() {
       log(`server exited (code ${code ?? "signal"})`);
       process.exit(code ?? 0);
     });
-    return child;
+    return track(child);
   }
 
   if (LIVE) {
@@ -825,7 +965,7 @@ function startServerLoopback() {
       log(`live server exited (code ${code ?? "signal"})`);
       process.exit(code ?? 0);
     });
-    return child;
+    return track(child);
   }
 
   // Repository: `startServer()` from lib/server.js would bind every interface
@@ -841,6 +981,12 @@ function startServerLoopback() {
     log(`server exited (code ${code ?? "signal"})`);
     process.exit(code ?? 0);
   });
+  return track(child);
+}
+
+/** Remember the listener so the crash watchdog can take the tree down with us. */
+function track(child) {
+  serverChild = child;
   return child;
 }
 
@@ -880,6 +1026,23 @@ async function main() {
   }
   applySingleUserDefaults(dataDir);
   seedFirstRunDatabase(dataDir);
+
+  // Never leave this server tree behind when the shell dies (see the crash
+  // watchdog above). Record the attach attempt when something already holds the
+  // port, so a dying previous bootstrap stands down instead of killing the
+  // server this window is about to use.
+  startParentWatchdog();
+  if (!LIVE && (await portAccepts(PORT))) noteAttachAttempt();
+
+  // 0. Bound but unresponsive is the common crash residue (a wedged event loop
+  // never answers `probeLiveness`, so the identity path costs ~11 s before it
+  // gives up). Reclaim first when the listener is provably this install's own.
+  if (!LIVE && (await portAccepts(PORT))) {
+    const answering = await probeLiveness(PORT, 1_500);
+    if (!answering.up && (await reclaimOwnedPort())) {
+      log("a wedged server from this install was stopped; starting a fresh one");
+    }
+  }
 
   // 1. Is a server already there?
   //
@@ -967,11 +1130,12 @@ async function main() {
           return;
         }
       }
-      // It has our owner marker, so it is this install's own server (verified by
-      // command line): an orphan whose build was replaced or whose event loop is
-      // stuck. Stop it and start a fresh one instead of asking the user to open
-      // Task Manager. A foreign listener has no marker and is never killed.
-      if (owner && await reclaimOwnedPort()) {
+      // An orphan whose build was replaced or whose event loop is stuck. The
+      // reclaim verifies the PROCESS (owner marker, or the listener's command
+      // line), not just a marker pid, so a crashed bootstrap or a packaged
+      // install that never wrote one is still recoverable. A foreign listener
+      // matches nothing and is never killed.
+      if (await reclaimOwnedPort()) {
         log("this install's orphaned server was stopped; starting a fresh one");
       } else {
         const id = await probeIdentity(PORT);
@@ -1006,11 +1170,11 @@ async function main() {
   // 2b. Liveness can miss a listener that is bound but stuck (a 2 s probe
   // timeout while the orphan's event loop is blocked). Without this check the
   // bootstrap spawns `next start`, which dies with EADDRINUSE and leaves a bare
-  // "server exited" panel. Detect the bound port and reclaim it when the owner
-  // marker proves it is THIS install's orphan.
+  // "server exited" panel. Reclaim when the listener is verifiably this install's
+  // own server — by marker or by command line, so a crash and a packaged install
+  // are both recoverable without the user opening Task Manager.
   if (!LIVE && (await portAccepts(PORT))) {
-    const owner = readOwner();
-    if (owner && (await reclaimOwnedPort())) {
+    if (await reclaimOwnedPort()) {
       log("this install's orphaned server was stopped; starting a fresh one");
     } else {
       const id = await probeIdentity(PORT);
@@ -1022,6 +1186,7 @@ async function main() {
       marker(
         "CONFLICT",
         `Port ${PORT} is in use by ${who} and did not become ready. ` +
+          `Black Eclipse could not verify it as its own server, so it was not stopped. ` +
           `Stop that process in Task Manager, then click Retry.`
       );
       process.exitCode = 5;
@@ -1051,15 +1216,14 @@ async function main() {
     return;
   }
 
-  const onExit = () => {
-    releaseLock();
-    clearOwner();
-  };
+  // Take the listener down with the bootstrap, always — a signal handler that
+  // only cleared the marker is how a killed bootstrap used to leave `next start`
+  // holding the port (clearOwner + exit, child survives on Windows).
+  const onExit = () => stopOwnTree();
   process.on("exit", onExit);
   for (const sig of ["SIGINT", "SIGTERM", "SIGBREAK"]) {
     process.on(sig, () => {
-      releaseLock();
-      clearOwner();
+      stopOwnTree();
       process.exit(0);
     });
   }
@@ -1095,7 +1259,12 @@ async function main() {
       ? "Live mode: compiling the UI for this window — the first start can take a minute."
       : "Starting the server…",
   );
-  startServerLoopback();
+  const spawned = startServerLoopback();
+
+  // Record ownership BEFORE readiness as well: a bootstrap killed during a slow
+  // cold start must still leave a marker that names the listener it spawned,
+  // otherwise the next launch has nothing to reclaim.
+  writeOwner(LIVE ? "live" : pin ? pin.buildId : STANDALONE ? "standalone" : null, spawned && spawned.pid);
 
   // We spawned it, so it is ours by construction: liveness is the bar for
   // READY. Identity is confirmed afterwards, off the critical path, purely to
@@ -1114,10 +1283,13 @@ async function main() {
   }
 
   log(`server is up (HTTP ${live.status})`);
-  // Record ownership AFTER readiness: a later shell may attach to this server
-  // (crash recovery), but only because it is this install's pinned build.
-  if (LIVE) writeOwner("live");
-  else if (pin) writeOwner(pin.buildId);
+  // Refresh the marker now that the server is serving. A packaged install used
+  // to write nothing here (it pins no build), so a leftover server could never
+  // be reclaimed; the standalone entry is recorded too.
+  writeOwner(
+    LIVE ? "live" : pin ? pin.buildId : STANDALONE ? "standalone" : null,
+    spawned && spawned.pid,
+  );
   marker("READY", String(PORT));
 
   // Only now, so it can never delay the first paint.
