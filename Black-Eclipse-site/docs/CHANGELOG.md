@@ -6,31 +6,69 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
-- **fix(quant): cache-first backtests and a double-exit flip guard.** QA through
-  the real runtime found 10,531 SPY bars in `history_catalog` while
-  `run_backtest` failed with `ConnectError`: `HistoryCache.lookup` required a
-  bar at the requested start/end and a one-day daily tail, so a series ending at
-  the last completed session was a miss. It now allows the normal non-trading
-  gap (interval-aware) on both ends, and `quant/datasets.py` normalises
-  `US:SPY`/`SPY.US` to the engine key with a venue hint (one explicit `US` retry
-  for a bare multi-listed ticker). Verified offline: `spy_ema20_100_trend_v2`
-  backtests from cache with the bridge down. The same QA exposed a time-stop +
-  exit-signal double fill that flipped a short-only SPY strategy long on
-  2010-09-03; `_submit_exit` now cancels protective legs and refuses a second
-  pending exit. The same spec now produces 67 trades, 0 long. Tests:
-  `test_market_history_cache.py`, `test_quant_symbols.py`, `test_quant_engine.py`
-  and the quant suites; 173 passed. docs updated: `docs/quant-engine.md`,
+- **feat(quant): a run that cannot trade now says why, and a named indicator can
+  no longer be swapped.** A validated spec can still be inert — one unreachable
+  condition, and the backtest ends with nothing, reported as a flat "0 trades"
+  indistinguishable from a strategy that traded and lost. `rules.trace` +
+  `summarize_activation` record per-node `evaluated`/`fired` counts during the
+  engine's existing rule walk (no second pass), surfaced as
+  `BacktestResult.signalDiagnostics` (`sides`, `nodes`, `deadConditions`,
+  `entryBars`/`entryFired`) plus a `SIGNAL_NEVER_FIRED` warning; `_render_result`
+  prints the never-true conditions with a repair instruction. Zero-trade
+  qualification now distinguishes "the entry rule never fired" (and names the
+  condition) from "signals fired but no order was filled". `create_strategy`
+  persists `metadata.originRequest` and refuses a spec that omits an explicitly
+  named indicator (`STRATEGY_INDICATOR_MISMATCH`, via
+  `quant_intent.requested_indicators`/`indicator_mismatch`) instead of accepting
+  an unrelated strategy that runs and trades. QuantBench gains a `generation`
+  category (4 cases: fires-and-fills, dead entry detected, substitution refused,
+  legitimate match accepted). Tests:
+  `test_quant_signal_diagnostics.py` (11), QuantBench 55/55. docs updated:
+  `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
+- **fix(delegation): `/subagents` now runs on quant goals instead of silently
+  serialising.** A real run (`run_7061c7d2…`, "find me trading strategy to
+  trade btc") classified the rewritten directive as a quant turn, and
+  `apply_quant_surface` removed `delegate` from the dispatch surface; the model's
+  `tool_invoke` came back `REFUSED: outside the surface`, no `delegation.*`
+  event fired, and the parallel-agents card never rendered. The delegation
+  family is now in `_QUANT_SURFACE_EXTRA` (read-only orchestration, children
+  inherit the parent's narrowed surface) and in the new `DELEGATION_TOOLS` set
+  that disclosure always binds and never drops for the schema budget.
+  `tool_search`'s outside-surface hint and `tool_invoke`'s
+  refusal now name the real cause instead of promising
+  `BLACK_ECLIPSE_CODING_EXTRA_TOOLS`, which cannot restore an intent-surface
+  removal. Tests: `test_quant_intent.py`, `test_tool_disclosure_bm25.py`,
+  `test_tool_surface.py`. docs updated: `docs/harness/slash-commands.md`,
   `docs/CHANGELOG.md`.
 
-- **fix(quant): "create me a short strategy" now builds the short side.**
-  `requested_trade_side` detects an explicit short/long instruction (while
-  treating "short-term"/"short timeframe" as a horizon), the quant protocol
-  directs the model to populate `rules.entry.short`/`exit.short` and
-  `risk.allow_short`, and `create_strategy` returns typed `REQUEST_MISMATCH` /
-  `STRATEGY_SIDE_MISMATCH` instead of persisting the wrong side. Re-running the
-  exact prompt created `spy_bear_break_short` v1.0.0 (short-only). Tests:
-  `test_quant_strategy_registry.py` + `test_quant_intent.py`; 70 passed. docs
-  updated: `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+- **fix(quant): backtests no longer fail just because the provider is down, and
+  a short-only strategy can no longer flip long.** QA through the real runtime
+  showed `history_catalog` holding 10,531 SPY bars while `run_backtest` failed
+  with `ConnectError`. `HistoryCache.lookup` now accepts a series ending at the
+  last completed session (interval-aware weekend/holiday tolerance, on both
+  start and end), and `quant/datasets.py` normalises exchange-qualified symbols
+  (`US:SPY`, `SPY.US`, `NASDAQ:QQQ`) to the engine key with a venue hint, with
+  one explicit `US` retry for a bare multi-listed ticker. Verified offline:
+  `spy_ema20_100_trend_v2` backtests from cache with the bridge down. A second
+  bug surfaced in the same QA: a time-stop exit and an exit signal both filled
+  on 2010-09-03 and flipped a short-only SPY position long. `_submit_exit` now
+  cancels protective legs and refuses a second exit while one is pending; the
+  same spec now produces 67 trades, all short. Tests: cache/symbol/engine/quant
+  suites (`93 + 60 + 56`), plus the 13-case registry suite. docs updated:
+  `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
+- **fix(quant): "create me a short strategy" now actually builds the short
+  side.** QA through the real runtime showed the model creating a long-only SPY
+  trend spec for that request. `requested_trade_side` now detects an explicit
+  short/long instruction (while treating "short-term"/"short timeframe" as a
+  horizon), the quant protocol directs the model to populate
+  `rules.entry.short`/`exit.short` and `risk.allow_short`, and `create_strategy`
+  returns typed `REQUEST_MISMATCH` / `STRATEGY_SIDE_MISMATCH` instead of
+  persisting the wrong side. Re-run of the exact prompt created and validated
+  `spy_bear_break_short` v1.0.0 (short-only). Tests:
+  `test_quant_strategy_registry.py` (12 cases) + `test_quant_intent.py` — 70
+  passed. docs updated: `docs/quant-engine.md`, `docs/CHANGELOG.md`.
 
 - **feat(bots): groups render as a group identity, not one invented person.**
   Wherever `group.image` was empty, the sidebar, room header, empty state and
@@ -44,6 +82,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   live mood; the previous single "busiest member" room face was removed. Layout
   maths are unit-tested (`group-avatar.test.ts`). docs updated:
   `docs/bot-mode.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
 ## 2026-12-09
 
 - **fix(bots): feminine bot-mode characters no longer get improper hair.** A
