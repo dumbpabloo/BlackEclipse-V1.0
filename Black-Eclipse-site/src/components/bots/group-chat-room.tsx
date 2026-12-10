@@ -41,15 +41,13 @@ import { buildContextPacket, replyOwner, routeGroupRequest } from '@/lib/bots/gr
 import { isDesk } from '@/lib/bots/desk';
 import { forgetGroupMemory } from '@/lib/bots/purge';
 import { BotAvatar } from '@/components/bots/bot-avatar';
-import { PixelAvatar } from '@/components/bots/pixel-avatar';
-import { LivePixelAvatar } from '@/components/bots/live-pixel-avatar';
+import { GroupAvatar } from '@/components/bots/group-avatar';
 import { moodFromEvent, type GhostMood } from '@/lib/bots/ghost-mood';
 import { GroupSettingsDialog } from '@/components/bots/group-settings-dialog';
 import { avatarFor, useBotAvatarStore, useHydrateBotAvatars } from '@/lib/bots/avatar-store';
 import {
   useBotGroupsStore, useHydrateBotGroups, type BotGroup, type GroupMessage,
 } from '@/lib/bots/groups-store';
-import { pixelSpecFromId } from '@/lib/bots/pixel';
 import { formatDateTime } from '@/lib/bots/state';
 import {
   pauseAutomation, resumeAutomation, runAutomationNow,
@@ -157,7 +155,6 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
     [group.memberIds, bots],
   );
 
-  const groupSpec = useMemo(() => pixelSpecFromId(group.id), [group.id]);
   // The latest member turn blocked on a decision, if any.
   const pendingMessage = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -230,19 +227,6 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
       setAttachError(err instanceof Error ? err.message : 'Could not remove the attachment');
     }
   }, [memberChatIds, refreshAttachments]);
-
-  // The room's face reflects the busiest member: talking beats working beats
-  // thinking beats a resting beat. Idle when nobody is doing anything.
-  const groupMood = useMemo<GhostMood>(() => {
-    const moods = Object.values(memberMoods);
-    if (moods.includes('speaking')) return 'speaking';
-    if (moods.includes('working')) return 'working';
-    if (moods.includes('thinking')) return 'thinking';
-    if (moods.includes('waiting')) return 'waiting';
-    if (moods.includes('happy')) return 'happy';
-    if (moods.includes('sad')) return 'sad';
-    return 'idle';
-  }, [memberMoods]);
 
   const allActive = members.length > 0 && members.every((b) => b.state === 'active');
 
@@ -782,11 +766,14 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
     <div className="glass-card flex h-full min-h-0 flex-col rounded-2xl">
       {/* Header â€” group identity + members */}
       <div className="flex items-start gap-3 border-b border-border/10 p-4">
-        {group.image ? (
-          <img src={group.image} alt="" className="h-12 w-12 shrink-0 rounded-2xl object-cover" />
-        ) : (
-          <LivePixelAvatar spec={groupSpec} size={48} mood={groupMood} />
-        )}
+        <GroupAvatar
+          groupId={group.id}
+          name={group.name}
+          memberIds={group.memberIds}
+          image={group.image}
+          size={48}
+          moods={memberMoods}
+        />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold">{group.name}</h2>
           <div className="mt-1 flex items-center gap-2">
@@ -892,11 +879,14 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5">
         {messages.length === 0 && (
           <div className="mx-auto max-w-md py-8 text-center">
-            {group.image ? (
-              <img src={group.image} alt="" className="mx-auto h-16 w-16 rounded-2xl object-cover" />
-            ) : (
-              <PixelAvatar spec={groupSpec} size={64} className="mx-auto" />
-            )}
+            <GroupAvatar
+              groupId={group.id}
+              name={group.name}
+              memberIds={group.memberIds}
+              image={group.image}
+              size={64}
+              className="mx-auto"
+            />
             <p className="mt-3 text-sm font-medium">{group.name}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               {t('bots.groups.dialogHint')}
@@ -916,8 +906,8 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
             <GroupBubble
               key={m.id}
               message={m}
+              groupId={group.id}
               groupName={group.name}
-              groupSpec={groupSpec}
               groupImage={group.image}
               onEdit={editGroupMessage}
               replyParent={m.replyToId ? messages.find((parent) => parent.id === m.replyToId) : undefined}
