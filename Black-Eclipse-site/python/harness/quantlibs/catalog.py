@@ -351,15 +351,17 @@ def spec_for(key_or_module: str) -> Optional[LibrarySpec]:
     return _BY_KEY.get(key_or_module) or _BY_MODULE.get(key_or_module)
 
 
-def _version(package: str, module: Any) -> Optional[str]:
-    try:
-        return importlib.metadata.version(package)
-    except Exception:  # noqa: BLE001 - older/editable installs may lack metadata
-        return getattr(module, "__version__", None)
-
-
 def probe(key_or_module: str) -> dict[str, Any]:
-    """Detect one library. Never raises: absence is a normal result."""
+    """Detect one library. Never raises: absence is a normal result.
+
+    Detection uses `find_spec` + distribution metadata, NOT an actual import.
+    Importing every catalogued wheel just to print versions would load shap,
+    vectorbt, sktime and catboost on every capability call; `find_spec` answers
+    "is it installed?" cheaply, and the adapter's real import is where an
+    import-time breakage is reported honestly.
+    """
+    import importlib.util  # noqa: PLC0415
+
     spec = spec_for(key_or_module)
     if spec is None:
         return {
@@ -367,8 +369,15 @@ def probe(key_or_module: str) -> dict[str, Any]:
             "error": f"unknown library {key_or_module!r}; see ql_capabilities",
         }
     try:
-        module = importlib.import_module(spec.module)
-        return spec.to_dict(installed=True, version=_version(spec.package, module), error=None)
+        found = importlib.util.find_spec(spec.module)
+        if found is None:
+            raise ModuleNotFoundError(f"No module named {spec.module!r}")
+        version = None
+        try:
+            version = importlib.metadata.version(spec.package)
+        except Exception:  # noqa: BLE001 - editable/synthetic installs lack metadata
+            version = None
+        return spec.to_dict(installed=True, version=version, error=None)
     except Exception as exc:  # noqa: BLE001 - absence is a supported outcome
         return spec.to_dict(installed=False, version=None,
                             error=f"{type(exc).__name__}: {exc}")

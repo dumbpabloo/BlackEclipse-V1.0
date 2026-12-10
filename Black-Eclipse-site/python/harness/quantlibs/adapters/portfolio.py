@@ -201,8 +201,8 @@ def _native_baseline(mu: np.ndarray, cov: np.ndarray, method: str,
     if native_method is None:
         return {"available": False, "reason": f"native engine has no {method!r} baseline"}
     constraints = OptimizerConstraints(
-        min_weight=(None if args.get("minWeight") is None else float(args["minWeight"])),
-        max_weight=(None if args.get("maxWeight") is None else float(args["maxWeight"])),
+        min_weight=(0.0 if args.get("minWeight") is None else float(args["minWeight"])),
+        max_weight=(1.0 if args.get("maxWeight") is None else float(args["maxWeight"])),
         risk_free_rate=risk_free,
     )
     try:
