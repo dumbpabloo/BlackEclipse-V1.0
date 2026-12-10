@@ -22,6 +22,7 @@ import {
   GitBranch, Plug, Handshake, ChatsCircle, Wallet, UsersThree,
 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
+import { TabBar } from "@/components/ui/tab-bar";
 import { cn } from "@/lib/utils";
 import { Panel, SectionHeader, SubSection } from "./settings-ui";
 import { IconBadge } from "@/components/layout/page-header";
@@ -79,6 +80,9 @@ const UpdatesSettingsPanel = dynamic(() => import("./updates-settings").then((m)
 
 
 // ─── Types ──────────────────────────────────────────────────────────────
+
+/** Tabs inside Settings › Market Data. */
+type MarketSettingsTab = "coverage" | "providers" | "routing" | "sources";
 
 // Matches the Python runtime's `PROVIDER_CATALOG` ids exactly, so provider-
 // specific construction (Anthropic, Google, Mistral, Groq) is honoured instead
@@ -356,6 +360,14 @@ export function Settings({
     const enabled = (settingsCache?.markets ?? marketsCache ?? []).filter((mk) => mk.enabled).map((mk) => mk.id);
     return enabled.length > 0 ? enabled : ["US"];
   });
+  // Market Data had grown into one long scroll of unrelated blocks (market
+  // toggles, provider keys, the gateway, fallback text, web search, custom
+  // connectors). Tabs keep those jobs separate and only mount the active one.
+  const [marketTab, setMarketTab] = useState<MarketSettingsTab>(
+    // `settings.market#priority` deep-links the fallback block, which now lives
+    // on the Routing tab; open that tab so the anchor exists when we scroll.
+    initialAnchor === "priority" ? "routing" : "coverage",
+  );
 
   // Integrations
   const [integrations, setIntegrations] = useState<IntegrationStatus | null>(
@@ -953,113 +965,140 @@ export function Settings({
                 <SectionHeader
                   icon={Globe2}
                   title="Market Data"
-                  description="Providers that power Market Discover, charts and Fundamentals. Choose which markets and exchanges loaded in JDDS are surfaced, and review the price-source fallback chain."
+                  description="Providers that power Market Discover, charts and Fundamentals — coverage, provider keys, price-source routing and custom connectors."
                 />
 
-                <SubSection
-                  icon={Globe2}
-                  title="Markets & exchanges"
-                  description="Toggle which markets loaded in JDDS appear across Market Discover, charts and search."
-                >
-                  {markets.length === 0 ? (
-                    <Panel className="p-8 text-center">
-                      <Boxes className="mx-auto text-muted-foreground w-8 h-8 mb-3" />
-                      <p className="text-xs text-muted-foreground">
-                        {marketsLoading
-                          ? "Loading markets from JDDS…"
-                          : "No markets found in JDDS yet. Import or scrape market data to populate the database."}
-                      </p>
-                    </Panel>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {markets.map((m) => {
-                        const active = selectedMarkets.includes(m.id);
-                        return (
-                          <button
-                            key={m.id}
-                            onClick={() =>
-                              setSelectedMarkets((prev) =>
-                                prev.includes(m.id) ? prev.filter((x) => x !== m.id) : [...prev, m.id]
-                              )
-                            }
-                            className={cn(
-                              "w-full flex items-center justify-between gap-3 py-3.5 px-4 rounded-xl border transition-[color,background-color,border-color,opacity,transform] cursor-pointer text-left group",
-                              active
-                                ? "border-border/50 bg-white/[0.04]"
-                                : "glass-card-subtle border-border/20 hover:border-border/40 hover:bg-accent/30"
-                            )}
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div
-                                className={cn(
-                                  "w-5 h-5 rounded-md border-2 shrink-0 flex items-center justify-center transition-colors",
-                                  active ? "border-primary bg-primary/20" : "border-border/50"
-                                )}
-                              >
-                                {active && <Check className="text-primary w-3 h-3" />}
-                              </div>
-                              <div className="min-w-0">
-                                <span className="text-xs font-semibold text-foreground flex items-center gap-2">
-                                  {m.country}
-                                  {m.isCrypto && (
-                                    <Chip className="text-primary bg-primary/10 border-primary/20 tracking-normal">Crypto</Chip>
-                                  )}
-                                </span>
-                                <span className="text-[10px] text-muted-foreground block truncate font-mono">
-                                  {m.exchange} · {m.assetCount} assets · {m.pricedCount} priced
-                                </span>
-                              </div>
-                            </div>
-                            <Chip
+                <TabBar
+                  items={[
+                    { id: "coverage", label: "Coverage", icon: Globe2 },
+                    { id: "providers", label: "Providers", icon: Plug },
+                    { id: "routing", label: "Routing", icon: Activity },
+                    { id: "sources", label: "Custom sources", icon: Database },
+                  ]}
+                  activeId={marketTab}
+                  onChange={(id) => setMarketTab(id as MarketSettingsTab)}
+                  variant="subtle"
+                  wrap
+                />
+
+                {marketTab === "coverage" && (
+                  <SubSection
+                    icon={Globe2}
+                    title="Markets & exchanges"
+                    description="Toggle which markets loaded in JDDS appear across Market Discover, charts and search."
+                  >
+                    {markets.length === 0 ? (
+                      <Panel className="p-8 text-center">
+                        <Boxes className="mx-auto text-muted-foreground w-8 h-8 mb-3" />
+                        <p className="text-xs text-muted-foreground">
+                          {marketsLoading
+                            ? "Loading markets from JDDS…"
+                            : "No markets found in JDDS yet. Import or scrape market data to populate the database."}
+                        </p>
+                      </Panel>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {markets.map((m) => {
+                          const active = selectedMarkets.includes(m.id);
+                          return (
+                            <button
+                              key={m.id}
+                              onClick={() =>
+                                setSelectedMarkets((prev) =>
+                                  prev.includes(m.id) ? prev.filter((x) => x !== m.id) : [...prev, m.id]
+                                )
+                              }
                               className={cn(
-                                "shrink-0",
+                                "w-full flex items-center justify-between gap-3 py-3.5 px-4 rounded-xl border transition-[color,background-color,border-color,opacity,transform] cursor-pointer text-left group",
                                 active
-                                  ? "text-foreground bg-white/[0.05] border-border/40"
-                                  : "text-muted-foreground bg-muted/40 border-transparent"
+                                  ? "border-border/50 bg-white/[0.04]"
+                                  : "glass-card-subtle border-border/20 hover:border-border/40 hover:bg-accent/30"
                               )}
                             >
-                              {active ? "Showing" : "Hidden"}
-                            </Chip>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </SubSection>
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div
+                                  className={cn(
+                                    "w-5 h-5 rounded-md border-2 shrink-0 flex items-center justify-center transition-colors",
+                                    active ? "border-primary bg-primary/20" : "border-border/50"
+                                  )}
+                                >
+                                  {active && <Check className="text-primary w-3 h-3" />}
+                                </div>
+                                <div className="min-w-0">
+                                  <span className="text-xs font-semibold text-foreground flex items-center gap-2">
+                                    {m.country}
+                                    {m.isCrypto && (
+                                      <Chip className="text-primary bg-primary/10 border-primary/20 tracking-normal">Crypto</Chip>
+                                    )}
+                                  </span>
+                                  <span className="text-[10px] text-muted-foreground block truncate font-mono">
+                                    {m.exchange} · {m.assetCount} assets · {m.pricedCount} priced
+                                  </span>
+                                </div>
+                              </div>
+                              <Chip
+                                className={cn(
+                                  "shrink-0",
+                                  active
+                                    ? "text-foreground bg-white/[0.05] border-border/40"
+                                    : "text-muted-foreground bg-muted/40 border-transparent"
+                                )}
+                              >
+                                {active ? "Showing" : "Hidden"}
+                              </Chip>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </SubSection>
+                )}
 
-                <div className="mt-6 space-y-4">
+                {marketTab === "providers" && (
+                  <div className="space-y-6">
+                    <SubSection
+                      icon={Plug}
+                      title="Market data providers"
+                      description="Price, fundamentals and crypto sources. Add a key to widen coverage and rate limits."
+                    >
+                      <ProviderRegistry home="market" title="Market Discover providers" />
+                    </SubSection>
+
+                    <SubSection
+                      icon={ShieldCheck}
+                      title="Financial Data Gateway"
+                      description="Provider capabilities, routing, rate limits and recorded data-usage terms. One registry the agents and this console both read."
+                    >
+                      <FinancialDataConsole />
+                    </SubSection>
+                  </div>
+                )}
+
+                {marketTab === "routing" && (
+                  <div className="space-y-6">
+                    <SubSection icon={Activity} title="Price-source priority & fallback">
+                      <Panel className="p-5 md:p-6" data-anchor="priority">
+                        <p className="text-[10px] text-muted-foreground leading-relaxed">
+                          JDDS serves stored prices first, then the built-in scraper chain escalates automatically:
+                          TradingView scanner → HTTP/scraper → Playwright browser → optional yfinance bridge.
+                          Configure keys for alternative sources on the Providers tab to widen coverage and rate limits.
+                        </p>
+                      </Panel>
+                    </SubSection>
+
+                    <SearchRetrievalSettings />
+                  </div>
+                )}
+
+                {marketTab === "sources" && (
                   <SubSection
-                    icon={Plug}
-                    title="Market data providers"
-                    description="Price, fundamentals and crypto sources. Add a key to widen coverage and rate limits."
+                    icon={Database}
+                    title="Custom data sources"
+                    description="Your own REST connectors plus reviewed presets such as London Strategic Edge. A source installed here feeds datasets; it does not write JDDS prices."
                   >
-                    <ProviderRegistry home="market" title="Market Discover providers" />
-                  </SubSection>
-
-                  <SubSection
-                    icon={ShieldCheck}
-                    title="Financial Data Gateway"
-                    description="Provider capabilities, routing, rate limits and recorded data-usage terms. One registry the agents and this console both read."
-                  >
-                    <FinancialDataConsole />
-                  </SubSection>
-
-                  <SubSection icon={Activity} title="Price-source priority & fallback">
-                    <Panel className="p-5 md:p-6" data-anchor="priority">
-                      <p className="text-[10px] text-muted-foreground leading-relaxed">
-                        JDDS serves stored prices first, then the built-in scraper chain escalates automatically:
-                        TradingView scanner → HTTP/scraper → Playwright browser → optional yfinance bridge.
-                        Configure keys for alternative sources above to widen coverage and rate limits.
-                      </p>
-                    </Panel>
-                  </SubSection>
-
-                  <SearchRetrievalSettings />
-
-                  <SubSection icon={Database} title="Custom data sources">
                     <DataSourcesPanel />
                   </SubSection>
-                </div>
+                )}
               </div>
             )}
 
