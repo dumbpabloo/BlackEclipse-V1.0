@@ -101,6 +101,34 @@ export interface TradeRow {
   exitReason?: string;
 }
 
+export interface SignalDiagnosticsNode {
+  path: string;
+  kind: "group" | "condition";
+  label: string;
+  evaluated: number;
+  fired: number;
+  firedPct: number | null;
+}
+
+/**
+ * Did the rules activate on the data? Present on every run unless the engine
+ * turned diagnostics off. `deadConditions` names the leaves that were
+ * evaluable and never fired — the difference between "0 trades because the
+ * idea is inert" and "0 trades because it traded and lost".
+ */
+export interface SignalDiagnostics {
+  consulted: boolean;
+  entryBars: number;
+  entryFired: number;
+  sides: Record<
+    string,
+    { evaluated: number; fired: number; label: string; strategies: string[] }
+  >;
+  nodes: SignalDiagnosticsNode[];
+  deadConditions: Array<{ path: string; label: string; evaluated: number }>;
+  byStrategy?: Record<string, { nodes: SignalDiagnosticsNode[]; deadConditions: SignalDiagnosticsNode[] }>;
+}
+
 export interface BacktestResult {
   status: string;
   experimentId?: string | null;
@@ -111,6 +139,7 @@ export interface BacktestResult {
   warnings: Array<{ code: string; message: string }>;
   observability: Record<string, number>;
   capability: Record<string, string>;
+  signalDiagnostics?: SignalDiagnostics;
   trades: TradeRow[];
   orders: Array<Record<string, unknown>>;
   fills: Array<Record<string, unknown>>;

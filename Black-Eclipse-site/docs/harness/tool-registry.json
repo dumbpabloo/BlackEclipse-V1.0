@@ -1,7 +1,7 @@
 {
-  "digest": "27e5617a8a881d8b",
+  "digest": "e356f957313d2b74",
   "manifestVersion": "1",
-  "toolCount": 1150,
+  "toolCount": 1162,
   "tools": [
     {
       "deprecated": false,
@@ -26006,6 +26006,843 @@
     },
     {
       "deprecated": false,
+      "description": "Run a long-only signal backtest through an independent engine (vectorbt, backtesting.py, bt, Backtrader, or a transparent native approximation). Cross-checks the deterministic Eclipse engine; results are labelled research evidence, never persisted Eclipse experiments.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "chart": {
+            "type": "boolean"
+          },
+          "close": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "commission": {
+            "type": "number"
+          },
+          "engine": {
+            "enum": [
+              "auto",
+              "vectorbt",
+              "backtesting",
+              "bt",
+              "backtrader",
+              "native"
+            ],
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "exits": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "high": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "initialCash": {
+            "type": "number"
+          },
+          "low": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "open": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "periodsPerYear": {
+            "type": "integer"
+          },
+          "slippage": {
+            "type": "number"
+          },
+          "volume": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "close",
+          "entries",
+          "exits"
+        ],
+        "type": "object"
+      },
+      "name": "ql_backtest",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Report which optional quantitative libraries are actually installed, their versions, licenses, dependency groups and limitations. Use this before claiming a library-based result is available; a missing wheel is reported with its install command, never hidden.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "group": {
+            "enum": [
+              "backtesting",
+              "core",
+              "derivatives",
+              "machine-learning",
+              "performance",
+              "portfolio",
+              "research",
+              "symbolic"
+            ],
+            "type": "string"
+          },
+          "installedOnly": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "ql_capabilities",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Price European/American options, compute Greeks, solve implied volatility and build zero curves with QuantLib. Market conventions (day count, rate, dividend yield) are explicit and echoed in the result.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "dayCount": {
+            "enum": [
+              "actual365fixed",
+              "actual360",
+              "thirty360"
+            ],
+            "type": "string"
+          },
+          "dividendYield": {
+            "type": "number"
+          },
+          "marketPrice": {
+            "type": "number"
+          },
+          "maturityYears": {
+            "type": "number"
+          },
+          "operation": {
+            "enum": [
+              "price",
+              "implied_volatility",
+              "yield_curve"
+            ],
+            "type": "string"
+          },
+          "optionType": {
+            "enum": [
+              "call",
+              "put"
+            ],
+            "type": "string"
+          },
+          "rates": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "riskFreeRate": {
+            "type": "number"
+          },
+          "spot": {
+            "type": "number"
+          },
+          "steps": {
+            "type": "integer"
+          },
+          "strike": {
+            "type": "number"
+          },
+          "style": {
+            "enum": [
+              "european",
+              "american"
+            ],
+            "type": "string"
+          },
+          "tenors": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "volatility": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "type": "object"
+      },
+      "name": "ql_derivatives",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Factor research through Alphalens-Reloaded: information coefficient, quantile returns, factor returns and rank autocorrelation from a price panel and a point-in-time factor panel. Cross-check to the native Factor Lab.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "assets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "chart": {
+            "type": "boolean"
+          },
+          "factor": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "periods": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "prices": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "quantiles": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prices",
+          "factor"
+        ],
+        "type": "object"
+      },
+      "name": "ql_factors",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Time-series feature extraction (tsfresh), forecasting (sktime) and anomaly detection (PyOD). Use when a wide feature set, an established forecaster or an unsupervised outlier check helps; each operation reports its parameters.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "chart": {
+            "type": "boolean"
+          },
+          "contamination": {
+            "type": "number"
+          },
+          "features": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "horizon": {
+            "type": "integer"
+          },
+          "lags": {
+            "type": "integer"
+          },
+          "method": {
+            "enum": [
+              "naive",
+              "seasonal_naive",
+              "ets",
+              "theta"
+            ],
+            "type": "string"
+          },
+          "model": {
+            "enum": [
+              "iforest",
+              "lof",
+              "knn",
+              "hbos",
+              "ecod"
+            ],
+            "type": "string"
+          },
+          "operation": {
+            "enum": [
+              "extract",
+              "forecast",
+              "anomaly"
+            ],
+            "type": "string"
+          },
+          "profile": {
+            "enum": [
+              "minimal",
+              "efficient"
+            ],
+            "type": "string"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "values": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "type": "object"
+      },
+      "name": "ql_features",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Compute technical indicators with TA-Lib, pandas-ta-classic or the native causal engine (auto-selected; duplicates computed once). Supports SMA, EMA, WMA, RSI, MACD, Bollinger, ATR, ADX, stochastic, OBV, MFI, CCI, Williams %R and ROC. The native engine remains authoritative for backtests.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "backend": {
+            "enum": [
+              "auto",
+              "talib",
+              "pandas_ta",
+              "native"
+            ],
+            "type": "string"
+          },
+          "chart": {
+            "description": "Also render a computed chart.",
+            "type": "boolean"
+          },
+          "close": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "high": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "indicators": {
+            "description": "Each item: {name, params?, id?, source?}. Names: adx, atr, bbands, cci, ema, macd, mfi, obv, roc, rsi, sma, stoch, willr, wma",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "low": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "open": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "volume": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "close",
+          "indicators"
+        ],
+        "type": "object"
+      },
+      "name": "ql_indicators",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Ad-hoc supervised modelling with scikit-learn/XGBoost/LightGBM/CatBoost on a supplied feature matrix and target: one chronological train/test evaluation, metrics, feature importance and optional SHAP attribution. Durable experiments belong to the ML Research Lab.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "chart": {
+            "type": "boolean"
+          },
+          "explain": {
+            "type": "boolean"
+          },
+          "family": {
+            "enum": [
+              "ridge",
+              "logistic",
+              "random_forest",
+              "extra_trees",
+              "xgboost",
+              "lightgbm",
+              "catboost"
+            ],
+            "type": "string"
+          },
+          "featureNames": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "features": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "hyperparameters": {
+            "type": "object"
+          },
+          "operation": {
+            "enum": [
+              "fit"
+            ],
+            "type": "string"
+          },
+          "randomSeed": {
+            "type": "integer"
+          },
+          "target": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "task": {
+            "enum": [
+              "regression",
+              "classification"
+            ],
+            "type": "string"
+          },
+          "testFraction": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "features",
+          "target"
+        ],
+        "type": "object"
+      },
+      "name": "ql_ml",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Structured mathematical optimisation: SciPy curve fitting (named models), constrained mean-variance via SciPy SLSQP or CVXPY, Optuna chronological hyperparameter search, and safe SymPy polynomial operations. No arbitrary expression evaluation.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "at": {
+            "type": "number"
+          },
+          "backend": {
+            "enum": [
+              "scipy",
+              "cvxpy"
+            ],
+            "type": "string"
+          },
+          "chart": {
+            "type": "boolean"
+          },
+          "coefficients": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "family": {
+            "enum": [
+              "ridge",
+              "random_forest",
+              "gradient_boosting"
+            ],
+            "type": "string"
+          },
+          "features": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "folds": {
+            "type": "integer"
+          },
+          "initialParams": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "maxWeight": {
+            "type": "number"
+          },
+          "minWeight": {
+            "type": "number"
+          },
+          "model": {
+            "enum": [
+              "exponential",
+              "power",
+              "logistic",
+              "polynomial2",
+              "polynomial3"
+            ],
+            "type": "string"
+          },
+          "operation": {
+            "enum": [
+              "curve_fit",
+              "constrained",
+              "optuna_tune",
+              "polynomial"
+            ],
+            "type": "string"
+          },
+          "periodsPerYear": {
+            "type": "integer"
+          },
+          "polyOperation": {
+            "enum": [
+              "roots",
+              "derivative",
+              "integral",
+              "evaluate"
+            ],
+            "type": "string"
+          },
+          "returns": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "riskFreeRate": {
+            "type": "number"
+          },
+          "target": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "targetReturn": {
+            "type": "number"
+          },
+          "task": {
+            "enum": [
+              "regression",
+              "classification"
+            ],
+            "type": "string"
+          },
+          "trials": {
+            "type": "integer"
+          },
+          "x": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "y": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "type": "object"
+      },
+      "name": "ql_optimize",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Compute performance and risk statistics with QuantStats and Empyrical (Sharpe, Sortino, Calmar, drawdown, CAGR, volatility, VaR/CVaR, tail ratio, win rate, profit factor), showing where the two libraries disagree.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "benchmark": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "chart": {
+            "type": "boolean"
+          },
+          "periodsPerYear": {
+            "type": "integer"
+          },
+          "returns": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "riskFreeRate": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "returns"
+        ],
+        "type": "object"
+      },
+      "name": "ql_performance",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Optimise a portfolio with PyPortfolioOpt, Riskfolio-Lib and/or skfolio using a supplied T×N returns matrix, and compare each backend with Eclipse's native optimiser. Methods: min volatility, max Sharpe, risk parity, HRP, efficient return/risk, CVaR. Expected returns/covariance are estimated once and shared.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "assets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "backends": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "chart": {
+            "type": "boolean"
+          },
+          "maxWeight": {
+            "type": "number"
+          },
+          "method": {
+            "enum": [
+              "min_volatility",
+              "max_sharpe",
+              "risk_parity",
+              "hrp",
+              "efficient_return",
+              "efficient_risk",
+              "cvar"
+            ],
+            "type": "string"
+          },
+          "minWeight": {
+            "type": "number"
+          },
+          "periodsPerYear": {
+            "type": "integer"
+          },
+          "returns": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "riskFreeRate": {
+            "type": "number"
+          },
+          "targetReturn": {
+            "type": "number"
+          },
+          "targetVolatility": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "returns"
+        ],
+        "type": "object"
+      },
+      "name": "ql_portfolio",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Time-series statistics through statsmodels/arch/hmmlearn/ruptures/PyWavelets: stationarity (ADF+KPSS), ARIMA forecasts, GARCH volatility, HMM regimes, change points, wavelet decomposition and cointegration. Choose the operation the question needs; each result reports its model order and assumptions.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "chart": {
+            "type": "boolean"
+          },
+          "covariance": {
+            "type": "string"
+          },
+          "d": {
+            "type": "integer"
+          },
+          "horizon": {
+            "type": "integer"
+          },
+          "iterations": {
+            "type": "integer"
+          },
+          "level": {
+            "type": "integer"
+          },
+          "minSize": {
+            "type": "integer"
+          },
+          "model": {
+            "enum": [
+              "l2",
+              "rbf",
+              "linear"
+            ],
+            "type": "string"
+          },
+          "operation": {
+            "enum": [
+              "stationarity",
+              "arima",
+              "garch",
+              "regimes",
+              "change_points",
+              "wavelet",
+              "cointegration"
+            ],
+            "type": "string"
+          },
+          "p": {
+            "type": "integer"
+          },
+          "penalty": {
+            "type": "number"
+          },
+          "q": {
+            "type": "integer"
+          },
+          "randomSeed": {
+            "type": "integer"
+          },
+          "secondary": {
+            "description": "Second series for cointegration.",
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "seed": {
+            "type": "integer"
+          },
+          "states": {
+            "type": "integer"
+          },
+          "values": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "wavelet": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation",
+          "values"
+        ],
+        "type": "object"
+      },
+      "name": "ql_timeseries",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Attach a Python `run(rows, params)` implementation to a method. The code is tested in an isolated worker before it is saved. A failed test attaches nothing.",
       "effect": null,
       "inputSchema": {
@@ -28076,6 +28913,34 @@
     },
     {
       "deprecated": false,
+      "description": "Advisory review of whether a persisted strategy still implements the idea it was created from. Deterministic when the request named indicators; otherwise one bounded model call judges FIDELITY (never profitability). Never blocks a run and never changes the spec.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "request": {
+            "description": "Override the idea (defaults to the strategy's stored origin request).",
+            "type": "string"
+          },
+          "strategyId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "name": "review_strategy_intent",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Read the account-level trading supervisor: total margin vs equity, open positions, equity loss since the day/week open, and each bot's realized result after costs. `block` means no new entries. Read-only.",
       "effect": null,
       "inputSchema": {
@@ -28824,7 +29689,7 @@
     },
     {
       "deprecated": false,
-      "description": "Run a user-authored Python `Strategy` (subclass of ~harness.quant.sdk.Strategy) in the isolated SDK runtime over real historical data; returns a full backtest result. The decision code runs in a separate, env-scrubbed, time-limited process; accounting uses the ONE engine.",
+      "description": "Run a user-authored Python `Strategy` (subclass of ~harness.quant.sdk.Strategy) in the isolated SDK runtime over real historical data; returns a full backtest result. The decision code runs in a separate, env-scrubbed, time-limited process; accounting uses the ONE engine. This is the ESCAPE HATCH, not the default: a Python strategy supplies its own per-bar decisions, so signal activation is not traced (no dead-condition diagnosis) and the code-generation failure modes the spec engine removes - API misuse, loops, timeouts - are back. Prefer create_strategy unless the user explicitly needs code.",
       "effect": null,
       "inputSchema": {
         "properties": {

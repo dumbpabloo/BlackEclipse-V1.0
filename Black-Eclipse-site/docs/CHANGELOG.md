@@ -4,7 +4,241 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-10
+
+- **release: v0.4.39** ships the quant-library bridge, sandbox compute imports,
+  dead-signal diagnostics, strategy short/exit guards, `/subagents`, true pixel
+  bots and the tabbed Market Data settings. Version aligned across
+  `package.json`, `package-lock.json`, `pyproject.toml` and
+  `harness.__version__`; release notes at `docs/releases/v0.4.39.md`.
+  docs updated: `docs/releases/v0.4.39.md`, `docs/CHANGELOG.md`,
+  `docs/UPDATES.md`.
+
+- **feat(quant): curated compute libraries are importable directly in the
+  analysis sandbox.** `analysis_run` programs may now `import scipy,
+  statsmodels(.api), arch, hmmlearn, ruptures, pywt, empyrical, vectorbt,
+  backtesting, backtrader, QuantLib, sympy, pandas_ta_classic, talib, numba,
+  bottleneck, pandera, mlfinpy, tulipy` and use their full API on in-memory data.
+  A preloaded library is imported before the runtime guard installs (so
+  init-time DLL/cache needs do not fight the sandbox) with caches redirected into
+  staging; the guard then still denies network, processes, arbitrary native
+  loading and file access outside the program's folder. File-centric
+  (Polars/PyArrow/DuckDB) and native-model/ML runtimes stay behind the `ql_*` /
+  SQL / ML Lab surface. Added `tests/test_quantlibs_sandbox.py` (per-library
+  imports, real SciPy+statsmodels computation, refused file/network engines).
+  docs updated: `docs/quant-libraries.md`, `docs/CHANGELOG.md`.
+
+- **fix(quant): quantitative turns keep the `ql_*` tools on their surface, and
+  five real prompts now QA the bridge end-to-end.** The quant-intent surface
+  is a keep list whose prefixes lacked `ql_`, so prompts classified as
+  standard/deep (e.g. option pricing, library inventory) could strip a
+  quant-library tool while leaving the rest of the surface intact. Added `ql_`
+  to `_QUANT_SURFACE_PREFIXES` and registered `QUANTLIB_TOOLS` in the intent
+  engine list. The evaluation registry now also registers the bridge, and
+  `tests/quantlibs_qa_v1.json` + `tests/test_quantlibs_qa_prompts.py` run five
+  scripted user prompts (indicators, QuantLib pricing, stationarity,
+  performance, capabilities) through the REAL graph, asserting the intended
+  tool executes and completes with zero tool errors. docs updated:
+  `docs/quant-libraries.md`, `docs/CHANGELOG.md`.
+
+- **feat(quant): the optimizer cannot crown a one-trade winner, and the Studio
+  shows why a strategy never fired.** `_MIN_TRADES = 1` meant a sweep could
+  select the parameter set that traded twice and won — the selection analogue of
+  a trade-existence reward hack. `OptimizationConfig.min_trades` (default 10)
+  now gates selection; low-trade trials are still evaluated and reported, and
+  `payload.selection` states `minTrades`/`eligible`/`evaluated`/
+  `excludedBelowMinTrades`. When nothing clears the floor the winner is returned
+  with a `BEST_BELOW_MIN_TRADES` warning saying it is not evidence. The Backtest
+  screen gains `SignalDiagnosticsPanel` (glass card, dependency-free): for a
+  zero-trade run it names the never-true conditions with `fired/evaluated` bars
+  and separates "never fired" from "fired but did not fill"; it renders nothing
+  when the strategy acted. `run_python_strategy`'s description now states that it
+  is the escape hatch — no activation tracing, and the code-generation failure
+  modes are back. Registry regenerated (1162 tools, digest
+  `e356f957313d2b74`). Tests: `test_quant_optimize_floor.py` (2),
+  `signal-diagnostics-panel.test.tsx` (4); 1243 passed / 3 skipped across the
+  127-file quant slice; backtest vitest 9 passed; `tsc` clean. docs updated:
+  `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
+- **feat(quant): every strategy turn now answers "is it good?", "is it what I
+  asked for?" and can be scored.** Three additions. (1) `run_backtest` carries
+  the Edge Verdict grade — `_edge_grade` calls `verdict.grade_edge` on the run's
+  own metrics/trades/equity, so the grade is no longer gated on the model
+  remembering a separate tool; ungraded axes are named under `not graded on:`.
+  (2) `quant/intent_judge.py` + the `review_strategy_intent` tool cover the
+  behavioural requests a string check cannot settle ("pullback to a rising EMA"):
+  deterministic when the request names indicators (`judgedBy: "deterministic"`),
+  otherwise one bounded advisory model call judging **fidelity only**, degrading
+  to `available: false` on no model/timeout/unparsable reply. It never changes a
+  spec and never blocks a run. (3) `quant_chat_eval.py` gains `GENERATION_CASES`
+  + `grade_generation`/`grade_generation_records` (`quant-generation-v1`), which
+  grade a live run on the artifact — created, indicators as requested, and the
+  last backtest placed trades — with a `score`. Registry regenerated for the new
+  tool (1162 tools, digest `4582376d678a2240`). Tests:
+  `test_quant_intent_review.py` (8) + quant/tool/public-api suites (106 passed).
+  docs updated: `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
+- **feat(quant): the requested indicator now survives the repair loop, and a
+  strategy turn is only complete when it can trade.** The creation-time guard was
+  bypassable: `update_strategy` re-validated the schema and wrote the spec, so a
+  repair turn could delete the indicator the user named and ship a strategy that
+  works but answers a different question — the failure mode that worsens the
+  longer an agent iterates. `_indicator_guard` is now shared by `create_strategy`
+  and `update_strategy`; an explicit instruction on the current turn replaces the
+  contract (`source: "request"`), otherwise the stored `metadata.originRequest`
+  still binds (`source: "origin"`). Separately, `evaluate_quant_outcome` gained
+  `tool_outputs` (threaded from `finalize_quant_text`, `run_outcome._quant_block`)
+  and grades the **last** `Trades N` a strategy run reported: zero adds "a
+  strategy that can trade on the data" to `missing`, so a run is no longer
+  "complete" merely because a backtest executed. Non-strategy backtests are not
+  graded on trades. Tests:
+  `test_quant_signal_diagnostics.py` (17) plus the quant/run-outcome suites (140
+  passed). docs updated: `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
+- **feat(quant): the quant-library bridge puts established research libraries on
+  the existing agent registry.** Added `python/harness/quantlibs/` — a catalogue
+  (48 libraries: installed state, version, license, optional group, limitation),
+  bounded validation, adapters for indicators/derivatives/portfolio/backtesting/
+  performance/timeseries/optimisation/factors/features/ad-hoc ML, and eleven
+  `ql_*` tools registered on the ONE registry via `quantlibs/bootstrap.py` and
+  included in the Eclipse Agent allowlist. The native quant/stats/factors/ML
+  engines stay authoritative; library results are labelled research evidence and
+  persist nothing. Added CatBoost to the ML Lab's optional families, optional
+  dependency groups (`python/requirements-quant*.txt`), best-effort install in
+  `scripts/setup-python.js`, and `python/tests/test_quantlibs.py` (19 tests:
+  catalogue/validation, native fallback + pandas-ta parity, QuantLib vs
+  Black-Scholes and implied-vol round trip, portfolio normalization/native
+  agreement, deterministic and vectorbt backtests, quantstats/empyrical Sharpe
+  agreement, SciPy/CVXPY, chronological ML, Alphalens IC, sktime forecast,
+  registry error shape, end-to-end workflow). Agent system prompt now names the
+  `ql_*` tools and the evidence-vs-verified rule. docs updated:
+  `docs/quant-libraries.md`, `docs/quant-engine.md`, `docs/NAVIGATION.md`,
+  `docs/CHANGELOG.md`.
+
+- **fix(quant): a qualified dataset series resolves to its canonical strategy
+  symbol, and the tool registry is regenerated.** `normalize_symbol` canonicalises
+  `AAPL.US`/`US:SPY` for the strategy while a dataset may still be keyed by the
+  qualified form it arrived in, so `_prepare` raised `MissingData: no data for
+  AAPL`. `BacktestEngine._resolve_series` now falls back to a canonical match
+  **only when exactly one dataset series matches** (two venues for one ticker
+  raises an honest ambiguity error naming the candidates instead of merging
+  prices), and higher timeframes are looked up by the dataset's own key so MTF
+  survives. Also regenerates `docs/harness/tool-registry.json`
+  (`npm run eval:registry`, digest `328799e68999bfc6`) after the delegation
+  surface change made it stale. Tests: `test_market_enforcement.py`,
+  `test_public_api.py`, `test_quant_symbols.py`, `test_market_history_cache.py`
+  and the quant suites (92 passed); QuantBench 55/55. docs updated:
+  `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
+- **feat(backtest): the web client types the signal diagnostics the engine already
+  returns.** `BacktestResult.signalDiagnostics` mirrors the Python result
+  (`sides`, `nodes`, `deadConditions`, optional `byStrategy`), so the research
+  panel can tell "the entry rule never fired" apart from "signals fired but no
+  order filled" instead of flattening both to "0 trades". Contract-only change.
+  no doc change — the engine result is already documented in
+  `docs/quant-engine.md`.
+
+- **fix(chat): the slash-command popover is glass again, not a black box.** The
+  composer palette read as flat black over the transcript because its recipe
+  used a 0.14 neutral tint; it now uses the blue-slate frosted-glass recipe
+  (blur + saturation + hairline), and the selected row is a translucent
+  `bg-white/[0.08]` surface step with an inset hairline instead of the
+  near-black `bg-accent/40`. Removed the redundant ⌘ glyph from every command
+  row and from the ⌘K dialog header so names align on one column. Applied the
+  same selection treatment to the `@` mention list and argument-hint list for
+  consistency. no doc change — UI/style fix only; no contract, data shape or
+  architecture changed.
+- **feat(quant): a run that cannot trade now says why, and a named indicator can
+  no longer be swapped.** A validated spec can still be inert — one unreachable
+  condition, and the backtest ends with nothing, reported as a flat "0 trades"
+  indistinguishable from a strategy that traded and lost. `rules.trace` +
+  `summarize_activation` record per-node `evaluated`/`fired` counts during the
+  engine's existing rule walk (no second pass), surfaced as
+  `BacktestResult.signalDiagnostics` (`sides`, `nodes`, `deadConditions`,
+  `entryBars`/`entryFired`) plus a `SIGNAL_NEVER_FIRED` warning; `_render_result`
+  prints the never-true conditions with a repair instruction. Zero-trade
+  qualification now distinguishes "the entry rule never fired" (and names the
+  condition) from "signals fired but no order was filled". `create_strategy`
+  persists `metadata.originRequest` and refuses a spec that omits an explicitly
+  named indicator (`STRATEGY_INDICATOR_MISMATCH`, via
+  `quant_intent.requested_indicators`/`indicator_mismatch`) instead of accepting
+  an unrelated strategy that runs and trades. QuantBench gains a `generation`
+  category (4 cases: fires-and-fills, dead entry detected, substitution refused,
+  legitimate match accepted). Tests:
+  `test_quant_signal_diagnostics.py` (11), QuantBench 55/55. docs updated:
+  `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
+- **fix(delegation): `/subagents` now runs on quant goals instead of silently
+  serialising.** A real run (`run_7061c7d2…`, "find me trading strategy to
+  trade btc") classified the rewritten directive as a quant turn, and
+  `apply_quant_surface` removed `delegate` from the dispatch surface; the model's
+  `tool_invoke` came back `REFUSED: outside the surface`, no `delegation.*`
+  event fired, and the parallel-agents card never rendered. The delegation
+  family is now in `_QUANT_SURFACE_EXTRA` (read-only orchestration, children
+  inherit the parent's narrowed surface) and in the new `DELEGATION_TOOLS` set
+  that disclosure always binds and never drops for the schema budget.
+  `tool_search`'s outside-surface hint and `tool_invoke`'s
+  refusal now name the real cause instead of promising
+  `BLACK_ECLIPSE_CODING_EXTRA_TOOLS`, which cannot restore an intent-surface
+  removal. Tests: `test_quant_intent.py`, `test_tool_disclosure_bm25.py`,
+  `test_tool_surface.py`. docs updated: `docs/harness/slash-commands.md`,
+  `docs/CHANGELOG.md`.
+
+- **fix(quant): backtests no longer fail just because the provider is down, and
+  a short-only strategy can no longer flip long.** QA through the real runtime
+  showed `history_catalog` holding 10,531 SPY bars while `run_backtest` failed
+  with `ConnectError`. `HistoryCache.lookup` now accepts a series ending at the
+  last completed session (interval-aware weekend/holiday tolerance, on both
+  start and end), and `quant/datasets.py` normalises exchange-qualified symbols
+  (`US:SPY`, `SPY.US`, `NASDAQ:QQQ`) to the engine key with a venue hint, with
+  one explicit `US` retry for a bare multi-listed ticker. Verified offline:
+  `spy_ema20_100_trend_v2` backtests from cache with the bridge down. A second
+  bug surfaced in the same QA: a time-stop exit and an exit signal both filled
+  on 2010-09-03 and flipped a short-only SPY position long. `_submit_exit` now
+  cancels protective legs and refuses a second exit while one is pending; the
+  same spec now produces 67 trades, all short. Tests: cache/symbol/engine/quant
+  suites (`93 + 60 + 56`), plus the 13-case registry suite. docs updated:
+  `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
+- **fix(quant): "create me a short strategy" now actually builds the short
+  side.** QA through the real runtime showed the model creating a long-only SPY
+  trend spec for that request. `requested_trade_side` now detects an explicit
+  short/long instruction (while treating "short-term"/"short timeframe" as a
+  horizon), the quant protocol directs the model to populate
+  `rules.entry.short`/`exit.short` and `risk.allow_short`, and `create_strategy`
+  returns typed `REQUEST_MISMATCH` / `STRATEGY_SIDE_MISMATCH` instead of
+  persisting the wrong side. Re-run of the exact prompt created and validated
+  `spy_bear_break_short` v1.0.0 (short-only). Tests:
+  `test_quant_strategy_registry.py` (12 cases) + `test_quant_intent.py` — 70
+  passed. docs updated: `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
+- **feat(bots): groups render as a group identity, not one invented person.**
+  Wherever `group.image` was empty, the sidebar, room header, empty state and
+  room-level message bubble fell back to `pixelSpecFromId(group.id)` — a single
+  random character. Added `GroupAvatar` (`components/bots/group-avatar.tsx` +
+  pure `lib/bots/group-avatar.ts`): uploaded photo wins; otherwise a compact
+  overlapping stack of the members' real portraits (saved characters/uploaded
+  photos) with a `+N` badge — three faces on large tiles, two on medium, one on
+  the narrow sidebar rail — and a deterministic tinted `UsersThree` glyph for
+  empty rooms or sub-20px surfaces. The room header stack keeps each member's
+  live mood; the previous single "busiest member" room face was removed. Layout
+  maths are unit-tested (`group-avatar.test.ts`). docs updated:
+  `docs/bot-mode.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
 ## 2026-12-09
+
+- **fix(bots): feminine bot-mode characters no longer get improper hair.** A
+  random or id-derived character used to draw its hairstyle from all 31 styles
+  independently of presentation, so women could come out bald or barbered
+  (buzz/fade/combover/undercut/pompadour/slick-swept). `randomPixelSpec` now
+  draws feminine characters from `PIXEL_FEMININE_HAIR_STYLES` (18 bob/pixie/
+  long/wavy/bun/braid/twin-tail/curl/lock styles), still with one RNG draw so
+  every other part keeps its deterministic sequence; masculine and neutral
+  characters are unchanged. Added `withPixelPresentation` so choosing Feminine in
+  the wizard swaps a masculine-only cut for a bob and clears facial hair, while
+  later hair choices remain explicit overrides. Tests cover 400 random seeds,
+  every feminine role preset, and the presentation switch. docs updated:
+  `docs/bot-mode.md`, `docs/CHANGELOG.md`.
 
 - **fix(bots): bot mode avatars are true pixel characters again, and the
   customizer shows real differences.** The 128×128 vector portrait was replaced
@@ -16,7 +250,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   fabric). Hair primitives were rebuilt so the Afro Puff is one filled dome (not
   full-width stripes), dreadlocks are continuous strands (not dots), curls have
   no every-other-row gaps, the fringe tapers instead of alternating wide/narrow,
-  and side locks bridge into the fringe instead of floating as sideburns.
+  and side locks bridge into the fringe instead of floating as sideburns. Bob,
+  ponytail, wavy lob, French braid, long waves, dreadlocks and twin-tail styles
+  gained a flared side/back hair mass (with a rounded end) instead of a thin
+  cheek strand, and Curly Afro has a full ring of curl clusters. Hair now renders
+  as two layers — a solid silhouette behind the head (`hairBack`, so the face is
+  punched out of one mass) plus the crown/fringe on top. The thin `curtain` side
+  strips and the light crown-shine band were removed: they read as dangling side
+  curls and as a bald patch, especially on the feminine presets.
   `randomPixelSpec` now picks the suit first and adopts its jacket/
   shirt/accent/pattern, so a generated bot is never mismatched. Below 44px the
   avatar crops to a head-only viewBox so 16/28px list and chat avatars stay
@@ -1241,135 +1482,4 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   `docs/harness/reports.md`, `docs/harness/decisions.md` (ADR-H381),
   `docs/harness/document-intelligence.md`, `docs/NAVIGATION.md`,
   `docs/CHANGELOG.md`.
-
-## 2026-12-03
-
-- **docs(quant): publish the end-to-end strategy prompt test log.** The 13
-  prompts, their real results, the two partial cases and the regression fixes are
-  now in `docs/strategy-prompt-test-log.md`, linked from `docs/NAVIGATION.md`, so
-  users can review what was tested without re-running 16 model turns.
-  docs updated: `docs/strategy-prompt-test-log.md` (new), `docs/NAVIGATION.md`,
-  `docs/CHANGELOG.md`.
-
-- **feat(trading-team): a deterministic Monitor → Strategy → Risk → Auditor →
-  Manager improvement loop with "KEEP" as the default.** Added
-  `python/harness/trading_team/` (`health.py`: metrics, six health verdicts,
-  inefficiency ownership, and a change gate that only offers a proposal on a
-  sample-adequate `DEGRADED` edge; `tools.py`: read-only
-  `trading_team_review`/`trading_team_policy`/`trading_team_journal_review`,
-  with a pure Journal→outcome mapper and no new store, wired into `service.py`),
-  the bundled `trading_firm` desk preset (six evidence-gated stages; no
-  `order_submit`), additive `/team/presets/library` + `/…/{id}/run` +
-  `/…/{id}/desk` routes, and the supervised **apply path**:
-  `apply.py` creates a validated immutable candidate, gates it on a completed
-  backtest + approval, binds a **SHADOW** bot, and re-prepares a fresh trial
-  pinned to the new version (`/trading/candidate`, `/trading/apply-candidate`,
-  and the approval-gated `trading_team_apply_candidate` tool, which also requires
-  completed `walk_forward`/`monte_carlo`/`robustness` evidence). Broker execution
-  now has real attribution too: `attribution.py` folds `BrokerFill`
-  entries/exits per position, joins the entry order's `automationId` + stop, and
-  computes realized P&L/fees/R (`trading_team_broker_review`). A thin sample, a
-  healthy strategy, a wrong regime, an execution fault or a broken feed never
-  yields a strategy rewrite; demo/live promotion is still operator-only.
-  Regenerated `docs/harness/tool-registry.json` for the five new tools. Tests:
-  `test_trading_team.py` (36), `test_team_presets.py`,
-  `test_automation_team_action.py`, `test_tool_contracts.py`, `test_public_api.py`;
-  full Python suite 3487 passed / 13 skipped / 0 failed; `npx tsc --noEmit`
-  clean; eval gates ALL PASS. docs updated: `docs/trading-team.md`,
-  `docs/NAVIGATION.md`, `docs/harness/tool-registry.json`, `docs/CHANGELOG.md`.
-
-- **fix(quant): honour an explicit "no code" request and stop inventing a
-  candidate when the catalog is not empty.** Two prompt tests exposed the gaps:
-  "find me a strategy but do not use scaffold_kit or write any code" still used
-  the read-only `tool_code` sandbox six times, and "what strategies do we already
-  have? If none, propose one" built and tested an extra strategy despite 82
-  existing. `quant_intent.explicit_no_code`/`apply_no_code_surface` now remove
-  `tool_code`, `scaffold_kit`, `capability_build`, `run_python_strategy`,
-  shell/terminal and file-write tools from the surface (the native strategy
-  engine stays bound) and add a no-code protocol line. `catalog_only_turn`
-  detects the conditional inventory request, the protocol makes the model list
-  and stop when non-empty, and `create_strategy` refuses with
-  `STRATEGY_CATALOG_NOT_EMPTY` if a create is still attempted. Verified live:
-  the no-code prompt used 47 native strategy calls with zero `tool_code`/
-  `scaffold_kit`; the catalog prompt made exactly one call (`list_strategies`)
-  and reported 96 strategies. Tests: `test_quant_intent.py`,
-  `test_quant_tools.py`. docs updated: `docs/quant-engine.md`, `docs/CHANGELOG.md`.
-
-- **fix(quant): a strategy request no longer ends in a refusal on a reduced or
-  stale tool surface.** A Strategy Finder bot run resolved a 344-tool surface
-  (healthy interactive runs resolved 899), so `create_strategy`/`run_backtest`
-  were absent; the quant protocol still named discovery tools, the generic
-  prompt pointed at `scaffold_kit`, and the model called the code-write kit, got
-  `PROFILE_DENIED`, and answered that it could not find or build a strategy.
-  Fixes: `surface._declared_allowlist` adds the read-only `_STRATEGY_CORE_TOOLS`
-  back to `eclipse-agent` when a stale/partial config omits them (never an
-  effectful tool); `quant_intent_block` names only bound discovery tools and
-  states the native chain needs no `code.write` and is not `scaffold_kit`;
-  `code_mode.CODE_FIRST_KEEP_READS` keeps the strategy chain directly visible;
-  `tool_disclosure.FOCUS_READ_TOOLS` does the same when progressive disclosure
-  narrows the schema; `final_answer` issues one bounded strategy recovery naming
-  only bound tools; and the system prompt states a strategy is not a code-build
-  task. Tests: `test_strategy_recovery.py`, plus new cases in
-  `test_quant_intent.py`, `test_code_mode.py`, `test_surface_resolution.py`,
-  `test_tool_disclosure_bm25.py`.
-  docs updated: `docs/quant-engine.md`, `docs/CHANGELOG.md`.
-
-- **fix(bots): trading bots never catch up a missed fire — including AGENT
-  trading bots.** The never-catch-up rule previously matched only
-  `run_strategy`, so an agent bot prepared for trading kept the default
-  `run_once`: a 09:00 fire missed while Eclipse was closed could run at 11:00
-  and place a late order. `AutomationDefinition.is_trading()` now covers a
-  strategy bot *and* a `run_agent` bot with `config.mode`/`trialId`/`consent`.
-  Validation reports `MISTRADE_RISK`, `AutomationEngine._apply_misfire` refuses
-  the catch-up even for a legacy `run_once` row, and `_due_tick` does the same
-  for a sleep/resume late fire (the process survives, so boot recovery never
-  runs). `attach_trading` normalizes without bumping the version, the migration
-  no longer upgrades a trading bot's mandatory `skip`, and the UI
-  (`buildPolicies`, `draftFromBot`, `RunBehaviourEditor`) hydrates and locks the
-  control. The same bot's **session window** is now enforced for agent bots too:
-  `prepare` persists it and the dispatcher records `SESSION_CLOSED` instead of
-  running outside it (`buildSessionWindow` is shared with strategy bots).
-  Regression tests: `test_automation_engine.py`, `test_trading_validation.py`,
-  `test_automation_version_pin.py`, `test_agent_trading_prepare.py`,
-  `state.test.ts`, `draft.test.ts`.
-  docs updated: `docs/harness/automation-engine.md`, `docs/bot-mode.md`,
-  `docs/trading-bots-plan.md`, `docs/CHANGELOG.md`.
-
-- **chore(tests): restore the shared tree's green checks.** Restored the
-  dropped `## 2026-12-02` changelog heading (the rotation guard treats a missing
-  date as a lost section) and regenerated the committed SBOM/notices pair for
-  the current `package.json` version. Pinned `quant_intent.py` (1379),
-  `quant/tools.py` (1367) and `service.py` (2148) in the Python size guard: the
-  concurrent strategy-recovery work grew them past their budgets; the split
-  candidates are unchanged and the pins may only shrink. no doc change — build/test
-  housekeeping.
-
-- **chore(tests): full Python suite verified in bounded chunks.** The single
-  process exceeded the environment's limit under load, so `python/tests` was run
-  as 11 sorted chunks: **14,476 passed, 71 skipped, 0 failed** (1,260 files).
-  Two pre-existing failures were fixed: the history-cache fixture now returns
-  fresh bars on the unpinned refetch (the 2023 fixture had become a time bomb
-  for the 7-day freshness guard), and the new `trading_team_*` tools are
-  documented as deliberately invisible in the registry-visibility scan.
-  no doc change — test-only determinism/documentation.
-
-- **fix(privacy): local-only mode is now a visible, changeable setting instead of
-  an invisible env var.** A user whose desktop process had inherited
-  `ECLIPSE_PRIVACY=local-models` saw “Local-only privacy mode is on … the
-  configured provider is remote” with no way to resolve it in the app: the
-  provider was a healthy cloud config (`opencode-go`), and `.env`/Windows env
-  were both clean. The mode now lives in the settings vault
-  (`SystemConfig.privacy_config`, `src/lib/privacy-store.ts`), shown in
-  Settings › AI › Privacy with a switch, the source (saved choice / env default /
-  default), and a one-click **Allow cloud models** action when the saved provider
-  is remote. `ECLIPSE_PRIVACY` remains the machine default only — an explicit
-  operator choice overrides it with no restart. The resolved mode is sent with
-  every run's model settings (`modelAuthFields`/`run-service`) and
-  `python/harness/models.py` honours `privacy_mode` before the env, so the
-  long-lived runtime cannot keep blocking on a stale env. Failed connectivity
-  tests now report `PRIVACY_BLOCKED` instead of `UNREACHABLE`, and the routing
-  pane's soft preference is relabelled so it cannot be confused with the hard
-  switch. docs updated: `docs/data-and-privacy.md`, `docs/ARCHITECTURE.md`,
-  `docs/decision-models.md`, `docs/harness/vision.md`, `docs/NAVIGATION.md`,
-  `docs/CHANGELOG.md`, `.env.example`.
 

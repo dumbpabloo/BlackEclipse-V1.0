@@ -45,6 +45,7 @@ from .metrics import MetricInputs, MetricsEngine
 from .models import EquityPoint, Fill, Order, TradeRecord, Warning_
 from .sizing import SizingContext, compute_quantity
 from .strategy import StrategySpec
+from .symbols import normalize_symbol
 
 _SUPPORTED_SIZING = {"fixed_quantity", "fixed_dollar", "percent_equity"}
 
@@ -83,7 +84,7 @@ def vector_capability(strategy: StrategySpec, *, symbols: Optional[list[str]] = 
         reasons.append("only fill_at='next_open' is supported")
     if strategy.execution.latency_bars:
         reasons.append("execution latency is not supported")
-    selected = symbols or strategy.universe.symbols
+    selected = [normalize_symbol(s) for s in (symbols or strategy.universe.symbols)]
     if len(selected) != 1:
         reasons.append("the vectorized engine runs one symbol at a time")
     return {"supported": not reasons, "reasons": reasons, "engine": "vectorized"}
@@ -124,7 +125,7 @@ class _VectorEngine:
         self.strategy = strategy
         self.dataset = dataset
         self.config = config
-        self.symbol = (symbols or strategy.universe.symbols)[0].upper()
+        self.symbol = normalize_symbol((symbols or strategy.universe.symbols)[0])
         self.warnings: list[Warning_] = []
 
     def run(self) -> BacktestResult:
