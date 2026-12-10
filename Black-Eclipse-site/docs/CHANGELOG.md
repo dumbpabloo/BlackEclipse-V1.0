@@ -6,6 +6,18 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **perf(terminal): the shell's typing/output path no longer pays avoidable
+  latency.** The live stream no longer ships a duplicate per-chunk envelope
+  (`chunks`) alongside `text` — the xterm UI only consumes `text`, so each poll's
+  JSON/serialization work roughly halves. A since-cursor buffer read now walks
+  from the tail, so a 10k-line scrollback no longer means a 10k-item scan on every
+  echoed keystroke. The PTY reader uses a 2 ms → 50 ms idle backoff (instant
+  after a burst, low CPU when quiet) and reads 16 KB per call instead of 4 KB,
+  and terminal fetches are `no-store` so a poll can never replay a cached cursor.
+  Regression test: `python/tests/test_terminal_buffer.py` (since-read + stream
+  filter); targeted terminal suites pass.
+  docs updated: `docs/harness/terminal-architecture.md`, `docs/CHANGELOG.md`.
+
 - **fix(ai): provider keys can be removed reliably and more than one can be
   added.** The vault write path now serializes read-modify-write cycles, so two
   overlapping saves can no longer drop each other ("I add a second key and the
