@@ -15,6 +15,9 @@ from .model import (
     KIND_WEBULL,
     KIND_MOOMOO,
     KIND_BINANCE,
+    KIND_MEXC,
+    KIND_KUCOIN,
+    KIND_CRYPTOCOM,
     KIND_BITFINEX,
     KIND_BITGET,
     KIND_BITSTAMP,
@@ -27,11 +30,19 @@ from .model import (
     KIND_KRAKEN,
     KIND_MT4_BRIDGE,
     KIND_MT5,
+    KIND_CQG,
+    KIND_RITHMIC,
+    KIND_MOOMOO_LIVE,
     KIND_OANDA,
     KIND_OKX,
     KIND_TRADING212,
     KIND_TRADIER,
+    KIND_SCHWAB,
+    KIND_TASTYTRADE,
     KIND_ZERODHA,
+    KIND_DHAN,
+    KIND_UPSTOX,
+    KIND_FYERS,
     BrokerKind,
 )
 
@@ -93,16 +104,26 @@ def _register_builtins() -> None:
     from .adapters.coincheck import CoincheckAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.deribit import DeribitAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.binance import BinanceAdapter  # noqa: PLC0415 - avoids import cycles
+    from .adapters.mexc import MexcAdapter  # noqa: PLC0415 - avoids import cycles
+    from .adapters.kucoin import KucoinAdapter  # noqa: PLC0415 - avoids import cycles
+    from .adapters.cryptocom import CryptocomAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.gateio import GateioAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.ibkr import IBKRAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.kraken import KrakenAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.mt4_bridge import MT4BridgeAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.mt5 import MT5Adapter  # noqa: PLC0415 - avoids import cycles
+    from .adapters.futures_gateway import CqgAdapter, RithmicAdapter  # noqa: PLC0415
+    from .adapters.moomoo_opend import MoomooLiveAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.oanda import OandaAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.okx import OkxAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.trading212 import Trading212Adapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.tradier import TradierAdapter  # noqa: PLC0415 - avoids import cycles
+    from .adapters.schwab import SchwabAdapter  # noqa: PLC0415 - avoids import cycles
+    from .adapters.tastytrade import TastytradeAdapter  # noqa: PLC0415 - avoids import cycles
     from .adapters.zerodha import ZerodhaAdapter  # noqa: PLC0415 - avoids import cycles
+    from .adapters.dhan import DhanAdapter  # noqa: PLC0415 - avoids import cycles
+    from .adapters.upstox import UpstoxAdapter  # noqa: PLC0415 - avoids import cycles
+    from .adapters.fyers import FyersAdapter  # noqa: PLC0415 - avoids import cycles
 
     register_kind(
         BrokerKind(
@@ -142,6 +163,29 @@ def _register_builtins() -> None:
             ),
         ),
         MoomooPaperAdapter,
+    )
+
+    register_kind(
+        BrokerKind(
+            id=KIND_MOOMOO_LIVE,
+            label="moomoo (live / OpenD)",
+            auth="attach",
+            modes=("demo", "live"),
+            asset_classes=("stocks", "etf", "options"),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=True,
+            execution_modes=("demo", "live"),
+            notes=(
+                "Live moomoo via a local OpenD gateway (`pip install futu-api`, then "
+                "run and log into OpenD on loopback). A demo connection uses the "
+                "OpenD simulate account; live uses the real account and must be "
+                "unlocked (click Unlock in OpenD, or set credentialRef to the "
+                "trade-password secret). Attached stops are refused on securities "
+                "entries; a stop entry maps to OpenD's STOP order type. Ownership "
+                "is the order remark `eclipse-<magic>`; no stream."
+            ),
+        ),
+        MoomooLiveAdapter,
     )
 
     register_kind(
@@ -211,6 +255,48 @@ def _register_builtins() -> None:
 
     register_kind(
         BrokerKind(
+            id=KIND_CQG,
+            label="CQG (futures gateway)",
+            auth="bridge",
+            modes=("demo", "live"),
+            asset_classes=("futures", "cfd", "fx", "metals", "stocks"),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=True,
+            execution_modes=("demo", "live"),
+            notes=(
+                "CQG futures over an operator-run local HTTP gateway bridge; Eclipse "
+                "speaks the MT4-bridge JSON contract and never stores a CQG/FIX "
+                "session key. Set `bridgeUrl` (loopback) and optional "
+                "`bridgeSecretRef`. A bridge that does not implement a write returns "
+                "BRIDGE_EXECUTION_UNSUPPORTED. No stream."
+            ),
+        ),
+        CqgAdapter,
+    )
+
+    register_kind(
+        BrokerKind(
+            id=KIND_RITHMIC,
+            label="Rithmic (futures gateway)",
+            auth="bridge",
+            modes=("demo", "live"),
+            asset_classes=("futures", "cfd", "fx", "metals", "stocks"),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=True,
+            execution_modes=("demo", "live"),
+            notes=(
+                "Rithmic futures over an operator-run local HTTP gateway bridge, "
+                "reusing the MT4-bridge JSON contract; Eclipse never stores an "
+                "R|API/FIX session key. Set `bridgeUrl` (loopback) and optional "
+                "`bridgeSecretRef`. A missing write endpoint is a named "
+                "BRIDGE_EXECUTION_UNSUPPORTED refusal. No stream."
+            ),
+        ),
+        RithmicAdapter,
+    )
+
+    register_kind(
+        BrokerKind(
             id=KIND_MT5,
             label="MetaTrader 5",
             auth="attach",
@@ -276,6 +362,71 @@ def _register_builtins() -> None:
 
     register_kind(
         BrokerKind(
+            id=KIND_DHAN,
+            label="Dhan",
+            auth="credentials",
+            modes=("live",),
+            asset_classes=("stocks", "etf", "futures", "options"),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=True,
+            execution_modes=("live",),
+            notes=(
+                "DhanHQ v2 REST (India). Symbol is the **Security ID** (or symbolMap "
+                "target); `exchangeSegment` defaults to NSE_EQ. `access-token` header; "
+                "`clientId` is the Dhan client id. Market/limit/stop-loss orders, "
+                "cancel and close-by-security-id; correlationId is the Eclipse "
+                "ownership tag. `productType` defaults to CNC (delivery). No attached "
+                "stop/target on one entry. No stream."
+            ),
+        ),
+        DhanAdapter,
+    )
+
+    register_kind(
+        BrokerKind(
+            id=KIND_UPSTOX,
+            label="Upstox",
+            auth="credentials",
+            modes=("live",),
+            asset_classes=("stocks", "etf", "futures", "options"),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=True,
+            execution_modes=("live",),
+            notes=(
+                "Upstox Developer API v2 (India). Symbol is the **instrument_token** "
+                "(NSE_EQ|ISIN). OAuth Bearer token; `productType` defaults to D "
+                "(delivery) or I (intraday). Market/limit/SL-M orders, cancel and "
+                "close-by-instrument; `tag` is the Eclipse ownership tag (≤20 chars). "
+                "No attached stop/target on one entry. No stream."
+            ),
+        ),
+        UpstoxAdapter,
+    )
+
+    register_kind(
+        BrokerKind(
+            id=KIND_FYERS,
+            label="FYERS",
+            auth="credentials",
+            modes=("live",),
+            asset_classes=("stocks", "etf", "futures", "options"),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=True,
+            execution_modes=("live",),
+            notes=(
+                "FYERS API v3 (India). Symbol is `NSE:SBIN-EQ`; Authorization is "
+                "`app_id:access_token`. Market/limit/SL-M orders via "
+                "`/orders/sync`, cancel with DELETE, close-by-symbol; `orderTag` is "
+                "the Eclipse ownership tag (≤30 chars). `productType` defaults to "
+                "CNC. FYERS reports many errors as HTTP 200 + `{\"s\":\"error\"}`, so "
+                "the envelope is checked. No attached stop/target on one entry. No stream."
+            ),
+        ),
+        FyersAdapter,
+    )
+
+    register_kind(
+        BrokerKind(
             id=KIND_TRADIER,
             label="Tradier",
             auth="credentials",
@@ -294,6 +445,51 @@ def _register_builtins() -> None:
             ),
         ),
         TradierAdapter,
+    )
+
+    register_kind(
+        BrokerKind(
+            id=KIND_SCHWAB,
+            label="Charles Schwab",
+            auth="oauth",
+            modes=("live",),
+            asset_classes=("stocks", "etf", "options"),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=True,
+            execution_modes=("live",),
+            notes=(
+                "Schwab Trader API with OAuth Bearer access tokens (30 min; refresh "
+                "outside Eclipse). `accountId` is the account HASH, never the number. "
+                "Market/limit/stop orders, cancel and close-by-symbol; `tag` is the "
+                "Eclipse ownership tag. Equities are whole shares only. Quotes use "
+                "the market-data base (`dataUrl`). No attached stop/target on one "
+                "entry (a bracket needs TRIGGER/OCO). No stream."
+            ),
+        ),
+        SchwabAdapter,
+    )
+
+    register_kind(
+        BrokerKind(
+            id=KIND_TASTYTRADE,
+            label="tastytrade",
+            auth="oauth",
+            modes=("live",),
+            asset_classes=("stocks", "etf", "options"),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=True,
+            execution_modes=("live",),
+            notes=(
+                "tastytrade Open API with OAuth Bearer tokens and a required "
+                "`User-Agent`. The legacy `POST /sessions` login is gone, so no "
+                "password is stored. `accountId` is the account number. "
+                "Market/limit/stop orders, cancel and close-by-symbol; "
+                "`external-identifier` is the Eclipse ownership tag. `assetType` "
+                "defaults to Equity. Sandbox is a separate host. No attached "
+                "stop/target on one entry. No stream."
+            ),
+        ),
+        TastytradeAdapter,
     )
 
     register_kind(
@@ -337,6 +533,70 @@ def _register_builtins() -> None:
             ),
         ),
         BinanceAdapter,
+    )
+
+    register_kind(
+        BrokerKind(
+            id=KIND_MEXC,
+            label="MEXC (spot)",
+            auth="credentials",
+            modes=("live",),
+            asset_classes=("crypto",),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=True,
+            execution_modes=("live",),
+            notes=(
+                "MEXC Spot v3 via https://api.mexc.com (Binance-compatible). "
+                "Market/limit entries, cancel and close-by-pair; `positions` are "
+                "non-zero spot balances. newClientOrderId is the Eclipse ownership "
+                "tag. MEXC spot has no attached stop/target or stop-loss-limit "
+                "entry, so a stop is refused. Credential is `KEY:SECRET`. No stream."
+            ),
+        ),
+        MexcAdapter,
+    )
+
+    register_kind(
+        BrokerKind(
+            id=KIND_KUCOIN,
+            label="KuCoin (spot)",
+            auth="credentials",
+            modes=("live",),
+            asset_classes=("crypto",),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=True,
+            execution_modes=("live",),
+            notes=(
+                "KuCoin spot via https://api.kucoin.com. Market/limit entries, "
+                "cancel and close-by-pair; `positions` are non-zero balances. "
+                "Market buys are sized in quote (`funds`), sells in base (`size`). "
+                "clientOid is the Eclipse ownership tag. No attached stop/target on "
+                "a spot entry. Credential is `KEY:SECRET:PASSPHRASE`; `keyVersion` "
+                "selects header version 2 or 3. No stream."
+            ),
+        ),
+        KucoinAdapter,
+    )
+
+    register_kind(
+        BrokerKind(
+            id=KIND_CRYPTOCOM,
+            label="Crypto.com Exchange (spot)",
+            auth="credentials",
+            modes=("live",),
+            asset_classes=("crypto",),
+            capabilities=("account", "positions", "orders", "quote"),
+            execution=True,
+            execution_modes=("live",),
+            notes=(
+                "Crypto.com Exchange v1 (POST /exchange/v1/{method}). Instruments "
+                "are `BASE_QUOTE` (BTC_USDT); `positions` are non-zero balances. "
+                "All numbers are sent as strings. client_oid is the Eclipse "
+                "ownership tag; attached stops are refused (use a separate "
+                "STOP_LIMIT). Credential is `KEY:SECRET`. No stream."
+            ),
+        ),
+        CryptocomAdapter,
     )
 
     register_kind(
