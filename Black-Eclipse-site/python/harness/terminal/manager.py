@@ -409,12 +409,15 @@ class TerminalManager:
         """Long-poll for new session output, without ANSI stripping.
 
         The UI renders the raw stream (a terminal must); it filters the sentinel
-        out for display.
+        out for display. The per-chunk envelope is dropped here: the live
+        terminal only consumes `text`, and shipping both doubled the JSON
+        payload (and the serialization work) for every chunk.
         """
         session = self.sessions.get(session_id)
         if session is None:
             return None
         window = session.wait_for_output(since_sequence, timeout_s)
+        window.pop("chunks", None)
         window["running"] = session.is_alive()
         window["cwd"] = session.cwd
         return window

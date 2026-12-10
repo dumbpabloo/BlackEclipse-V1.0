@@ -21,6 +21,22 @@ def test_sequence_is_monotonic_and_cursor_never_repeats():
     assert delta["text"] == "new\n"
 
 
+def test_since_read_returns_only_new_lines_and_honours_the_stream_filter():
+    buf = RingBuffer(max_lines=1000)
+    for i in range(500):
+        buf.append("stdout" if i % 2 else "stderr", f"l{i}\n", "t")
+    cursor = buf.read()["nextSequence"]
+    buf.append("stdout", "new-out\n", "t")
+    buf.append("stderr", "new-err\n", "t")
+
+    delta = buf.read(since_sequence=cursor)
+    assert [c["sequence"] for c in delta["chunks"]] == [501, 502]
+    assert delta["text"] == "new-out\nnew-err\n"
+
+    stdout_only = buf.read(stream="stdout", since_sequence=cursor)
+    assert [c["data"] for c in stdout_only["chunks"]] == ["new-out\n"]
+
+
 def test_stdout_and_stderr_are_never_merged():
     buf = RingBuffer()
     buf.append("stdout", "out\n", "t")
