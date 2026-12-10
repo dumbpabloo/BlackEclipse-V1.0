@@ -1,7 +1,7 @@
 ---
 title: Bots Mode
 status: Current
-last-verified: 2026-11-26
+last-verified: 2026-12-10
 ---
 
 # Bots Mode
@@ -41,15 +41,23 @@ dialog owns Escape).
   a warm blush and long/bob/bun/ponytail silhouettes; teens get a rounder jaw,
   narrower shoulders and larger eyes. The portrait is a **true 64×64 pixel grid**
   (`pixel-art.ts`) compiled by `pixel-avatar.tsx` into one SVG path per colour
-  with hard edges (`shapeRendering="crispEdges"`). The head is 32×36 (x16–47,
-  y6–42), so features survive small surfaces; below 44px the renderer switches
+  with hard edges (`shapeRendering="crispEdges"`). Hair is two layers: a solid
+  `hairBack` silhouette behind the head (the face punches through it, so a long
+  style is one mass, not two strips beside the cheeks) plus the crown/fringe in
+  front. The head is 32×36 (x16–47, y6–42), so features survive small surfaces;
+  below 44px the renderer switches
   to a head-only viewBox (`10 0 44 44`) so list rows and chat chips stay
   readable instead of shrinking the whole bust. All **31 hairstyles** are
   authored as pixel primitives (crown, fringe, side locks, and extras such as
   bun/ponytail/braid/dreads/puffs), and all **30 outfits** map through
   `PIXEL_OUTFIT_PRESETS` to one of ten silhouettes plus its jacket/shirt/accent
   colours and fabric. `randomPixelSpec` picks the suit first and adopts its
-  palette, so a generated bot never wears a clashing cloth. The wizard previews
+  palette, so a generated bot never wears a clashing cloth; a feminine character
+  draws only from the feminine hairstyle subset (bob/pixie/long/wavy/bun/braid/
+  tails and their curly or locked variants — never bald or a barbered short cut)
+  and never gets facial hair. Switching presentation to Feminine in the wizard
+  also swaps a masculine-only cut for a bob and clears facial hair; choosing a
+  different hair afterwards is still an explicit override. The wizard previews
   the head (or the full bust for outfits/fabrics) at 46px and applies each
   outfit's palette in the tile, so every option is visibly different before it is
   picked. There are **30 skin tones** (porcelain → onyx). No background plate is
@@ -349,6 +357,17 @@ message, which routes the turn back to that author. Each member turn receives a
 **bounded shared context packet** (room, members, current request, newest prior
 replies, explicit omission marker) built by `group-orchestration.ts`; it is
 labelled unverified.
+
+**Room identity.** A room is not a person, so it never renders one invented bot
+as its face. `GroupAvatar` is the one renderer used by the sidebar list, the room
+header, the empty state and room-level message bubbles: the uploaded group photo
+wins when present; otherwise it draws a compact stack of the members' real
+portraits (their saved characters and uploaded photos) with a `+N` badge — up to
+three faces on large surfaces, two on medium ones and one on the narrow sidebar
+rail. An empty room, or a surface below 20px, falls back to a tinted `UsersThree`
+glyph whose hue is derived from the room id. The overlay layout is pure logic in
+`src/lib/bots/group-avatar.ts`; the renderer is
+`src/components/bots/group-avatar.tsx`.
 
 ## When a bot runs
 
