@@ -6,6 +6,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **test(analysis): cover kernel preload and busy-kernel safety.** `arch`
+  imported on a kernel that started without it must respawn (the regression that
+  caused the `llvmlite.dll` failure); a preload is a hint, never an allowlist
+  widening; and a busy kernel is never killed for a new preload (the caller falls
+  back to the one-shot runner).
+  no doc change — test-only.
+
 - **fix(analysis): the persistent kernel now preloads curated native libraries,
   so `import arch`/`numba` no longer dies on `llvmlite.dll`.** `Kernel.start`
   used `sandbox.build_env()` while the one-shot runner used `analysis_env`, so
