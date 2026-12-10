@@ -6,6 +6,20 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **feat(chat): a running goal now looks alive and is pausable at a glance.**
+  The autonomy strip shows Pause for every non-terminal active goal (including
+  a queued first turn) instead of only after a run id exists — `isLiveGoal` no
+  longer hides active goals behind the staleness heuristic. The row gained a
+  working spinner, a per-turn elapsed clock, a soft `goal-live` sweep and a
+  breathing queued dot (all silenced by the reduce-motion/animations-off
+  switches), with the Pause control promoted to the accent treatment. Polling
+  dropped from 30s to 10s idle, refreshes on focus/visibility, and a new
+  `be:goals-changed` browser event (`src/lib/harness/goals-events.ts`) lets
+  `/goal` mutations and fresh verdicts refresh the strip immediately. The row
+  moved to `goal-row.tsx` for unit tests; autonomy strings moved to
+  `dictionaries/autonomy.ts` to keep `en.ts` shrinking.
+  docs updated: `docs/harness/autonomy.md`, `docs/CHANGELOG.md`.
+
 - **test(analysis): cover kernel preload and busy-kernel safety.** `arch`
   imported on a kernel that started without it must respawn (the regression that
   caused the `llvmlite.dll` failure); a preload is a hint, never an allowlist
