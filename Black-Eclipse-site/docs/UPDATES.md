@@ -1,7 +1,7 @@
 ---
 title: Updates & Release Signing
 status: Current
-last-verified: 2026-12-08
+last-verified: 2026-12-10
 ---
 
 # Updates & Release Signing
@@ -135,19 +135,31 @@ Updates are **published**: the repository is
 `"published": true`. A live check verifies the newest signed manifest and offers
 it as soon as it is newer than the running build.
 
-**v0.4.38 is the current release** (2026-12-09, signed with key id
-`47e545f302249385`, commit `516c3435…`). It is the first release published
-through the **release train**: every push to `main` builds Windows and macOS,
-and `npm run release:publish` created the tag + draft from that run, uploaded
-the prebuilt assets, signed both platforms locally and flipped the draft. The
-train run took **16.1 min** end-to-end (Windows 11.4, macOS 5.5, including the
-macOS runner queue) and the publish step was a verify + upload + sign + flip —
-no compile. It ships `builds.any` (`BlackEclipse-Build-0.4.38.zip`, 24,435,321
-bytes, buildId `SSJ7piH0-DKHDU8OEY7yj`) and `installers` for `win32-x64`
+**v0.4.39 is the current release** (2026-12-10, signed with key id
+`47e545f302249385`, commit `5b7ab619…`). It ships the quant-library bridge,
+sandbox compute imports, dead-signal diagnostics, strategy short/exit guards,
+`/subagents`, true pixel bots and tabbed Market Data settings. The release train
+built both platforms in **16.7 min** (created 19:06:34Z, completed 19:23:18Z),
+then `release:publish` uploaded the assets, signed `stable.json` for both
+platforms, published and verified the live manifest; push to published took
+**35.6 min** (published 19:42:11Z). It ships `builds.any`
+(`BlackEclipse-Build-0.4.39.zip`, 24,450,877 bytes, buildId
+`d7i6JWPdSzlhR7mU7Ha6J`, sha256 `b61205fa…`) and `installers` for `win32-x64`
+(`BlackEclipse-Setup-0.4.39.exe`, 198,162,811 bytes, sha256 `007c2910…`) and
+`darwin-arm64` (`BlackEclipse-mac-arm64.dmg`, 241,201,332 bytes, sha256
+`55da386c…`). The offline `-full` installer was intentionally not built;
+dispatch with `offline_installer: true` when it is needed.
+
+**v0.4.38** (2026-12-09, key id `47e545f302249385`, commit `516c3435…`) was the
+first release published through the **release train**: every push to `main`
+builds Windows and macOS, and `npm run release:publish` created the tag + draft
+from that run, uploaded the prebuilt assets, signed both platforms locally and
+flipped the draft. The train run took **16.1 min** end-to-end (Windows 11.4,
+macOS 5.5, including the macOS runner queue). It shipped `builds.any`
+(`BlackEclipse-Build-0.4.38.zip`, 24,435,321 bytes, buildId
+`SSJ7piH0-DKHDU8OEY7yj`) and `installers` for `win32-x64`
 (`BlackEclipse-Setup-0.4.38.exe`, 198,095,951 bytes) and `darwin-arm64`
-(`BlackEclipse-mac-arm64.dmg`, 251,244,383 bytes). The offline `-full` installer
-was intentionally not built (it was 17 of the 25-minute Windows job and is not
-advertised); dispatch with `offline_installer: true` when it is needed.
+(`BlackEclipse-mac-arm64.dmg`, 251,244,383 bytes).
 
 **v0.4.37** (2026-12-09, signed with key id
 `47e545f302249385`, commit `0387ac8b…`). It ships `builds` (`any` —
