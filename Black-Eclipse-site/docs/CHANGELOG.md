@@ -6,6 +6,25 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **feat(quant): the optimizer cannot crown a one-trade winner, and the Studio
+  shows why a strategy never fired.** `_MIN_TRADES = 1` meant a sweep could
+  select the parameter set that traded twice and won — the selection analogue of
+  a trade-existence reward hack. `OptimizationConfig.min_trades` (default 10)
+  now gates selection; low-trade trials are still evaluated and reported, and
+  `payload.selection` states `minTrades`/`eligible`/`evaluated`/
+  `excludedBelowMinTrades`. When nothing clears the floor the winner is returned
+  with a `BEST_BELOW_MIN_TRADES` warning saying it is not evidence. The Backtest
+  screen gains `SignalDiagnosticsPanel` (glass card, dependency-free): for a
+  zero-trade run it names the never-true conditions with `fired/evaluated` bars
+  and separates "never fired" from "fired but did not fill"; it renders nothing
+  when the strategy acted. `run_python_strategy`'s description now states that it
+  is the escape hatch — no activation tracing, and the code-generation failure
+  modes are back. Registry regenerated (1162 tools, digest
+  `e356f957313d2b74`). Tests: `test_quant_optimize_floor.py` (2),
+  `signal-diagnostics-panel.test.tsx` (4); 1243 passed / 3 skipped across the
+  127-file quant slice; backtest vitest 9 passed; `tsc` clean. docs updated:
+  `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
 - **feat(quant): every strategy turn now answers "is it good?", "is it what I
   asked for?" and can be scored.** Three additions. (1) `run_backtest` carries
   the Edge Verdict grade — `_edge_grade` calls `verdict.grade_edge` on the run's
