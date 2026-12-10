@@ -234,6 +234,14 @@ def _build_registry(recorder: Optional[list[dict[str, Any]]] = None) -> ToolRegi
             fn(registry)
         except Exception:  # noqa: BLE001 - a missing tool family is not fatal
             continue
+    # The quant-library bridge must be visible to prompt QA, or a QA prompt
+    # cannot prove an agent can reach QuantLib/PyPortfolioOpt/etc. Registration
+    # is lazy and read-only; an absent optional wheel is a per-call refusal.
+    try:
+        from ..quantlibs.tools import register_quantlib_tools  # noqa: PLC0415
+        register_quantlib_tools(registry)
+    except Exception:  # noqa: BLE001 - optional bridge must not break evaluation
+        pass
     return registry
 
 
