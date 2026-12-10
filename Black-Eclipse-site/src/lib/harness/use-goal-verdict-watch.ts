@@ -29,6 +29,7 @@ import {
   splitGoalWatchTargets,
   type GoalToolRow,
 } from '@/lib/harness/goal-activity';
+import { notifyGoalsChanged } from '@/lib/harness/goals-events';
 
 export interface GoalVerdictLine {
   goalId: string;
@@ -124,6 +125,9 @@ export function useGoalWatch(
               verdict: verdict.verdict,
               reason: verdict.reason,
             });
+            // A verdict is also a status change (a finished goal closes), so
+            // let the strip re-read instead of painting one poll behind.
+            notifyGoalsChanged();
           }
           // A closed goal gets this one verdict sweep and no activity read.
           if (closing.includes(goal)) continue;

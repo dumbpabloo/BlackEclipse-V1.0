@@ -3,12 +3,17 @@
 // ── GoalBar — the W4 autonomy status strip ───────────────────────────────────
 // A compact, read-mostly surface over /api/goals and /api/loops. It shows every
 // active goal (not just the newest) with its turn count, gate status, phase
-// (queued/running), last verdict and live run, plus the newest loop/heartbeat.
-// It owns no scheduling or agent logic: every action calls the front door, and
-// the Python runtime remains authoritative. While something is running it polls
-// at 5s; idle it backs off to 30s so a chat surface is not a busy loop.
+// (queued/running) and last verdict, plus the newest loop/heartbeat. It owns no
+// scheduling or agent logic: every action calls the front door, and the Python
+// runtime remains authoritative.
+//
+// The strip has to answer one question at a glance — "is this thing actually
+// working, and can I stop it?" — so a goal whose turn is in flight gets a live
+// clock, a spinner and a soft sweep, and Pause is present from the moment the
+// goal exists. A `/goal` command dispatches `be:goals-changed` so the row
+// appears immediately instead of waiting for the next poll.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   cancelGoal,
   cancelLoop,
@@ -30,6 +35,15 @@ import {
 import { useT } from '@/lib/i18n/use-t';
 import { cn } from '@/lib/utils';
 import { visibleGoalBarGoals } from '@/lib/harness/goal-visibility';
+import { onGoalsChanged, notifyGoalsChanged } from '@/lib/harness/goals-events';
+import { Loader2, Pause, Play } from '@/lib/icons';
+import {
+  GoalRowView,
+  goalActionButton,
+  goalPauseButton,
+  isQueued,
+  isWorking,
+} from './goal-row';
 
 interface GoalBarProps {
   sessionId?: string | null;
@@ -43,9 +57,6 @@ function statusTone(status: string): string {
   return 'text-muted-foreground';
 }
 
-const button =
-  'rounded-full border border-white/10 px-2 py-0.5 text-[10px] font-medium text-muted-foreground transition hover:text-foreground disabled:opacity-40';
-
 export function GoalBar({ sessionId, className }: GoalBarProps) {
   const t = useT();
   const [goals, setGoals] = useState<GoalView[]>([]);
@@ -55,6 +66,10 @@ export function GoalBar({ sessionId, className }: GoalBarProps) {
   const [failed, setFailed] = useState(false);
   const [openGoalId, setOpenGoalId] = useState<string | null>(null);
   const [verdicts, setVerdicts] = useState<GoalVerdictView[] | null>(null);
+  // Drives the live clock; 1s only while a turn is actually working.
+  const [now, setNow] = useState(() => Date.now());
+  // Turn start per goal+turn, so the clock does not jump on every poll.
+  const turnStarts = useRef<Map<string, number>>(new Map());
 
   const refresh = useCallback(async () => {
     try {
@@ -79,11 +94,11 @@ export function GoalBar({ sessionId, className }: GoalBarProps) {
     () => loops.find((item) => item.status === 'active' || item.status === 'paused'),
     [loops],
   );
-  const hasActive = Boolean(
-    activeGoals.some((item) =>
-      item.status === 'active' && item.taskStatus !== 'TODO',
-    ) || loop?.status === 'active',
+  const hasWorking = useMemo(
+    () => activeGoals.some((item) => isWorking(item) || isQueued(item)),
+    [activeGoals],
   );
+  const hasActive = hasWorking || loop?.status === 'active';
 
   useEffect(() => {
     let cancelled = false;
@@ -92,7 +107,7 @@ export function GoalBar({ sessionId, className }: GoalBarProps) {
       if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
         await refresh();
       }
-      if (!cancelled) timer = window.setTimeout(run, hasActive ? 5_000 : 30_000);
+      if (!cancelled) timer = window.setTimeout(run, hasActive ? 5_000 : 10_000);
     };
     void run();
     return () => {
@@ -100,6 +115,28 @@ export function GoalBar({ sessionId, className }: GoalBarProps) {
       if (timer) window.clearTimeout(timer);
     };
   }, [refresh, hasActive]);
+
+  // A `/goal` command or a background verdict refreshes the strip at once, and
+  // a window that becomes visible again never shows a stale row.
+  useEffect(() => {
+    const unsubscribe = onGoalsChanged(() => void refresh());
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!hasWorking) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, [hasWorking]);
 
   if (failed) return null;
   if (!activeGoals.length && !loop && health?.mode === 'off') {
@@ -126,6 +163,8 @@ export function GoalBar({ sessionId, className }: GoalBarProps) {
     setBusy(key);
     try {
       await fn();
+      // Keep every mounted strip (inline composer + dock) in sync.
+      notifyGoalsChanged();
       await refresh();
     } catch {
       // The command/route reports its own error; the bar only refreshes.
@@ -152,23 +191,17 @@ export function GoalBar({ sessionId, className }: GoalBarProps) {
     }
   }
 
-  function phaseOf(item: GoalView): string {
-    if (item.status !== 'active') return item.status;
-    if (item.taskStatus === 'TODO') return t('autonomy.queued');
-    if (item.taskStatus === 'IN_PROGRESS' || item.taskStatus === 'VERIFYING') {
-      return t('autonomy.inProgress');
+  /** Elapsed time on the current turn; starts at the runtime's last write. */
+  function elapsedOf(item: GoalView): number | null {
+    if (!isWorking(item)) return null;
+    const key = `${item.id}:${item.usedTurns}`;
+    let start = turnStarts.current.get(key);
+    if (start == null) {
+      const stamp = item.updatedAt ? Date.parse(item.updatedAt) : NaN;
+      start = Number.isFinite(stamp) ? stamp : now;
+      turnStarts.current.set(key, start);
     }
-    return item.status;
-  }
-
-  function gateLabel(item: GoalView): string {
-    const results = item.lastVerdict?.gateResults ?? [];
-    if (!results.length) {
-      return item.gates.length ? t('autonomy.gatesPending') : t('autonomy.judgeOnly');
-    }
-    const failed = results.filter((gate) => !gate.ok);
-    if (failed.length) return t('autonomy.gateFailing', { check: failed[0].check });
-    return t('autonomy.gatesPassing', { count: results.length });
+    return Math.max(0, now - start);
   }
 
   return (
@@ -179,134 +212,22 @@ export function GoalBar({ sessionId, className }: GoalBarProps) {
       )}
       data-nodrag
     >
-      {activeGoals.map((goal) => {
-        const capped = goal.usedTurns >= goal.maxTurns;
-        const open = openGoalId === goal.id;
-        return (
-          <div key={goal.id} className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-semibold text-foreground/90">{t('autonomy.goal')}</span>
-              <span className={cn('font-medium', statusTone(goal.status))}>
-                {phaseOf(goal)}
-              </span>
-              <span className="truncate max-w-[240px]" title={goal.objective}>{goal.objective}</span>
-              <span>{t('autonomy.turn', { used: goal.usedTurns, max: goal.maxTurns })}</span>
-              <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[10px]">
-                {gateLabel(goal)}
-              </span>
-              {goal.lastVerdict?.reason ? (
-                <span className="truncate max-w-[280px]" title={goal.lastVerdict.reason}>
-                  {goal.lastVerdict.verdict}: {goal.lastVerdict.reason}
-                </span>
-              ) : null}
-              {goal.nextRunAt ? (
-                <span>{t('autonomy.wakes', { time: goal.nextRunAt.slice(11, 16) })}</span>
-              ) : null}
-              {goal.currentRunId ? (
-                <span className="truncate max-w-[140px]" title={goal.currentRunId}>
-                  {t('autonomy.running', { run: goal.currentRunId.slice(0, 10) })}
-                </span>
-              ) : null}
-              <span className="ml-auto flex items-center gap-1">
-                {goal.status === 'active' ? (
-                  <button
-                    type="button"
-                    className={button}
-                    disabled={busy !== null}
-                    onClick={() => void act('goal-pause', () => pauseGoal(goal.id, 'goal bar'))}
-                  >
-                    {t('autonomy.pause')}
-                  </button>
-                ) : null}
-                {goal.status === 'paused' || goal.status === 'blocked' ? (
-                  <button
-                    type="button"
-                    className={button}
-                    disabled={busy !== null}
-                    onClick={() => void act('goal-resume', () => resumeGoal(goal.id))}
-                    title={capped ? t('autonomy.extend') : undefined}
-                  >
-                    {t('autonomy.resume')}
-                  </button>
-                ) : null}
-                {goal.status === 'blocked' ? (
-                  <button
-                    type="button"
-                    className={button}
-                    disabled={busy !== null}
-                    onClick={() => void act('goal-reevaluate', () => reevaluateGoal(goal.id))}
-                  >
-                    {t('autonomy.reevaluate')}
-                  </button>
-                ) : null}
-                {capped && goal.status !== 'cancelled' && goal.status !== 'completed' ? (
-                  <button
-                    type="button"
-                    className={button}
-                    disabled={busy !== null}
-                    onClick={() => void act('goal-extend', () => extendGoal(goal.id, 5))}
-                  >
-                    {t('autonomy.extend')}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className={button}
-                  disabled={busy !== null}
-                  onClick={() => void toggleDetails(goal.id)}
-                >
-                  {t('autonomy.details')}
-                </button>
-                {goal.status !== 'cancelled' && goal.status !== 'completed' ? (
-                  <button
-                    type="button"
-                    className={button}
-                    disabled={busy !== null}
-                    onClick={() => void act('goal-cancel', () => cancelGoal(goal.id))}
-                  >
-                    {t('autonomy.cancel')}
-                  </button>
-                ) : null}
-              </span>
-            </div>
-
-            {open ? (
-              <div className="flex flex-col gap-1 border-t border-white/5 pt-1">
-                <div className="flex flex-wrap gap-x-3 gap-y-1">
-                  {goal.gates.length ? (
-                    goal.gates.map((gate) => (
-                      <span key={gate.id} className="rounded-full border border-white/10 px-1.5 py-0.5 text-[10px]">
-                        {gate.check}
-                      </span>
-                    ))
-                  ) : (
-                    <span>{t('autonomy.judgeOnly')}</span>
-                  )}
-                  {goal.workspaceId ? <span>workspace {goal.workspaceId}</span> : null}
-                  {goal.currentRunId ? <span>run {goal.currentRunId}</span> : null}
-                </div>
-                {verdicts === null ? (
-                  <span>{t('autonomy.loading')}</span>
-                ) : verdicts.length ? (
-                  verdicts.slice(0, 5).map((item) => (
-                    <div key={`${item.turn}-${item.createdAt ?? ''}`} className="flex items-center gap-2">
-                      <span className="shrink-0">turn {item.turn}</span>
-                      <span className={cn('shrink-0 font-medium', statusTone(item.verdict === 'done' ? 'completed' : item.verdict))}>
-                        {item.verdict}
-                      </span>
-                      <span className="truncate max-w-[420px]" title={item.reason}>
-                        {item.reason}
-                      </span>
-                    </div>
-                  ))
-                ) : (
-                  <span>{t('autonomy.noneYet')}</span>
-                )}
-              </div>
-            ) : null}
-          </div>
-        );
-      })}
+      {activeGoals.map((goal) => (
+        <GoalRowView
+          key={goal.id}
+          goal={goal}
+          elapsedMs={elapsedOf(goal)}
+          busy={busy}
+          open={openGoalId === goal.id}
+          verdicts={openGoalId === goal.id ? verdicts : null}
+          onPause={() => void act('goal-pause', () => pauseGoal(goal.id, 'goal bar'))}
+          onResume={() => void act('goal-resume', () => resumeGoal(goal.id))}
+          onReevaluate={() => void act('goal-reevaluate', () => reevaluateGoal(goal.id))}
+          onExtend={() => void act('goal-extend', () => extendGoal(goal.id, 5))}
+          onCancel={() => void act('goal-cancel', () => cancelGoal(goal.id))}
+          onToggleDetails={(id) => void toggleDetails(id)}
+        />
+      ))}
 
       {loop ? (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/5 pt-1">
@@ -320,30 +241,34 @@ export function GoalBar({ sessionId, className }: GoalBarProps) {
             <span>{t('autonomy.next', { time: loop.nextTickAt.slice(11, 16) })}</span>
           ) : null}
           <span className="truncate max-w-[240px]" title={loop.prompt}>{loop.prompt}</span>
-          <span className="ml-auto flex items-center gap-1">
+          <span className="ml-auto flex flex-wrap items-center justify-end gap-1">
             {loop.status === 'active' ? (
               <button
                 type="button"
-                className={button}
+                className={goalPauseButton}
                 disabled={busy !== null}
+                title={t('autonomy.pauseHint')}
+                aria-label={t('autonomy.pauseHint')}
                 onClick={() => void act('loop-pause', () => pauseLoop(loop.id, 'goal bar'))}
               >
+                {busy === 'loop-pause' ? <Loader2 size={10} className="animate-spin" /> : <Pause size={10} />}
                 {t('autonomy.pause')}
               </button>
             ) : null}
             {loop.status === 'paused' ? (
               <button
                 type="button"
-                className={button}
+                className={goalActionButton}
                 disabled={busy !== null}
                 onClick={() => void act('loop-resume', () => resumeLoop(loop.id))}
               >
+                <Play size={10} />
                 {t('autonomy.resume')}
               </button>
             ) : null}
             <button
               type="button"
-              className={button}
+              className={goalActionButton}
               disabled={busy !== null}
               onClick={() => void act('loop-cancel', () => cancelLoop(loop.id))}
             >
