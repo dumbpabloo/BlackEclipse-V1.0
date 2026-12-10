@@ -13,6 +13,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawn, spawnSync } = require("child_process");
+const ownership = require("./desktop-ownership");
 
 const ROOT = path.join(__dirname, "..", "..");
 const INSTALL = path.join(
@@ -69,10 +70,15 @@ function pidAlive(pid) {
   }
 }
 
-/** True when `pid` is a `desktop-server.js` bootstrap, not a reused PID. */
-function isDesktopBootstrap(pid) {
-  if (process.platform !== "win32") return pidAlive(pid);
-  if (!pidAlive(pid)) return false;
+/** The app root whose server processes this channel owns. */
+function appRootFor(channel) {
+  if (channel.id !== "stable") return ROOT;
+  const packaged = path.join(INSTALL, "app");
+  return fs.existsSync(path.join(packaged, "server.js")) ? packaged : ROOT;
+}
+
+function commandLineOf(pid) {
+  if (process.platform !== "win32") return "";
   const script =
     "(Get-CimInstance Win32_Process -Filter " +
     JSON.stringify(`ProcessId=${pid}`) +
@@ -81,15 +87,35 @@ function isDesktopBootstrap(pid) {
     encoding: "utf8",
     windowsHide: true,
   });
-  return Boolean(out.stdout && out.stdout.includes("desktop-server.js"));
+  return out && out.stdout ? out.stdout.trim() : "";
+}
+
+/** True when `pid` is verifiably this channel's server, not a reused PID. */
+function isOwnedProcess(pid, channel) {
+  if (!pidAlive(pid)) return false;
+  if (process.platform !== "win32") return true;
+  return ownership.commandIsFromInstall(commandLineOf(pid), appRootFor(channel));
+}
+
+function listenersOnPort(port) {
+  if (process.platform !== "win32") return [];
+  const out = spawnSync("netstat", ["-ano", "-p", "tcp"], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  return ownership.parseNetstatListeners(out && out.stdout ? out.stdout : "", port);
 }
 
 function readOwner(channel) {
   try {
     const info = JSON.parse(fs.readFileSync(ownerFile(channel), "utf8"));
-    if (!info || !Number.isFinite(info.pid) || !pidAlive(info.pid)) return null;
-    // A reused PID must never let us kill an unrelated process.
-    if (!isDesktopBootstrap(info.pid)) return null;
+    // Any pid the marker names counts: after a crash the bootstrap is gone but
+    // its server child still holds the port.
+    if (!info || !ownership.markerHasLivePid(info, pidAlive)) return null;
+    const verified = ownership
+      .ownerPids(info)
+      .some((pid) => pidAlive(pid) && isOwnedProcess(pid, channel));
+    if (!verified) return null;
     return info;
   } catch {
     return null;
@@ -102,18 +128,39 @@ function clearOwner(channel) {
   } catch {}
 }
 
-/** Stop only the server tree this channel's install started. */
+/**
+ * Stop only the server tree this channel's install started.
+ *
+ * Verifies the process, not just a bootstrap pid: a marker written by an old
+ * install names a dead bootstrap once its child outlives it, and a packaged
+ * install historically wrote no marker at all. In both cases the listener on the
+ * channel port is still this install's own `next`/`server.js` and may be
+ * stopped — a foreign process matches nothing and is left alone.
+ */
 function stopOwnedServer(channel) {
   const owner = readOwner(channel);
-  clearOwner(channel);
-  if (!owner) return false;
-  if (process.platform === "win32") {
-    spawnSync("taskkill", ["/F", "/T", "/PID", String(owner.pid)], { stdio: "ignore" });
-  } else {
-    try {
-      process.kill(owner.pid);
-    } catch {}
+  const targets = ownership.reclaimTargets({
+    owner,
+    selfPid: process.pid,
+    isAlive: pidAlive,
+    isVerified: (pid) => isOwnedProcess(pid, channel),
+    listenerPids: listenersOnPort(channel.appPort),
+  });
+  if (targets.length === 0) {
+    clearOwner(channel);
+    return false;
   }
+  for (const pid of targets) {
+    if (process.platform === "win32") {
+      spawnSync("taskkill", ["/F", "/T", "/PID", String(pid)], { stdio: "ignore" });
+    } else {
+      try {
+        process.kill(pid);
+      } catch {}
+    }
+  }
+  // Only after the kills: if one failed, a later attempt still has the marker.
+  clearOwner(channel);
   return true;
 }
 

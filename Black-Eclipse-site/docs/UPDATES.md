@@ -51,6 +51,13 @@ Invariants — do not relax these without updating this file:
 4. **A failed check is explicit.** The API returns `ok: false`. The banner stays
    quiet; Settings says "couldn't check". Never render "up to date" when the
    answer is unknown.
+5. **An update only moves forward, to the latest signed release.** The manifest
+   is fetched from `releases/latest/`, and a manifest whose version is older than
+   the running build is **refused**, not installed (`black update` says so
+   explicitly; `desktop-promote.js` refuses a `--version` below the current
+   release). A stale CDN edge, a cached download or a hand-run
+   `--from-release` therefore cannot downgrade a window. Going back is the
+   deliberate `npm run desktop:rollback`, not an "update".
 
 ### The wire format
 
@@ -135,7 +142,17 @@ Updates are **published**: the repository is
 `"published": true`. A live check verifies the newest signed manifest and offers
 it as soon as it is newer than the running build.
 
-**v0.4.39 is the current release** (2026-12-10, signed with key id
+**v0.4.40 is the current release** (2026-12-10). It fixes the desktop launch
+dead end: a crashed bootstrap or a packaged install left `next start` holding
+the channel port with no reclaimable owner marker, so every later launch parked
+on "port in use — stop it in Task Manager". Ownership now records the listener
+pid, accepts a marker with either pid alive, reclaims a verified own listener
+(even with no marker), and a parent-death watchdog prevents the orphan in the
+first place. It also makes updates forward-only (see invariant 5). **This fix
+lives in `scripts/desktop-server.js` and the shell, so it reaches users through
+the installer/build payload, not the manifest alone.**
+
+**v0.4.39** (2026-12-10, signed with key id
 `47e545f302249385`, commit `5b7ab619…`). It ships the quant-library bridge,
 sandbox compute imports, dead-signal diagnostics, strategy short/exit guards,
 `/subagents`, true pixel bots and tabbed Market Data settings. The release train

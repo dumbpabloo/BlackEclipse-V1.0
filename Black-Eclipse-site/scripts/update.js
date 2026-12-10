@@ -52,7 +52,6 @@ const {
   readConfig,
   fetchManifest,
   compareVersions,
-  isNewerVersion,
   parseVersion,
 } = require("./lib/update-verify");
 const { assetForPlatform, downloadVerified, unpackBuild, lockHash } = require("./lib/build-artifact");
@@ -347,8 +346,17 @@ async function main() {
   }
 
   log(`latest signed release: v${manifest.version}`);
-  if (!isNewerVersion(manifest.version, current)) {
-    log(`already up to date (v${current})`);
+  // Only a NEWER signed release is ever applied. An older (or equal) manifest —
+  // a stale CDN edge, a hand-run --from-release, a cached download — is refused
+  // rather than installed: silently downgrading drops a fix the user already has.
+  const order = compareVersions(manifest.version, current);
+  if (order <= 0) {
+    log(
+      order < 0
+        ? `signed release v${manifest.version} is older than the running v${current} — ` +
+            "refusing to downgrade; this install is already up to date."
+        : `already up to date (v${current})`,
+    );
     return;
   }
 
