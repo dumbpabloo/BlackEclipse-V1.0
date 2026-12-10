@@ -6,6 +6,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **release: v0.4.39** ships the quant-library bridge, sandbox compute imports,
+  dead-signal diagnostics, strategy short/exit guards, `/subagents`, true pixel
+  bots and the tabbed Market Data settings. Version aligned across
+  `package.json`, `package-lock.json`, `pyproject.toml` and
+  `harness.__version__`; release notes at `docs/releases/v0.4.39.md`.
+  docs updated: `docs/releases/v0.4.39.md`, `docs/CHANGELOG.md`,
+  `docs/UPDATES.md`.
+
 - **feat(quant): curated compute libraries are importable directly in the
   analysis sandbox.** `analysis_run` programs may now `import scipy,
   statsmodels(.api), arch, hmmlearn, ruptures, pywt, empyrical, vectorbt,
