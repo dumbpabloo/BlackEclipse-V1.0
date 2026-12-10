@@ -68,11 +68,9 @@ best-effort by `scripts/setup-python.js`):
 | quantstats | Sharpe/Sortino/Calmar/drawdown/VaR/CVaR | Apache-2.0 | `ql_performance` |
 | empyrical | independent performance metrics | Apache-2.0 | `ql_performance` |
 | Optuna | chronological hyperparameter search | MIT | `ql_optimize` |
-| SHAP | model attribution | MIT | `ql_ml` |
 | SymPy | structured polynomial maths (no arbitrary eval) | BSD-3 | `ql_optimize` |
 | CVXPY | convex portfolio problems | Apache-2.0 | `ql_optimize` |
 | pandas-ta-classic | indicator catalogue | MIT | `ql_indicators` (fallback) |
-| backtesting.py | rapid independent backtests | AGPL-3.0 | `ql_backtest` |
 
 Opt-in groups (not installed by the base):
 
@@ -84,6 +82,7 @@ Opt-in groups (not installed by the base):
 | `requirements-quant-performance.txt` | quantstats/empyrical (already base) | `ql_performance` |
 | `requirements-quant-research.txt` | Alphalens-Reloaded (Apache-2.0), tsfresh (BSD-3), sktime (BSD-3), PyOD (BSD-2), Polars (MIT), PyArrow (Apache-2.0), Pandera (MIT), Bottleneck (BSD-2) | `ql_factors`, `ql_features` |
 | `requirements-quant-ml.txt` | CatBoost (Apache-2.0), Optuna (MIT), SHAP (MIT) | `ql_ml`, ML Lab |
+| `requirements-quant-indicators.txt` | TA-Lib (BSD-3; C library/wheel) | `ql_indicators` (preferred when present) |
 | already in `requirements.txt` | scikit-learn (BSD-3), LightGBM (MIT), XGBoost (Apache-2.0) | ML Lab, `ql_ml` |
 
 The `CatBoost` family is also registered in the durable ML Lab's optional model
@@ -112,7 +111,9 @@ with the installed state instead of relying on this table alone.
 
 All are `read`/low risk, registered on the one `ToolRegistry` by
 `quantlibs/bootstrap.py` from `service.py`, and included in the Eclipse Agent
-allowlist via `QUANTLIB_TOOLS` in `harness/agents.py`.
+allowlist via `QUANTLIB_TOOLS` in `harness/agents.py`. The quantitative-intent
+surface (`quant_intent._QUANT_SURFACE_PREFIXES`) keeps the `ql_` prefix, so a
+standard/deep quant turn cannot silently lose the library tools.
 
 | Tool | Input highlights | Output |
 |---|---|---|
@@ -170,6 +171,46 @@ the question needs:
 4. Report the model choices, state ordering and uncertainty — never a bare
    "high volatility" label.
 
+## Direct Python imports (`analysis_run`)
+
+The `ql_*` tools are the structured path. The complementary path is a Python
+program in the existing analysis sandbox: it may `import` the curated compute
+libraries directly and use their full API on in-memory data:
+
+```python
+import numpy as np
+from scipy import stats
+import statsmodels.api as sm
+from arch import arch_model
+import QuantLib as ql
+
+# ... a computation the agent could not express through one tool call ...
+```
+
+`python/harness/code/execution.py` defines `SANDBOX_QUANT_ALLOWLIST`:
+SciPy, statsmodels (+`statsmodels.api`), arch, hmmlearn, ruptures, PyWavelets,
+empyrical, vectorbt, backtesting.py, Backtrader, QuantLib, SymPy,
+pandas-ta-classic, TA-Lib, Numba, Bottleneck, Pandera, mlfinpy and tulipy. A
+curated library the program imports is **preloaded before the runtime guard
+installs**, so its init-time DLL/cache needs do not fight the sandbox; the guard
+is installed immediately afterwards and still denies network, processes,
+arbitrary native loading and file access outside the program's folder.
+
+Deliberately **not** on the sandbox import list:
+- `polars`, `pyarrow`, `duckdb` — their file readers run in native code the
+  Python audit hook cannot see. Use the SQL layer or pass arrays in.
+- `scikit-learn`, `sktime`, `pyod`, `tsfresh`, `bt`, `skfolio`, `pypfopt`,
+  `riskfolio`, `quantstats`, `alphalens`, `cvxpy` — these have dedicated `ql_*`
+  tools. Some lazy-load native code after import on Windows, which conflicts with
+  the sandbox's native-load denial; the tool path is the supported surface.
+- `xgboost`, `lightgbm`, `catboost`, `torch`, `tensorflow`, `jax` — native model
+  persistence and heavy runtimes; the ML Lab / `ql_ml` own them.
+- `dask`, `ray` — distributed runtimes start processes, which the sandbox denies.
+- `great_expectations`, `CVXOPT` — heavy/GPL alternatives already covered.
+
+A library absent from the environment fails the program honestly with
+`ModuleNotFoundError`; it is never silently substituted.
+
 ## Data-integrity and validation rules enforced here
 
 * All series are validated: finite, bounded length, positive prices, no silent
@@ -218,11 +259,21 @@ indicator→backtest→performance workflow through the registry.
 Library-dependent tests skip when the wheel is absent — the contract is honest
 degradation, not a green/red install detector.
 
+`python/tests/test_quantlibs_qa_prompts.py` is the five-prompt QA: indicators,
+QuantLib option pricing, stationarity, performance and library inventory run
+through the REAL LangGraph runtime with the deterministic `ScriptedModel`
+(`tests/quantlibs_qa_v1.json`). Each must resolve to the intended `ql_*` tool,
+execute it in the real registry, complete without a tool error and finish the
+run. `harness/evaluation/runner.py` registers the bridge so evaluation prompts
+can actually reach it, and `quant_intent._QUANT_SURFACE_PREFIXES` keeps `ql_` on
+a quantitative turn.
+
 ## Known limitations
 
-* The analysis sandbox's import allowlist is intentionally NOT widened; library
-  use is through the structured `ql_*` tools, not arbitrary `analysis_run` code.
-  This keeps the sandbox's file/network guard intact.
+* The analysis sandbox now allows the curated compute imports above, but not
+  file-centric engines (Polars/PyArrow/DuckDB) or native model libraries; those
+  stay behind `ql_*` / SQL / ML Lab so the file and native-code guard is not
+  bypassed.
 * PyPortfolioOpt 1.6 and current sktime declare an upstream `scikit-base` pin
   conflict. Both import and run in the tested environment; install groups
   separately if pip refuses the combination.
