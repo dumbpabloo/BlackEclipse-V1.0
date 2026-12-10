@@ -6,6 +6,12 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **refactor(settings): tab Alerts.** Notification channels, the high-impact
+  news-alert policy and the desktop/sound delivery switches now live on
+  Channels / News alerts / Desktop & sounds tabs. Every switch and save action
+  is unchanged.
+  docs updated: `docs/CHANGELOG.md`.
+
 - **refactor(settings): tab MCP Servers.** The server catalog, finance-workflow
   templates, the security surface (secret vault, approvals, supply chain) and
   setup diagnostics were one long page; they now sit on Servers / Workflows /
