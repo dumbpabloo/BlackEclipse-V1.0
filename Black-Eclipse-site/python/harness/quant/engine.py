@@ -625,6 +625,12 @@ class BacktestEngine:
                 ))
                 return
         self._cancel_protective(symbol, i)
+        # One exit at a time. A time stop and an exit signal can both fire on the
+        # same bar; submitting both filled twice and FLIPPED a short into a long
+        # (observed on a short-only SPY run, 2010-09-03). The protective legs are
+        # cancelled first, so an open order here is a real pending exit.
+        if self.orders.open_orders(symbol):
+            return
         order = self.orders.create(
             symbol, side, "market", quantity, index=i,
             ts=self._series[symbol].timestamps[i], tag="exit", reason=reason,
