@@ -128,10 +128,17 @@ def register_tool_surface_tools(registry: Any) -> None:
             if surface is not None and tool.name not in surface:
                 row["outsideSurface"] = True
                 row["requiresEnable"] = True
+                # Be honest about WHY it is outside. The surface is resolved from
+                # several narrowings (intent, autonomy, disabled stores); only the
+                # coding one is reachable through the env lever. Claiming a quant
+                # turn is "one enable away" sent a real diagnosis chasing a flag
+                # that could never restore the tool for that turn.
                 row["enableHint"] = (
-                    f"{tool.name} is not in this run's coding surface. An operator can "
-                    f"enable it with {CODING_EXTRA_ENV} before the run starts; the model "
-                    "cannot widen its own surface."
+                    f"{tool.name} exists but is not part of this turn's resolved "
+                    "surface (an intent or policy narrowing removed it). The model "
+                    "cannot widen its own surface. For a coding-surface tool an "
+                    f"operator can add it with {CODING_EXTRA_ENV} before the run "
+                    "starts; a narrowing made for this turn is not restored by that."
                 )
             return row
 
@@ -176,9 +183,14 @@ def register_tool_surface_tools(registry: Any) -> None:
         if surface is not None and name not in surface:
             return (
                 f"REFUSED: {name!r} is outside the surface of this run. "
-                "Call tool_search for an allowed tool; an operator can enable a "
-                "removed tool before the run starts.",
-                {"status": "REFUSED", "name": name, "reason": "outside the surface"},
+                "It was removed by this turn's intent/policy surface, not merely "
+                "hidden by disclosure. Call tool_search for an allowed tool; the "
+                "model cannot widen its own surface.",
+                {
+                    "status": "REFUSED", "name": name,
+                    "reason": "outside the surface",
+                    "removal": "intent_or_policy",
+                },
             )
         tool = target.get(name) if hasattr(target, "get") else None
         if tool is None:

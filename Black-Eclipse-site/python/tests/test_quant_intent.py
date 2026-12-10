@@ -290,6 +290,34 @@ def test_quant_surface_keeps_the_discovery_bridges() -> None:
     assert "ui_get_application_map" not in kept
 
 
+def test_quant_surface_keeps_the_delegation_bridges() -> None:
+    """`/subagents` on a quant goal must keep the tool the directive names.
+
+    The command rewrites the turn into "call delegate once", but its goal is
+    quant vocabulary ("find me trading strategy to trade btc"), so the quant
+    surface used to delete `delegate` and `tool_invoke` returned "outside the
+    surface" — the fan-out silently became serial work.
+    """
+    allowed = {
+        "create_strategy", "run_backtest", "get_historical_prices",
+        "delegate", "delegate_async", "delegate_status", "delegate_result",
+        "delegate_cancel", "delegate_steer", "delegate_wait",
+        "ui_get_application_map", "video_render",
+    }
+    kept, _ = apply_quant_surface(
+        "Run the /subagents agent swarm for this goal:\n"
+        "Goal: find me trading strategy to trade btc",
+        allowed, _resolution(allowed),
+    )
+    assert {
+        "delegate", "delegate_async", "delegate_status", "delegate_result",
+        "delegate_cancel", "delegate_steer", "delegate_wait",
+    } <= kept
+    # The narrowing still removes the genuinely unrelated tail.
+    assert "ui_get_application_map" not in kept
+    assert "video_render" not in kept
+
+
 def test_plan_record_is_json_safe() -> None:
     record = classify_quant_intent("forecast gold for tomorrow").to_dict()
     assert record["tier"] == "standard"

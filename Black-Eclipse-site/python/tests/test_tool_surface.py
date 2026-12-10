@@ -100,9 +100,14 @@ async def test_search_and_invoke_never_widen_beyond_the_run_surface():
     payload = json.loads(searched.text)
     rows = {row["name"]: row for row in payload["tools"]}
     # Discovery is honest: an outside tool may be NAMED, never bound or invoked.
-    if "portfolio_write" in rows:
-        assert rows["portfolio_write"]["outsideSurface"] is True
-        assert rows["portfolio_write"]["requiresEnable"] is True
+    assert "portfolio_write" in rows
+    assert rows["portfolio_write"]["outsideSurface"] is True
+    assert rows["portfolio_write"]["requiresEnable"] is True
+    # The hint must name the real cause, not promise a coding env lever that
+    # cannot restore a tool removed by this turn's own surface narrowing.
+    hint = rows["portfolio_write"]["enableHint"]
+    assert "resolved surface" in hint
+    assert "cannot widen" in hint
 
     refused = await reg.execute(
         "tool_invoke", "c2",
@@ -110,6 +115,7 @@ async def test_search_and_invoke_never_widen_beyond_the_run_surface():
     )
     assert refused.data["status"] == "REFUSED"
     assert refused.data["reason"] == "outside the surface"
+    assert refused.data["removal"] == "intent_or_policy"
 
 
 def test_lazy_surface_is_off_by_default_and_keeps_effectful_tools(monkeypatch):
