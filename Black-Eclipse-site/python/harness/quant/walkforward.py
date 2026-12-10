@@ -131,6 +131,7 @@ class WalkForwardEngine:
         running = self.config.initial_capital
         oos_metrics_all: list[dict[str, Any]] = []
         is_metrics_all: list[dict[str, Any]] = []
+        warnings: list[dict[str, Any]] = []
 
         for window_index, (tr_s, tr_e, te_s, te_e) in enumerate(windows):
             if self._progress is not None:
@@ -154,21 +155,41 @@ class WalkForwardEngine:
                 continue
             best_params = best["params"]
             spec = StrategySpec.model_validate(apply_params(self.strategy.to_dict(), best_params))
-            oos = run_backtest(spec, test_ds, BacktestConfig(
-                initial_capital=self.config.initial_capital,
-                risk_free_rate=self.config.risk_free_rate, random_seed=self.config.seed,
-            ))
-            # Chain this OOS segment onto the running equity.
-            seg_equity = [p["equity"] for p in oos.equity_curve]
-            seg_ts = [p["ts"] for p in oos.equity_curve]
-            if seg_equity:
-                scale = running / seg_equity[0] if seg_equity[0] else 1.0
-                for v, ts in zip(seg_equity, seg_ts):
-                    combined_equity.append(v * scale)
-                    combined_ts.append(ts)
-                running = combined_equity[-1]
-            combined_trades.extend(oos.trades)
-            oos_metrics_all.append(oos.metrics)
+            oos_metrics: dict[str, Any] = {
+                k: None for k in ("total_return", "sharpe", "max_drawdown", "trade_count")
+            }
+            oos_available = False
+            oos_error: Optional[str] = None
+            try:
+                oos = run_backtest(spec, test_ds, BacktestConfig(
+                    initial_capital=self.config.initial_capital,
+                    risk_free_rate=self.config.risk_free_rate, random_seed=self.config.seed,
+                ))
+            except Exception as exc:  # noqa: BLE001 - an unavailable OOS is stated
+                oos = None
+                oos_error = f"{type(exc).__name__}: {exc}"
+            if oos is not None:
+                oos_available = True
+                oos_metrics = {k: oos.metrics.get(k) for k in
+                               ("total_return", "sharpe", "max_drawdown", "trade_count")}
+                # Chain this OOS segment onto the running equity.
+                seg_equity = [p["equity"] for p in oos.equity_curve]
+                seg_ts = [p["ts"] for p in oos.equity_curve]
+                if seg_equity:
+                    scale = running / seg_equity[0] if seg_equity[0] else 1.0
+                    for v, ts in zip(seg_equity, seg_ts):
+                        combined_equity.append(v * scale)
+                        combined_ts.append(ts)
+                    running = combined_equity[-1]
+                combined_trades.extend(oos.trades)
+                oos_metrics_all.append(oos.metrics)
+            else:
+                warnings.append(warn(
+                    "OOS_UNAVAILABLE",
+                    f"window {window_index + 1} could not compute out-of-sample "
+                    f"metrics: {oos_error}",
+                    {"window": window_index + 1, "reason": oos_error},
+                ))
             is_metrics_all.append(best.get("metrics", {}))
             segments.append({
                 "train": {"start": self.timeline[tr_s], "end": self.timeline[tr_e - 1]},
@@ -176,8 +197,12 @@ class WalkForwardEngine:
                 "bestParams": best_params,
                 "inSample": {k: best.get("metrics", {}).get(k) for k in
                              ("total_return", "sharpe", "max_drawdown", "trade_count")},
-                "outOfSample": {k: oos.metrics.get(k) for k in
-                                ("total_return", "sharpe", "max_drawdown", "trade_count")},
+                "outOfSample": oos_metrics if oos_available else {
+                    "total_return": None, "sharpe": None,
+                    "max_drawdown": None, "trade_count": None,
+                },
+                "oosAvailable": oos_available,
+                **({"oosError": oos_error} if oos_error else {}),
             })
 
         if not segments:
@@ -203,7 +228,6 @@ class WalkForwardEngine:
         is_score = objective_score(self.config.objective, is_agg)
         oos_score = objective_score(self.config.objective, oos_agg)
         divergence: dict[str, Any] = {"inSample": is_score, "outOfSample": oos_score}
-        warnings: list[dict[str, Any]] = []
         if is_score is not None and oos_score is not None:
             divergence["ratio"] = (oos_score / is_score) if is_score else None
             if is_score > 0 and oos_score < is_score * 0.5:
@@ -215,9 +239,14 @@ class WalkForwardEngine:
                 ))
 
         best_ratio = len(combined_equity)
+        coverage = {
+            "windows_run": len(segments),
+            "windows_with_oos": sum(1 for s in segments if s.get("oosAvailable")),
+        }
         payload = {
             "objective": self.config.objective,
             "windows": segments,
+            "coverage": coverage,
             "inSampleAggregate": is_agg,
             "outOfSampleAggregate": oos_agg,
             "combined": combined_metrics,
@@ -245,6 +274,7 @@ class WalkForwardEngine:
             kind="walk_forward", status="OK", metadata=metadata,
             configuration=configuration, metrics=combined_metrics, warnings=warnings,
             observability={"windows": len(segments), "combinedPoints": best_ratio,
+                           "coverage": coverage,
                            "durationMs": int((time.monotonic() - started) * 1000)},
             capability={"walkForward": "available"}, payload=payload,
         )

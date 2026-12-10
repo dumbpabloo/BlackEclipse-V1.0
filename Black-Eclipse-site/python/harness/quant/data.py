@@ -223,6 +223,8 @@ def series_from_rows(
     ordered = sorted(seen.items(), key=lambda item: item[0])
     seconds = interval_seconds(interval)
     gap_count = 0
+    missing_total = 0
+    gap_segments: list[dict[str, Any]] = []
     prev: Optional[datetime] = None
     out_of_order = 0
     for dt, _ in parsed:
@@ -244,6 +246,12 @@ def series_from_rows(
     for dt, row in ordered:
         if prev is not None and (dt - prev).total_seconds() > seconds * 1.5:
             gap_count += 1
+            missing = max(0, int(round((dt - prev).total_seconds() / seconds)) - 1)
+            missing_total += missing
+            if len(gap_segments) < 200:
+                gap_segments.append({
+                    "from": _iso(prev), "to": _iso(dt), "missingBars": missing,
+                })
         prev = dt
         close = float(row.get("close"))
         timestamps.append(_iso(dt))
@@ -256,7 +264,12 @@ def series_from_rows(
         spreads.append(float(spread_raw) if spread_raw is not None else float("nan"))
         available.append(_iso(dt + _timedelta(seconds)))
     if gap_count:
-        findings.append(DataFinding("gap", "warning", {"count": gap_count, "interval": interval}))
+        findings.append(DataFinding("gap", "warning", {
+            "count": gap_count, "interval": interval,
+            "missingBars": missing_total,
+            "expectedBars": len(timestamps) + missing_total,
+            "segments": gap_segments,
+        }))
 
     spread_arr = np.array(spreads, dtype=float) if any(s == s for s in spreads) else None
     return BarSeries(

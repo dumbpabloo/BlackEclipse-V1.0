@@ -46,7 +46,8 @@ from .robustness import (
     SensitivityEngine,
 )
 from .sdk_runtime import run_strategy_source
-from .strategy import bump_version, errors_only
+from .strategy import bump_version, errors_only, normalize_version
+from .strategy_match import find_duplicate_candidates, resolve_strategy as resolve_strategy_match
 from .strategy_schema import STRATEGY_SCHEMA
 from .visual_tools import register_visual_tools
 from .walkforward import WalkForwardConfig, WalkForwardEngine
@@ -166,6 +167,8 @@ def _result_data(result: BacktestResult, exp_id: Optional[str]) -> dict[str, Any
         "metadata": result.metadata,
         "configuration": result.configuration,
         "metrics": result.metrics,
+        "metricsQualified": getattr(result, "metrics_qualified", True),
+        "qualification": getattr(result, "qualification", {}),
         "observability": result.observability,
         "warnings": result.warnings,
         "capability": result.capability,
@@ -185,12 +188,19 @@ def _render_result(result: BacktestResult, exp_id: Optional[str]) -> str:
     def fmt(name: str) -> str:
         v = m.get(name)
         return "n/a" if v is None else (f"{v:.4f}" if isinstance(v, float) else str(v))
-    lines.append(
-        "Return {ret}% | CAGR {cagr}% | MaxDD {dd}% | Sharpe {sh} | Sortino {so}".format(
-            ret=fmt("total_return"), cagr=fmt("cagr"), dd=fmt("max_drawdown"),
-            sh=fmt("sharpe"), so=fmt("sortino"),
+    if getattr(result, "metrics_qualified", True):
+        lines.append(
+            "Return {ret}% | CAGR {cagr}% | MaxDD {dd}% | Sharpe {sh} | Sortino {so}".format(
+                ret=fmt("total_return"), cagr=fmt("cagr"), dd=fmt("max_drawdown"),
+                sh=fmt("sharpe"), so=fmt("sortino"),
+            )
         )
-    )
+    else:
+        reasons = (getattr(result, "qualification", {}) or {}).get("reasons") or []
+        lines.append(
+            "METRICS UNQUALIFIED — headline Sharpe/return withheld: "
+            + "; ".join(reasons or ["data-quality or sample-size gate failed"])
+        )
     lines.append(
         "Trades {n} | Win {wr}% | PF {pf} | Expectancy {ex}".format(
             n=fmt("trade_count"), wr=fmt("win_rate"), pf=fmt("profit_factor"), ex=fmt("expectancy"),
@@ -293,6 +303,33 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
                         "count": len(existing),
                     },
                 )
+        # Duplicate check AFTER schema validation, so an invalid spec still
+        # fails on the schema first. This is what stops the registry minting a
+        # new id for an idea that already exists under a version suffix.
+        if not _flag(args, "force", False):
+            candidates = find_duplicate_candidates(spec, store)
+            if candidates:
+                lines = [
+                    f"DUPLICATE_CANDIDATES: {spec.id!r} matches {len(candidates)} "
+                    "stored strategy(ies); nothing was written.",
+                ]
+                for candidate in candidates[:5]:
+                    lines.append(
+                        f"  - {candidate['id']} v{candidate['version']} "
+                        f"(score {candidate['score']:.2f}): {candidate['reason']}"
+                    )
+                lines.append(
+                    "Call version_strategy(part='minor') to iterate on the best "
+                    "match, or resend with force=true to create this id anyway."
+                )
+                return ("\n".join(lines), {
+                    "status": "DUPLICATE_CANDIDATES",
+                    "candidates": candidates[:5],
+                    "hint": (
+                        "call version_strategy(part='minor') to iterate, or "
+                        "resend with force=true"
+                    ),
+                })
         record = store.save_strategy(spec)
         return (
             f"Strategy {spec.id!r} v{spec.version} saved.",
@@ -305,7 +342,8 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
 async def load_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     try:
         store = _store(ctx)
-        record = store.get_strategy(str(args.get("strategyId")), args.get("version"))
+        record = store.get_strategy(
+            str(args.get("strategyId")), normalize_version(args.get("version")))
         return (f"Loaded strategy {record['id']} v{record['version']}.", {"status": "OK", **record})
     except Exception as exc:  # noqa: BLE001
         return _err(exc)
@@ -314,7 +352,8 @@ async def load_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
 async def update_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     try:
         store = _store(ctx)
-        current = store.get_strategy(str(args.get("strategyId")), args.get("version"))
+        current = store.get_strategy(
+            str(args.get("strategyId")), normalize_version(args.get("version")))
         merged = dict(current["spec"])
         updates = args.get("updates") or {}
         merged.update(updates)
@@ -357,7 +396,8 @@ async def validate_strategy_tool(args: dict[str, Any], ctx: Any) -> tuple[str, A
 async def clone_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     try:
         store = _store(ctx)
-        current = store.get_strategy(str(args.get("strategyId")), args.get("version"))
+        current = store.get_strategy(
+            str(args.get("strategyId")), normalize_version(args.get("version")))
         spec = dict(current["spec"])
         new_id = str(args.get("newId") or f"{spec['id']}_copy")
         spec["id"] = new_id
@@ -377,7 +417,8 @@ async def clone_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
 async def version_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     try:
         store = _store(ctx)
-        current = store.get_strategy(str(args.get("strategyId")), args.get("version"))
+        current = store.get_strategy(
+            str(args.get("strategyId")), normalize_version(args.get("version")))
         spec = dict(current["spec"])
         spec["version"] = bump_version(current["version"], args.get("part") or "patch")
         new_spec = StrategySpec.model_validate(spec)
@@ -403,6 +444,54 @@ async def archive_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         archived = _flag(args, "archived", True)
         store.archive_strategy(str(args.get("strategyId")), archived)
         return (f"Strategy {args.get('strategyId')} archived={archived}.", {"status": "OK"})
+    except Exception as exc:  # noqa: BLE001
+        return _err(exc)
+
+
+async def archive_strategies(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
+    """Archive a backlog by id. Never deletes; history stays auditable."""
+    try:
+        store = _store(ctx)
+        ids = [str(value) for value in (args.get("ids") or []) if str(value).strip()]
+        if not ids:
+            return ("ERROR — `ids` must be a non-empty list of strategy ids.",
+                    {"status": "ERROR", "error": {"code": "IDS_REQUIRED"}})
+        archived = _flag(args, "archived", True)
+        outcome = store.archive_strategies(ids, archived=archived)
+        text = (
+            f"Archived {outcome['archivedCount']} strategy(ies)"
+            + (f"; {outcome['missingCount']} id(s) not found" if outcome["missingCount"] else "")
+            + ". Rows and versions were kept."
+        )
+        return (text, {"status": "OK", "archived": archived, **outcome})
+    except Exception as exc:  # noqa: BLE001
+        return _err(exc)
+
+
+async def resolve_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
+    """Deterministic natural-language lookup over the existing registry."""
+    try:
+        store = _store(ctx)
+        intent = str(args.get("intent") or "").strip()
+        if not intent:
+            return ("ERROR — `intent` is required.",
+                    {"status": "ERROR", "error": {"code": "INTENT_REQUIRED"}})
+        result = resolve_strategy_match(intent, store, kind=args.get("kind") or None)
+        if result["matches"]:
+            best = result["matches"][0]
+            text = (
+                f"Best match: {best['id']} v{best['version']} "
+                f"(score {best['score']:.2f}) — {best['reason']}"
+            )
+            if len(result["matches"]) > 1:
+                text += "\nOther matches: " + ", ".join(
+                    f"{m['id']} ({m['score']:.2f})" for m in result["matches"][1:4]
+                )
+        else:
+            text = "NO_MATCH — no stored strategy fits; closest: " + ", ".join(
+                f"{m['id']} ({m['score']:.2f})" for m in result.get("closest", [])
+            )
+        return (text, result)
     except Exception as exc:  # noqa: BLE001
         return _err(exc)
 
@@ -905,7 +994,8 @@ def _render_research(result: ResearchResult, exp_id: Optional[str]) -> str:
 
 
 async def _load_strategy(store, args: dict[str, Any]) -> StrategySpec:
-    record = store.get_strategy(str(args.get("strategyId")), args.get("version"))
+    record = store.get_strategy(
+        str(args.get("strategyId")), normalize_version(args.get("version")))
     return StrategySpec.model_validate(record["spec"])
 
 
@@ -1078,11 +1168,16 @@ def register_quant_tools(registry: Any) -> list[str]:
 
     _def("create_strategy",
          "Create (and persist) a versioned trading strategy from a structured spec. "
-         "Validates the spec and returns every issue. Never runs code.",
+         "Checks the stored registry for duplicates FIRST: an existing family returns "
+         "DUPLICATE_CANDIDATES with the overlapping fields and a version_strategy hint. "
+         "Pass force=true only to create a deliberate parallel id. Validates the spec "
+         "and returns every issue. Never runs code.",
          create_strategy, {
              "type": "object",
              "properties": {**_STRATEGY_INPUT["properties"],
-                            "description": {"type": "string"}},
+                            "description": {"type": "string"},
+                            "force": {"type": "boolean",
+                                      "description": "Override the duplicate check."}},
          })
     _def("load_strategy",
          "Load a persisted strategy by id (optionally a specific version).",
@@ -1112,14 +1207,34 @@ def register_quant_tools(registry: Any) -> list[str]:
              "part": {"type": "string", "enum": ["major", "minor", "patch"]}},
              "required": ["strategyId"]})
     _def("list_strategies",
-         "List persisted strategies.",
+         "List persisted strategies (the registry). Bound to every run that can "
+         "reach strategy/backtest/quant tools; archived ids are excluded unless "
+         "includeArchived is true.",
          list_strategies, {"type": "object", "properties": {
              "includeArchived": {"type": "boolean"}}})
+    _def("resolve_strategy",
+         "Resolve a natural-language intent ('buys dips in a bull market') to "
+         "existing stored strategies. Deterministic, no LLM: returns ranked "
+         "matches with id, name, version, score and the matched fields. An empty "
+         "result is NO_MATCH plus the closest three, never an error.",
+         resolve_strategy, {"type": "object", "properties": {
+             "intent": {"type": "string"},
+             "kind": {"type": "string", "description":
+                      "Optional filter, e.g. asset class or metadata kind."}},
+             "required": ["intent"]})
     _def("archive_strategy",
-         "Archive (or unarchive) a strategy.",
+         "Archive (or unarchive) a strategy. Archived strategies are hidden from "
+         "the default list but remain resolvable with includeArchived.",
          archive_strategy, {"type": "object", "properties": {
              "strategyId": {"type": "string"}, "archived": {"type": "boolean"}},
              "required": ["strategyId"]})
+    _def("archive_strategies",
+         "Archive a backlog of strategies by id. Archives only — rows and every "
+         "version are kept as audit evidence.",
+         archive_strategies, {"type": "object", "properties": {
+             "ids": {"type": "array", "items": {"type": "string"}},
+             "archived": {"type": "boolean"}},
+             "required": ["ids"]})
     _GRAPH_INPUT = {"type": "object", "properties": {
         "graph": {"type": "object", "description": "Strategy graph (nodes + edges)."},
         "graphJson": {"type": "string", "description": "Strategy graph as JSON text."}}}
@@ -1334,6 +1449,7 @@ def register_quant_tools(registry: Any) -> list[str]:
 QUANT_TOOLS: tuple[str, ...] = (
     "create_strategy", "load_strategy", "update_strategy", "validate_strategy",
     "clone_strategy", "version_strategy", "list_strategies", "archive_strategy",
+    "archive_strategies", "resolve_strategy",
     "compile_strategy_graph", "validate_strategy_graph", "list_strategy_nodes",
     "export_strategy", "import_strategy", "diff_strategy_versions", "run_python_strategy",
     "run_backtest", "run_portfolio_backtest", "calculate_metrics", "inspect_trades",

@@ -1,7 +1,7 @@
 {
-  "digest": "9007239c499c97a8",
+  "digest": "27e5617a8a881d8b",
   "manifestVersion": "1",
-  "toolCount": 1148,
+  "toolCount": 1150,
   "tools": [
     {
       "deprecated": false,
@@ -799,7 +799,34 @@
     },
     {
       "deprecated": false,
-      "description": "Archive (or unarchive) a strategy.",
+      "description": "Archive a backlog of strategies by id. Archives only — rows and every version are kept as audit evidence.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "name": "archive_strategies",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Archive (or unarchive) a strategy. Archived strategies are hidden from the default list but remain resolvable with includeArchived.",
       "effect": null,
       "inputSchema": {
         "properties": {
@@ -9980,12 +10007,16 @@
     },
     {
       "deprecated": false,
-      "description": "Create (and persist) a versioned trading strategy from a structured spec. Validates the spec and returns every issue. Never runs code.",
+      "description": "Create (and persist) a versioned trading strategy from a structured spec. Checks the stored registry for duplicates FIRST: an existing family returns DUPLICATE_CANDIDATES with the overlapping fields and a version_strategy hint. Pass force=true only to create a deliberate parallel id. Validates the spec and returns every issue. Never runs code.",
       "effect": null,
       "inputSchema": {
         "properties": {
           "description": {
             "type": "string"
+          },
+          "force": {
+            "description": "Override the duplicate check.",
+            "type": "boolean"
           },
           "strategy": {
             "description": "The strategy spec. id and name are required; every other block has defaults. universe.symbols = the instruments; timeframes.primary = the bar size (e.g. '1d'); indicators = [{id, type, params}] where type is a registered indicator (sma, ema, rsi, macd, roc, atr, bollinger); rules.entry/rules.exit = the entry and exit conditions, nested per side as rules.entry.long / rules.entry.short with {conditions: [{left, op, right}]} (a flat rules.entry is rejected with the expected path); risk = the exposure limits (max_position_pct, max_gross_exposure, max_open_positions, allow_long/allow_short); position_sizing = {type: 'percent_equity', value: 1.0}; execution = the cost assumptions (commission, slippage, spread — an object, or a plain number as shorthand for a fixed per-trade cost). A minimal working spec: {\"id\":\"mom\",\"name\":\"Momentum\",\"universe\":{\"symbols\":[\"SPY\"]},\"indicators\":[{\"id\":\"f\",\"type\":\"sma\",\"params\":{\"period\":50}}],\"rules\":{\"entry\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_above\",\"right\":{\"ref\":\"f\"}}]}},\"exit\":{\"long\":{\"conditions\":[{\"left\":{\"ref\":\"close\"},\"op\":\"cross_below\",\"right\":{\"ref\":\"f\"}}]}}}}.",
@@ -14146,7 +14177,7 @@
     },
     {
       "deprecated": false,
-      "description": "Status of an experiment (by id) or a background run (by runId).",
+      "description": "Status of an experiment (by id) or a background run (by runId). Also returns the persisted walk-forward windows and OOS coverage; accepts 'v2.0.1' and '2.0.1' identically when a strategy version is supplied.",
       "effect": null,
       "inputSchema": {
         "properties": {
@@ -14157,6 +14188,12 @@
             "type": "boolean"
           },
           "runId": {
+            "type": "string"
+          },
+          "strategyId": {
+            "type": "string"
+          },
+          "version": {
             "type": "string"
           }
         },
@@ -20716,7 +20753,7 @@
     },
     {
       "deprecated": false,
-      "description": "List persisted strategies.",
+      "description": "List persisted strategies (the registry). Bound to every run that can reach strategy/backtest/quant tools; archived ids are excluded unless includeArchived is true.",
       "effect": null,
       "inputSchema": {
         "properties": {
@@ -27774,6 +27811,31 @@
         "type": "object"
       },
       "name": "resolve_instrument",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Resolve a natural-language intent ('buys dips in a bull market') to existing stored strategies. Deterministic, no LLM: returns ranked matches with id, name, version, score and the matched fields. An empty result is NO_MATCH plus the closest three, never an error.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "intent": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "Optional filter, e.g. asset class or metadata kind.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "intent"
+        ],
+        "type": "object"
+      },
+      "name": "resolve_strategy",
       "permission": "read",
       "replacement": null,
       "risk": "low",

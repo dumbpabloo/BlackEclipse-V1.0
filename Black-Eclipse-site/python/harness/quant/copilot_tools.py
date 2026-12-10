@@ -145,6 +145,9 @@ async def configure_stops_and_targets_tool(args: dict[str, Any], ctx: Any) -> tu
 
 async def get_experiment_status_tool(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     try:
+        from .strategy import normalize_version
+
+        version = normalize_version(args.get("version"))
         run_id = args.get("runId")
         if run_id:
             from .runner import get_runner
@@ -156,8 +159,24 @@ async def get_experiment_status_tool(args: dict[str, Any], ctx: Any) -> tuple[st
             return (f"Run {run_id}: {run['status']} ({run.get('percent')}%).",
                     {"status": "OK", "run": run})
         store = _store(ctx)
+        # `version` is accepted here as the same shared boundary helper used by
+        # load_strategy/run_backtest: "v2.0.1" and "2.0.1" are identical.
+        if args.get("strategyId") and version:
+            record = store.get_strategy(str(args["strategyId"]), version)
+            return (
+                f"Strategy {record['id']} v{record['version']} is stored "
+                f"({len(store.list_experiments(strategy_id=record['id']))} experiment(s)).",
+                {"status": "OK", "strategy": record},
+            )
         exp = store.get_experiment(str(args.get("experimentId")))
-        return (f"Experiment {exp['id']}: {exp['status']}.", {"status": "OK", "experiment": exp})
+        if version is not None and exp.get("strategyVersion") is not None:
+            exp["resolvedVersion"] = version
+        return (f"Experiment {exp['id']}: {exp['status']}.", {
+            "status": "OK",
+            "experiment": exp,
+            "windows": exp.get("windows"),
+            "coverage": exp.get("coverage"),
+        })
     except Exception as exc:  # noqa: BLE001
         return _err(exc)
 
@@ -328,9 +347,12 @@ def register_copilot_tools(registry: Any) -> list[str]:
          configure_stops_and_targets_tool, {"type": "object", "properties": {
              **_sid, "config": {"type": "object"}}, "required": ["strategyId", "config"]})
     _def("get_experiment_status",
-         "Status of an experiment (by id) or a background run (by runId).",
+         "Status of an experiment (by id) or a background run (by runId). Also returns "
+         "the persisted walk-forward windows and OOS coverage; accepts 'v2.0.1' and "
+         "'2.0.1' identically when a strategy version is supplied.",
          get_experiment_status_tool, {"type": "object", "properties": {
              "experimentId": {"type": "string"}, "runId": {"type": "string"},
+             "strategyId": {"type": "string"}, "version": {"type": "string"},
              "result": {"type": "boolean"}}})
     _def("cancel_experiment",
          "Cancel a running background experiment by runId.",

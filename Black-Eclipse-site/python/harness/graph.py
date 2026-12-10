@@ -1790,7 +1790,11 @@ async def execute_run(
         disclosure_plan = resolve_disclosure(
             allowed, registry, window=_window, query=request.input.query,
         )
-        if disclosure_plan.enabled and disclosure_plan.allowed is not None:
+        # Always take the plan's surface: disclosure may have narrowed it OR
+        # added the strategy registry reads (see bind_registry_tools). Applying
+        # it only when `enabled` left the registry unbound in the non-narrowing
+        # modes, which is exactly the turn the fix targets.
+        if disclosure_plan.allowed is not None:
             allowed = disclosure_plan.allowed
     if disclosure_plan is not None and disclosure_plan.enabled:
         system_prompt = f"{system_prompt}\n\n{disclosure_plan.catalogue_block}"
