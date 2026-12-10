@@ -16,6 +16,7 @@ import {
   MicrosoftTeamsLogo, RefreshCcw, ShieldCheck, SlackLogo, TelegramLogo, Trash2, Webhook, WhatsappLogo,
 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
+import { TabBar } from "@/components/ui/tab-bar";
 import { cn } from "@/lib/utils";
 import { Panel, SectionHeader, SubSection } from "./settings-ui";
 import {
@@ -192,6 +193,8 @@ export function ConnectionsSettingsPanel() {
   const [messages, setMessages] = useState<ChannelMessageView[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Binding a channel and reviewing what it has done are separate jobs.
+  const [tab, setTab] = useState<"channels" | "activity">("channels");
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -268,6 +271,18 @@ export function ConnectionsSettingsPanel() {
         </Button>
       </div>
 
+      <TabBar
+        items={[
+          { id: "channels", label: "Channels", icon: ChatsCircle },
+          { id: "activity", label: "Recent activity", icon: Activity },
+        ]}
+        activeId={tab}
+        onChange={(id) => setTab(id as typeof tab)}
+        variant="subtle"
+        wrap
+      />
+
+      {tab === "channels" && (
       <div className="space-y-3">
         {KINDS.map((entry) => (
           <ChannelCard
@@ -279,7 +294,9 @@ export function ConnectionsSettingsPanel() {
           />
         ))}
       </div>
+      )}
 
+      {tab === "activity" && (
       <SubSection title="Recent activity" description="The last messages sent and received across every channel.">
         <Panel>
           {messages.length === 0 ? (
@@ -318,6 +335,7 @@ export function ConnectionsSettingsPanel() {
           )}
         </Panel>
       </SubSection>
+      )}
     </div>
   );
 }
