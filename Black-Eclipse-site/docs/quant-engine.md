@@ -1,7 +1,7 @@
 ---
 title: Quant Engine — Trading, Backtesting & Research
 status: Current
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Quant Engine — Trading, Backtesting & Research
@@ -1443,6 +1443,25 @@ silently dropped.
   with the reasons and `observability.gapSegments`; the agent-facing summary
   withholds the Sharpe/return headline while keeping the computed values in the
   structured payload. Same metric maths, different presentation.
+- **Cache-first backtests survive a dead provider.** `HistoryCache.lookup` now
+  treats a bar from the last completed session as coverage (interval-aware gap:
+  daily allows a long weekend/holiday; a non-trading start or end is not a miss)
+  and `quant/datasets.py` normalises `US:SPY`/`SPY.US` to the engine key `SPY`
+  with a venue hint. A bare multi-listed ticker is retried once with `US` rather
+  than failing the backtest. Verified offline: `run_backtest` on
+  `spy_ema20_100_trend_v2` ran from cache with the bridge down.
+- **One exit per bar.** A time stop and an exit signal can both fire on the same
+  bar. `_submit_exit` now cancels protective legs, then refuses a second exit
+  while one is pending; previously both filled and flipped a short-only SPY
+  book long on 2010-09-03. Regression test asserts every trade on a short-only
+  fixture stays `short`.
+- **Explicit side is enforced.** `requested_trade_side` reads an explicit
+  "short strategy"/"sell short"/"long strategy" request and the quant protocol
+  tells the model which side to populate. `create_strategy` returns typed
+  `STRATEGY_SIDE_MISMATCH` (`REQUEST_MISMATCH`) when a short request arrives
+  with no `rules.entry.short`/`allow_short`, so "create me a short strategy" can
+  never silently become a long-only spec. "Short-term"/"short timeframe" is a
+  horizon and does not trigger the side check.
 - **Hygiene is archive-only.** `archive_strategies(ids)` and
   `quant/registry_hygiene.py` keep one id per family (same universe + same
   indicator-type family + normalised name-token similarity) and archive the
