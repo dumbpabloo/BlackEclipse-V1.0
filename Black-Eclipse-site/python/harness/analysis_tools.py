@@ -468,7 +468,10 @@ async def analysis_run(
 
         if model.reset:
             reset_kernel_for_context(ctx)
-        kernel = kernel_for_context(ctx)
+        # A source program that imports a curated native library must be
+        # preloaded before the guard installs. A recipe draws its own source, so
+        # it keeps the plain (no-preload) kernel contract.
+        kernel = kernel_for_context(ctx, source=model.source or "")
         # The run's cancellation becomes the sandbox's: a cancelled run kills
         # its process tree instead of leaving a child behind (W14).
         cancel = _cancel_signal(ctx)

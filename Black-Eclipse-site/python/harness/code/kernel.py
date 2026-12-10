@@ -47,9 +47,11 @@ from .execution import (
     PreparedAnalysis,
     _bounded_outputs,
     _collect_artifacts,
+    analysis_env,
     computed_provenance,
     guard_payload,
     interpreter_path,
+    preload_modules,
     prepare_analysis,
     resolve_tool_request,
 )
@@ -251,10 +253,17 @@ main()
 class Kernel:
     """One live worker process and its staging directory."""
 
-    def __init__(self, key: str, stage: Path, spawned: sandbox_mod.SpawnedProcess) -> None:
+    def __init__(
+        self, key: str, stage: Path, spawned: sandbox_mod.SpawnedProcess,
+        *, preload: tuple[str, ...] = (),
+    ) -> None:
         self.key = key
         self.stage = stage
         self.spawned = spawned
+        # The curated libraries imported BEFORE the guard installed. A kernel is
+        # bound to this set for its whole life (the guard cannot be uninstalled),
+        # so the pool replaces a kernel whose set does not cover a new program.
+        self.preload = tuple(preload)
         self.last_used = time.monotonic()
         self._lock = threading.Lock()
         self._state_lock = threading.Lock()
@@ -262,10 +271,14 @@ class Kernel:
         self._dead = False
 
     @classmethod
-    def start(cls, key: str) -> Optional["Kernel"]:
+    def start(
+        cls, key: str, *, source: str = "",
+        preload: Optional[tuple[str, ...]] = None,
+    ) -> Optional["Kernel"]:
         interpreter = interpreter_path()
         if not interpreter:
             return None
+        names = tuple(preload) if preload is not None else preload_modules(source)
         stage = Path(tempfile.mkdtemp(prefix="be-kernel-"))
         try:
             worker = stage / "kernel_worker.py"
@@ -274,7 +287,10 @@ class Kernel:
             spec = sandbox_mod.RunSpec(
                 argv=[interpreter, str(worker)],
                 cwd=stage,
-                env=sandbox_mod.build_env(),
+                # Same preload/cache contract as the one-shot runner. Without it
+                # `arch`/`numba` initialise AFTER the guard and their ctypes DLL
+                # load is denied (the Windows "llvmlite.dll" dead end).
+                env=analysis_env(stage, preload=names),
                 timeout_s=DEFAULT_KERNEL_TIMEOUT_S,
                 output_cap_bytes=0,
                 network=False,
@@ -286,7 +302,7 @@ class Kernel:
         except (OSError, sandbox_mod.SandboxUnavailable, sandbox_mod.SandboxStreamError):
             shutil.rmtree(stage, ignore_errors=True)
             return None
-        return cls(key, stage, spawned)
+        return cls(key, stage, spawned, preload=names)
 
     def reserve(self) -> None:
         """Mark the kernel as checked out so the idle sweep cannot evict it."""
@@ -571,18 +587,29 @@ class KernelPool:
                 self._kernels.pop(key, None)
                 kernel.close()
 
-    def _acquire(self, key: str, *, reserve: bool) -> Optional[Kernel]:
+    def _acquire(
+        self, key: str, *, reserve: bool, preload: tuple[str, ...] = (),
+    ) -> Optional[Kernel]:
         now = time.monotonic()
         with self._lock:
             self._sweep_locked(now)
             existing = self._kernels.pop(key, None)
             if existing is not None:
-                if existing.spawned.alive():
+                if existing.spawned.alive() and set(preload) <= set(existing.preload):
                     existing.last_used = now
                     self._kernels[key] = existing
                     if reserve:
                         existing.reserve()
                     return existing
+                if existing.busy():
+                    # Cannot replace a process that is executing: put it back and
+                    # let the caller use the one-shot runner for this program.
+                    self._kernels[key] = existing
+                    return None
+                # A guard cannot be uninstalled, so a missing preload can only be
+                # fixed by a new process. Carry the old set forward so two
+                # programs in one conversation do not respawn past each other.
+                preload = tuple(dict.fromkeys((*existing.preload, *preload)))
                 existing.close()
             while len(self._kernels) >= self.max_kernels:
                 victim_key = next(
@@ -594,7 +621,7 @@ class KernelPool:
                     return None
                 victim = self._kernels.pop(victim_key)
                 victim.close()
-            kernel = Kernel.start(key)
+            kernel = Kernel.start(key, preload=preload)
             if kernel is None:
                 return None
             if reserve:
@@ -602,13 +629,21 @@ class KernelPool:
             self._kernels[key] = kernel
             return kernel
 
-    def acquire(self, key: str) -> Optional[Kernel]:
+    def acquire(
+        self, key: str, *, source: str = "",
+        preload: Optional[tuple[str, ...]] = None,
+    ) -> Optional[Kernel]:
         """Return a kernel without a lease (callers that execute immediately)."""
-        return self._acquire(key, reserve=False)
+        names = tuple(preload) if preload is not None else preload_modules(source)
+        return self._acquire(key, reserve=False, preload=names)
 
-    def lease(self, key: str) -> Optional[Kernel]:
+    def lease(
+        self, key: str, *, source: str = "",
+        preload: Optional[tuple[str, ...]] = None,
+    ) -> Optional[Kernel]:
         """Return a kernel held against idle eviction until `release`."""
-        return self._acquire(key, reserve=True)
+        names = tuple(preload) if preload is not None else preload_modules(source)
+        return self._acquire(key, reserve=True, preload=names)
 
     def release(self, key: str) -> None:
         with self._lock:
@@ -670,12 +705,18 @@ def get_pool() -> Optional[KernelPool]:
         return _POOL
 
 
-def kernel_for_context(ctx: Any) -> Optional[Kernel]:
-    """Lease the conversation's kernel; call `release_kernel` in a finally."""
+def kernel_for_context(ctx: Any, *, source: str = "") -> Optional[Kernel]:
+    """Lease the conversation's kernel; call `release_kernel` in a finally.
+
+    `source` matters: a program importing a curated native library (arch, numba,
+    llvmlite-backed engines) must be preloaded BEFORE the guard installs, and a
+    live kernel's guard cannot be undone. The pool reuses the process only when
+    its preload set already covers this program, otherwise it respawns.
+    """
     pool = get_pool()
     if pool is None:
         return None
-    return pool.lease(kernel_key(ctx))
+    return pool.lease(kernel_key(ctx), source=source)
 
 
 def release_kernel(kernel: Optional[Kernel]) -> None:

@@ -6,6 +6,19 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **fix(analysis): the persistent kernel now preloads curated native libraries,
+  so `import arch`/`numba` no longer dies on `llvmlite.dll`.** `Kernel.start`
+  used `sandbox.build_env()` while the one-shot runner used `analysis_env`, so
+  `BE_ANALYSIS_PRELOAD` was never set for a chat kernel. `arch` → `numba` →
+  `llvmlite` then loaded its DLL through `ctypes.CDLL` AFTER the guard installed,
+  which the guard denies — the misleading "could not find/load llvmlite.dll"
+  failure that sent a run into a 13-minute `python_env_install`/approval loop.
+  The kernel now builds the same preload/cache env, records its preload set, and
+  the pool respawns a kernel whose set does not cover a new program (a guard
+  cannot be uninstalled). `preload_modules` remains a preload hint only — it
+  never widens the import allowlist. docs updated: `docs/quant-libraries.md`,
+  `docs/CHANGELOG.md`.
+
 - **refactor(analysis): the quant import/preload block moved out of
   `code/execution.py` into `code/quant_imports.py`.** The curated compute
   allowlist, AST import scan, preload hint and child environment are now one
