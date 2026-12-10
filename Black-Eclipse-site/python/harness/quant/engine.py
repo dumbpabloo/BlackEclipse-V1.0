@@ -108,6 +108,11 @@ class BacktestResult:
     status: str = "OK"
     # Content-hashed reproducibility record (see `manifest.py`).
     manifest: dict[str, Any] = field(default_factory=dict)
+    # Presentation guard only: the metric values above are never rewritten. A
+    # false flag means the headline must not be read as an edge (data gaps or a
+    # tiny trade sample).
+    metrics_qualified: bool = True
+    qualification: dict[str, Any] = field(default_factory=dict)
 
     def summary(self) -> dict[str, Any]:
         return {
@@ -116,6 +121,8 @@ class BacktestResult:
             "warnings": self.warnings, "errors": self.errors,
             "observability": self.observability, "capability": self.capability,
             "manifest": self.manifest,
+            "metricsQualified": self.metrics_qualified,
+            "qualification": self.qualification,
         }
 
     def to_dict(self, *, include_series: bool = True) -> dict[str, Any]:
@@ -1018,6 +1025,39 @@ class BacktestEngine:
         metrics = {name: mv.value for name, mv in metric_map.items()}
         definitions = {name: mv.to_dict() for name, mv in metric_map.items()}
 
+        # Data-quality qualification is PRESENTATION ONLY. The metric values are
+        # untouched; a caller is told when a headline would be misleading
+        # because the bar series has gaps or the trade sample is too small.
+        gap_missing = 0
+        gap_segments: list[dict[str, Any]] = []
+        for warning in self.warnings:
+            if warning.code != "DATA_GAP":
+                continue
+            detail = warning.detail or {}
+            gap_missing += int(detail.get("missingBars") or 0)
+            gap_segments.extend(detail.get("segments") or [])
+        bars = len(self.timeline)
+        expected_bars = bars + gap_missing
+        gap_ratio = (gap_missing / expected_bars) if expected_bars else 0.0
+        trade_count = int(metrics.get("trade_count") or 0)
+        reasons: list[str] = []
+        if gap_ratio > 0.02:
+            reasons.append(
+                f"DATA_GAP: {gap_missing} missing bars of {expected_bars} expected "
+                f"({gap_ratio:.2%} > 2%)"
+            )
+        if trade_count < 30:
+            reasons.append(f"only {trade_count} trades (< 30); the sample is too small")
+        metrics_qualified = not reasons
+        qualification = {
+            "qualified": metrics_qualified,
+            "reasons": reasons,
+            "gapRatio": round(gap_ratio, 6),
+            "missingBars": gap_missing,
+            "expectedBars": expected_bars,
+            "tradeCount": trade_count,
+        }
+
         config = {
             "initialCapital": self.config.initial_capital,
             "start": self.timeline[0] if self.timeline else None,
@@ -1057,6 +1097,11 @@ class BacktestEngine:
         observability = dict(self._observability)
         observability["durationMs"] = duration_ms
         observability["equityPoints"] = len(equity_curve)
+        observability["metricsQualified"] = metrics_qualified
+        observability["qualification"] = qualification
+        # A flat equity stretch caused by missing bars is marked, so it is not
+        # read as genuine flat performance.
+        observability["gapSegments"] = gap_segments[:200]
 
         capability = {
             "stocks": "available", "crypto": "available", "fx": "available",
@@ -1098,6 +1143,8 @@ class BacktestEngine:
             errors=list(self.errors), artifacts={},
             observability=observability, capability=capability,
             manifest=manifest,
+            metrics_qualified=metrics_qualified,
+            qualification=qualification,
         )
 
 

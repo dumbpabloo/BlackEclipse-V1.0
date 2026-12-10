@@ -1,7 +1,7 @@
 ---
 title: Quant Engine — Trading, Backtesting & Research
 status: Current
-last-verified: 2026-12-03
+last-verified: 2026-12-09
 ---
 
 # Quant Engine — Trading, Backtesting & Research
@@ -85,6 +85,8 @@ market data → indicator context → signal (rules) → risk → order
 | Sensitivity + robustness + overfitting safeguards | `quant/robustness.py` |
 | Shared research-result envelope | `quant/research.py` |
 | Strategy + experiment persistence, artifacts | `quant/store.py` |
+| Strategy identity, duplicate scoring, intent resolution, version normalisation | `quant/strategy_match.py` |
+| One-id-per-family archive backlog (read-only plan + apply) | `quant/registry_hygiene.py`, `python/scripts/quant_registry_hygiene.py` |
 | Golden synthetic datasets | `quant/fixtures.py` |
 | Background run runner (status/progress/cancel) | `quant/runner.py` |
 | Agent tools | `quant/tools.py` |
@@ -1407,6 +1409,45 @@ by the process lifetime and retained in memory for an hour.
 Data-quality findings from the dataset (gaps, duplicates, out-of-order,
 incomplete bars) are surfaced as `DATA_*` warnings on the result; they are never
 silently dropped.
+
+## Registry reachability, dedupe and walk-forward memory
+
+- **The registry is bound, not discovered.** `list_strategies` and
+  `model_catalog` are added to any surface that can reach a strategy/backtest
+  tool (`tool_disclosure.bind_registry_tools`) and are protected from both query
+  ranking and the bound-schema budget. A build request therefore sees the
+  registry without guessing a verb; `tool_search` ranking is not the fix.
+- **`create_strategy` dedupes after schema validation.** It scores the incoming
+  spec against every stored latest version on normalized name/id tokens (suffix
+  noise such as `_v1`, `_costed`, `_full`, `_oos` stripped), description tokens,
+  the indicator `{type, params}` multiset, parameter values, universe symbols and
+  primary timeframe. At or above 0.85 it returns typed
+  `DUPLICATE_CANDIDATES` with the overlapping fields named and a
+  `version_strategy(part='minor')` hint; `force=true` overrides. Distinct
+  instrument+indicator specs still create normally.
+- **`resolve_strategy(intent, kind?)`** reuses the same registry read for a
+  deterministic natural-language lookup (no model in the loop). It returns id,
+  name, version, score and a one-line matched-fields reason; no hit is
+  `NO_MATCH` plus the closest three, never an error.
+- **Version strings are normalised at the lookup boundary.** `load_strategy`,
+  `run_backtest`, `run_event_driven_backtest`, `version_strategy` and
+  `get_experiment_status` accept `v2.0.1` and `2.0.1` identically through
+  `strategy.normalize_version`; stored version strings are never rewritten.
+- **Walk-forward output is persisted.** `QuantExperiment` carries additive
+  `windowsJson`/`coverageJson` columns (per-window dates + IS/OOS metrics, and
+  `windows_run`/`windows_with_oos`). `get_experiment_status` returns `windows`
+  and `coverage`; a missing OOS block is stored as `null` and raises
+  `OOS_UNAVAILABLE`, never `0.00`. Metric values are unchanged.
+- **Headline qualification.** When `DATA_GAP` missing bars exceed 2% of expected
+  bars, or `trade_count < 30`, a backtest carries `metrics_qualified: false`
+  with the reasons and `observability.gapSegments`; the agent-facing summary
+  withholds the Sharpe/return headline while keeping the computed values in the
+  structured payload. Same metric maths, different presentation.
+- **Hygiene is archive-only.** `archive_strategies(ids)` and
+  `quant/registry_hygiene.py` keep one id per family (same universe + same
+  indicator-type family + normalised name-token similarity) and archive the
+  rest; rows and every version remain resolvable with `includeArchived: true`.
+  Ids in the `scratch_`/`smoke_` namespace auto-archive after seven days.
 
 **Portfolio backtests honour per-strategy assumptions.** A portfolio run shares
 ONE portfolio but builds one `ExecutionSimulator` + `RiskEngine` **per strategy

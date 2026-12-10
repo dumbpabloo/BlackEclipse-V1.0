@@ -798,6 +798,21 @@ def errors_only(issues: list[ValidationIssue]) -> list[ValidationIssue]:
 VersionPart = Literal["major", "minor", "patch"]
 
 
+def normalize_version(version: Optional[str]) -> Optional[str]:
+    """Accept ``v2.0.1`` and ``2.0.1`` identically at a tool boundary.
+
+    This affects LOOKUP only: stored version strings are never rewritten. Only
+    a leading v/V followed by a digit is stripped, so a word that merely starts
+    with "v" is left alone.
+    """
+    if version is None:
+        return None
+    text = str(version).strip()
+    if len(text) > 1 and text[0] in ("v", "V") and text[1].isdigit():
+        return text[1:]
+    return text
+
+
 def parse_semver(version: str) -> tuple[int, int, int]:
     core = str(version).split("-")[0].split("+")[0]
     parts = core.split(".")
@@ -847,6 +862,7 @@ __all__ = [
     "ValidationIssue",
     "bump_version",
     "errors_only",
+    "normalize_version",
     "parse_semver",
     "parse_strategy",
     "validate_strategy",

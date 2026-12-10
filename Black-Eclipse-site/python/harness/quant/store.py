@@ -30,7 +30,8 @@ from .errors import (
     StrategyVersionNotFound,
 )
 from .schema import STRATEGY_SCHEMA_VERSION, spec_content_hash
-from .strategy import StrategySpec
+from .strategy import StrategySpec, normalize_version
+from .strategy_match import is_scratch_id
 
 
 def _iso_now() -> str:
@@ -213,6 +214,10 @@ class QuantStore:
         # Additive columns for immutability/provenance (idempotent upgrade path).
         self._ensure_column("QuantStrategyVersion", "contentHash", "TEXT")
         self._ensure_column("QuantStrategyVersion", "schemaVersion", "TEXT")
+        # Additive research-output slots: walk-forward windows and their OOS
+        # coverage are persisted beside the metric row, never folded into it.
+        self._ensure_column("QuantExperiment", "windowsJson", "TEXT")
+        self._ensure_column("QuantExperiment", "coverageJson", "TEXT")
         self._db.commit()
 
     def _ensure_column(self, table: str, column: str, ddl: str) -> None:
@@ -299,7 +304,7 @@ class QuantStore:
         if head is None:
             raise StrategyNotFound(f"strategy {strategy_id!r} not found",
                                    detail={"strategyId": strategy_id})
-        target = version or head["latestVersion"]
+        target = normalize_version(version) if version is not None else head["latestVersion"]
         row = self._db.execute(
             "SELECT * FROM QuantStrategyVersion WHERE strategyId=? AND version=?",
             (strategy_id, target),
@@ -318,6 +323,9 @@ class QuantStore:
         }
 
     def list_strategies(self, *, include_archived: bool = False) -> list[dict]:
+        # Scratch/probe artifacts expire without a manual sweep. Archiving (not
+        # deleting) keeps every row and version available for audit.
+        self._expire_scratch()
         clause = "" if include_archived else "WHERE archived = 0"
         rows = self._db.execute(
             f"SELECT * FROM QuantStrategy {clause} ORDER BY updatedAt DESC"
@@ -331,6 +339,27 @@ class QuantStore:
             }
             for r in rows
         ]
+
+    def _expire_scratch(self, ttl_days: int = 7) -> int:
+        """Archive scratch/probe strategies older than their TTL (never delete)."""
+        cutoff = time.strftime(
+            "%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - max(0, ttl_days) * 86400)
+        )
+        rows = self._db.execute(
+            "SELECT id, createdAt FROM QuantStrategy WHERE archived=0"
+        ).fetchall()
+        expired = [
+            row["id"] for row in rows
+            if is_scratch_id(row["id"]) and str(row["createdAt"] or "") < cutoff
+        ]
+        if expired:
+            placeholders = ",".join("?" for _ in expired)
+            self._db.execute(
+                f"UPDATE QuantStrategy SET archived=1, updatedAt=? WHERE id IN ({placeholders})",
+                (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), *expired),
+            )
+            self._db.commit()
+        return len(expired)
 
     def list_strategy_catalog(
         self, *, include_archived: bool = False, include_evidence: bool = True,
@@ -396,6 +425,7 @@ class QuantStore:
 
     def version_meta(self, strategy_id: str, version: str) -> dict:
         """Content hash + schema version + experiment-reference count for a version."""
+        version = normalize_version(version) or version
         row = self._db.execute(
             "SELECT specJson, contentHash, schemaVersion, createdAt FROM QuantStrategyVersion "
             "WHERE strategyId=? AND version=?", (strategy_id, version),
@@ -450,6 +480,29 @@ class QuantStore:
         if cur.rowcount == 0:
             raise StrategyNotFound(f"strategy {strategy_id!r} not found")
         self._db.commit()
+
+    def archive_strategies(self, strategy_ids: list[str], archived: bool = True) -> dict:
+        """Archive a backlog without deleting anything.
+
+        Unknown ids are reported rather than aborting the batch: an audit pass
+        must be able to name what it could not find. Every stored row and
+        version stays in place; only the listing bit changes.
+        """
+        now = _iso_now()
+        archived_ids: list[str] = []
+        missing: list[str] = []
+        for strategy_id in strategy_ids:
+            cur = self._db.execute(
+                "UPDATE QuantStrategy SET archived=?, updatedAt=? WHERE id=?",
+                (1 if archived else 0, now, strategy_id),
+            )
+            if cur.rowcount == 0:
+                missing.append(strategy_id)
+            else:
+                archived_ids.append(strategy_id)
+        self._db.commit()
+        return {"archived": archived_ids, "missing": missing,
+                "archivedCount": len(archived_ids), "missingCount": len(missing)}
 
     def delete_strategy(self, strategy_id: str) -> None:
         self._db.execute("DELETE FROM QuantStrategyVersion WHERE strategyId=?", (strategy_id,))
@@ -633,6 +686,30 @@ class QuantStore:
     ) -> str:
         exp_id = f"exp_{uuid.uuid4().hex[:16]}"
         payload = result.to_dict(include_series=True)
+        # Walk-forward output is persisted, not write-only. The per-window array
+        # (dates + IS/OOS metrics) and its coverage sit beside the metric row;
+        # the metric row itself is untouched.
+        windows = payload.get("windows") if isinstance(payload.get("windows"), list) else None
+        coverage: Optional[dict[str, Any]] = None
+        if windows:
+            from .strategy_match import oos_coverage  # noqa: PLC0415
+
+            coverage = oos_coverage(windows)
+            if coverage.get("windows_run") and not coverage.get("windows_with_oos"):
+                warnings = getattr(result, "warnings", None)
+                if isinstance(warnings, list) and not any(
+                    isinstance(w, dict) and w.get("code") == "OOS_UNAVAILABLE"
+                    for w in warnings
+                ):
+                    warnings.append({
+                        "code": "OOS_UNAVAILABLE",
+                        "message": (
+                            "walk-forward ran but no window produced an "
+                            "out-of-sample block; OOS metrics are unavailable "
+                            "(stored as null, never zero)"
+                        ),
+                        "detail": {"windows": coverage.get("windows_run")},
+                    })
         path = os.path.join(self._root, f"{exp_id}.json.gz")
         with gzip.open(path, "wt", encoding="utf-8") as fh:
             json.dump(payload, fh)
@@ -641,8 +718,9 @@ class QuantStore:
         cmd = self._db.execute(
             "INSERT INTO QuantExperiment (id,strategyId,strategyVersion,kind,symbolsJson,"
             "interval,startTs,endTs,initialCapital,seed,engineVersion,status,metricsJson,"
-            "configurationJson,warningsJson,artifactPath,durationMs,createdAt) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "configurationJson,warningsJson,artifactPath,durationMs,createdAt,"
+            "windowsJson,coverageJson) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 exp_id, strategy_id, strategy_version, kind,
                 json.dumps(md.get("symbols", [])), md.get("interval") or cfg.get("interval"),
@@ -651,6 +729,8 @@ class QuantStore:
                 json.dumps(result.metrics), json.dumps(cfg),
                 json.dumps(result.warnings), path,
                 result.observability.get("durationMs"), _iso_now(),
+                json.dumps(windows) if windows else None,
+                json.dumps(coverage) if coverage else None,
             ),
         )
         self._db.commit()
@@ -969,6 +1049,9 @@ class QuantStore:
         )
 
     def _exp_row(self, row) -> dict:
+        keys = set(row.keys())
+        windows = json.loads(row["windowsJson"]) if "windowsJson" in keys and row["windowsJson"] else None
+        coverage = json.loads(row["coverageJson"]) if "coverageJson" in keys and row["coverageJson"] else None
         return {
             "id": row["id"], "strategyId": row["strategyId"],
             "strategyVersion": row["strategyVersion"], "kind": row["kind"],
@@ -981,6 +1064,8 @@ class QuantStore:
             "warnings": json.loads(row["warningsJson"] or "[]"),
             "durationMs": row["durationMs"], "createdAt": row["createdAt"],
             "hasArtifact": bool(row["artifactPath"]),
+            "windows": windows,
+            "coverage": coverage,
         }
 
     def get_experiment(self, experiment_id: str, *, with_artifact: bool = False) -> dict:
