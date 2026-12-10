@@ -20,7 +20,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   strategy that can trade on the data" to `missing`, so a run is no longer
   "complete" merely because a backtest executed. Non-strategy backtests are not
   graded on trades. Tests:
-  `test_quant_signal_diagnostics.py` (16) plus the quant/run-outcome suites (140
+  `test_quant_signal_diagnostics.py` (17) plus the quant/run-outcome suites (140
   passed). docs updated: `docs/quant-engine.md`, `docs/CHANGELOG.md`.
 
 - **feat(quant): the quant-library bridge puts established research libraries on
