@@ -1557,7 +1557,11 @@ def register_quant_tools(registry: Any) -> list[str]:
          "Run a user-authored Python `Strategy` (subclass of ~harness.quant.sdk.Strategy) in "
          "the isolated SDK runtime over real historical data; returns a full backtest result. "
          "The decision code runs in a separate, env-scrubbed, time-limited process; accounting "
-         "uses the ONE engine.",
+         "uses the ONE engine. This is the ESCAPE HATCH, not the default: a Python "
+         "strategy supplies its own per-bar decisions, so signal activation is not "
+         "traced (no dead-condition diagnosis) and the code-generation failure modes "
+         "the spec engine removes - API misuse, loops, timeouts - are back. Prefer "
+         "create_strategy unless the user explicitly needs code.",
          run_python_strategy, {"type": "object", "properties": {
              "strategyCode": {"type": "string", "description": "Python source defining a Strategy subclass."},
              "className": {"type": "string"},

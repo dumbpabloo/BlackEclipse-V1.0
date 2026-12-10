@@ -14,6 +14,7 @@ import { EquityChart, DrawdownChart } from './shared/charts';
 import { MetricGrid } from './shared/metric-grid';
 import { TradeTable } from './shared/trade-table';
 import { ManifestPanel } from './shared/manifest-panel';
+import { SignalDiagnosticsPanel } from './shared/signal-diagnostics-panel';
 import {
   formatMetric,
   type ExperimentSummary,
@@ -423,6 +424,11 @@ export function BacktestScreen() {
               </div>
 
               <ManifestPanel experimentId={result.experimentId ?? null} />
+
+              <SignalDiagnosticsPanel
+                diagnostics={result.signalDiagnostics}
+                tradeCount={result.trades.length}
+              />
 
               <div className="glass-card rounded-2xl p-4">
                 <h3 className="mb-2 text-xs font-semibold text-foreground">

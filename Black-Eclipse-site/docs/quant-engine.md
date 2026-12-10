@@ -523,6 +523,37 @@ version `quant-generation-v1`, with a `score`). Feed it the run's record —
 `{query, spec, toolNames, toolOutputs}` — one JSON object per line. A run that
 never traded, or answered with a different indicator, fails with the reason.
 
+## Optimization cannot crown a configuration that barely traded
+
+An aggressive objective will happily pick the one parameter set that traded twice
+and won. That configuration says nothing about the strategy, and it is the
+selection analogue of the reward hack a trade-existence-only objective produces.
+
+`OptimizationConfig.min_trades` (default **10**) excludes those trials from
+selection:
+
+- Trials below the floor are still **evaluated and reported** — they are only
+  ineligible for "best", never deleted.
+- `payload.selection` states `minTrades`, `eligible`, `evaluated` and
+  `excludedBelowMinTrades`, so the filter is visible rather than implied.
+- When **nothing** clears the floor the winner is still returned, but with a
+  `BEST_BELOW_MIN_TRADES` warning that says it is not evidence.
+
+## The Python SDK is an escape hatch, not a second default
+
+`run_python_strategy` remains available for a user who explicitly wants code, and
+it is the one authoring surface that keeps the code-generation failure modes the
+spec engine removes (API misuse, loops, timeouts), because a Python strategy
+supplies its own per-bar decisions. Consequences, stated rather than hidden:
+
+- `signalDiagnostics` is `{}` — there is no rule tree to attribute activation to.
+- The intent review still applies (it reads the spec's idea, not the code), but
+  dead-condition diagnosis does not.
+
+The tool description says this, so the model prefers `create_strategy` unless the
+user asks for code.
+
+
 
 
 ## Governance, inspection & multi-file projects
