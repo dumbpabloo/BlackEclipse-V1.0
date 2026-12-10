@@ -6,6 +6,51 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-09
 
+- **fix(bots): bot mode avatars are true pixel characters again, and the
+  customizer shows real differences.** The 128×128 vector portrait was replaced
+  by the 64×64 grid renderer (`pixel-avatar.tsx` compiles each layer to one SVG
+  path per colour, `shapeRendering="crispEdges"`; `pixel-art.ts` is again the
+  source of truth). Added pixel-art support for all **31 hairstyles** (crown,
+  fringe, side locks, bun/ponytail/twin/braid/dreads/curls/puffs/spikes) and all
+  **30 outfits** (ten `PIXEL_OUTFIT_PRESETS` silhouettes plus their palette and
+  fabric). Hair primitives were rebuilt so the Afro Puff is one filled dome (not
+  full-width stripes), dreadlocks are continuous strands (not dots), curls have
+  no every-other-row gaps, the fringe tapers instead of alternating wide/narrow,
+  and side locks bridge into the fringe instead of floating as sideburns.
+  `randomPixelSpec` now picks the suit first and adopts its jacket/
+  shirt/accent/pattern, so a generated bot is never mismatched. Below 44px the
+  avatar crops to a head-only viewBox so 16/28px list and chat avatars stay
+  legible; the wizard tiles grew to 46px, preview heads for face/hair parts and
+  the full bust for outfits, and outfit tiles apply the preset palette before
+  selection. The role-preset table moved to `pixel-templates.ts` (barrel
+  re-exports it) so `pixel-model.ts` stays under the size budget. Grids and
+  compiled paths are cached by spec key so the ~60 wizard tiles stay responsive.
+  Added coverage tests (every hairstyle non-empty and unique, every outfit maps
+  to a silhouette, random palette coherence). Docs updated: `docs/bot-mode.md`,
+  `docs/CHANGELOG.md`.
+
+- **fix(quant): the strategy registry is bound on every strategy turn, and
+  `create_strategy` refuses duplicates.** `list_strategies`/`model_catalog` are
+  now added to any surface that can reach a strategy/backtest tool
+  (`tool_disclosure.bind_registry_tools`) and protected from query ranking and
+  the schema budget, so a build request sees the registry without a
+  `tool_search` round-trip. `create_strategy` scores a spec against the stored
+  latest versions (normalised name/id tokens with suffix noise stripped,
+  description, indicator/param multiset, universe, timeframe) and returns typed
+  `DUPLICATE_CANDIDATES` with named overlapping fields; `force=true` overrides.
+  Added deterministic `resolve_strategy(intent, kind?)` and
+  `archive_strategies(ids)`; version lookup accepts `v2.0.1` and `2.0.1`
+  identically. Walk-forward windows + OOS coverage now persist on
+  `QuantExperiment` and are returned by `get_experiment_status` (missing OOS is
+  `null` + `OOS_UNAVAILABLE`, never `0.00`). Backtests with >2% `DATA_GAP` or
+  <30 trades carry `metrics_qualified: false` and withhold the headline while
+  keeping the computed values. Added archive-only registry hygiene
+  (`quant/registry_hygiene.py`, `scripts/quant_registry_hygiene.py`). No change
+  to evaluation maths, fills, costs or accounting.
+  Tests: `python/tests/test_quant_strategy_registry.py` (11 cases); full Python
+  suite and `tsc --noEmit` pass. docs updated: `docs/quant-engine.md`,
+  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
 - **feat(chat): `/subagents` runs a bounded agent swarm for one goal.** The new
   agent-turn command (alias `/swarm`) rewrites the turn into a directive and
   makes ONE `delegate` call: `split` for independent parts (2–4) or `best_of` for
@@ -18,6 +63,16 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   suite; `tsc --noEmit` and 145 Python prompt/delegation tests pass.
   docs updated: `docs/harness/slash-commands.md`,
   `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **ui(settings): Market Data is organized into tabs instead of one long
+  scroll.** The page had grown to five unrelated blocks — market/exchange
+  toggles, provider keys, the Financial Data Gateway, the price-source fallback
+  notice plus web-search providers, and custom connectors. It now has four
+  shared `TabBar` tabs (Coverage, Providers, Routing, Custom sources), and only
+  the active tab mounts, so the heavy `DataSourcesPanel` and provider registry no
+  longer load just because the section was opened. Sub-section content and the
+  saved settings are unchanged. docs updated: `docs/ARCHITECTURE.md`,
+  `docs/quant-engine.md`, `docs/tables.md`.
 
 - **chore(updates): publish v0.4.38 through the release train.** The train built
   the release commit in **16.1 min** (Windows 11.4, macOS 5.5, including the
@@ -202,6 +257,31 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   `update-sign.js --merge-existing` lets one manifest carry Windows and macOS
   installers instead of the second signature replacing the first. docs updated:
   `docs/UPDATES.md`, `docs/install.md`.
+- **feat(bots): 30 reference suits.** `PIXEL_OUTFIT_LABELS` + `PIXEL_OUTFIT_PRESETS`
+  now carry the sheet's 30 outfits: 10 silhouettes (suit, blazer, shirt+tie,
+  vest+tie, vest, three-piece, tuxedo, double-breasted, cardigan, shirt+vest)
+  with jacket/shirt/accent defaults and a fabric (solid, pinstripe, tweed,
+  chevron) rendered through a clipped pattern layer. Picking a suit in the
+  wizard applies its colours/pattern, then the colour rows can override them.
+  Template outfit ids are remapped in `OUTFIT_INDEX_REMAP`. docs updated:
+  `docs/bot-mode.md`.
+
+- **feat(bots): 30 reference hairstyles.** `PIXEL_HAIR_LABELS` is Bald + the 30
+  sheet styles (Short Crop … Eclipse Spikes); the renderer composes each from a
+  crown shape, fringe, side-lock length and extras (bun, double buns, ponytail,
+  twin tails, braid, dreads, curls, puff, waves, fade). Template indices are
+  remapped in `HAIR_INDEX_REMAP` so saved bots keep their look. docs updated:
+  `docs/bot-mode.md`.
+
+- **feat(bots): portraits move to a 128×128 bust with 30 skin tones.** Replaced
+  the 64×64 role-grid compiler in `pixel-avatar.tsx` with a 128 vector portrait:
+  21px eyes at y58 with iris/pupil/two catch-lights, 1.6px derived outlines,
+  three-tone skin/hair shading, jaw and neck shadows, blush, and suit variants
+  (suit, shirt+tie, blazer, waistcoat, turtleneck, cardigan, quarter-zip, blouse)
+  with lapels/pocket square. `PIXEL_SKIN_TONES` is now 30 tones (porcelain →
+  onyx). Same `PixelSpec`, so saved bots keep working. docs updated:
+  `docs/bot-mode.md`.
+
 - **feat(bots): pixel portraits moved to a 64×64 bust crop.** The head is now
   32×36 (was 22×32) with 10px eyes, a 4px iris and a lid shadow, brows at y19–20,
   nose y31–33 and mouth y35–36; shoulders start at y48. Hair rebuilt as a crown
