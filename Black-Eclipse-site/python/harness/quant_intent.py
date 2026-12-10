@@ -708,6 +708,67 @@ def explicit_no_code(query: str) -> bool:
     return any(_has(text, phrase) for phrase in _NO_CODE_PHRASES)
 
 
+#: Explicit indicator names → the `IndicatorSpec.type` values that satisfy them.
+#: Only unambiguous names are listed: a request that says "RSI" must produce an
+#: RSI, but a request that says "momentum" names no indicator and is not checked.
+_INDICATOR_TERMS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    (("rsi", "relative strength index"), ("rsi",)),
+    (("macd",), ("macd",)),
+    (("ema", "exponential moving average"), ("ema",)),
+    (("sma", "simple moving average"), ("sma",)),
+    (("vwap",), ("vwap",)),
+    (("atr", "average true range"), ("atr",)),
+    (("adx", "average directional"), ("adx",)),
+    (("obv", "on balance volume"), ("obv",)),
+    (("mfi", "money flow index"), ("mfi",)),
+    (("cci", "commodity channel"), ("cci",)),
+    (("bollinger", "bbands"), ("bollinger",)),
+    (("stochastic", "stoch"), ("stochastic",)),
+    (("donchian",), ("donchian",)),
+    (("keltner",), ("keltner",)),
+    (("williams",), ("williams_r",)),
+    (("rate of change", "roc"), ("roc",)),
+)
+
+
+def requested_indicators(query: str) -> list[str]:
+    """Indicator families an explicit request names, as `IndicatorSpec.type`s.
+
+    Deterministic and narrow, like `requested_trade_side`: only a name written in
+    the request counts. This is what stops "an RSI mean-reversion strategy" from
+    being answered with an SMA crossover that compiles, runs, trades — and is not
+    the strategy anyone asked for.
+    """
+    text = _norm(query)
+    found: list[str] = []
+    for phrases, families in _INDICATOR_TERMS:
+        if any(_has(text, phrase) for phrase in phrases):
+            for family in families:
+                if family not in found:
+                    found.append(family)
+    return found
+
+
+def indicator_mismatch(query: str, declared: Any) -> Optional[dict[str, Any]]:
+    """The indicator families a spec is missing, or None when it is honest.
+
+    Shared by `create_strategy` and QuantBench so the refusal and its test can
+    never drift apart.
+    """
+    required = requested_indicators(query)
+    if not required:
+        return None
+    present = {str(t).strip().lower() for t in (declared or ())}
+    missing = [name for name in required if name not in present]
+    if not missing:
+        return None
+    return {
+        "expected": required,
+        "missing": missing,
+        "declared": sorted(present),
+    }
+
+
 def catalog_only_turn(query: str) -> bool:
     """True for "what strategies exist? If none, propose one" style turns.
 
@@ -1425,7 +1486,10 @@ __all__ = [
     "evaluate_quant_outcome",
     "explicit_no_code",
     "finalize_quant_text",
+    "indicator_mismatch",
     "is_deep_quant_turn",
     "quant_intent_block",
+    "requested_indicators",
+    "requested_trade_side",
     "strategy_recovery_instruction",
 ]

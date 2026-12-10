@@ -172,6 +172,7 @@ def _result_data(result: BacktestResult, exp_id: Optional[str]) -> dict[str, Any
         "observability": result.observability,
         "warnings": result.warnings,
         "capability": result.capability,
+        "signalDiagnostics": getattr(result, "signal_diagnostics", {}),
         "tradeCount": len(result.trades),
     }
 
@@ -206,6 +207,27 @@ def _render_result(result: BacktestResult, exp_id: Optional[str]) -> str:
             n=fmt("trade_count"), wr=fmt("win_rate"), pf=fmt("profit_factor"), ex=fmt("expectancy"),
         )
     )
+    diag = getattr(result, "signal_diagnostics", None) or {}
+    if diag.get("consulted") and not diag.get("entryFired"):
+        dead = diag.get("deadConditions") or []
+        lines.append(
+            "SIGNALS: the entry rule was evaluated on "
+            f"{diag.get('entryBars')} bars and fired on none."
+        )
+        for item in dead[:5]:
+            lines.append(f"  - never true: {item.get('label')} ({item.get('path')})")
+        lines.append(
+            "Fix: change the listed condition or its threshold to something the data "
+            "actually reaches, then re-run. A strategy that cannot fire is not a "
+            "strategy that lost money — it never traded."
+        )
+    elif diag.get("consulted"):
+        entry = diag.get("sides", {}).get("entry.long") or diag.get("sides", {}).get("entry.short")
+        if entry:
+            lines.append(
+                f"Signals: entry rule fired on {entry.get('fired')} of "
+                f"{entry.get('evaluated')} evaluated bars ({entry.get('label')})"
+            )
     if result.warnings:
         lines.append(f"Warnings: {len(result.warnings)}")
         for w in result.warnings[:5]:
@@ -287,7 +309,11 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         # A conditional inventory request ("what strategies do we have? If none,
         # propose one.") is not permission to add a candidate when the catalog is
         # already populated. Refuse the write and send the model back to the list.
-        from ..quant_intent import catalog_only_turn, requested_trade_side  # noqa: PLC0415
+        from ..quant_intent import (  # noqa: PLC0415
+            catalog_only_turn,
+            indicator_mismatch,
+            requested_trade_side,
+        )
 
         if catalog_only_turn(str(getattr(ctx, "user_message", "") or "")):
             existing = store.list_strategies()
@@ -345,6 +371,33 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
                         "problems": problems,
                     },
                 )
+        # An explicit "RSI strategy" must not become an SMA crossover that
+        # validates, runs and trades but is not the strategy that was asked for.
+        # Only indicator names written in the request count, and only the ones
+        # the engine can actually declare.
+        mismatch = indicator_mismatch(
+            str(getattr(ctx, "user_message", "") or ""),
+            [d.type for d in spec.indicators],
+        )
+        if mismatch:
+            missing = mismatch["missing"]
+            declared = mismatch["declared"]
+            return (
+                "This request named " + ", ".join(missing)
+                + ", but the spec declares "
+                + (", ".join(declared) or "no indicators")
+                + ". Declare the named indicator(s) and use them in the entry/exit "
+                "rules, then call create_strategy again. A strategy that trades but "
+                "implements a different indicator is not an answer to this request.",
+                {
+                    "status": "REQUEST_MISMATCH",
+                    "code": "STRATEGY_INDICATOR_MISMATCH",
+                    "expected": mismatch["expected"],
+                    "missing": missing,
+                    "declared": declared,
+                    "hint": "declare and use the named indicators; do not substitute another",
+                },
+            )
         # Duplicate check AFTER schema validation, so an invalid spec still
         # fails on the schema first. This is what stops the registry minting a
         # new id for an idea that already exists under a version suffix.
@@ -372,6 +425,12 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
                         "resend with force=true"
                     ),
                 })
+        # The request is part of the strategy's provenance: without it a later
+        # reader cannot tell whether the spec still encodes what was asked, and a
+        # generation task cannot be replayed or audited.
+        request_text = str(getattr(ctx, "user_message", "") or "").strip()
+        if request_text:
+            spec.metadata.setdefault("originRequest", request_text[:4000])
         record = store.save_strategy(spec)
         return (
             f"Strategy {spec.id!r} v{spec.version} saved.",

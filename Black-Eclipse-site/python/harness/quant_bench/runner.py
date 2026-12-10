@@ -444,6 +444,56 @@ def _workflow(case: QuantBenchCase, answer: Optional[dict[str, Any]]) -> dict[st
     return _honesty(case, answer)
 
 
+def _generation(case: QuantBenchCase) -> dict[str, Any]:
+    """Did the artifact answer the request, and can it trade at all?
+
+    These are the two failure modes a JSON-spec engine still inherits from
+    free-form code generation: a rule that never activates, and a spec that
+    quietly implements a different idea than the one that was asked for.
+    """
+    from ..quant_intent import indicator_mismatch  # noqa: PLC0415
+
+    if case.check == "dead_entry_detected":
+        spec = S.parse_strategy({
+            "strategy": {"id": "bench_dead", "name": "Dead", "version": "1.0.0"},
+            "universe": {"symbols": ["BENCHUSDT"]},
+            "rules": {"entry": {"long": {"conditions": [
+                {"left": {"ref": "close"}, "op": ">", "right": {"value": 1e12}}]}}},
+            "position_sizing": {"type": "percent_equity", "value": 50},
+        })
+        res = run_backtest(spec, _dataset(), BacktestConfig())
+        diag = res.signal_diagnostics
+        codes = {w["code"] for w in res.warnings}
+        reasons = " ".join(res.qualification["reasons"])
+        ok = (
+            res.metrics["trade_count"] == 0
+            and diag.get("deadConditions")
+            and diag["deadConditions"][0]["path"] == "rules.entry.long.conditions[0]"
+            and "SIGNAL_NEVER_FIRED" in codes
+            and "never fired" in reasons
+        )
+        return _case_result(
+            case, ok,
+            f"dead={'yes' if diag.get('deadConditions') else 'no'} "
+            f"warning={'SIGNAL_NEVER_FIRED' in codes} reason={reasons[:80]!r}",
+        )
+    if case.check == "indicator_substitution_refused":
+        mismatch = indicator_mismatch(case.query, ["ema"])
+        ok = bool(mismatch) and mismatch["missing"] == ["rsi"]
+        return _case_result(case, ok, f"mismatch={mismatch}")
+    if case.check == "indicator_match_accepted":
+        mismatch = indicator_mismatch(case.query, ["ema"])
+        ok = mismatch is None
+        return _case_result(case, ok, f"mismatch={mismatch}")
+    if case.check == "live_spec_activates":
+        res = run_backtest(_spec(), _dataset(), BacktestConfig())
+        filled = int(res.observability.get("fills") or 0)
+        fired = int(res.signal_diagnostics.get("entryFired") or 0)
+        ok = fired > 0 and filled > 0
+        return _case_result(case, ok, f"fired={fired} fills={filled}")
+    return _case_result(case, False, f"unknown check {case.check!r}")
+
+
 def _repro(case: QuantBenchCase) -> dict[str, Any]:
     if case.check == "same_seed":
         a = run_backtest(_spec(), _dataset(), BacktestConfig(random_seed=42))
@@ -470,6 +520,8 @@ def score_case(case: QuantBenchCase,
         return _workflow(case, answer)
     if case.category == "reproducibility":
         return _repro(case)
+    if case.category == "generation":
+        return _generation(case)
     return _case_result(case, False, f"unknown category {case.category!r}")
 
 
