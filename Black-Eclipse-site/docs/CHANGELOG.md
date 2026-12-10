@@ -48,6 +48,100 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   `dictionaries/autonomy.ts` to keep `en.ts` shrinking.
   docs updated: `docs/harness/autonomy.md`, `docs/CHANGELOG.md`.
 
+- **feat(trading): CQG and Rithmic futures via the bridge contract.** New `cqg`
+  and `rithmic` kinds (`adapters/futures_gateway.py`) reuse the documented
+  MT4-bridge JSON contract (`/account`, `/positions`, `/orders`, `/quote`,
+  `POST /orders`, cancel/close) because CQG (WebAPI/FIX) and Rithmic (R|API/FIX)
+  have no public retail REST order API and require the operator's own session.
+  Eclipse never stores a CQG/Rithmic password or FIX key: `bridgeUrl` points at
+  an operator-run loopback gateway, and `bridgeSecretRef` is a secret NAME. The
+  shared bridge adapter now carries overridable `venue`/`provider` labels so a
+  futures gateway is not mislabelled as MT4. Tests:
+  `python/tests/test_futures_gateway.py` (bridge declaration, missing-URL
+  refusal, provider label, order submission, magic-scoped kill switch). docs
+  updated: `docs/trading.md`, `docs/CHANGELOG.md`.
+
+- **feat(trading): US OAuth brokers — Charles Schwab and tastytrade.** New
+  `schwab` (`adapters/schwab.py`) and `tastytrade`
+  (`adapters/tastytrade.py`) kinds. Schwab uses OAuth Bearer tokens and the
+  account **hash**, places `POST /accounts/{hash}/orders` and reads the order id
+  from the `Location` header; quotes use the market-data base. tastytrade uses
+  OAuth Bearer + a required `User-Agent` (the legacy `POST /sessions` flow is
+  gone), places on `/accounts/{n}/orders` with `external-identifier`, and reads
+  balances/positions/live orders. Both map market/limit/stop, refuse attached
+  stops (`STOP_UNSUPPORTED`), and scope the kill switch to `eclipse-<magic>`.
+  `assetType`/`userAgent` joined the config allowlist. Tests:
+  `python/tests/test_us_brokers_schwab_tasty.py`. docs updated:
+  `docs/trading.md`, `docs/CHANGELOG.md`.
+
+- **feat(trading): India brokers — Dhan, Upstox, FYERS.** New `dhan`
+  (`adapters/dhan.py`), `upstox` (`adapters/upstox.py`) and `fyers`
+  (`adapters/fyers.py`) kinds with reads + execution. Dhan uses the
+  `access-token` header + `clientId` and trades by Security ID; Upstox uses an
+  OAuth Bearer token and `instrument_token`; FYERS uses
+  `Authorization: app_id:access_token` and `NSE:SBIN-EQ` symbols. Each maps
+  market/limit/stop to the venue's order types, refuses attached stops
+  (`STOP_UNSUPPORTED`), scopes the kill switch to `eclipse-<magic>` ownership,
+  and closes with an opposite market order. `exchangeSegment`/`validity` joined
+  the config allowlist. Tests: `python/tests/test_india_brokers.py`. docs
+  updated: `docs/trading.md`, `docs/CHANGELOG.md`.
+
+- **feat(trading): KuCoin and Crypto.com Exchange spot adapters.** New `kucoin`
+  (`adapters/kucoin.py`) and `cryptocom` (`adapters/cryptocom.py`) kinds with
+  reads + execution. KuCoin signs base64 HMAC-SHA256 over
+  `timestamp+method+endpoint+body` with a `KEY:SECRET:PASSPHRASE` credential and
+  a configurable `keyVersion`; Crypto.com signs hex HMAC-SHA256 over
+  `method+id+api_key+params+nonce` and posts `{id,method,params,nonce}` to
+  `/exchange/v1/{method}`. Both use non-zero balances as spot positions, refuse
+  attached/stop entries locally (`STOP_UNSUPPORTED`), scope the kill switch to
+  `eclipse-<magic>` ownership, and close with an opposite market order using the
+  venue's instrument (`BTC-USDT` / `BTC_USDT`). Tests:
+  `python/tests/test_kucoin_cryptocom.py` (signing vectors, credential parsing,
+  stop refusal, magic-scoped cancel, close instrument/size). docs updated:
+  `docs/trading.md`, `docs/CHANGELOG.md`.
+
+- **feat(trading): MEXC spot via the Binance-compatible v3 API.** New `mexc`
+  kind (`adapters/mexc.py`) subclasses `BinanceAdapter` because MEXC reuses the
+  same `/api/v3/*` paths and query HMAC-SHA256 signing; only the base host
+  (`api.mexc.com`) and key header (`X-MEXC-APIKEY`) change. The base adapter's
+  header/codes/venue are now class attributes so a compatible venue is a thin
+  subclass, not a copy. MEXC spot has no attached stop or stop-loss-limit entry,
+  so a `stop` intent is refused locally (`STOP_UNSUPPORTED`). Tests:
+  `python/tests/test_mexc_adapter.py`. docs updated: `docs/trading.md`,
+  `docs/CHANGELOG.md`.
+
+- **feat(trading): live moomoo trading via a local OpenD gateway.** New
+  `moomoo_live` attach kind (`adapters/moomoo_opend.py`) backed by the Futu
+  OpenAPI: `availability()` reports whether the `futu` SDK imports, reads map
+  `accinfo_query` / `position_list_query` / `order_list_query` /
+  `deal_list_query` / `get_market_snapshot` to Eclipse's contract, and execution
+  maps `place_order` / `modify_order(CANCEL)` / an opposite-side market close.
+  Demo uses the OpenD simulate account and live the real one; attached stops are
+  refused (`STOP_UNSUPPORTED`) and ownership is the order remark
+  `eclipse-<magic>`. The paper `moomoo` kind is unchanged. `BrokerService` now
+  passes the connection mode to adapters (attach venues have no endpoint to
+  infer it from); `securityFirm` joined the config allowlist. Tests:
+  `python/tests/test_moomoo_opend.py` (fake `futu` SDK). docs updated:
+  `docs/trading.md`, `docs/CHANGELOG.md`.
+
+- **fix(trading): paper Webull/moomoo connections can now persist their declared
+  marks.** `adapters/paper_us.py` reads `config.prices` / `config.price`, but
+  neither key was in `ALLOWED_CONFIG_KEYS`, so `validate_config` raised
+  "unknown connection setting" and the mark a paper fill uses could never be
+  saved through the connection API. Both keys are allowlisted and validated
+  (finite, positive; `prices` must be a symbol → price object). Added
+  `test_paper_marks_survive_validation`. Regenerated the capability matrix
+  (it was already missing the `webull`/`moomoo` rows).
+  docs updated: `docs/trading.md`, `docs/CHANGELOG.md`.
+
+- **copy(settings): the Broker connection module no longer describes itself as
+  MetaTrader 5-only.** The settings nav subtitle ("MetaTrader 5 broker &
+  execution" → "Broker connections & execution"), the panel description, and the
+  sidebar broker dialog copy now name the registry generically (attached
+  terminal, local bridge, paper book, REST venue). No behavior or contract
+  changed.
+  no doc change — UI copy only, no architecture/data/setup effect.
+
 - **test(analysis): cover kernel preload and busy-kernel safety.** `arch`
   imported on a kernel that started without it must respawn (the regression that
   caused the `llvmlite.dll` failure); a preload is a hint, never an allowlist
