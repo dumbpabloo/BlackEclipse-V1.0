@@ -6,6 +6,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **refactor(analysis): the quant import/preload block moved out of
+  `code/execution.py` into `code/quant_imports.py`.** The curated compute
+  allowlist, AST import scan, preload hint and child environment are now one
+  shared module for the one-shot runner and the persistent kernel. No behavior
+  change; `execution.py` re-exports the public names. The `code/execution.py`
+  size budget is re-pinned 1281 → 1211 after the split.
+  no doc change — behavior-preserving refactor that keeps contracts intact.
+
 - **release: v0.4.40** is the launch-reliability fix release. Version aligned
   across `package.json`, `package-lock.json`, `pyproject.toml` and
   `harness.__version__`; release notes at `docs/releases/v0.4.40.md`. SBOM and

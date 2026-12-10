@@ -179,10 +179,10 @@ RATCHET_PY: dict[str, int] = {
     # Re-pinned 1235->1238 (2026-11-21) for the media read hook (image/PDF
     # read_file); the media logic lives in `code/media.py`. May only shrink.
     "code/fs_tools.py": 1243,
-    # The analysis sandbox's execution seam grew with the curated compute-library
-    # import allowlist + preload/CWD-cache plumbing (2026-12-10). SPLIT CANDIDATE:
-    # the allowlist/preload block into `harness/code/quant_imports.py`.
-    "code/execution.py": 1281,
+    # Re-pinned 1281->1211 (2026-12-10): the curated compute-library allowlist
+    # and the preload/CWD-cache plumbing moved to `harness/code/quant_imports.py`,
+    # shared by the one-shot runner and the persistent kernel. May only shrink.
+    "code/execution.py": 1211,
     # Re-pinned 2238->2241 for the Round 3 / W4 repo map (the map and the
     # seeded relevant slice are built per run and joined to the prompt-cache
     # key). Not the surface work. May only shrink; the repo-map call site is

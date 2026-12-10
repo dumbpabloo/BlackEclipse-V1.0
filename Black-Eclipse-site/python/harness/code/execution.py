@@ -39,6 +39,12 @@ from pydantic.alias_generators import to_camel
 from . import sandbox as sandbox_mod
 from . import sandbox_tools as st
 from .commands import VENDORED_RELPATH, _resolve_executable
+from .quant_imports import (
+    SANDBOX_QUANT_ALLOWLIST,
+    analysis_env,
+    preload_modules,
+    requested_imports,
+)
 from .sandbox_guard import GUARD_SOURCE
 
 _CAMEL = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
@@ -50,34 +56,6 @@ IMPORT_ALLOWLIST: tuple[str, ...] = (
     "math", "statistics", "decimal", "fractions", "datetime", "json", "csv",
     "itertools", "functools", "collections", "typing", "re", "random",
     "numpy", "pandas",
-)
-
-#: Compute-only quantitative libraries an analysis program may import directly.
-#:
-#: These are the libraries that do NOT need a dedicated `ql_*` tool: a research
-#: question can use their full API against in-memory data inside the existing
-#: sandbox (which still denies the network, other processes, native-code loading
-#: and file access outside the program's own folder). The list is deliberately
-#: CURATED rather than "every installed wheel":
-#:
-#: * native boosters (`xgboost`, `lightgbm`, `catboost`) and deep-learning
-#:   runtimes (`torch`, `tensorflow`, `jax`) can write model files from C++/GPU
-#:   code that the Python audit hook cannot see, so they stay behind the `ql_*`
-#:   / ML Lab tools that own persistence;
-#: * file-centric engines (`duckdb`, `polars`, `pyarrow`) read files in native
-#:   code for the same reason; use the SQL layer or pass arrays instead;
-#: * distributed runtimes (`dask`, `ray`) start processes, which the sandbox
-#:   denies by design;
-#: * `tulipy`, `talib`, `mlfinpy`, `zipline` are listed so a present wheel works
-#:   and an absent one fails honestly.
-#:
-#: A library's own transitive imports are handled by its package code; the
-#: runtime guard only checks the PROGRAM's imports.
-SANDBOX_QUANT_ALLOWLIST: tuple[str, ...] = (
-    "scipy", "statsmodels", "arch", "hmmlearn", "ruptures", "pywt",
-    "empyrical", "vectorbt", "backtesting", "backtrader", "QuantLib", "sympy",
-    "pandas_ta_classic", "talib", "numba", "bottleneck", "pandera",
-    "mlfinpy", "tulipy",
 )
 IMPORT_ALLOWLIST = IMPORT_ALLOWLIST + SANDBOX_QUANT_ALLOWLIST
 
@@ -344,56 +322,6 @@ _FORBIDDEN_CALL_NAMES = frozenset((
     "globals", "locals", "vars", "getattr", "setattr", "delattr", "dir",
     "breakpoint", "input",
 ))
-
-
-def requested_imports(source: str) -> tuple[str, ...]:
-    """The top-level modules a program imports, in source order.
-
-    Used only to PRELOAD a curated compute library before the runtime guard
-    installs (so its init-time DLL/cache needs don't fight the sandbox). The
-    result never widens the allowlist: a name outside it is still refused by
-    `check_imports` and the guarded `__import__`.
-    """
-    try:
-        tree = ast.parse(source or "")
-    except SyntaxError:
-        return ()
-    names: list[str] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                top = str(alias.name).split(".")[0]
-                if top and top not in names:
-                    names.append(top)
-        elif isinstance(node, ast.ImportFrom):
-            if node.level == 0 and node.module:
-                top = str(node.module).split(".")[0]
-                if top and top not in names:
-                    names.append(top)
-    return tuple(names)
-
-
-def _analysis_env(stage: Path, source: str) -> dict[str, str]:
-    """The sandbox child environment, with caches redirected into staging.
-
-    Preloaded libraries (matplotlib fonts, numba, joblib) must not write into the
-    developer's real cache directories before the guard's audit hook exists.
-    """
-    env = dict(sandbox_mod.build_env())
-    requested = set(requested_imports(source))
-    preload = [name for name in SANDBOX_QUANT_ALLOWLIST if name in requested]
-    # A package whose lazy submodule does path discovery at import time (and
-    # therefore dislikes the guarded `inspect`) gets that submodule loaded while
-    # the real import machinery is still available.
-    if "statsmodels" in requested:
-        preload.append("statsmodels.api")
-    if preload:
-        env["BE_ANALYSIS_PRELOAD"] = ",".join(preload)
-    env.setdefault("MPLCONFIGDIR", str(stage / ".cache" / "matplotlib"))
-    env.setdefault("NUMBA_CACHE_DIR", str(stage / ".cache" / "numba"))
-    env.setdefault("JOBLIB_TEMP_FOLDER", str(stage / ".cache" / "joblib"))
-    env.setdefault("XDG_CACHE_HOME", str(stage / ".cache"))
-    return env
 
 
 def check_imports(
@@ -1051,7 +979,7 @@ def run_analysis(
             payload_path.write_text(json.dumps(payload), encoding="utf-8")
             spec = sandbox_mod.RunSpec(
                 argv=[interpreter, str(runner_path), str(payload_path), str(out_path)],
-                cwd=stage, env=_analysis_env(stage, request.source),
+                cwd=stage, env=analysis_env(stage, request.source),
                 timeout_s=max(1, int(remaining)), output_cap_bytes=MAX_OUTPUT_BYTES,
                 network=False,
                 # R3-02: the declared limits are now ENFORCED, not just declared.
@@ -1269,12 +1197,14 @@ __all__ = [
     "SANDBOX_UNAVAILABLE",
     "TIMED_OUT",
     "UNAVAILABLE_COMPUTED",
+    "analysis_env",
     "check_imports",
     "computed_provenance",
     "input_digest",
     "interpreter_path",
     "is_evidence",
     "package_lock_digest",
+    "preload_modules",
     "render_value",
     "run_analysis",
     "requested_imports",
