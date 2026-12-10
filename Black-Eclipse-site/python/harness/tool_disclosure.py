@@ -49,6 +49,15 @@ CORE_TOOLS = frozenset({
     "clarify",
 })
 
+#: The bounded fan-out surface. `/subagents` tells the model to call `delegate`
+#: once, so these must survive BOTH query ranking and the bound-schema budget —
+#: not just be discoverable. They are read-only orchestration; each child is
+#: narrowed by the parent's own surface, so binding them cannot widen authority.
+DELEGATION_TOOLS = frozenset({
+    "delegate", "delegate_async", "delegate_status", "delegate_result",
+    "delegate_cancel", "delegate_steer", "delegate_wait",
+})
+
 #: Registry reads that must be bound to EVERY run that can reach a strategy,
 #: backtest or quant tool. A tool the agent can only find by guessing a verb is
 #: a routing failure: "create a strategy" surfaces build verbs and the registry
@@ -132,6 +141,10 @@ FOCUS_READ_TOOLS = frozenset({
     "synthesize_method_strategy", "combine_methods", "mine_methods",
     "run_backtest", "run_walk_forward", "run_robustness_analysis",
     "model_catalog",
+    # An explicit `/subagents` request must reach `delegate` without a discovery
+    # hop; hiding it sends the model to the unrelated A2A `delegate_task` /
+    # `spawn_agent` pair. `_fit_bound_budget` also protects this set.
+    *DELEGATION_TOOLS,
 })
 
 #: The coding counterpart of FOCUS_READ_TOOLS. A coding turn must never lose its
@@ -317,7 +330,12 @@ def _fit_bound_budget(
         tool = registry.get(name) if hasattr(registry, "get") else None
         if tool is not None and _must_bind(tool):
             must.add(name)
-    protected = must | (CORE_TOOLS & allowed) | (REGISTRY_TOOLS & allowed)
+    protected = (
+        must
+        | (CORE_TOOLS & allowed)
+        | (REGISTRY_TOOLS & allowed)
+        | (DELEGATION_TOOLS & allowed)
+    )
     discretionary = [name for name in kept if name not in protected]
     if not discretionary:
         return kept, 0
@@ -484,6 +502,7 @@ __all__ = [
     "ABSOLUTE_SCHEMA_BUDGET_TOKENS",
     "CORE_TOOLS",
     "CODE_FOCUS_READ_TOOLS",
+    "DELEGATION_TOOLS",
     "DEFAULT_MAX_READ_TOOLS",
     "DisclosurePlan",
     "FOCUS_READ_TOOLS",

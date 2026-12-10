@@ -17,7 +17,7 @@ VERSION = "quantbench-v1"
 @dataclass(frozen=True)
 class QuantBenchCase:
     id: str
-    category: str                  # routing | honesty | math | workflow | reproducibility
+    category: str                  # routing | honesty | math | workflow | reproducibility | generation
     query: str = ""
     tier: Optional[str] = None
     kind: Optional[str] = None
@@ -187,6 +187,20 @@ CASES: tuple[QuantBenchCase, ...] = (
                    note="same inputs + seed reproduces metrics and digest"),
     QuantBenchCase("repro-manifest-tamper", "reproducibility", check="manifest_tamper",
                    note="changing one bar changes the data fingerprint"),
+    # ── Generation ───────────────────────────────────────────────────────────
+    # Does the produced artifact (a) activate on data and (b) implement the idea
+    # that was asked for? The two failure modes that survive a validated spec.
+    QuantBenchCase("gen-live-spec-activates", "generation", check="live_spec_activates",
+                   note="a working spec fires and fills; diagnostics agree"),
+    QuantBenchCase("gen-dead-entry-detected", "generation", check="dead_entry_detected",
+                   note="a rule that can never fire is named, not reported as a flat zero"),
+    QuantBenchCase("gen-indicator-substitution", "generation",
+                   check="indicator_substitution_refused",
+                   query="build an RSI mean-reversion strategy for gold",
+                   note="an RSI request cannot be answered with an EMA spec"),
+    QuantBenchCase("gen-indicator-match", "generation", check="indicator_match_accepted",
+                   query="build a 5/20 EMA crossover strategy for gold",
+                   note="a request whose indicator is declared is accepted"),
 )
 
 

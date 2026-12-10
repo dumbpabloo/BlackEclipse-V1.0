@@ -172,8 +172,27 @@ def _result_data(result: BacktestResult, exp_id: Optional[str]) -> dict[str, Any
         "observability": result.observability,
         "warnings": result.warnings,
         "capability": result.capability,
+        "signalDiagnostics": getattr(result, "signal_diagnostics", {}),
+        "edge": _edge_grade(result),
         "tradeCount": len(result.trades),
     }
+
+
+def _edge_grade(result: BacktestResult) -> Optional[dict[str, Any]]:
+    """Grade the evidence behind a run from the engine's own metric map.
+
+    Deterministic and offline: nothing extra is computed (so no Monte-Carlo is
+    run here) and an axis with no evidence is reported ungraded by `grade_edge`
+    rather than guessed. Never raises — a grade must not lose a result.
+    """
+    try:
+        from .verdict import grade_edge  # noqa: PLC0415
+
+        return grade_edge(
+            metrics=result.metrics, trades=result.trades, equity_curve=result.equity_curve,
+        )
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _render_result(result: BacktestResult, exp_id: Optional[str]) -> str:
@@ -206,6 +225,41 @@ def _render_result(result: BacktestResult, exp_id: Optional[str]) -> str:
             n=fmt("trade_count"), wr=fmt("win_rate"), pf=fmt("profit_factor"), ex=fmt("expectancy"),
         )
     )
+    # "Is this any good?" answered from the run itself, so a strategy turn cannot
+    # conclude without an edge judgement. The axes are the shared Edge Verdict.
+    edge = _edge_grade(result)
+    if edge and edge.get("available"):
+        axes = ", ".join(
+            f"{name} {'n/a' if (comp or {}).get('score') is None else round(comp['score'])}"
+            for name, comp in (edge.get("components") or {}).items()
+        )
+        lines.append(f"Edge: grade {edge['grade']} ({edge['score']:.0f}/100) — {axes}")
+        if edge.get("summary"):
+            lines.append("  " + str(edge["summary"]))
+        not_graded = (edge.get("assumptions") or {}).get("notGradedOn") or []
+        if not_graded:
+            lines.append(f"  not graded on: {', '.join(not_graded)}")
+    diag = getattr(result, "signal_diagnostics", None) or {}
+    if diag.get("consulted") and not diag.get("entryFired"):
+        dead = diag.get("deadConditions") or []
+        lines.append(
+            "SIGNALS: the entry rule was evaluated on "
+            f"{diag.get('entryBars')} bars and fired on none."
+        )
+        for item in dead[:5]:
+            lines.append(f"  - never true: {item.get('label')} ({item.get('path')})")
+        lines.append(
+            "Fix: change the listed condition or its threshold to something the data "
+            "actually reaches, then re-run. A strategy that cannot fire is not a "
+            "strategy that lost money — it never traded."
+        )
+    elif diag.get("consulted"):
+        entry = diag.get("sides", {}).get("entry.long") or diag.get("sides", {}).get("entry.short")
+        if entry:
+            lines.append(
+                f"Signals: entry rule fired on {entry.get('fired')} of "
+                f"{entry.get('evaluated')} evaluated bars ({entry.get('label')})"
+            )
     if result.warnings:
         lines.append(f"Warnings: {len(result.warnings)}")
         for w in result.warnings[:5]:
@@ -273,6 +327,162 @@ def _backtest_timeout_s() -> float:
 
 # ── Handlers ─────────────────────────────────────────────────────────────────
 
+def _indicator_guard(
+    spec: StrategySpec, ctx: Any, *, fallback_query: str = ""
+) -> Optional[tuple[str, Any]]:
+    """Refuse a spec that dropped an indicator the user explicitly named.
+
+    The check follows the MOST RECENT explicit instruction: if this turn names
+    indicators, those are the contract; otherwise the strategy's stored
+    `metadata.originRequest` is. That is what closes the repair loop — a model
+    that cannot fix a backtest by silently swapping the indicator out.
+
+    Returns the (text, data) refusal, or None when the spec is honest.
+    """
+    from ..quant_intent import indicator_mismatch, requested_indicators  # noqa: PLC0415
+
+    declared = [d.type for d in spec.indicators]
+    query = str(getattr(ctx, "user_message", "") or "")
+    # An explicit instruction on THIS turn replaces the contract. Only when the
+    # turn names no indicator does the strategy's own origin still bind.
+    if requested_indicators(query):
+        mismatch = indicator_mismatch(query, declared)
+        source = "request"
+    elif fallback_query:
+        mismatch = indicator_mismatch(fallback_query, declared)
+        source = "origin"
+    else:
+        mismatch = None
+        source = "request"
+    if mismatch is None:
+        return None
+    missing = mismatch["missing"]
+    names = mismatch["declared"]
+    if source == "origin":
+        lead = (
+            "This strategy was created for a request that named "
+            + ", ".join(missing)
+            + ", but the updated spec no longer declares "
+            + ("it" if len(missing) == 1 else "them")
+        )
+        fix = (
+            " Keep the named indicator(s) in `indicators` and in the rules, or "
+            "tell the user the strategy is being redefined and why."
+        )
+    else:
+        lead = (
+            "This request named " + ", ".join(missing)
+            + ", but the spec declares "
+            + (", ".join(names) or "no indicators")
+        )
+        fix = (
+            ". Declare the named indicator(s) and use them in the entry/exit "
+            "rules, then call again. A strategy that trades but implements a "
+            "different indicator is not an answer to this request."
+        )
+    return (
+        lead + fix,
+        {
+            "status": "REQUEST_MISMATCH",
+            "code": "STRATEGY_INDICATOR_MISMATCH",
+            "source": source,
+            "expected": mismatch["expected"],
+            "missing": missing,
+            "declared": names,
+            "hint": "declare and use the named indicators; do not substitute another",
+        },
+    )
+
+
+async def review_strategy_intent(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
+    """Advisory: does this spec still implement the idea it came from?
+
+    Deterministic when it can be: a request that named indicators is already
+    decided by the string check. Otherwise one bounded model call reviews
+    *fidelity* (never profitability). No model or a bad reply degrades to
+    `available: false` — never an invented verdict and never a failure.
+    """
+    try:
+        store = _store(ctx)
+        record = store.get_strategy(
+            str(args.get("strategyId")), normalize_version(args.get("version"))
+        )
+        spec = StrategySpec.model_validate(record["spec"])
+        request = str(
+            args.get("request")
+            or (record["spec"].get("metadata") or {}).get("originRequest")
+            or getattr(ctx, "user_message", "")
+            or ""
+        ).strip()
+
+        from ..quant_intent import indicator_mismatch, requested_indicators  # noqa: PLC0415
+        from . import intent_judge  # noqa: PLC0415
+
+        named = requested_indicators(request)
+        if named:
+            mismatch = indicator_mismatch(request, [d.type for d in spec.indicators])
+            verdict = "mismatch" if mismatch else "match"
+            data = {
+                "available": True,
+                "judgedBy": "deterministic",
+                "verdict": verdict,
+                "missing": list((mismatch or {}).get("missing") or []),
+                "reason": (
+                    "the request named " + ", ".join(named)
+                    + ("; the spec does not declare them" if mismatch
+                       else "; the spec declares them")
+                ),
+                "request": request[:500],
+            }
+            return (
+                f"Intent review (deterministic): {verdict} — {data['reason']}.",
+                data,
+            )
+        if not intent_judge.needs_semantic_review(request, named):
+            data = intent_judge.unavailable(
+                "the request names no indicator and describes no behaviour a "
+                "semantic review could check"
+            )
+            data["request"] = request[:500]
+            return ("Intent review: nothing to check (the request is not specific "
+                    "enough to be judged).", data)
+
+        settings = getattr(ctx, "model_settings", None)
+        if settings is None:
+            data = intent_judge.unavailable("no model is configured for this run")
+            data["request"] = request[:500]
+            return ("Intent review unavailable: no model is configured. The "
+                    "deterministic checks still apply.", data)
+
+        from ..models import build_chat_model  # noqa: PLC0415
+
+        model = build_chat_model(settings)
+        prompt = intent_judge.build_review_prompt(request, spec)
+        response = await asyncio.wait_for(model.ainvoke(prompt), timeout=60.0)
+        text = getattr(response, "content", response)
+        if isinstance(text, list):
+            text = " ".join(str(part) for part in text)
+        parsed = intent_judge.parse_review(str(text or ""))
+        if parsed is None:
+            data = intent_judge.unavailable("the reviewer's reply could not be parsed")
+            data["request"] = request[:500]
+            return ("Intent review unavailable: the reviewer's reply could not be "
+                    "parsed. It is advisory, so nothing was changed.", data)
+
+        data = {"available": True, "judgedBy": "model", **parsed, "request": request[:500]}
+        missing = parsed["missing"]
+        line = (
+            f"Intent review (advisory, model): {parsed['verdict']} — {parsed['reason']}"
+            + (f" Missing: {'; '.join(missing)}." if missing else "")
+        )
+        if parsed["verdict"] != "match":
+            line += (" This is advisory only: the spec runs and is valid, but it does "
+                     "not fully express the idea. Say so, or fix the spec and re-run.")
+        return (line, data)
+    except Exception as exc:  # noqa: BLE001 - an advisory tool must never fail a run
+        return _err(exc)
+
+
 async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     try:
         spec = _spec_from_args(args)
@@ -287,7 +497,10 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         # A conditional inventory request ("what strategies do we have? If none,
         # propose one.") is not permission to add a candidate when the catalog is
         # already populated. Refuse the write and send the model back to the list.
-        from ..quant_intent import catalog_only_turn  # noqa: PLC0415
+        from ..quant_intent import (  # noqa: PLC0415
+            catalog_only_turn,
+            requested_trade_side,
+        )
 
         if catalog_only_turn(str(getattr(ctx, "user_message", "") or "")):
             existing = store.list_strategies()
@@ -303,6 +516,51 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
                         "count": len(existing),
                     },
                 )
+        # An explicit "short strategy" must not silently become a long-only spec.
+        # This is a typed refusal the model can correct in the same run, not a
+        # guess about intent.
+        side = requested_trade_side(str(getattr(ctx, "user_message", "") or ""))
+        if side == "short":
+            problems = []
+            if spec.rules.entry.short is None:
+                problems.append("rules.entry.short is empty")
+            if not spec.risk.allow_short:
+                problems.append("risk.allow_short is false")
+            if problems:
+                return (
+                    "This request asked for a SHORT strategy, but the spec is not "
+                    "short-capable: " + "; ".join(problems) + ". Populate "
+                    "rules.entry.short/rules.exit.short and set risk.allow_short=true, "
+                    "then call create_strategy again. (A long-only spec is not a valid "
+                    "answer to a short-strategy request.)",
+                    {
+                        "status": "REQUEST_MISMATCH",
+                        "code": "STRATEGY_SIDE_MISMATCH",
+                        "expected": "short",
+                        "problems": problems,
+                        "hint": "build the short side; do not substitute a long-only spec",
+                    },
+                )
+        elif side == "long":
+            problems = []
+            if spec.rules.entry.long is None:
+                problems.append("rules.entry.long is empty")
+            if not spec.risk.allow_long:
+                problems.append("risk.allow_long is false")
+            if problems:
+                return (
+                    "This request asked for a LONG strategy, but the spec is not "
+                    "long-capable: " + "; ".join(problems) + ".",
+                    {
+                        "status": "REQUEST_MISMATCH",
+                        "code": "STRATEGY_SIDE_MISMATCH",
+                        "expected": "long",
+                        "problems": problems,
+                    },
+                )
+        refusal = _indicator_guard(spec, ctx)
+        if refusal is not None:
+            return refusal
         # Duplicate check AFTER schema validation, so an invalid spec still
         # fails on the schema first. This is what stops the registry minting a
         # new id for an idea that already exists under a version suffix.
@@ -330,6 +588,12 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
                         "resend with force=true"
                     ),
                 })
+        # The request is part of the strategy's provenance: without it a later
+        # reader cannot tell whether the spec still encodes what was asked, and a
+        # generation task cannot be replayed or audited.
+        request_text = str(getattr(ctx, "user_message", "") or "").strip()
+        if request_text:
+            spec.metadata.setdefault("originRequest", request_text[:4000])
         record = store.save_strategy(spec)
         return (
             f"Strategy {spec.id!r} v{spec.version} saved.",
@@ -367,6 +631,13 @@ async def update_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
                 "Updated strategy is invalid:\n" + "\n".join(f"  - {i.path}: {i.message}" for i in issues),
                 {"status": "INVALID", "issues": [i.to_dict() for i in issues]},
             )
+        # The creation-time promise follows the strategy into every later edit.
+        # Without this a repair turn can legally delete the named indicator and
+        # ship a working strategy that is no longer the one that was asked for.
+        origin = str((current.get("spec") or {}).get("metadata", {}).get("originRequest") or "")
+        refusal = _indicator_guard(spec, ctx, fallback_query=origin)
+        if refusal is not None:
+            return refusal
         record = store.save_strategy(spec)
         return (
             f"Strategy {spec.id!r} updated to v{spec.version}.",
@@ -1194,6 +1465,18 @@ def register_quant_tools(registry: Any) -> list[str]:
     _def("validate_strategy",
          "Validate a strategy spec; returns all structural + semantic issues.",
          validate_strategy_tool, _STRATEGY_INPUT, 15_000)
+    _def("review_strategy_intent",
+         "Advisory review of whether a persisted strategy still implements the "
+         "idea it was created from. Deterministic when the request named "
+         "indicators; otherwise one bounded model call judges FIDELITY (never "
+         "profitability). Never blocks a run and never changes the spec.",
+         review_strategy_intent, {"type": "object", "properties": {
+             "strategyId": {"type": "string"},
+             "version": {"type": "string"},
+             "request": {"type": "string",
+                         "description": "Override the idea (defaults to the "
+                                        "strategy's stored origin request)."}},
+             "required": ["strategyId"]}, 75_000)
     _def("clone_strategy",
          "Clone a strategy under a new id/name at version 1.0.0.",
          clone_strategy, {"type": "object", "properties": {
@@ -1274,7 +1557,11 @@ def register_quant_tools(registry: Any) -> list[str]:
          "Run a user-authored Python `Strategy` (subclass of ~harness.quant.sdk.Strategy) in "
          "the isolated SDK runtime over real historical data; returns a full backtest result. "
          "The decision code runs in a separate, env-scrubbed, time-limited process; accounting "
-         "uses the ONE engine.",
+         "uses the ONE engine. This is the ESCAPE HATCH, not the default: a Python "
+         "strategy supplies its own per-bar decisions, so signal activation is not "
+         "traced (no dead-condition diagnosis) and the code-generation failure modes "
+         "the spec engine removes - API misuse, loops, timeouts - are back. Prefer "
+         "create_strategy unless the user explicitly needs code.",
          run_python_strategy, {"type": "object", "properties": {
              "strategyCode": {"type": "string", "description": "Python source defining a Strategy subclass."},
              "className": {"type": "string"},
@@ -1448,6 +1735,7 @@ def register_quant_tools(registry: Any) -> list[str]:
 # drifts from what is actually registered.
 QUANT_TOOLS: tuple[str, ...] = (
     "create_strategy", "load_strategy", "update_strategy", "validate_strategy",
+    "review_strategy_intent",
     "clone_strategy", "version_strategy", "list_strategies", "archive_strategy",
     "archive_strategies", "resolve_strategy",
     "compile_strategy_graph", "validate_strategy_graph", "list_strategy_nodes",

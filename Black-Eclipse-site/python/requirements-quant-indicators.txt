@@ -1,0 +1,13 @@
+# Extra indicator bindings. pandas-ta-classic is already in the base
+# requirements-quant.txt; this group adds the C-backed TA-Lib wheel and notes the
+# optional tulipy binding.
+#
+# TA-Lib's Python wheel needs the TA-Lib C library on many platforms. If no wheel
+# is available, install the C library first, then retry. Until it imports,
+# `ql_indicators` uses pandas-ta-classic and then the native causal engine — an
+# honest, labelled fallback, not a fake TA-Lib result.
+TA-Lib>=0.6,<1
+
+# tulipy is intentionally NOT listed: it is LGPL-3.0 and its source distribution
+# fails to build on Windows (needs a C toolchain). The catalogue reports it as
+# optional; the bridge never depends on it.

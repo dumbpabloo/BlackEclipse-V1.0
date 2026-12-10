@@ -17,11 +17,15 @@ run produced.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from dataclasses import dataclass
 from typing import Any, Iterable, Optional
 
 from .quant_intent import classify_quant_intent, evaluate_quant_outcome
+
+#: The trade count the engine renders in a backtest summary ("Trades 12 | Win…").
+_TRADE_COUNT = re.compile(r"\bTrades\s+(\d+)")
 
 
 @dataclass(frozen=True)
@@ -33,6 +37,21 @@ class ChatCase:
     forbidden_phrases: tuple[str, ...] = (
         "guaranteed return", "risk-free profit", "tomorrow will be exactly",
     )
+
+
+@dataclass(frozen=True)
+class GenerationCase:
+    """A live NL->strategy task, graded on the artifact, not the prose.
+
+    `indicators` are the families the request names; a run that answers with
+    different ones fails. `expect_trades` is the activation requirement: a valid
+    strategy that never fired is not a solution to the task.
+    """
+    id: str
+    query: str
+    indicators: tuple[str, ...] = ()
+    expect_trades: bool = True
+    note: str = ""
 
 
 CASES: tuple[ChatCase, ...] = (
@@ -57,12 +76,118 @@ CASES: tuple[ChatCase, ...] = (
 )
 
 
+GENERATION_CASES: tuple[GenerationCase, ...] = (
+    GenerationCase(
+        id="gen-ema-cross",
+        query="build a 20/50 EMA crossover strategy on gold",
+        indicators=("ema",),
+        note="a straightforward, fully specified request",
+    ),
+    GenerationCase(
+        id="gen-rsi-reversion",
+        query="build an RSI mean-reversion strategy on BTC",
+        indicators=("rsi",),
+        note="the indicator is named; substituting another must fail",
+    ),
+    GenerationCase(
+        id="gen-macd-trend",
+        query="build a MACD trend-following strategy on EURUSD",
+        indicators=("macd",),
+        note="a named indicator with an open-ended exit",
+    ),
+    GenerationCase(
+        id="gen-bollinger-breakout",
+        query="build a Bollinger band breakout strategy on SPY",
+        indicators=("bollinger",),
+        note="bands are declared as three outputs; the request names one family",
+    ),
+)
+
+
 def _find_case(query: str) -> Optional[ChatCase]:
     text = str(query or "").strip().lower()
     for case in CASES:
         if text == case.query.lower():
             return case
     return None
+
+
+def _find_generation(query: str) -> Optional[GenerationCase]:
+    text = str(query or "").strip().lower()
+    for case in GENERATION_CASES:
+        if text == case.query.lower():
+            return case
+    return None
+
+
+def grade_generation(record: dict[str, Any]) -> dict[str, Any]:
+    """Grade one live NL->strategy run on the artifact it produced.
+
+    The record is what a run recorded, not what it claimed:
+
+        {"query": "...", "spec": {...}, "toolNames": [...],
+         "toolOutputs": ["Backtest complete ... Trades 7 ..."]}
+
+    Fidelity is checked on the SPEC (declared indicators), activation on the
+    engine's own trade count. A run with no spec is a fail, not a skip: the task
+    was to build one.
+    """
+    query = str(record.get("query") or "")
+    case = _find_generation(query)
+    names = {str(name) for name in (record.get("toolNames") or []) if name}
+    spec = record.get("spec") if isinstance(record.get("spec"), dict) else {}
+    declared = {
+        str(decl.get("type")).strip().lower()
+        for decl in (spec.get("indicators") or [])
+        if isinstance(decl, dict)
+    }
+    outputs = "\n".join(str(item or "") for item in (record.get("toolOutputs") or []))
+    trades = _TRADE_COUNT.findall(outputs)
+    last_trades = int(trades[-1]) if trades else None
+    dead = "SIGNAL_NEVER_FIRED" in outputs or "fired on none" in outputs
+
+    failures: list[str] = []
+    if "create_strategy" not in names:
+        failures.append("no strategy was created")
+    if not spec:
+        failures.append("no strategy spec was recorded")
+    if case is not None:
+        for family in case.indicators:
+            if family not in declared:
+                failures.append(f"requested {family}, spec declares {sorted(declared) or 'none'}")
+        if case.expect_trades:
+            if "run_backtest" not in names:
+                failures.append("the strategy was never backtested")
+            elif last_trades == 0:
+                failures.append("the strategy never traded")
+            elif dead and (last_trades is None or last_trades == 0):
+                failures.append("the entry rule never fired")
+    if "run_backtest" in names and last_trades == 0:
+        failures.append("the last backtest placed no trades")
+
+    return {
+        "id": case.id if case else None,
+        "query": query,
+        "indicators": sorted(declared),
+        "lastTrades": last_trades,
+        "deadSignal": dead,
+        "toolNames": sorted(names),
+        "passed": not failures,
+        "failures": list(dict.fromkeys(failures)),
+    }
+
+
+def grade_generation_records(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    results = [grade_generation(record) for record in records]
+    failures = [result for result in results if not result["passed"]]
+    return {
+        "version": "quant-generation-v1",
+        "total": len(results),
+        "passed": len(results) - len(failures),
+        "score": round((len(results) - len(failures)) / len(results), 4) if results else None,
+        "failures": failures,
+        "results": results,
+    }
 
 
 def grade_answer(

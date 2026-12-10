@@ -61,7 +61,9 @@ export function CommandSuggestions({
             }}
             className={cn(
               'flex w-full items-center gap-2 px-3 py-1.5 text-left',
-              index === highlight ? 'bg-accent/40' : 'hover:bg-accent/25',
+              index === highlight
+                ? 'bg-white/[0.08] ring-1 ring-inset ring-white/10'
+                : 'hover:bg-white/[0.04]',
             )}
           >
             <span className="min-w-0 flex-1 truncate text-xs text-foreground">{candidate.label}</span>

@@ -610,6 +610,7 @@ def strategy_recovery_instruction(
     # that skipped the whole engine is sent back.
     engine = {
         "list_strategies", "create_strategy", "validate_strategy", "run_backtest",
+        "review_strategy_intent",
         "list_method_families", "recommend_methods", "get_method_card",
         "synthesize_method_strategy", "combine_methods", "mine_methods",
         "quant_list_methods", "model_catalog",
@@ -665,11 +666,108 @@ CATALOG_CONDITIONALS = (
     "if there are no strategies", "if there isn't", "if there aren't",
 )
 
+#: "short" is overloaded: "short-term"/"short timeframe" is a horizon, while
+#: "short strategy"/"sell short" is a trade side. The horizon phrases are removed
+#: before the side check so a short-horizon long strategy is not misread.
+_SHORT_TERM_PHRASES = (
+    "short term", "short-term", "short timeframe", "short time frame",
+    "short horizon", "short duration", "short period", "shorter term",
+    "shorter-term",
+)
+_SHORT_SIDE_PHRASES = (
+    "short strategy", "short-only", "short only", "short selling",
+    "short-selling", "sell short", "selling short", "go short", "short side",
+    "short bias", "short-bias", "bearish strategy", "profit from a decline",
+    "profit from declines", "bet against", "downside strategy",
+)
+_LONG_SIDE_PHRASES = (
+    "long strategy", "long-only", "long only", "buy and hold strategy",
+    "bullish strategy", "long side",
+)
+
+
+def requested_trade_side(query: str) -> Optional[str]:
+    """The explicit side a create-strategy request asked for, or None.
+
+    Deterministic and narrow: a generic "create a strategy" returns None; only
+    an explicit short/long instruction does. This is what stops "create me a
+    short strategy" from silently producing a long-only spec.
+    """
+    text = _norm(query)
+    for phrase in _SHORT_TERM_PHRASES:
+        text = text.replace(phrase, " ")
+    if any(_has(text, phrase) for phrase in _SHORT_SIDE_PHRASES):
+        return "short"
+    if any(_has(text, phrase) for phrase in _LONG_SIDE_PHRASES):
+        return "long"
+    return None
+
 
 def explicit_no_code(query: str) -> bool:
     """True when the user explicitly ruled out code execution/writes."""
     text = _norm(query)
     return any(_has(text, phrase) for phrase in _NO_CODE_PHRASES)
+
+
+#: Explicit indicator names → the `IndicatorSpec.type` values that satisfy them.
+#: Only unambiguous names are listed: a request that says "RSI" must produce an
+#: RSI, but a request that says "momentum" names no indicator and is not checked.
+_INDICATOR_TERMS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    (("rsi", "relative strength index"), ("rsi",)),
+    (("macd",), ("macd",)),
+    (("ema", "exponential moving average"), ("ema",)),
+    (("sma", "simple moving average"), ("sma",)),
+    (("vwap",), ("vwap",)),
+    (("atr", "average true range"), ("atr",)),
+    (("adx", "average directional"), ("adx",)),
+    (("obv", "on balance volume"), ("obv",)),
+    (("mfi", "money flow index"), ("mfi",)),
+    (("cci", "commodity channel"), ("cci",)),
+    (("bollinger", "bbands"), ("bollinger",)),
+    (("stochastic", "stoch"), ("stochastic",)),
+    (("donchian",), ("donchian",)),
+    (("keltner",), ("keltner",)),
+    (("williams",), ("williams_r",)),
+    (("rate of change", "roc"), ("roc",)),
+)
+
+
+def requested_indicators(query: str) -> list[str]:
+    """Indicator families an explicit request names, as `IndicatorSpec.type`s.
+
+    Deterministic and narrow, like `requested_trade_side`: only a name written in
+    the request counts. This is what stops "an RSI mean-reversion strategy" from
+    being answered with an SMA crossover that compiles, runs, trades — and is not
+    the strategy anyone asked for.
+    """
+    text = _norm(query)
+    found: list[str] = []
+    for phrases, families in _INDICATOR_TERMS:
+        if any(_has(text, phrase) for phrase in phrases):
+            for family in families:
+                if family not in found:
+                    found.append(family)
+    return found
+
+
+def indicator_mismatch(query: str, declared: Any) -> Optional[dict[str, Any]]:
+    """The indicator families a spec is missing, or None when it is honest.
+
+    Shared by `create_strategy` and QuantBench so the refusal and its test can
+    never drift apart.
+    """
+    required = requested_indicators(query)
+    if not required:
+        return None
+    present = {str(t).strip().lower() for t in (declared or ())}
+    missing = [name for name in required if name not in present]
+    if not missing:
+        return None
+    return {
+        "expected": required,
+        "missing": missing,
+        "declared": sorted(present),
+    }
 
 
 def catalog_only_turn(query: str) -> bool:
@@ -744,6 +842,22 @@ def quant_intent_block(
                 "bound chain above, validate it, then backtest it. "
                 "Do not use `scaffold_kit` for a trading strategy, and do not refuse "
                 "because a code-write route is unavailable."
+            )
+        requested_side = requested_trade_side(query)
+        if requested_side == "short":
+            lines.append(
+                "The user explicitly asked for a SHORT strategy. `rules.entry.short` "
+                "and `rules.exit.short` must be populated, with `risk.allow_short: "
+                "true` and `risk.allow_long: false`. A long-only spec is the wrong "
+                "answer to this request. If the short setup is genuinely not "
+                "defensible, say why in one sentence and offer a short alternative; "
+                "do not silently build the long version."
+            )
+        elif requested_side == "long":
+            lines.append(
+                "The user explicitly asked for a LONG strategy. Populate "
+                "`rules.entry.long` and `rules.exit.long`, with `risk.allow_long: "
+                "true` and `risk.allow_short: false`."
             )
 
     if query and catalog_only_turn(query):
@@ -1039,7 +1153,7 @@ def quant_intent_block(
 _QUANT_SURFACE_PREFIXES = (
     "market_", "financial_", "research_", "macro_", "history_", "backfill_",
     "portfolio_", "ml_", "stats_", "factor_", "capability_", "broker_",
-    "mcp__", "plug_", "plugin_",
+    "ql_", "mcp__", "plug_", "plugin_",
 )
 _QUANT_SURFACE_EXTRA = frozenset({
     # Data and research
@@ -1062,6 +1176,17 @@ _QUANT_SURFACE_EXTRA = frozenset({
     # lets "find me a strategy" discover the native engine on any agent build.
     "tool_search", "tool_invoke", "tool_code", "load_tool_schema",
     "harness_inspect", "read_tool_output",
+    # Orchestration bridges. `/subagents` rewrites the turn into a delegation
+    # directive, and the directive is itself quant vocabulary ("find me a
+    # trading strategy"), so this surface would otherwise delete the very tool
+    # the command tells the model to call: `delegate` then comes back from
+    # `tool_invoke` as "outside the surface" and the fan-out silently degrades
+    # to serial work. Delegation is read-only orchestration and each child is
+    # narrowed by the parent's own surface, so keeping it here cannot widen
+    # authority. `delegate_async` stays listed even while its flag is off: the
+    # handler refuses honestly instead of the tool vanishing mid-directive.
+    "delegate", "delegate_async", "delegate_status", "delegate_result",
+    "delegate_cancel", "delegate_steer", "delegate_wait",
     # Stats tools that do not share a prefix
     "run_statistical_analysis", "submit_statistical_analysis",
     "stats_capabilities", "stats_analysis_status", "stats_cancel_analysis",
@@ -1078,6 +1203,7 @@ def _quant_surface_names() -> frozenset[str]:
     names: set[str] = set()
     for module, attr in (
         (".quant.tools", "QUANT_TOOLS"),
+        (".quantlibs.tools", "QUANTLIB_TOOLS"),
         (".stats.tools", "STATS_TOOLS"),
         (".factors.tools", "FACTOR_TOOLS"),
         (".ml.tools", "ML_TOOLS"),
@@ -1187,6 +1313,8 @@ _FIGURE_MARKER = re.compile(
     r'"(?:chartType|type)"\s*:\s*"(?:chart|auto)"|"quant"\s*:\s*\{',
     re.IGNORECASE,
 )
+#: The trade count the engine renders in a backtest summary ("Trades 12 | Win…").
+_TRADE_COUNT_RE = re.compile(r"\bTrades\s+(\d+)")
 
 _VALIDATION_TOOLS = frozenset({
     "run_backtest", "run_portfolio_backtest", "run_walk_forward",
@@ -1208,6 +1336,7 @@ def evaluate_quant_outcome(
     plan: Optional[dict[str, Any]],
     tool_names: Iterable[str],
     output: str,
+    tool_outputs: Iterable[str] = (),
 ) -> Optional[dict[str, Any]]:
     """A derived, read-only completeness check for one quant run.
 
@@ -1256,6 +1385,18 @@ def evaluate_quant_outcome(
             if not any(term in lowered for term in _COST_TERMS):
                 missing.append("cost evidence")
 
+    # A strategy turn is not complete because a backtest RAN; it is complete when
+    # the strategy actually acted. The engine states the count itself, so this
+    # reads its verdict rather than judging the prose. The LAST count wins: a
+    # first attempt that placed nothing and a repair that placed 7 is complete.
+    if kind == "strategy" and "run_backtest" in tools:
+        haystack = "\n".join(str(item or "") for item in tool_outputs) or text
+        counts = _TRADE_COUNT_RE.findall(haystack)
+        if counts and int(counts[-1]) == 0:
+            missing.append(
+                "a strategy that can trade on the data (the last backtest placed none)"
+            )
+
     return {
         "tier": tier,
         "kind": kind,
@@ -1285,6 +1426,25 @@ def _tool_names_from_messages(messages: Iterable[Any]) -> list[str]:
     return names
 
 
+def _tool_outputs_from_messages(messages: Iterable[Any]) -> list[str]:
+    """The text of each tool result, so a check can read what a tool SAID.
+
+    `evaluate_quant_outcome` grades completeness; without the tool text it can
+    only see that a backtest ran, never what it reported.
+    """
+    outputs: list[str] = []
+    for message in messages or ():
+        if str(getattr(message, "type", "")) != "tool":
+            continue
+        content = getattr(message, "content", "")
+        if isinstance(content, list):
+            content = " ".join(str(part) for part in content)
+        text = str(content or "")
+        if text:
+            outputs.append(text)
+    return outputs
+
+
 def finalize_quant_text(
     query: str,
     history: Optional[list[Any]],
@@ -1303,6 +1463,7 @@ def finalize_quant_text(
         return body
     outcome = evaluate_quant_outcome(
         intent.to_dict(), _tool_names_from_messages(messages), body,
+        _tool_outputs_from_messages(messages),
     )
     artifacts = outcome["artifacts"] if outcome else []
     # A light computed metric has no required artifact, but if the answer did
@@ -1373,7 +1534,10 @@ __all__ = [
     "evaluate_quant_outcome",
     "explicit_no_code",
     "finalize_quant_text",
+    "indicator_mismatch",
     "is_deep_quant_turn",
     "quant_intent_block",
+    "requested_indicators",
+    "requested_trade_side",
     "strategy_recovery_instruction",
 ]

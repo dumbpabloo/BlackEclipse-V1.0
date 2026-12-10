@@ -1,0 +1,19 @@
+# Research/dataframe/feature group.
+#
+# polars/pyarrow are optional conveniences; the bridge's public contracts stay
+# pandas/JSON-shaped. tsfresh pulls stumpy; sktime pulls scikit-base (see the
+# portfolio group's upstream-conflict note). pandera is a schema checker only;
+# Eclipse's native data-quality engine remains the semantic validator.
+
+polars>=1,<3
+pyarrow>=17,<27
+alphalens-reloaded>=0.5,<1
+tsfresh>=0.21,<1
+sktime>=1.3,<2
+pyod>=3,<4
+pandera>=0.36,<1
+bottleneck>=1.4,<2
+# dask>=2024     # only useful beyond memory; the Execution Fabric covers local jobs
+# ray>=2         # heavy distributed runtime; not adopted
+# great_expectations>=1  # heavy; native data-quality engine is the default
+# duckdb is already declared in python/requirements.txt for the SQL layer

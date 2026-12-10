@@ -1,0 +1,33 @@
+# Quant Library Bridge — default research base.
+#
+# Installed best-effort by scripts/setup-python.js after the harness runtime.
+# Every tool degrades honestly when a wheel is absent, so a partial install never
+# blocks boot. Install the other groups only when the matching capability is
+# needed:
+#
+#   requirements-quant-portfolio.txt    PyPortfolioOpt / Riskfolio / skfolio
+#   requirements-quant-derivatives.txt  QuantLib
+#   requirements-quant-backtesting.txt  vectorbt / backtrader / bt / backtesting.py
+#   requirements-quant-performance.txt  quantstats / empyrical
+#   requirements-quant-research.txt     alphalens / tsfresh / sktime / pyod / ...
+#   requirements-quant-ml.txt           catboost / optuna / shap (sklearn/xgb/lgbm
+#                                        are already in requirements.txt)
+#   requirements-quant-indicators.txt   TA-Lib (C-backed, optional)
+#
+# Version pins are the versions the bridge is tested against in this repo.
+# `arch>=9` is required for pandas 3.x; `arch` 7.x fails on import.
+
+scipy>=1.14,<2
+statsmodels>=0.15,<1
+arch>=9,<10
+PyPortfolioOpt>=1.6,<2
+QuantLib>=1.36,<2
+quantstats>=0.0.86,<1
+empyrical>=0.7,<1
+optuna>=4,<5
+hmmlearn>=0.3,<1
+ruptures>=1.1,<2
+PyWavelets>=1.8,<2
+sympy>=1.14,<2
+cvxpy>=1.9,<2
+pandas-ta-classic>=0.9,<1

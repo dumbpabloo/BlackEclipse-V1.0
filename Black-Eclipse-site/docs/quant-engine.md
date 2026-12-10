@@ -1,7 +1,7 @@
 ---
 title: Quant Engine — Trading, Backtesting & Research
 status: Current
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Quant Engine — Trading, Backtesting & Research
@@ -15,6 +15,15 @@ everything** — fills, P&L, position sizes, drawdown, Sharpe, VaR. No layer
 outside `harness/quant/` may compute a trading statistic, and the engine never
 fabricates a value: unavailable inputs produce a typed error or an explicit
 warning, never a silent zero.
+
+**Research libraries are evidence, not the engine.** The optional
+`python/harness/quantlibs/` bridge exposes QuantLib, PyPortfolioOpt, Riskfolio,
+skfolio, statsmodels, arch, hmmlearn, ruptures, PyWavelets, TA-Lib/pandas-ta,
+vectorbt/Backtrader/bt/backtesting.py, quantstats/empyrical, Alphalens,
+tsfresh/sktime/PyOD and CatBoost/Optuna/SHAP through the `ql_*` tools. Their
+outputs are labelled research evidence and are never persisted as experiments or
+labelled Eclipse-verified; a persisted backtest still runs through this engine.
+See `docs/quant-libraries.md`.
 
 ## What it is
 
@@ -43,7 +52,7 @@ market data → indicator context → signal (rules) → risk → order
 | Benchmark-relative metrics (alpha/beta/IR/tracking error) | `quant/benchmark.py` |
 | Governance, source inspection, multi-file projects, paper shadow runs | `quant/ops_tools.py` |
 | Approved dependency policy | `quant/sdk_deps.py` |
-| Rule evaluation over arrays | `quant/rules.py` |
+| Rule evaluation over arrays | `quant/rules.py` (`evaluate`; `trace` + `summarize_activation` for the activation report) |
 | Causal indicators (EMA/SMA/RSI/ATR/MACD/Bollinger/…) | `quant/indicators.py` |
 | Market-data adapter, point-in-time dataset, quality checks, MTF alignment | `quant/data.py` |
 | Gateway → dataset resolution | `quant/datasets.py` |
@@ -407,6 +416,145 @@ Two follow-up failures were behavioural, not provisioning:
   total/excess return from an experiment's equity curve vs a real benchmark
   series; fewer than 3 aligned observations returns `available: false` with a
   reason (never a fabricated number).
+
+## Signal activation — why a run produced no trades
+
+A validated spec can still be **inert**: it compiles, runs to completion, and
+never opens a position because one leg of the entry rule is unreachable on the
+data (a threshold the series never crosses, two filters that exclude each other,
+an indicator that is only NaN). Reporting that as "0 trades" makes it
+indistinguishable from a strategy that traded and lost, which is the most common
+way a broken idea is mistaken for a working one.
+
+Every run therefore carries `signalDiagnostics` (on by default;
+`BacktestConfig(signal_diagnostics=False)` turns it off):
+
+| Field | Meaning |
+|---|---|
+| `consulted` | were any entry rules ever evaluated (vs. always in a position) |
+| `entryBars` / `entryFired` | bars the entry roots were consulted on, and fired on |
+| `sides` | per root (`entry.long`, `entry.short`, `exit.long`, `exit.short`): `evaluated`, `fired`, `label`, `strategies` |
+| `nodes` | every rule node with its path, human label, `evaluated`, `fired`, `firedPct` |
+| `deadConditions` | leaves that were evaluated and **never** fired |
+
+Invariants:
+
+- **One walk, not two.** The engine calls `rules.trace` where it used to call
+  `rules.evaluate`, so the diagnosis costs a counter update per node per bar —
+  never a second pass over the data.
+- **Scoped per strategy, not per symbol.** Counters are keyed by strategy id, so
+  a portfolio run never merges two strategies' `rules.entry.long`; when they
+  share a path with different rules, the `label` names both.
+- **Evaluated ≠ fired ≠ defined.** A node that was never *defined* (pure
+  indicator warm-up) is not a dead rule and is excluded from `deadConditions`;
+  `evaluated` counts only bars where its operands were known.
+- **The two zero-trade causes are different reasons.** With no signals at all,
+  the qualification reason names the never-true condition and its bar count;
+  with signals that never became fills, it says the order was rejected or never
+  executed. `SIGNAL_NEVER_FIRED` is a **warning**, not a failure: the run is
+  still `OK`, and the metrics are still withheld by the separate
+  `< 30 trades` qualification.
+- **A diagnosis is not an edge.** Nothing here says a strategy is good; it only
+  says whether the rules expressed themselves on this data.
+- **Only the rule DSL is traced.** A Python-SDK strategy (`run_python_strategy`)
+  supplies its own per-bar decisions, so there is no rule tree to attribute
+  activation to and `signalDiagnostics` is `{}` — it is the one authoring
+  surface that keeps the code-generation failure modes (API misuse, loops,
+  timeouts) the spec engine does not have.
+
+`create_strategy` also enforces that the artifact answers the request: the
+strategy keeps `metadata.originRequest`, and an explicitly named indicator
+(`requested_indicators`/`indicator_mismatch` in `quant_intent.py`) that the spec
+does not declare is refused with `STRATEGY_INDICATOR_MISMATCH` — the same
+typed-refusal pattern as the long/short `STRATEGY_SIDE_MISMATCH`. Both are
+deterministic string checks; neither calls a model.
+
+**The promise follows the strategy.** `update_strategy` re-runs that check, so a
+repair turn cannot delete the named indicator and ship a working strategy that is
+no longer the one that was asked for — the failure mode that gets *worse* the
+longer an agent iterates. Precedence is explicit:
+
+| This turn's request | Contract applied |
+|---|---|
+| names indicators | those — an explicit redefinition is honoured (`source: "request"`) |
+| names none | the stored `metadata.originRequest` (`source: "origin"`) |
+
+**"Complete" means the strategy acted.** `evaluate_quant_outcome` reads the tool
+text: for a `strategy` turn that ran `run_backtest`, the **last** `Trades N` line
+decides, and `N == 0` adds *"a strategy that can trade on the data"* to `missing`.
+A first attempt that placed nothing followed by a repair that traded is complete;
+a run that never fired is not. A non-strategy backtest is never graded on trades.
+
+## The three questions a strategy turn must answer
+
+**1. Is it any good?** Every `run_backtest` now carries the Edge Verdict grade
+computed from the run's own metric map (`_edge_grade` → `verdict.grade_edge`), so
+the answer is not gated on the model remembering to call a separate tool. The
+axes are `edge`, `robustness`, `risk`, `sample`; an axis with no evidence is
+`null` and is named under `not graded on:` — never guessed. Nothing extra is
+computed (no Monte-Carlo here), so this is presentation of evidence already
+measured, not a second engine. Full robustness comes from the existing
+`run_walk_forward` / `run_monte_carlo` / `generate_edge_report` tools.
+
+**2. Is it the strategy that was asked for?** Two layers:
+
+| The request… | Judge | Cost |
+|---|---|---|
+| names indicators | `indicator_mismatch` (deterministic) | none |
+| describes behaviour ("pullback to a rising EMA", "flag breakout") | `review_strategy_intent` → advisory model, `quant/intent_judge.py` | one bounded call |
+
+The reviewer sees the declared indicators, the rule tree flattened to readable
+text, sizes and timeframes — and is told to judge **fidelity only**, never
+profitability. It returns `match|partial|mismatch` + the missing elements in the
+idea's own words. Invariants:
+
+- **Deterministic first.** A request that names an indicator is decided by the
+  string check; the model is never asked and the result says
+  `judgedBy: "deterministic"`.
+- **Advisory, never a gate.** It changes no spec and blocks no run.
+- **Total.** No model bound, a timeout, or an unparsable reply degrades to
+  `available: false` with the reason — never an invented verdict.
+
+**3. Can live model output be scored?** `quant_chat_eval.py` grades a real run
+against `GENERATION_CASES` from the artifact, not the prose: the spec must be
+created, declare the indicator families the request named, and the **last**
+backtest must place trades (`grade_generation` / `grade_generation_records`,
+version `quant-generation-v1`, with a `score`). Feed it the run's record —
+`{query, spec, toolNames, toolOutputs}` — one JSON object per line. A run that
+never traded, or answered with a different indicator, fails with the reason.
+
+## Optimization cannot crown a configuration that barely traded
+
+An aggressive objective will happily pick the one parameter set that traded twice
+and won. That configuration says nothing about the strategy, and it is the
+selection analogue of the reward hack a trade-existence-only objective produces.
+
+`OptimizationConfig.min_trades` (default **10**) excludes those trials from
+selection:
+
+- Trials below the floor are still **evaluated and reported** — they are only
+  ineligible for "best", never deleted.
+- `payload.selection` states `minTrades`, `eligible`, `evaluated` and
+  `excludedBelowMinTrades`, so the filter is visible rather than implied.
+- When **nothing** clears the floor the winner is still returned, but with a
+  `BEST_BELOW_MIN_TRADES` warning that says it is not evidence.
+
+## The Python SDK is an escape hatch, not a second default
+
+`run_python_strategy` remains available for a user who explicitly wants code, and
+it is the one authoring surface that keeps the code-generation failure modes the
+spec engine removes (API misuse, loops, timeouts), because a Python strategy
+supplies its own per-bar decisions. Consequences, stated rather than hidden:
+
+- `signalDiagnostics` is `{}` — there is no rule tree to attribute activation to.
+- The intent review still applies (it reads the spec's idea, not the code), but
+  dead-condition diagnosis does not.
+
+The tool description says this, so the model prefers `create_strategy` unless the
+user asks for code.
+
+
+
 
 ## Governance, inspection & multi-file projects
 
@@ -1246,9 +1394,12 @@ project could verify, so they are counted as unported rather than guessed.
 
 `quant_bench/` is the measurable contract: routing/intent, honesty/adversarial
 answers, deterministic math invariants (causality, costs, partial fills, borrow,
-corporate actions, optimizer, stress, discovery), workflow tool order and
-reproducibility. Run `python -m harness.quant_bench` (or
-`npm run test:quant-bench`); live honesty cases require a supplied answers file.
+corporate actions, optimizer, stress, discovery), workflow tool order,
+reproducibility, and **generation** (does the artifact activate on data, and does
+it implement the idea that was asked for — a dead entry rule is named, an RSI
+request cannot be answered with an EMA spec). Run `python -m harness.quant_bench`
+(or `npm run test:quant-bench`); live honesty cases require a supplied answers
+file.
 
 ## The Edge Report (`quant/edge_report.py`)
 
@@ -1443,6 +1594,32 @@ silently dropped.
   with the reasons and `observability.gapSegments`; the agent-facing summary
   withholds the Sharpe/return headline while keeping the computed values in the
   structured payload. Same metric maths, different presentation.
+- **Cache-first backtests survive a dead provider.** `HistoryCache.lookup` now
+  treats a bar from the last completed session as coverage (interval-aware gap:
+  daily allows a long weekend/holiday; a non-trading start or end is not a miss)
+  and `quant/datasets.py` normalises `US:SPY`/`SPY.US` to the engine key `SPY`
+  with a venue hint. A bare multi-listed ticker is retried once with `US` rather
+  than failing the backtest. Verified offline: `run_backtest` on
+  `spy_ema20_100_trend_v2` ran from cache with the bridge down.
+- **A qualified series resolves without guessing.** A strategy is keyed by the
+  canonical ticker (`AAPL`) while a dataset may still be keyed by the
+  exchange-qualified form it arrived in (`AAPL.US`, `US:AAPL`).
+  `BacktestEngine._resolve_series` resolves that fallback **only when exactly one
+  dataset series matches**; two venues for one ticker raises `MissingData` naming
+  the candidates rather than merging their prices. Higher timeframes are looked
+  up by the dataset's own key, so MTF survives the translation.
+- **One exit per bar.** A time stop and an exit signal can both fire on the same
+  bar. `_submit_exit` now cancels protective legs, then refuses a second exit
+  while one is pending; previously both filled and flipped a short-only SPY
+  book long on 2010-09-03. Regression test asserts every trade on a short-only
+  fixture stays `short`.
+- **Explicit side is enforced.** `requested_trade_side` reads an explicit
+  "short strategy"/"sell short"/"long strategy" request and the quant protocol
+  tells the model which side to populate. `create_strategy` returns typed
+  `STRATEGY_SIDE_MISMATCH` (`REQUEST_MISMATCH`) when a short request arrives
+  with no `rules.entry.short`/`allow_short`, so "create me a short strategy" can
+  never silently become a long-only spec. "Short-term"/"short timeframe" is a
+  horizon and does not trigger the side check.
 - **Hygiene is archive-only.** `archive_strategies(ids)` and
   `quant/registry_hygiene.py` keep one id per family (same universe + same
   indicator-type family + normalised name-token similarity) and archive the
