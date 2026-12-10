@@ -6,6 +6,24 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **feat(quant): every strategy turn now answers "is it good?", "is it what I
+  asked for?" and can be scored.** Three additions. (1) `run_backtest` carries
+  the Edge Verdict grade — `_edge_grade` calls `verdict.grade_edge` on the run's
+  own metrics/trades/equity, so the grade is no longer gated on the model
+  remembering a separate tool; ungraded axes are named under `not graded on:`.
+  (2) `quant/intent_judge.py` + the `review_strategy_intent` tool cover the
+  behavioural requests a string check cannot settle ("pullback to a rising EMA"):
+  deterministic when the request names indicators (`judgedBy: "deterministic"`),
+  otherwise one bounded advisory model call judging **fidelity only**, degrading
+  to `available: false` on no model/timeout/unparsable reply. It never changes a
+  spec and never blocks a run. (3) `quant_chat_eval.py` gains `GENERATION_CASES`
+  + `grade_generation`/`grade_generation_records` (`quant-generation-v1`), which
+  grade a live run on the artifact — created, indicators as requested, and the
+  last backtest placed trades — with a `score`. Registry regenerated for the new
+  tool (1162 tools, digest `4582376d678a2240`). Tests:
+  `test_quant_intent_review.py` (8) + quant/tool/public-api suites (106 passed).
+  docs updated: `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
 - **feat(quant): the requested indicator now survives the repair loop, and a
   strategy turn is only complete when it can trade.** The creation-time guard was
   bypassable: `update_strategy` re-validated the schema and wrote the spec, so a
