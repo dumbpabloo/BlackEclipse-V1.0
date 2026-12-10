@@ -9,10 +9,10 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import { Boxes, Database, Globe2, Loader2, Newspaper, Plug, RotateCcw, Trash2, Volume2 } from "@/lib/icons";
+import { Activity, Boxes, Database, Eye as EyeIcon, Globe2, Loader2, Newspaper, Plug, RotateCcw, Trash2, Volume2 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { TabBar } from "@/components/ui/tab-bar";
-import { Panel } from "./settings-ui";
+import { Panel, SubSection } from "./settings-ui";
 
 const PanelFallback = () => (
   <div className="flex items-center justify-center py-16" aria-label="Loading settings section">
@@ -25,6 +25,9 @@ const NewsFeedsPanel = dynamic(() => import("./news-feeds-panel").then((m) => m.
 const ProviderRegistry = dynamic(() => import("./provider-registry-panel").then((m) => m.ProviderRegistry), { ssr: false, loading: PanelFallback });
 const FeaturePacksSettings = dynamic(() => import("@/components/settings/feature-packs-settings").then((m) => m.FeaturePacksSettings), { ssr: false, loading: PanelFallback });
 const SetupDangerZone = dynamic(() => import("./setup-danger-zone").then((m) => m.SetupDangerZone), { ssr: false, loading: PanelFallback });
+const InvestorEyeFeatureMap = dynamic(() => import("./provider-registry-panel").then((m) => m.InvestorEyeFeatureMap), { ssr: false, loading: PanelFallback });
+const InvestorEyeSources = dynamic(() => import("./provider-registry-panel").then((m) => m.InvestorEyeSources), { ssr: false, loading: PanelFallback });
+const InvestorEyeKeyProviders = dynamic(() => import("./provider-registry-panel").then((m) => m.InvestorEyeKeyProviders), { ssr: false, loading: PanelFallback });
 
 export type NewsHubTab = "reading" | "alerts" | "feeds" | "providers";
 
@@ -112,6 +115,61 @@ export function DataHubSection({
 
       {tab === "components" && <FeaturePacksSettings />}
       {tab === "danger" && <SetupDangerZone />}
+    </>
+  );
+}
+
+export type InvestorEyeHubTab = "overview" | "sources" | "maritime";
+
+export function InvestorEyeHubSection({
+  initialTab = "overview",
+}: {
+  initialTab?: InvestorEyeHubTab;
+}) {
+  const [tab, setTab] = useState<InvestorEyeHubTab>(initialTab);
+  return (
+    <>
+      <TabBar
+        items={[
+          { id: "overview", label: "Feature map", icon: EyeIcon },
+          { id: "sources", label: "Event sources", icon: Plug },
+          { id: "maritime", label: "Maritime", icon: Activity },
+        ]}
+        activeId={tab}
+        onChange={(id) => setTab(id as InvestorEyeHubTab)}
+        variant="subtle"
+        wrap
+      />
+
+      {tab === "overview" && (
+        <SubSection
+          icon={EyeIcon}
+          title="What powers each feature"
+          description="Which provider backs each Investor Eye capability, and whether it is ready. Tap a chip to jump to its home section."
+        >
+          <InvestorEyeFeatureMap />
+        </SubSection>
+      )}
+
+      {tab === "sources" && (
+        <SubSection
+          icon={Plug}
+          title="Event sources"
+          description="The keyless world-state feeds behind the map — no configuration required."
+        >
+          <InvestorEyeSources />
+        </SubSection>
+      )}
+
+      {tab === "maritime" && (
+        <SubSection
+          icon={Plug}
+          title="Live vessel positions (optional)"
+          description="AISStream adds a short live AIS sample near the tracked chokepoints. Add a free key here; it is stored in the encrypted vault and used only by the Investor Eye maritime layer."
+        >
+          <InvestorEyeKeyProviders />
+        </SubSection>
+      )}
     </>
   );
 }

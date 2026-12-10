@@ -65,14 +65,12 @@ const RiskAiSettingsPanel = dynamic(() => import("./risk-ai-settings").then((m) 
 const SoundSettingsPanel = dynamic(() => import("./sound-settings").then((m) => m.SoundSettingsPanel), { ssr: false, loading: PanelFallback });
 const VoiceSettingsPanel = dynamic(() => import("./voice-settings").then((m) => m.VoiceSettingsPanel), { ssr: false, loading: PanelFallback });
 const ProviderRegistry = dynamic(() => import("./provider-registry-panel").then((m) => m.ProviderRegistry), { ssr: false, loading: PanelFallback });
-const InvestorEyeFeatureMap = dynamic(() => import("./provider-registry-panel").then((m) => m.InvestorEyeFeatureMap), { ssr: false, loading: PanelFallback });
-const InvestorEyeSources = dynamic(() => import("./provider-registry-panel").then((m) => m.InvestorEyeSources), { ssr: false, loading: PanelFallback });
-const InvestorEyeKeyProviders = dynamic(() => import("./provider-registry-panel").then((m) => m.InvestorEyeKeyProviders), { ssr: false, loading: PanelFallback });
 const AIProviderSettings = dynamic(() => import("./ai-provider-settings").then((m) => m.AIProviderSettings), { ssr: false, loading: PanelFallback });
 const AgentsSettingsPanel = dynamic(() => import("@/components/settings/agents-settings").then((m) => m.AgentsSettingsPanel), { ssr: false, loading: PanelFallback });
 const PersonaSettingsPanel = dynamic(() => import("@/components/settings/personas-settings").then((m) => m.PersonaSettingsPanel), { ssr: false, loading: PanelFallback });
 const NewsHubSection = dynamic(() => import("./settings-hub-sections").then((m) => m.NewsHubSection), { ssr: false, loading: PanelFallback });
 const DataHubSection = dynamic(() => import("./settings-hub-sections").then((m) => m.DataHubSection), { ssr: false, loading: PanelFallback });
+const InvestorEyeHubSection = dynamic(() => import("./settings-hub-sections").then((m) => m.InvestorEyeHubSection), { ssr: false, loading: PanelFallback });
 const SearchRetrievalSettings = dynamic(() => import("./search-retrieval-settings").then((m) => m.SearchRetrievalSettings), { ssr: false, loading: PanelFallback });
 const UpdatesSettingsPanel = dynamic(() => import("./updates-settings").then((m) => m.UpdatesSettingsPanel), { ssr: false, loading: PanelFallback });
 
@@ -905,33 +903,7 @@ export function Settings({
                   description="The sources behind the Investor Eye world-state map, and a map of which provider powers each feature. Providers are configured in their own sections — tap a chip to jump there."
                 />
 
-                <SubSection
-                  icon={EyeIcon}
-                  title="What powers each feature"
-                  description="Which provider backs each Investor Eye capability, and whether it is ready. Tap a chip to jump to its home section."
-                >
-                  <InvestorEyeFeatureMap />
-                </SubSection>
-
-                <div className="mt-6">
-                  <SubSection
-                    icon={Plug}
-                    title="Event sources"
-                    description="The keyless world-state feeds behind the map — no configuration required."
-                  >
-                    <InvestorEyeSources />
-                  </SubSection>
-                </div>
-
-                <div className="mt-6">
-                  <SubSection
-                    icon={Plug}
-                    title="Live vessel positions (optional)"
-                    description="AISStream adds a short live AIS sample near the tracked chokepoints. Add a free key here; it is stored in the encrypted vault and used only by the Investor Eye maritime layer."
-                  >
-                    <InvestorEyeKeyProviders />
-                  </SubSection>
-                </div>
+                <InvestorEyeHubSection />
               </div>
             )}
 
