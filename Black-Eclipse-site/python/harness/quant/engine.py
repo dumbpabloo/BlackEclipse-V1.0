@@ -47,6 +47,7 @@ from .manifest import build_run_manifest
 from .market_rules import MarketRules, board_for_code, rules_for
 from .metrics import MetricInputs, MetricsEngine
 from .models import EquityPoint, Fill, Order, TradeRecord, Warning_
+from .symbols import normalize_symbol
 from .orders import OrderEngine
 from .portfolio import Portfolio
 from .risk import RiskContext, RiskEngine
@@ -1158,7 +1159,7 @@ def run_backtest(
     symbols: Optional[list[str]] = None,
 ) -> BacktestResult:
     cfg = config or BacktestConfig()
-    selected = [s.upper() for s in (symbols or strategy.universe.symbols)]
+    selected = [normalize_symbol(s) for s in (symbols or strategy.universe.symbols)]
     binding = StrategyBinding(strategy=strategy, symbols=selected)
     return BacktestEngine([binding], dataset, cfg).run()
 
@@ -1172,7 +1173,7 @@ def run_portfolio_backtest(
         raise MissingData("at least one strategy is required")
     cfg = config or BacktestConfig()
     bindings = [
-        StrategyBinding(strategy=s, symbols=[x.upper() for x in s.universe.symbols])
+        StrategyBinding(strategy=s, symbols=[normalize_symbol(x) for x in s.universe.symbols])
         for s in strategies
     ]
     # Conflicting bindings for the same symbol are ambiguous; reject clearly.

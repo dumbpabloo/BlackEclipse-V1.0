@@ -4,6 +4,34 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-10
+
+- **fix(quant): cache-first backtests and a double-exit flip guard.** QA through
+  the real runtime found 10,531 SPY bars in `history_catalog` while
+  `run_backtest` failed with `ConnectError`: `HistoryCache.lookup` required a
+  bar at the requested start/end and a one-day daily tail, so a series ending at
+  the last completed session was a miss. It now allows the normal non-trading
+  gap (interval-aware) on both ends, and `quant/datasets.py` normalises
+  `US:SPY`/`SPY.US` to the engine key with a venue hint (one explicit `US` retry
+  for a bare multi-listed ticker). Verified offline: `spy_ema20_100_trend_v2`
+  backtests from cache with the bridge down. The same QA exposed a time-stop +
+  exit-signal double fill that flipped a short-only SPY strategy long on
+  2010-09-03; `_submit_exit` now cancels protective legs and refuses a second
+  pending exit. The same spec now produces 67 trades, 0 long. Tests:
+  `test_market_history_cache.py`, `test_quant_symbols.py`, `test_quant_engine.py`
+  and the quant suites; 173 passed. docs updated: `docs/quant-engine.md`,
+  `docs/CHANGELOG.md`.
+
+- **fix(quant): "create me a short strategy" now builds the short side.**
+  `requested_trade_side` detects an explicit short/long instruction (while
+  treating "short-term"/"short timeframe" as a horizon), the quant protocol
+  directs the model to populate `rules.entry.short`/`exit.short` and
+  `risk.allow_short`, and `create_strategy` returns typed `REQUEST_MISMATCH` /
+  `STRATEGY_SIDE_MISMATCH` instead of persisting the wrong side. Re-running the
+  exact prompt created `spy_bear_break_short` v1.0.0 (short-only). Tests:
+  `test_quant_strategy_registry.py` + `test_quant_intent.py`; 70 passed. docs
+  updated: `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
 ## 2026-12-09
 
 - **fix(bots): bot mode avatars are true pixel characters again, and the
