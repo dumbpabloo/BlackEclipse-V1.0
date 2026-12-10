@@ -6,6 +6,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **refactor(settings): tab the News pane.** Reading, Alerts & pop-ups, RSS
+  feeds and Providers were one long scroll; each is now its own tab. The tab
+  body lives in `settings-hub-sections.tsx` (`NewsHubSection`) so the Settings
+  shell stays within its size budget, and `NewsSettingsPanel` gained a `pane`
+  prop so only the selected block mounts.
+  docs updated: `docs/CHANGELOG.md`.
+
 - **test(analysis): cover kernel preload and busy-kernel safety.** `arch`
   imported on a kernel that started without it must respawn (the regression that
   caused the `llvmlite.dll` failure); a preload is a hint, never an allowlist
