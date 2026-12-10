@@ -6,6 +6,22 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **fix(ai): provider keys can be removed reliably and more than one can be
+  added.** The vault write path now serializes read-modify-write cycles, so two
+  overlapping saves can no longer drop each other ("I add a second key and the
+  first disappears"). Saving an empty value and deleting a key both clear the
+  live `process.env` value — even across Next.js module instances or after an
+  earlier partial clear — so a removed key stops working and stops showing as
+  configured instead of lingering until restart. The AI pane mounts
+  `ProviderConnect` under a fresh session key, so "Add another" / switching the
+  edit target no longer reuses the previous form (which left a second custom
+  gateway overwriting or duplicating the first), and "Remove key" resolves the
+  active preset's real key slot (including an `auto` config) without deleting a
+  keyless local provider's base URL. Regression tests:
+  `src/lib/provider-keys-storage.test.ts`.
+  no doc change — no architecture, contract or setup change; key storage layout
+  is unchanged.
+
 - **feat(chat): a running goal now looks alive and is pausable at a glance.**
   The autonomy strip shows Pause for every non-terminal active goal (including
   a queued first turn) instead of only after a run id exists — `isLiveGoal` no

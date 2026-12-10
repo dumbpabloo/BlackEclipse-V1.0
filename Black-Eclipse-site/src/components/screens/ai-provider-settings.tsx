@@ -876,6 +876,8 @@ export function AIProviderSettings({
   const [showAll, setShowAll] = useState(false);
   const [connectTarget, setConnectTarget] = useState<string | null>(null);
   const [editingConnection, setEditingConnection] = useState<CustomConnectionRow | null>(null);
+  // A new session remounts the form so "Add another" never reuses the last one.
+  const [connectSession, setConnectSession] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [removingKey, setRemovingKey] = useState(false);
 
@@ -1007,10 +1009,13 @@ export function AIProviderSettings({
     }
   };
 
-  const openConnect = (providerId: string) => {
-    setEditingConnection(null);
-    setConnectTarget(providerId);
+  const openPanel = (target: string, connection: CustomConnectionRow | null) => {
+    setEditingConnection(connection);
+    setConnectTarget(target);
+    setConnectSession((session) => session + 1);
   };
+  const openConnect = (providerId: string) => openPanel(providerId, null);
+  const openEdit = (connection: CustomConnectionRow) => openPanel("custom", connection);
 
   const removeActiveKey = async () => {
     setRemovingKey(true);
@@ -1019,10 +1024,24 @@ export function AIProviderSettings({
         await fetch(`/api/llm/connections?id=${encodeURIComponent(llm.connectionId)}`, {
           method: "DELETE",
         });
-      } else if (llm.provider !== "mock" && llm.provider !== "auto") {
-        await fetch(`/api/llm/connect?providerId=${encodeURIComponent(llm.provider)}`, {
-          method: "DELETE",
-        });
+      } else {
+        // Resolve the key from the ACTIVE preset, not just the saved id: an
+        // "auto" config still has a key, and a keyless local provider owns none.
+        const preset =
+          llm.provider === "mock"
+            ? undefined
+            : presetForBaseUrl(llm.baseUrl) ?? getProvider(llm.provider);
+        const envVar =
+          llm.provider === "custom"
+            ? "CUSTOM_LLM_API_KEY"
+            : preset && !preset.keyless
+              ? preset.envVar
+              : undefined;
+        if (envVar) {
+          await fetch(`/api/provider-keys?envVar=${encodeURIComponent(envVar)}`, {
+            method: "DELETE",
+          });
+        }
       }
       updateLlm({ provider: "mock", apiKey: "", model: "", connectionId: undefined }, 0);
       reload();
@@ -1035,8 +1054,7 @@ export function AIProviderSettings({
 
   const replaceActiveKey = () => {
     if (activeConnection) {
-      setEditingConnection(activeConnection);
-      setConnectTarget("custom");
+      openEdit(activeConnection);
       return;
     }
     openConnect(activeId ?? "");
@@ -1069,8 +1087,7 @@ export function AIProviderSettings({
           // Editing the active custom gateway should edit THAT connection, not
           // create a second one with the same endpoint.
           if (activeConnection) {
-            setEditingConnection(activeConnection);
-            setConnectTarget("custom");
+            openEdit(activeConnection);
           } else {
             openConnect(activeId ?? "");
           }
@@ -1084,6 +1101,7 @@ export function AIProviderSettings({
       {connectTarget !== null && (
         <div className="rounded-2xl border border-primary/25 bg-primary/[0.03] p-4 sm:p-5">
           <ProviderConnect
+            key={`${connectTarget}:${connectSession}`}
             initialProviderId={connectTarget || undefined}
             initialBaseUrl={
               editingConnection?.baseUrl ??
@@ -1131,8 +1149,7 @@ export function AIProviderSettings({
                 busy={busyId === connection.id}
                 onUse={() => void activateConnection(connection)}
                 onEdit={() => {
-                  setEditingConnection(connection);
-                  setConnectTarget("custom");
+                  openEdit(connection);
                 }}
                 onDelete={() => void deleteConnection(connection)}
               />
