@@ -448,6 +448,9 @@ _OPTIONAL_IMPORTS = {
     "sklearn_extra_trees": "sklearn.ensemble",
     "lightgbm": "lightgbm",
     "xgboost": "xgboost",
+    # Optional gradient-boosting wheel (python/requirements-quant-ml.txt). Kept
+    # optional because the wheel is large and the other two cover the same use.
+    "catboost": "catboost",
     # Optional deep learning (python/requirements-train.txt). Tabular MLP only.
     "torch_mlp": "torch",
 }
@@ -457,6 +460,7 @@ _OPTIONAL_TASKS = {
     "sklearn_extra_trees": ("classification", "regression"),
     "lightgbm": ("classification", "regression"),
     "xgboost": ("classification", "regression"),
+    "catboost": ("classification", "regression"),
     "torch_mlp": ("classification", "regression"),
 }
 
@@ -522,6 +526,10 @@ class _SklearnLikeAdapter(BaseModel):
             import xgboost as xgb
             cls = xgb.XGBClassifier if self._task == "classification" else xgb.XGBRegressor
             return cls(random_state=self.seed, **hp)
+        if self.family == "catboost":
+            from catboost import CatBoostClassifier, CatBoostRegressor  # noqa: PLC0415
+            cls = CatBoostClassifier if self._task == "classification" else CatBoostRegressor
+            return cls(random_seed=self.seed, verbose=False, allow_writing_files=False, **hp)
         raise MLError(MODEL_UNAVAILABLE, f"unknown optional family {self.family!r}", 503)
 
     def fit(self, X: np.ndarray, y: np.ndarray) -> "_SklearnLikeAdapter":

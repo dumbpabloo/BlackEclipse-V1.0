@@ -6,6 +6,23 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **feat(quant): the quant-library bridge puts established research libraries on
+  the existing agent registry.** Added `python/harness/quantlibs/` — a catalogue
+  (48 libraries: installed state, version, license, optional group, limitation),
+  bounded validation, adapters for indicators/derivatives/portfolio/backtesting/
+  performance/timeseries/optimisation/factors/features/ad-hoc ML, and eleven
+  `ql_*` tools registered on the ONE registry via `quantlibs/bootstrap.py` and
+  included in the Eclipse Agent allowlist. The native quant/stats/factors/ML
+  engines stay authoritative; library results are labelled research evidence and
+  persist nothing. Added CatBoost to the ML Lab's optional families, optional
+  dependency groups (`python/requirements-quant*.txt`), best-effort install in
+  `scripts/setup-python.js`, and `python/tests/test_quantlibs.py` (19 tests:
+  catalogue/validation, native fallback + pandas-ta parity, QuantLib vs
+  Black-Scholes and implied-vol round trip, portfolio normalization/native
+  agreement, deterministic and vectorbt backtests, quantstats/empyrical Sharpe
+  agreement, SciPy/CVXPY, chronological ML, Alphalens IC, sktime forecast,
+  registry error shape, end-to-end workflow). docs updated:
+  `docs/quant-libraries.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
 - **feat(quant): a run that cannot trade now says why, and a named indicator can
   no longer be swapped.** A validated spec can still be inert — one unreachable
   condition, and the backtest ends with nothing, reported as a flat "0 trades"
