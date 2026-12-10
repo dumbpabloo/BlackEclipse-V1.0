@@ -6,6 +6,12 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **refactor(settings): tab Broker connection.** Connections, autopilot
+  mandates and the add-broker form are now separate tabs, with the adapter
+  readiness panel and safety notice always visible. The nav copy/terms also name
+  the broker registry generically instead of claiming MetaTrader 5 only.
+  docs updated: `docs/CHANGELOG.md`.
+
 - **refactor(settings): tab Connections.** Binding a channel and reviewing the
   gateway's recent message activity are now Channels / Recent activity tabs; the
   gateway health strip stays visible on both.
