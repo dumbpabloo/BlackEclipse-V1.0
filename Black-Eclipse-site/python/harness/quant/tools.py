@@ -287,7 +287,7 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         # A conditional inventory request ("what strategies do we have? If none,
         # propose one.") is not permission to add a candidate when the catalog is
         # already populated. Refuse the write and send the model back to the list.
-        from ..quant_intent import catalog_only_turn  # noqa: PLC0415
+        from ..quant_intent import catalog_only_turn, requested_trade_side  # noqa: PLC0415
 
         if catalog_only_turn(str(getattr(ctx, "user_message", "") or "")):
             existing = store.list_strategies()
@@ -301,6 +301,48 @@ async def create_strategy(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
                         "status": "REFUSED",
                         "code": "STRATEGY_CATALOG_NOT_EMPTY",
                         "count": len(existing),
+                    },
+                )
+        # An explicit "short strategy" must not silently become a long-only spec.
+        # This is a typed refusal the model can correct in the same run, not a
+        # guess about intent.
+        side = requested_trade_side(str(getattr(ctx, "user_message", "") or ""))
+        if side == "short":
+            problems = []
+            if spec.rules.entry.short is None:
+                problems.append("rules.entry.short is empty")
+            if not spec.risk.allow_short:
+                problems.append("risk.allow_short is false")
+            if problems:
+                return (
+                    "This request asked for a SHORT strategy, but the spec is not "
+                    "short-capable: " + "; ".join(problems) + ". Populate "
+                    "rules.entry.short/rules.exit.short and set risk.allow_short=true, "
+                    "then call create_strategy again. (A long-only spec is not a valid "
+                    "answer to a short-strategy request.)",
+                    {
+                        "status": "REQUEST_MISMATCH",
+                        "code": "STRATEGY_SIDE_MISMATCH",
+                        "expected": "short",
+                        "problems": problems,
+                        "hint": "build the short side; do not substitute a long-only spec",
+                    },
+                )
+        elif side == "long":
+            problems = []
+            if spec.rules.entry.long is None:
+                problems.append("rules.entry.long is empty")
+            if not spec.risk.allow_long:
+                problems.append("risk.allow_long is false")
+            if problems:
+                return (
+                    "This request asked for a LONG strategy, but the spec is not "
+                    "long-capable: " + "; ".join(problems) + ".",
+                    {
+                        "status": "REQUEST_MISMATCH",
+                        "code": "STRATEGY_SIDE_MISMATCH",
+                        "expected": "long",
+                        "problems": problems,
                     },
                 )
         # Duplicate check AFTER schema validation, so an invalid spec still
