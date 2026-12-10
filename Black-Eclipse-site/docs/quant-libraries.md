@@ -187,14 +187,19 @@ import QuantLib as ql
 # ... a computation the agent could not express through one tool call ...
 ```
 
-`python/harness/code/execution.py` defines `SANDBOX_QUANT_ALLOWLIST`:
+`python/harness/code/quant_imports.py` defines `SANDBOX_QUANT_ALLOWLIST`:
 SciPy, statsmodels (+`statsmodels.api`), arch, hmmlearn, ruptures, PyWavelets,
 empyrical, vectorbt, backtesting.py, Backtrader, QuantLib, SymPy,
 pandas-ta-classic, TA-Lib, Numba, Bottleneck, Pandera, mlfinpy and tulipy. A
 curated library the program imports is **preloaded before the runtime guard
 installs**, so its init-time DLL/cache needs do not fight the sandbox; the guard
 is installed immediately afterwards and still denies network, processes,
-arbitrary native loading and file access outside the program's folder.
+arbitrary native loading and file access outside the program's folder. This is
+the same contract for the one-shot runner and the persistent analysis kernel
+(`code/kernel.py` uses the shared `analysis_env`/`preload_modules`). Because a
+guard cannot be uninstalled, the kernel pool respawns a conversation's kernel
+when a new program needs a library the live kernel was not started with — the
+warm process is reused only when its preload set already covers the program.
 
 Deliberately **not** on the sandbox import list:
 - `polars`, `pyarrow`, `duckdb` — their file readers run in native code the
