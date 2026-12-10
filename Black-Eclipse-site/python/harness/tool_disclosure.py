@@ -49,6 +49,39 @@ CORE_TOOLS = frozenset({
     "clarify",
 })
 
+#: Registry reads that must be bound to EVERY run that can reach a strategy,
+#: backtest or quant tool. A tool the agent can only find by guessing a verb is
+#: a routing failure: "create a strategy" surfaces build verbs and the registry
+#: stays invisible, so ``create_strategy`` mints a duplicate. These are
+#: read-only and cheap, and are protected from query ranking AND the bound-schema
+#: budget (see `_fit_bound_budget`).
+REGISTRY_TOOLS = frozenset({"list_strategies", "model_catalog"})
+
+#: Any one of these on the surface means the turn can reach the strategy
+#: registry, so the registry reads above are bound unconditionally.
+STRATEGY_REACH_TOOLS = frozenset({
+    "create_strategy", "load_strategy", "update_strategy", "validate_strategy",
+    "clone_strategy", "version_strategy", "archive_strategy", "archive_strategies",
+    "resolve_strategy", "run_backtest", "run_portfolio_backtest",
+    "run_event_driven_backtest", "run_vectorized_backtest", "run_walk_forward",
+    "run_out_of_sample_test", "optimize_parameters", "run_monte_carlo",
+    "run_sensitivity_analysis", "run_robustness_analysis",
+})
+
+
+def bind_registry_tools(allowed: Optional[set[str]], registry: Any) -> Optional[set[str]]:
+    """Bind the registry reads when the surface can reach a strategy engine.
+
+    Additive by design: it only adds a read-only tool that exists in the
+    registry. A surface that cannot reach strategy/backtest/quant stays exactly
+    as it was.
+    """
+    if allowed is None or not (set(allowed) & STRATEGY_REACH_TOOLS):
+        return allowed
+    names = set(getattr(registry, "names", lambda: [])())
+    extra = REGISTRY_TOOLS & names
+    return set(allowed) | extra if extra else allowed
+
 #: Catalogue tier budgets (estimated tokens). Tier 1 is the useful default;
 #: tier 2 drops descriptions; tier 3 names only domain counts.
 TIER1_TOKENS = 4_000
@@ -284,7 +317,7 @@ def _fit_bound_budget(
         tool = registry.get(name) if hasattr(registry, "get") else None
         if tool is not None and _must_bind(tool):
             must.add(name)
-    protected = must | (CORE_TOOLS & allowed)
+    protected = must | (CORE_TOOLS & allowed) | (REGISTRY_TOOLS & allowed)
     discretionary = [name for name in kept if name not in protected]
     if not discretionary:
         return kept, 0
@@ -330,6 +363,7 @@ def resolve_disclosure(
     from .tool_schema_load import install_tool_schema_load  # noqa: PLC0415
 
     install_tool_schema_load(registry)
+    allowed = bind_registry_tools(allowed, registry)
     mode = disclosure_mode(environ)
     threshold = disclosure_threshold_pct(environ)
     plan = DisclosurePlan(
@@ -453,10 +487,13 @@ __all__ = [
     "DEFAULT_MAX_READ_TOOLS",
     "DisclosurePlan",
     "FOCUS_READ_TOOLS",
+    "REGISTRY_TOOLS",
+    "STRATEGY_REACH_TOOLS",
     "TIER1_TOKENS",
     "TIER2_TOKENS",
     "TIER3_TOKENS",
     "apply_disclosure",
+    "bind_registry_tools",
     "build_catalogue",
     "catalogue_payload",
     "disclosure_mode",
