@@ -6,6 +6,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **refactor(settings): tab MCP Servers.** The server catalog, finance-workflow
+  templates, the security surface (secret vault, approvals, supply chain) and
+  setup diagnostics were one long page; they now sit on Servers / Workflows /
+  Vault & approvals / Diagnostics tabs. The workflow wizard jumps back to
+  Servers when you choose "Set up manually".
+  docs updated: `docs/CHANGELOG.md`.
+
 - **refactor(settings): tab Investor Eye.** The feature map, keyless event
   sources and the optional AIS/maritime key now sit on Feature map / Event
   sources / Maritime tabs (`InvestorEyeHubSection`) instead of one scroll.
