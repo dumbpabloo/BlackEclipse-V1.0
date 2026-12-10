@@ -1505,6 +1505,13 @@ silently dropped.
   with a venue hint. A bare multi-listed ticker is retried once with `US` rather
   than failing the backtest. Verified offline: `run_backtest` on
   `spy_ema20_100_trend_v2` ran from cache with the bridge down.
+- **A qualified series resolves without guessing.** A strategy is keyed by the
+  canonical ticker (`AAPL`) while a dataset may still be keyed by the
+  exchange-qualified form it arrived in (`AAPL.US`, `US:AAPL`).
+  `BacktestEngine._resolve_series` resolves that fallback **only when exactly one
+  dataset series matches**; two venues for one ticker raises `MissingData` naming
+  the candidates rather than merging their prices. Higher timeframes are looked
+  up by the dataset's own key, so MTF survives the translation.
 - **One exit per bar.** A time stop and an exit signal can both fire on the same
   bar. `_submit_exit` now cancels protective legs, then refuses a second exit
   while one is pending; previously both filled and flipped a short-only SPY
