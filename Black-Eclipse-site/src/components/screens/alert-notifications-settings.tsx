@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TabBar } from "@/components/ui/tab-bar";
 import { cn } from "@/lib/utils";
 import { SectionHeader, Toggle } from "./settings-ui";
 import { useSoundStore } from "@/lib/sounds";
@@ -117,6 +118,10 @@ export function AlertNotificationsPanel() {
   const [newsTickers, setNewsTickers] = useState("");
   const [newsMessage, setNewsMessage] = useState<string | null>(null);
   const [savingNews, setSavingNews] = useState(false);
+  // Delivery is three separate decisions: which external channels fire, what
+  // counts as news-worthy, and how this computer notifies you. They used to
+  // share one long card.
+  const [tab, setTab] = useState<"channels" | "news" | "desktop">("channels");
 
   const NEWS_CATEGORIES = [
     "CENTRAL BANKS", "INFLATION", "JOBS", "ECONOMIC", "GEOPOLITICS",
@@ -269,12 +274,21 @@ export function AlertNotificationsPanel() {
         }
       />
 
-      <div className="rounded-2xl border border-white/10 dark:border-white/5 glass-card p-5 md:p-6 space-y-4">
-        <label className="flex items-center gap-2 text-xs cursor-pointer">
-          <input type="checkbox" checked={inApp} onChange={(e) => setInApp(e.target.checked)} className="accent-[hsl(var(--primary))]" />
-          In-app notices (always recorded to history regardless)
-        </label>
+      <TabBar
+        items={[
+          { id: "channels", label: "Channels", icon: Bell },
+          { id: "news", label: "News alerts", icon: Newspaper },
+          { id: "desktop", label: "Desktop & sounds", icon: Monitor },
+        ]}
+        activeId={tab}
+        onChange={(id) => setTab(id as typeof tab)}
+        variant="subtle"
+        wrap
+      />
 
+      <div className="rounded-2xl border border-white/10 dark:border-white/5 glass-card p-5 md:p-6 space-y-4">
+        {tab === "desktop" && (
+        <>
         <div className="rounded-xl border border-border/30 p-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -360,7 +374,11 @@ export function AlertNotificationsPanel() {
             Volume, test buttons, voice packs and custom clips live in Settings › Sound › Notifications &amp; alarms.
           </p>
         </div>
+        </>
+        )}
 
+        {tab === "news" && (
+        <>
         <div className="rounded-xl border border-border/30 p-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -559,6 +577,15 @@ export function AlertNotificationsPanel() {
             {newsMessage && <span className="text-xs text-muted-foreground">{newsMessage}</span>}
           </div>
         </div>
+        </>
+        )}
+
+        {tab === "channels" && (
+        <>
+        <label className="flex items-center gap-2 text-xs cursor-pointer">
+          <input type="checkbox" checked={inApp} onChange={(e) => setInApp(e.target.checked)} className="accent-[hsl(var(--primary))]" />
+          In-app notices (always recorded to history regardless)
+        </label>
 
         {Object.entries(CHANNEL_FIELDS).map(([id, fields]) => {
           const st = statusFor(id);
@@ -621,6 +648,8 @@ export function AlertNotificationsPanel() {
           </Button>
           {message && <span className="text-xs text-muted-foreground">{message}</span>}
         </div>
+        </>
+        )}
       </div>
     </div>
   );
