@@ -15,9 +15,9 @@ import { confirmDialog } from "@/lib/ui/confirm-dialog";
 import { notifyLlmConfigChanged } from "@/lib/agent/llm-config-events";
 import {
   Cog, Bot, Globe2, Newspaper, Palette, Database,
-  Trash2, RotateCcw, Check, Activity, ShieldCheck,
+  Check, Activity, ShieldCheck,
   ChevronRight, Cpu,
-  CircleDashed, RefreshCcw, Boxes, PanelLeft, Eye as EyeIcon,
+  RefreshCcw, Boxes, PanelLeft, Eye as EyeIcon,
   Loader2, Search, AlertCircle, Volume2, BarChart3, Download,
   GitBranch, Plug, Handshake, ChatsCircle, Wallet, UsersThree,
 } from "@/lib/icons";
@@ -53,8 +53,6 @@ const AlertNotificationsPanel = dynamic(() => import("./alert-notifications-sett
 const AnalyticsSettingsPanel = dynamic(() => import("./analytics-settings").then((m) => m.AnalyticsSettingsPanel), { ssr: false, loading: PanelFallback });
 const SidebarSettingsPanel = dynamic(() => import("./sidebar-settings").then((m) => m.SidebarSettingsPanel), { ssr: false, loading: PanelFallback });
 const DataSourcesPanel = dynamic(() => import("./data-sources-panel").then((m) => m.DataSourcesPanel), { ssr: false, loading: PanelFallback });
-const SetupDangerZone = dynamic(() => import("./setup-danger-zone").then((m) => m.SetupDangerZone), { ssr: false, loading: PanelFallback });
-const FeaturePacksSettings = dynamic(() => import("@/components/settings/feature-packs-settings").then((m) => m.FeaturePacksSettings), { ssr: false, loading: PanelFallback });
 const FinancialDataConsole = dynamic(() => import("./financial-data-console").then((m) => m.FinancialDataConsole), { ssr: false, loading: PanelFallback });
 const MCPSettingsPanel = dynamic(() => import("./mcp-settings").then((m) => m.MCPSettingsPanel), { ssr: false, loading: PanelFallback });
 const SecuritySettingsPanel = dynamic(() => import("./security-settings").then((m) => m.SecuritySettingsPanel), { ssr: false, loading: PanelFallback });
@@ -74,6 +72,7 @@ const AIProviderSettings = dynamic(() => import("./ai-provider-settings").then((
 const AgentsSettingsPanel = dynamic(() => import("@/components/settings/agents-settings").then((m) => m.AgentsSettingsPanel), { ssr: false, loading: PanelFallback });
 const PersonaSettingsPanel = dynamic(() => import("@/components/settings/personas-settings").then((m) => m.PersonaSettingsPanel), { ssr: false, loading: PanelFallback });
 const NewsHubSection = dynamic(() => import("./settings-hub-sections").then((m) => m.NewsHubSection), { ssr: false, loading: PanelFallback });
+const DataHubSection = dynamic(() => import("./settings-hub-sections").then((m) => m.DataHubSection), { ssr: false, loading: PanelFallback });
 const SearchRetrievalSettings = dynamic(() => import("./search-retrieval-settings").then((m) => m.SearchRetrievalSettings), { ssr: false, loading: PanelFallback });
 const UpdatesSettingsPanel = dynamic(() => import("./updates-settings").then((m) => m.UpdatesSettingsPanel), { ssr: false, loading: PanelFallback });
 
@@ -1129,27 +1128,7 @@ export function Settings({
                   title="Data & Storage"
                   description="Add optional components, and clear locally stored chats, watchlists, or portfolio data from this device."
                 />
-                <Panel className="p-5 md:p-6">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <Button variant="outline" size="sm" className="cursor-pointer justify-start rounded-xl" onClick={() => clearStorage(["chats_guest"], "all chats")}>
-                      <Trash2 className="w-4 h-4 mr-1" /> Clear Chats
-                    </Button>
-                    <Button variant="outline" size="sm" className="cursor-pointer justify-start rounded-xl" onClick={() => clearStorage(["watchlist_guest"], "your watchlist")}>
-                      <Trash2 className="w-4 h-4 mr-1" /> Clear Watchlist
-                    </Button>
-                    <Button variant="outline" size="sm" className="cursor-pointer justify-start rounded-xl" onClick={() => clearStorage(["portfolio_tx_guest", "portfolio_alerts_guest"], "your portfolio")}>
-                      <Trash2 className="w-4 h-4 mr-1" /> Clear Portfolio
-                    </Button>
-                    <Button variant="outline" size="sm" className="cursor-pointer justify-start rounded-xl text-rose-400 hover:text-rose-300 hover:border-rose-500/40 hover:bg-rose-500/10" onClick={() => clearStorage(["chats_guest", "watchlist_guest", "portfolio_tx_guest", "portfolio_alerts_guest"], "all local data")}>
-                      <RotateCcw className="w-4 h-4 mr-1" /> Reset All Local Data
-                    </Button>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground mt-4 flex items-center gap-1.5">
-                    <CircleDashed className="w-3 h-3" /> Cleared data is removed from this browser only.
-                  </p>
-                </Panel>
-                <FeaturePacksSettings />
-                <SetupDangerZone />
+                <DataHubSection onClear={clearStorage} />
               </div>
             )}
 
