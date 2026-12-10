@@ -1,7 +1,7 @@
 ---
 title: Slash Commands
 status: Current
-last-verified: 2026-11-25
+last-verified: 2026-12-09
 ---
 
 # Slash Commands
@@ -21,7 +21,7 @@ command**. There are three kinds, and the distinction is the whole design:
 - **Routed commands** (`/skills`, `/status`, `/market`, â€¦) are executed by the
   **shared command router** and return a rendered result immediately. They never
   open an LLM turn.
-- **Agent-turn commands** (`/skill`, `/anatomy`, `/visual`, `/deck`) rewrite the chat
+- **Agent-turn commands** (`/skill`, `/anatomy`, `/visual`, `/deck`, `/subagents`) rewrite the chat
   query into a directive and run as a **normal agent turn**, so the chatbot does
   the work (and streaming + conversation history are preserved). `/skill <name>
   <what it should do>` tells Eclipse to author a new reusable skill; `/anatomy
@@ -36,6 +36,38 @@ Profile commands exist because the alternative â€” asking a classifier to i
 this a coding request?" from prose â€” is fuzzy. The set of profile commands is
 deliberately tiny. Agent-turn commands run under the **default** profile (no
 classifier narrowing) so the write-capable `skill_create` tool stays bound.
+
+## `/subagents` — bounded swarm orchestration
+
+`/subagents <goal>` is the user-facing front door to the existing delegation
+engine. It does **not** start a new agent loop: it rewrites the turn into a
+directive and the normal Eclipse agent calls the `delegate` tool (registered in
+`python/harness/code/tools.py`, implemented in `delegation_tools.py`) once, then
+synthesizes the result. Per-part progress still arrives through the real
+`delegation.*` events rendered by `parallel-agents-panel.tsx`.
+
+```
+/subagents <goal> [--mode auto|split|best_of] [--parts 2-4]
+           [--agents research,valuation,risk] [--isolate] [--background]
+```
+
+- **`split`** (default for independent work) runs 2–4 children, one outcome each.
+- **`best_of`** runs the same goal 2–4 ways and compares the verified results.
+- **`--agents`** maps short roster names (`research`, `valuation`, `risk`, …) to
+  the registered specialist ids (`research-agent`, …); unknown ids pass through
+  so a custom preset is never silently rewritten.
+- **`--isolate`** gives writing parts a disposable worktree; the parent receives
+  a diff, never an auto-merge.
+- **`--background`** uses `delegate_async` only when
+  `HARNESS_ASYNC_DELEGATION` is enabled; otherwise the answer says background
+  delegation is off and runs synchronously. It never claims a job started.
+
+The rewrite lives in `command-agent.ts` (`agent.subagents`). It deliberately
+enforces the same honesty rules as the engine: at most 4 parts, depth 2, no
+duplicate goals, no nested swarm unless a part genuinely needs it, and no claim
+repeated without a checkable handle. `/subagents` is read-orchestration — any
+write a part requests still goes through the normal approval gate. With no goal
+it returns a usage card and spawns nothing.
 
 ## The contract
 

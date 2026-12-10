@@ -6,6 +6,19 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-09
 
+- **feat(chat): `/subagents` runs a bounded agent swarm for one goal.** The new
+  agent-turn command (alias `/swarm`) rewrites the turn into a directive and
+  makes ONE `delegate` call: `split` for independent parts (2–4) or `best_of` for
+  competing approaches, with optional specialist ids, worktree isolation and
+  conditional `delegate_async`. It reuses the existing delegation engine and
+  parallel-agents panel — no new agent loop, no raised caps, no privilege
+  inheritance — and with no goal it returns usage and spawns nothing. The
+  delegation prompt guide now explains `split` vs `best_of` and specialist
+  routing. Tests: `command-agent.test.ts` (5 new cases) plus the full Vitest
+  suite; `tsc --noEmit` and 145 Python prompt/delegation tests pass.
+  docs updated: `docs/harness/slash-commands.md`,
+  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
 - **chore(updates): publish v0.4.38 through the release train.** The train built
   the release commit in **16.1 min** (Windows 11.4, macOS 5.5, including the
   macOS queue) and `release:publish` created the tag + draft from that run,

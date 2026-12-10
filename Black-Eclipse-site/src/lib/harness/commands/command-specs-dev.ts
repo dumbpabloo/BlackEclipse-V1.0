@@ -1,6 +1,7 @@
 // ─── Dev command specs ────────────────────────────────────────────────────────
 // Extracted from command-registry.ts to keep the canonical catalog under its
-// size ratchet: /rollback (file checkpoints) and /terminal (host shell).
+// size ratchet: /rollback (file checkpoints), /terminal (host shell) and
+// /subagents (bounded agent swarm).
 
 import type { CommandSpec } from "./command-registry";
 
@@ -80,5 +81,60 @@ const TERMINAL: CommandSpec = {
   ],
 };
 
-  return [ROLLBACK, TERMINAL];
+const SUBAGENTS: CommandSpec = {
+  id: "runtime.subagents",
+  name: "subagents",
+  aliases: ["swarm"],
+  summary: "Split a goal across a bounded swarm of agents and synthesize the result.",
+  description:
+    "Plan a task as independent parts and run them in parallel through the existing delegation engine " +
+    "(at most 4 parts, depth 2), then synthesize one answer. `--mode best_of` tries the same goal several " +
+    "ways and compares the verified results instead. Read-only orchestration: any write a part requests " +
+    "still goes through the normal approval gate. With no goal, shows usage and the current caps.",
+  category: "runtime",
+  tags: ["agents", "delegation", "parallel", "swarm"],
+  version: V,
+  status: "available",
+  args: [{ name: "goal", description: "The task the swarm should achieve.", variadic: true }],
+  flags: [
+    {
+      name: "mode",
+      description: "How to run the swarm.",
+      type: "string",
+      values: ["auto", "split", "best_of"],
+      default: "auto",
+    },
+    { name: "parts", description: "How many independent parts or attempts (2–4).", type: "number" },
+    {
+      name: "agents",
+      description: "Comma-separated specialist agent ids to prefer (e.g. research,valuation,risk).",
+      type: "string",
+    },
+    {
+      name: "isolate",
+      description: "Give writing parts a disposable worktree; the parent gets a diff, never an auto-merge.",
+      type: "boolean",
+    },
+    {
+      name: "background",
+      description: "Run the swarm in the background (requires async delegation to be enabled).",
+      type: "boolean",
+    },
+  ],
+  handler: { type: "agent", target: "agent.subagents" },
+  permissions: { approval: "none" },
+  risk: "low",
+  executionMode: "sync",
+  timeoutMs: 120_000,
+  idempotent: false,
+  output: { type: "response", summary: "A plan, live per-part progress, and one synthesized answer." },
+  examples: [
+    "/subagents review NVDA across fundamentals, valuation and risk",
+    "/subagents --mode best_of pick the best caching strategy for the watchlist",
+    "/subagents --parts 3 --agents research,valuation compare three suppliers",
+    "/subagents",
+  ],
+};
+
+  return [ROLLBACK, TERMINAL, SUBAGENTS];
 }

@@ -91,4 +91,46 @@ describe("buildAgentInstruction", () => {
     expect(bare.command).toBe("visual");
     expect(bare.instruction).toMatch(/ask the user/i);
   });
+
+  it("rewrites /subagents into a bounded swarm directive", () => {
+    const cmd = buildAgentInstruction("/subagents review NVDA across fundamentals, valuation and risk")!;
+    expect(cmd.command).toBe("subagents");
+    expect(cmd.instruction).toContain("review NVDA across fundamentals, valuation and risk");
+    expect(cmd.instruction).toContain("delegate");
+    expect(cmd.instruction).toContain("split");
+    expect(cmd.instruction).toContain("best_of");
+    expect(cmd.instruction).toContain("aggregate");
+    expect(cmd.instruction).toContain("4 children");
+    expect(cmd.instruction).toMatch(/unconfirmed/i);
+  });
+
+  it("asks for a goal and spawns nothing when /subagents is bare", () => {
+    const cmd = buildAgentInstruction("/subagents")!;
+    expect(cmd.command).toBe("subagents");
+    expect(cmd.instruction).toMatch(/do not spawn anything/i);
+    expect(cmd.instruction).toContain("--mode");
+    expect(cmd.instruction).toContain("depth 2");
+  });
+
+  it("honours /subagents mode, parts, specialists and isolation", () => {
+    const cmd = buildAgentInstruction(
+      "/subagents --mode best_of --parts 9 --agents research,valuation --isolate pick the best cache",
+    )!;
+    expect(cmd.instruction).toContain("Mode: best_of");
+    expect(cmd.instruction).toContain("Requested parts: 4");
+    expect(cmd.instruction).toContain("research-agent, valuation-agent");
+    expect(cmd.instruction).toContain("isolated: true");
+    expect(cmd.instruction).toMatch(/never claim a merge/i);
+  });
+
+  it("warns that background is conditional on the async tool", () => {
+    const cmd = buildAgentInstruction("/subagents --background mine the filings")!;
+    expect(cmd.instruction).toContain("delegate_async");
+    expect(cmd.instruction).toMatch(/never claim a background job started/i);
+  });
+
+  it("resolves the swarm alias", () => {
+    expect(resolveCommand("swarm")?.id).toBe("runtime.subagents");
+    expect(buildAgentInstruction("/swarm compare two suppliers")!.command).toBe("subagents");
+  });
 });
