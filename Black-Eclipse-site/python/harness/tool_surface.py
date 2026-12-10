@@ -20,7 +20,7 @@ import uuid
 from typing import Any, Optional
 
 from .tool_bm25 import rank_tools
-from .tool_disclosure import CORE_TOOLS, disclosure_mode
+from .tool_disclosure import CORE_TOOLS, REGISTRY_TOOLS, bind_registry_tools, disclosure_mode
 from .code.policy import CODING_EXTRA_ENV
 
 # Always bound when disclosure narrows: the discovery pair, the output pager, the
@@ -55,12 +55,13 @@ def lazy_tool_surface(
     """
     if not lazy_tools_enabled() or allowed is None:
         return allowed
+    allowed = bind_registry_tools(allowed, registry)
     kept: set[str] = set()
     for name in allowed:
         tool = registry.get(name) if hasattr(registry, "get") else None
         if tool is None or getattr(tool, "permission", "read") != "read":
             kept.add(name)
-    return kept | (LAZY_CORE_TOOLS & set(allowed))
+    return kept | (LAZY_CORE_TOOLS & set(allowed)) | (REGISTRY_TOOLS & set(allowed))
 
 
 def _tool_row(tool: Any, *, include_schema: bool) -> dict[str, Any]:
