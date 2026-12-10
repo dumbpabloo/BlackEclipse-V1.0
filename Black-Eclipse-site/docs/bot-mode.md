@@ -34,16 +34,27 @@ dialog owns Escape).
   tone, face shape, anime-style eyes with an iris colour, brows/nose/mouth, hair
   and facial hair, professional outfits and fabrics,
   glasses/headsets/chest/jewellery details, age (adult/young adult/teen) and
-  presentation. The 31 role presets run in the order women → men → young women →
-  young men → teen girls → teen boys (18 feminine) with no visible group labels.
+  presentation. The 31 role presets (`pixel-templates.ts`) run in the order
+  women → men → young women → young men → teen girls → teen boys (18 feminine)
+  with no visible group labels.
   Feminine presets get thinner brows, outer lashes, a skin-derived lip tint,
   a warm blush and long/bob/bun/ponytail silhouettes; teens get a rounder jaw,
-  narrower shoulders and larger eyes. The face is a 22px-wide head with a soft
-  cheek contour, forehead/cheek light and an under-jaw shadow; hair is one dome
-  (the hairline is its last row) with tapered side curtains, a crown highlight
-  and a shadow at the inner edge. Eyes are a lash + sclera + 4px iris with pupil,
-  catch-light and a lid shadow. No background plate is drawn; the portrait stays
-  transparent.
+  narrower shoulders and larger eyes. The portrait is a **true 64×64 pixel grid**
+  (`pixel-art.ts`) compiled by `pixel-avatar.tsx` into one SVG path per colour
+  with hard edges (`shapeRendering="crispEdges"`). The head is 32×36 (x16–47,
+  y6–42), so features survive small surfaces; below 44px the renderer switches
+  to a head-only viewBox (`10 0 44 44`) so list rows and chat chips stay
+  readable instead of shrinking the whole bust. All **31 hairstyles** are
+  authored as pixel primitives (crown, fringe, side locks, and extras such as
+  bun/ponytail/braid/dreads/puffs), and all **30 outfits** map through
+  `PIXEL_OUTFIT_PRESETS` to one of ten silhouettes plus its jacket/shirt/accent
+  colours and fabric. `randomPixelSpec` picks the suit first and adopts its
+  palette, so a generated bot never wears a clashing cloth. The wizard previews
+  the head (or the full bust for outfits/fabrics) at 46px and applies each
+  outfit's palette in the tile, so every option is visibly different before it is
+  picked. There are **30 skin tones** (porcelain → onyx). No background plate is
+  drawn; the portrait stays transparent. The character is client-side identity
+  (localStorage, keyed by bot id), not a field on the automation definition.
 - **Brain**: a live agent preset (built-ins + the operator's Settings › Agents
   presets), a saved Graph Studio workflow, or a saved quant **strategy** version.
   A workflow bot's message becomes the graph run's Start value. A strategy bot

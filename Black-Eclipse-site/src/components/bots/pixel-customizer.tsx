@@ -16,7 +16,23 @@ import { LivePixelAvatar } from './live-pixel-avatar';
 import {
   PIXEL_ACCENT_COLORS,
   PIXEL_AGE_COUNT,
+  PIXEL_AGE_LABELS,
   PIXEL_BROW_COUNT,
+  PIXEL_BROW_LABELS,
+  PIXEL_BUILD_LABELS,
+  PIXEL_CHEST_LABELS,
+  PIXEL_EYE_LABELS,
+  PIXEL_EYEWEAR_LABELS,
+  PIXEL_FACE_LABELS,
+  PIXEL_FACIAL_HAIR_LABELS,
+  PIXEL_HAIR_LABELS,
+  PIXEL_HEADSET_LABELS,
+  PIXEL_JEWELRY_LABELS,
+  PIXEL_MOUTH_LABELS,
+  PIXEL_NOSE_LABELS,
+  PIXEL_OUTFIT_LABELS,
+  PIXEL_PATTERN_LABELS,
+  PIXEL_PRESENTATION_LABELS,
   PIXEL_BUILD_COUNT,
   PIXEL_CHEST_COUNT,
   PIXEL_EYE_COLORS,
@@ -32,6 +48,7 @@ import {
   PIXEL_NOSE_COUNT,
   PIXEL_OUTFIT_COLORS,
   PIXEL_OUTFIT_COUNT,
+  PIXEL_OUTFIT_PRESETS,
   PIXEL_PATTERN_COUNT,
   PIXEL_PRESENTATION_COUNT,
   PIXEL_ROLE_GROUPS,
@@ -99,6 +116,26 @@ const STEPS: Step[] = [
   },
 ];
 
+/** Human names per part, shown as the tile tooltip. */
+const PART_NAMES: Partial<Record<PartKey, ReadonlyArray<string>>> = {
+  build: PIXEL_BUILD_LABELS,
+  age: PIXEL_AGE_LABELS,
+  presentation: PIXEL_PRESENTATION_LABELS,
+  face: PIXEL_FACE_LABELS,
+  hair: PIXEL_HAIR_LABELS,
+  brows: PIXEL_BROW_LABELS,
+  eyes: PIXEL_EYE_LABELS,
+  nose: PIXEL_NOSE_LABELS,
+  mouth: PIXEL_MOUTH_LABELS,
+  facialHair: PIXEL_FACIAL_HAIR_LABELS,
+  outfit: PIXEL_OUTFIT_LABELS,
+  pattern: PIXEL_PATTERN_LABELS,
+  eyewear: PIXEL_EYEWEAR_LABELS,
+  headset: PIXEL_HEADSET_LABELS,
+  chest: PIXEL_CHEST_LABELS,
+  jewelry: PIXEL_JEWELRY_LABELS,
+};
+
 function OptionStrip({
   label,
   count,
@@ -106,6 +143,8 @@ function OptionStrip({
   spec,
   part,
   onSelect,
+  crop = 'head',
+  preview,
 }: {
   label: string;
   count: number;
@@ -113,7 +152,12 @@ function OptionStrip({
   spec: PixelSpec;
   part: PartKey;
   onSelect: (index: number) => void;
+  /** Head crop keeps hair/eye/nose differences readable in a small tile. */
+  crop?: 'head' | 'full';
+  /** Optional tile-spec builder (outfits must show their own palette). */
+  preview?: (index: number) => PixelSpec;
 }) {
+  const names = PART_NAMES[part];
   return (
     <div className="space-y-2">
       <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">
@@ -128,15 +172,20 @@ function OptionStrip({
               type="button"
               onClick={() => onSelect(i)}
               aria-pressed={active}
-              title={`${label} ${i + 1}`}
+              aria-label={names?.[i] ?? `${label} ${i + 1}`}
+              title={names?.[i] ?? `${label} ${i + 1}`}
               className={cn(
-                'flex h-12 w-12 items-center justify-center rounded-xl border transition-colors cursor-pointer',
+                'flex h-14 w-14 items-center justify-center rounded-xl border transition-colors cursor-pointer',
                 active
                   ? 'border-white/40 bg-white/[0.10]'
                   : 'border-transparent bg-white/[0.03] hover:bg-white/[0.07]',
               )}
             >
-              <PixelAvatar spec={{ ...spec, [part]: i }} size={38} />
+              <PixelAvatar
+                spec={preview ? preview(i) : { ...spec, [part]: i }}
+                size={46}
+                crop={crop}
+              />
             </button>
           );
         })}
@@ -309,7 +358,37 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
                 selected={spec.outfit}
                 spec={spec}
                 part="outfit"
-                onSelect={(index) => onChange({ ...spec, outfit: index })}
+                crop="full"
+                preview={(index) => {
+                  const preset = PIXEL_OUTFIT_PRESETS[index];
+                  return preset
+                    ? {
+                        ...spec,
+                        outfit: index,
+                        outfitColor: preset.jacket,
+                        shirtColor: preset.shirt,
+                        accentColor: preset.accent,
+                        pattern: preset.pattern,
+                      }
+                    : { ...spec, outfit: index };
+                }}
+                onSelect={(index) => {
+                  // Picking one of the 30 reference suits also applies its cloth
+                  // colours and fabric; the colour rows below can then override them.
+                  const preset = PIXEL_OUTFIT_PRESETS[index];
+                  onChange({
+                    ...spec,
+                    outfit: index,
+                    ...(preset
+                      ? {
+                          outfitColor: preset.jacket,
+                          shirtColor: preset.shirt,
+                          accentColor: preset.accent,
+                          pattern: preset.pattern,
+                        }
+                      : {}),
+                  });
+                }}
               />
               <OptionStrip
                 label={t('bots.pixel.pattern')}
@@ -317,6 +396,7 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
                 selected={spec.pattern}
                 spec={spec}
                 part="pattern"
+                crop="full"
                 onSelect={(index) => onChange({ ...spec, pattern: index })}
               />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

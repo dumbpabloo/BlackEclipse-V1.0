@@ -69,13 +69,13 @@ export const PIXEL_BUILD_COUNT = 4;
 export const PIXEL_AGE_COUNT = 3;
 export const PIXEL_PRESENTATION_COUNT = 3;
 export const PIXEL_FACE_COUNT = 6;
-export const PIXEL_HAIR_COUNT = 11;
+export const PIXEL_HAIR_COUNT = 31;
 export const PIXEL_BROW_COUNT = 5;
 export const PIXEL_EYE_COUNT = 8;
 export const PIXEL_NOSE_COUNT = 5;
 export const PIXEL_MOUTH_COUNT = 5;
 export const PIXEL_FACIAL_HAIR_COUNT = 6;
-export const PIXEL_OUTFIT_COUNT = 8;
+export const PIXEL_OUTFIT_COUNT = 30;
 export const PIXEL_PATTERN_COUNT = 4;
 export const PIXEL_EYEWEAR_COUNT = 3;
 export const PIXEL_HEADSET_COUNT = 4;
@@ -87,8 +87,13 @@ export const PIXEL_AGE_LABELS = ['Adult', 'Young adult', 'Teen'] as const;
 export const PIXEL_PRESENTATION_LABELS = ['Neutral', 'Feminine', 'Masculine'] as const;
 export const PIXEL_FACE_LABELS = ['Oval', 'Square', 'Round', 'Angular', 'Heart', 'Long'] as const;
 export const PIXEL_HAIR_LABELS = [
-  'Bald', 'Short', 'Side part', 'Slick back', 'Undercut', 'Bob',
-  'Bun', 'Ponytail', 'Long', 'Curly', 'Afro',
+  'Bald',
+  'Short Crop', 'Side Part', 'Pompadour', 'Bob Cut', 'Pixie Cut', 'Slick Back',
+  'Undercut', 'Ponytail', 'Curly Afro', 'Wavy Lob', 'Spiky Hair', 'Classic Bun',
+  'Messy Shag', 'Buzz Cut', 'French Braid', 'Long Waves', 'Side Sweep', 'High Fade',
+  'Double Buns', 'Short Curls', 'Curtain Bangs', 'Silver Mature', 'Short Bob',
+  'Dreadlocks', 'Swept Up', 'Twin Tails', 'Combover', 'Afro Puff', 'Wavy Medium',
+  'Eclipse Spikes',
 ] as const;
 export const PIXEL_BROW_LABELS = ['Natural', 'Straight', 'Arched', 'Thick', 'Concerned'] as const;
 export const PIXEL_EYE_LABELS = ['Neutral', 'Anime', 'Sharp', 'Soft', 'Cat', 'Wide', 'Tired', 'Almond'] as const;
@@ -98,9 +103,58 @@ export const PIXEL_FACIAL_HAIR_LABELS = [
   'Clean', 'Stubble', 'Moustache', 'Goatee', 'Short beard', 'Full beard',
 ] as const;
 export const PIXEL_OUTFIT_LABELS = [
-  'Suit', 'Shirt + tie', 'Blazer', 'Waistcoat', 'Turtleneck',
-  'Cardigan', 'Quarter-zip', 'Blouse',
+  'Navy Suit', 'Charcoal Suit', 'Black Suit', 'Pindot Suit', 'Grey Blazer',
+  'Pinstripe Suit', 'Double-Breasted', 'Brown Tweed', 'Tan Suit', 'Teal Blazer',
+  'Burgundy Blazer', 'Olive Suit', 'Vest & Tie', 'Navy Vest', 'Three-Piece Suit',
+  'Tuxedo Suit', 'Striped Shirt & Tie', 'Cardigan Suit', 'Office Blazer',
+  'Banker Suit', 'Investor Suit', 'Auditor Tweed', 'Founder Blazer',
+  'Executive Suit', 'Junior Suit', 'Senior Suit', 'Cream Blazer',
+  'Chevron Suit', 'Trader Shirt & Vest', 'Eclipse Suit',
 ] as const;
+
+export type PixelOutfitSilhouette =
+  | 'suit' | 'shirtTie' | 'vestTie' | 'vest' | 'threePiece'
+  | 'tuxedo' | 'double' | 'cardigan' | 'shirtVest' | 'blazer';
+
+/** The 30 reference suits: silhouette + default cloth colours + fabric. */
+export const PIXEL_OUTFIT_PRESETS: ReadonlyArray<{
+  silhouette: PixelOutfitSilhouette;
+  jacket: string;
+  shirt: string;
+  accent: string;
+  pattern: number;
+}> = [
+  { silhouette: 'suit', jacket: '#1f3a5f', shirt: '#f8fafc', accent: '#7f1d1d', pattern: 0 },      // Navy
+  { silhouette: 'suit', jacket: '#33363d', shirt: '#f8fafc', accent: '#2f4f7f', pattern: 0 },      // Charcoal
+  { silhouette: 'suit', jacket: '#15171c', shirt: '#f8fafc', accent: '#111827', pattern: 0 },      // Black
+  { silhouette: 'suit', jacket: '#2b3340', shirt: '#f8fafc', accent: '#d4a017', pattern: 1 },      // Pindot
+  { silhouette: 'blazer', jacket: '#6b7280', shirt: '#f8fafc', accent: '#d4a017', pattern: 0 },    // Grey blazer
+  { silhouette: 'suit', jacket: '#243447', shirt: '#f8fafc', accent: '#2f4f7f', pattern: 1 },      // Pinstripe
+  { silhouette: 'double', jacket: '#1e2a44', shirt: '#f8fafc', accent: '#7f1d1d', pattern: 0 },    // Double-breasted
+  { silhouette: 'suit', jacket: '#6b4a2f', shirt: '#f5ecd8', accent: '#8a5634', pattern: 2 },      // Brown tweed
+  { silhouette: 'suit', jacket: '#b08968', shirt: '#f8fafc', accent: '#6b4a2f', pattern: 0 },      // Tan
+  { silhouette: 'blazer', jacket: '#0f5f56', shirt: '#f8fafc', accent: '#d4a017', pattern: 0 },    // Teal blazer
+  { silhouette: 'blazer', jacket: '#7f1d1d', shirt: '#f8fafc', accent: '#d4a017', pattern: 0 },    // Burgundy
+  { silhouette: 'suit', jacket: '#4d5a2f', shirt: '#f5ecd8', accent: '#3f4a26', pattern: 0 },      // Olive
+  { silhouette: 'vestTie', jacket: '#3b3f46', shirt: '#f8fafc', accent: '#7f1d1d', pattern: 0 },   // Vest & tie
+  { silhouette: 'vest', jacket: '#1f3a5f', shirt: '#dbeafe', accent: '#2f4f7f', pattern: 0 },      // Navy vest
+  { silhouette: 'threePiece', jacket: '#2b2f36', shirt: '#f8fafc', accent: '#111827', pattern: 0 },// Three-piece
+  { silhouette: 'tuxedo', jacket: '#15171c', shirt: '#f8fafc', accent: '#111827', pattern: 0 },    // Tuxedo
+  { silhouette: 'shirtTie', jacket: '#dbeafe', shirt: '#dbeafe', accent: '#2f4f7f', pattern: 1 },  // Striped shirt
+  { silhouette: 'cardigan', jacket: '#4b5563', shirt: '#f8fafc', accent: '#d4a017', pattern: 0 },  // Cardigan
+  { silhouette: 'blazer', jacket: '#2b2f36', shirt: '#f8fafc', accent: '#d4a017', pattern: 0 },    // Office blazer
+  { silhouette: 'suit', jacket: '#1e3a5f', shirt: '#f8fafc', accent: '#d4a017', pattern: 0 },      // Banker
+  { silhouette: 'suit', jacket: '#2f3a4a', shirt: '#dbeafe', accent: '#94a3b8', pattern: 1 },      // Investor
+  { silhouette: 'suit', jacket: '#5b5343', shirt: '#f5ecd8', accent: '#3f3a2f', pattern: 2 },      // Auditor tweed
+  { silhouette: 'blazer', jacket: '#3b2f5f', shirt: '#f8fafc', accent: '#d4a017', pattern: 0 },    // Founder
+  { silhouette: 'suit', jacket: '#22262e', shirt: '#f8fafc', accent: '#7f1d1d', pattern: 0 },      // Executive
+  { silhouette: 'suit', jacket: '#4b5563', shirt: '#f8fafc', accent: '#2f4f7f', pattern: 0 },      // Junior
+  { silhouette: 'suit', jacket: '#1c2430', shirt: '#f8fafc', accent: '#7f1d1d', pattern: 0 },      // Senior
+  { silhouette: 'blazer', jacket: '#e8dcc3', shirt: '#f8fafc', accent: '#b08968', pattern: 0 },    // Cream blazer
+  { silhouette: 'suit', jacket: '#2a3340', shirt: '#f8fafc', accent: '#94a3b8', pattern: 2 },      // Chevron
+  { silhouette: 'shirtVest', jacket: '#3b3f46', shirt: '#dbeafe', accent: '#111827', pattern: 0 }, // Trader
+  { silhouette: 'suit', jacket: '#11151c', shirt: '#f8fafc', accent: '#d4a017', pattern: 0 },      // Eclipse
+];
 export const PIXEL_PATTERN_LABELS = ['Solid', 'Pinstripe', 'Windowpane', 'Herringbone'] as const;
 export const PIXEL_EYEWEAR_LABELS = ['None', 'Round glasses', 'Rectangular glasses'] as const;
 export const PIXEL_HEADSET_LABELS = ['None', 'Headphones', 'Headset', 'Earpiece'] as const;
@@ -110,16 +164,36 @@ export const PIXEL_JEWELRY_LABELS = ['None', 'Studs', 'Hoops', 'Necklace', 'Stud
 /** Curated skin tones, light to deep. The first is porcelain and the last is
  *  ebony, so both a white and a black character are one click away. */
 export const PIXEL_SKIN_TONES: ReadonlyArray<{ name: string; color: string }> = [
-  { name: 'Porcelain', color: '#f6d7c3' },
-  { name: 'Fair', color: '#efc49a' },
-  { name: 'Light', color: '#dfae7c' },
-  { name: 'Warm', color: '#cf9a6c' },
-  { name: 'Tan', color: '#bd8355' },
-  { name: 'Golden', color: '#a86f46' },
-  { name: 'Brown', color: '#8a5638' },
-  { name: 'Deep brown', color: '#6b422b' },
-  { name: 'Rich ebony', color: '#543322' },
-  { name: 'Espresso', color: '#42291b' },
+  { name: 'Porcelain', color: '#f0e0d1' },
+  { name: 'Ivory', color: '#eddac9' },
+  { name: 'Fair', color: '#e9d4c0' },
+  { name: 'Light', color: '#e6ceb8' },
+  { name: 'Warm', color: '#e3c8b0' },
+  { name: 'Peach', color: '#dfc1a7' },
+  { name: 'Sand', color: '#dcbb9f' },
+  { name: 'Golden', color: '#d8b597' },
+  { name: 'Honey', color: '#d5ae8f' },
+  { name: 'Tan', color: '#d1a887' },
+  { name: 'Bronze', color: '#cda17f' },
+  { name: 'Copper', color: '#ca9a77' },
+  { name: 'Amber', color: '#c69470' },
+  { name: 'Sienna', color: '#c28d68' },
+  { name: 'Chestnut', color: '#be8660' },
+  { name: 'Caramel', color: '#ba7f59' },
+  { name: 'Brown', color: '#b67851' },
+  { name: 'Walnut', color: '#b0724b' },
+  { name: 'Cocoa', color: '#a76c49' },
+  { name: 'Mocha', color: '#9e6746' },
+  { name: 'Coffee', color: '#966143' },
+  { name: 'Espresso', color: '#8d5b40' },
+  { name: 'Umber', color: '#85563d' },
+  { name: 'Sable', color: '#7c503a' },
+  { name: 'Mahogany', color: '#744b37' },
+  { name: 'Deep Brown', color: '#6b4633' },
+  { name: 'Ebony', color: '#634030' },
+  { name: 'Rich Ebony', color: '#5b3b2d' },
+  { name: 'Obsidian', color: '#533629' },
+  { name: 'Onyx', color: '#4b3126' },
 ];
 
 /** Natural hair colours. Black and platinum/white are first-class. */
@@ -229,757 +303,6 @@ export const DEFAULT_PIXEL_SPEC: PixelSpec = {
   accentColor: PIXEL_PALETTE[0].accent,
 };
 
-/** Ready-made hedge-fund roles. The create dialog shows these first so a new
- *  bot starts from a believable professional rather than a random mascot. */
-const TEMPLATE_SPECS: ReadonlyArray<{ id: string; name: string; spec: PixelSpec }> = [
-  {
-    id: 'analyst',
-    name: 'Research Analyst',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 0,
-      face: 0,
-      hair: 2,
-      brows: 1,
-      eyes: 1,
-      nose: 1,
-      mouth: 1,
-      outfit: 1,
-      pattern: 0,
-      eyewear: 2,
-      chest: 1,
-      skinColor: '#dfae7c',
-      hairColor: '#3b2a20',
-      shirtColor: '#f8fafc',
-      outfitColor: '#1e3a8a',
-      accentColor: '#7f1d1d',
-    },
-  },
-  {
-    id: 'trader',
-    name: 'Quant Trader',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 2,
-      face: 3,
-      hair: 4,
-      brows: 3,
-      eyes: 2,
-      nose: 1,
-      mouth: 2,
-      facialHair: 1,
-      outfit: 3,
-      pattern: 1,
-      eyewear: 0,
-      headset: 1,
-      chest: 0,
-      skinColor: '#bd8355',
-      hairColor: '#151515',
-      shirtColor: '#dbeafe',
-      outfitColor: '#334155',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'pm',
-    name: 'Portfolio Manager',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 3,
-      face: 1,
-      hair: 3,
-      brows: 2,
-      eyes: 4,
-      nose: 2,
-      mouth: 1,
-      outfit: 0,
-      pattern: 2,
-      eyewear: 1,
-      chest: 3,
-      skinColor: '#543322',
-      hairColor: '#9aa3ad',
-      shirtColor: '#f8fafc',
-      outfitColor: '#1e3a8a',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'risk',
-    name: 'Risk Analyst',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 1,
-      face: 2,
-      hair: 5,
-      brows: 4,
-      eyes: 1,
-      nose: 3,
-      mouth: 2,
-      outfit: 5,
-      pattern: 0,
-      eyewear: 1,
-      chest: 1,
-      skinColor: '#6b422b',
-      hairColor: '#151515',
-      shirtColor: '#f5ecd8',
-      outfitColor: '#7f1d1d',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'developer',
-    name: 'Developer',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 0,
-      face: 0,
-      hair: 9,
-      brows: 0,
-      eyes: 1,
-      nose: 0,
-      mouth: 1,
-      outfit: 6,
-      pattern: 0,
-      eyewear: 0,
-      headset: 1,
-      chest: 0,
-      skinColor: '#8a5638',
-      hairColor: '#3b2a20',
-      shirtColor: '#f8fafc',
-      outfitColor: '#0f766e',
-      accentColor: '#94a3b8',
-    },
-  },
-  {
-    id: 'researcher',
-    name: 'Financial Researcher',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 2,
-      face: 0,
-      hair: 8,
-      brows: 1,
-      eyes: 1,
-      nose: 0,
-      mouth: 1,
-      outfit: 4,
-      pattern: 0,
-      eyewear: 1,
-      chest: 0,
-      skinColor: '#f6d7c3',
-      hairColor: '#6b7280',
-      shirtColor: '#f8fafc',
-      outfitColor: '#111827',
-      accentColor: '#94a3b8',
-    },
-  },
-  {
-    id: 'sales',
-    name: 'Sales Trader',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 2,
-      face: 1,
-      hair: 1,
-      brows: 3,
-      eyes: 1,
-      nose: 1,
-      mouth: 1,
-      facialHair: 4,
-      outfit: 2,
-      pattern: 1,
-      eyewear: 0,
-      headset: 2,
-      chest: 0,
-      skinColor: '#efc49a',
-      hairColor: '#8a5634',
-      shirtColor: '#dbeafe',
-      outfitColor: '#111827',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'compliance',
-    name: 'Compliance Officer',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 1,
-      presentation: 1,
-      face: 0,
-      hair: 7,
-      brows: 2,
-      eyes: 1,
-      nose: 1,
-      mouth: 3,
-      outfit: 2,
-      pattern: 0,
-      eyewear: 1,
-      chest: 1,
-      skinColor: '#42291b',
-      hairColor: '#1c1f2a',
-      shirtColor: '#f8fafc',
-      outfitColor: '#334155',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'investment-analyst',
-    name: 'Investment Analyst',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 0,
-      presentation: 1,
-      face: 0,
-      hair: 8,
-      brows: 2,
-      eyes: 1,
-      nose: 0,
-      mouth: 1,
-      outfit: 2,
-      pattern: 0,
-      eyewear: 1,
-      chest: 0,
-      skinColor: '#efc49a',
-      hairColor: '#6b4a2f',
-      shirtColor: '#f8fafc',
-      outfitColor: '#1e3a8a',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'quant-researcher',
-    name: 'Quant Researcher',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 0,
-      presentation: 1,
-      face: 2,
-      hair: 6,
-      brows: 3,
-      eyes: 2,
-      nose: 1,
-      mouth: 2,
-      outfit: 4,
-      pattern: 0,
-      eyewear: 1,
-      chest: 0,
-      skinColor: '#6b422b',
-      hairColor: '#151515',
-      shirtColor: '#f8fafc',
-      outfitColor: '#334155',
-      accentColor: '#94a3b8',
-    },
-  },
-  {
-    id: 'risk-manager',
-    name: 'Risk Manager',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 1,
-      presentation: 1,
-      face: 0,
-      hair: 5,
-      brows: 2,
-      eyes: 1,
-      nose: 0,
-      mouth: 1,
-      outfit: 5,
-      pattern: 0,
-      eyewear: 1,
-      chest: 1,
-      skinColor: '#bd8355',
-      hairColor: '#3b2a20',
-      shirtColor: '#f5ecd8',
-      outfitColor: '#7f1d1d',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'esg-analyst',
-    name: 'ESG Analyst',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 0,
-      presentation: 1,
-      face: 2,
-      hair: 9,
-      brows: 1,
-      eyes: 1,
-      nose: 0,
-      mouth: 1,
-      outfit: 7,
-      pattern: 0,
-      eyewear: 0,
-      chest: 3,
-      skinColor: '#8a5638',
-      hairColor: '#1c1f2a',
-      shirtColor: '#f8fafc',
-      outfitColor: '#0f766e',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'portfolio-strategist',
-    name: 'Portfolio Strategist',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 1,
-      presentation: 1,
-      face: 0,
-      hair: 8,
-      brows: 2,
-      eyes: 1,
-      nose: 0,
-      mouth: 1,
-      outfit: 2,
-      pattern: 0,
-      eyewear: 1,
-      chest: 0,
-      skinColor: '#dfae7c',
-      hairColor: '#3b2a20',
-      shirtColor: '#f8fafc',
-      outfitColor: '#1e3a8a',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'credit-analyst',
-    name: 'Credit Analyst',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 1,
-      presentation: 1,
-      face: 2,
-      hair: 5,
-      brows: 3,
-      eyes: 3,
-      nose: 1,
-      mouth: 1,
-      outfit: 5,
-      pattern: 0,
-      eyewear: 1,
-      chest: 1,
-      skinColor: '#6b422b',
-      hairColor: '#151515',
-      shirtColor: '#f5ecd8',
-      outfitColor: '#334155',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'data-scientist',
-    name: 'Data Scientist',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 0,
-      presentation: 1,
-      face: 0,
-      hair: 9,
-      brows: 1,
-      eyes: 1,
-      nose: 0,
-      mouth: 1,
-      outfit: 6,
-      pattern: 0,
-      eyewear: 1,
-      headset: 1,
-      chest: 0,
-      skinColor: '#8a5638',
-      hairColor: '#1c1f2a',
-      shirtColor: '#dbeafe',
-      outfitColor: '#0f766e',
-      accentColor: '#94a3b8',
-    },
-  },
-  {
-    id: 'client-advisor',
-    name: 'Client Advisor',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 1,
-      presentation: 1,
-      face: 0,
-      hair: 7,
-      brows: 2,
-      eyes: 1,
-      nose: 0,
-      mouth: 1,
-      outfit: 7,
-      pattern: 0,
-      eyewear: 1,
-      chest: 3,
-      skinColor: '#efc49a',
-      hairColor: '#8a5634',
-      shirtColor: '#f8fafc',
-      outfitColor: '#7f1d1d',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'portfolio-analyst',
-    name: 'Portfolio Analyst',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 1,
-      presentation: 1,
-      face: 1,
-      hair: 7,
-      brows: 2,
-      eyes: 3,
-      nose: 0,
-      mouth: 1,
-      outfit: 7,
-      eyewear: 1,
-      skinColor: '#bd8355',
-      hairColor: '#3b2a20',
-      shirtColor: '#f8fafc',
-      outfitColor: '#1e3a8a',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'treasury-analyst',
-    name: 'Treasury Analyst',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 0,
-      presentation: 1,
-      face: 2,
-      hair: 5,
-      brows: 3,
-      eyes: 7,
-      nose: 1,
-      mouth: 1,
-      outfit: 2,
-      eyewear: 1,
-      skinColor: '#6b422b',
-      hairColor: '#151515',
-      shirtColor: '#f5ecd8',
-      outfitColor: '#334155',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'operations-analyst',
-    name: 'Operations Analyst',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      build: 1,
-      presentation: 1,
-      face: 4,
-      hair: 9,
-      brows: 2,
-      eyes: 5,
-      nose: 0,
-      mouth: 1,
-      outfit: 5,
-      eyewear: 1,
-      skinColor: '#8a5638',
-      hairColor: '#6b4a2f',
-      shirtColor: '#f8fafc',
-      outfitColor: '#0f766e',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'junior-analyst',
-    name: 'Junior Analyst',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      age: 1,
-      build: 0,
-      presentation: 0,
-      face: 0,
-      hair: 1,
-      brows: 1,
-      eyes: 3,
-      nose: 0,
-      mouth: 1,
-      outfit: 2,
-      skinColor: '#efc49a',
-      hairColor: '#6b4a2f',
-      shirtColor: '#dbeafe',
-      outfitColor: '#1e3a8a',
-      accentColor: '#94a3b8',
-    },
-  },
-  {
-    id: 'graduate-trader',
-    name: 'Graduate Trader',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      age: 1,
-      build: 0,
-      presentation: 1,
-      face: 2,
-      hair: 7,
-      brows: 2,
-      eyes: 1,
-      nose: 0,
-      mouth: 1,
-      outfit: 5,
-      skinColor: '#a86f46',
-      hairColor: '#3b2a20',
-      shirtColor: '#f8fafc',
-      outfitColor: '#334155',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'research-assistant',
-    name: 'Research Assistant',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      age: 1,
-      build: 0,
-      presentation: 1,
-      face: 0,
-      hair: 8,
-      brows: 1,
-      eyes: 3,
-      nose: 0,
-      mouth: 1,
-      outfit: 7,
-      eyewear: 2,
-      skinColor: '#dfae7c',
-      hairColor: '#8a5634',
-      shirtColor: '#f8fafc',
-      outfitColor: '#0f766e',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'risk-intern',
-    name: 'Risk Intern',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      age: 1,
-      build: 0,
-      presentation: 0,
-      face: 1,
-      hair: 3,
-      brows: 3,
-      eyes: 2,
-      nose: 1,
-      mouth: 2,
-      outfit: 6,
-      skinColor: '#bd8355',
-      hairColor: '#151515',
-      shirtColor: '#dbeafe',
-      outfitColor: '#334155',
-      accentColor: '#94a3b8',
-    },
-  },
-  {
-    id: 'data-intern',
-    name: 'Data Intern',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      age: 1,
-      build: 0,
-      presentation: 1,
-      face: 4,
-      hair: 9,
-      brows: 1,
-      eyes: 1,
-      nose: 0,
-      mouth: 1,
-      outfit: 6,
-      headset: 1,
-      skinColor: '#543322',
-      hairColor: '#1c1f2a',
-      shirtColor: '#dbeafe',
-      outfitColor: '#0f766e',
-      accentColor: '#94a3b8',
-    },
-  },
-  {
-    id: 'client-associate',
-    name: 'Client Associate',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      age: 1,
-      build: 0,
-      presentation: 0,
-      face: 0,
-      hair: 2,
-      brows: 1,
-      eyes: 3,
-      nose: 0,
-      mouth: 1,
-      outfit: 2,
-      eyewear: 1,
-      chest: 3,
-      skinColor: '#cf9a6c',
-      hairColor: '#8a5634',
-      shirtColor: '#f8fafc',
-      outfitColor: '#111827',
-      accentColor: '#d4a017',
-    },
-  },
-  // ── Teen starters: visibly younger faces (rounder jaw, larger eyes) split
-  //    into girls and boys so the roster covers every age/presentation pair.
-  {
-    id: 'teen-quant-intern',
-    name: 'Quant Intern',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      age: 2,
-      build: 0,
-      presentation: 1,
-      face: 2,
-      hair: 5,
-      brows: 2,
-      eyes: 5,
-      nose: 0,
-      mouth: 1,
-      outfit: 2,
-      skinColor: '#efc49a',
-      hairColor: '#3b2a20',
-      shirtColor: '#f8fafc',
-      outfitColor: '#1e3a8a',
-      accentColor: '#94a3b8',
-    },
-  },
-  {
-    id: 'teen-trading-intern',
-    name: 'Trading Intern',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      age: 2,
-      build: 0,
-      presentation: 1,
-      face: 0,
-      hair: 7,
-      brows: 1,
-      eyes: 3,
-      nose: 1,
-      mouth: 1,
-      outfit: 7,
-      skinColor: '#6b422b',
-      hairColor: '#1c1f2a',
-      shirtColor: '#f5ecd8',
-      outfitColor: '#334155',
-      accentColor: '#d4a017',
-    },
-  },
-  {
-    id: 'teen-research-intern',
-    name: 'Research Intern',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      age: 2,
-      build: 0,
-      presentation: 1,
-      face: 4,
-      hair: 9,
-      brows: 2,
-      eyes: 1,
-      nose: 0,
-      mouth: 1,
-      outfit: 5,
-      headset: 1,
-      skinColor: '#bd8355',
-      hairColor: '#151515',
-      shirtColor: '#dbeafe',
-      outfitColor: '#0f766e',
-      accentColor: '#2dd4bf',
-    },
-  },
-  {
-    id: 'teen-dev-intern',
-    name: 'Dev Intern',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      age: 2,
-      build: 0,
-      presentation: 0,
-      face: 2,
-      hair: 9,
-      brows: 0,
-      eyes: 5,
-      nose: 0,
-      mouth: 1,
-      outfit: 6,
-      headset: 1,
-      skinColor: '#dfae7c',
-      hairColor: '#6b4a2f',
-      shirtColor: '#dbeafe',
-      outfitColor: '#111827',
-      accentColor: '#2dd4bf',
-    },
-  },
-  {
-    id: 'teen-ops-intern',
-    name: 'Ops Intern',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      age: 2,
-      build: 0,
-      presentation: 0,
-      face: 1,
-      hair: 1,
-      brows: 1,
-      eyes: 3,
-      nose: 1,
-      mouth: 1,
-      outfit: 2,
-      eyewear: 1,
-      chest: 1,
-      skinColor: '#8a5638',
-      hairColor: '#151515',
-      shirtColor: '#f8fafc',
-      outfitColor: '#334155',
-      accentColor: '#94a3b8',
-    },
-  },
-  {
-    id: 'teen-client-intern',
-    name: 'Client Intern',
-    spec: {
-      ...DEFAULT_PIXEL_SPEC,
-      age: 2,
-      build: 0,
-      presentation: 0,
-      face: 0,
-      hair: 2,
-      brows: 3,
-      eyes: 7,
-      nose: 0,
-      mouth: 1,
-      outfit: 2,
-      chest: 3,
-      skinColor: '#a86f46',
-      hairColor: '#8a5634',
-      shirtColor: '#f8fafc',
-      outfitColor: '#7f1d1d',
-      accentColor: '#d4a017',
-    },
-  },
-];
-
-/** Give each role a distinct face/eye combination and iris colour so the
- *  roster never reads as one face with different clothes. */
-export const PIXEL_TEMPLATES: ReadonlyArray<{ id: string; name: string; spec: PixelSpec }> =
-  TEMPLATE_SPECS.map((template, index) => ({
-    ...template,
-    spec: {
-      ...template.spec,
-      face: (template.spec.face + index) % PIXEL_FACE_COUNT,
-      // Feminine presets keep their authored eye shape: rotating it landed
-      // several women on the "tired"/bead styles, which erased the feminine
-      // read. Masculine presets still rotate for variety.
-      eyes: template.spec.presentation === 1
-        ? template.spec.eyes
-        : (template.spec.eyes + index) % PIXEL_EYE_COUNT,
-      brows: (template.spec.brows + index) % PIXEL_BROW_COUNT,
-      eyeColor: PIXEL_EYE_COLORS[index % PIXEL_EYE_COLORS.length].color,
-      jewelry: template.spec.presentation === 1
-        ? 1 + (index % Math.max(1, PIXEL_JEWELRY_COUNT - 1))
-        : template.spec.jewelry,
-    },
-  }));
-
 export type PixelRoleGroup = 'women' | 'men' | 'youngWomen' | 'youngMen' | 'girls' | 'boys';
 
 /** Roster buckets shown as headings above the role presets. Age and
@@ -1073,6 +396,10 @@ export function pixelSpecFromLegacy(input: unknown): PixelSpec {
 export function randomPixelSpec(rng: () => number = createRng()): PixelSpec {
   const palette = PIXEL_PALETTE[pickIndex(rng, PIXEL_PALETTE.length)];
   const presentation = pickIndex(rng, PIXEL_PRESENTATION_COUNT);
+  // Pick the suit first, then take its cloth palette, so a random character
+  // never reads as "navy suit" rendered in a random clashing colour.
+  const outfit = pickIndex(rng, PIXEL_OUTFIT_COUNT);
+  const suit = PIXEL_OUTFIT_PRESETS[outfit] ?? PIXEL_OUTFIT_PRESETS[0];
   return {
     build: pickIndex(rng, PIXEL_BUILD_COUNT),
     age: pickIndex(rng, PIXEL_AGE_COUNT),
@@ -1085,25 +412,33 @@ export function randomPixelSpec(rng: () => number = createRng()): PixelSpec {
     nose: pickIndex(rng, PIXEL_NOSE_COUNT),
     mouth: pickIndex(rng, PIXEL_MOUTH_COUNT),
     facialHair: presentation === 1 ? 0 : rng() < 0.28 ? pickIndex(rng, PIXEL_FACIAL_HAIR_COUNT) : 0,
-    outfit: pickIndex(rng, PIXEL_OUTFIT_COUNT),
-    pattern: pickIndex(rng, PIXEL_PATTERN_COUNT),
+    outfit,
+    pattern: suit.pattern,
     eyewear: rng() < 0.4 ? pickIndex(rng, PIXEL_EYEWEAR_COUNT) : 0,
     headset: rng() < 0.28 ? pickIndex(rng, PIXEL_HEADSET_COUNT) : 0,
     chest: rng() < 0.4 ? pickIndex(rng, PIXEL_CHEST_COUNT) : 0,
     jewelry: presentation === 1 && rng() < 0.45 ? 1 + pickIndex(rng, PIXEL_JEWELRY_COUNT - 1) : 0,
     skinColor: palette.skin,
     hairColor: palette.hair,
-    shirtColor: palette.shirt,
-    outfitColor: palette.outfit,
-    accentColor: palette.accent,
+    shirtColor: suit.shirt,
+    outfitColor: suit.jacket,
+    accentColor: suit.accent,
   };
 }
 
 /** The deterministic character for a bot id — same id always yields the same
- *  portrait on every device. */
+ *  portrait on every device. Cached by id because list rows ask for it on every
+ *  render and a spec is immutable (callers spread before editing). */
+const ID_SPEC_CACHE = new Map<string, PixelSpec>();
+
 export function pixelSpecFromId(id: string): PixelSpec {
   if (!id) return { ...DEFAULT_PIXEL_SPEC };
-  return randomPixelSpec(mulberry32(hashString(id)));
+  const cached = ID_SPEC_CACHE.get(id);
+  if (cached) return cached;
+  const spec = randomPixelSpec(mulberry32(hashString(id)));
+  if (ID_SPEC_CACHE.size >= 512) ID_SPEC_CACHE.clear();
+  ID_SPEC_CACHE.set(id, spec);
+  return spec;
 }
 
 /** Stable string key for a spec, used by the creator to detect a selected
