@@ -1,7 +1,7 @@
 ---
 title: Slash Commands
 status: Current
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # Slash Commands
@@ -65,9 +65,23 @@ synthesizes the result. Per-part progress still arrives through the real
 The rewrite lives in `command-agent.ts` (`agent.subagents`). It deliberately
 enforces the same honesty rules as the engine: at most 4 parts, depth 2, no
 duplicate goals, no nested swarm unless a part genuinely needs it, and no claim
-repeated without a checkable handle. `/subagents` is read-orchestration — any
+repeated without a checkable handle. `/subagents` is read-orchestration - any
 write a part requests still goes through the normal approval gate. With no goal
 it returns a usage card and spawns nothing.
+
+**The delegation tools survive every per-turn surface narrowing.** A swarm goal
+is usually quant vocabulary ("find me a trading strategy"), and the quant
+surface (`quant_intent.apply_quant_surface`) is a keep-list. Without an explicit
+bridge it removed `delegate` from the very turn the directive told the model to
+call it, so the model got `REFUSED: outside the surface` and quietly did the
+work serially - no `delegation.*` events, so the fan-out card never rendered.
+The delegation family (`delegate`, `delegate_async` and the status/result/
+cancel/steer/wait tools) is now in `_QUANT_SURFACE_EXTRA`, in
+`tool_disclosure.DELEGATION_TOOLS` (bound on every narrowing, and protected from
+the bound-schema budget), exactly like `tool_search`/`tool_invoke`: read-only
+orchestration that cannot widen authority because each child is narrowed by the
+parent's own surface. If you add a new narrowing pass, keep this bridge or
+`/subagents` breaks again on finance goals.
 
 ## The contract
 

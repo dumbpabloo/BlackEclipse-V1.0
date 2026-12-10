@@ -182,6 +182,42 @@ def test_coding_read_tools_stay_bound_on_a_coding_surface(monkeypatch):
         assert name in (plan.allowed or ()), name
 
 
+def test_delegation_tools_stay_bound_on_a_swarm_turn(monkeypatch):
+    """An explicit `/subagents` turn must not need a discovery hop for `delegate`."""
+    monkeypatch.setenv("HARNESS_TOOL_DISCLOSURE", "on")
+    reg = _registry()
+    for name in (
+        "delegate", "delegate_async", "delegate_status", "delegate_result",
+        "delegate_cancel", "delegate_steer", "delegate_wait",
+    ):
+        reg.register(_tool(name, f"Bounded fan-out orchestration: {name}.", domain="agents"))
+    allowed = set(reg.names())
+    plan = resolve_disclosure(
+        allowed, reg, window=128_000,
+        query="run the subagents agent swarm across three independent parts",
+    )
+    assert plan.enabled
+    for name in ("delegate", "delegate_status", "delegate_result"):
+        assert name in (plan.allowed or ()), name
+
+
+def test_delegation_tools_survive_a_tight_bound_budget(monkeypatch):
+    """The fan-out must not be the tool the budget silently drops."""
+    monkeypatch.setenv("HARNESS_TOOL_DISCLOSURE", "on")
+    monkeypatch.setenv("HARNESS_BOUND_SCHEMA_BUDGET_TOKENS", "200")
+    reg = _registry(400)
+    for name in ("delegate", "delegate_status", "delegate_result"):
+        reg.register(_tool(name, f"Bounded fan-out orchestration: {name}.", domain="agents"))
+    allowed = set(reg.names())
+    plan = resolve_disclosure(
+        allowed, reg, window=128_000, query="run the subagents agent swarm",
+    )
+    assert plan.enabled
+    assert plan.budget_removed > 0
+    for name in ("delegate", "delegate_status", "delegate_result"):
+        assert name in (plan.allowed or ()), name
+
+
 def test_strategy_tools_stay_bound_on_a_strategy_surface(monkeypatch):
     """A strategy turn keeps the native engine without a discovery hop.
 
