@@ -1,8 +1,12 @@
 // ── PixelAvatar ──────────────────────────────────────────────────────────────
 // Renders a bot's pixel character as a self-contained SVG. Pure and
 // deterministic: the same `PixelSpec` always draws the same person, at any size,
-// in both themes. The 64×64 role grids are compiled into one path per colour, so
-// an avatar is a handful of DOM nodes rather than hundreds of rects.
+// in both themes. The 64×64 role grids are compiled into one path per colour,
+// so an avatar is a handful of DOM nodes rather than hundreds of rects — and the
+// art stays true pixel art (hard edges, integer cells), not a vector portrait.
+//
+// Small surfaces (list rows, chat chips) switch to a head-only crop so the face
+// stays legible instead of shrinking to an unreadable speck.
 
 'use client';
 
@@ -12,6 +16,7 @@ import {
   PIXEL_CLOSED_EYES,
   PIXEL_GRID,
   pixelLayers,
+  pixelSpecKey,
   type PixelLayer,
   type PixelSpec,
 } from '@/lib/bots/pixel';
@@ -19,6 +24,9 @@ import type { GhostMood } from '@/lib/bots/ghost-mood';
 
 const INK = '#241f31';
 const DARK_LINE = '#171422';
+
+/** Below this rendered size a full bust loses the face, so crop to the head. */
+const HEAD_CROP_BELOW = 44;
 
 function shade(hex: string, factor: number): string {
   const value = hex.replace('#', '');
@@ -72,24 +80,49 @@ function colorFor(ch: string, spec: PixelSpec): string | null {
   }
 }
 
-/** Compile one role grid into a path per resolved colour. */
+/** Compile one role grid into a path per resolved colour.
+ *  Runs of equal cells become one rect, so a layer is a few dozen commands. */
 function pathsForLayer(layer: PixelLayer, spec: PixelSpec): Array<{ color: string; d: string }> {
   const byColor = new Map<string, string[]>();
   for (let y = 0; y < layer.grid.length; y += 1) {
     const row = layer.grid[y];
-    for (let x = 0; x < row.length; x += 1) {
+    let x = 0;
+    while (x < row.length) {
       const color = colorFor(row[x], spec);
-      if (!color) continue;
+      if (!color) {
+        x += 1;
+        continue;
+      }
+      let end = x + 1;
+      while (end < row.length && colorFor(row[end], spec) === color) end += 1;
       const parts = byColor.get(color) ?? [];
-      parts.push(`M${x} ${y}h1v1h-1z`);
+      const len = end - x;
+      parts.push(`M${x} ${y}h${len}v1h-${len}z`);
       byColor.set(color, parts);
+      x = end;
     }
   }
   return [...byColor.entries()].map(([color, parts]) => ({ color, d: parts.join('') }));
 }
 
+/** Compiled paths are immutable for a spec, so keep recent characters hot. The
+ *  customizer renders ~60 tiles at once; without this every selection change
+ *  would re-walk 12 × 64×64 grids for each tile. */
+const PATH_CACHE = new Map<string, Array<{ color: string; d: string }>>();
+const PATH_CACHE_MAX = 4096;
+
+function cachedPathsForLayer(layer: PixelLayer, spec: PixelSpec): Array<{ color: string; d: string }> {
+  const key = `${layer.key}|${pixelSpecKey(spec)}`;
+  const hit = PATH_CACHE.get(key);
+  if (hit) return hit;
+  const paths = pathsForLayer(layer, spec);
+  if (PATH_CACHE.size >= PATH_CACHE_MAX) PATH_CACHE.clear();
+  PATH_CACHE.set(key, paths);
+  return paths;
+}
+
 function LayerPaths({ layer, spec }: { layer: PixelLayer; spec: PixelSpec }) {
-  const paths = useMemo(() => pathsForLayer(layer, spec), [layer, spec]);
+  const paths = useMemo(() => cachedPathsForLayer(layer, spec), [layer, spec]);
   return (
     <>
       {paths.map(({ color, d }) => (
@@ -108,19 +141,33 @@ export interface PixelAvatarProps {
   title?: string;
   /** Expression the live wrapper animates. Absent = no mood attribute. */
   mood?: GhostMood;
+  /**
+   * `auto` crops to the head below 44px so small avatars stay readable;
+   * `head` always crops; `full` always draws the whole bust.
+   */
+  crop?: 'auto' | 'full' | 'head';
 }
 
-export function PixelAvatar({ spec, size = 48, className, title, mood }: PixelAvatarProps) {
+export function PixelAvatar({
+  spec,
+  size = 48,
+  className,
+  title,
+  mood,
+  crop = 'auto',
+}: PixelAvatarProps) {
   const layers = useMemo(() => pixelLayers(spec), [spec]);
   const byKey = useMemo(() => new Map(layers.map((layer) => [layer.key, layer])), [layers]);
   const eyesClosed = PIXEL_CLOSED_EYES.has(spec.eyes);
   const layer = (key: PixelLayer['key']) => byKey.get(key);
+  const headOnly = crop === 'head' || (crop === 'auto' && size < HEAD_CROP_BELOW);
+  const viewBox = headOnly ? '10 0 44 44' : `0 0 ${PIXEL_GRID} ${PIXEL_GRID}`;
 
   return (
     <svg
       width={size}
       height={size}
-      viewBox={`0 0 ${PIXEL_GRID} ${PIXEL_GRID}`}
+      viewBox={viewBox}
       className={cn('be-pixel shrink-0 select-none', className)}
       shapeRendering="crispEdges"
       role={title ? 'img' : 'presentation'}

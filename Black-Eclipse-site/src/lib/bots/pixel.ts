@@ -3,4 +3,5 @@
 // file becomes a monolith; every caller imports from this stable surface.
 
 export * from './pixel-model';
+export * from './pixel-templates';
 export * from './pixel-art';
