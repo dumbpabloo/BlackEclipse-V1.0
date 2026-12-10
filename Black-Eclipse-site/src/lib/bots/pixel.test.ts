@@ -12,12 +12,15 @@ import {
   PIXEL_FACIAL_HAIR_COUNT,
   PIXEL_GRID,
   PIXEL_HAIR_COUNT,
+  PIXEL_HAIR_LABELS,
   PIXEL_HEADSET_COUNT,
   PIXEL_JEWELRY_COUNT,
   PIXEL_MOUTH_COUNT,
   PIXEL_NOSE_COUNT,
   PIXEL_OUTFIT_COLORS,
   PIXEL_OUTFIT_COUNT,
+  PIXEL_OUTFIT_LABELS,
+  PIXEL_OUTFIT_PRESETS,
   PIXEL_PATTERN_COUNT,
   PIXEL_PRESENTATION_COUNT,
   PIXEL_ROLE_GROUPS,
@@ -81,6 +84,17 @@ describe('randomPixelSpec', () => {
   it('is deterministic for a fixed seed', () => {
     expect(randomPixelSpec(createRng(17))).toEqual(randomPixelSpec(createRng(17)));
   });
+
+  it('pairs a random suit index with its own cloth palette', () => {
+    for (let seed = 0; seed < 80; seed += 1) {
+      const spec = randomPixelSpec(createRng(seed));
+      const preset = PIXEL_OUTFIT_PRESETS[spec.outfit];
+      expect(spec.outfitColor).toBe(preset.jacket);
+      expect(spec.shirtColor).toBe(preset.shirt);
+      expect(spec.accentColor).toBe(preset.accent);
+      expect(spec.pattern).toBe(preset.pattern);
+    }
+  });
 });
 
 describe('pixelSpecFromId', () => {
@@ -108,7 +122,7 @@ describe('normalizePixelSpec', () => {
       nose: 999,
       mouth: 7,
       facialHair: 6,
-      outfit: 9,
+      outfit: 99,
       pattern: 4,
       eyewear: 3,
       headset: 2,
@@ -195,6 +209,35 @@ describe('pixelLayers', () => {
     expect(cells.filter((c) => c === 'W').length).toBeGreaterThan(10);
     expect(cells.filter((c) => c === 'E').length).toBeGreaterThan(4);
   });
+
+  it('draws every one of the 31 hairstyles, each a distinct silhouette', () => {
+    const signature = (hair: number): string =>
+      pixelLayers({ ...DEFAULT_PIXEL_SPEC, hair })
+        .find((layer) => layer.key === 'hair')!
+        .grid.map((row) => row.join(''))
+        .join('\n');
+    const seen = new Set<string>();
+    for (let hair = 1; hair < PIXEL_HAIR_COUNT; hair += 1) {
+      const grid = signature(hair);
+      // A style that only painted the crown shine would still match `H`; the
+      // hex spills are styles authored from outlines only.
+      expect(grid, `hair ${hair} is empty`).toMatch(/[HXR]/);
+      seen.add(grid);
+    }
+    expect(seen.size).toBe(PIXEL_HAIR_COUNT - 1);
+  });
+
+  it('maps every one of the 30 outfits to a shipped silhouette', () => {
+    const silhouettes = new Set<string>();
+    for (let outfit = 0; outfit < PIXEL_OUTFIT_COUNT; outfit += 1) {
+      const grid = pixelLayers({ ...DEFAULT_PIXEL_SPEC, outfit })
+        .find((layer) => layer.key === 'outfit')!
+        .grid.flat();
+      expect(grid.some((c) => c === 'O' || c === 'D')).toBe(true);
+      silhouettes.add(PIXEL_OUTFIT_PRESETS[outfit].silhouette);
+    }
+    expect(silhouettes.size).toBeGreaterThanOrEqual(10);
+  });
 });
 
 describe('templates and palette coverage', () => {
@@ -204,11 +247,25 @@ describe('templates and palette coverage', () => {
     }
   });
 
-  it('offers porcelain through deep espresso, plus white and black outfits', () => {
-    expect(PIXEL_SKIN_TONES[0].color).toBe('#f6d7c3');
-    expect(PIXEL_SKIN_TONES[PIXEL_SKIN_TONES.length - 1].color).toBe('#42291b');
+  it('offers 30 skin tones from porcelain to deep ebony, plus white and black outfits', () => {
+    expect(PIXEL_SKIN_TONES).toHaveLength(30);
+    expect(PIXEL_SKIN_TONES[0].color).toBe('#f0e0d1');
+    expect(PIXEL_SKIN_TONES[PIXEL_SKIN_TONES.length - 1].color).toBe('#4b3126');
     expect(PIXEL_OUTFIT_COLORS.some((color) => color.color === '#f8fafc')).toBe(true);
     expect(PIXEL_OUTFIT_COLORS.some((color) => color.color === '#111827')).toBe(true);
+  });
+
+  it('ships bald plus the 30 reference hairstyles', () => {
+    expect(PIXEL_HAIR_COUNT).toBe(31);
+    expect(PIXEL_HAIR_LABELS).toHaveLength(31);
+    expect(new Set(PIXEL_HAIR_LABELS).size).toBe(31);
+  });
+
+  it('ships the 30 reference suits with presets', () => {
+    expect(PIXEL_OUTFIT_COUNT).toBe(30);
+    expect(PIXEL_OUTFIT_LABELS).toHaveLength(30);
+    expect(PIXEL_OUTFIT_PRESETS).toHaveLength(30);
+    expect(new Set(PIXEL_OUTFIT_LABELS).size).toBe(30);
   });
 
   it('includes a strong feminine and young-professional roster', () => {

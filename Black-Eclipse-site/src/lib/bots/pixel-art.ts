@@ -1,7 +1,15 @@
-// ?? Pixel art grids ?????????????????????????????????????????????????????????
-// 64?64 role-grid authoring for the corporate portrait. The model (types,
-// palettes, templates, determinism, normalization) lives in `pixel-model.ts`;
-// `pixel.ts` is the barrel both the UI and tests import.
+// ── Pixel portrait grids ─────────────────────────────────────────────────────
+// 64×64 bust crop. The head is 32×36 (x16–47, y6–42) so the face gets roughly
+// twice the pixels of the old 22×32 head, while the canvas stays 64 so the pixel
+// look and the existing spec stay intact. Shoulders start at y48 and the torso
+// runs to the bottom edge.
+//
+// Role characters:
+//   S skin · N skin shadow · L skin light · Q blush
+//   H hair · X hair shadow · R hair shine · B beard
+//   O outfit · D outfit shadow · W shirt · C shirt shadow
+//   A accent · G metal · E ink · V eye white · I iris · K dark line
+//   M lip tint
 
 import {
   DEFAULT_PIXEL_SPEC,
@@ -20,17 +28,12 @@ import {
   PIXEL_MOUTH_COUNT,
   PIXEL_NOSE_COUNT,
   PIXEL_OUTFIT_COUNT,
+  PIXEL_OUTFIT_PRESETS,
   PIXEL_PATTERN_COUNT,
   PIXEL_PRESENTATION_COUNT,
+  pixelSpecKey,
   type PixelSpec,
 } from './pixel-model';
-
-// ── Authoring grids ──────────────────────────────────────────────────────────
-// A layer is a 64×64 grid of role characters:
-//   S skin · N skin shadow · H hair · X hair shadow · B beard
-//   O outfit · D outfit shadow · W shirt · C shirt shadow
-//   A accent · E ink · M mouth · K dark line
-// The component resolves each character to a colour.
 
 type Grid = string[][];
 
@@ -51,567 +54,581 @@ function box(grid: Grid, x1: number, y1: number, x2: number, y2: number, ch: str
   for (let y = y1; y <= y2; y += 1) band(grid, y, x1, x2, ch);
 }
 
+// ── Head ─────────────────────────────────────────────────────────────────────
+// One silhouette for every preset; the face index only changes the jaw/chin.
+const HEAD_TOP: ReadonlyArray<[number, number, number]> = [
+  [6, 27, 36],
+  [7, 23, 40],
+  [8, 20, 43],
+  [9, 18, 45],
+  [10, 17, 46],
+];
+
 function faceGrid(spec: PixelSpec): Grid {
   const g = emptyGrid();
   const face = clampIndex(spec.face, PIXEL_FACE_COUNT, DEFAULT_PIXEL_SPEC.face);
   const presentation = clampIndex(spec.presentation, PIXEL_PRESENTATION_COUNT, DEFAULT_PIXEL_SPEC.presentation);
-  const young = spec.age === 2 ? -2 : spec.age === 1 ? -1 : 0;
-  const jaw = (presentation === 1 ? -2 : presentation === 2 ? 1 : 0) + young;
+  const teen = spec.age === 2;
+  const jaw = (presentation === 1 ? -1 : presentation === 2 ? 1 : 0) + (teen ? -1 : 0);
 
-  band(g, 8, 28, 35, 'S');
-  band(g, 9, 25, 38, 'S');
-  band(g, 10, 23, 40, 'S');
-  band(g, 11, 22, 41, 'S');
-  for (let y = 12; y <= 34; y += 1) band(g, y, 21, 42, 'S');
+  for (const [y, x1, x2] of HEAD_TOP) band(g, y, x1, x2, 'S');
+  for (let y = 11; y <= 36; y += 1) band(g, y, 16, 47, 'S');
 
-  if (face === 1) { // square
-    band(g, 35, 22 - jaw, 41 + jaw, 'S');
-    band(g, 36, 23 - jaw, 40 + jaw, 'S');
-    band(g, 37, 25 - jaw, 38 + jaw, 'S');
-    band(g, 38, 27 - jaw, 36 + jaw, 'S');
-    band(g, 39, 29, 34, 'S');
-  } else if (face === 2) { // round
-    band(g, 35, 23 - jaw, 40 + jaw, 'S');
-    band(g, 36, 25 - jaw, 38 + jaw, 'S');
-    band(g, 37, 27 - jaw, 36 + jaw, 'S');
-    band(g, 38, 29 - jaw, 34 + jaw, 'S');
-    band(g, 39, 31, 32, 'S');
-  } else if (face === 3) { // angular
-    band(g, 35, 22 - jaw, 41 + jaw, 'S');
-    band(g, 36, 24 - jaw, 39 + jaw, 'S');
-    band(g, 37, 26 - jaw, 37 + jaw, 'S');
-    band(g, 38, 28 - jaw, 35 + jaw, 'S');
-    band(g, 39, 30, 33, 'S');
-  } else if (face === 4) { // heart — wide cheeks, pointed chin
-    band(g, 35, 22 - jaw, 41 + jaw, 'S');
-    band(g, 36, 23 - jaw, 40 + jaw, 'S');
-    band(g, 37, 25 - jaw, 38 + jaw, 'S');
-    band(g, 38, 29 - jaw, 34 + jaw, 'S');
-    band(g, 39, 31, 32, 'S');
-  } else if (face === 5) { // long — narrow, longer chin
-    band(g, 35, 23 - jaw, 40 + jaw, 'S');
-    band(g, 36, 24 - jaw, 39 + jaw, 'S');
-    band(g, 37, 25 - jaw, 38 + jaw, 'S');
-    band(g, 38, 27 - jaw, 36 + jaw, 'S');
-    band(g, 39, 28, 35, 'S');
-  } else { // oval
-    band(g, 35, 23 - jaw, 40 + jaw, 'S');
-    band(g, 36, 24 - jaw, 39 + jaw, 'S');
-    band(g, 37, 26 - jaw, 37 + jaw, 'S');
-    band(g, 38, 28 - jaw, 35 + jaw, 'S');
-    band(g, 39, 30, 33, 'S');
+  // Jaw rows (y37–42) per face shape. `jaw` narrows (feminine/teen) or widens
+  // (masculine) the taper by a pixel.
+  const jaws: Record<number, ReadonlyArray<[number, number, number]>> = {
+    1: [[37, 17, 46], [38, 18, 45], [39, 20, 43], [40, 22, 41], [41, 25, 38], [42, 27, 36]], // square
+    2: [[37, 19, 44], [38, 22, 41], [39, 25, 38], [40, 28, 35], [41, 30, 33], [42, 31, 32]], // round
+    3: [[37, 17, 46], [38, 19, 44], [39, 22, 41], [40, 25, 38], [41, 28, 35], [42, 30, 33]], // angular
+    4: [[37, 17, 46], [38, 18, 45], [39, 21, 42], [40, 26, 37], [41, 30, 33], [42, 31, 32]], // heart
+    5: [[37, 19, 44], [38, 21, 42], [39, 23, 40], [40, 25, 38], [41, 27, 36], [42, 28, 35]], // long
+    0: [[37, 18, 45], [38, 20, 43], [39, 22, 41], [40, 24, 39], [41, 27, 36], [42, 29, 34]], // oval
+  };
+  for (const [y, x1, x2] of jaws[face] ?? jaws[0]) {
+    band(g, y, x1 - (jaw < 0 ? 1 : 0), x2 + (jaw > 0 ? 1 : 0), 'S');
   }
 
-  // Ears: one subtle pixel column, tucked under the hair curtain.
-  for (let y = 27; y <= 31; y += 1) {
-    paint(g, 20, y, 'S');
-    paint(g, 43, y, 'S');
+  // Ears, one pixel column at the eye line.
+  for (let y = 26; y <= 32; y += 1) {
+    paint(g, 15, y, 'S');
+    paint(g, 48, y, 'S');
   }
-  paint(g, 26, 20, 'N');
-  paint(g, 26, 43, 'N');
-  paint(g, 32, 20, 'N');
-  paint(g, 32, 43, 'N');
+  paint(g, 25, 15, 'N'); paint(g, 33, 15, 'N');
+  paint(g, 25, 48, 'N'); paint(g, 33, 48, 'N');
 
-  // Neck.
-  for (let y = 40; y <= 45; y += 1) band(g, y, 30, 33, 'S');
-  band(g, 40, 29, 30, 'N');
-  band(g, 40, 33, 34, 'N');
-  // Shadow under the jaw separates the head from the neck, so the portrait does
-  // not read as a head resting directly on the shoulders.
-  band(g, 41, 30, 33, 'N');
-  band(g, 45, 30, 33, 'N');
+  // Neck: 8px wide, with a jaw shadow so the head never sits straight on the suit.
+  for (let y = 42; y <= 48; y += 1) band(g, y, 28, 35, 'S');
+  band(g, 42, 27, 28, 'N'); band(g, 42, 35, 36, 'N');
+  band(g, 43, 29, 34, 'N');
+  band(g, 48, 28, 35, 'N');
 
-  // Soft light on the forehead and cheekbones, plus a warm blush for feminine
-  // presets. They give the flat skin block a face rather than a mask.
-  band(g, 11, 25, 38, 'L');
-  band(g, 29, 24, 27, 'L');
-  band(g, 29, 36, 39, 'L');
-  if (presentation === 1) {
-    paint(g, 24, 31, 'Q'); paint(g, 25, 31, 'Q');
-    paint(g, 38, 31, 'Q'); paint(g, 39, 31, 'Q');
+  // Light: forehead and cheekbones. Fixed light from the upper left.
+  band(g, 13, 22, 41, 'L');
+  band(g, 27, 19, 22, 'L');
+  band(g, 28, 19, 22, 'L');
+  band(g, 27, 41, 44, 'L');
+  band(g, 28, 41, 44, 'L');
+  if (presentation === 1 || teen) {
+    band(g, 32, 21, 23, 'Q');
+    band(g, 32, 40, 42, 'Q');
   }
 
-  // Temples, cheekbones, jaw and under-eye shadow.
-  band(g, 13, 21, 22, 'N'); band(g, 13, 41, 42, 'N');
-  band(g, 14, 21, 22, 'N'); band(g, 14, 41, 42, 'N');
-  // A single soft contour down each cheek, then the jaw.
-  band(g, 29, 21, 22, 'N'); band(g, 29, 41, 42, 'N');
-  band(g, 30, 21, 22, 'N'); band(g, 30, 41, 42, 'N');
-  band(g, 31, 22, 22, 'N'); band(g, 31, 41, 41, 'N');
-  band(g, 32, 22, 23, 'N'); band(g, 32, 40, 41, 'N');
-  band(g, 33, 23, 23, 'N'); band(g, 33, 40, 40, 'N');
-  band(g, 34, 24, 25, 'N'); band(g, 34, 38, 39, 'N');
-  band(g, 35, 25, 26, 'N'); band(g, 35, 37, 38, 'N');
-  band(g, 36, 27, 28, 'N'); band(g, 36, 35, 36, 'N');
-  band(g, 37, 29, 34, 'N');
-  band(g, 38, 30, 33, 'N');
-  band(g, 25, 24, 29, 'N'); band(g, 25, 34, 39, 'N');
-  band(g, 33, 25, 26, 'N'); band(g, 33, 37, 38, 'N');
-  band(g, 34, 25, 26, 'N'); band(g, 34, 37, 38, 'N');
+  // Temples + a single cheek contour down to the jaw.
+  band(g, 15, 16, 17, 'N'); band(g, 15, 46, 47, 'N');
+  band(g, 16, 16, 17, 'N'); band(g, 16, 46, 47, 'N');
+  band(g, 33, 16, 17, 'N'); band(g, 33, 46, 47, 'N');
+  band(g, 34, 17, 18, 'N'); band(g, 34, 45, 46, 'N');
+  band(g, 35, 18, 19, 'N'); band(g, 35, 44, 45, 'N');
+  band(g, 36, 19, 20, 'N'); band(g, 36, 43, 44, 'N');
+  band(g, 37, 20, 21, 'N'); band(g, 37, 42, 43, 'N');
+  band(g, 38, 22, 23, 'N'); band(g, 38, 40, 41, 'N');
+  band(g, 39, 24, 25, 'N'); band(g, 39, 38, 39, 'N');
+  band(g, 40, 27, 36, 'N');
+  band(g, 41, 29, 34, 'N');
   return g;
 }
 
-function outfitGrid(spec: PixelSpec): Grid {
-  const g = emptyGrid();
-  const rawBuild = clampIndex(spec.build, PIXEL_BUILD_COUNT, DEFAULT_PIXEL_SPEC.build);
-  const build = Math.max(0, rawBuild - (spec.age === 2 ? 2 : spec.age === 1 ? 1 : 0));
-  band(g, 43, 27, 36, 'O');
-  band(g, 44, 24 - build, 39 + build, 'O');
-  band(g, 45, 18 - build, 45 + build, 'O');
-  band(g, 46, 12 - build, 51 + build, 'O');
-  band(g, 47, 8 - build, 55 + build, 'O');
-  for (let y = 48; y < PIXEL_GRID; y += 1) band(g, y, 6 - build, 57 + build, 'O');
-
-  // Fabric pattern, drawn before collar/lapels so details stay readable.
-  const pattern = clampIndex(spec.pattern, PIXEL_PATTERN_COUNT, DEFAULT_PIXEL_SPEC.pattern);
-  if (pattern === 1) { // pinstripe
-    for (let x = 9; x < 56; x += 8) {
-      for (let y = 45; y < PIXEL_GRID; y += 1) if (g[y][x] === 'O') paint(g, x, y, 'D');
-    }
-  } else if (pattern === 2) { // windowpane
-    for (let x = 9; x < 56; x += 10) {
-      for (let y = 45; y < PIXEL_GRID; y += 1) if (g[y][x] === 'O') paint(g, x, y, 'D');
-    }
-    for (let y = 49; y < PIXEL_GRID; y += 7) {
-      for (let x = 4; x < 60; x += 1) if (g[y][x] === 'O') paint(g, x, y, 'D');
-    }
-  } else if (pattern === 3) { // herringbone
-    for (let y = 45; y < PIXEL_GRID; y += 2) {
-      const offset = (y % 4 === 0) ? 0 : 5;
-      for (let x = 8 + offset; x < 57; x += 10) if (g[y][x] === 'O') paint(g, x, y, 'D');
-    }
-  }
-
-  switch (clampIndex(spec.outfit, PIXEL_OUTFIT_COUNT, DEFAULT_PIXEL_SPEC.outfit)) {
-    case 0: // suit — shirt V, tie, lapels, pocket square, buttons
-      band(g, 43, 28, 35, 'W');
-      band(g, 44, 28, 35, 'W');
-      band(g, 45, 29, 34, 'W');
-      band(g, 46, 29, 34, 'A');
-      band(g, 47, 29, 34, 'A');
-      band(g, 48, 30, 33, 'A');
-      band(g, 49, 30, 33, 'A');
-      band(g, 50, 30, 33, 'A');
-      band(g, 51, 30, 33, 'A');
-      band(g, 52, 30, 33, 'A');
-      band(g, 53, 30, 33, 'A');
-      band(g, 54, 30, 33, 'A');
-      band(g, 55, 30, 33, 'A');
-      band(g, 56, 30, 33, 'A');
-      band(g, 57, 30, 33, 'A');
-      band(g, 58, 30, 33, 'A');
-      band(g, 59, 30, 33, 'A');
-      band(g, 60, 30, 33, 'A');
-      band(g, 61, 30, 33, 'A');
-      band(g, 62, 31, 32, 'A');
-      band(g, 45, 24, 28, 'D');
-      band(g, 46, 24, 29, 'D');
-      band(g, 47, 24, 29, 'D');
-      band(g, 45, 35, 39, 'D');
-      band(g, 46, 34, 39, 'D');
-      band(g, 47, 34, 39, 'D');
-      box(g, 43, 53, 47, 55, 'A');
-      paint(g, 32, 57, 'A');
-      paint(g, 32, 61, 'A');
-      break;
-    case 1: // shirt + tie — no jacket
-      box(g, 24, 43, 39, 63, 'W');
-      band(g, 43, 27, 36, 'W');
-      band(g, 44, 29, 34, 'A');
-      band(g, 45, 29, 34, 'A');
-      band(g, 46, 30, 33, 'A');
-      for (let y = 47; y <= 62; y += 1) band(g, y, 30, 33, 'A');
-      band(g, 43, 27, 28, 'C');
-      band(g, 43, 35, 36, 'C');
-      band(g, 44, 24, 26, 'C');
-      band(g, 44, 37, 39, 'C');
-      break;
-    case 2: // blazer — shirt V, lapels, pocket square
-      box(g, 26, 44, 37, 55, 'W');
-      band(g, 45, 24, 29, 'D');
-      band(g, 46, 24, 30, 'D');
-      band(g, 47, 24, 30, 'D');
-      band(g, 45, 34, 39, 'D');
-      band(g, 46, 33, 39, 'D');
-      band(g, 47, 33, 39, 'D');
-      box(g, 43, 53, 47, 55, 'A');
-      paint(g, 32, 57, 'A');
-      paint(g, 32, 61, 'A');
-      break;
-    case 3: // waistcoat — shirt, tie, buttons
-      box(g, 24, 44, 39, 63, 'W');
-      band(g, 43, 27, 36, 'W');
-      band(g, 44, 29, 34, 'A');
-      band(g, 45, 29, 34, 'A');
-      for (let y = 46; y <= 62; y += 1) band(g, y, 30, 33, 'A');
-      band(g, 44, 20, 25, 'O');
-      band(g, 45, 20, 25, 'O');
-      band(g, 46, 20, 25, 'O');
-      band(g, 44, 38, 43, 'O');
-      band(g, 45, 38, 43, 'O');
-      band(g, 46, 38, 43, 'O');
-      paint(g, 32, 55, 'A');
-      paint(g, 32, 59, 'A');
-      break;
-    case 4: // turtleneck — high collar, no shirt
-      band(g, 43, 26, 37, 'D');
-      band(g, 44, 26, 37, 'O');
-      band(g, 45, 27, 36, 'D');
-      band(g, 46, 27, 36, 'O');
-      break;
-    case 5: // cardigan — open front, shirt, buttons
-      box(g, 26, 45, 37, 63, 'W');
-      for (let y = 44; y < PIXEL_GRID; y += 1) {
-        paint(g, 22, y, 'O');
-        paint(g, 23, y, 'O');
-        paint(g, 40, y, 'O');
-        paint(g, 41, y, 'O');
-      }
-      paint(g, 45, 31, 'A'); paint(g, 45, 32, 'A');
-      paint(g, 50, 31, 'A'); paint(g, 50, 32, 'A');
-      paint(g, 55, 31, 'A'); paint(g, 55, 32, 'A');
-      paint(g, 60, 31, 'A'); paint(g, 60, 32, 'A');
-      break;
-    case 6: // quarter-zip — collar, zipper, chest seam
-      band(g, 43, 27, 36, 'D');
-      band(g, 44, 29, 34, 'O');
-      band(g, 45, 31, 32, 'K');
-      for (let y = 46; y < PIXEL_GRID; y += 1) paint(g, 31, y, 'K');
-      band(g, 53, 16, 25, 'D');
-      band(g, 53, 38, 47, 'D');
-      break;
-    case 7: // blouse — soft collar, concealed placket
-      box(g, 24, 44, 39, 63, 'W');
-      band(g, 43, 27, 36, 'W');
-      band(g, 44, 25, 28, 'C');
-      band(g, 44, 35, 38, 'C');
-      for (let y = 47; y <= 62; y += 4) paint(g, 31, y, 'C');
-      break;
-    default:
-      break;
-  }
-  return g;
-}
-
+// ── Hair ─────────────────────────────────────────────────────────────────────
+// Crown + two curtains. Every style shares the same hairline curve so the
+// forehead never shows a gap, and gets a shine + inner shadow for volume.
 function hairGrid(spec: PixelSpec): Grid {
   const g = emptyGrid();
   const style = clampIndex(spec.hair, PIXEL_HAIR_COUNT, DEFAULT_PIXEL_SPEC.hair);
 
-  // One continuous dome: the hairline is the last row of the dome, so there is
-  // never a skin gap between the cap and the forehead (the old two-piece cap
-  // looked like a hat floating above the head).
-  const cap = (): void => {
-    band(g, 0, 30, 33, 'H');
-    band(g, 1, 28, 35, 'H');
-    band(g, 2, 24, 39, 'H');
-    band(g, 3, 21, 42, 'H');
-    band(g, 4, 19, 44, 'H');
-    band(g, 5, 18, 45, 'H');
-    band(g, 6, 18, 45, 'H');
-    band(g, 7, 18, 45, 'H');
-    band(g, 8, 19, 44, 'H');
-    band(g, 9, 20, 43, 'H');
-    band(g, 10, 22, 41, 'H');
+  const crown = (top = 2): void => {
+    band(g, top, 27, 36, 'H');
+    band(g, top + 1, 22, 41, 'H');
+    band(g, top + 2, 19, 44, 'H');
+    band(g, top + 3, 17, 46, 'H');
+    band(g, top + 4, 16, 47, 'H');
+    band(g, top + 5, 15, 48, 'H');
+    band(g, top + 6, 15, 48, 'H');
+    band(g, top + 7, 15, 48, 'H');
+    band(g, top + 8, 16, 47, 'H');
+    band(g, top + 9, 18, 45, 'H');
+    band(g, top + 10, 21, 42, 'H');
   };
-  // A soft side curtain that follows the cheek and tapers at the end.
-  const curtain = (inner: number, bottom: number, side: 1 | -1, shade = true): void => {
-    for (let y = 9; y <= bottom; y += 1) {
-      const t = Math.min(1, (y - 9) / 10);
-      const width = y >= bottom - 2 ? 2 : 3 + Math.round(t);
-      for (let i = 0; i < width; i += 1) {
-        paint(g, inner + side * i, y, i === 0 && shade ? 'X' : 'H');
+  const curtain = (side: -1 | 1, bottom: number, width = 4): void => {
+    const inner = side === -1 ? 15 : 48;
+    for (let y = 11; y <= bottom; y += 1) {
+      const taper = y > bottom - 3 ? Math.max(2, width - 1) : width;
+      // The first rows bridge two cells inward so the side lock meets the
+      // fringe instead of floating beside it with a skin gap.
+      const bridge = y <= 13 ? 2 : 0;
+      for (let i = -bridge; i < taper; i += 1) {
+        paint(g, inner + side * i, y, i === 0 ? 'X' : 'H');
       }
     }
-    // rounded tip
     paint(g, inner + side, bottom + 1, 'X');
+  };
+  /** Fill the forehead hairline so the crown never floats above a bare scalp.
+   *  `rounded` adds two stepped rows below the authored fringe: without them the
+   *  hair stops in a flat band and the face reads as a cap on a huge forehead. */
+  const hairline = (
+    rows: ReadonlyArray<readonly [number, number, number]>,
+    rounded = true,
+  ): void => {
+    for (const [y, x1, x2] of rows) band(g, y, x1, x2, 'H');
+    if (!rounded) return;
+    // Each extra row must be NARROWER than the last authored one. Repeating a
+    // fixed wide band produced alternating wide/narrow stripes in the fringe.
+    const [bottom, x1, x2] = rows.reduce((a, b) => (b[0] > a[0] ? b : a));
+    if (x1 + 3 < x2 - 3) band(g, bottom + 1, x1 + 3, x2 - 3, 'H');
+    if (x1 + 6 < x2 - 6) band(g, bottom + 2, x1 + 6, x2 - 6, 'H');
+  };
+  /** Wavy side curtain: a solid lock with a soft wave on its outer edge. */
+  const wavy = (side: -1 | 1, top: number, bottom: number, width: number): void => {
+    const inner = side === -1 ? 15 : 48;
+    for (let y = top; y <= bottom; y += 1) {
+      const wave = Math.sin((y - top) / 2.1) > 0.25 ? 1 : 0;
+      const len = width + wave - (y > bottom - 4 ? 1 : 0);
+      for (let i = 0; i < len; i += 1) paint(g, inner + side * i, y, i === 0 ? 'X' : 'H');
+    }
+  };
+  const bun = (cx: number, cy: number, r = 5): void => {
+    for (let y = 0; y <= r; y += 1) {
+      const half = Math.round(Math.sqrt(Math.max(0, r * r - (y - r / 2) ** 2)));
+      band(g, cy + y, cx - half, cx + half, y >= r - 1 ? 'X' : 'H');
+    }
+  };
+  const tail = (x1: number, x2: number, y1: number, y2: number): void => {
+    for (let y = y1; y <= y2; y += 1) {
+      const taper = y > y1 + (y2 - y1) * 0.6 ? 1 : 0;
+      band(g, y, x1 + taper, x2 - taper, 'H');
+    }
+    band(g, y2, x1 + 1, x2 - 1, 'X');
+  };
+  const braid = (x: number): void => {
+    for (let y = 14; y <= 42; y += 3) {
+      const wobble = (y / 3) % 2 === 0 ? 0 : 1;
+      box(g, x - wobble, y, x + 3, y + 2, 'H');
+      band(g, y, x - wobble, x + 3, 'X');
+    }
+  };
+  const dreads = (): void => {
+    // Four continuous, separated strands per side. A dotted pattern reads as
+    // noise, not hair: each lock is a solid 2px column with a dark seam.
+    for (let i = 0; i < 4; i += 1) {
+      const lx = 8 + i * 2;
+      const rx = 53 - i * 2;
+      for (let y = 12; y <= 46; y += 1) {
+        paint(g, lx, y, 'X');
+        paint(g, lx + 1, y, 'H');
+        paint(g, rx - 1, y, 'H');
+        paint(g, rx, y, 'X');
+      }
+    }
+  };
+  const curls = (cx: number, cy: number, r: number): void => {
+    // Solid volume with a chequered highlight — gaps every other row made the
+    // curls look like a dotted outline.
+    for (let y = -r; y <= r; y += 1) {
+      const half = Math.round(Math.sqrt(Math.max(0, r * r - y * y)));
+      for (let x = -half; x <= half; x += 1) {
+        paint(g, cx + x, cy + y, (x + y) % 4 === 0 ? 'X' : 'H');
+      }
+    }
+  };
+  const spikes = (baseY: number, tall: boolean): void => {
+    const xs = tall ? [17, 23, 29, 35, 41, 46] : [18, 24, 30, 36, 42];
+    xs.forEach((x, i) => {
+      const h = tall ? (i % 2 === 0 ? 7 : 4) : 3 + (i % 2);
+      for (let y = 0; y < h; y += 1) {
+        const half = Math.floor((h - y) / 2);
+        band(g, baseY - h + y, x - half, x + half, 'H');
+      }
+    });
   };
 
   switch (style) {
-    case 1: // short
-      cap();
-      for (let y = 10; y <= 17; y += 1) {
-        paint(g, 18, y, 'H'); paint(g, 19, y, 'H');
-        paint(g, 44, y, 'H'); paint(g, 45, y, 'H');
-      }
-      band(g, 9, 20, 43, 'X');
+    case 1: // Short Crop
+      crown();
+      hairline([[11, 18, 45], [12, 21, 42]]);
+      curtain(-1, 20, 2);
+      curtain(1, 20, 2);
       break;
-    case 2: // side part
-      cap();
-      band(g, 3, 20, 33, 'X');
-      band(g, 4, 20, 30, 'X');
-      band(g, 5, 20, 27, 'X');
-      for (let y = 10; y <= 19; y += 1) {
-        paint(g, 18, y, 'H'); paint(g, 19, y, 'H');
-        paint(g, 44, y, 'H'); paint(g, 45, y, 'H');
-      }
+    case 2: // Side Part
+      crown();
+      hairline([[11, 16, 44], [12, 19, 42]]);
+      band(g, 3, 17, 30, 'X');
+      band(g, 4, 17, 27, 'X');
+      band(g, 5, 18, 24, 'X');
+      curtain(-1, 22, 3);
+      curtain(1, 22, 3);
       break;
-    case 3: // slick back
-      band(g, 0, 28, 35, 'H');
-      band(g, 1, 24, 39, 'H');
-      band(g, 2, 21, 42, 'H');
-      band(g, 3, 19, 44, 'H');
-      band(g, 4, 18, 45, 'H');
-      band(g, 5, 18, 45, 'H');
-      band(g, 6, 18, 45, 'H');
-      band(g, 7, 19, 44, 'H');
-      band(g, 8, 20, 43, 'H');
-      band(g, 9, 21, 42, 'H');
-      for (let x = 22; x <= 41; x += 5) {
+    case 3: // Pompadour
+      crown(0);
+      hairline([[11, 16, 44], [12, 18, 45], [13, 22, 41]]);
+      band(g, 0, 24, 37, 'H');
+      band(g, 1, 21, 40, 'H');
+      band(g, 2, 19, 42, 'H');
+      curtain(-1, 18, 3);
+      curtain(1, 18, 3);
+      break;
+    case 4: // Bob Cut
+      crown();
+      hairline([[11, 17, 46], [12, 18, 45], [13, 20, 43]]);
+      curtain(-1, 38, 4);
+      curtain(1, 38, 4);
+      break;
+    case 5: // Pixie Cut
+      crown();
+      hairline([[11, 18, 45], [12, 20, 42]]);
+      curtain(-1, 22, 2);
+      curtain(1, 22, 2);
+      paint(g, 14, 20, 'H'); paint(g, 49, 20, 'H');
+      break;
+    case 6: // Slick Back
+      crown(3);
+      hairline([[11, 18, 45], [12, 20, 43]]);
+      for (let x = 19; x <= 44; x += 5) {
         paint(g, x, 2, 'X'); paint(g, x + 1, 3, 'X'); paint(g, x + 1, 4, 'X');
       }
+      curtain(-1, 19, 2);
+      curtain(1, 19, 2);
       break;
-    case 4: // undercut — tight cap, shaved sides
-      band(g, 1, 26, 37, 'H');
-      band(g, 2, 22, 41, 'H');
-      band(g, 3, 20, 43, 'H');
-      band(g, 4, 19, 44, 'H');
-      band(g, 5, 19, 44, 'H');
-      band(g, 6, 20, 43, 'H');
-      band(g, 7, 21, 42, 'H');
-      band(g, 8, 22, 41, 'H');
-      band(g, 4, 20, 43, 'X');
-      band(g, 9, 21, 42, 'X');
-      break;
-    case 5: // bob — chin-length curtain, rounded at the ends
-      cap();
-      curtain(20, 35, -1);
-      curtain(43, 35, 1);
-      break;
-    case 6: // bun — a real top knot, so the cap starts lower and the knot shows
-      box(g, 27, 0, 36, 2, 'H');
-      band(g, 3, 28, 35, 'X');
-      band(g, 4, 24, 39, 'H');
-      band(g, 5, 19, 44, 'H');
-      band(g, 6, 18, 45, 'H');
+    case 7: // Undercut
+      band(g, 4, 26, 37, 'H');
+      band(g, 5, 22, 41, 'H');
+      band(g, 6, 19, 44, 'H');
       band(g, 7, 18, 45, 'H');
       band(g, 8, 19, 44, 'H');
-      band(g, 9, 20, 43, 'H');
-      band(g, 10, 22, 41, 'H');
-      curtain(20, 17, -1);
-      curtain(43, 17, 1);
+      band(g, 9, 21, 42, 'H');
+      band(g, 10, 24, 39, 'H');
+      hairline([[11, 25, 38], [12, 27, 36]]);
+      band(g, 8, 16, 47, 'X');
+      band(g, 9, 16, 47, 'X');
       break;
-    case 7: // ponytail — tail clear of the head
-      cap();
-      curtain(20, 16, -1);
-      curtain(43, 16, 1, false);
-      box(g, 46, 11, 53, 14, 'H');
-      for (let y = 15; y <= 32; y += 1) {
-        const w = y < 26 ? 6 : 4;
-        band(g, y, 47, 47 + w, 'H');
-      }
-      band(g, 33, 48, 51, 'X');
-      band(g, 34, 49, 50, 'X');
+    case 8: // Ponytail
+      crown();
+      hairline([[11, 18, 45], [12, 21, 42]]);
+      curtain(-1, 18, 2);
+      curtain(1, 18, 2);
+      tail(50, 56, 12, 34);
+      band(g, 11, 47, 50, 'X');
       break;
-    case 8: // long — reaches the shoulders
-      cap();
-      curtain(20, 44, -1);
-      curtain(43, 44, 1);
-      break;
-    case 9: // curly
-      cap();
-      for (let x = 18; x <= 45; x += 4) {
-        paint(g, x, 0, 'H'); paint(g, x, 1, 'X');
-      }
-      for (let y = 9; y <= 22; y += 1) {
-        paint(g, 16, y, 'X'); paint(g, 17, y, 'H'); paint(g, 18, y, 'H');
-        paint(g, 45, y, 'H'); paint(g, 46, y, 'H'); paint(g, 47, y, 'X');
+    case 9: // Curly Afro
+      crown();
+      hairline([[11, 17, 46], [12, 19, 44]]);
+      curls(24, 4, 6);
+      curls(40, 4, 6);
+      curls(32, 1, 5);
+      for (let y = 11; y <= 26; y += 1) {
+        paint(g, 13, y, 'H'); paint(g, 14, y, 'X'); paint(g, 15, y, 'H');
+        paint(g, 48, y, 'H'); paint(g, 49, y, 'X'); paint(g, 50, y, 'H');
       }
       break;
-    case 10: // afro
-      band(g, 0, 26, 37, 'H');
-      band(g, 1, 20, 43, 'H');
-      band(g, 2, 15, 48, 'H');
-      band(g, 3, 11, 52, 'H');
-      band(g, 4, 9, 54, 'H');
-      band(g, 5, 9, 54, 'H');
-      band(g, 6, 10, 53, 'H');
-      band(g, 7, 12, 51, 'H');
+    case 10: // Wavy Lob
+      crown();
+      hairline([[11, 17, 46], [12, 18, 45], [13, 20, 43]]);
+      wavy(-1, 14, 36, 4);
+      wavy(1, 14, 36, 4);
+      break;
+    case 11: // Spiky Hair
+      crown();
+      hairline([[11, 17, 46], [12, 20, 43]]);
+      spikes(6, false);
+      curtain(-1, 18, 2);
+      curtain(1, 18, 2);
+      break;
+    case 12: // Classic Bun
+      bun(31, -2, 6);
+      crown(4);
+      hairline([[11, 19, 44], [12, 22, 41]]);
+      curtain(-1, 20, 3);
+      curtain(1, 20, 3);
+      break;
+    case 13: // Messy Shag
+      crown();
+      hairline([[11, 17, 46], [12, 19, 44], [13, 21, 42]]);
+      spikes(5, false);
+      spikes(7, false);
+      curtain(-1, 30, 3);
+      curtain(1, 30, 3);
+      band(g, 12, 15, 16, 'X'); band(g, 13, 47, 48, 'X');
+      break;
+    case 14: // Buzz Cut
+      band(g, 5, 21, 42, 'H');
+      band(g, 6, 18, 45, 'H');
+      band(g, 7, 16, 47, 'H');
       band(g, 8, 16, 47, 'H');
-      band(g, 9, 19, 44, 'H');
+      band(g, 9, 18, 45, 'H');
       band(g, 10, 22, 41, 'H');
-      for (let y = 8; y <= 20; y += 1) {
-        paint(g, 12, y, 'X'); paint(g, 13, y, 'H'); paint(g, 14, y, 'H');
-        paint(g, 49, y, 'H'); paint(g, 50, y, 'H'); paint(g, 51, y, 'X');
+      hairline([[11, 21, 42], [12, 24, 39], [13, 27, 36]]);
+      band(g, 9, 16, 17, 'X'); band(g, 9, 46, 47, 'X');
+      curtain(-1, 16, 2);
+      curtain(1, 16, 2);
+      break;
+    case 15: // French Braid
+      crown();
+      hairline([[11, 17, 46], [12, 19, 44]]);
+      curtain(-1, 22, 3);
+      braid(48);
+      break;
+    case 16: // Long Waves
+      crown();
+      hairline([[11, 17, 46], [12, 18, 45], [13, 20, 43]]);
+      wavy(-1, 14, 54, 4);
+      wavy(1, 14, 54, 4);
+      break;
+    case 17: // Side Sweep
+      crown(0);
+      hairline([[11, 17, 45], [12, 21, 46], [13, 26, 46]]);
+      band(g, 1, 22, 38, 'H');
+      band(g, 2, 20, 42, 'H');
+      band(g, 3, 19, 44, 'X');
+      curtain(-1, 18, 3);
+      curtain(1, 18, 3);
+      break;
+    case 18: // High Fade
+      band(g, 3, 27, 36, 'H');
+      band(g, 4, 23, 40, 'H');
+      band(g, 5, 20, 43, 'H');
+      band(g, 6, 19, 44, 'H');
+      band(g, 7, 18, 45, 'H');
+      band(g, 8, 19, 44, 'H');
+      band(g, 9, 21, 42, 'H');
+      hairline([[10, 21, 42], [11, 23, 40], [12, 26, 37], [13, 29, 34]]);
+      band(g, 7, 16, 18, 'X'); band(g, 8, 16, 18, 'X');
+      band(g, 7, 45, 47, 'X'); band(g, 8, 45, 47, 'X');
+      break;
+    case 19: // Double Buns
+      bun(21, 0, 5);
+      bun(42, 0, 5);
+      crown(4);
+      hairline([[11, 19, 44], [12, 22, 41]]);
+      curtain(-1, 20, 3);
+      curtain(1, 20, 3);
+      break;
+    case 20: // Short Curls
+      crown();
+      hairline([[11, 17, 46], [12, 19, 44]]);
+      curls(22, 4, 5);
+      curls(41, 4, 5);
+      curls(31, 2, 6);
+      for (let y = 11; y <= 24; y += 1) {
+        if (y % 2 === 0) { paint(g, 13, y, 'H'); paint(g, 49, y, 'H'); }
+        paint(g, 14, y, 'X'); paint(g, 48, y, 'X');
       }
+      break;
+    case 21: // Curtain Bangs
+      crown();
+      hairline(
+        [[11, 17, 33], [11, 34, 46], [12, 18, 30], [12, 37, 45], [13, 20, 27], [13, 40, 43]],
+        false,
+      );
+      paint(g, 31, 11, '.'); paint(g, 32, 11, '.'); paint(g, 31, 12, '.'); paint(g, 32, 12, '.');
+      curtain(-1, 24, 3);
+      curtain(1, 24, 3);
+      break;
+    case 22: // Silver Mature
+      crown(4);
+      hairline([[11, 18, 44], [12, 22, 41]]);
+      band(g, 11, 16, 19, 'X'); band(g, 12, 16, 18, 'X');
+      band(g, 11, 44, 47, 'X'); band(g, 12, 45, 47, 'X');
+      curtain(-1, 18, 2);
+      curtain(1, 18, 2);
+      break;
+    case 23: // Short Bob
+      crown();
+      hairline([[11, 17, 46], [12, 18, 45], [13, 20, 43]]);
+      curtain(-1, 30, 4);
+      curtain(1, 30, 4);
+      break;
+    case 24: // Dreadlocks
+      crown();
+      hairline([[11, 17, 46], [12, 19, 44]]);
+      dreads();
+      break;
+    case 25: // Swept Up
+      crown(0);
+      hairline([[11, 16, 45], [12, 20, 46], [13, 25, 46]]);
+      band(g, 0, 26, 37, 'H');
+      band(g, 1, 23, 40, 'H');
+      band(g, 2, 21, 43, 'H');
+      curtain(-1, 18, 3);
+      curtain(1, 18, 3);
+      break;
+    case 26: // Twin Tails
+      crown();
+      hairline([[11, 18, 45], [12, 20, 42]]);
+      curtain(-1, 18, 2);
+      curtain(1, 18, 2);
+      tail(6, 14, 16, 42);
+      tail(49, 57, 16, 42);
+      paint(g, 12, 14, 'X'); paint(g, 51, 14, 'X');
+      break;
+    case 27: // Combover
+      crown(3);
+      hairline([[11, 16, 45], [12, 20, 42]]);
+      for (let x = 18; x <= 43; x += 4) {
+        band(g, 2, x, x + 2, 'X');
+        band(g, 4, x + 1, x + 3, 'X');
+      }
+      curtain(-1, 17, 2);
+      curtain(1, 17, 2);
+      band(g, 10, 16, 20, 'X');
+      break;
+    case 28: { // Afro Puff
+      // Fill every row (the old two-row loop left blank stripes), stop above
+      // the hairline so the fringe keeps a rounded lower edge, and never spill
+      // onto the forehead.
+      const halfAt = (y: number): number => Math.min(18, 10 + y);
+      for (let y = 0; y <= 10; y += 1) {
+        const half = halfAt(y);
+        band(g, y, 32 - half, 31 + half, 'H');
+      }
+      // Curl texture on the outer edge only.
+      for (let y = 1; y <= 9; y += 3) {
+        const half = halfAt(y);
+        band(g, y, 31 - half, 30 - half, 'X');
+        band(g, y, 32 + half, 31 + half, 'X');
+      }
+      // Bumpy top edge instead of a perfect arc.
+      for (let x = 20; x <= 44; x += 5) {
+        paint(g, x, 0, 'H');
+        paint(g, x + 1, 0, 'H');
+      }
+      hairline([[11, 17, 46], [12, 19, 44]]);
+      curtain(-1, 20, 3);
+      curtain(1, 20, 3);
+      break;
+    }
+    case 29: // Wavy Medium
+      crown();
+      hairline([[11, 17, 46], [12, 18, 45], [13, 20, 43]]);
+      wavy(-1, 14, 40, 4);
+      wavy(1, 14, 40, 4);
+      break;
+    case 30: // Eclipse Spikes
+      crown();
+      hairline([[11, 17, 46], [12, 20, 43]]);
+      spikes(7, true);
+      curtain(-1, 18, 2);
+      curtain(1, 18, 2);
+      band(g, 12, 15, 16, 'X'); band(g, 12, 47, 48, 'X');
       break;
     default:
       break;
   }
-  // A single light streak across the crown reads as hair volume and makes dark
-  // hair legible on the dark glass cards without changing the chosen colour.
+
+  // Crown shine (reads as volume and keeps dark hair visible on dark cards).
+  // Only recolour existing hair pixels: a style whose crown starts lower (bun,
+  // undercut) would otherwise get a floating light line above the head.
   if (style !== 0) {
-    band(g, 3, 28, 35, 'R');
-    band(g, 4, 24, 28, 'R');
+    for (let x = 28; x <= 35; x += 1) if (g[3][x] === 'H') paint(g, x, 3, 'R');
+    for (let x = 22; x <= 27; x += 1) if (g[4][x] === 'H') paint(g, x, 4, 'R');
   }
   return g;
 }
 
 const CLOSED_EYES: ReadonlySet<number> = new Set();
 
+// ── Brows ────────────────────────────────────────────────────────────────────
 function browsGrid(style: number, presentation = 0): Grid {
   const g = emptyGrid();
   const s = clampIndex(style, PIXEL_BROW_COUNT, DEFAULT_PIXEL_SPEC.brows);
   const brow = (y: number, x1: number, x2: number): void => band(g, y, x1, x2, 'X');
   switch (s) {
     case 1: // straight
-      brow(17, 23, 29); brow(17, 34, 40);
+      brow(20, 21, 27); brow(20, 36, 42);
       break;
     case 2: // arched
-      brow(16, 25, 27); brow(17, 23, 29);
-      brow(16, 36, 38); brow(17, 34, 40);
+      brow(19, 23, 25); brow(20, 21, 27);
+      brow(19, 38, 40); brow(20, 36, 42);
       break;
     case 3: // thick
-      brow(16, 23, 29); brow(17, 23, 29);
-      brow(16, 34, 40); brow(17, 34, 40);
+      brow(19, 21, 27); brow(20, 21, 27);
+      brow(19, 36, 42); brow(20, 36, 42);
       break;
     case 4: // concerned
-      brow(16, 26, 29); brow(17, 23, 26);
-      brow(16, 34, 37); brow(17, 37, 40);
+      brow(19, 24, 27); brow(20, 21, 24);
+      brow(19, 36, 39); brow(20, 39, 42);
       break;
     default: // natural
-      brow(17, 23, 29); brow(16, 24, 27);
-      brow(17, 34, 40); brow(16, 36, 39);
+      brow(20, 21, 27); brow(19, 22, 25);
+      brow(20, 36, 42); brow(19, 38, 41);
       break;
   }
-  // Feminine brows are a single soft arc, one pixel shorter at each end.
   if (presentation === 1) {
-    for (let x = 0; x < PIXEL_GRID; x += 1) paint(g, x, 16, '.');
-    for (const [from, to, side] of [[20, 31, 'left'], [32, 44, 'right']] as const) {
-      for (let y = 15; y <= 18; y += 1) {
-        if (side === 'left') {
-          for (let x = from; x <= to; x += 1) {
-            if (g[y][x] === 'X') { paint(g, x, y, '.'); break; }
-          }
-        } else {
-          for (let x = to; x >= from; x -= 1) {
-            if (g[y][x] === 'X') { paint(g, x, y, '.'); break; }
-          }
-        }
-      }
+    // One thin arc, four pixels shorter than the masculine brow.
+    for (let y = 18; y <= 21; y += 1) {
+      for (let x = 16; x <= 48; x += 1) paint(g, x, y, '.');
     }
+    band(g, 20, 22, 26, 'X');
+    band(g, 20, 37, 41, 'X');
+    paint(g, 24, 19, 'X');
+    paint(g, 39, 19, 'X');
   }
   return g;
 }
 
-/** One eye: a 9px lash, a white sclera block and a 3px iris with a pupil and
- *  catch-light. `dir` is -1 for the left eye and +1 for the right so the outer
- *  lash wing points away from the nose. */
+// ── Eyes ─────────────────────────────────────────────────────────────────────
 function drawEye(
   g: Grid,
   x: number,
   dir: -1 | 1,
   height: number,
-  irisHeight: number,
-  opts: { wing?: boolean; droop?: boolean; big?: boolean; outerLash?: boolean } = {},
+  opts: { droop?: boolean; big?: boolean; outerLash?: boolean } = {},
 ): void {
-  const top = 19;
-  band(g, top, x, x + 8, 'E');
+  const top = 24;
+  band(g, top, x, x + 9, 'E');
   for (let r = 1; r <= height; r += 1) band(g, top + r, x + 1, x + 8, 'V');
-  // Lid shadow across the top of the sclera: too much pure white reads as a
-  // startled stare, and the shadow makes the eye look lidded and soft.
-  band(g, top + 1, x + 1, x + 8, 'N');
+  band(g, top + 1, x + 1, x + 8, 'N'); // lid shadow
   const ix = x + 3;
-  const iy = top + 1 + Math.ceil((height - irisHeight) / 2);
-  box(g, ix, iy, ix + 3, iy + irisHeight - 1, 'I');
-  for (let y = iy + 1; y <= iy + irisHeight - 2; y += 1) {
+  const iy = top + 1 + Math.max(0, Math.floor((height - 4) / 2));
+  const ih = Math.min(4, height);
+  box(g, ix, iy, ix + 3, iy + ih - 1, 'I');
+  for (let y = iy + 1; y <= iy + ih - 2; y += 1) {
     paint(g, ix + 1, y, 'E');
     paint(g, ix + 2, y, 'E');
   }
   paint(g, ix, iy, 'V');
-  if (opts.big) paint(g, ix + 3, iy + irisHeight - 1, 'V');
+  if (opts.big) paint(g, ix + 3, iy + ih - 1, 'V');
   if (opts.droop) band(g, top + 1, x + 1, x + 8, 'E');
-  if (opts.outerLash) paint(g, dir === -1 ? x - 1 : x + 9, top + 2, 'E');
   band(g, top + height + 1, x + 1, x + 8, 'N');
-  if (opts.wing) {
-    // Outer corner: the left eye wings left, the right eye wings right.
-    const ox = dir === -1 ? x - 1 : x + 9;
-    paint(g, ox, top, 'E');
-    paint(g, ox, top - 1, 'E');
-  }
+  if (opts.outerLash) paint(g, dir === -1 ? x - 1 : x + 10, top + 1, 'E');
 }
 
-function eyesGrid(style: number, presentation = 0): Grid {
+function eyesGrid(style: number, _presentation = 0): Grid {
   const g = emptyGrid();
   const s = clampIndex(style, PIXEL_EYE_COUNT, DEFAULT_PIXEL_SPEC.eyes);
-  const feminine = presentation === 1;
-  const pair = (height: number, irisHeight: number, opts: { wing?: boolean; droop?: boolean; big?: boolean } = {}): void => {
-    const merged = { ...opts, outerLash: feminine };
-    drawEye(g, 22, -1, height, irisHeight, merged);
-    drawEye(g, 33, 1, height, irisHeight, merged);
+  const heights = [4, 6, 4, 5, 5, 6, 4, 4];
+  const height = heights[s] ?? 4;
+  const opts = {
+    droop: s === 6,
+    big: s === 1 || s === 3 || s === 5,
+    outerLash: s === 1 || s === 3 || s === 4 || s === 5,
   };
-  switch (s) {
-    case 1: // anime — tall, double catch-light
-      pair(5, 4, { big: true });
-      break;
-    case 2: // sharp — narrow, tucked lash
-      pair(4, 2);
-      break;
-    case 3: // soft — round and gentle
-      pair(5, 4, { big: true });
-      break;
-    case 4: // cat — upturned outer corner
-      pair(5, 4);
-      break;
-    case 5: // wide — maximum expression
-      pair(5, 4, { big: true });
-      break;
-    case 6: // tired — lowered lid
-      pair(4, 2, { droop: true });
-      break;
-    case 7: // almond
-      pair(4, 3);
-      break;
-    default: // neutral — clean and open, never beads
-      pair(4, 3);
-      break;
-  }
+  drawEye(g, 19, -1, height, opts);
+  drawEye(g, 35, 1, height, opts);
   return g;
 }
 
+// ── Nose & mouth ─────────────────────────────────────────────────────────────
 function noseGrid(style: number): Grid {
   const g = emptyGrid();
   switch (clampIndex(style, PIXEL_NOSE_COUNT, DEFAULT_PIXEL_SPEC.nose)) {
     case 1: // straight
-      band(g, 25, 31, 32, 'N');
-      band(g, 26, 31, 32, 'N');
-      band(g, 27, 31, 32, 'N');
-      band(g, 28, 31, 32, 'N');
-      band(g, 29, 30, 33, 'N');
-      band(g, 30, 30, 33, 'N');
-      band(g, 31, 29, 34, 'N');
-      paint(g, 30, 31, 'S'); paint(g, 33, 31, 'S');
+      band(g, 30, 31, 32, 'L');
+      band(g, 31, 31, 32, 'N');
+      band(g, 32, 31, 32, 'N');
+      band(g, 33, 31, 32, 'N');
       break;
     case 2: // broad
-      band(g, 26, 30, 33, 'N');
-      band(g, 27, 30, 33, 'N');
-      band(g, 28, 30, 33, 'N');
-      band(g, 29, 29, 34, 'N');
-      band(g, 30, 29, 34, 'N');
-      band(g, 31, 28, 35, 'N');
-      paint(g, 29, 31, 'S'); paint(g, 34, 31, 'S');
+      band(g, 32, 30, 33, 'N');
+      band(g, 33, 30, 33, 'N');
       break;
     case 3: // button
-      band(g, 28, 31, 32, 'N');
-      band(g, 29, 30, 33, 'N');
-      band(g, 30, 30, 33, 'N');
-      band(g, 31, 29, 34, 'N');
-      paint(g, 30, 31, 'S'); paint(g, 33, 31, 'S');
+      band(g, 32, 31, 32, 'L');
+      band(g, 33, 31, 32, 'N');
       break;
     case 4: // long
-      band(g, 24, 31, 32, 'N');
-      band(g, 25, 31, 32, 'N');
-      band(g, 26, 31, 32, 'N');
-      band(g, 27, 31, 32, 'N');
-      band(g, 28, 31, 32, 'N');
-      band(g, 29, 30, 33, 'N');
-      band(g, 30, 30, 33, 'N');
-      band(g, 31, 30, 34, 'N');
+      band(g, 30, 31, 32, 'L');
+      for (let y = 31; y <= 34; y += 1) band(g, y, 31, 32, 'N');
       break;
     default: // small
-      band(g, 29, 31, 32, 'N');
-      band(g, 30, 31, 32, 'N');
-      band(g, 31, 30, 33, 'N');
-      paint(g, 31, 29, 'S');
+      band(g, 33, 31, 32, 'N');
       break;
   }
   return g;
@@ -622,26 +639,25 @@ function mouthGrid(style: number, presentation = 0): Grid {
   const feminine = presentation === 1;
   const ink = feminine ? 'M' : 'E';
   switch (clampIndex(style, PIXEL_MOUTH_COUNT, DEFAULT_PIXEL_SPEC.mouth)) {
-    case 1: // slight smile — corners lift
-      band(g, 33, 28, 35, ink);
-      paint(g, 27, 32, ink); paint(g, 36, 32, ink);
+    case 1: // slight smile
+      band(g, 35, 28, 35, ink);
+      paint(g, 27, 34, ink); paint(g, 36, 34, ink);
       break;
     case 2: // serious
-      band(g, 33, 29, 34, ink);
+      band(g, 35, 29, 34, ink);
       break;
     case 3: // pursed
-      band(g, 33, 30, 33, ink);
+      band(g, 35, 30, 33, ink);
       break;
     case 4: // frown
-      band(g, 33, 29, 34, ink);
-      paint(g, 28, 32, ink); paint(g, 35, 32, ink);
+      band(g, 35, 29, 34, ink);
+      paint(g, 28, 36, ink); paint(g, 35, 36, ink);
       break;
     default: // neutral
-      band(g, 33, 29, 34, ink);
+      band(g, 35, 29, 34, ink);
       break;
   }
-  // One lower-lip row, not a block: a fuller mouth without the pink bar.
-  if (feminine) band(g, 34, 30, 33, 'M');
+  if (feminine) band(g, 36, 30, 33, 'M');
   return g;
 }
 
@@ -649,28 +665,29 @@ function facialHairGrid(style: number): Grid {
   const g = emptyGrid();
   switch (clampIndex(style, PIXEL_FACIAL_HAIR_COUNT, DEFAULT_PIXEL_SPEC.facialHair)) {
     case 1: // stubble
-      for (let y = 32; y <= 39; y += 1) {
-        for (let x = 22 + (y % 2); x <= 41; x += 2) paint(g, x, y, 'B');
+      for (let y = 36; y <= 42; y += 1) {
+        for (let x = 19 + (y % 2); x <= 44; x += 2) paint(g, x, y, 'B');
       }
       break;
     case 2: // moustache
-      band(g, 32, 29, 34, 'B');
-      band(g, 31, 30, 33, 'B');
+      band(g, 34, 29, 34, 'B');
+      band(g, 33, 30, 33, 'B');
       break;
     case 3: // goatee
-      band(g, 32, 30, 33, 'B');
-      box(g, 30, 37, 33, 39, 'B');
+      band(g, 34, 30, 33, 'B');
+      box(g, 29, 37, 34, 40, 'B');
       break;
     case 4: // short beard
-      for (let y = 33; y <= 39; y += 1) band(g, y, 23, 40, 'B');
-      band(g, 32, 29, 34, 'B');
-      band(g, 34, 29, 34, 'S');
+      for (let y = 35; y <= 42; y += 1) band(g, y, 18, 45, 'B');
+      band(g, 34, 29, 34, 'B');
+      band(g, 36, 29, 34, 'S');
+      band(g, 35, 29, 34, 'S');
       break;
     case 5: // full beard
-      for (let y = 30; y <= 40; y += 1) band(g, y, 21, 42, 'B');
-      band(g, 32, 29, 34, 'B');
-      band(g, 34, 29, 34, 'S');
-      band(g, 35, 30, 33, 'S');
+      for (let y = 32; y <= 43; y += 1) band(g, y, 17, 46, 'B');
+      band(g, 34, 29, 34, 'B');
+      band(g, 35, 29, 34, 'S');
+      box(g, 28, 36, 35, 37, 'S');
       break;
     default:
       break;
@@ -678,33 +695,40 @@ function facialHairGrid(style: number): Grid {
   return g;
 }
 
+// ── Accessories ──────────────────────────────────────────────────────────────
 function eyewearGrid(style: number): Grid {
   const g = emptyGrid();
-  switch (clampIndex(style, PIXEL_EYEWEAR_COUNT, DEFAULT_PIXEL_SPEC.eyewear)) {
-    case 1: // round — thin wire
-      band(g, 20, 24, 29, 'G');
-      band(g, 25, 24, 29, 'G');
-      paint(g, 23, 21, 'G'); paint(g, 23, 22, 'G'); paint(g, 23, 23, 'G'); paint(g, 23, 24, 'G');
-      paint(g, 30, 21, 'G'); paint(g, 30, 22, 'G'); paint(g, 30, 23, 'G'); paint(g, 30, 24, 'G');
-      band(g, 20, 34, 39, 'G');
-      band(g, 25, 34, 39, 'G');
-      paint(g, 33, 21, 'G'); paint(g, 33, 22, 'G'); paint(g, 33, 23, 'G'); paint(g, 33, 24, 'G');
-      paint(g, 40, 21, 'G'); paint(g, 40, 22, 'G'); paint(g, 40, 23, 'G'); paint(g, 40, 24, 'G');
-      band(g, 21, 31, 32, 'G');
-      break;
-    case 2: // rectangular — thin professional frame
-      band(g, 20, 24, 29, 'G');
-      band(g, 25, 24, 29, 'G');
-      paint(g, 23, 21, 'G'); paint(g, 23, 22, 'G'); paint(g, 23, 23, 'G'); paint(g, 23, 24, 'G');
-      paint(g, 30, 21, 'G'); paint(g, 30, 22, 'G'); paint(g, 30, 23, 'G'); paint(g, 30, 24, 'G');
-      band(g, 20, 34, 39, 'G');
-      band(g, 25, 34, 39, 'G');
-      paint(g, 33, 21, 'G'); paint(g, 33, 22, 'G'); paint(g, 33, 23, 'G'); paint(g, 33, 24, 'G');
-      paint(g, 40, 21, 'G'); paint(g, 40, 22, 'G'); paint(g, 40, 23, 'G'); paint(g, 40, 24, 'G');
-      band(g, 21, 31, 32, 'G');
-      break;
-    default:
-      break;
+  const s = clampIndex(style, PIXEL_EYEWEAR_COUNT, DEFAULT_PIXEL_SPEC.eyewear);
+  if (s === 1) { // round
+    band(g, 23, 20, 27, 'G'); band(g, 30, 20, 27, 'G');
+    band(g, 24, 19, 19, 'G'); band(g, 24, 28, 28, 'G');
+    band(g, 25, 19, 19, 'G'); band(g, 25, 28, 28, 'G');
+    band(g, 26, 19, 19, 'G'); band(g, 26, 28, 28, 'G');
+    band(g, 27, 19, 19, 'G'); band(g, 27, 28, 28, 'G');
+    band(g, 28, 19, 19, 'G'); band(g, 28, 28, 28, 'G');
+    band(g, 29, 19, 19, 'G'); band(g, 29, 28, 28, 'G');
+    band(g, 23, 36, 43, 'G'); band(g, 30, 36, 43, 'G');
+    band(g, 24, 35, 35, 'G'); band(g, 24, 44, 44, 'G');
+    band(g, 25, 35, 35, 'G'); band(g, 25, 44, 44, 'G');
+    band(g, 26, 35, 35, 'G'); band(g, 26, 44, 44, 'G');
+    band(g, 27, 35, 35, 'G'); band(g, 27, 44, 44, 'G');
+    band(g, 28, 35, 35, 'G'); band(g, 28, 44, 44, 'G');
+    band(g, 29, 35, 35, 'G'); band(g, 29, 44, 44, 'G');
+    band(g, 26, 29, 34, 'G');
+    band(g, 26, 16, 18, 'G'); band(g, 26, 45, 47, 'G');
+  } else if (s === 2) { // rectangular
+    band(g, 23, 20, 27, 'G'); band(g, 30, 20, 27, 'G');
+    band(g, 24, 19, 19, 'G'); band(g, 24, 28, 28, 'G');
+    band(g, 25, 19, 19, 'G'); band(g, 25, 28, 28, 'G');
+    band(g, 26, 19, 19, 'G'); band(g, 26, 28, 28, 'G');
+    band(g, 29, 19, 19, 'G'); band(g, 29, 28, 28, 'G');
+    band(g, 23, 36, 43, 'G'); band(g, 30, 36, 43, 'G');
+    band(g, 24, 35, 35, 'G'); band(g, 24, 44, 44, 'G');
+    band(g, 25, 35, 35, 'G'); band(g, 25, 44, 44, 'G');
+    band(g, 26, 35, 35, 'G'); band(g, 26, 44, 44, 'G');
+    band(g, 29, 35, 35, 'G'); band(g, 29, 44, 44, 'G');
+    band(g, 26, 29, 34, 'G');
+    band(g, 26, 16, 18, 'G'); band(g, 26, 45, 47, 'G');
   }
   return g;
 }
@@ -713,24 +737,23 @@ function headsetGrid(style: number): Grid {
   const g = emptyGrid();
   switch (clampIndex(style, PIXEL_HEADSET_COUNT, DEFAULT_PIXEL_SPEC.headset)) {
     case 1: // headphones
-      band(g, 3, 24, 39, 'G');
-      band(g, 4, 21, 42, 'G');
-      box(g, 14, 22, 18, 34, 'G');
-      box(g, 45, 22, 49, 34, 'G');
+      band(g, 2, 24, 39, 'G');
+      band(g, 3, 20, 43, 'G');
+      box(g, 11, 24, 15, 36, 'G');
+      box(g, 48, 24, 52, 36, 'G');
       break;
-    case 2: // headset — headphones + boom mic
-      band(g, 3, 24, 39, 'G');
-      band(g, 4, 21, 42, 'G');
-      box(g, 14, 22, 18, 34, 'G');
-      box(g, 45, 22, 49, 34, 'G');
-      band(g, 36, 19, 28, 'G');
-      paint(g, 28, 35, 'G');
-      paint(g, 27, 35, 'G');
+    case 2: // headset + boom mic
+      band(g, 2, 24, 39, 'G');
+      band(g, 3, 20, 43, 'G');
+      box(g, 11, 24, 15, 36, 'G');
+      box(g, 48, 24, 52, 36, 'G');
+      band(g, 40, 16, 26, 'G');
+      paint(g, 26, 41, 'G');
       break;
     case 3: // earpiece
-      box(g, 45, 24, 48, 29, 'G');
-      paint(g, 44, 30, 'G');
-      paint(g, 43, 31, 'G');
+      box(g, 49, 27, 53, 33, 'G');
+      paint(g, 48, 34, 'G');
+      paint(g, 47, 35, 'G');
       break;
     default:
       break;
@@ -741,38 +764,29 @@ function headsetGrid(style: number): Grid {
 function chestGrid(style: number): Grid {
   const g = emptyGrid();
   switch (clampIndex(style, PIXEL_CHEST_COUNT, DEFAULT_PIXEL_SPEC.chest)) {
-    case 1: // lanyard — a centred cord and badge, not floating dots
-      band(g, 44, 27, 28, 'A');
-      band(g, 45, 27, 28, 'A');
-      band(g, 46, 28, 29, 'A');
-      band(g, 47, 29, 30, 'A');
-      band(g, 48, 30, 31, 'A');
-      band(g, 49, 31, 32, 'A');
-      band(g, 44, 35, 36, 'A');
-      band(g, 45, 35, 36, 'A');
-      band(g, 46, 34, 35, 'A');
-      band(g, 47, 33, 34, 'A');
-      band(g, 48, 32, 33, 'A');
-      band(g, 49, 31, 32, 'A');
-      box(g, 50, 30, 34, 57, 'W');
-      band(g, 50, 31, 33, 'A');
-      paint(g, 31, 53, 'A');
-      paint(g, 32, 55, 'A');
+    case 1: // lanyard + badge
+      band(g, 49, 29, 30, 'A');
+      band(g, 50, 30, 31, 'A');
+      band(g, 51, 31, 32, 'A');
+      band(g, 52, 31, 32, 'A');
+      band(g, 49, 33, 34, 'A');
+      band(g, 50, 32, 33, 'A');
+      band(g, 51, 31, 32, 'A');
+      box(g, 27, 53, 34, 61, 'W');
+      band(g, 53, 28, 33, 'A');
+      paint(g, 29, 57, 'A'); paint(g, 31, 59, 'A');
       break;
     case 2: // badge
-      box(g, 40, 52, 46, 59, 'W');
-      band(g, 52, 41, 45, 'A');
-      paint(g, 42, 55, 'A');
-      paint(g, 43, 55, 'A');
+      box(g, 38, 53, 45, 61, 'W');
+      band(g, 55, 39, 44, 'A');
+      paint(g, 40, 58, 'A');
       break;
-    case 3: // pocket square — a small folded triangle, not three loose dots
-      box(g, 50, 42, 44, 52, 'A');
-      paint(g, 41, 49, 'A');
-      paint(g, 45, 49, 'A');
+    case 3: // pocket square
+      band(g, 52, 38, 43, 'A');
+      band(g, 53, 39, 42, 'A');
       break;
     case 4: // lapel pin
-      paint(g, 53, 41, 'A');
-      paint(g, 54, 41, 'A');
+      paint(g, 22, 54, 'A');
       break;
     default:
       break;
@@ -784,22 +798,22 @@ function jewelryGrid(style: number): Grid {
   const g = emptyGrid();
   switch (clampIndex(style, PIXEL_JEWELRY_COUNT, DEFAULT_PIXEL_SPEC.jewelry)) {
     case 1: // studs
-      paint(g, 18, 33, 'J');
-      paint(g, 45, 33, 'J');
+      paint(g, 15, 34, 'A'); paint(g, 48, 34, 'A');
       break;
     case 2: // hoops
-      paint(g, 18, 33, 'J'); paint(g, 18, 34, 'J'); paint(g, 18, 35, 'J');
-      paint(g, 45, 33, 'J'); paint(g, 45, 34, 'J'); paint(g, 45, 35, 'J');
+      band(g, 34, 15, 15, 'A'); band(g, 35, 14, 15, 'A'); band(g, 36, 15, 15, 'A');
+      band(g, 34, 48, 48, 'A'); band(g, 35, 48, 49, 'A'); band(g, 36, 48, 48, 'A');
       break;
     case 3: // necklace
-      band(g, 42, 29, 34, 'J');
-      paint(g, 31, 43, 'J');
+      band(g, 48, 28, 35, 'A');
+      band(g, 49, 29, 34, 'A');
+      paint(g, 50, 31, 'A');
       break;
     case 4: // studs + necklace
-      paint(g, 18, 33, 'J');
-      paint(g, 45, 33, 'J');
-      band(g, 42, 29, 34, 'J');
-      paint(g, 31, 43, 'J');
+      paint(g, 15, 34, 'A'); paint(g, 48, 34, 'A');
+      band(g, 48, 28, 35, 'A');
+      band(g, 49, 29, 34, 'A');
+      paint(g, 50, 31, 'A');
       break;
     default:
       break;
@@ -807,18 +821,181 @@ function jewelryGrid(style: number): Grid {
   return g;
 }
 
+// ── Outfit ───────────────────────────────────────────────────────────────────
+function outfitGrid(spec: PixelSpec): Grid {
+  const g = emptyGrid();
+  const rawBuild = clampIndex(spec.build, PIXEL_BUILD_COUNT, DEFAULT_PIXEL_SPEC.build);
+  const build = Math.max(0, rawBuild - (spec.age === 2 ? 2 : spec.age === 1 ? 1 : 0));
+
+  band(g, 48, 27, 36, 'O');
+  band(g, 49, 22 - build, 41 + build, 'O');
+  band(g, 50, 17 - build, 46 + build, 'O');
+  band(g, 51, 12 - build, 51 + build, 'O');
+  band(g, 52, 8 - build, 55 + build, 'O');
+  band(g, 53, 5 - build, 58 + build, 'O');
+  for (let y = 54; y < PIXEL_GRID; y += 1) band(g, y, 4 - build, 59 + build, 'O');
+
+  const pattern = clampIndex(spec.pattern, PIXEL_PATTERN_COUNT, DEFAULT_PIXEL_SPEC.pattern);
+  if (pattern === 1) {
+    for (let x = 9; x < 56; x += 7) {
+      for (let y = 50; y < PIXEL_GRID; y += 1) if (g[y][x] === 'O') paint(g, x, y, 'D');
+    }
+  } else if (pattern === 2) {
+    for (let x = 10; x < 56; x += 9) {
+      for (let y = 50; y < PIXEL_GRID; y += 1) if (g[y][x] === 'O') paint(g, x, y, 'D');
+    }
+    for (let y = 53; y < PIXEL_GRID; y += 8) {
+      for (let x = 4; x < 60; x += 1) if (g[y][x] === 'O') paint(g, x, y, 'D');
+    }
+  } else if (pattern === 3) {
+    for (let y = 50; y < PIXEL_GRID; y += 2) {
+      const offset = y % 4 === 0 ? 0 : 4;
+      for (let x = 8 + offset; x < 57; x += 9) if (g[y][x] === 'O') paint(g, x, y, 'D');
+    }
+  }
+
+  const preset =
+    PIXEL_OUTFIT_PRESETS[clampIndex(spec.outfit, PIXEL_OUTFIT_COUNT, DEFAULT_PIXEL_SPEC.outfit)] ??
+    PIXEL_OUTFIT_PRESETS[0];
+
+  switch (preset.silhouette) {
+    case 'shirtTie':
+      box(g, 10, 48, 53, 63, 'W');
+      band(g, 48, 27, 36, 'W');
+      band(g, 49, 29, 34, 'A');
+      band(g, 50, 30, 33, 'A');
+      for (let y = 51; y <= 63; y += 1) band(g, y, 30, 33, 'A');
+      band(g, 48, 27, 28, 'C'); band(g, 48, 35, 36, 'C');
+      band(g, 49, 24, 26, 'C'); band(g, 49, 37, 39, 'C');
+      break;
+    case 'blazer':
+      box(g, 18, 48, 45, 53, 'W');
+      band(g, 48, 29, 34, 'W');
+      band(g, 49, 29, 34, 'W');
+      band(g, 49, 25, 28, 'D'); band(g, 49, 35, 38, 'D');
+      band(g, 50, 23, 26, 'D'); band(g, 50, 37, 40, 'D');
+      band(g, 51, 21, 24, 'D'); band(g, 51, 39, 42, 'D');
+      band(g, 54, 39, 44, 'A');
+      band(g, 48, 27, 28, 'C'); band(g, 48, 35, 36, 'C');
+      break;
+    case 'vestTie':
+      box(g, 12, 48, 51, 63, 'W');
+      band(g, 48, 29, 34, 'W');
+      band(g, 49, 29, 34, 'A');
+      for (let y = 50; y <= 63; y += 1) band(g, y, 30, 33, 'A');
+      band(g, 49, 20, 24, 'O'); band(g, 50, 19, 23, 'O'); band(g, 51, 18, 22, 'O');
+      band(g, 49, 39, 43, 'O'); band(g, 50, 40, 44, 'O'); band(g, 51, 41, 45, 'O');
+      paint(g, 31, 56, 'A'); paint(g, 31, 60, 'A');
+      break;
+    case 'vest':
+      box(g, 12, 48, 51, 63, 'W');
+      band(g, 48, 29, 34, 'W');
+      for (let y = 50; y <= 63; y += 1) {
+        const half = Math.min(4, Math.max(0, 5 - Math.floor((y - 50) / 4)));
+        band(g, y, 31 - half, 32 + half, 'O');
+      }
+      paint(g, 31, 56, 'A'); paint(g, 31, 61, 'A');
+      band(g, 50, 24, 26, 'D'); band(g, 51, 23, 25, 'D');
+      band(g, 50, 37, 39, 'D'); band(g, 51, 38, 40, 'D');
+      break;
+    case 'threePiece':
+      band(g, 48, 29, 34, 'W');
+      band(g, 49, 29, 34, 'W');
+      for (let y = 50; y <= 63; y += 1) band(g, y, 30, 33, 'A');
+      for (let y = 50; y <= 63; y += 1) {
+        const half = Math.min(5, Math.max(0, 6 - Math.floor((y - 50) / 3)));
+        band(g, y, 31 - half, 30 - half, 'O');
+        band(g, y, 34 + half, 33 + half, 'O');
+      }
+      band(g, 48, 27, 28, 'C'); band(g, 48, 35, 36, 'C');
+      band(g, 54, 39, 44, 'A');
+      paint(g, 31, 58, 'A'); paint(g, 31, 62, 'A');
+      break;
+    case 'tuxedo':
+      band(g, 48, 29, 34, 'W');
+      band(g, 49, 29, 34, 'W');
+      band(g, 50, 30, 33, 'W');
+      band(g, 49, 28, 30, 'K'); band(g, 49, 33, 35, 'K');
+      band(g, 50, 31, 32, 'K');
+      band(g, 49, 25, 28, 'D'); band(g, 49, 35, 38, 'D');
+      band(g, 50, 23, 26, 'D'); band(g, 50, 37, 40, 'D');
+      band(g, 51, 21, 24, 'D'); band(g, 51, 39, 42, 'D');
+      band(g, 52, 19, 22, 'D'); band(g, 52, 41, 44, 'D');
+      band(g, 54, 39, 44, 'W');
+      break;
+    case 'double':
+      band(g, 48, 29, 34, 'W');
+      band(g, 49, 29, 34, 'W');
+      band(g, 50, 30, 33, 'A');
+      for (let y = 51; y <= 63; y += 1) band(g, y, 31, 32, 'A');
+      for (let y = 55; y <= 63; y += 4) {
+        paint(g, 24, y, 'A'); paint(g, 39, y, 'A');
+      }
+      band(g, 49, 25, 28, 'D'); band(g, 49, 35, 38, 'D');
+      band(g, 50, 23, 26, 'D'); band(g, 50, 37, 40, 'D');
+      band(g, 51, 21, 24, 'D'); band(g, 51, 39, 42, 'D');
+      band(g, 48, 27, 28, 'C'); band(g, 48, 35, 36, 'C');
+      break;
+    case 'cardigan':
+      box(g, 16, 48, 47, 63, 'W');
+      band(g, 48, 29, 34, 'W');
+      for (let y = 48; y < PIXEL_GRID; y += 1) {
+        band(g, y, 14, 22, 'O');
+        band(g, y, 41, 49, 'O');
+      }
+      band(g, 49, 27, 30, 'O'); band(g, 49, 33, 36, 'O');
+      paint(g, 31, 55, 'A'); paint(g, 31, 60, 'A');
+      break;
+    case 'shirtVest':
+      box(g, 10, 48, 53, 63, 'W');
+      band(g, 48, 29, 34, 'W');
+      for (let y = 50; y <= 63; y += 1) {
+        const half = Math.min(4, Math.max(0, 5 - Math.floor((y - 50) / 5)));
+        band(g, y, 31 - half, 32 + half, 'O');
+      }
+      paint(g, 31, 56, 'A'); paint(g, 31, 61, 'A');
+      band(g, 48, 27, 28, 'C'); band(g, 48, 35, 36, 'C');
+      break;
+    default: // suit
+      band(g, 48, 29, 34, 'W');
+      band(g, 49, 29, 34, 'W');
+      band(g, 50, 30, 33, 'W');
+      for (let y = 51; y <= 63; y += 1) band(g, y, 30, 33, 'A');
+      band(g, 48, 27, 28, 'C'); band(g, 48, 35, 36, 'C');
+      band(g, 49, 25, 28, 'D'); band(g, 49, 35, 38, 'D');
+      band(g, 50, 23, 26, 'D'); band(g, 50, 37, 40, 'D');
+      band(g, 51, 21, 24, 'D'); band(g, 51, 39, 42, 'D');
+      band(g, 52, 19, 22, 'D'); band(g, 52, 41, 44, 'D');
+      band(g, 54, 39, 44, 'A');
+      paint(g, 31, 57, 'A'); paint(g, 31, 61, 'A');
+      break;
+  }
+  return g;
+}
+
+// ── Layers ───────────────────────────────────────────────────────────────────
 export type PixelLayerKey =
   | 'face' | 'outfit' | 'hair' | 'brows' | 'eyes' | 'nose' | 'mouth'
   | 'facialHair' | 'eyewear' | 'headset' | 'chest' | 'jewelry';
 
-export interface PixelLayer {
-  key: PixelLayerKey;
-  grid: Grid;
+export interface PixelLayer { key: PixelLayerKey; grid: Grid }
+
+/** Grids are immutable for a spec; cache recent characters so the wizard's
+ *  many tiles and repeated list renders do not rebuild all twelve grids. */
+const LAYER_CACHE = new Map<string, PixelLayer[]>();
+const LAYER_CACHE_MAX = 512;
+
+export function pixelLayers(spec: PixelSpec): PixelLayer[] {
+  const key = pixelSpecKey(spec);
+  const cached = LAYER_CACHE.get(key);
+  if (cached) return cached;
+  const layers = buildLayers(spec);
+  if (LAYER_CACHE.size >= LAYER_CACHE_MAX) LAYER_CACHE.clear();
+  LAYER_CACHE.set(key, layers);
+  return layers;
 }
 
-/** The ordered layers for a spec. Face and outfit sit behind hair; facial
- *  details sit on the face; headset/eyewear/chest sit on top. */
-export function pixelLayers(spec: PixelSpec): PixelLayer[] {
+function buildLayers(spec: PixelSpec): PixelLayer[] {
   return [
     { key: 'face', grid: faceGrid(spec) },
     { key: 'outfit', grid: outfitGrid(spec) },
@@ -835,6 +1012,4 @@ export function pixelLayers(spec: PixelSpec): PixelLayer[] {
   ];
 }
 
-/** Eye styles that already read as closed — the live avatar must not blink on
- *  them (it would look like a glitch, not a blink). */
 export const PIXEL_CLOSED_EYES = CLOSED_EYES;
