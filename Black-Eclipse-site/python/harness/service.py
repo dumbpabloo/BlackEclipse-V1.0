@@ -224,6 +224,16 @@ class AgenticService:
         from .quant.bootstrap import install_quant_layer  # noqa: PLC0415
 
         install_quant_layer(self)
+        # The quant-library bridge: optional established libraries (QuantLib,
+        # PyPortfolioOpt/Riskfolio/skfolio, statsmodels/arch/hmmlearn/ruptures/
+        # PyWavelets, TA-Lib/pandas-ta, vectorbt/backtrader/bt/backtesting.py,
+        # quantstats/empyrical, alphalens, tsfresh/sktime/pyod, sklearn/xgboost/
+        # lightgbm/catboost/optuna/shap) behind structured, validated tools. It
+        # is an adapter layer over the ONE registry, never a second engine or
+        # orchestrator; the native quant/ML layers remain authoritative.
+        from .quantlibs.bootstrap import install_quantlib_layer  # noqa: PLC0415
+
+        install_quantlib_layer(self)
         # Statistical Analysis & Feature Engineering Engine (14 tools); wiring in
         # `stats/bootstrap.py`, registered on the SAME registry.
         from .stats.bootstrap import install_stats_layer  # noqa: PLC0415

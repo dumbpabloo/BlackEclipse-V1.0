@@ -1,0 +1,6 @@
+# Derivatives group — QuantLib ships manylinux/macOS/Windows wheels.
+# If a wheel is unavailable for the platform, build from source with the usual
+# QuantLib C++ toolchain. The `ql_derivatives` tool reports LIBRARY_UNAVAILABLE
+# until it imports, never a fabricated price.
+
+QuantLib>=1.36,<2

@@ -36,6 +36,10 @@ from .sdk.tools import SDK_TOOLS
 # `quant/bootstrap.py`; imported as the ONE canonical list so the allowlist cannot
 # drift from what is registered.
 from .quant.tools import QUANT_TOOLS
+# The quant-library bridge tools (`ql_*`). Registered by
+# `quantlibs/bootstrap.py` on the SAME registry. Kept as the canonical tuple so
+# the allowlist below cannot drift from the registration.
+from .quantlibs.tools import QUANTLIB_TOOLS
 from .projects.tools import PROJECT_TOOLS
 from .projects.workspace_tools import WORKSPACE_TOOLS
 from .workbooks.tools import WORKBOOK_TOOLS
@@ -431,6 +435,12 @@ ECLIPSE_AGENT = AgentConfig(
         # walk-forward, Monte-Carlo, sensitivity and robustness â€” over the same
         # verified datasets.
         *QUANT_TOOLS,
+        # Optional established quant libraries through the bridge: derivatives,
+        # allocation, econometrics/regimes, indicators, independent backtest
+        # cross-checks, performance/risk, optimisation, factor analysis, feature
+        # extraction/anomaly detection and ad-hoc ML. Each names the library and
+        # version that computed its result; missing wheels are honest refusals.
+        *QUANTLIB_TOOLS,
         # The unified model/research catalog: read what strategies, experiments,
         # ML models/datasets, features and factors already exist before rebuilding.
         "model_catalog",
