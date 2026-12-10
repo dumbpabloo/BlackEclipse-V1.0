@@ -1,9 +1,10 @@
 "use client";
 
 // ── Trading & brokers settings ───────────────────────────────────────────────
-// Connect any registered broker (MetaTrader 5, the MT4 bridge, or a REST venue),
-// probe it, read the account and manage the live arm / kill switch. The form is
-// shared with the sidebar dialog so both surfaces list the same registry kinds.
+// Connect any registered broker — an attached terminal, a local bridge, or a
+// REST venue — probe it, read the account and manage the live arm / kill switch.
+// The form is shared with the sidebar dialog so both surfaces list the same
+// registry kinds; nothing here is specific to MetaTrader.
 // Trading actions themselves stay on the operator routes and Graph Studio; this
 // panel never places an order.
 
@@ -11,6 +12,7 @@ import { useCallback, useEffect, useState } from "react";
 import { confirmDialog } from "@/lib/ui/confirm-dialog";
 import { Handshake, Loader2, RefreshCw, Trash2, Wallet } from "@/lib/icons";
 import { cn } from "@/lib/utils";
+import { TabBar } from "@/components/ui/tab-bar";
 import { Field, Panel, SectionHeader } from "./settings-ui";
 import {
   ConnectionForm,
@@ -49,6 +51,8 @@ export function TradingSettingsPanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Connections, mandates and the add-broker form are three separate jobs.
+  const [tab, setTab] = useState<"connections" | "mandates" | "add">("connections");
 
   const [kind, setKind] = useState<BrokerKindId>("mt5");
   const [label, setLabel] = useState("");
@@ -230,7 +234,7 @@ export function TradingSettingsPanel() {
       <SectionHeader
         icon={Handshake}
         title="Broker connection"
-        description="Connect any broker the runtime registers — MetaTrader 5, the MT4 bridge, or a REST venue. Reads are always safe; live execution requires a typed arm and a per-order confirmation."
+        description="Connect any broker the runtime registers — an attached terminal, a local bridge, or a REST venue. Reads are always safe; live execution requires a typed arm and a per-order confirmation."
       />
 
       <Panel className="p-4">
@@ -275,6 +279,20 @@ export function TradingSettingsPanel() {
         )}
       </Panel>
 
+      <TabBar
+        items={[
+          { id: "connections", label: "Connections", icon: Handshake },
+          { id: "mandates", label: "Autopilot mandates", icon: Wallet },
+          { id: "add", label: "Add broker", icon: Handshake },
+        ]}
+        activeId={tab}
+        onChange={(id) => setTab(id as typeof tab)}
+        variant="subtle"
+        wrap
+      />
+
+      {tab === "connections" && (
+      <>
       {loading ? (
         <Panel className="p-6">
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -387,7 +405,11 @@ export function TradingSettingsPanel() {
           );
         })
       )}
+      </>
+      )}
 
+      {tab === "mandates" && (
+      <>
       {connections[0] && (
         <Panel className="p-5 space-y-4">
           <div className="flex items-center gap-2">
@@ -489,7 +511,10 @@ export function TradingSettingsPanel() {
           </button>
         </Panel>
       )}
+      </>
+      )}
 
+      {tab === "add" && (
       <Panel className="p-5 space-y-4">
         <div className="flex items-center gap-2">
           <Wallet size={14} className="text-muted-foreground" />
@@ -542,6 +567,7 @@ export function TradingSettingsPanel() {
         )}
         {kind === "mt5" && <AutoLaunchToggle checked={autoLaunch} onChange={setAutoLaunch} />}
       </Panel>
+      )}
     </div>
   );
 }
