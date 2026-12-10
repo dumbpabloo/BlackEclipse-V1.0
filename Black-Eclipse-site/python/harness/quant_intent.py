@@ -665,8 +665,6 @@ CATALOG_CONDITIONALS = (
     "if there are no strategies", "if there isn't", "if there aren't",
 )
 
-
-
 #: "short" is overloaded: "short-term"/"short timeframe" is a horizon, while
 #: "short strategy"/"sell short" is a trade side. The horizon phrases are removed
 #: before the side check so a short-horizon long strategy is not misread.
