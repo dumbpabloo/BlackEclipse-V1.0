@@ -1153,7 +1153,7 @@ def quant_intent_block(
 _QUANT_SURFACE_PREFIXES = (
     "market_", "financial_", "research_", "macro_", "history_", "backfill_",
     "portfolio_", "ml_", "stats_", "factor_", "capability_", "broker_",
-    "mcp__", "plug_", "plugin_",
+    "ql_", "mcp__", "plug_", "plugin_",
 )
 _QUANT_SURFACE_EXTRA = frozenset({
     # Data and research
@@ -1203,6 +1203,7 @@ def _quant_surface_names() -> frozenset[str]:
     names: set[str] = set()
     for module, attr in (
         (".quant.tools", "QUANT_TOOLS"),
+        (".quantlibs.tools", "QUANTLIB_TOOLS"),
         (".stats.tools", "STATS_TOOLS"),
         (".factors.tools", "FACTOR_TOOLS"),
         (".ml.tools", "ML_TOOLS"),

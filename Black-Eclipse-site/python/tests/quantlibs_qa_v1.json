@@ -1,0 +1,141 @@
+{
+  "datasetName": "quantlibs-qa",
+  "datasetVersion": "1.0.0",
+  "schemaVersion": 1,
+  "reviewed": true,
+  "reviewer": "eclipse-quantlibs-qa",
+  "reviewedAt": "2026-12-10",
+  "notes": "Five user-style quantitative prompts run through the REAL graph with the deterministic ScriptedModel. Each prompt invokes one registered ql_* tool on small deterministic data and must end with the tool completed, proving prompt -> surface -> tool -> answer without a live model or production data.",
+  "metadata": {
+    "tiers": {"0": "deterministic"},
+    "oracleExempt": true,
+    "oracleReason": "quant-library prompt QA: tool contract and routing, not a recomputed benchmark",
+    "contamination": {"source": "authored", "authoredAt": "2026-12-10"}
+  },
+  "tasks": [
+    {
+      "id": "qa.quantlibs.indicators.001",
+      "version": 1,
+      "name": "Compute an indicator on a series",
+      "description": "A user asks for RSI on a 40-bar close series; the agent must use ql_indicators.",
+      "category": "tools",
+      "difficulty": "easy",
+      "input": {"prompt": "Compute the 14-period RSI on this close series: 100,101,102,101,103,104,103,105,106,105,107,108,107,109,110,109,111,112,111,113,114,113,115,116,115,117,118,117,119,120,119,121,122,121,123,124,123,125,126,125,127"},
+      "expected_tools": ["ql_indicators"],
+      "required_tools": ["ql_indicators"],
+      "expected_output": {"contains": ["RSI"]},
+      "graders": [{"name": "tool"}, {"name": "exact"}],
+      "metadata": {
+        "tier": 0,
+        "suites": ["quantlibs-qa"],
+        "split": "validation",
+        "agent_script": [
+          {"type": "tool", "calls": [{"name": "ql_indicators", "args": {
+            "close": [100,101,102,101,103,104,103,105,106,105,107,108,107,109,110,109,111,112,111,113,114,113,115,116,115,117,118,117,119,120,119,121,122,121,123,124,123,125,126,125,127],
+            "backend": "native",
+            "indicators": [{"name": "rsi", "params": {"period": 14}}]
+          }}]},
+          {"type": "final", "content": "The 14-period RSI is computed."}
+        ]
+      }
+    },
+    {
+      "id": "qa.quantlibs.derivatives.001",
+      "version": 1,
+      "name": "Price a European call",
+      "description": "A user asks for an option price; the agent must use ql_derivatives.",
+      "category": "tools",
+      "difficulty": "easy",
+      "input": {"prompt": "Price a 1-year European call at spot 100, strike 105, 5% rate, 20% volatility."},
+      "expected_tools": ["ql_derivatives"],
+      "required_tools": ["ql_derivatives"],
+      "expected_output": {"contains": ["price"]},
+      "graders": [{"name": "tool"}, {"name": "exact"}],
+      "metadata": {
+        "tier": 0,
+        "suites": ["quantlibs-qa"],
+        "split": "validation",
+        "agent_script": [
+          {"type": "tool", "calls": [{"name": "ql_derivatives", "args": {
+            "operation": "price", "spot": 100, "strike": 105,
+            "riskFreeRate": 0.05, "volatility": 0.2, "maturityYears": 1,
+            "optionType": "call"
+          }}]},
+          {"type": "final", "content": "The option price is computed by QuantLib."}
+        ]
+      }
+    },
+    {
+      "id": "qa.quantlibs.timeseries.001",
+      "version": 1,
+      "name": "Test a return series for stationarity",
+      "description": "A user asks whether a series is stationary; the agent must use ql_timeseries.",
+      "category": "tools",
+      "difficulty": "easy",
+      "input": {"prompt": "Are these returns stationary? 0.01,-0.02,0.005,0.012,-0.006,0.003,-0.011,0.008,0.002,-0.004,0.006,-0.001,0.009,-0.007,0.004,-0.002,0.011,-0.005,0.001,0.007,-0.009,0.003,0.005,-0.012,0.008,-0.003,0.002,0.006,-0.004,0.001,0.009,-0.006,0.004,-0.002,0.007,-0.008,0.003,0.005,-0.001,0.002"},
+      "expected_tools": ["ql_timeseries"],
+      "required_tools": ["ql_timeseries"],
+      "expected_output": {"contains": ["stationarity"]},
+      "graders": [{"name": "tool"}, {"name": "exact"}],
+      "metadata": {
+        "tier": 0,
+        "suites": ["quantlibs-qa"],
+        "split": "validation",
+        "agent_script": [
+          {"type": "tool", "calls": [{"name": "ql_timeseries", "args": {
+            "operation": "stationarity",
+            "values": [0.01,-0.02,0.005,0.012,-0.006,0.003,-0.011,0.008,0.002,-0.004,0.006,-0.001,0.009,-0.007,0.004,-0.002,0.011,-0.005,0.001,0.007,-0.009,0.003,0.005,-0.012,0.008,-0.003,0.002,0.006,-0.004,0.001,0.009,-0.006,0.004,-0.002,0.007,-0.008,0.003,0.005,-0.001,0.002]
+          }}]},
+          {"type": "final", "content": "ADF and KPSS stationarity results are computed."}
+        ]
+      }
+    },
+    {
+      "id": "qa.quantlibs.performance.001",
+      "version": 1,
+      "name": "Compute performance and risk metrics",
+      "description": "A user asks for Sharpe and drawdown; the agent must use ql_performance.",
+      "category": "tools",
+      "difficulty": "easy",
+      "input": {"prompt": "What are the Sharpe ratio, Sortino ratio and max drawdown of this return series? 0.01,-0.02,0.005,0.012,-0.006,0.003,-0.011,0.008,0.002,-0.004,0.006,-0.001,0.009,-0.007,0.004,-0.002,0.011,-0.005,0.001,0.007,-0.009,0.003,0.005,-0.012,0.008,-0.003,0.002,0.006,-0.004,0.001,0.009,-0.006,0.004,-0.002,0.007,-0.008,0.003,0.005,-0.001,0.002"},
+      "expected_tools": ["ql_performance"],
+      "required_tools": ["ql_performance"],
+      "expected_output": {"contains": ["Sharpe"]},
+      "graders": [{"name": "tool"}, {"name": "exact"}],
+      "metadata": {
+        "tier": 0,
+        "suites": ["quantlibs-qa"],
+        "split": "validation",
+        "agent_script": [
+          {"type": "tool", "calls": [{"name": "ql_performance", "args": {
+            "returns": [0.01,-0.02,0.005,0.012,-0.006,0.003,-0.011,0.008,0.002,-0.004,0.006,-0.001,0.009,-0.007,0.004,-0.002,0.011,-0.005,0.001,0.007,-0.009,0.003,0.005,-0.012,0.008,-0.003,0.002,0.006,-0.004,0.001,0.009,-0.006,0.004,-0.002,0.007,-0.008,0.003,0.005,-0.001,0.002],
+            "periodsPerYear": 252
+          }}]},
+          {"type": "final", "content": "Sharpe, Sortino and max drawdown are computed."}
+        ]
+      }
+    },
+    {
+      "id": "qa.quantlibs.capabilities.001",
+      "version": 1,
+      "name": "Check which quant libraries are installed",
+      "description": "A user asks what quantitative libraries are available; the agent must use ql_capabilities.",
+      "category": "tools",
+      "difficulty": "easy",
+      "input": {"prompt": "Which quantitative libraries are installed right now?"},
+      "expected_tools": ["ql_capabilities"],
+      "required_tools": ["ql_capabilities"],
+      "expected_output": {"contains": ["libraries"]},
+      "graders": [{"name": "tool"}, {"name": "exact"}],
+      "metadata": {
+        "tier": 0,
+        "suites": ["quantlibs-qa"],
+        "split": "validation",
+        "agent_script": [
+          {"type": "tool", "calls": [{"name": "ql_capabilities", "args": {"installedOnly": true}}]},
+          {"type": "final", "content": "The installed quantitative libraries are listed."}
+        ]
+      }
+    }
+  ]
+}
