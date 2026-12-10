@@ -94,6 +94,7 @@ export function ConnectionForm({
 }) {
   const isBridge = kind === "mt4_bridge";
   const isMt5 = kind === "mt5";
+  const isMoomoo = kind === "moomoo_live";
   const isRest = !isBridge && !isMt5;
   const isAlpaca = kind === "alpaca";
   const isIbkr = kind === "ibkr";
@@ -188,7 +189,7 @@ export function ConnectionForm({
             className={inputClass}
           />
         </label>
-        {(isMt5 || isBridge) && (
+        {(isMt5 || isBridge || isMoomoo) && (
           <label className="space-y-1">
             <span className="text-[10px] tracking-normal text-muted-foreground">Magic</span>
             <input value={magic} onChange={(event) => setMagic(event.target.value)} className={inputClass} />
@@ -234,12 +235,16 @@ export function ConnectionForm({
           <>
             <label className="col-span-2 space-y-1">
               <span className="text-[10px] tracking-normal text-muted-foreground">
-                {isIbkr ? "Client Portal gateway URL" : "API base URL (optional)"}
+                {isMoomoo
+                  ? "OpenD host:port (optional, default 127.0.0.1:11111)"
+                  : isIbkr
+                    ? "Client Portal gateway URL"
+                    : "API base URL (optional)"}
               </span>
               <input
                 value={baseUrl}
                 onChange={(event) => setBaseUrl(event.target.value)}
-                placeholder={endpointPlaceholder}
+                placeholder={isMoomoo ? "http://127.0.0.1:11111" : endpointPlaceholder}
                 className={inputClass}
               />
             </label>
@@ -264,11 +269,13 @@ export function ConnectionForm({
                 value={credentialRef}
                 onChange={(event) => setCredentialRef(event.target.value)}
                 placeholder={
-                  isAlpaca
-                    ? "ALPACA_KEYS"
-                    : isIbkr
-                      ? "IBKR_GATEWAY_COOKIE"
-                      : "BROKER_KEYS"
+                  isMoomoo
+                    ? "MOOMOO_UNLOCK_SECRET (optional)"
+                    : isAlpaca
+                      ? "ALPACA_KEYS"
+                      : isIbkr
+                        ? "IBKR_GATEWAY_COOKIE"
+                        : "BROKER_KEYS"
                 }
                 className={inputClass}
               />
@@ -284,17 +291,19 @@ export function ConnectionForm({
                 className={inputClass}
               />
             </label>
-            <label className="col-span-2 space-y-1">
-              <span className="text-[10px] tracking-normal text-muted-foreground">
-                Quote asset for spot closes (optional)
-              </span>
-              <input
-                value={quoteAsset}
-                onChange={(event) => setQuoteAsset(event.target.value)}
-                placeholder="USDT / USD — blank uses the venue's listed pairs"
-                className={inputClass}
-              />
-            </label>
+            {!isMoomoo && (
+              <label className="col-span-2 space-y-1">
+                <span className="text-[10px] tracking-normal text-muted-foreground">
+                  Quote asset for spot closes (optional)
+                </span>
+                <input
+                  value={quoteAsset}
+                  onChange={(event) => setQuoteAsset(event.target.value)}
+                  placeholder="USDT / USD — blank uses the venue's listed pairs"
+                  className={inputClass}
+                />
+              </label>
+            )}
           </>
         )}
       </div>
@@ -311,6 +320,13 @@ export function ConnectionForm({
               No password is stored: Eclipse attaches to the account already logged into the terminal.
               Enable <span className="font-medium text-foreground">Algo Trading</span> in MT5 before
               placing any order.
+            </>
+          ) : isMoomoo ? (
+            <>
+              Runs against a local <span className="font-medium text-foreground">moomoo OpenD</span> gateway
+              (<span className="font-mono">pip install futu-api</span>). The demo mode uses the OpenD
+              simulate account; live uses the real account and must be unlocked in OpenD (or by pointing
+              the credential at the trade-password secret). Market defaults to US, security firm to FUTUINC.
             </>
           ) : (
             <>
