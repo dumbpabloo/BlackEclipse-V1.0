@@ -26,7 +26,11 @@ from harness.quant import fixtures as F
 from harness.quant import strategy as S
 from harness.quant.store import QuantStore
 from harness.quant.tools import register_quant_tools
-from harness.quant_intent import evaluate_quant_outcome, requested_indicators
+from harness.quant_intent import (
+    evaluate_quant_outcome,
+    finalize_quant_text,
+    requested_indicators,
+)
 from harness.tools import ToolContext, ToolRegistry
 
 
@@ -341,7 +345,7 @@ def test_a_backtest_that_placed_nothing_is_not_a_complete_strategy_turn():
     assert any("can trade on the data" in item for item in outcome["missing"])
 
 
-def test_the_last_backtest_decides_not_the_first(  ):
+def test_the_last_backtest_decides_not_the_first():
     # A first attempt that placed nothing, then a repair that traded: complete.
     outcome = evaluate_quant_outcome(
         _plan(),
@@ -362,4 +366,28 @@ def test_a_non_strategy_backtest_is_not_graded_on_trades():
     )
     assert outcome is not None
     assert not any("can trade on the data" in item for item in outcome["missing"])
+
+
+class _Msg:
+    def __init__(self, **fields):
+        self.__dict__.update(fields)
+
+
+def test_the_dead_signal_reaches_the_users_answer():
+    # The whole chain: tool result text -> outcome -> the appended Eclipse check.
+    assistant = _Msg(type="ai", tool_calls=[
+        {"name": "create_strategy"}, {"name": "run_backtest"},
+    ])
+    tool = _Msg(
+        type="tool", name="run_backtest",
+        content="Backtest complete\nTrades 0 | Win n/a | PF n/a\n"
+                "SIGNALS: the entry rule was evaluated on 280 bars and fired on none.",
+    )
+    text = finalize_quant_text(
+        "build a momentum strategy for AAPL", None, [assistant, tool],
+        "Here is the strategy. Artifacts: exp_abcd1234",
+    )
+    assert "Eclipse check: still missing" in text
+    assert "can trade on the data" in text
+
 
