@@ -30,7 +30,7 @@ then add/rename/delete columns and rows like a spreadsheet.
 - **Rename/delete** the table itself.
 - **Never fabricates data.** Empty cells are empty; API failures show the error.
 
-Connector-fed datasets remain in **Settings → Market Data → Custom data sources**
+Connector-fed datasets remain in **Settings → Market Data → Custom sources**
 (`docs/NAVIGATION.md`). Tables is not a second market-data path.
 
 ## Storage and bounds

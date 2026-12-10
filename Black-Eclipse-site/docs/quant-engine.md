@@ -119,7 +119,7 @@ market data → indicator context → signal (rules) → risk → order
 
 A run has exactly one origin. By default it is the Market Data Gateway (the
 provider router). A caller may instead name a dataset the operator declared in
-**Settings → Data Sources** (`Custom REST API`: their own endpoint + key, mapped
+**Settings → Market Data → Custom sources** (`Custom REST API`: their own endpoint + key, mapped
 into a dataset and read through the bridge capability
 `custom_dataset_records`).
 
