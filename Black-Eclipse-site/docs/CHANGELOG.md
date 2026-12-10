@@ -6,6 +6,12 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **refactor(settings): tab Data & Storage.** Clearing local chats/watchlist/
+  portfolio, optional component packs and the reset/removal zone were stacked in
+  one scroll; they now sit on Local data / Components / Reset & removal tabs
+  (`DataHubSection`).
+  docs updated: `docs/CHANGELOG.md`.
+
 - **refactor(settings): tab the News pane.** Reading, Alerts & pop-ups, RSS
   feeds and Providers were one long scroll; each is now its own tab. The tab
   body lives in `settings-hub-sections.tsx` (`NewsHubSection`) so the Settings
