@@ -38,6 +38,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   `test_public_api.py`, `test_quant_symbols.py`, `test_market_history_cache.py`
   and the quant suites (92 passed); QuantBench 55/55. docs updated:
   `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
+- **feat(backtest): the web client types the signal diagnostics the engine already
+  returns.** `BacktestResult.signalDiagnostics` mirrors the Python result
+  (`sides`, `nodes`, `deadConditions`, optional `byStrategy`), so the research
+  panel can tell "the entry rule never fired" apart from "signals fired but no
+  order filled" instead of flattening both to "0 trades". Contract-only change.
+  no doc change — the engine result is already documented in
+  `docs/quant-engine.md`.
 - **feat(quant): a run that cannot trade now says why, and a named indicator can
   no longer be swapped.** A validated spec can still be inert — one unreachable
   condition, and the backtest ends with nothing, reported as a flat "0 trades"
