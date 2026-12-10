@@ -60,7 +60,7 @@ function colorFor(ch: string, spec: PixelSpec): string | null {
     case 'N': return shade(spec.skinColor, 0.84);
     case 'H': return spec.hairColor;
     case 'X': return shade(spec.hairColor, 0.72);
-    case 'R': return mixHex(spec.hairColor, '#ffffff', 0.38);
+    case 'R': return mixHex(spec.hairColor, '#ffffff', 0.2);
     case 'L': return mixHex(spec.skinColor, '#ffffff', 0.16);
     case 'Q': return mixHex(spec.skinColor, '#c25b5b', 0.3);
     case 'B': return shade(spec.hairColor, 0.9);
@@ -177,8 +177,9 @@ export function PixelAvatar({
       {...(mood && mood !== 'idle' ? { 'data-mood': mood } : {})}
     >
       <g className="be-pixel__body">
-        {layer('face') && <LayerPaths layer={layer('face')!} spec={spec} />}
         {layer('outfit') && <LayerPaths layer={layer('outfit')!} spec={spec} />}
+        {layer('hairBack') && <LayerPaths layer={layer('hairBack')!} spec={spec} />}
+        {layer('face') && <LayerPaths layer={layer('face')!} spec={spec} />}
         {layer('hair') && <LayerPaths layer={layer('hair')!} spec={spec} />}
         {layer('brows') && <LayerPaths layer={layer('brows')!} spec={spec} />}
         <g className="be-pixel__eyes">
