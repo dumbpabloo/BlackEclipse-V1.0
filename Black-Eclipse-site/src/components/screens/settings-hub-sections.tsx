@@ -9,8 +9,10 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import { Globe2, Loader2, Newspaper, Plug, Volume2 } from "@/lib/icons";
+import { Boxes, Database, Globe2, Loader2, Newspaper, Plug, RotateCcw, Trash2, Volume2 } from "@/lib/icons";
+import { Button } from "@/components/ui/button";
 import { TabBar } from "@/components/ui/tab-bar";
+import { Panel } from "./settings-ui";
 
 const PanelFallback = () => (
   <div className="flex items-center justify-center py-16" aria-label="Loading settings section">
@@ -21,6 +23,8 @@ const PanelFallback = () => (
 const NewsSettingsPanel = dynamic(() => import("./news-settings-panel").then((m) => m.NewsSettingsPanel), { ssr: false, loading: PanelFallback });
 const NewsFeedsPanel = dynamic(() => import("./news-feeds-panel").then((m) => m.NewsFeedsPanel), { ssr: false, loading: PanelFallback });
 const ProviderRegistry = dynamic(() => import("./provider-registry-panel").then((m) => m.ProviderRegistry), { ssr: false, loading: PanelFallback });
+const FeaturePacksSettings = dynamic(() => import("@/components/settings/feature-packs-settings").then((m) => m.FeaturePacksSettings), { ssr: false, loading: PanelFallback });
+const SetupDangerZone = dynamic(() => import("./setup-danger-zone").then((m) => m.SetupDangerZone), { ssr: false, loading: PanelFallback });
 
 export type NewsHubTab = "reading" | "alerts" | "feeds" | "providers";
 
@@ -56,6 +60,58 @@ export function NewsHubSection({
         <NewsFeedsPanel feeds={feeds} saving={saving} onSave={onSaveFeeds} />
       )}
       {tab === "providers" && <ProviderRegistry home="news" title="News providers" />}
+    </>
+  );
+}
+
+export type DataHubTab = "local" | "components" | "danger";
+
+export function DataHubSection({
+  onClear,
+  initialTab = "local",
+}: {
+  onClear: (keys: string[], label: string) => Promise<void>;
+  initialTab?: DataHubTab;
+}) {
+  const [tab, setTab] = useState<DataHubTab>(initialTab);
+  return (
+    <>
+      <TabBar
+        items={[
+          { id: "local", label: "Local data", icon: Database },
+          { id: "components", label: "Components", icon: Boxes },
+          { id: "danger", label: "Reset & removal", icon: Trash2 },
+        ]}
+        activeId={tab}
+        onChange={(id) => setTab(id as DataHubTab)}
+        variant="subtle"
+        wrap
+      />
+
+      {tab === "local" && (
+        <Panel className="p-5 md:p-6">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button variant="outline" size="sm" className="cursor-pointer justify-start rounded-xl" onClick={() => void onClear(["chats_guest"], "all chats")}>
+              <Trash2 className="w-4 h-4 mr-1" /> Clear Chats
+            </Button>
+            <Button variant="outline" size="sm" className="cursor-pointer justify-start rounded-xl" onClick={() => void onClear(["watchlist_guest"], "your watchlist")}>
+              <Trash2 className="w-4 h-4 mr-1" /> Clear Watchlist
+            </Button>
+            <Button variant="outline" size="sm" className="cursor-pointer justify-start rounded-xl" onClick={() => void onClear(["portfolio_tx_guest", "portfolio_alerts_guest"], "your portfolio")}>
+              <Trash2 className="w-4 h-4 mr-1" /> Clear Portfolio
+            </Button>
+            <Button variant="outline" size="sm" className="cursor-pointer justify-start rounded-xl text-rose-400 hover:text-rose-300 hover:border-rose-500/40 hover:bg-rose-500/10" onClick={() => void onClear(["chats_guest", "watchlist_guest", "portfolio_tx_guest", "portfolio_alerts_guest"], "all local data")}>
+              <RotateCcw className="w-4 h-4 mr-1" /> Reset All Local Data
+            </Button>
+          </div>
+          <p className="text-[10px] text-muted-foreground mt-4 flex items-center gap-1.5">
+            Cleared data is removed from this browser only.
+          </p>
+        </Panel>
+      )}
+
+      {tab === "components" && <FeaturePacksSettings />}
+      {tab === "danger" && <SetupDangerZone />}
     </>
   );
 }
