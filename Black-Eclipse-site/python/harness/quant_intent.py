@@ -1175,6 +1175,17 @@ _QUANT_SURFACE_EXTRA = frozenset({
     # lets "find me a strategy" discover the native engine on any agent build.
     "tool_search", "tool_invoke", "tool_code", "load_tool_schema",
     "harness_inspect", "read_tool_output",
+    # Orchestration bridges. `/subagents` rewrites the turn into a delegation
+    # directive, and the directive is itself quant vocabulary ("find me a
+    # trading strategy"), so this surface would otherwise delete the very tool
+    # the command tells the model to call: `delegate` then comes back from
+    # `tool_invoke` as "outside the surface" and the fan-out silently degrades
+    # to serial work. Delegation is read-only orchestration and each child is
+    # narrowed by the parent's own surface, so keeping it here cannot widen
+    # authority. `delegate_async` stays listed even while its flag is off: the
+    # handler refuses honestly instead of the tool vanishing mid-directive.
+    "delegate", "delegate_async", "delegate_status", "delegate_result",
+    "delegate_cancel", "delegate_steer", "delegate_wait",
     # Stats tools that do not share a prefix
     "run_statistical_analysis", "submit_statistical_analysis",
     "stats_capabilities", "stats_analysis_status", "stats_cancel_analysis",
