@@ -6,6 +6,23 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **feat(quant): the requested indicator now survives the repair loop, and a
+  strategy turn is only complete when it can trade.** The creation-time guard was
+  bypassable: `update_strategy` re-validated the schema and wrote the spec, so a
+  repair turn could delete the indicator the user named and ship a strategy that
+  works but answers a different question — the failure mode that worsens the
+  longer an agent iterates. `_indicator_guard` is now shared by `create_strategy`
+  and `update_strategy`; an explicit instruction on the current turn replaces the
+  contract (`source: "request"`), otherwise the stored `metadata.originRequest`
+  still binds (`source: "origin"`). Separately, `evaluate_quant_outcome` gained
+  `tool_outputs` (threaded from `finalize_quant_text`, `run_outcome._quant_block`)
+  and grades the **last** `Trades N` a strategy run reported: zero adds "a
+  strategy that can trade on the data" to `missing`, so a run is no longer
+  "complete" merely because a backtest executed. Non-strategy backtests are not
+  graded on trades. Tests:
+  `test_quant_signal_diagnostics.py` (16) plus the quant/run-outcome suites (140
+  passed). docs updated: `docs/quant-engine.md`, `docs/CHANGELOG.md`.
+
 - **feat(quant): the quant-library bridge puts established research libraries on
   the existing agent registry.** Added `python/harness/quantlibs/` — a catalogue
   (48 libraries: installed state, version, license, optional group, limitation),
@@ -21,8 +38,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   Black-Scholes and implied-vol round trip, portfolio normalization/native
   agreement, deterministic and vectorbt backtests, quantstats/empyrical Sharpe
   agreement, SciPy/CVXPY, chronological ML, Alphalens IC, sktime forecast,
-  registry error shape, end-to-end workflow). docs updated:
-  `docs/quant-libraries.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+  registry error shape, end-to-end workflow). Agent system prompt now names the
+  `ql_*` tools and the evidence-vs-verified rule. docs updated:
+  `docs/quant-libraries.md`, `docs/quant-engine.md`, `docs/NAVIGATION.md`,
+  `docs/CHANGELOG.md`.
 
 - **fix(quant): a qualified dataset series resolves to its canonical strategy
   symbol, and the tool registry is regenerated.** `normalize_symbol` canonicalises

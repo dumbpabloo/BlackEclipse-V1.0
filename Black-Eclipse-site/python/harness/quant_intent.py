@@ -1311,6 +1311,8 @@ _FIGURE_MARKER = re.compile(
     r'"(?:chartType|type)"\s*:\s*"(?:chart|auto)"|"quant"\s*:\s*\{',
     re.IGNORECASE,
 )
+#: The trade count the engine renders in a backtest summary ("Trades 12 | Win…").
+_TRADE_COUNT_RE = re.compile(r"\bTrades\s+(\d+)")
 
 _VALIDATION_TOOLS = frozenset({
     "run_backtest", "run_portfolio_backtest", "run_walk_forward",
@@ -1332,6 +1334,7 @@ def evaluate_quant_outcome(
     plan: Optional[dict[str, Any]],
     tool_names: Iterable[str],
     output: str,
+    tool_outputs: Iterable[str] = (),
 ) -> Optional[dict[str, Any]]:
     """A derived, read-only completeness check for one quant run.
 
@@ -1380,6 +1383,18 @@ def evaluate_quant_outcome(
             if not any(term in lowered for term in _COST_TERMS):
                 missing.append("cost evidence")
 
+    # A strategy turn is not complete because a backtest RAN; it is complete when
+    # the strategy actually acted. The engine states the count itself, so this
+    # reads its verdict rather than judging the prose. The LAST count wins: a
+    # first attempt that placed nothing and a repair that placed 7 is complete.
+    if kind == "strategy" and "run_backtest" in tools:
+        haystack = "\n".join(str(item or "") for item in tool_outputs) or text
+        counts = _TRADE_COUNT_RE.findall(haystack)
+        if counts and int(counts[-1]) == 0:
+            missing.append(
+                "a strategy that can trade on the data (the last backtest placed none)"
+            )
+
     return {
         "tier": tier,
         "kind": kind,
@@ -1409,6 +1424,25 @@ def _tool_names_from_messages(messages: Iterable[Any]) -> list[str]:
     return names
 
 
+def _tool_outputs_from_messages(messages: Iterable[Any]) -> list[str]:
+    """The text of each tool result, so a check can read what a tool SAID.
+
+    `evaluate_quant_outcome` grades completeness; without the tool text it can
+    only see that a backtest ran, never what it reported.
+    """
+    outputs: list[str] = []
+    for message in messages or ():
+        if str(getattr(message, "type", "")) != "tool":
+            continue
+        content = getattr(message, "content", "")
+        if isinstance(content, list):
+            content = " ".join(str(part) for part in content)
+        text = str(content or "")
+        if text:
+            outputs.append(text)
+    return outputs
+
+
 def finalize_quant_text(
     query: str,
     history: Optional[list[Any]],
@@ -1427,6 +1461,7 @@ def finalize_quant_text(
         return body
     outcome = evaluate_quant_outcome(
         intent.to_dict(), _tool_names_from_messages(messages), body,
+        _tool_outputs_from_messages(messages),
     )
     artifacts = outcome["artifacts"] if outcome else []
     # A light computed metric has no required artifact, but if the answer did

@@ -16,6 +16,15 @@ outside `harness/quant/` may compute a trading statistic, and the engine never
 fabricates a value: unavailable inputs produce a typed error or an explicit
 warning, never a silent zero.
 
+**Research libraries are evidence, not the engine.** The optional
+`python/harness/quantlibs/` bridge exposes QuantLib, PyPortfolioOpt, Riskfolio,
+skfolio, statsmodels, arch, hmmlearn, ruptures, PyWavelets, TA-Lib/pandas-ta,
+vectorbt/Backtrader/bt/backtesting.py, quantstats/empyrical, Alphalens,
+tsfresh/sktime/PyOD and CatBoost/Optuna/SHAP through the `ql_*` tools. Their
+outputs are labelled research evidence and are never persisted as experiments or
+labelled Eclipse-verified; a persisted backtest still runs through this engine.
+See `docs/quant-libraries.md`.
+
 ## What it is
 
 A modular, event-driven backtesting engine. The pipeline is explicit:
@@ -459,6 +468,23 @@ strategy keeps `metadata.originRequest`, and an explicitly named indicator
 does not declare is refused with `STRATEGY_INDICATOR_MISMATCH` — the same
 typed-refusal pattern as the long/short `STRATEGY_SIDE_MISMATCH`. Both are
 deterministic string checks; neither calls a model.
+
+**The promise follows the strategy.** `update_strategy` re-runs that check, so a
+repair turn cannot delete the named indicator and ship a working strategy that is
+no longer the one that was asked for — the failure mode that gets *worse* the
+longer an agent iterates. Precedence is explicit:
+
+| This turn's request | Contract applied |
+|---|---|
+| names indicators | those — an explicit redefinition is honoured (`source: "request"`) |
+| names none | the stored `metadata.originRequest` (`source: "origin"`) |
+
+**"Complete" means the strategy acted.** `evaluate_quant_outcome` reads the tool
+text: for a `strategy` turn that ran `run_backtest`, the **last** `Trades N` line
+decides, and `N == 0` adds *"a strategy that can trade on the data"* to `missing`.
+A first attempt that placed nothing followed by a repair that traded is complete;
+a run that never fired is not. A non-strategy backtest is never graded on trades.
+
 
 ## Governance, inspection & multi-file projects
 
