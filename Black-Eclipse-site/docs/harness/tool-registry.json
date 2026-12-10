@@ -1,7 +1,7 @@
 {
-  "digest": "328799e68999bfc6",
+  "digest": "4582376d678a2240",
   "manifestVersion": "1",
-  "toolCount": 1161,
+  "toolCount": 1162,
   "tools": [
     {
       "deprecated": false,
@@ -26765,6 +26765,9 @@
           "horizon": {
             "type": "integer"
           },
+          "iterations": {
+            "type": "integer"
+          },
           "level": {
             "type": "integer"
           },
@@ -26798,6 +26801,9 @@
             "type": "number"
           },
           "q": {
+            "type": "integer"
+          },
+          "randomSeed": {
             "type": "integer"
           },
           "secondary": {
@@ -28903,6 +28909,34 @@
       "permission": "read",
       "replacement": null,
       "risk": "none",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Advisory review of whether a persisted strategy still implements the idea it was created from. Deterministic when the request named indicators; otherwise one bounded model call judges FIDELITY (never profitability). Never blocks a run and never changes the spec.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "request": {
+            "description": "Override the idea (defaults to the strategy's stored origin request).",
+            "type": "string"
+          },
+          "strategyId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "name": "review_strategy_intent",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
       "version": "1.0.0"
     },
     {
