@@ -23,6 +23,21 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   agreement, SciPy/CVXPY, chronological ML, Alphalens IC, sktime forecast,
   registry error shape, end-to-end workflow). docs updated:
   `docs/quant-libraries.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **fix(quant): a qualified dataset series resolves to its canonical strategy
+  symbol, and the tool registry is regenerated.** `normalize_symbol` canonicalises
+  `AAPL.US`/`US:SPY` for the strategy while a dataset may still be keyed by the
+  qualified form it arrived in, so `_prepare` raised `MissingData: no data for
+  AAPL`. `BacktestEngine._resolve_series` now falls back to a canonical match
+  **only when exactly one dataset series matches** (two venues for one ticker
+  raises an honest ambiguity error naming the candidates instead of merging
+  prices), and higher timeframes are looked up by the dataset's own key so MTF
+  survives. Also regenerates `docs/harness/tool-registry.json`
+  (`npm run eval:registry`, digest `328799e68999bfc6`) after the delegation
+  surface change made it stale. Tests: `test_market_enforcement.py`,
+  `test_public_api.py`, `test_quant_symbols.py`, `test_market_history_cache.py`
+  and the quant suites (92 passed); QuantBench 55/55. docs updated:
+  `docs/quant-engine.md`, `docs/CHANGELOG.md`.
 - **feat(quant): a run that cannot trade now says why, and a named indicator can
   no longer be swapped.** A validated spec can still be inert — one unreachable
   condition, and the backtest ends with nothing, reported as a flat "0 trades"
