@@ -1,0 +1,16 @@
+# Independent backtest engines — research cross-checks only.
+#
+# The persisted, Eclipse-verified engine is `quant.engine`; these engines are
+# used by `ql_backtest` to check the same signals under different execution
+# semantics. Licenses matter:
+#   * vectorbt   Apache-2.0
+#   * bt         MIT
+#   * backtrader GPL-3.0  (optional; not bundled into a release by default)
+#   * backtesting.py AGPL-3.0 (optional; review before redistribution)
+#   * zipline-reloaded Apache-2.0 (heavy; data-bundle setup required)
+
+vectorbt>=1.2,<2
+bt>=1.4,<2
+backtrader>=1.9,<2
+backtesting>=0.6,<1
+# zipline-reloaded>=3,<4   # opt-in only; heavy install + bundle requirement

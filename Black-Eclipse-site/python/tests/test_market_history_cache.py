@@ -63,6 +63,27 @@ def test_a_cache_that_does_not_cover_the_window_is_a_miss(cache):
     assert cache.lookup("AAPL", "1d", start=rows[0]["timestamp"], end=later) is None
 
 
+def test_a_last_completed_bar_serves_a_window_ending_today(cache):
+    rows = _rows()
+    cache.store("AAPL", "1d", "yahoo", True, rows)
+    # 2026-style request: the caller asks for a window through today, but the
+    # last completed bar is a weekend/holiday gap away. That is coverage, not a
+    # miss; refusing it forced a provider fetch and broke offline backtests.
+    end = (datetime.fromisoformat(rows[-1]["timestamp"]) + timedelta(days=2)
+           ).isoformat().replace("+00:00", "Z")
+    served = cache.lookup("AAPL", "1d", start=rows[0]["timestamp"], end=end)
+    assert served is not None
+    assert served[-1]["timestamp"] == rows[-1]["timestamp"]
+
+
+def test_a_window_starting_on_a_non_trading_day_is_served(cache):
+    rows = _rows()
+    cache.store("AAPL", "1d", "yahoo", True, rows)
+    start = (datetime.fromisoformat(rows[0]["timestamp"]) - timedelta(days=1)
+             ).isoformat().replace("+00:00", "Z")
+    assert cache.lookup("AAPL", "1d", start=start, end=rows[-1]["timestamp"]) is not None
+
+
 def test_a_stale_tail_is_refetched(cache):
     rows = _rows()
     cache.store("AAPL", "1d", "yahoo", True, rows)
@@ -102,6 +123,26 @@ def test_the_coverage_is_reportable(cache):
     coverage = cache.coverage("AAPL", "1d")
     assert coverage["barCount"] == len(rows)
     assert coverage["start"] == rows[0]["timestamp"]
+
+
+async def test_quant_fetch_serves_an_exchange_prefixed_symbol_from_cache(cache):
+    from harness.quant.datasets import fetch_series
+
+    rows = _rows(20)
+    cache.store("AAPL", "1d", "yahoo", True, rows)
+
+    class _Gateway:
+        history_cache = cache
+
+        async def get_historical_prices(self, *_a, **_k):
+            raise AssertionError("the provider must not be called: the cache covers it")
+
+    series = await fetch_series(
+        _Gateway(), "US:AAPL", interval="1d",
+        start=rows[0]["timestamp"], end=rows[-1]["timestamp"],
+    )
+    assert series.length == len(rows)
+    assert series.symbol == "AAPL"
 
 
 async def test_the_quant_fetch_is_served_from_the_cache(tmp_path):

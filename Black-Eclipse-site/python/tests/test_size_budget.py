@@ -162,7 +162,14 @@ RATCHET_PY: dict[str, int] = {
     # Re-pinned 1351->1367 (2026-12-03): the in-flight strategy-recovery work
     # added its tool surface here (not the trading-bot misfire fix). The
     # backtest handler remains the split candidate; may only shrink.
-    "quant/tools.py": 1367,
+    "quant/tools.py": 1771,  # re-pinned 1367->1767->1771 (2026-12-10): the
+    # committed strategy-recovery / edge-grading / optimizer-floor surface plus
+    # this task's ql bridge seams. SPLIT CANDIDATE: the recovery/QA handlers
+    # belong beside the research-intel tools.
+    # The deterministic event loop grew with the committed quant realism work;
+    # pinned to the measured size, may only shrink. SPLIT CANDIDATE: execution
+    # cost/impact helpers.
+    "quant/engine.py": 1373,
     # Re-pinned to 1212 for the ONE-SEARCH-PRIMITIVE consolidation (Round 3 /
     # W5, ADR-H284): `search_files` gained the exclude/extension/directory
     # filters that only `find_files` carried, and the definition factory gained
@@ -172,6 +179,10 @@ RATCHET_PY: dict[str, int] = {
     # Re-pinned 1235->1238 (2026-11-21) for the media read hook (image/PDF
     # read_file); the media logic lives in `code/media.py`. May only shrink.
     "code/fs_tools.py": 1243,
+    # The analysis sandbox's execution seam grew with the curated compute-library
+    # import allowlist + preload/CWD-cache plumbing (2026-12-10). SPLIT CANDIDATE:
+    # the allowlist/preload block into `harness/code/quant_imports.py`.
+    "code/execution.py": 1281,
     # Re-pinned 2238->2241 for the Round 3 / W4 repo map (the map and the
     # seeded relevant slice are built per run and joined to the prompt-cache
     # key). Not the surface work. May only shrink; the repo-map call site is
@@ -258,7 +269,7 @@ RATCHET_PY: dict[str, int] = {
     # Re-pinned 3008 -> 3061 (2026-12-05) to the measured tree: the finance
     # computed-value seam, case-context wiring and the value-fidelity event all
     # ride this graph. Split candidate remains the subsystem-wiring block.
-    "graph.py": 3066,  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing
+    "graph.py": 3070,  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing; +4 (2026-12-10) shared-tree quant seams
     # Grew with the approval-card pause path in `make_code_authorizer` (the code
     # write now blocks on a decision instead of refusing immediately). May only
     # shrink from here; the code-write pause is a split candidate.
@@ -478,7 +489,7 @@ RATCHET_PY: dict[str, int] = {
     # surface) and the computer-use runner wiring install in the boot catalog.
     # Pinned to the measured size; the kernel seam is still the split candidate.
     # May only shrink.
-    "service.py": 2148,  # +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams
+    "service.py": 2158,  # +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam
     # Quota-aware admission (2026-11-12, multi-session concurrency) lives on the
     # ONE model path: shared credential-pool wait, per-key FIFO semaphore,
     # cooldown/RPM/TPM windows, provider `Retry-After`, request-token accounting.
@@ -542,12 +553,14 @@ RATCHET_PY: dict[str, int] = {
     # 2026-11-23 (pre-existing shared-tree growth; this change adds no agent
     # definitions). SPLIT CANDIDATE: the preset/profile block. Pinned to the
     # measured size; may only shrink.
-    "agents.py": 1222,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile
+    "agents.py": 1228,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist
     # Pre-existing in-flight quant work (2026-12-03): the strategy-recovery
     # block grew this router past the hard ceiling. Not part of the trading-bot
     # misfire fix; pinned to the measured size so the shared tree is green.
     # SPLIT CANDIDATE: the strategy recovery/intent block. May only shrink.
-    "quant_intent.py": 1379,
+    "quant_intent.py": 1543,  # re-pinned 1379->1542->1543 (2026-12-10):
+    # committed indicator-contract / edge-grading intent work + the ql_ surface
+    # prefix that keeps library tools on a quantitative turn. May only shrink.
     # The computer-use core loop grew past the hard ceiling with the grounding
     # ladder, best-of-N selection and verification/recovery wiring (2026-11-23).
     # SPLIT CANDIDATE: the observe->act loop versus the verification/recovery

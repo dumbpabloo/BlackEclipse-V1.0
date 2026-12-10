@@ -95,6 +95,27 @@ export const PIXEL_HAIR_LABELS = [
   'Dreadlocks', 'Swept Up', 'Twin Tails', 'Combover', 'Afro Puff', 'Wavy Medium',
   'Eclipse Spikes',
 ] as const;
+/** Presentation index for a feminine character (labels: Neutral, Feminine,
+ *  Masculine). Kept as a named constant so hair/expression rules never drift. */
+export const PIXEL_PRESENTATION_FEMININE = 1;
+
+/** Hairstyles that read as feminine: bob/pixie/long/wavy/bun/braid/tails and
+ *  their curly, coiled and locked variations. Bald and the barbered short cuts
+ *  (buzz, fade, combover, pompadour, undercut, slick/swept back) are excluded so
+ *  a generated woman never comes out with a man's barbered cut. The customizer
+ *  still offers every style as an explicit override. */
+export const PIXEL_FEMININE_HAIR_STYLES: readonly number[] = [
+  4, 5, 8, 9, 10, 12, 13, 15, 16, 19, 20, 21, 22, 23, 24, 26, 28, 29,
+];
+
+/** A safe feminine cut used when presentation changes to Feminine and the
+ *  current style is a masculine-only one (Bob Cut). */
+export const PIXEL_FEMININE_DEFAULT_HAIR = 4;
+
+export function isFeminineHairStyle(index: number): boolean {
+  return PIXEL_FEMININE_HAIR_STYLES.includes(index);
+}
+
 export const PIXEL_BROW_LABELS = ['Natural', 'Straight', 'Arched', 'Thick', 'Concerned'] as const;
 export const PIXEL_EYE_LABELS = ['Neutral', 'Anime', 'Sharp', 'Soft', 'Cat', 'Wide', 'Tired', 'Almond'] as const;
 export const PIXEL_NOSE_LABELS = ['Small', 'Straight', 'Broad', 'Button', 'Long'] as const;
@@ -405,24 +426,40 @@ export function randomPixelSpec(rng: () => number = createRng()): PixelSpec {
     age: pickIndex(rng, PIXEL_AGE_COUNT),
     presentation,
     face: pickIndex(rng, PIXEL_FACE_COUNT),
-    hair: pickIndex(rng, PIXEL_HAIR_COUNT),
+    hair: presentation === PIXEL_PRESENTATION_FEMININE
+      ? PIXEL_FEMININE_HAIR_STYLES[pickIndex(rng, PIXEL_FEMININE_HAIR_STYLES.length)]
+      : pickIndex(rng, PIXEL_HAIR_COUNT),
     brows: pickIndex(rng, PIXEL_BROW_COUNT),
     eyes: pickIndex(rng, PIXEL_EYE_COUNT),
     eyeColor: PIXEL_EYE_COLORS[pickIndex(rng, PIXEL_EYE_COLORS.length)].color,
     nose: pickIndex(rng, PIXEL_NOSE_COUNT),
     mouth: pickIndex(rng, PIXEL_MOUTH_COUNT),
-    facialHair: presentation === 1 ? 0 : rng() < 0.28 ? pickIndex(rng, PIXEL_FACIAL_HAIR_COUNT) : 0,
+    facialHair: presentation === PIXEL_PRESENTATION_FEMININE ? 0 : rng() < 0.28 ? pickIndex(rng, PIXEL_FACIAL_HAIR_COUNT) : 0,
     outfit,
     pattern: suit.pattern,
     eyewear: rng() < 0.4 ? pickIndex(rng, PIXEL_EYEWEAR_COUNT) : 0,
     headset: rng() < 0.28 ? pickIndex(rng, PIXEL_HEADSET_COUNT) : 0,
     chest: rng() < 0.4 ? pickIndex(rng, PIXEL_CHEST_COUNT) : 0,
-    jewelry: presentation === 1 && rng() < 0.45 ? 1 + pickIndex(rng, PIXEL_JEWELRY_COUNT - 1) : 0,
+    jewelry: presentation === PIXEL_PRESENTATION_FEMININE && rng() < 0.45 ? 1 + pickIndex(rng, PIXEL_JEWELRY_COUNT - 1) : 0,
     skinColor: palette.skin,
     hairColor: palette.hair,
     shirtColor: suit.shirt,
     outfitColor: suit.jacket,
     accentColor: suit.accent,
+  };
+}
+
+/** Apply a presentation change without leaving an improper combination: a
+ *  feminine character never keeps a beard or a masculine-only haircut. Explicit
+ *  hair choices made after this switch are still honoured by the customizer. */
+export function withPixelPresentation(spec: PixelSpec, presentation: number): PixelSpec {
+  const next = clampIndex(presentation, PIXEL_PRESENTATION_COUNT, spec.presentation);
+  if (next !== PIXEL_PRESENTATION_FEMININE) return { ...spec, presentation: next };
+  return {
+    ...spec,
+    presentation: next,
+    hair: isFeminineHairStyle(spec.hair) ? spec.hair : PIXEL_FEMININE_DEFAULT_HAIR,
+    facialHair: 0,
   };
 }
 

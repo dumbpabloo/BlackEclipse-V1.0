@@ -35,7 +35,6 @@ _KNOWN_OBJECTIVES = {
     "win_rate", "trade_count",
 }
 _RAW_RETURN_OBJECTIVES = {"total_return", "annualized_return"}
-_MIN_TRADES = 1
 
 
 class OptimizationError(ValueError):
@@ -265,6 +264,13 @@ class OptimizationConfig:
     end: Optional[str] = None
     symbols: Optional[list[str]] = None
     leaderboard_size: int = 15
+    #: A trial with fewer closed trades than this is not a candidate for "best".
+    #: The floor exists because an aggressive objective will happily crown a
+    #: configuration that traded once and happened to win — a configuration that
+    #: says nothing about the strategy. Trials below it are still evaluated and
+    #: reported; they are only excluded from selection, and the count of what was
+    #: excluded is reported alongside the winner.
+    min_trades: int = 10
 
 
 class OptimizationEngine:
@@ -349,7 +355,9 @@ class OptimizationEngine:
         )
         ordered = _order_trials(trials)
         valid = [t for t in ordered if t.metrics.get("trade_count")]
-        eligible = [t for t in valid if (t.metrics.get("trade_count") or 0) >= _MIN_TRADES]
+        floor = max(1, int(self.config.min_trades))
+        eligible = [t for t in valid if (t.metrics.get("trade_count") or 0) >= floor]
+        below = [t for t in valid if (t.metrics.get("trade_count") or 0) < floor]
         warnings: list[dict[str, Any]] = []
 
         best = eligible[0] if eligible else (valid[0] if valid else (ordered[0] if ordered else None))
@@ -357,6 +365,15 @@ class OptimizationEngine:
         if best is None:
             status = "NO_VALID_TRIALS"
             warnings.append(warn("NO_VALID_TRIALS", "no trial produced a defined objective"))
+        if best is not None and not eligible and below:
+            # Nothing cleared the floor, so the winner is reported — but it is
+            # not evidence, and the result says so instead of implying it is.
+            warnings.append(warn(
+                "BEST_BELOW_MIN_TRADES",
+                f"no configuration reached {floor} trades; the selected best traded "
+                f"{int(best.metrics.get('trade_count') or 0)} times and is not evidence",
+                {"minTrades": floor, "tradeCount": int(best.metrics.get("trade_count") or 0)},
+            ))
         stability = self._stability(trials)
 
         if self.config.objective in _RAW_RETURN_OBJECTIVES:
@@ -393,6 +410,12 @@ class OptimizationEngine:
             "trials": [t.to_dict() for t in trials[:200]],
             "stability": stability,
             "pareto": pareto,
+            "selection": {
+                "minTrades": floor,
+                "eligible": len(eligible),
+                "evaluated": len(valid),
+                "excludedBelowMinTrades": len(below),
+            },
         }
         metrics = best.metrics if best else {}
         metadata = {
