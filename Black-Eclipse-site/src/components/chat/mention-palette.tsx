@@ -75,7 +75,9 @@ export function MentionPalette({
               }}
               className={cn(
                 'flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors',
-                active ? 'bg-accent/40' : 'hover:bg-accent/25',
+                active
+                  ? 'bg-white/[0.08] ring-1 ring-inset ring-white/10'
+                  : 'hover:bg-white/[0.04]',
               )}
             >
               <FileText size={15} className="shrink-0 text-primary/80" />
@@ -107,7 +109,9 @@ export function MentionPalette({
             }}
             className={cn(
               'flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors',
-              active ? 'bg-accent/40' : 'hover:bg-accent/25',
+              active
+                ? 'bg-white/[0.08] ring-1 ring-inset ring-white/10'
+                : 'hover:bg-white/[0.04]',
             )}
           >
             {m.kind === 'group' ? (
