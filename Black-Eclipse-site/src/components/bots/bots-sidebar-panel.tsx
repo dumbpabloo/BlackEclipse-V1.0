@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
 import { Archive, CalendarDays, Check, Copy, Download, MoreHorizontal, Pencil, Pin, PinOff, Plus, RefreshCw, Search, Trash2, Type, Upload, Users } from '@/lib/icons';
 import { BotAvatar } from '@/components/bots/bot-avatar';
-import { PixelAvatar } from '@/components/bots/pixel-avatar';
+import { GroupAvatar } from '@/components/bots/group-avatar';
 import { Button } from '@/components/ui/button';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -31,7 +31,6 @@ import { useWorkspaceStore } from '@/lib/agent-workspace/store';
 import { duplicateBot } from '@/lib/bots/duplicate';
 import { importBotInput } from '@/lib/bots/transfer';
 import { forgetBotLocally, forgetBotMemory } from '@/lib/bots/purge';
-import { pixelSpecFromId } from '@/lib/bots/pixel';
 import { botMatchesSearch, executionLabel, isTerminalExecution } from '@/lib/bots/state';
 import { archiveAutomation, createAutomation, deleteAutomation, updateAutomation } from '@/lib/harness/clients/automation-browser';
 import type { AutomationStatusSummaryView, AutomationView } from '@/lib/harness/clients/automation-browser';
@@ -355,11 +354,13 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
               g.id === selectedGroupId ? 'bg-white/[0.08]' : 'hover:bg-accent/60',
             )}
           >
-            {g.image ? (
-              <img src={g.image} alt="" className="h-6 w-6 rounded-full object-cover" />
-            ) : (
-              <PixelAvatar spec={pixelSpecFromId(g.id)} size={28} />
-            )}
+            <GroupAvatar
+              groupId={g.id}
+              name={g.name}
+              memberIds={g.memberIds}
+              image={g.image}
+              size={28}
+            />
           </button>
         ))}
       </div>
@@ -584,11 +585,13 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
                       active ? 'bg-white/[0.08] text-foreground' : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
                     )}
                   >
-                    {g.image ? (
-                      <img src={g.image} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" />
-                    ) : (
-                      <PixelAvatar spec={pixelSpecFromId(g.id)} size={30} />
-                    )}
+                    <GroupAvatar
+                      groupId={g.id}
+                      name={g.name}
+                      memberIds={g.memberIds}
+                      image={g.image}
+                      size={30}
+                    />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold">{g.name}</span>
                       <span className="block truncate text-[10px] opacity-80">
