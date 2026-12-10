@@ -84,6 +84,20 @@ class BacktestConfig:
     # Explicit market override. When None, each binding's `strategy.market`
     # decides, so a portfolio run keeps per-strategy mandates.
     market: Optional[str] = None
+    # Per-node activation bookkeeping. On by default because the alternative —
+    # a run that reports "0 trades" with no diagnosis — is the single most
+    # common way a valid strategy is mistaken for a working one.
+    signal_diagnostics: bool = True
+
+
+#: The four rule roots the activation report names. The full rule path is the
+#: key so a diagnostic can be pasted straight back into the spec.
+_SIDE_KEYS = {
+    "rules.entry.long": "entry.long",
+    "rules.entry.short": "entry.short",
+    "rules.exit.long": "exit.long",
+    "rules.exit.short": "exit.short",
+}
 
 
 @dataclass
@@ -114,6 +128,10 @@ class BacktestResult:
     # tiny trade sample).
     metrics_qualified: bool = True
     qualification: dict[str, Any] = field(default_factory=dict)
+    # Did the rules activate on the data, and which ones never did. Empty only
+    # when diagnostics were disabled. This is a diagnosis of the run, never an
+    # evaluation of the edge.
+    signal_diagnostics: dict[str, Any] = field(default_factory=dict)
 
     def summary(self) -> dict[str, Any]:
         return {
@@ -124,6 +142,7 @@ class BacktestResult:
             "manifest": self.manifest,
             "metricsQualified": self.metrics_qualified,
             "qualification": self.qualification,
+            "signalDiagnostics": self.signal_diagnostics,
         }
 
     def to_dict(self, *, include_series: bool = True) -> dict[str, Any]:
@@ -282,6 +301,11 @@ class BacktestEngine:
         self._financing_paid = 0.0
         self._borrow_paid = 0.0
         self._locate_paid = 0.0
+        # strategy id → rule path → activation counters (see `rules.trace`).
+        # Scoped per binding, not per symbol: in a portfolio run two symbols can
+        # belong to different strategies, and their `rules.entry.long` are not
+        # the same rule.
+        self._activation: dict[str, dict[str, dict[str, Any]]] = {}
 
     # ── setup ────────────────────────────────────────────────────────────────
     def _prepare(self) -> None:
@@ -788,6 +812,16 @@ class BacktestEngine:
         if time_stop and pos.entry_index is not None and (i - pos.entry_index) >= time_stop:
             self._submit_exit(binding, symbol, i, "time stop")
 
+    def _fires(
+        self, symbol: str, rule_path: str, node: Any, ctx: dict[str, Any], i: int
+    ) -> bool:
+        """Evaluate a rule node, recording activation when diagnostics are on."""
+        if not self.config.signal_diagnostics:
+            return rule_eval.evaluate(node, ctx, i)
+        binding = self.bindings_by_symbol[symbol]
+        stats = self._activation.setdefault(binding.strategy.id, {})
+        return rule_eval.trace(node, ctx, i, stats, path=rule_path)
+
     def _evaluate_signals(self, symbol: str, i: int) -> None:
         binding = self.bindings_by_symbol[symbol]
         strat = binding.strategy
@@ -796,11 +830,11 @@ class BacktestEngine:
         rules_exit = strat.rules.exit
         if not pos.is_flat:
             if pos.quantity > 0 and rules_exit.long is not None \
-                    and rule_eval.evaluate(rules_exit.long, ctx, i):
+                    and self._fires(symbol, "rules.exit.long", rules_exit.long, ctx, i):
                 self._submit_exit(binding, symbol, i, "exit signal")
                 return
             if pos.quantity < 0 and rules_exit.short is not None \
-                    and rule_eval.evaluate(rules_exit.short, ctx, i):
+                    and self._fires(symbol, "rules.exit.short", rules_exit.short, ctx, i):
                 self._submit_exit(binding, symbol, i, "exit signal")
                 return
             return
@@ -810,11 +844,12 @@ class BacktestEngine:
         allow_long = strat.risk.allow_long
         allow_short = strat.risk.allow_short
         if allow_long and strat.rules.entry.long is not None \
-                and rule_eval.evaluate(strat.rules.entry.long, ctx, i):
+                and self._fires(symbol, "rules.entry.long", strat.rules.entry.long, ctx, i):
             self._submit_entry(binding, symbol, i, "buy", ctx)
         elif allow_short and strat.rules.entry.short is not None \
-            and rule_eval.evaluate(strat.rules.entry.short, ctx, i):
+            and self._fires(symbol, "rules.entry.short", strat.rules.entry.short, ctx, i):
             self._submit_entry(binding, symbol, i, "sell", ctx)
+
 
     # ── cost of carry, corporate actions, margin ─────────────────────────────
     def _apply_corporate_actions(self, step: int, ts: Optional[str]) -> None:
@@ -1017,6 +1052,61 @@ class BacktestEngine:
             prev_close = last
         return out
 
+    def _signal_diagnostics(self) -> dict[str, Any]:
+        """Fold the per-symbol activation counters into one result payload."""
+        if not self.config.signal_diagnostics or not self._activation:
+            return {}
+        merged: dict[str, dict[str, Any]] = {}
+        for strategy_id, stats in self._activation.items():
+            for path, entry in stats.items():
+                agg = merged.setdefault(path, {
+                    "path": path, "kind": entry["kind"], "label": entry["label"],
+                    "evaluated": 0, "fired": 0, "strategies": [],
+                    "_labels": set(),
+                })
+                agg["evaluated"] += entry["evaluated"]
+                agg["fired"] += entry["fired"]
+                agg["_labels"].add(entry["label"])
+                if strategy_id not in agg["strategies"]:
+                    agg["strategies"].append(strategy_id)
+        # Two strategies can share a path with different rules; say so rather
+        # than reporting one of their labels as if it were both.
+        for agg in merged.values():
+            if len(agg["_labels"]) > 1:
+                agg["label"] = " | ".join(sorted(agg["_labels"]))
+        folded = rule_eval.summarize_activation(merged)
+        sides = {
+            _SIDE_KEYS[path]: {
+                "evaluated": entry["evaluated"],
+                "fired": entry["fired"],
+                "label": entry["label"],
+                "strategies": entry["strategies"],
+            }
+            for path, entry in merged.items()
+            if path in _SIDE_KEYS
+        }
+        entry_bars = sum(s["evaluated"] for name, s in sides.items() if name.startswith("entry."))
+        entry_fired = sum(s["fired"] for name, s in sides.items() if name.startswith("entry."))
+        out = {
+            "consulted": bool(entry_bars),
+            "entryBars": entry_bars,
+            "entryFired": entry_fired,
+            "sides": sides,
+            "nodes": folded["nodes"],
+            "deadConditions": folded["deadConditions"],
+        }
+        if len(self._activation) > 1:
+            # Merging by path is right for the common one-strategy run, but in a
+            # portfolio run a dead rule in strategy A would be masked by a live
+            # rule in strategy B at the same path. Each strategy keeps its own
+            # verdict alongside the merged view.
+            out["byStrategy"] = {
+                strategy_id: rule_eval.summarize_activation(stats)
+                for strategy_id, stats in sorted(self._activation.items())
+            }
+        return out
+
+
     def _build_result(
         self, equity_values, timestamps, exposure, equity_curve, drawdown_curve, duration_ms
     ) -> BacktestResult:
@@ -1047,13 +1137,36 @@ class BacktestEngine:
         expected_bars = bars + gap_missing
         gap_ratio = (gap_missing / expected_bars) if expected_bars else 0.0
         trade_count = int(metrics.get("trade_count") or 0)
+        # Activation is computed before qualification because a run that never
+        # fired and a run that fired but was filtered need different answers.
+        signal_diagnostics = self._signal_diagnostics()
+        entry_fired = int(signal_diagnostics.get("entryFired") or 0)
+        entry_bars = int(signal_diagnostics.get("entryBars") or 0)
+        dead = signal_diagnostics.get("deadConditions") or []
         reasons: list[str] = []
         if gap_ratio > 0.02:
             reasons.append(
                 f"DATA_GAP: {gap_missing} missing bars of {expected_bars} expected "
                 f"({gap_ratio:.2%} > 2%)"
             )
-        if trade_count < 30:
+        if trade_count == 0:
+            # The most useful distinction in the whole run: did the idea fail to
+            # express itself, or did it express itself and get filtered out?
+            if entry_bars and not entry_fired:
+                detail = ", ".join(f"{d['label']} (0/{d['evaluated']} bars)" for d in dead[:3])
+                reasons.append(
+                    "no trades: the entry rule never fired on any of "
+                    f"{entry_bars} evaluated bars"
+                    + (f" — never true: {detail}" if detail else "")
+                )
+            elif entry_fired:
+                reasons.append(
+                    f"no trades: {entry_fired} entry signal(s) fired but no order was "
+                    "filled (rejected by risk/sizing, or never executed)"
+                )
+            else:
+                reasons.append("only 0 trades (< 30); the sample is too small")
+        elif trade_count < 30:
             reasons.append(f"only {trade_count} trades (< 30); the sample is too small")
         metrics_qualified = not reasons
         qualification = {
@@ -1064,6 +1177,23 @@ class BacktestEngine:
             "expectedBars": expected_bars,
             "tradeCount": trade_count,
         }
+        if entry_bars and not entry_fired and self.config.signal_diagnostics:
+            named = ", ".join(f"{d['label']} (0/{d['evaluated']} bars)" for d in dead[:3])
+            self.warnings.append(Warning_(
+                "SIGNAL_NEVER_FIRED",
+                "the entry rule was evaluable on "
+                f"{entry_bars} bars and never fired"
+                + (f"; never true: {named}" if named else "")
+                + "; the strategy cannot trade on this data without a rule or "
+                "threshold change",
+                {
+                    "entryBars": entry_bars,
+                    "deadConditions": [
+                        {"path": d["path"], "label": d["label"]} for d in dead[:10]
+                    ],
+                },
+            ))
+
 
         config = {
             "initialCapital": self.config.initial_capital,
@@ -1152,6 +1282,7 @@ class BacktestEngine:
             manifest=manifest,
             metrics_qualified=metrics_qualified,
             qualification=qualification,
+            signal_diagnostics=signal_diagnostics,
         )
 
 

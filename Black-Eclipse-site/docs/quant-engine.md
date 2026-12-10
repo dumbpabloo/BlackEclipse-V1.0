@@ -43,7 +43,7 @@ market data → indicator context → signal (rules) → risk → order
 | Benchmark-relative metrics (alpha/beta/IR/tracking error) | `quant/benchmark.py` |
 | Governance, source inspection, multi-file projects, paper shadow runs | `quant/ops_tools.py` |
 | Approved dependency policy | `quant/sdk_deps.py` |
-| Rule evaluation over arrays | `quant/rules.py` |
+| Rule evaluation over arrays | `quant/rules.py` (`evaluate`; `trace` + `summarize_activation` for the activation report) |
 | Causal indicators (EMA/SMA/RSI/ATR/MACD/Bollinger/…) | `quant/indicators.py` |
 | Market-data adapter, point-in-time dataset, quality checks, MTF alignment | `quant/data.py` |
 | Gateway → dataset resolution | `quant/datasets.py` |
@@ -407,6 +407,58 @@ Two follow-up failures were behavioural, not provisioning:
   total/excess return from an experiment's equity curve vs a real benchmark
   series; fewer than 3 aligned observations returns `available: false` with a
   reason (never a fabricated number).
+
+## Signal activation — why a run produced no trades
+
+A validated spec can still be **inert**: it compiles, runs to completion, and
+never opens a position because one leg of the entry rule is unreachable on the
+data (a threshold the series never crosses, two filters that exclude each other,
+an indicator that is only NaN). Reporting that as "0 trades" makes it
+indistinguishable from a strategy that traded and lost, which is the most common
+way a broken idea is mistaken for a working one.
+
+Every run therefore carries `signalDiagnostics` (on by default;
+`BacktestConfig(signal_diagnostics=False)` turns it off):
+
+| Field | Meaning |
+|---|---|
+| `consulted` | were any entry rules ever evaluated (vs. always in a position) |
+| `entryBars` / `entryFired` | bars the entry roots were consulted on, and fired on |
+| `sides` | per root (`entry.long`, `entry.short`, `exit.long`, `exit.short`): `evaluated`, `fired`, `label`, `strategies` |
+| `nodes` | every rule node with its path, human label, `evaluated`, `fired`, `firedPct` |
+| `deadConditions` | leaves that were evaluated and **never** fired |
+
+Invariants:
+
+- **One walk, not two.** The engine calls `rules.trace` where it used to call
+  `rules.evaluate`, so the diagnosis costs a counter update per node per bar —
+  never a second pass over the data.
+- **Scoped per strategy, not per symbol.** Counters are keyed by strategy id, so
+  a portfolio run never merges two strategies' `rules.entry.long`; when they
+  share a path with different rules, the `label` names both.
+- **Evaluated ≠ fired ≠ defined.** A node that was never *defined* (pure
+  indicator warm-up) is not a dead rule and is excluded from `deadConditions`;
+  `evaluated` counts only bars where its operands were known.
+- **The two zero-trade causes are different reasons.** With no signals at all,
+  the qualification reason names the never-true condition and its bar count;
+  with signals that never became fills, it says the order was rejected or never
+  executed. `SIGNAL_NEVER_FIRED` is a **warning**, not a failure: the run is
+  still `OK`, and the metrics are still withheld by the separate
+  `< 30 trades` qualification.
+- **A diagnosis is not an edge.** Nothing here says a strategy is good; it only
+  says whether the rules expressed themselves on this data.
+- **Only the rule DSL is traced.** A Python-SDK strategy (`run_python_strategy`)
+  supplies its own per-bar decisions, so there is no rule tree to attribute
+  activation to and `signalDiagnostics` is `{}` — it is the one authoring
+  surface that keeps the code-generation failure modes (API misuse, loops,
+  timeouts) the spec engine does not have.
+
+`create_strategy` also enforces that the artifact answers the request: the
+strategy keeps `metadata.originRequest`, and an explicitly named indicator
+(`requested_indicators`/`indicator_mismatch` in `quant_intent.py`) that the spec
+does not declare is refused with `STRATEGY_INDICATOR_MISMATCH` — the same
+typed-refusal pattern as the long/short `STRATEGY_SIDE_MISMATCH`. Both are
+deterministic string checks; neither calls a model.
 
 ## Governance, inspection & multi-file projects
 
@@ -1246,9 +1298,12 @@ project could verify, so they are counted as unported rather than guessed.
 
 `quant_bench/` is the measurable contract: routing/intent, honesty/adversarial
 answers, deterministic math invariants (causality, costs, partial fills, borrow,
-corporate actions, optimizer, stress, discovery), workflow tool order and
-reproducibility. Run `python -m harness.quant_bench` (or
-`npm run test:quant-bench`); live honesty cases require a supplied answers file.
+corporate actions, optimizer, stress, discovery), workflow tool order,
+reproducibility, and **generation** (does the artifact activate on data, and does
+it implement the idea that was asked for — a dead entry rule is named, an RSI
+request cannot be answered with an EMA spec). Run `python -m harness.quant_bench`
+(or `npm run test:quant-bench`); live honesty cases require a supplied answers
+file.
 
 ## The Edge Report (`quant/edge_report.py`)
 
