@@ -95,7 +95,13 @@ function CardToggleRow({
   );
 }
 
-export function NewsSettingsPanel() {
+/**
+ * Which block of the News pane to render. The Settings shell splits the old
+ * single scroll into tabs, so each tab mounts only its own panel.
+ */
+export type NewsSettingsPane = "reading" | "alerts";
+
+export function NewsSettingsPanel({ pane = "reading" }: { pane?: NewsSettingsPane }) {
   const [cards, setCards] = useState<CardSettings>(DEFAULT_CARD_SETTINGS);
   const [cardsReady, setCardsReady] = useState(false);
   const [watchlistCount, setWatchlistCount] = useState(0);
@@ -147,7 +153,8 @@ export function NewsSettingsPanel() {
 
   return (
     <div className="space-y-4">
-      {/* ── News cards ──────────────────────────────────────────────── */}
+      {pane === "reading" && (
+      /* ── News cards ──────────────────────────────────────────────── */
       <Panel className="p-5 md:p-6" data-anchor="news-cards">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -270,8 +277,10 @@ export function NewsSettingsPanel() {
           </SubSection>
         </div>
       </Panel>
+      )}
 
-      {/* ── Pop-ups & notifications ─────────────────────────────────── */}
+      {pane === "alerts" && (
+      /* ── Pop-ups & notifications ─────────────────────────────────── */
       <Panel className="p-5 md:p-6" data-anchor="news-notifications">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -381,6 +390,7 @@ export function NewsSettingsPanel() {
           ))}
         </div>
       </Panel>
+      )}
     </div>
   );
 }
