@@ -1746,7 +1746,7 @@ docs ships as a *preset* (`presets.ts`) rather than a runtime draft: the code is
 the reviewed artifact. `POST /api/data-sources/install` (`{presetId, secret?}`)
 creates the connector, or **updates** the one it already owns when run again —
 an omitted/blank key keeps the stored key. `GET /api/data-sources/presets` feeds
-the one-click onboarding card in Settings → Data Sources, so an empty registry
+the one-click onboarding card in Settings → Market Data → Custom sources, so an empty registry
 is never a dead end. `GET /api/data-sources/candles?symbol=…` runs the connector
 and normalises its payload to `{timestamp, open, high, low, close, volume}`
 (`ohlcv.ts`); a tick/quote/order-book payload is refused `422 NOT_OHLCV` rather
@@ -1813,8 +1813,10 @@ is no "API Keys", "Integrations", "Data Sources" or "AI Agent" menu overlap:
 - **Investor Eye** — every financial/data provider grouped by the purpose it
   serves (market, fundamentals, economics, news, earnings, SEC/company, crypto)
   plus a feature→provider map and the Data Sources wizard for custom APIs.
-- **Market Data** — supported markets/exchanges and the price-source fallback
-  chain.
+- **Market Data** — four tabs: Coverage (markets/exchanges to surface),
+  Providers (market/fundamentals/crypto keys + the Financial Data Gateway),
+  Routing (price-source fallback chain and web-search retrieval), and Custom
+  sources (the connector wizard + presets).
 - **News** — RSS feeds, news API providers, and the high-alert push policy
   (enabled/min score/lookback/categories/tickers/quiet hours).
 - **System** — technical/internal only: JDDS/database status, health, all-provider
@@ -1844,7 +1846,8 @@ Central banks / Multilateral / Official statistics / Market data). A status
 header shows `N ready · M need a key`, and rail sections with unresolved
 providers show an amber dot. Keyboard: `/` focuses the rail search, ↑/↓ move
 between sections, Esc blurs. Deep links may carry a block anchor
-(`settings.market#priority`) which scrolls to the matching `data-anchor`.
+(`settings.market#priority`) which opens the Market Data tab that owns the block
+and scrolls to the matching `data-anchor`.
 
 **One user market.** `src/lib/user-market.ts` holds a single persisted
 "which market is the user looking at" value (`eclipse_user_market`), shared by
