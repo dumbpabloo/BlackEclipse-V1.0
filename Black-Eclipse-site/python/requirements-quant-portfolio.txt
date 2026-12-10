@@ -1,0 +1,13 @@
+# Portfolio allocation group — install when an agent needs library optimisers.
+# The native `quant.portfolio_optimizer` remains the deterministic reference and
+# is always available; these are comparison/research backends.
+#
+# UPSTREAM CONFLICT (known, documented): PyPortfolioOpt 1.6 declares
+# `scikit-base<0.14`, while current sktime requires a newer scikit-base. Both
+# import and run in the tested environment; pip reports the conflict. Install
+# the research group and portfolio group in separate environments if pip refuses
+# the combination.
+
+PyPortfolioOpt>=1.6,<2
+Riskfolio-Lib>=7.4,<8
+skfolio>=1.15,<2
