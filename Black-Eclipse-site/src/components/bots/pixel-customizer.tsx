@@ -56,6 +56,7 @@ import {
   PIXEL_SKIN_TONES,
   PIXEL_TEMPLATES,
   pixelRoleGroup,
+  withPixelPresentation,
   type PixelSpec,
 } from '@/lib/bots/pixel';
 
@@ -439,7 +440,13 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
               selected={spec[key]}
               spec={spec}
               part={key}
-              onSelect={(index) => onChange({ ...spec, [key]: index })}
+              onSelect={(index) =>
+                onChange(
+                  key === 'presentation'
+                    ? withPixelPresentation(spec, index)
+                    : { ...spec, [key]: index },
+                )
+              }
             />
           ))}
 
