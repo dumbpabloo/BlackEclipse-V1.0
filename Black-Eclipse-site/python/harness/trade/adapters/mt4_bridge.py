@@ -153,6 +153,10 @@ def _base_url(config: dict[str, Any]) -> str:
 
 class MT4BridgeAdapter(TradingAdapter):
     kind = KIND_MT4_BRIDGE
+    #: Display/provider names; subclasses (futures gateways) override these so a
+    #: CQG/Rithmic bridge is not mislabelled as MT4 while reusing the contract.
+    venue = "MT4 bridge"
+    provider = "mt4_bridge"
 
     @classmethod
     def availability(cls) -> tuple[bool, Optional[str]]:
@@ -208,21 +212,21 @@ class MT4BridgeAdapter(TradingAdapter):
                 return None
             raise AdapterUnavailable(
                 "BRIDGE_HTTP",
-                f"the MT4 bridge returned HTTP {exc.code}",
+                f"the {self.venue} returned HTTP {exc.code}",
             ) from exc
         except urllib.error.URLError as exc:
             raise AdapterUnavailable(
                 "BRIDGE_UNREACHABLE",
-                f"the MT4 bridge at {_base_url(self.config)} is unreachable",
+                f"the {self.venue} at {_base_url(self.config)} is unreachable",
             ) from exc
         except TimeoutError as exc:
-            raise AdapterUnavailable("BRIDGE_TIMEOUT", "the MT4 bridge timed out") from exc
+            raise AdapterUnavailable("BRIDGE_TIMEOUT", f"the {self.venue} timed out") from exc
         try:
             return json.loads(raw or b"{}")
         except ValueError as exc:
             raise AdapterUnavailable(
                 "BRIDGE_BAD_JSON",
-                "the MT4 bridge did not return valid JSON",
+                f"the {self.venue} did not return valid JSON",
             ) from exc
 
     def _get(self, path: str, params: Optional[dict[str, Any]] = None) -> Any:
@@ -241,15 +245,14 @@ class MT4BridgeAdapter(TradingAdapter):
                 return [row for row in rows if isinstance(row, dict)]
         return []
 
-    @staticmethod
-    def _unsupported(ticket: Any, action: str) -> dict[str, Any]:
+    def _unsupported(self, ticket: Any, action: str) -> dict[str, Any]:
         return {
             "ok": False,
             "ticket": ticket,
             "retcode": None,
             "retcodeName": "BRIDGE_EXECUTION_UNSUPPORTED",
             "reasons": [
-                f"the MT4 bridge answered 404/405 for {action}: it does not "
+                f"the {self.venue} answered 404/405 for {action}: it does not "
                 "implement the execution contract"
             ],
         }
@@ -289,7 +292,7 @@ class MT4BridgeAdapter(TradingAdapter):
             "mode": _account_mode(raw_mode),
             "modeRaw": raw_mode,
             "server": _text(row.get("server")),
-            "company": _text(row.get("company") or "MT4 bridge"),
+            "company": _text(row.get("company") or self.venue),
             "currency": _text(row.get("currency") or "USD"),
             "balance": _num(row.get("balance")),
             "equity": _num(row.get("equity")),
@@ -369,7 +372,7 @@ class MT4BridgeAdapter(TradingAdapter):
             "volumeStep": _num(row.get("volumeStep")),
             "contractSize": _num(row.get("contractSize")),
             "serverTimeMs": _int(row.get("serverTimeMs")) or int(time.time() * 1000),
-            "provider": "mt4_bridge",
+            "provider": self.provider,
         }
 
     def symbol_info(self, symbol: str) -> dict[str, Any]:
@@ -410,7 +413,7 @@ class MT4BridgeAdapter(TradingAdapter):
             "sessionsAvailable": bool(row.get("sessionsAvailable", False)),
             "sessionNote": "the bridge did not report trading sessions",
             "retrievedAt": time.time(),
-            "provider": "mt4_bridge",
+            "provider": self.provider,
         }
 
     # ── execution ────────────────────────────────────────────────────────────
@@ -448,7 +451,7 @@ class MT4BridgeAdapter(TradingAdapter):
             volume_step=step,
             volume_min=minimum,
             volume_max=maximum,
-            extra={"venue": "mt4_bridge"},
+            extra={"venue": self.provider},
         )
 
     def submit_order(self, intent: Any) -> dict[str, Any]:
