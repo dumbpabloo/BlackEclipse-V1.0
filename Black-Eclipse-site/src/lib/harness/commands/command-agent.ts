@@ -20,6 +20,46 @@ function str(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
 
+/**
+ * Map a short roster name ("research", "valuation") to the id the delegation
+ * engine can actually run. Unknown ids pass through unchanged so a custom
+ * preset is never silently rewritten.
+ */
+const SPECIALIST_IDS: Record<string, string> = {
+  research: "research-agent",
+  financial: "financial-agent",
+  valuation: "valuation-agent",
+  risk: "risk-agent",
+  "market-data": "market-data-agent",
+  marketdata: "market-data-agent",
+  news: "news-agent",
+  coding: "code-agent",
+  code: "code-agent",
+  qa: "qa-agent",
+  security: "security-agent",
+  trading: "trading-agent",
+  supervisor: "supervisor-agent",
+  orchestrator: "eclipse-orchestrator",
+};
+
+function specialistIds(raw: unknown): string[] {
+  if (typeof raw !== "string") return [];
+  return raw
+    .split(",")
+    .map((name) => name.trim().toLowerCase())
+    .filter(Boolean)
+    .map((name) => SPECIALIST_IDS[name] ?? name);
+}
+
+function boundNumber(raw: unknown): number {
+  if (typeof raw === "number" && Number.isFinite(raw)) return Math.trunc(raw);
+  if (typeof raw === "string" && raw.trim() !== "") {
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? Math.trunc(parsed) : 0;
+  }
+  return 0;
+}
+
 const BUILDERS: Record<string, InstructionBuilder> = {
   "agent.skill.author": (_spec, args) => {
     const name = str(args.positionals.name).trim();
@@ -100,6 +140,63 @@ const BUILDERS: Record<string, InstructionBuilder> = {
       vars[`flag.${name}`] = String(value);
     }
     return template.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_match, key: string) => vars[key] ?? "");
+  },
+
+  "agent.subagents": (_spec, args) => {
+    const goal = (Array.isArray(args.positionals.goal) ? (args.positionals.goal as string[]) : [])
+      .join(" ")
+      .trim();
+    const mode = typeof args.flags.mode === "string" ? args.flags.mode.trim() : "";
+    const parts = boundNumber(args.flags.parts);
+    const agents = specialistIds(args.flags.agents);
+    const isolate = args.flags.isolate === true;
+    const background = args.flags.background === true;
+
+    if (!goal) {
+      return [
+        "The user typed `/subagents` with no goal. Do NOT spawn anything.",
+        "Reply with a short usage card:",
+        "`/subagents <goal> [--mode auto|split|best_of] [--parts 2-4] [--agents research,valuation,risk] [--isolate] [--background]`",
+        "State the real limits: at most 4 parts at once, depth 2, and every part runs with this run's limits — it cannot do anything this run could not.",
+        "Give one or two concrete examples, then ask what goal to run.",
+      ].join("\n");
+    }
+
+    return [
+      "Run the `/subagents` agent swarm for this goal:",
+      "",
+      `Goal: ${goal}`,
+      mode ? `Mode: ${mode}` : "Mode: auto (choose split or best_of)",
+      parts > 0 ? `Requested parts: ${Math.min(parts, 4)}` : "",
+      agents.length ? `Preferred specialist ids: ${agents.join(", ")}` : "",
+      isolate ? "Write isolation: on (each writing part gets a disposable worktree; the parent gets a diff)." : "",
+      background ? "Background execution: requested." : "",
+      "",
+      "Follow this exactly:",
+      "1. Decide the shape BEFORE spawning:",
+      "   - `split`: the goal breaks into independent sub-questions that can be answered without each other (one company each, one file each, one source each, one hypothesis each).",
+      "   - `best_of`: one answer is wanted and several approaches are genuinely plausible, so competing attempts should be compared.",
+      "   - If the goal is a single question, or the parts would depend on each other, do NOT spawn: do the work directly and say plainly that a swarm would add cost without independent work.",
+      "2. If the goal is too vague to state at least one concrete part, ask ONE short clarifying question and STOP. Spawn nothing.",
+      "3. Call the `delegate` tool ONCE with a real fan-out:",
+      "   - split: `children` (2-4). Each child needs `goal` (one outcome), plus optional `context` (only what that part needs), `approach` (a short angle), and `agent_id` from the roster below.",
+      "   - best_of: `goal` plus `count` (2-4), with optional `approaches`, `models` (same provider only) and `temperatures` so the attempts genuinely differ.",
+      "   - Set `title` to a short label for the whole run. Set `aggregate` to `list` for split (or `merge_claims` when combining findings), and `compare` for best_of.",
+      "   - Never send duplicate goals, never exceed 4 children, and never nest another delegation unless a part genuinely needs it (depth is capped at 2).",
+      "4. Use a specialist only when the part matches its role; otherwise leave `agent_id` off and the part inherits this agent.",
+      `   Available specialist ids: ${agents.length ? agents.join(", ") : "research-agent, financial-agent, valuation-agent, risk-agent, market-data-agent, qa-agent"}.`,
+      isolate
+        ? "5. `--isolate` was requested: set `isolated: true` on writing parts. The parent receives a diff handle; never claim a merge happened."
+        : "5. Do not set `isolated` unless a part writes files and the user asked for isolation.",
+      background
+        ? "6. Background was requested: use `delegate_async` instead of `delegate` ONLY if that tool is available. If it is off or unavailable, say background delegation is off and run `delegate` synchronously. Never claim a background job started unless the tool returned a delegation id."
+        : "6. Run synchronously with `delegate`. Do not claim a background job started.",
+      "7. The app draws the per-part rows from real `delegation.*` events. Do not invent statuses, and wait for the tool result before describing progress.",
+      "8. Synthesize ONE answer. Repeat a child claim only when the result carries a checkable handle (a run id, a path inside the workspace, or a recorded check); otherwise mark it unconfirmed. Disclose failed, timed-out, refused or skipped parts instead of filling their gap.",
+      "9. Never invent a number, source, result or file. Use only what the tools returned or what is already in the conversation. Do not describe internals (tokens, child ids, machinery) unless the user asks; report the outcome and the evidence.",
+    ]
+      .filter((line) => line !== "")
+      .join("\n");
   },
 
   "agent.deck": (_spec, args) => {
