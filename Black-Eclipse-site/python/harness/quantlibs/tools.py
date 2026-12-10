@@ -426,7 +426,8 @@ def register_quantlib_tools(registry: Any) -> list[str]:
              "model": {"type": "string", "enum": ["l2", "rbf", "linear"]},
              "penalty": {"type": "number"}, "minSize": {"type": "integer"},
              "level": {"type": "integer"}, "wavelet": {"type": "string"},
-             "seed": {"type": "integer"},
+             "seed": {"type": "integer"}, "randomSeed": {"type": "integer"},
+             "iterations": {"type": "integer"},
              "chart": {"type": "boolean"}}, "required": ["operation", "values"]},
          tags=("quant", "statistics", "garch", "arima", "regime", "stationarity",
                "change point", "wavelet", "cointegration"))
