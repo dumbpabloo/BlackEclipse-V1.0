@@ -6,6 +6,11 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-10
 
+- **refactor(settings): tab Connections.** Binding a channel and reviewing the
+  gateway's recent message activity are now Channels / Recent activity tabs; the
+  gateway health strip stays visible on both.
+  docs updated: `docs/CHANGELOG.md`.
+
 - **refactor(settings): tab Alerts.** Notification channels, the high-impact
   news-alert policy and the desktop/sound delivery switches now live on
   Channels / News alerts / Desktop & sounds tabs. Every switch and save action
