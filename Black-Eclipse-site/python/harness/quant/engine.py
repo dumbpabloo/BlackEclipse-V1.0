@@ -47,7 +47,7 @@ from .manifest import build_run_manifest
 from .market_rules import MarketRules, board_for_code, rules_for
 from .metrics import MetricInputs, MetricsEngine
 from .models import EquityPoint, Fill, Order, TradeRecord, Warning_
-from .symbols import normalize_symbol
+from .symbols import normalize_symbol, split_symbol
 from .orders import OrderEngine
 from .portfolio import Portfolio
 from .risk import RiskContext, RiskEngine
@@ -308,21 +308,56 @@ class BacktestEngine:
         self._activation: dict[str, dict[str, dict[str, Any]]] = {}
 
     # ── setup ────────────────────────────────────────────────────────────────
+    def _resolve_series(self, symbol: str) -> Optional[tuple[str, BarSeries]]:
+        """Find the dataset key for a requested symbol, without guessing.
+
+        The strategy is keyed by the canonical ticker (`AAPL`) while a dataset
+        may still be keyed by the exchange-qualified form it arrived in
+        (`AAPL.US`, `US:AAPL`). That translation is allowed ONLY when exactly
+        one series canonicalises to the request: two venues for one ticker is
+        ambiguous, and merging them silently would feed the wrong prices into a
+        backtest.
+        """
+        series = self.dataset.series.get(symbol)
+        if series is not None:
+            return symbol, series
+        want = split_symbol(symbol)[0]
+        matches = [
+            (key, candidate)
+            for key, candidate in self.dataset.series.items()
+            if split_symbol(str(key))[0] == want
+        ]
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            raise MissingData(
+                f"{symbol} matches {len(matches)} dataset series; use an "
+                "exchange-qualified symbol so the venue is explicit",
+                detail={
+                    "symbol": symbol,
+                    "candidates": sorted(str(key) for key, _ in matches),
+                },
+            )
+        return None
+
     def _prepare(self) -> None:
         for binding in self.bindings:
             strat = binding.strategy
             for symbol in binding.symbols:
-                series = self.dataset.series.get(symbol)
-                if series is None:
+                resolved = self._resolve_series(symbol)
+                if resolved is None:
                     raise MissingData(f"no data for {symbol}", detail={"symbol": symbol})
+                key, series = resolved
                 if series.length < 2:
                     raise InsufficientHistory(f"{symbol} has fewer than 2 bars",
                                               detail={"symbol": symbol})
                 self._series[symbol] = series
                 self._bar_index[symbol] = {ts: i for i, ts in enumerate(series.timestamps)}
-                higher = {tf: self.dataset.higher[(symbol, tf)]
+                # Higher timeframes are keyed by the dataset's own key, so a
+                # qualified series keeps its MTF companions.
+                higher = {tf: self.dataset.higher[(key, tf)]
                           for tf in strat.timeframes.confirmation
-                          if (symbol, tf) in self.dataset.higher}
+                          if (key, tf) in self.dataset.higher}
                 ctx, warns = build_context(strat, symbol, series, higher)
                 self.ctx[symbol] = ctx
                 self.warnings.extend(warns)
