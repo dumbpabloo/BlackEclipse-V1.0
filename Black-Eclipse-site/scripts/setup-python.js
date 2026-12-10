@@ -23,6 +23,11 @@ const vendored = path.join(
 );
 const requirements = path.join(__dirname, "..", "python", "requirements.txt");
 const analysisRequirements = path.join(__dirname, "..", "python", "analysis-requirements.txt");
+// The quant-library bridge's default research base. OPTIONAL in effect: every
+// `ql_*` tool reports LIBRARY_UNAVAILABLE with its install command when a wheel
+// is absent, so a failed install never blocks boot. It is installed best-effort
+// here so the agent can actually use the libraries out of the box.
+const quantRequirements = path.join(__dirname, "..", "python", "requirements-quant.txt");
 
 // The SANDBOX runs in the vendored interpreter, never in whatever Python
 // happens to be on PATH. So the vendored one is provisioned FIRST and used for
@@ -164,6 +169,36 @@ for (const cmd of candidates) {
       console.error(`         Run: "${cmd}" -m pip install --force-reinstall -r "${analysisRequirements}"`);
     } else {
       console.log("[setup] Verified the chart engine can draw (numpy, pandas, matplotlib, plotly).");
+    }
+  }
+
+  // 3b. The quant-library bridge's research base (scipy/statsmodels/arch/
+  //    QuantLib/PyPortfolioOpt/quantstats/optuna/...). Best-effort: absence is an
+  //    honest per-tool refusal, never a fake result. The remaining opt-in groups
+  //    (portfolio/backtesting/research/ml) are installed on demand from
+  //    python/requirements-quant-*.txt.
+  {
+    const quantModules = ["scipy", "statsmodels", "arch", "QuantLib", "pypfopt",
+                          "quantstats", "optuna", "hmmlearn", "ruptures", "pywt"];
+    const quantMissing = quantModules.filter((m) => !hasModule(cmd, m));
+    if (quantMissing.length === 0) {
+      console.log("[setup] Quant-library research base already installed.");
+    } else {
+      console.log(
+        `[setup] Installing the quant-library research base (missing: ${quantMissing.join(", ")})...`
+      );
+      try {
+        execSync(`"${cmd}" -m pip install -r "${quantRequirements}" --disable-pip-version-check`, {
+          stdio: "inherit",
+          timeout: 900000,
+        });
+        console.log("[setup] Quant-library research base installed.");
+      } catch {
+        console.warn("[setup] Could not install the quant-library research base. Agent tools");
+        console.warn("         still work; a library-dependent call reports an honest");
+        console.warn("         LIBRARY_UNAVAILABLE. Install later with:");
+        console.warn(`         ${cmd} -m pip install -r python/requirements-quant.txt`);
+      }
     }
   }
 

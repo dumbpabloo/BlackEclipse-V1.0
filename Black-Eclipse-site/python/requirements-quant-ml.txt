@@ -1,0 +1,11 @@
+# Machine-learning extras not already in python/requirements.txt.
+# scikit-learn, LightGBM and XGBoost are already runtime deps; the ML Research
+# Lab (`ml_*`) uses them through its own optional adapters.
+#
+# CatBoost is large and optional. PyTorch lives in requirements-train.txt.
+# TensorFlow is intentionally NOT adopted: it is much heavier and duplicates the
+# PyTorch adapter already supported by the ML lab.
+
+catboost>=1.2,<2
+optuna>=4,<5
+shap>=0.46,<1

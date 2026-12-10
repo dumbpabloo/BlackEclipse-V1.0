@@ -270,8 +270,13 @@ def _quant_block(
         str(row.get("name") or "") if isinstance(row, dict) else ""
         for row in (tool_executions or [])
     ]
+    outputs = [
+        str(row.get("output") or row.get("result") or row.get("text") or "")
+        for row in (tool_executions or [])
+        if isinstance(row, dict)
+    ]
     return evaluate_quant_outcome(
-        plan, names, str((run or {}).get("output") or "")
+        plan, names, str((run or {}).get("output") or ""), outputs
     )
 
 

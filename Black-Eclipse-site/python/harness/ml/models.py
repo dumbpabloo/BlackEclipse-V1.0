@@ -83,7 +83,7 @@ LIFECYCLE_STATUSES = ("draft", "evaluated", "approved_research", "archived")
 NATIVE_MODEL_FAMILIES = ("dummy", "ridge", "logistic", "random_forest", "kmeans", "mad_z")
 # Model families that require an optional third-party wheel.
 OPTIONAL_MODEL_FAMILIES = ("sklearn_forest", "sklearn_extra_trees", "lightgbm", "xgboost",
-                           "torch_mlp")
+                           "catboost", "torch_mlp")
 MODEL_FAMILIES = NATIVE_MODEL_FAMILIES + OPTIONAL_MODEL_FAMILIES
 
 # Feature-selection methods fitted ONLY on the training fold.

@@ -1,0 +1,6 @@
+# Performance/risk metrics group. Metrics are research statistics, not an
+# Eclipse-verified experiment. Both libraries are independent implementations;
+# `ql_performance` reports where they disagree.
+
+quantstats>=0.0.86,<1
+empyrical>=0.7,<1

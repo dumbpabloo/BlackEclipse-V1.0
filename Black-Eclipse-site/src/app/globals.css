@@ -1280,20 +1280,21 @@ html.dark .graph-accent:disabled {
 .graph-accent-chip {
   background-color: color-mix(in srgb, var(--primary) 20%, transparent);
 }
-/* Chat slash-command popover â€” a deliberately NEAR-TRANSPARENT frosted panel
- * (the solid background is removed; only the blur remains). Low tint (0.14),
- * high blur + saturation so the content behind stays visible through real
- * glass. Rendered via a portal at <body> so the blur samples the page instead
- * of a scoped backdrop root. Keep the tint low â€” a higher alpha hides the blur. */
+/* Chat slash-command popover — the composer's inline command list, the `@`
+ * mention list and the argument-hint list. A real frosted panel: a low-alpha
+ * blue-slate glass tint (not the page's black, which made it read as a flat
+ * black box over the transcript) + strong blur + saturation. Rendered via a
+ * portal at <body> so the blur samples the page instead of a scoped backdrop
+ * root. Keep the alpha low enough that the blur is still visible. */
 .glass-command-popover {
-  background: rgb(var(--card-rgb, 18 18 20) / 0.14);
+  background-color: rgb(30 41 59 / 0.62);
   backdrop-filter: blur(26px) saturate(1.5);
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  border: 1px solid rgb(148 163 184 / 0.16);
   box-shadow:    var(--glass-shadow, 0 24px 70px rgba(0, 0, 0, 0.60)),    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 html:not(.dark) .glass-command-popover {
-  background: rgba(255, 255, 255, 0.20);
-  border-color: rgba(0, 0, 0, 0.08);
+  background-color: rgb(248 250 252 / 0.82);
+  border-color: rgb(100 116 139 / 0.18);
   box-shadow:    var(--glass-shadow, 0 24px 70px rgba(0, 0, 0, 0.60)),    inset 0 1px 0 rgba(255, 255, 255, 0.60);
 }
 /* Chat composer â€” a NEAR-TRANSPARENT frosted panel. The fill is the app's

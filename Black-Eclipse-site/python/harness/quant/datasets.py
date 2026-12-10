@@ -25,6 +25,7 @@ from .custom_source import fetch_custom_series, normalize_data_source
 from .data import BarSeries, MarketDataset, series_from_historical, series_from_rows
 from .errors import InvalidSymbol, MissingData, StaleData, UnsupportedTimeframe
 from .strategy import StrategySpec
+from .symbols import split_symbol
 
 #: How old the newest bar may be, relative to the requested window end, before a
 #: backtest refuses to run. Seven days covers a long weekend plus a holiday; any
@@ -106,7 +107,10 @@ async def fetch_series(
     adjusted: bool = True,
     data_source: Optional[dict[str, Any]] = None,
     bridge: Any = None,
+    market: Optional[str] = None,
 ) -> BarSeries:
+    symbol, explicit_market = split_symbol(symbol)
+    market = market or explicit_market
     # A named operator dataset is the ONLY source for this series. No gateway
     # call, no cache lookup, no fallback: the caller asked for their own data.
     if data_source:
@@ -131,8 +135,22 @@ async def fetch_series(
                 return series
 
     result = await gateway.get_historical_prices(
-        symbol, None, start=start, end=end, interval=interval, adjusted=adjusted
+        symbol, market, start=start, end=end, interval=interval, adjusted=adjusted
     )
+    if (
+        isinstance(result, MarketError)
+        and market is None
+        and result.code == "INVALID_REQUEST"
+        and "ambiguous" in str(result.message).lower()
+    ):
+        # A bare multi-listed ticker is genuinely ambiguous, and the gateway is
+        # right not to guess. For a quant backtest the strategy universe is the
+        # caller's declaration, so a US retry is the one explicit, reported
+        # disambiguation — never a silent pick inside the resolver.
+        market = "US"
+        result = await gateway.get_historical_prices(
+            symbol, market, start=start, end=end, interval=interval, adjusted=adjusted
+        )
     if isinstance(result, MarketError):
         if result.code in ("DATA_NOT_AVAILABLE", "INVALID_REQUEST"):
             raise InvalidSymbol(
@@ -188,16 +206,17 @@ async def resolve_dataset(
             raise UnsupportedTimeframe(f"unsupported confirmation timeframe {tf!r}")
     series: dict[str, BarSeries] = {}
     higher: dict[tuple[str, str], BarSeries] = {}
-    for symbol in symbols:
+    for raw_symbol in symbols:
+        symbol, market = split_symbol(raw_symbol)
         series[symbol] = await fetch_series(
             gateway, symbol, interval=primary, start=start, end=end, adjusted=adjusted,
-            data_source=data_source, bridge=bridge,
+            data_source=data_source, bridge=bridge, market=market,
         )
         for tf in confirmation:
             try:
                 higher[(symbol, tf)] = await fetch_series(
                     gateway, symbol, interval=tf, start=start, end=end, adjusted=adjusted,
-                    data_source=data_source, bridge=bridge,
+                    data_source=data_source, bridge=bridge, market=market,
                 )
             except (MissingData, InvalidSymbol):
                 # Confirmation data is optional; the engine warns when it is absent.

@@ -28,9 +28,18 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-#: How stale a cached tail may be before it is refetched (in days). Daily bars
-#: land once a day; anything older is refetched.
+#: How stale a cached tail may be before it is refetched. Daily bars need more
+#: than one calendar day: a normal weekend is two, and a Monday holiday is three.
+#: This is a BACKTEST freshness horizon, not a live-quote horizon.
 DEFAULT_MAX_AGE_DAYS = 1
+
+#: Per-interval freshness horizon. `1d` allows a long weekend plus a holiday so
+#: a Friday close is still served on Tuesday; intraday keeps the tight default.
+_INTERVAL_MAX_AGE_DAYS = {
+    "1w": 10, "1mo": 35,
+    "1d": 4,
+}
+
 
 
 def _parse(stamp: Any) -> Optional[datetime]:
@@ -51,9 +60,14 @@ def _parse(stamp: Any) -> Optional[datetime]:
 class HistoryCache:
     """Durable bar history, served from the ONE series store."""
 
-    def __init__(self, series_store: Any, *, max_age_days: int = DEFAULT_MAX_AGE_DAYS) -> None:
+    def __init__(self, series_store: Any, *, max_age_days: Optional[int] = None) -> None:
         self._store = series_store
-        self.max_age_days = max(0, int(max_age_days))
+        self.max_age_days = None if max_age_days is None else max(0, int(max_age_days))
+
+    def _max_age_for(self, interval: str) -> int:
+        if self.max_age_days is not None:
+            return self.max_age_days
+        return _INTERVAL_MAX_AGE_DAYS.get(str(interval or "1d"), DEFAULT_MAX_AGE_DAYS)
 
     @property
     def available(self) -> bool:
@@ -89,19 +103,23 @@ class HistoryCache:
         if first is None or last is None:
             return None
 
+        allow = self._max_age_for(interval)
         if start:
             wanted = _parse(start)
-            if wanted is not None and first > wanted:
+            if wanted is not None and first > wanted + timedelta(days=allow):
                 return None          # the cache does not reach back far enough
         if end:
             wanted = _parse(end)
-            if wanted is not None and last < wanted:
-                return None          # the cache does not reach forward far enough
+            if wanted is not None and last < wanted - timedelta(days=allow):
+                # A series ending at the last COMPLETED bar is not "missing" the
+                # current day. Allow the normal non-trading gap (weekend/holiday)
+                # while still refusing a cache that really stops early.
+                return None
         if not start and not end:
             # No window: the cache is only the whole history if its tail is
             # still fresh. Otherwise the market has moved on and must be fetched.
             moment = now or datetime.now(timezone.utc)
-            if (moment - last) > timedelta(days=self.max_age_days + 1):
+            if (moment - last) > timedelta(days=allow):
                 return None
         return rows
 

@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Command } from '@/lib/icons';
 import { useT } from '@/lib/i18n/use-t';
 import { useCommandMemory } from '@/lib/harness/commands/command-history';
 import { useProjectCommands } from '@/lib/harness/use-project-commands';
@@ -101,8 +100,7 @@ export function CommandPaletteDialog({ open, onOpenChange, onSelect }: CommandPa
         aria-label={t('code.command.dialogLabel')}
         className="glass-card-strong flex max-h-[74vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/40"
       >
-        <div className="flex shrink-0 items-center gap-2 border-b border-white/5 px-3 py-2.5">
-          <Command size={15} className="shrink-0 text-primary" />
+        <div className="flex shrink-0 items-center gap-2 border-b border-white/10 px-3 py-2.5">
           <input
             autoFocus
             value={search}
@@ -130,7 +128,7 @@ export function CommandPaletteDialog({ open, onOpenChange, onSelect }: CommandPa
           onSelect={choose}
           listRef={listRef}
         />
-        <div className="shrink-0 border-t border-white/5 px-3 py-1.5 text-[10px] text-muted-foreground/50">
+        <div className="shrink-0 border-t border-white/10 px-3 py-1.5 text-[10px] text-muted-foreground/60">
           {t('code.command.selectHint')}
         </div>
       </div>
