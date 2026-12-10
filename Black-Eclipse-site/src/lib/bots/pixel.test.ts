@@ -10,6 +10,8 @@ import {
   PIXEL_EYEWEAR_COUNT,
   PIXEL_FACE_COUNT,
   PIXEL_FACIAL_HAIR_COUNT,
+  PIXEL_FEMININE_HAIR_STYLES,
+  PIXEL_FEMININE_DEFAULT_HAIR,
   PIXEL_GRID,
   PIXEL_HAIR_COUNT,
   PIXEL_HAIR_LABELS,
@@ -23,10 +25,12 @@ import {
   PIXEL_OUTFIT_PRESETS,
   PIXEL_PATTERN_COUNT,
   PIXEL_PRESENTATION_COUNT,
+  PIXEL_PRESENTATION_FEMININE,
   PIXEL_ROLE_GROUPS,
   PIXEL_SKIN_TONES,
   PIXEL_TEMPLATES,
   createRng,
+  isFeminineHairStyle,
   normalizePixelSpec,
   pixelLayers,
   pixelRoleGroup,
@@ -34,6 +38,7 @@ import {
   pixelSpecFromLegacy,
   pixelSpecKey,
   randomPixelSpec,
+  withPixelPresentation,
 } from './pixel';
 
 describe('randomPixelSpec', () => {
@@ -94,6 +99,34 @@ describe('randomPixelSpec', () => {
       expect(spec.accentColor).toBe(preset.accent);
       expect(spec.pattern).toBe(preset.pattern);
     }
+  });
+
+  it('gives every feminine character a feminine hairstyle and no facial hair', () => {
+    for (let seed = 0; seed < 400; seed += 1) {
+      const spec = randomPixelSpec(createRng(seed));
+      if (spec.presentation !== PIXEL_PRESENTATION_FEMININE) continue;
+      expect(isFeminineHairStyle(spec.hair), `seed ${seed} got hair ${spec.hair}`).toBe(true);
+      expect(spec.facialHair).toBe(0);
+    }
+  });
+});
+
+describe('withPixelPresentation', () => {
+  it('replaces a masculine-only cut and clears facial hair when switching to feminine', () => {
+    const base = { ...DEFAULT_PIXEL_SPEC, hair: 27, facialHair: 5 };
+    const next = withPixelPresentation(base, PIXEL_PRESENTATION_FEMININE);
+    expect(next.presentation).toBe(PIXEL_PRESENTATION_FEMININE);
+    expect(next.hair).toBe(PIXEL_FEMININE_DEFAULT_HAIR);
+    expect(next.facialHair).toBe(0);
+  });
+
+  it('keeps an already-feminine cut and leaves other presentations untouched', () => {
+    const feminine = { ...DEFAULT_PIXEL_SPEC, hair: 16 };
+    expect(withPixelPresentation(feminine, PIXEL_PRESENTATION_FEMININE).hair).toBe(16);
+    const masculine = { ...DEFAULT_PIXEL_SPEC, hair: 27, facialHair: 5 };
+    const next = withPixelPresentation(masculine, 2);
+    expect(next.hair).toBe(27);
+    expect(next.facialHair).toBe(5);
   });
 });
 
@@ -184,11 +217,11 @@ describe('pixelSpecFromLegacy', () => {
 });
 
 describe('pixelLayers', () => {
-  it('always returns twelve 64×64 layers for every authored option', () => {
+  it('always returns thirteen 64×64 layers for every authored option', () => {
     for (let seed = 0; seed < 18; seed += 1) {
       const layers = pixelLayers(randomPixelSpec(createRng(seed)));
       expect(layers.map((l) => l.key)).toEqual([
-        'face', 'outfit', 'hair', 'brows', 'eyes', 'nose', 'mouth',
+        'outfit', 'hairBack', 'face', 'hair', 'brows', 'eyes', 'nose', 'mouth',
         'facialHair', 'eyewear', 'headset', 'chest', 'jewelry',
       ]);
       for (const layer of layers) {
@@ -211,16 +244,15 @@ describe('pixelLayers', () => {
   });
 
   it('draws every one of the 31 hairstyles, each a distinct silhouette', () => {
-    const signature = (hair: number): string =>
-      pixelLayers({ ...DEFAULT_PIXEL_SPEC, hair })
-        .find((layer) => layer.key === 'hair')!
-        .grid.map((row) => row.join(''))
-        .join('\n');
+    const signature = (hair: number): string => {
+      const layers = pixelLayers({ ...DEFAULT_PIXEL_SPEC, hair });
+      return ['hairBack', 'hair']
+        .map((key) => layers.find((layer) => layer.key === key)!.grid.map((row) => row.join('')).join('\n'))
+        .join('|');
+    };
     const seen = new Set<string>();
     for (let hair = 1; hair < PIXEL_HAIR_COUNT; hair += 1) {
       const grid = signature(hair);
-      // A style that only painted the crown shine would still match `H`; the
-      // hex spills are styles authored from outlines only.
       expect(grid, `hair ${hair} is empty`).toMatch(/[HXR]/);
       seen.add(grid);
     }
@@ -273,6 +305,17 @@ describe('templates and palette coverage', () => {
     const young = PIXEL_TEMPLATES.filter((template) => template.spec.age === 1);
     expect(feminine.length).toBeGreaterThanOrEqual(12);
     expect(young.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('keeps every feminine role preset on a feminine hairstyle', () => {
+    for (const template of PIXEL_TEMPLATES) {
+      if (template.spec.presentation !== PIXEL_PRESENTATION_FEMININE) continue;
+      expect(
+        isFeminineHairStyle(template.spec.hair),
+        `${template.name} has improper hair ${template.spec.hair}`,
+      ).toBe(true);
+      expect(template.spec.facialHair).toBe(0);
+    }
   });
 
   it('covers women, men, young women, young men, teen girls and teen boys', () => {

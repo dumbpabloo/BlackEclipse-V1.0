@@ -136,30 +136,19 @@ function hairGrid(spec: PixelSpec): Grid {
   const style = clampIndex(spec.hair, PIXEL_HAIR_COUNT, DEFAULT_PIXEL_SPEC.hair);
 
   const crown = (top = 2): void => {
+    // Follow the skull: the old dome reached full width four rows from the top,
+    // which made every hairstyle overhang the head like a mushroom cap.
     band(g, top, 27, 36, 'H');
-    band(g, top + 1, 22, 41, 'H');
-    band(g, top + 2, 19, 44, 'H');
-    band(g, top + 3, 17, 46, 'H');
-    band(g, top + 4, 16, 47, 'H');
-    band(g, top + 5, 15, 48, 'H');
+    band(g, top + 1, 24, 39, 'H');
+    band(g, top + 2, 21, 42, 'H');
+    band(g, top + 3, 19, 44, 'H');
+    band(g, top + 4, 17, 46, 'H');
+    band(g, top + 5, 16, 47, 'H');
     band(g, top + 6, 15, 48, 'H');
     band(g, top + 7, 15, 48, 'H');
     band(g, top + 8, 16, 47, 'H');
     band(g, top + 9, 18, 45, 'H');
     band(g, top + 10, 21, 42, 'H');
-  };
-  const curtain = (side: -1 | 1, bottom: number, width = 4): void => {
-    const inner = side === -1 ? 15 : 48;
-    for (let y = 11; y <= bottom; y += 1) {
-      const taper = y > bottom - 3 ? Math.max(2, width - 1) : width;
-      // The first rows bridge two cells inward so the side lock meets the
-      // fringe instead of floating beside it with a skin gap.
-      const bridge = y <= 13 ? 2 : 0;
-      for (let i = -bridge; i < taper; i += 1) {
-        paint(g, inner + side * i, y, i === 0 ? 'X' : 'H');
-      }
-    }
-    paint(g, inner + side, bottom + 1, 'X');
   };
   /** Fill the forehead hairline so the crown never floats above a bare scalp.
    *  `rounded` adds two stepped rows below the authored fringe: without them the
@@ -168,13 +157,24 @@ function hairGrid(spec: PixelSpec): Grid {
     rows: ReadonlyArray<readonly [number, number, number]>,
     rounded = true,
   ): void => {
-    for (const [y, x1, x2] of rows) band(g, y, x1, x2, 'H');
-    if (!rounded) return;
-    // Each extra row must be NARROWER than the last authored one. Repeating a
-    // fixed wide band produced alternating wide/narrow stripes in the fringe.
-    const [bottom, x1, x2] = rows.reduce((a, b) => (b[0] > a[0] ? b : a));
-    if (x1 + 3 < x2 - 3) band(g, bottom + 1, x1 + 3, x2 - 3, 'H');
-    if (x1 + 6 < x2 - 6) band(g, bottom + 2, x1 + 6, x2 - 6, 'H');
+    if (rows.length === 0) return;
+    const topY = rows.reduce((min, [y]) => Math.min(min, y), Number.POSITIVE_INFINITY);
+    const bottomRow = rows.reduce((a, b) => (b[0] > a[0] ? b : a));
+    const botY = bottomRow[0];
+    if (rounded) {
+      // Full-width fringe for its whole depth. Any row narrower than the face
+      // edge left a skin notch at the temple (the side hair then looked like a
+      // detached blob); a straight bottom edge is the honest pixel-art shape.
+      for (let y = Math.max(0, topY - 1); y <= botY + 2; y += 1) band(g, y, 16, 47, 'H');
+    } else {
+      for (const [y, x1, x2] of rows) band(g, y, x1, x2, 'H');
+      for (let y = topY; y <= botY; y += 1) {
+        paint(g, 16, y, 'H');
+        paint(g, 17, y, 'H');
+        paint(g, 46, y, 'H');
+        paint(g, 47, y, 'H');
+      }
+    }
   };
   /** Wavy side curtain: a solid lock with a soft wave on its outer edge. */
   const wavy = (side: -1 | 1, top: number, bottom: number, width: number): void => {
@@ -229,6 +229,12 @@ function hairGrid(spec: PixelSpec): Grid {
       }
     }
   };
+  /**
+   * Side/back hair volume. Long styles used to be only the 2–4px `curtain`
+   * strip hugging the cheek, which read as two dangling side locks. This adds a
+   * solid mass outside the face that widens toward the ends and is clipped
+   * behind the head, so bob/long/ponytail/twin/braid styles look like hair.
+   */
   const spikes = (baseY: number, tall: boolean): void => {
     const xs = tall ? [17, 23, 29, 35, 41, 46] : [18, 24, 30, 36, 42];
     xs.forEach((x, i) => {
@@ -244,8 +250,6 @@ function hairGrid(spec: PixelSpec): Grid {
     case 1: // Short Crop
       crown();
       hairline([[11, 18, 45], [12, 21, 42]]);
-      curtain(-1, 20, 2);
-      curtain(1, 20, 2);
       break;
     case 2: // Side Part
       crown();
@@ -253,8 +257,6 @@ function hairGrid(spec: PixelSpec): Grid {
       band(g, 3, 17, 30, 'X');
       band(g, 4, 17, 27, 'X');
       band(g, 5, 18, 24, 'X');
-      curtain(-1, 22, 3);
-      curtain(1, 22, 3);
       break;
     case 3: // Pompadour
       crown(0);
@@ -262,20 +264,14 @@ function hairGrid(spec: PixelSpec): Grid {
       band(g, 0, 24, 37, 'H');
       band(g, 1, 21, 40, 'H');
       band(g, 2, 19, 42, 'H');
-      curtain(-1, 18, 3);
-      curtain(1, 18, 3);
       break;
     case 4: // Bob Cut
       crown();
       hairline([[11, 17, 46], [12, 18, 45], [13, 20, 43]]);
-      curtain(-1, 38, 4);
-      curtain(1, 38, 4);
       break;
     case 5: // Pixie Cut
       crown();
       hairline([[11, 18, 45], [12, 20, 42]]);
-      curtain(-1, 22, 2);
-      curtain(1, 22, 2);
       paint(g, 14, 20, 'H'); paint(g, 49, 20, 'H');
       break;
     case 6: // Slick Back
@@ -284,8 +280,6 @@ function hairGrid(spec: PixelSpec): Grid {
       for (let x = 19; x <= 44; x += 5) {
         paint(g, x, 2, 'X'); paint(g, x + 1, 3, 'X'); paint(g, x + 1, 4, 'X');
       }
-      curtain(-1, 19, 2);
-      curtain(1, 19, 2);
       break;
     case 7: // Undercut
       band(g, 4, 26, 37, 'H');
@@ -302,17 +296,19 @@ function hairGrid(spec: PixelSpec): Grid {
     case 8: // Ponytail
       crown();
       hairline([[11, 18, 45], [12, 21, 42]]);
-      curtain(-1, 18, 2);
-      curtain(1, 18, 2);
-      tail(50, 56, 12, 34);
-      band(g, 11, 47, 50, 'X');
+      // A real tail hanging behind the shoulder, not a nub at the temple.
+      tail(49, 56, 14, 50);
+      box(g, 47, 13, 52, 15, 'X');
       break;
     case 9: // Curly Afro
       crown();
       hairline([[11, 17, 46], [12, 19, 44]]);
-      curls(24, 4, 6);
-      curls(40, 4, 6);
-      curls(32, 1, 5);
+      // A ring of curl clusters around the crown, not three bumps on top.
+      const curls9: ReadonlyArray<readonly [number, number, number]> = [
+        [18, 8, 6], [24, 3, 7], [32, 1, 7], [40, 3, 7], [46, 8, 6],
+        [15, 14, 5], [49, 14, 5], [21, 14, 5], [43, 14, 5],
+      ];
+      for (const [cx, cy, r] of curls9) curls(cx, cy, r);
       for (let y = 11; y <= 26; y += 1) {
         paint(g, 13, y, 'H'); paint(g, 14, y, 'X'); paint(g, 15, y, 'H');
         paint(g, 48, y, 'H'); paint(g, 49, y, 'X'); paint(g, 50, y, 'H');
@@ -328,23 +324,18 @@ function hairGrid(spec: PixelSpec): Grid {
       crown();
       hairline([[11, 17, 46], [12, 20, 43]]);
       spikes(6, false);
-      curtain(-1, 18, 2);
-      curtain(1, 18, 2);
       break;
     case 12: // Classic Bun
-      bun(31, -2, 6);
-      crown(4);
+      bun(31, -4, 7);
+      crown(1);
       hairline([[11, 19, 44], [12, 22, 41]]);
-      curtain(-1, 20, 3);
-      curtain(1, 20, 3);
+      band(g, 4, 27, 36, 'X');
       break;
     case 13: // Messy Shag
       crown();
       hairline([[11, 17, 46], [12, 19, 44], [13, 21, 42]]);
       spikes(5, false);
       spikes(7, false);
-      curtain(-1, 30, 3);
-      curtain(1, 30, 3);
       band(g, 12, 15, 16, 'X'); band(g, 13, 47, 48, 'X');
       break;
     case 14: // Buzz Cut
@@ -356,13 +347,10 @@ function hairGrid(spec: PixelSpec): Grid {
       band(g, 10, 22, 41, 'H');
       hairline([[11, 21, 42], [12, 24, 39], [13, 27, 36]]);
       band(g, 9, 16, 17, 'X'); band(g, 9, 46, 47, 'X');
-      curtain(-1, 16, 2);
-      curtain(1, 16, 2);
       break;
     case 15: // French Braid
       crown();
       hairline([[11, 17, 46], [12, 19, 44]]);
-      curtain(-1, 22, 3);
       braid(48);
       break;
     case 16: // Long Waves
@@ -377,8 +365,6 @@ function hairGrid(spec: PixelSpec): Grid {
       band(g, 1, 22, 38, 'H');
       band(g, 2, 20, 42, 'H');
       band(g, 3, 19, 44, 'X');
-      curtain(-1, 18, 3);
-      curtain(1, 18, 3);
       break;
     case 18: // High Fade
       band(g, 3, 27, 36, 'H');
@@ -393,12 +379,10 @@ function hairGrid(spec: PixelSpec): Grid {
       band(g, 7, 45, 47, 'X'); band(g, 8, 45, 47, 'X');
       break;
     case 19: // Double Buns
-      bun(21, 0, 5);
-      bun(42, 0, 5);
-      crown(4);
+      bun(21, -3, 6);
+      bun(42, -3, 6);
+      crown(1);
       hairline([[11, 19, 44], [12, 22, 41]]);
-      curtain(-1, 20, 3);
-      curtain(1, 20, 3);
       break;
     case 20: // Short Curls
       crown();
@@ -418,22 +402,16 @@ function hairGrid(spec: PixelSpec): Grid {
         false,
       );
       paint(g, 31, 11, '.'); paint(g, 32, 11, '.'); paint(g, 31, 12, '.'); paint(g, 32, 12, '.');
-      curtain(-1, 24, 3);
-      curtain(1, 24, 3);
       break;
     case 22: // Silver Mature
       crown(4);
       hairline([[11, 18, 44], [12, 22, 41]]);
       band(g, 11, 16, 19, 'X'); band(g, 12, 16, 18, 'X');
       band(g, 11, 44, 47, 'X'); band(g, 12, 45, 47, 'X');
-      curtain(-1, 18, 2);
-      curtain(1, 18, 2);
       break;
     case 23: // Short Bob
       crown();
       hairline([[11, 17, 46], [12, 18, 45], [13, 20, 43]]);
-      curtain(-1, 30, 4);
-      curtain(1, 30, 4);
       break;
     case 24: // Dreadlocks
       crown();
@@ -446,17 +424,13 @@ function hairGrid(spec: PixelSpec): Grid {
       band(g, 0, 26, 37, 'H');
       band(g, 1, 23, 40, 'H');
       band(g, 2, 21, 43, 'H');
-      curtain(-1, 18, 3);
-      curtain(1, 18, 3);
       break;
     case 26: // Twin Tails
       crown();
       hairline([[11, 18, 45], [12, 20, 42]]);
-      curtain(-1, 18, 2);
-      curtain(1, 18, 2);
-      tail(6, 14, 16, 42);
-      tail(49, 57, 16, 42);
-      paint(g, 12, 14, 'X'); paint(g, 51, 14, 'X');
+      tail(5, 13, 14, 48);
+      tail(50, 58, 14, 48);
+      paint(g, 12, 13, 'X'); paint(g, 51, 13, 'X');
       break;
     case 27: // Combover
       crown(3);
@@ -465,8 +439,6 @@ function hairGrid(spec: PixelSpec): Grid {
         band(g, 2, x, x + 2, 'X');
         band(g, 4, x + 1, x + 3, 'X');
       }
-      curtain(-1, 17, 2);
-      curtain(1, 17, 2);
       band(g, 10, 16, 20, 'X');
       break;
     case 28: { // Afro Puff
@@ -490,8 +462,6 @@ function hairGrid(spec: PixelSpec): Grid {
         paint(g, x + 1, 0, 'H');
       }
       hairline([[11, 17, 46], [12, 19, 44]]);
-      curtain(-1, 20, 3);
-      curtain(1, 20, 3);
       break;
     }
     case 29: // Wavy Medium
@@ -504,21 +474,12 @@ function hairGrid(spec: PixelSpec): Grid {
       crown();
       hairline([[11, 17, 46], [12, 20, 43]]);
       spikes(7, true);
-      curtain(-1, 18, 2);
-      curtain(1, 18, 2);
       band(g, 12, 15, 16, 'X'); band(g, 12, 47, 48, 'X');
       break;
     default:
       break;
   }
 
-  // Crown shine (reads as volume and keeps dark hair visible on dark cards).
-  // Only recolour existing hair pixels: a style whose crown starts lower (bun,
-  // undercut) would otherwise get a floating light line above the head.
-  if (style !== 0) {
-    for (let x = 28; x <= 35; x += 1) if (g[3][x] === 'H') paint(g, x, 3, 'R');
-    for (let x = 22; x <= 27; x += 1) if (g[4][x] === 'H') paint(g, x, 4, 'R');
-  }
   return g;
 }
 
@@ -973,9 +934,41 @@ function outfitGrid(spec: PixelSpec): Grid {
   return g;
 }
 
+// ── Hair back ────────────────────────────────────────────────────────────────
+// A solid silhouette behind the head. The face is painted over it, so only the
+// rim and the length below the jaw are visible — this is what makes long/bob
+// hair read as one mass around the skull instead of two strips beside the face.
+// [bottom row, maximum half-width]
+const HAIR_BACK: Record<number, readonly [number, number]> = {
+  1: [20, 17], 2: [22, 18], 3: [18, 17], 4: [36, 20], 5: [20, 17], 6: [18, 17],
+  7: [13, 16], 8: [30, 18], 9: [28, 22], 10: [36, 20], 11: [18, 17], 12: [22, 17],
+  13: [30, 19], 14: [14, 16], 15: [40, 18], 16: [54, 21], 17: [18, 17], 18: [12, 16],
+  19: [22, 17], 20: [24, 18], 21: [26, 18], 22: [18, 17], 23: [32, 19], 24: [46, 20],
+  25: [18, 17], 26: [46, 18], 27: [17, 16], 28: [22, 22], 29: [40, 20], 30: [18, 17],
+};
+
+function hairBackGrid(spec: PixelSpec): Grid {
+  const g = emptyGrid();
+  const style = clampIndex(spec.hair, PIXEL_HAIR_COUNT, DEFAULT_PIXEL_SPEC.hair);
+  if (style === 0) return g;
+  const cfg = HAIR_BACK[style];
+  if (!cfg) return g;
+  const [bottom, maxHalf] = cfg;
+  const top = 2;
+  for (let y = top; y <= bottom; y += 1) {
+    const u = (y - top) / Math.max(1, bottom - top);
+    let half = Math.round(14 + (maxHalf - 14) * Math.min(1, u * 4));
+    if (y > bottom - 3) half = Math.max(15, half - (y - (bottom - 3)) * 2);
+    band(g, y, 32 - half, 31 + half, 'H');
+    paint(g, 32 - half, y, 'X');
+    paint(g, 31 + half, y, 'X');
+  }
+  return g;
+}
+
 // ── Layers ───────────────────────────────────────────────────────────────────
 export type PixelLayerKey =
-  | 'face' | 'outfit' | 'hair' | 'brows' | 'eyes' | 'nose' | 'mouth'
+  | 'hairBack' | 'face' | 'outfit' | 'hair' | 'brows' | 'eyes' | 'nose' | 'mouth'
   | 'facialHair' | 'eyewear' | 'headset' | 'chest' | 'jewelry';
 
 export interface PixelLayer { key: PixelLayerKey; grid: Grid }
@@ -997,8 +990,9 @@ export function pixelLayers(spec: PixelSpec): PixelLayer[] {
 
 function buildLayers(spec: PixelSpec): PixelLayer[] {
   return [
-    { key: 'face', grid: faceGrid(spec) },
     { key: 'outfit', grid: outfitGrid(spec) },
+    { key: 'hairBack', grid: hairBackGrid(spec) },
+    { key: 'face', grid: faceGrid(spec) },
     { key: 'hair', grid: hairGrid(spec) },
     { key: 'brows', grid: browsGrid(spec.brows, spec.presentation) },
     { key: 'eyes', grid: eyesGrid(spec.eyes, spec.presentation) },
