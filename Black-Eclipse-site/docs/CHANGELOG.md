@@ -46,6 +46,17 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   order filled" instead of flattening both to "0 trades". Contract-only change.
   no doc change — the engine result is already documented in
   `docs/quant-engine.md`.
+
+- **fix(chat): the slash-command popover is glass again, not a black box.** The
+  composer palette read as flat black over the transcript because its recipe
+  used a 0.14 neutral tint; it now uses the blue-slate frosted-glass recipe
+  (blur + saturation + hairline), and the selected row is a translucent
+  `bg-white/[0.08]` surface step with an inset hairline instead of the
+  near-black `bg-accent/40`. Removed the redundant ⌘ glyph from every command
+  row and from the ⌘K dialog header so names align on one column. Applied the
+  same selection treatment to the `@` mention list and argument-hint list for
+  consistency. no doc change — UI/style fix only; no contract, data shape or
+  architecture changed.
 - **feat(quant): a run that cannot trade now says why, and a named indicator can
   no longer be swapped.** A validated spec can still be inert — one unreachable
   condition, and the backtest ends with nothing, reported as a flat "0 trades"
