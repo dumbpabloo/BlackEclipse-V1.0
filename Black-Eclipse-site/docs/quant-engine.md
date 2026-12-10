@@ -485,6 +485,45 @@ decides, and `N == 0` adds *"a strategy that can trade on the data"* to `missing
 A first attempt that placed nothing followed by a repair that traded is complete;
 a run that never fired is not. A non-strategy backtest is never graded on trades.
 
+## The three questions a strategy turn must answer
+
+**1. Is it any good?** Every `run_backtest` now carries the Edge Verdict grade
+computed from the run's own metric map (`_edge_grade` → `verdict.grade_edge`), so
+the answer is not gated on the model remembering to call a separate tool. The
+axes are `edge`, `robustness`, `risk`, `sample`; an axis with no evidence is
+`null` and is named under `not graded on:` — never guessed. Nothing extra is
+computed (no Monte-Carlo here), so this is presentation of evidence already
+measured, not a second engine. Full robustness comes from the existing
+`run_walk_forward` / `run_monte_carlo` / `generate_edge_report` tools.
+
+**2. Is it the strategy that was asked for?** Two layers:
+
+| The request… | Judge | Cost |
+|---|---|---|
+| names indicators | `indicator_mismatch` (deterministic) | none |
+| describes behaviour ("pullback to a rising EMA", "flag breakout") | `review_strategy_intent` → advisory model, `quant/intent_judge.py` | one bounded call |
+
+The reviewer sees the declared indicators, the rule tree flattened to readable
+text, sizes and timeframes — and is told to judge **fidelity only**, never
+profitability. It returns `match|partial|mismatch` + the missing elements in the
+idea's own words. Invariants:
+
+- **Deterministic first.** A request that names an indicator is decided by the
+  string check; the model is never asked and the result says
+  `judgedBy: "deterministic"`.
+- **Advisory, never a gate.** It changes no spec and blocks no run.
+- **Total.** No model bound, a timeout, or an unparsable reply degrades to
+  `available: false` with the reason — never an invented verdict.
+
+**3. Can live model output be scored?** `quant_chat_eval.py` grades a real run
+against `GENERATION_CASES` from the artifact, not the prose: the spec must be
+created, declare the indicator families the request named, and the **last**
+backtest must place trades (`grade_generation` / `grade_generation_records`,
+version `quant-generation-v1`, with a `score`). Feed it the run's record —
+`{query, spec, toolNames, toolOutputs}` — one JSON object per line. A run that
+never traded, or answered with a different indicator, fails with the reason.
+
+
 
 ## Governance, inspection & multi-file projects
 
