@@ -123,6 +123,52 @@ def test_tool_replay_works_across_kernel_rounds(pool):
         item.close_all()
 
 
+def test_a_curated_native_import_is_preloaded_before_the_guard(pool):
+    """Regression: `import arch` used to fail inside the kernel.
+
+    `arch` -> `numba` -> `llvmlite` loads a DLL through `ctypes.CDLL`, which the
+    runtime guard denies. It only works when the library is imported BEFORE the
+    guard installs, and a live kernel's guard cannot be uninstalled. So the pool
+    must respawn a kernel whose preload set does not cover the new program.
+    """
+    from harness.quantlibs.catalog import probe
+
+    if not probe("arch")["installed"]:
+        pytest.skip("arch is not installed")
+
+    item = pool()
+    # A plain program first: this kernel starts with no preload.
+    first = item.acquire("session:native|agent:a")
+    assert first is not None
+    assert first.execute(_request("result = {'n': 1}")).status == "ok"
+    assert first.preload == ()
+
+    source = (
+        "import numpy as np\n"
+        "from arch import arch_model\n"
+        "r = np.random.standard_normal(120) * 0.01\n"
+        "res = arch_model(r * 100.0, vol='GARCH', p=1, q=1).fit(disp='off')\n"
+        "result = {'persistence': float(res.params['alpha[1]'] + res.params['beta[1]'])}\n"
+    )
+    second = item.acquire("session:native|agent:a", source=source)
+    assert second is not None and second is not first
+    assert "arch" in second.preload
+    outcome = second.execute(_request(source, timeout_s=120))
+    assert outcome.status == "ok", outcome.stderr
+    assert 0.0 <= outcome.outputs["persistence"] <= 1.0
+
+
+def test_preload_modules_is_a_hint_not_an_allowlist():
+    from harness.code.execution import analysis_env, preload_modules
+
+    assert preload_modules("import numpy as np\nresult = {}\n") == ()
+    assert "statsmodels.api" in preload_modules("import statsmodels.api\nresult = {}\n")
+    # The source import of a NON-curated module never becomes a preload.
+    assert preload_modules("import polars\nresult = {}\n") == ()
+    env = analysis_env(Path("."), "from arch import arch_model\nresult = {}\n")
+    assert env["BE_ANALYSIS_PRELOAD"] == "arch"
+
+
 def test_dead_kernel_reports_crashed_and_pool_respawns(pool):
     item = pool()
     first = item.acquire("session:crash|agent:a")
@@ -137,6 +183,21 @@ def test_dead_kernel_reports_crashed_and_pool_respawns(pool):
         assert second is not None and second is not first
         assert second.execute(_request("result = {'n': 2}")).status == "ok"
     finally:
+        item.close_all()
+
+
+def test_pool_never_kills_a_busy_kernel_for_a_new_preload(pool):
+    item = pool()
+    busy = item.acquire("session:busy|agent:a")
+    assert busy is not None
+    busy.reserve()
+    try:
+        # A new preload would require a respawn, but the live process is in use:
+        # the caller must fall back to the one-shot runner instead of killing it.
+        assert item.acquire("session:busy|agent:a", preload=("arch",)) is None
+        assert busy.spawned.alive()
+    finally:
+        busy.release()
         item.close_all()
 
 
