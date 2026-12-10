@@ -57,12 +57,12 @@ _STOP_REASON = (
     "submit the entry, then place a separate stop order on the filled position"
 )
 _NO_POSITION_MODIFY = (
-    "Binance spot has no position-level stop/target to edit; a close is an "
+    "this spot venue has no position-level stop/target to edit; a close is an "
     "opposite market order and a stop is its own resting order"
 )
 _NO_ORDER_MODIFY = (
-    "Binance replaces an order by symbol + order id and keeps no bracket leg to "
-    "edit; cancel the order and submit a new one"
+    "this venue replaces an order by symbol + order id and keeps no bracket leg "
+    "to edit; cancel the order and submit a new one"
 )
 
 
@@ -91,6 +91,12 @@ def sign_query(secret: str, query: str) -> str:
 
 class BinanceAdapter(TradingAdapter):
     kind = KIND_BINANCE
+    #: Binance-compatible venues reuse this adapter's signing and endpoints; a
+    #: subclass only changes the key header, default base and display names.
+    api_key_header = "X-MBX-APIKEY"
+    code_prefix = "BINANCE"
+    venue = "Binance"
+    default_base = "https://api.binance.com"
 
     @classmethod
     def availability(cls) -> tuple[bool, Optional[str]]:
@@ -101,21 +107,21 @@ class BinanceAdapter(TradingAdapter):
     def _credentials(self) -> tuple[str, str]:
         raw = resolve_secret_value(
             str(self.config.get("credentialRef") or ""),
-            code="BINANCE_CREDENTIALS",
-            label="Binance API key/secret",
+            code=f"{self.code_prefix}_CREDENTIALS",
+            label=f"{self.venue} API key/secret",
         )
         if not raw:
             raise AdapterUnavailable(
-                "BINANCE_CREDENTIALS",
+                f"{self.code_prefix}_CREDENTIALS",
                 "set credentialRef to the NAME of an env var or secret containing `KEY:SECRET`",
             )
         return parse_key_pair(raw)
 
     def _base(self) -> str:
         return validate_http_url(
-            str(self.config.get("baseUrl") or "https://api.binance.com"),
-            code="BINANCE_CONFIG",
-            label="Binance baseUrl",
+            str(self.config.get("baseUrl") or self.default_base),
+            code=f"{self.code_prefix}_CONFIG",
+            label=f"{self.venue} baseUrl",
         )
 
     def _request(
@@ -134,23 +140,24 @@ class BinanceAdapter(TradingAdapter):
                 query += "&"
             query += f"timestamp={int(time.time() * 1000)}"
             query += f"&signature={sign_query(secret, query)}"
-            headers["X-MBX-APIKEY"] = key
+            headers[self.api_key_header] = key
         url = f"{self._base()}{path}" + (f"?{query}" if query else "")
         request = urllib.request.Request(url, headers=headers, method=method.upper())
         try:
             with urllib.request.urlopen(request, timeout=_TIMEOUT) as response:
                 body = response.read(4_000_000)
         except urllib.error.HTTPError as exc:
+            prefix, venue = self.code_prefix, self.venue
             if exc.code in (401, 403):
-                raise AdapterUnavailable("BINANCE_UNAUTHORIZED", "Binance rejected the API key") from exc
+                raise AdapterUnavailable(f"{prefix}_UNAUTHORIZED", f"{venue} rejected the API key") from exc
             if exc.code == 418:
-                raise AdapterUnavailable("BINANCE_IP_BANNED", "Binance banned this IP") from exc
+                raise AdapterUnavailable(f"{prefix}_IP_BANNED", f"{venue} banned this IP") from exc
             if exc.code == 429:
-                raise AdapterUnavailable("BINANCE_RATE_LIMITED", "Binance rate limit reached") from exc
+                raise AdapterUnavailable(f"{prefix}_RATE_LIMITED", f"{venue} rate limit reached") from exc
             if exc.code == 451:
                 raise AdapterUnavailable(
-                    "BINANCE_RESTRICTED",
-                    "Binance refused the request from this jurisdiction (HTTP 451)",
+                    f"{prefix}_RESTRICTED",
+                    f"{venue} refused the request from this jurisdiction (HTTP 451)",
                 ) from exc
             detail = ""
             try:
@@ -160,20 +167,22 @@ class BinanceAdapter(TradingAdapter):
             except Exception:  # noqa: BLE001 - the body is advisory
                 detail = ""
             raise AdapterUnavailable(
-                "BINANCE_HTTP", f"Binance returned HTTP {exc.code}{detail}"
+                f"{prefix}_HTTP", f"{venue} returned HTTP {exc.code}{detail}"
             ) from exc
         except urllib.error.URLError as exc:
-            raise AdapterUnavailable("BINANCE_UNREACHABLE", "Binance is unreachable") from exc
+            raise AdapterUnavailable(f"{self.code_prefix}_UNREACHABLE", f"{self.venue} is unreachable") from exc
         except TimeoutError as exc:
-            raise AdapterUnavailable("BINANCE_TIMEOUT", "Binance timed out") from exc
+            raise AdapterUnavailable(f"{self.code_prefix}_TIMEOUT", f"{self.venue} timed out") from exc
         try:
             payload = json.loads(body or b"null")
         except ValueError as exc:
-            raise AdapterUnavailable("BINANCE_BAD_JSON", "Binance returned invalid JSON") from exc
+            raise AdapterUnavailable(
+                f"{self.code_prefix}_BAD_JSON", f"{self.venue} returned invalid JSON"
+            ) from exc
         if isinstance(payload, dict) and payload.get("code") not in (None, 0):
             raise AdapterUnavailable(
-                "BINANCE_API_ERROR",
-                f"Binance error {payload.get('code')}: {payload.get('msg') or 'unknown'}",
+                f"{self.code_prefix}_API_ERROR",
+                f"{self.venue} error {payload.get('code')}: {payload.get('msg') or 'unknown'}",
             )
         return payload
 
@@ -193,7 +202,7 @@ class BinanceAdapter(TradingAdapter):
     def _account_payload(self) -> dict[str, Any]:
         payload = self._request("/api/v3/account")
         if not isinstance(payload, dict):
-            raise AdapterUnavailable("BINANCE_BAD_RESPONSE", "Binance returned no account")
+            raise AdapterUnavailable(f"{self.code_prefix}_BAD_RESPONSE", f"{self.venue} returned no account")
         return payload
 
     def _free_balances(self) -> dict[str, float]:
@@ -212,8 +221,8 @@ class BinanceAdapter(TradingAdapter):
         return {
             "login": 0,
             "mode": account_mode(self._base()),
-            "server": "binance",
-            "company": "Binance",
+            "server": self.kind,
+            "company": self.venue,
             "currency": "USD",
             "balance": total,
             "equity": total,
@@ -254,7 +263,7 @@ class BinanceAdapter(TradingAdapter):
                 "profit": 0.0,
                 "swap": 0.0,
                 "magic": 0,
-                "comment": "binance spot balance (not marked to market)",
+                "comment": f"{self.kind} spot balance (not marked to market)",
                 "openedAt": int(time.time() * 1000),
             })
         return out
@@ -275,7 +284,7 @@ class BinanceAdapter(TradingAdapter):
                 "state": str(row.get("status") or ""),
                 "magic": 0,
                 "comment": (
-                    f"binance {str(row.get('side') or '').lower()} "
+                    f"{self.kind} {str(row.get('side') or '').lower()} "
                     f"{row.get('clientOrderId') or ''}"
                 ).strip(),
                 "placedAt": int(_num(row.get("time"))),
@@ -286,10 +295,10 @@ class BinanceAdapter(TradingAdapter):
     def quote(self, symbol: str) -> dict[str, Any]:
         pair = str(symbol or "").strip().upper()
         if not pair:
-            raise AdapterUnavailable("BINANCE_SYMBOL", "a symbol is required")
+            raise AdapterUnavailable(f"{self.code_prefix}_SYMBOL", "a symbol is required")
         row = self._request("/api/v3/ticker/price", {"symbol": pair}, signed=False)
         if not isinstance(row, dict) or not row.get("price"):
-            raise AdapterUnavailable("BINANCE_NO_QUOTE", f"Binance has no price for {pair}")
+            raise AdapterUnavailable(f"{self.code_prefix}_NO_QUOTE", f"{self.venue} has no price for {pair}")
         last = _num(row.get("price"))
         return {
             "symbol": pair,
@@ -302,7 +311,7 @@ class BinanceAdapter(TradingAdapter):
             "point": 0.00000001,
             "stopsLevelPoints": 0,
             "serverTimeMs": int(time.time() * 1000),
-            "provider": "binance",
+            "provider": self.kind,
         }
 
     # -- instrument metadata -------------------------------------------------
@@ -325,7 +334,7 @@ class BinanceAdapter(TradingAdapter):
         row = self._request("/api/v3/exchangeInfo", {"symbol": pair}, signed=False)
         rows = row.get("symbols") if isinstance(row, dict) else None
         if not rows or not isinstance(rows[0], dict):
-            raise AdapterUnavailable("BINANCE_NO_SYMBOL", f"Binance lists no symbol {pair!r}")
+            raise AdapterUnavailable(f"{self.code_prefix}_NO_SYMBOL", f"{self.venue} lists no symbol {pair!r}")
         return rows[0]
 
     @staticmethod
@@ -369,9 +378,9 @@ class BinanceAdapter(TradingAdapter):
             "freezeLevelPoints": 0,
             "spreadPoints": None,
             "sessionsAvailable": True,
-            "sessionNote": "Binance spot trades continuously",
+            "sessionNote": f"{self.venue} spot trades continuously",
             "retrievedAt": time.time(),
-            "provider": "binance",
+            "provider": self.kind,
         }
 
     # -- execution -----------------------------------------------------------
@@ -390,12 +399,12 @@ class BinanceAdapter(TradingAdapter):
             if intent.order_type in ("limit", "stop") and intent.price
             else (ask if intent.side == "buy" else bid)
         )
-        extra: dict[str, Any] = {"venue": "binance", "stopSupported": False}
+        extra: dict[str, Any] = {"venue": self.kind, "stopSupported": False}
         if intent.stop_loss is not None or intent.take_profit is not None:
             reasons.append(_STOP_REASON)
             extra["retcodeName"] = "STOP_UNSUPPORTED"
         if info.get("tradeMode") != "full":
-            reasons.append(f"Binance reports {intent.symbol} as not tradable")
+            reasons.append(f"{self.venue} reports {intent.symbol} as not tradable")
         return build_preview(
             intent,
             account=account,
@@ -455,7 +464,7 @@ class BinanceAdapter(TradingAdapter):
         volume = float(preview["volume"])
         row = self._request("/api/v3/order", self._order_params(intent, volume), method="POST")
         if not isinstance(row, dict) or row.get("orderId") in (None, ""):
-            raise AdapterUnavailable("BINANCE_BAD_RESPONSE", "Binance returned no order id")
+            raise AdapterUnavailable(f"{self.code_prefix}_BAD_RESPONSE", f"{self.venue} returned no order id")
         status = str(row.get("status") or "NEW").upper()
         accepted = status in ("NEW", "PENDING_NEW", "PARTIALLY_FILLED", "FILLED")
         filled = _num(row.get("executedQty"))
@@ -472,7 +481,7 @@ class BinanceAdapter(TradingAdapter):
             retcode=status or None,
             retcode_name=status or "ACCEPTED",
             comment=str(row.get("clientOrderId") or ""),
-            reasons=[] if accepted else [f"Binance reported status {status or 'unknown'}"],
+            reasons=[] if accepted else [f"{self.venue} reported status {status or 'unknown'}"],
             account=preview.get("account") or {},
             clientOrderId=row.get("clientOrderId"),
         )
@@ -498,7 +507,7 @@ class BinanceAdapter(TradingAdapter):
                 "ok": False, "ticket": order_id, "retcode": None,
                 "retcodeName": "ORDER_NOT_FOUND",
                 "reasons": [
-                    f"Binance has no open order {order_id}; it was not cancelled "
+                    f"{self.venue} has no open order {order_id}; it was not cancelled "
                     "(cancelling needs the symbol of a working order)"
                 ],
             }
@@ -574,7 +583,7 @@ class BinanceAdapter(TradingAdapter):
             info = self._exchange_info(pair)
         except AdapterUnavailable as exc:
             return {"ok": False, "ticket": pair, "retcodeName": "INVALID_SYMBOL",
-                    "reasons": [f"{pair} is not a Binance spot pair: {exc.reason}"]}
+                    "reasons": [f"{pair} is not a {self.venue} spot pair: {exc.reason}"]}
         base = str(info.get("baseAsset") or "").upper()
         free = self._free_balances().get(base, 0.0)
         quantity = float(volume) if volume else free
@@ -582,7 +591,7 @@ class BinanceAdapter(TradingAdapter):
         quantity, reasons = step_volume(quantity, step, 0.0, 0.0)
         if quantity <= 0:
             return {"ok": False, "ticket": pair, "retcodeName": "POSITION_NOT_FOUND",
-                    "reasons": [f"Binance reports no free {base} balance to close"]}
+                    "reasons": [f"{self.venue} reports no free {base} balance to close"]}
         params = {
             "symbol": pair,
             "side": "SELL",
@@ -592,7 +601,7 @@ class BinanceAdapter(TradingAdapter):
         }
         row = self._request("/api/v3/order", params, method="POST")
         if not isinstance(row, dict) or row.get("orderId") in (None, ""):
-            raise AdapterUnavailable("BINANCE_BAD_RESPONSE", "Binance returned no close order")
+            raise AdapterUnavailable(f"{self.code_prefix}_BAD_RESPONSE", f"{self.venue} returned no close order")
         filled = _num(row.get("executedQty"))
         return {
             "ok": True,
@@ -620,7 +629,7 @@ class BinanceAdapter(TradingAdapter):
                 "found": False,
                 "ticket": order_id,
                 "reasons": [
-                    "Binance needs the symbol to query a finished order; only open "
+                    f"{self.venue} needs the symbol to query a finished order; only open "
                     "orders can be resolved from the id alone"
                 ],
             }
