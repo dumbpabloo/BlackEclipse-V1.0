@@ -52,6 +52,11 @@ const nextConfig: NextConfig = {
     // The icon surface re-exports ~250 icons from a 9k-icon barrel. Without
     // this, the full icon definition set (~1.5 MB) lands in the boot chunk.
     optimizePackageImports: ["@phosphor-icons/react"],
+    // NOTE: do not enable `turbopackPersistentCaching` here. The desktop pins
+    // the stable Next.js line (15.5.x), where that experimental flag is rejected
+    // at boot ("can only be enabled when using the latest canary version") and
+    // the server exits immediately, so the app dies with "The server stopped
+    // before the app was ready". Only re-add it alongside a canary bump.
     // The supported production build now runs on Turbopack (see
     // scripts/lib/server.js), which matters because the WEBPACK compile of this
     // graph exceeded a 15 GB live heap and OOM'd on a 16 GB host. This flag stays

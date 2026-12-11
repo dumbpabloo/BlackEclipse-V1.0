@@ -6,6 +6,18 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-11
 
+- **fix(build): remove `experimental.turbopackPersistentCaching`, which prevented
+  the desktop from booting at all.** The 2026-12-10 change enabled that flag, but
+  it only exists on Next.js canary; the desktop pins stable 15.5.x, so `next
+  start` refused to boot with `The experimental feature
+  "experimental.turbopackPersistentCaching" can only be enabled when using the
+  latest canary version of Next.js`, exited code 1, and every launch showed
+  "The server stopped before the app was ready". Reverted to a config comment
+  warning against re-adding it without a canary bump; boot re-verified against
+  the pinned build (`next start` ready in ~1.3s). No other build-perf flag
+  changed.
+  docs updated: `docs/environments.md`, `docs/CHANGELOG.md`.
+
 - **perf(test): the Python gate now scales with free RAM instead of running
   serially, and reports progress while it runs.** `scripts/test-python.js`
   defaulted to one worker after a past measurement where four thrashed a loaded
