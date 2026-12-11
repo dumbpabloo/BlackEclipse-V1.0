@@ -27,14 +27,14 @@ adding a second agent loop or scheduler.
 |---|---|---|
 | Goal contract | `python/harness/tasks/model.py` (`GoalContract`, `GoalGate`) | Objective, deliverables, constraints, acceptance, budgets, `verification`/`boundaries`/`stop_when`; a gate names a closed command class |
 | Goal store | `python/harness/goals/store.py` | `GoalRecord` (contract/gates/turns/session/model/workspace/`currentRunId`), `GoalVerdict`, `GoalGateRun`, `AutonomyLoop`; additive migrations `2026-11-12-006-goal-autonomy` and `2026-11-17-007-goal-live-turn` |
-| Goal loop | `python/harness/goals/goal_runtime.py` | Create, start a turn (a durable task), evaluate gates → judge → verdict, apply `done/continue/blocked/wait`, pause/resume/cancel, no-progress guard |
+| Goal loop | `python/harness/goals/goal_runtime.py` | Create, start a turn (a durable task), evaluate gates → judge → verdict, apply `done/continue/blocked/wait`, pause/resume/cancel, diagnostic no-progress counter (never a hard stop) |
 | Gate runner | `python/harness/goals/gates.py` | Closed `COMMAND_CLASSES` + validated argv → `policy.decide_command` → `sandbox.run`; tail-only output; exit-code failure is definitive |
 | Judge | `python/harness/goals/judge.py` | One strict-JSON model call (one repair), gate-aware downgrade, no tools, no transcript |
 | Loop runtime | `python/harness/goals/loop_runtime.py` | Session loops/heartbeats; idle-only, coalescing, digest suppression, max ticks, one run in flight |
 | Wiring | `python/harness/goals/bootstrap.py`, `python/harness/tasks/bootstrap.py` | Install on the service, subscribe terminal task events, register the heartbeat on the automation tick |
 | API | `python/harness/routers/autonomy.py`, `src/app/api/{goals,loops}` | Operator-gated create/read/control/verdicts/health |
 | Commands | `src/lib/harness/commands/*` | `/goal`, `/goal status|pause|resume|cancel`, `/loop`, `/heartbeat` |
-| UI | `src/components/chat/goal-bar.tsx`, `src/components/chat/goal-row.tsx`, `src/lib/harness/clients/autonomy-browser.ts` | Goal turns, gate status, last verdict, next tick; pause/resume/cancel. The browser calls the Next `/api/goals` + `/api/loops` front door (never the server-only `autonomy-client`, which imports the Python launcher) |
+| UI | `src/components/chat/goal-bar.tsx`, `src/components/chat/goal-row.tsx`, `src/lib/harness/goal-transcript.ts`, `src/lib/harness/use-goal-running.ts`, `src/lib/harness/clients/autonomy-browser.ts` | ONE goal strip in the chat screen (session-scoped, one goal, Pause + `⋯` menu) and ONE transcript card per goal (`goal-<goalId>`, rewritten each turn); the composer's submit button becomes Pause while the goal runs. The browser calls the Next `/api/goals` + `/api/loops` front door (never the server-only `autonomy-client`, which imports the Python launcher) |
 
 ## The turn loop
 
@@ -55,8 +55,12 @@ goal created ──► plan + first task (durable)
                      │    ├─ continue ──► next durable task with a compact brief
                      │    ├─ wait     ──► paused + nextRunAt
                      │    └─ blocked  ──► park the task BLOCKED with the reason
-                     └─ no-progress guard: 3 identical verdicts ⇒ blocked
+                     └─ no-progress counter: diagnostic only, never a stop
 ```
+
+A queued turn asks the task scheduler to tick immediately (`TaskScheduler.wake`),
+so the first model call starts in well under a second instead of waiting for the
+periodic pass.
 
 A continuation is a **fresh run**, carrying the contract, the last failing gate
 tail, the evidence handles and the next-step hint — never the transcript. The
@@ -76,19 +80,29 @@ Two invariants keep a turn honest:
   is completed *before* the goal is marked completed. A judge can say `continue`,
   `blocked` or `wait`; it can never complete a goal on prose alone.
 
+The **no-progress counter** hashes the verdict, the gate results, the evidence
+handles *and the turn's normalized output*. It is **diagnostic only**: a repeat
+digest never terminates a goal. The turn cap and the task budget are the only
+hard stops. This guard used to terminate a productive gate-less research goal at
+turn 4/20 merely for repeating the same verdict shape — the exact failure the
+user saw. An explicit `/goal resume`, `/goal re-judge` or `/goal extend` also
+clears the counter.
+
 A goal created from chat is **session-scoped** (`sessionId`), so the "user always
 wins" rule has a session to inspect. A goal turn is also **visible in the chat
-transcript**, as ONE message per turn: `useGoalWatch` polls the front door while
-the conversation is open and fills that message with the turn's live tool steps
-(read from the same persisted trace the Agent Workspace replays), then finalises
-the same id with the verdict — so the steps and the verdict never split into two
-bubbles. A goal that leaves the open set (the turn that finishes it) is swept one
+transcript**, as ONE message per goal (not one per turn): `useGoalWatch` polls the
+front door while the conversation is open, creates/writes the card by
+`goal-<goalId>`, and rewrites that same id with the turn's live tool steps and
+then the verdict — so a ten-turn goal is one card. A goal that leaves the open
+set (the turn that finishes it) is swept one
 last time for its closing verdict, because it records the verdict and flips its
 status in the same instant; goals that finished before the chat mounted are never
 replayed. While a turn runs, its run id is not exposed by the task (the task's
 `assignedRunId` and execution rows appear only when it finishes), so the watcher
 derives `taskrun_<taskId>_<attempt>` candidates and keeps the first the runtime
-knows. The GoalBar remains the live status strip.
+knows. The one GoalBar strip is mounted by the chat screen, scoped to that
+session, and shows a single goal; the composer's submit button becomes Pause
+while the goal is active (`useGoalRunning`).
 One active goal per session is enforced
 (`GOAL_ALREADY_ACTIVE`) unless the caller passes `allowParallel`. A goal turn is
 a normal task run dispatched **inside the goal's workspace**

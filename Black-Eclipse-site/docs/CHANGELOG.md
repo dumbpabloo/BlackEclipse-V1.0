@@ -32,6 +32,37 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   no doc change — test-runner operation only; `docs/environments.md` already
   documents the gate, and this changes no contract, setup or architecture.
 
+- **fix(goals): a working, gate-less goal is no longer falsely `blocked` with
+  "no progress".** `/goal` on a research/analysis objective (e.g. "find me a
+  profitable BTC trading strategy") has no deterministic gates and produces no
+  evidence handles, so `GoalRuntime._progress_digest` hashed the same
+  `{verdict: continue, gates: [], evidence: []}` on every turn; the guard tripped
+  at turn 4/20 while the agent was still producing new analysis. The digest now
+  also hashes the turn's normalized `output` (whitespace-insensitive, so a
+  reflow is not progress; the judge's free-form reason stays excluded). Explicit
+  `/goal resume`, `/goal re-judge` (`reevaluate`) and `/goal extend` now clear
+  `noProgressCount`, so an operator retry is not instantly re-blocked by the
+  previous streak — the turn cap still bounds those retries. Regression tests
+  cover distinct-output turns staying active, identical output still blocking,
+  and resume clearing the counter.
+  docs updated: `docs/harness/autonomy.md`, `docs/CHANGELOG.md`.
+
+- **fix(goals): one goal, one card, one Pause — and it starts immediately.**
+  The goal surface had four competing UIs and a guard that still killed working
+  goals. (1) The repeat-digest "no progress" guard is now **diagnostic only**;
+  the turn cap + task budget are the only hard stops, so a gate-less research
+  goal can never be terminated for repeating its verdict shape. (2) A queued
+  turn calls the new `TaskScheduler.wake()`, so turn 1 starts in <1 s instead of
+  waiting up to the 15 s tick. (3) `/goal` returns ONE line and hands the chat a
+  `goalId`; the transcript now has **one card per goal** (`goal-<goalId>`),
+  rewritten each turn, instead of a "Goal started" report plus a bubble per
+  turn. (4) The duplicate strips are gone: `GoalBar` is mounted once by the chat
+  screen, scoped to that session, capped to one goal, with advanced actions
+  behind a `⋯` menu; the chat dock no longer renders its own strip. (5) The
+  composer's submit button becomes **Pause** while a goal is active
+  (`useGoalRunning`), and pausing it pauses the goal.
+  docs updated: `docs/harness/autonomy.md`, `docs/CHANGELOG.md`.
+
 ## 2026-12-10
 
 - **perf(build): production refreshes reuse compiled modules, and test-only edits

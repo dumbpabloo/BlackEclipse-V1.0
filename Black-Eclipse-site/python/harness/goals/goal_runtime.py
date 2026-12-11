@@ -372,12 +372,24 @@ class GoalRuntime:
             "goalId": goal.id, "turn": turn, "taskId": task.id,
             "sessionId": goal.session_id,
         })
+        self._wake_scheduler()
         return task.id
-        self._emit("goal.turn.started", {
-            "goalId": goal.id, "turn": turn, "taskId": task.id,
-            "sessionId": goal.session_id,
-        })
-        return task.id
+
+    def _wake_scheduler(self) -> None:
+        """Ask the task scheduler for an immediate tick (best-effort).
+
+        A turn is enqueued as TODO; without this the first model call waits for
+        the scheduler's periodic pass (up to 15 s), which reads as "nothing
+        happened". A missing/stopped scheduler simply falls back to that tick.
+        """
+        scheduler = getattr(self.service, "task_scheduler", None)
+        wake = getattr(scheduler, "wake", None)
+        if not callable(wake):
+            return
+        try:
+            wake()
+        except Exception:  # noqa: BLE001 - the periodic tick is the fallback
+            log.debug("scheduler wake failed", exc_info=True)
 
     def _brief(self, goal: Any, turn: int) -> str:
         contract = dict(goal.contract or {})
@@ -542,14 +554,13 @@ class GoalRuntime:
                         else:
                             verdict = JudgeOutcome("continue", reason, downgraded=True)
 
-        progress_digest = self._progress_digest(verdict, gate_results, evidence)
+        progress_digest = self._progress_digest(verdict, gate_results, evidence, summary)
         previous_digest = str((goal.last_verdict or {}).get("progressDigest") or "")
+        # Diagnostic only. The turn cap + budget are the spend ceiling; a repeat
+        # digest must NEVER terminate a goal on its own. A gate-less research
+        # goal legitimately re-runs the same analysis shape, and "no progress"
+        # killed working goals at turn 4/20.
         no_progress = (goal.no_progress + 1) if progress_digest == previous_digest else 0
-        if no_progress >= 3 and verdict.verdict == "continue":
-            verdict = JudgeOutcome(
-                "blocked", "no progress: the same verdict and evidence recurred "
-                "three times unchanged",
-            )
 
         record = self.store.record_verdict(
             goal.id, verdict=verdict.verdict, reason=verdict.reason,
@@ -653,14 +664,23 @@ class GoalRuntime:
     @staticmethod
     def _progress_digest(
         verdict: JudgeOutcome, gates: list[GateResult], evidence: list[str],
+        summary: Optional[dict[str, Any]] = None,
     ) -> str:
         # The judge's free-form reason is deliberately EXCLUDED: a model that
         # rephrases the same non-progress every turn would otherwise reset the
         # guard and buy itself another turn for free.
+        #
+        # The turn's ACTUAL output IS included. A goal with no deterministic
+        # gates and no evidence handles (research/analysis) used to hash the same
+        # `{verdict, gates:[], evidence:[]}` on every turn, so a productive goal
+        # was reported `blocked` at turn 4 while the agent was still producing
+        # new work. Whitespace is normalized so pure reformatting is not progress.
+        work = " ".join(str((summary or {}).get("output") or "").split())
         payload = json.dumps({
             "verdict": verdict.verdict,
             "gates": [[r.gate_id, r.ok, r.exit_code] for r in gates],
             "evidence": evidence[:10],
+            "work": hashlib.sha256(work.encode("utf-8")).hexdigest()[:16] if work else "",
         }, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
@@ -813,7 +833,9 @@ class GoalRuntime:
                 "the goal has used all of its turns; extend it before resuming",
             )
         self.store.set_goal_status(goal_id, "active")
-        self.store.update_goal_fields(goal_id, {"nextRunAt": None})
+        # An operator resume is an explicit "try again": without clearing the
+        # counter the next turn would trip the same no-progress guard instantly.
+        self.store.update_goal_fields(goal_id, {"nextRunAt": None, "noProgressCount": 0})
         self._emit("goal.resumed", {"goalId": goal_id})
         self.start_turn(goal_id)
         return self.store.get_goal(goal_id)
@@ -872,7 +894,7 @@ class GoalRuntime:
             "images": (run or {}).get("images"),
         }
         self.store.set_goal_status(goal_id, "active")
-        self.store.update_goal_fields(goal_id, {"nextRunAt": None})
+        self.store.update_goal_fields(goal_id, {"nextRunAt": None, "noProgressCount": 0})
         return await self.evaluate(
             goal_id, run_id or None, summary, force=True,
         )
@@ -893,7 +915,9 @@ class GoalRuntime:
         })
         if goal.status in ("paused", "blocked"):
             self.store.set_goal_status(goal_id, "active")
-            self.store.update_goal_fields(goal_id, {"nextRunAt": None})
+            self.store.update_goal_fields(
+                goal_id, {"nextRunAt": None, "noProgressCount": 0},
+            )
             self.start_turn(goal_id)
         return self.store.get_goal(goal_id)
 
