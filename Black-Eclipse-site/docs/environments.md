@@ -189,6 +189,17 @@ workflow's Windows payload builds through v0.4.10. Override with
 `BE_BUILD_HEAP_MB` on a tighter or roomier machine. A 4 GB crash is the
 signature of that default being bypassed.
 
+**Builds reuse work only within a dist dir.** Next's stable Turbopack line keeps a
+compile cache under `distDir/cache` while you stay in the same dist dir, so
+repeated `desktop:dev` iterations are cheaper than a cold compile. The cache is
+never shipped into a release (`copyRuntime()` skips it). `experimental.
+turbopackPersistentCaching` is **not** enabled: the desktop pins the stable
+Next.js line, where that flag is rejected at boot and kills the server, so the
+app fails with "The server stopped before the app was ready". A production
+`desktop:refresh` after a source edit is a full compile — that is expected on
+this Next.js line. If a build ever serves output older than its source, delete
+that dist dir's `cache/` and rebuild.
+
 Two builds at once still cannot fit on a 16 GB host — a raw `npx next build`
 bypasses `.next-build.lock`, so it can run beside a managed build and both die
 with `Ineffective mark-compacts near heap limit`. `next.config.ts` also sets
@@ -203,7 +214,11 @@ a packaged install does not build at all (see `docs/UPDATES.md`).
 **Build freshness is one hash, so the build must land where the hash lives.**
 `build()` records the source hash in `.next/.build-hash` and `needsBuild()`
 compares against it, which is what lets `desktop:refresh` / `npm run build` skip
-a three-minute compile. That only holds if the compile actually writes `.next`:
+a three-minute compile. The hash covers what the build consumes — `src`,
+`prisma`, `public` and the build configs — and deliberately skips `*.test.*` /
+`*.spec.*` files and `__tests__` / `__mocks__` directories: 664 tests live under
+`src` here, and hashing them meant a test-only edit paid a full production
+compile for byte-identical output. That only holds if the compile actually writes `.next`:
 `next build` takes its output directory from `NODE_ENV` (dev → `.next-dev`) and
 `NEXT_DIST_DIR` (live/dev/payload lanes), so `build()` pins both to production
 and `.next` for the child. Inheriting a dev `NODE_ENV` from the shell used to
