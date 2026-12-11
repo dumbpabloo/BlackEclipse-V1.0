@@ -405,6 +405,82 @@ def test_the_no_progress_digest_ignores_the_judges_wording():
     assert moved != first
 
 
+def test_the_no_progress_digest_tracks_the_turns_output():
+    """New output IS progress; a re-wrapped identical answer is not.
+
+    Regression: a gate-less research goal (e.g. "find me a profitable BTC
+    strategy") hashes `{verdict: continue, gates: [], evidence: []}` on every
+    turn, so it was falsely BLOCKED at turn 4/20 while the agent kept producing
+    new work.
+    """
+    verdict = JudgeOutcome("continue", "more work")
+    assert GoalRuntime._progress_digest(verdict, [], []) == \
+        GoalRuntime._progress_digest(verdict, [], [])
+    assert GoalRuntime._progress_digest(
+        verdict, [], [], {"output": "analysis one"},
+    ) != GoalRuntime._progress_digest(verdict, [], [], {"output": "analysis two"})
+    # Pure whitespace/reflow is not progress.
+    assert GoalRuntime._progress_digest(
+        verdict, [], [], {"output": "analysis one"},
+    ) == GoalRuntime._progress_digest(
+        verdict, [], [], {"output": " analysis\none "},
+    )
+
+
+def test_a_gate_less_goal_with_new_output_each_turn_is_not_falsely_blocked(
+    service, monkeypatch,
+):
+    monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")
+    runtime = GoalRuntime(service)
+    goal = runtime.create("find a profitable BTC strategy", max_turns=10, start=True)
+    monkeypatch.setattr(runtime_module, "run_gates", lambda gates, binding, **kwargs: [])
+
+    async def fake_judge(*args, **kwargs):
+        return JudgeOutcome("continue", "keep analysing")
+
+    monkeypatch.setattr(runtime_module, "judge_goal", fake_judge)
+    for turn in range(1, 6):
+        payload = asyncio.run(runtime.evaluate(
+            goal.id, f"run_{turn}",
+            {"status": "completed", "output": f"analysis pass {turn}"},
+        ))
+        assert payload["verdict"] == "continue"
+    after = runtime.get(goal.id)
+    assert after.status == "active"
+    assert after.no_progress == 0
+
+
+def test_repeated_output_never_blocks_a_goal(service, monkeypatch):
+    """The turn cap is the only hard stop; 'no progress' is diagnostic only.
+
+    Regression: a gate-less research goal (identical verdict + evidence) was
+    terminated at turn 4/20 while the agent was still working.
+    """
+    monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")
+    runtime = GoalRuntime(service)
+    goal = runtime.create("find a profitable BTC strategy", max_turns=10, start=True)
+    monkeypatch.setattr(runtime_module, "run_gates", lambda gates, binding, **kwargs: [])
+
+    async def fake_judge(*args, **kwargs):
+        return JudgeOutcome("continue", "keep analysing")
+
+    monkeypatch.setattr(runtime_module, "judge_goal", fake_judge)
+    for turn in range(1, 5):
+        payload = asyncio.run(runtime.evaluate(
+            goal.id, f"run_{turn}",
+            {"status": "completed", "output": "the same answer each time"},
+        ))
+        assert payload["verdict"] == "continue"
+    after = runtime.get(goal.id)
+    assert after.status == "active"
+    assert after.no_progress >= 3  # counted, never acted on
+    # An operator resume stays a fresh attempt as well.
+    runtime.pause(goal.id)
+    runtime.resume(goal.id)
+    assert runtime.get(goal.id).no_progress == 0
+
+
+
 def test_a_judge_done_without_verification_evidence_continues(service, monkeypatch):
     """A judge verdict is advisory; the task verifier has the final say."""
     monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")

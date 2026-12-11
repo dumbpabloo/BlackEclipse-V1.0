@@ -8,7 +8,13 @@
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n/use-t';
 import type { TranslateFn } from '@/lib/i18n/translate';
-import { Clock, Loader2, Pause, Play } from '@/lib/icons';
+import { Clock, Loader2, MoreHorizontal, Pause, Play } from '@/lib/icons';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import type { GoalView, GoalVerdictView } from '@/lib/harness/clients/autonomy-browser';
 
 /** `0:42`, `3:12`, `1:04:20` — a clock, never a fabricated progress bar. */
@@ -141,21 +147,20 @@ export function GoalRowView({
             {formatElapsed(elapsedMs)}
           </span>
         ) : null}
-        <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[10px]">
-          {gateLabel(goal, t)}
-        </span>
-        {goal.lastVerdict?.reason ? (
-          <span className="truncate max-w-[280px]" title={goal.lastVerdict.reason}>
-            {goal.lastVerdict.verdict}: {goal.lastVerdict.reason}
+        {/* Gates are an advanced detail: only name them when the goal HAS gates.
+            "judge + verifier" on every goal was noise. */}
+        {goal.gates.length ? (
+          <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[10px]">
+            {gateLabel(goal, t)}
+          </span>
+        ) : null}
+        {goal.status !== 'active' && goal.lastVerdict?.reason ? (
+          <span className="truncate max-w-[280px] text-amber-300/80" title={goal.lastVerdict.reason}>
+            {goal.lastVerdict.reason}
           </span>
         ) : null}
         {goal.nextRunAt ? (
           <span>{t('autonomy.wakes', { time: goal.nextRunAt.slice(11, 16) })}</span>
-        ) : null}
-        {goal.currentRunId ? (
-          <span className="truncate max-w-[140px]" title={goal.currentRunId}>
-            {t('autonomy.running', { run: goal.currentRunId.slice(0, 10) })}
-          </span>
         ) : null}
         <span className="ml-auto flex flex-wrap items-center justify-end gap-1">
           {goal.status === 'active' ? (
@@ -183,44 +188,38 @@ export function GoalRowView({
               {t('autonomy.resume')}
             </button>
           ) : null}
-          {goal.status === 'blocked' ? (
-            <button
-              type="button"
+          {/* Everything advanced lives behind ONE menu: the strip stays a
+              single line, and the composer's pause sign is the main control. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger
               className={button}
               disabled={busy !== null}
-              onClick={onReevaluate}
+              aria-label={t('autonomy.details')}
+              title={t('autonomy.details')}
             >
-              {t('autonomy.reevaluate')}
-            </button>
-          ) : null}
-          {capped && goal.status !== 'cancelled' && goal.status !== 'completed' ? (
-            <button
-              type="button"
-              className={button}
-              disabled={busy !== null}
-              onClick={onExtend}
-            >
-              {t('autonomy.extend')}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className={button}
-            disabled={busy !== null}
-            onClick={() => onToggleDetails(goal.id)}
-          >
-            {t('autonomy.details')}
-          </button>
-          {goal.status !== 'cancelled' && goal.status !== 'completed' ? (
-            <button
-              type="button"
-              className={button}
-              disabled={busy !== null}
-              onClick={onCancel}
-            >
-              {t('autonomy.cancel')}
-            </button>
-          ) : null}
+              <MoreHorizontal size={12} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-[10rem]">
+              <DropdownMenuItem onClick={() => onToggleDetails(goal.id)}>
+                {t('autonomy.details')}
+              </DropdownMenuItem>
+              {goal.status === 'blocked' ? (
+                <DropdownMenuItem onClick={onReevaluate}>
+                  {t('autonomy.reevaluate')}
+                </DropdownMenuItem>
+              ) : null}
+              {capped && goal.status !== 'cancelled' && goal.status !== 'completed' ? (
+                <DropdownMenuItem onClick={onExtend}>
+                  {t('autonomy.extend')}
+                </DropdownMenuItem>
+              ) : null}
+              {goal.status !== 'cancelled' && goal.status !== 'completed' ? (
+                <DropdownMenuItem onClick={onCancel}>
+                  {t('autonomy.cancel')}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </span>
       </div>
 
