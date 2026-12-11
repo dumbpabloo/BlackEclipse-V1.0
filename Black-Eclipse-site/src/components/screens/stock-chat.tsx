@@ -193,11 +193,12 @@ import { useThemeStore } from '@/lib/theme';
 import type { Destination } from '@/lib/search/types';
 import type { CommandUiAction } from '@/lib/harness/commands/command-ui';
 import { useGoalWatch, type GoalTurnActivity, type GoalVerdictLine } from '@/lib/harness/use-goal-verdict-watch';
-import {
-  goalActivityMessage,
-  goalTurnMessageId,
-  goalVerdictMessage,
-} from '@/lib/harness/goal-transcript';
+import { useGoalRunning } from '@/lib/harness/use-goal-running';
+import { pauseGoal } from '@/lib/harness/clients/autonomy-browser';
+import { notifyGoalsChanged } from '@/lib/harness/goals-events';
+import { GoalBar } from '@/components/chat/goal-bar';
+import { goalObjectiveFromPrompt, goalStartMessage } from '@/lib/harness/goal-transcript';
+import { goalActivitySink as makeGoalActivitySink, goalVerdictSink as makeGoalVerdictSink } from '@/lib/harness/goal-transcript-io';
 import { destinationToQuery, parseDeepLink } from '@/lib/search/deep-link';
 import { canHandleKeyboardEvent } from '@/lib/keyboard';
 import { hasDesktopShell } from '@/lib/desktop/window-glass';
@@ -352,6 +353,9 @@ function StockChatContent() {
   // Delegated (@-mentioned) turns remain a shell-level busy flag.
   const runInFlightRef = useRef(false);
   const agentBusy = agentRun.active || delegationBusy;
+  // A goal turn is a background task: mirror it so the composer shows Pause.
+  const goalRun = useGoalRunning(activeConversationId);
+  const goalActive = goalRun.running;
   // Which conversations are streaming, for the sidebar's live badges.
   const runningConversationIds = useRunningConversationIds();
   const dispatchTurnRef = useRef<
@@ -786,9 +790,9 @@ function StockChatContent() {
     addMessageToChat,
     dispatchTurn: (chatId, userText, userMsg) =>
       dispatchTurnRef.current(chatId, userText, userMsg),
-    blocked: () => runInFlightRef.current,
+    blocked: () => runInFlightRef.current || goalActive,
     conversationExists: (id) => conversationsRef.current.some((c) => c.id === id),
-    revision: `${agentBusy}:${conversations.length}`,
+    revision: `${agentBusy}:${goalActive}:${conversations.length}`,
   });
 
   const appendAssistantReply = (chatId: string, replyMsg: Message, persist = true) => {
@@ -826,43 +830,22 @@ function StockChatContent() {
     }
   };
 
-  // A goal turn owns ONE transcript message: the activity sink fills it while
-  // the turn works and the verdict sink finalises the same id, so the steps and
-  // the verdict can never split into two bubbles. Ids are idempotent by
-  // `goalId:turn`, so a re-render or a second poll cannot duplicate a line.
+  // A goal turn owns ONE transcript card (`goal-<goalId>`). The writers live in
+  // `goal-transcript-io` so this shell stays under its size ratchet.
   const goalTurnMessage = (chatId: string, id: string) =>
     conversationsRef.current
       .find((conversation) => conversation.id === chatId)
       ?.messages.find((message) => message.id === id);
-
-  const writeGoalTurn = (next: Message, persist = false) => {
-    const chatId = activeConversationIdRef.current;
-    if (!chatId) return;
-    if (goalTurnMessage(chatId, next.id)) {
-      replaceAssistantReply(chatId, next.id, next, persist);
-      return;
-    }
-    appendAssistantReply(chatId, next, persist);
+  const goalTarget = {
+    chatId: () => activeConversationIdRef.current,
+    find: goalTurnMessage,
+    write: (chatId: string, next: Message, persist: boolean) => {
+      if (goalTurnMessage(chatId, next.id)) replaceAssistantReply(chatId, next.id, next, persist);
+      else appendAssistantReply(chatId, next, persist);
+    },
   };
-
-  goalActivitySink.current = (snapshot: GoalTurnActivity) => {
-    const chatId = activeConversationIdRef.current;
-    if (!chatId) return;
-    const existing = goalTurnMessage(
-      chatId, goalTurnMessageId(snapshot.goalId, snapshot.turn),
-    );
-    // A verdict already closed this turn; a late step must not reopen it.
-    if (existing?.status === 'completed') return;
-    // Persist too: the step card is real work, and a reload must not erase it.
-    writeGoalTurn(goalActivityMessage(snapshot, existing), true);
-  };
-
-  goalVerdictSink.current = (line: GoalVerdictLine) => {
-    const chatId = activeConversationIdRef.current;
-    if (!chatId) return;
-    const existing = goalTurnMessage(chatId, goalTurnMessageId(line.goalId, line.turn));
-    writeGoalTurn(goalVerdictMessage(line, existing), true);
-  };
+  goalActivitySink.current = makeGoalActivitySink(goalTarget);
+  goalVerdictSink.current = makeGoalVerdictSink(goalTarget);
 
   /**
    * Swap an in-flight placeholder for its final message (same position).
@@ -897,6 +880,7 @@ function StockChatContent() {
     // another conversation running is irrelevant. A quote rides with it.
     if (
       agentBusy ||
+      goalActive ||
       runInFlightRef.current ||
       messageQueue.sizeFor(activeConversationIdRef.current) > 0
     ) {
@@ -960,6 +944,11 @@ function StockChatContent() {
 
     // Per-run sink: writes into THIS conversation even if the user switched.
     const onTurn = (turn: AssistantTurn) => {
+      if (turn.goalId) {
+        replaceAssistantReply(chatId, placeholderId,
+          goalStartMessage(turn.goalId, goalObjectiveFromPrompt(userMsg.content)), turn.done);
+        return;
+      }
       replaceAssistantReply(chatId, placeholderId, {
         id: placeholderId,
         role: 'assistant',
@@ -1060,6 +1049,15 @@ function StockChatContent() {
     // keeps whatever already streamed (same contract as the Bots workspace Stop).
     if (abortDelegation()) return;
     agentRun.cancel();
+  };
+
+  // Cancel the chat run, or pause the goal (its turn is a background task).
+  const handleComposerStop = () => {
+    if (!agentBusy && !runInFlightRef.current && goalRun.goal) {
+      void pauseGoal(goalRun.goal.id, 'chat composer').finally(notifyGoalsChanged);
+      return;
+    }
+    void handleCancel();
   };
 
   /**
@@ -1413,8 +1411,8 @@ function StockChatContent() {
                       onAttachImage={contextPicker.openImages}
                       attachments={attachmentChips} onRemoveAttachment={handleRemoveAttachment} onOpenAttachment={sessionController.openAttachment}
                       onPasteText={(text) => void sessionController.attachText(text, reservedAttachmentNames)}
-                      busy={agentBusy}
-                      onCancel={handleCancel}
+                      busy={agentBusy || goalActive}
+                      onCancel={handleComposerStop}
                       scopeKey={activeConversationId ?? NEW_CHAT_SCOPE}
                       modelState={chatModel}
                       effortState={reasoningEffort}
@@ -1453,6 +1451,7 @@ function StockChatContent() {
                     <div className={cn(
                       'absolute inset-x-0 bottom-0 z-30 w-full mx-auto px-4 md:px-6 group pb-2 max-w-full md:max-w-[80%]',
                     )} ref={setComposerEl}>
+                      {activeConversationId ? <GoalBar sessionId={activeConversationId} /> : null}
                       <ChatInput
                         query={query}
                         setQuery={setQuery}
@@ -1462,8 +1461,8 @@ function StockChatContent() {
                         showProvider={false}
                         modelState={chatModel}
                         effortState={reasoningEffort}
-                        busy={agentBusy}
-                        onCancel={handleCancel}
+                        busy={agentBusy || goalActive}
+                        onCancel={handleComposerStop}
                         scopeKey={activeConversationId ?? NEW_CHAT_SCOPE}
                         onAttach={contextPicker.open}
                         onAttachImage={contextPicker.openImages}

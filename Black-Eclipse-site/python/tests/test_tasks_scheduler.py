@@ -7,6 +7,7 @@ the production code injects `service.run` into.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as _dt
 
 import pytest
@@ -294,6 +295,28 @@ class FakeService:
         self.analysis.append(bool(getattr(request, "analysisEnabled", False)))
         assert request.input.context["source"] == "task-scheduler"
         return _Result(request.runId, "completed")
+
+
+@pytest.mark.asyncio
+async def test_wake_starts_a_new_task_without_waiting_for_the_tick(mgr):
+    """A queued goal turn must not wait up to `tick_seconds` to start."""
+    async def executor(task, context, run_id):
+        return TaskRunOutcome(status="completed", output="ok", run_id=run_id)
+
+    scheduler = TaskScheduler(mgr, executor=executor, tick_seconds=60)
+    await scheduler.start()
+    try:
+        plan = mgr.create_plan(CreatePlanInput(name="wake"))
+        task = mgr.create_task(CreateTaskInput(title="go", plan_id=plan.id))
+        mgr.start_plan(plan.id)
+        scheduler.wake()
+        for _ in range(100):
+            if mgr.get_task(task.id).status in (TaskStatus.COMPLETED, TaskStatus.FAILED):
+                break
+            await asyncio.sleep(0.02)
+        assert mgr.get_task(task.id).status == TaskStatus.COMPLETED
+    finally:
+        await scheduler.stop()
 
 
 @pytest.mark.asyncio

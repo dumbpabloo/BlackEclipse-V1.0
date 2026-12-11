@@ -29,6 +29,6 @@ export function isLiveGoal(goal: GoalView): boolean {
 }
 
 /** The goals the chat strip may show, newest-first order preserved, capped. */
-export function visibleGoalBarGoals(goals: GoalView[], limit = 3): GoalView[] {
+export function visibleGoalBarGoals(goals: GoalView[], limit = 1): GoalView[] {
   return goals.filter(isLiveGoal).slice(0, limit);
 }
