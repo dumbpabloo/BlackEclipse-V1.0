@@ -95,12 +95,20 @@ const extra = process.argv.slice(2).filter((arg) => arg !== "smoke" && arg !== "
 if (extra.length === 0 && !process.argv.includes("--serial")) {
   const { runParallel } = require("./lib/pytest-parallel");
   const requested = Number(process.env.BE_TEST_WORKERS);
-  // Default is SERIAL, measured rather than assumed: on a 12-core / 16 GB
-  // Windows box with the desktop app resident, four workers took 1333s against
-  // 953s serial. Each worker holds the full harness import graph, so the
-  // fan-out only pays off when there is RAM to hold several of them. Set
-  // BE_TEST_WORKERS to measure your own machine; it is opt-in, not a default.
-  const workers = Number.isFinite(requested) && requested > 1 ? requested : 1;
+  // One worker holds the full harness import graph (peaks around 0.8-1.2 GB),
+  // and a 16 GB box with the desktop app resident historically thrashed at
+  // four. Scale with what is actually free instead of a fixed serial default:
+  // ~2 GB of free RAM per worker, capped at 4. `BE_TEST_WORKERS=N` overrides
+  // (including 1); `--serial` forces the single-process path below.
+  const freeGb = os.freemem() / 1024 ** 3;
+  const auto = Math.max(1, Math.min(4, Math.floor(freeGb / 2)));
+  const workers = Number.isFinite(requested) && requested >= 1 ? Math.floor(requested) : auto;
+  console.log(
+    `[test] python: ${freeGb.toFixed(1)} GB free -> ${workers} worker${workers === 1 ? "" : "s"} ` +
+      (Number.isFinite(requested)
+        ? "(BE_TEST_WORKERS)"
+        : "(auto; BE_TEST_WORKERS=N or --serial to override)"),
+  );
 
   const testRoot = path.join(pythonDir, "tests");
   const files = fs

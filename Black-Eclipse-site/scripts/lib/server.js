@@ -375,7 +375,12 @@ function sourceHash() {
     "eslint.config.mjs",
   ];
   const hash = crypto.createHash("sha256");
-  const skip = new Set(["node_modules", ".next", "generated", "__pycache__"]);
+  const skip = new Set(["node_modules", ".next", "generated", "__pycache__", "__tests__", "__mocks__"]);
+  // Tests never reach the build output, but this repo keeps 600+ `*.test.ts(x)`
+  // files under `src`. Hashing them made every test edit (and every new test the
+  // agent is required to add) invalidate the freshness hash and pay a full
+  // production compile for a byte-identical build.
+  const isTestFile = (name) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(name);
   const walk = (dir) => {
     let entries;
     try {
@@ -389,6 +394,7 @@ function sourceHash() {
         if (skip.has(e.name)) continue;
         walk(full);
       } else {
+        if (isTestFile(e.name)) continue;
         try {
           // Content, not mtime: editors that rewrite a file without changing it
           // (save-all, formatters) must not invalidate an expensive production
