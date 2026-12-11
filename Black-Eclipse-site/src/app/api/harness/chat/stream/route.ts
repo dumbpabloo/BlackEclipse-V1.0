@@ -127,6 +127,7 @@ export async function POST(request: Request) {
             output: result.output,
             ...(result.status === "failed" ? { error: result.error?.message } : {}),
             ...(result.ui ? { ui: result.ui } : {}),
+            ...(result.meta?.goalId ? { goalId: result.meta.goalId } : {}),
             provider: null,
             model: null,
           });

@@ -118,6 +118,8 @@ export interface CommandResult {
     outputValidated?: boolean;
     warnings?: string[];
     durationMs?: number;
+    /** The goal a command started/acted on, so the chat can open its card. */
+    goalId?: string;
   };
   audit: CommandAuditEvent;
 }

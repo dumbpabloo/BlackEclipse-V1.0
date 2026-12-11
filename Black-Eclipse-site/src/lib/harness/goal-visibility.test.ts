@@ -50,7 +50,7 @@ describe("goal bar visibility", () => {
     expect(isLiveGoal(goal({ status: "paused", taskStatus: "TODO" }))).toBe(true);
   });
 
-  it("hides cancelled/completed and caps the strip", () => {
+  it("hides cancelled/completed and caps the strip to ONE goal", () => {
     expect(isLiveGoal(goal({ status: "cancelled", usedTurns: 1 }))).toBe(false);
     const list = [
       goal({ id: "a", usedTurns: 1 }),
@@ -58,6 +58,7 @@ describe("goal bar visibility", () => {
       goal({ id: "c", usedTurns: 1 }),
       goal({ id: "d", usedTurns: 1 }),
     ];
-    expect(visibleGoalBarGoals(list).map((g) => g.id)).toEqual(["a", "b", "c"]);
+    // One loop at a time: extra goals never stack on the composer.
+    expect(visibleGoalBarGoals(list).map((g) => g.id)).toEqual(["a"]);
   });
 });

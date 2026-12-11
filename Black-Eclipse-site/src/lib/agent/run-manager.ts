@@ -382,6 +382,7 @@ class RunManager {
         if (event.images) t.images = event.images;
         if (event.video) t.video = event.video;
         if (event.ui) t.ui = event.ui;
+        if (event.goalId) t.goalId = event.goalId;
         t.pendingApproval = undefined;
         t.pendingClarification = undefined;
         t.statusNote = undefined;
