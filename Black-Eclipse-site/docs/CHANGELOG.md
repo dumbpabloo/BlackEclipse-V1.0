@@ -4,7 +4,55 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-11
+
+- **perf(test): the Python gate now scales with free RAM instead of running
+  serially, and reports progress while it runs.** `scripts/test-python.js`
+  defaulted to one worker after a past measurement where four thrashed a loaded
+  16 GB host; the practical result was a ~55 minute gate (1,294 files, 4 chunks
+  run one after another, one core of twelve) that printed a single line and
+  looked hung. It now derives workers from `os.freemem()` (~2 GB per worker,
+  capped at 4) and `scripts/lib/pytest-parallel.js` prints each chunk's start
+  and finish with its duration. `BE_TEST_WORKERS=N` still overrides (including
+  1); `--serial` keeps the single-process path. `npx tsc --noEmit` and
+  `npm run test:fast` pass; the full Python rerun is measuring the new wall
+  clock.
+  no doc change — test-runner operation only; `docs/environments.md` already
+  documents the gate, and this changes no contract, setup or architecture.
+
 ## 2026-12-10
+
+- **perf(build): production refreshes reuse compiled modules, and test-only edits
+  stop triggering a rebuild.** A cold `next build --turbopack` of this app
+  measured ~13 minutes on a 16 GB host (19k modules, 500+ routes), and it ran
+  again after every one-line edit because `.next/cache` held no compile cache.
+  `next.config.ts` now sets `experimental.turbopackPersistentCaching: true`, so
+  later builds reuse unchanged modules (first build still populates the cache;
+  clear `.next/cache` if Turbopack ever serves stale output). Separately,
+  `sourceHash()` in `scripts/lib/server.js` no longer hashes `*.test.*` /
+  `*.spec.*` files or `__tests__` / `__mocks__` directories — tests never reach
+  the build output, but 664 of them under `src` meant adding or editing a test
+  invalidated the freshness hash and paid a full compile for a byte-identical
+  build. Verified: a test-file change leaves the hash unchanged, a source change
+  changes it. `npx tsc --noEmit` and `npm run test:fast` pass, and `vitest run`
+  passed 5,828 tests. The full Python harness gate was stopped at the user's
+  request: this diff touches no `python/` file, and the serial suite measured
+  ~55 minutes on the loaded host (2 of 4 chunks took 28 min).
+  docs updated: `docs/environments.md`, `docs/CHANGELOG.md`.
+
+- **chore(disk): reclaimed 16.0 GB of regenerable local artifacts.** Deleted stale
+  lane build dirs (`.next-dev`, `.next-desktop-dev`, `.next-live-stable`,
+  `.next-iso`, `.next-live-drift-smoke`), release output (`dist/`, `release/`,
+  `releases/`), all `.runtime/updates` stage+zip pairs except 0.4.40, `.runtime`
+  publish staging except v0.4.40, four of five `backups/jdds-*.db` snapshots
+  (newest kept), the `.black-eclipse/code-index` and `workspace-index` caches, and
+  `.pytest_cache`. All are gitignored runtime/build output; nothing tracked was
+  touched and no contract changed. `.next`, `.next-desktop`, `scripts/vendor`,
+  `jdds.db`, `.black-eclipse/code-workspaces` and `computer` were deliberately
+  kept.
+  A second pass removed the stale `desktop/src-tauri/target/debug` cargo cache
+  (3.0 GB, untouched since 2026-11-17); `target/release` was kept.
+  no doc change — build artifacts only, no architecture or contract impact.
 
 - **perf(terminal): the shell's typing/output path no longer pays avoidable
   latency.** The live stream no longer ships a duplicate per-chunk envelope
@@ -1639,41 +1687,4 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   skipped including opt-in live/torch/video); eval gates ALL PASS; tsc exit 0.
   Also fixed a changelog-window failure (8 dated sections → 7; oldest archived to
   `docs/changelog/2026-11.md`). docs updated: `docs/CHANGELOG.md`.
-
-## 2026-12-04
-
-- **perf(settings): the Settings modal opens without waiting for every pane, and
-  AI / LLM paints its model picker instantly.** Each Settings section is now an
-  on-demand `next/dynamic` chunk instead of a static import on one giant modal
-  chunk, so the shell + rail paint first and only the active pane streams in
-  behind a spinner. The model catalog is no longer fetched on every Settings
-  open: the `useModelCatalog` hook lives in the AI pane, hydrates synchronously
-  from a new localStorage snapshot (`eclipse_model_catalog_v1`) and revalidates
-  in the background, so a repeat visit shows the real list immediately. The
-  shell chunk is warmed after 4 s instead of 12 s. **Added Settings › Updates**:
-  a full check → stage → restart surface (shared `useUpdateStatus` /
-  `useUpdateApply`, signed-manifest status, version/channel/date, progress,
-  skip, download-only fallback, auto-check toggle, copyable `black update`),
-  replacing the old read-only General › Updates block. Tests:
-  `src/lib/agent/model-catalog.test.ts` (+2 cache cases), size budget green.
-  docs updated: `docs/UPDATES.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **feat(deliverables): PDFs are printed from the designed HTML, and reports
-  stay designed.** Added `documents/pdf_print.py` (Playwright Chromium with a
-  Chromium/Chrome/Edge CLI fallback, offline, footer page numbers) and
-  `build_report_async`, so `eclipse_report(format="pdf")` prints the same
-  self-contained HTML as `format="html"` instead of a Matplotlib redraw. The
-  HTML template gained a typographic hierarchy, a linked contents list, metric
-  cards, a titled vector chart with gridlines, right-aligned numeric tables and
-  improved print rules. The Matplotlib `build_pdf` fallback now draws `chart`,
-  `metrics`, `sources` and `quote` blocks and right-aligns numbers, so no block
-  is silently dropped. Presentation polish: accent rules, tighter metric cards
-  and right-aligned numeric table columns. Base prompt and design docs updated.
-  Tests: `test_pdf_print.py`, `test_reports.py`, `test_html_report.py`,
-  `test_presentations.py`. Regenerated `docs/harness/tool-registry.json` for the
-  new `eclipse_report` formats and description. docs updated:
-  `docs/deliverable-design.md`,
-  `docs/harness/reports.md`, `docs/harness/decisions.md` (ADR-H381),
-  `docs/harness/document-intelligence.md`, `docs/NAVIGATION.md`,
-  `docs/CHANGELOG.md`.
 
