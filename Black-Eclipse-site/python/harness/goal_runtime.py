@@ -156,6 +156,16 @@ def settle_goal(service: Any, request: Any, result: Any) -> Optional[dict[str, A
         message = (error.get("message") if isinstance(error, dict) else None) or "the run did not complete"
         return _requeue(str(message), "RUN_FAILED")
 
+    # A completed row is not a delivered answer. A cut-off or empty final reply
+    # is re-queued with the delivery failure named, never settled as done.
+    from .goals.delivery import answer_delivery_issue  # noqa: PLC0415
+
+    delivery_issue = answer_delivery_issue(
+        str(dumped.get("output") or ""), truncated=bool(dumped.get("truncated")),
+    )
+    if delivery_issue:
+        return _requeue(delivery_issue, "TRUNCATED" if "truncated" in delivery_issue else "DELIVERY_MISSING")
+
     verification = verify_task(
         task, status="completed", evidence=evidence,
         artifacts=artifacts, metrics=metrics,
