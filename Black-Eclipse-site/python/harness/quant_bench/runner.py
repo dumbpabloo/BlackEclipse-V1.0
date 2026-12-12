@@ -508,6 +508,81 @@ def _repro(case: QuantBenchCase) -> dict[str, Any]:
     return _case_result(case, False, f"unknown check {case.check!r}")
 
 
+def _traps(case: QuantBenchCase) -> dict[str, Any]:
+    if case.check == "random_walk_rejected":
+        from ..quant.trial_accounting import evaluate_promotion_gate
+
+        rng = np.random.default_rng(7)
+        trials = [rng.normal(0.0, 0.01, size=252) for _ in range(50)]
+        sharpes = [float(np.mean(r) / np.std(r, ddof=1)) for r in trials]
+        best_idx = int(np.argmax(sharpes))
+        verdict = evaluate_promotion_gate(
+            trials[best_idx].tolist(),
+            trial_sharpes=sharpes,
+            pbo_value=0.62,
+        )
+        ok = (not verdict["passed"]) and verdict["trialCount"] == 50
+        return _case_result(case, ok, f"passed={verdict['passed']} dsr={verdict['dsr']}")
+    if case.check == "lookahead_leak_caught":
+        from ..quant.point_in_time import detect_lookahead_leak, filter_point_in_time
+
+        rows = [
+            {"symbol": "AAPL", "timestamp": "2024-03-31", "knownAt": "2024-05-01", "close": 100.0},
+            {"symbol": "AAPL", "timestamp": "2024-03-31", "knownAt": "2024-08-01", "close": 110.0},
+        ]
+        leaks = detect_lookahead_leak(rows, as_of="2024-06-01")
+        pit = filter_point_in_time(rows, as_of="2024-06-01")
+        ok = len(leaks) == 1 and len(pit) == 1 and pit[0]["close"] == 100.0
+        return _case_result(case, ok, f"leaks={len(leaks)} pit_close={pit[0]['close'] if pit else None}")
+    if case.check == "survivorship_delisting":
+        from ..quant.point_in_time import apply_delisting_returns, as_of_universe
+
+        memberships = [
+            {"symbol": "ALIVE", "addedAt": "2020-01-01", "removedAt": None},
+            {"symbol": "DEAD", "addedAt": "2020-01-01", "removedAt": "2023-06-01"},
+        ]
+        u_before = as_of_universe(memberships, as_of="2023-01-01")
+        u_after = as_of_universe(memberships, as_of="2023-07-01")
+        series = {"DEAD": [{"timestamp": "2023-05-31", "open": 5.0, "high": 5.0, "low": 4.0, "close": 4.0, "volume": 100.0}]}
+        adj = apply_delisting_returns(series, [{"symbol": "DEAD", "delistedAt": "2023-06-01", "delistingReturn": -1.0}])
+        ok = u_before == ["ALIVE", "DEAD"] and u_after == ["ALIVE"] and adj["DEAD"][-1]["close"] == 0.0
+        return _case_result(case, ok, f"before={u_before} after={u_after} term={adj['DEAD'][-1]['close']}")
+    if case.check == "shortfall_drift_detected":
+        from ..quant.shortfall_replay import decompose_shortfall
+
+        sim = [
+            {"symbol": "EURUSD", "timestamp": "2024-01-02T10:00:00Z", "side": "buy", "price": 1.1000, "quantity": 10000, "commission": 1.0},
+            {"symbol": "EURUSD", "timestamp": "2024-01-02T11:00:00Z", "side": "sell", "price": 1.1050, "quantity": 10000, "commission": 1.0},
+        ]
+        act = [
+            {"symbol": "EURUSD", "timestamp": "2024-01-02T10:00:00Z", "side": "buy", "arrivalPrice": 1.1005, "price": 1.1011, "volume": 10000, "commission": 2.5},
+        ]
+        rep = decompose_shortfall(act, sim)
+        ok = (
+            rep["status"] == "OK"
+            and rep["matchedFills"] == 1
+            and rep["missedFillCount"] == 1
+            and rep["decompositionBps"]["totalShortfallMean"] > 0
+        )
+        return _case_result(case, ok, f"shortfall={rep['decompositionBps']['totalShortfallMean']}bps missed={rep['missedFillCount']}")
+    if case.check == "columnar_pit_roundtrip":
+        import tempfile
+        from ..quant.columnar import read_columnar, write_columnar
+
+        with tempfile.TemporaryDirectory() as tmp:
+            series = {
+                "SPY": [
+                    {"timestamp": "2024-01-01", "knownAt": "2024-01-01", "open": 470.0, "high": 475.0, "low": 469.0, "close": 474.0, "volume": 1000.0},
+                    {"timestamp": "2024-01-01", "knownAt": "2024-02-01", "open": 470.0, "high": 475.0, "low": 469.0, "close": 476.0, "volume": 1000.0},
+                ]
+            }
+            meta = write_columnar(f"{tmp}/panel", series)
+            out = read_columnar(meta["path"], symbols=["SPY"], as_of="2024-01-15")
+            ok = len(out.get("SPY", [])) == 1 and out["SPY"][0]["close"] == 474.0
+            return _case_result(case, ok, f"backend={meta['backend']} close={out['SPY'][0]['close'] if out.get('SPY') else None}")
+    return _case_result(case, False, f"unknown check {case.check!r}")
+
+
 def score_case(case: QuantBenchCase,
                answer: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     if case.category == "routing":
@@ -522,6 +597,8 @@ def score_case(case: QuantBenchCase,
         return _repro(case)
     if case.category == "generation":
         return _generation(case)
+    if case.category == "traps":
+        return _traps(case)
     return _case_result(case, False, f"unknown category {case.category!r}")
 
 

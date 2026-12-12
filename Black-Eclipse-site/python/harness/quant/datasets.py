@@ -22,7 +22,7 @@ from typing import Any, Optional
 
 from ..market.errors import MarketError
 from .custom_source import fetch_custom_series, normalize_data_source
-from .data import BarSeries, MarketDataset, series_from_historical, series_from_rows
+from .data import BarSeries, DataFinding, MarketDataset, series_from_historical, series_from_rows
 from .errors import InvalidSymbol, MissingData, StaleData, UnsupportedTimeframe
 from .strategy import StrategySpec
 from .symbols import split_symbol
@@ -56,6 +56,8 @@ def _assert_fresh(
     interval: str,
     end: Optional[str],
     data_source: Optional[dict[str, Any]],
+    allow_stale: bool = False,
+    max_data_age_days: Optional[float] = None,
 ) -> None:
     """Refuse a series that does not reach the requested window.
 
@@ -63,6 +65,8 @@ def _assert_fresh(
     2026 run must fail loudly instead of producing a confidently wrong equity
     curve. Operator-declared custom datasets and synthetic fixtures are exempt:
     they are explicitly labelled by the caller and documented as such.
+    When `allow_stale=True` is explicitly opted in, the series is allowed but
+    stamped with a `stale` warning finding so callers and reports label it.
     """
     if not series.length or data_source:
         return
@@ -76,24 +80,30 @@ def _assert_fresh(
     # A future end cannot require future bars; the observability limit is now.
     if deadline > now:
         deadline = now
+    limit = float(max_data_age_days) if max_data_age_days is not None else MAX_DATA_AGE_DAYS
     age_days = (deadline - newest).total_seconds() / 86400.0
-    if age_days <= MAX_DATA_AGE_DAYS:
+    if age_days <= limit:
+        return
+    detail = {
+        "symbol": symbol,
+        "interval": interval,
+        "newestBar": series.timestamps[-1],
+        "requestedEnd": deadline.date().isoformat(),
+        "ageDays": round(age_days, 1),
+        "maxAgeDays": limit,
+    }
+    if allow_stale:
+        series.findings.append(DataFinding("stale", "warning", detail))
         return
     raise StaleData(
         f"{symbol} {interval} data ends {series.timestamps[-1][:10]}, "
         f"{age_days:.0f} days before the requested window end "
         f"({deadline.date().isoformat()}). Refusing to backtest stale data "
-        f"(limit {MAX_DATA_AGE_DAYS:.0f} days). Refresh the provider / history "
-        f"cache, choose a window ending on or before that date, or pin an "
+        f"(limit {limit:.0f} days). Refresh the provider / history "
+        f"cache, choose a window ending on or before that date, pass "
+        f"allowStaleData=true to run with a stale-data warning, or pin an "
         f"explicit dataSource.",
-        detail={
-            "symbol": symbol,
-            "interval": interval,
-            "newestBar": series.timestamps[-1],
-            "requestedEnd": deadline.date().isoformat(),
-            "ageDays": round(age_days, 1),
-            "maxAgeDays": MAX_DATA_AGE_DAYS,
-        },
+        detail=detail,
     )
 
 
@@ -108,6 +118,8 @@ async def fetch_series(
     data_source: Optional[dict[str, Any]] = None,
     bridge: Any = None,
     market: Optional[str] = None,
+    allow_stale: bool = False,
+    max_data_age_days: Optional[float] = None,
 ) -> BarSeries:
     symbol, explicit_market = split_symbol(symbol)
     market = market or explicit_market
@@ -131,7 +143,9 @@ async def fetch_series(
             series = series_from_rows(symbol, interval, cached, source="cache")
             if series.length:
                 _assert_fresh(series, symbol=symbol, interval=interval,
-                              end=end, data_source=data_source)
+                              end=end, data_source=data_source,
+                              allow_stale=allow_stale,
+                              max_data_age_days=max_data_age_days)
                 return series
 
     result = await gateway.get_historical_prices(
@@ -166,7 +180,9 @@ async def fetch_series(
         raise MissingData(f"{symbol} returned no bars at {interval}",
                           detail={"symbol": symbol, "interval": interval})
     _assert_fresh(series, symbol=symbol, interval=interval,
-                  end=end, data_source=data_source)
+                  end=end, data_source=data_source,
+                  allow_stale=allow_stale,
+                  max_data_age_days=max_data_age_days)
     # Keep what we just fetched, so the next request for this window is a hit.
     if cache is not None and getattr(cache, "available", False):
         bars = getattr(result, "bars", None) or []
@@ -197,6 +213,8 @@ async def resolve_dataset(
     adjusted: bool = True,
     data_source: Optional[dict[str, Any]] = None,
     bridge: Any = None,
+    allow_stale: bool = False,
+    max_data_age_days: Optional[float] = None,
 ) -> MarketDataset:
     confirmation = confirmation or []
     for tf in confirmation:
@@ -211,12 +229,14 @@ async def resolve_dataset(
         series[symbol] = await fetch_series(
             gateway, symbol, interval=primary, start=start, end=end, adjusted=adjusted,
             data_source=data_source, bridge=bridge, market=market,
+            allow_stale=allow_stale, max_data_age_days=max_data_age_days,
         )
         for tf in confirmation:
             try:
                 higher[(symbol, tf)] = await fetch_series(
                     gateway, symbol, interval=tf, start=start, end=end, adjusted=adjusted,
                     data_source=data_source, bridge=bridge, market=market,
+                    allow_stale=allow_stale, max_data_age_days=max_data_age_days,
                 )
             except (MissingData, InvalidSymbol):
                 # Confirmation data is optional; the engine warns when it is absent.
@@ -234,6 +254,8 @@ async def dataset_from_strategy(
     adjusted: bool = True,
     data_source: Optional[dict[str, Any]] = None,
     bridge: Any = None,
+    allow_stale: bool = False,
+    max_data_age_days: Optional[float] = None,
 ) -> MarketDataset:
     selected = [s.upper() for s in (symbols or strategy.universe.symbols)]
     # An explicit call argument wins; otherwise a strategy may PIN its source in
@@ -243,6 +265,7 @@ async def dataset_from_strategy(
         gateway, selected, primary=strategy.timeframes.primary,
         confirmation=strategy.timeframes.confirmation, start=start, end=end,
         adjusted=adjusted, data_source=source, bridge=bridge,
+        allow_stale=allow_stale, max_data_age_days=max_data_age_days,
     )
 
 
