@@ -194,3 +194,28 @@ def test_bot_delete_purges_private_memory(ctx, monkeypatch):
         {"botId": bot.id, "confirm": True, "proposalId": pending["proposalId"]}, ctx))
     assert deleted["deleted"] is True
     assert calls == [f"bot-{bot.id}"]
+
+
+def test_bot_create_supports_run_strategy_in_shadow_mode(ctx):
+    from harness.automation import tools
+
+    _, res = run(tools._create({
+        "name": "EURUSD Momentum Bot",
+        "objective": "Run EURUSD momentum strategy",
+        "strategyId": "strat-eurusd-1",
+        "strategyVersion": 2,
+        "symbols": ["EURUSD"],
+        "timeframe": "H1",
+        "volume": 0.05,
+        "stopLossPoints": 150,
+    }, ctx))
+    assert res["created"] is True, res
+    bot = res["bot"]
+    assert bot["action"]["type"] == "run_strategy"
+    cfg = bot["action"]["config"]
+    assert cfg["strategyId"] == "strat-eurusd-1"
+    assert cfg["strategyVersion"] == 2
+    assert cfg["symbols"] == ["EURUSD"]
+    assert cfg["mode"] == "shadow"
+    assert cfg["dryRun"] is True
+

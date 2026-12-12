@@ -568,9 +568,11 @@ class ModelRuntime:
             # skipped, never faked (spec A31/A45).
 
         if not candidates:
+            # The message names the exact recovery time so the goal loop can
+            # park for it (wait) instead of blocking or retrying blind.
             raise ModelError(
                 error_class=ErrorClass.RATE_LIMIT,
-                message="all credentials for this provider are cooling",
+                message=credential_pool.cooling_message(run_provider),
                 provider_id=run_provider,
                 model_id=getattr(resolution.settings, "model", None),
             )
