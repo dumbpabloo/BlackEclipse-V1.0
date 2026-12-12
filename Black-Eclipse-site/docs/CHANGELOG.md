@@ -6,6 +6,31 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **fix(harness): Phase 0 reliability batch — resume replay, replan routing,
+  streaming fallback, hard stream deadline.** Five correctness fixes in the
+  live run path: (1) `tool_turn` no longer `await`s the synchronous
+  `ToolGuardrail.after()`, so a resumed run that replays a recorded tool call
+  completes instead of dying with `TypeError: object NoneType can't be used in
+  'await' expression`; (2) `route_after_agent` returns `"replan"` only when a
+  replan budget actually wired the node, so a stray `replan_needed` can no
+  longer be an unmapped route; (3) the LangChain tool adapter passes a `str`
+  call id (`""`, normalized to `call_<name>`) instead of `[]`; (4) the
+  non-streaming fallback in `ainvoke_streaming` fires only when the model
+  cannot stream (no `astream`, `NotImplementedError`/`AttributeError`, or an
+  explicit 400 naming stream support) — a 401/403/429/5xx is raised so the ONE
+  retry policy, the breaker and credential rotation see it, instead of a
+  silent second full call doubling latency; (5) `ModelRuntime.generate` and
+  `stream` enforce `timeout_s` through `await_bounded`, and the stream-event
+  normalizer (extracted to `model_runtime/streaming.py`, keeping `runtime.py`
+  under its ratchet) bounds every wait for the next chunk by the time
+  remaining, then closes the abandoned stream. A bare deadline now classifies
+  as `timeout` rather than `unknown_error`. Tests:
+  `test_tool_turn_resume.py` (new), `test_model_stream_idle.py`,
+  `test_model_runtime.py`, `test_step_retry.py` and `test_graph.py` (re-pinned
+  to the new contract: one stream call per attempt, no silent second call).
+  docs updated: `docs/harness/architecture.md`, `docs/NAVIGATION.md`,
+  `docs/CHANGELOG.md`.
+
 - **feat(harness): institutional-grade quant gaps closed.** Added a static
   look-ahead linter (`quant/lookahead_lint.py`, wired into
   `sdk_runtime.run_strategy_source` with `lint=warn|block|off`); combinatorial

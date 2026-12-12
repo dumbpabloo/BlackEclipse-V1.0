@@ -496,7 +496,7 @@ class ToolTurn:
                     {"name": slot.name, "toolCallId": slot.call_id, "resumed": True,
                      "code": None if ok else "TOOL_ERROR"},
                 )
-                await d.guard.after(
+                d.guard.after(
                     slot.name, slot.args, ok=ok, text=slot.result_text,
                     data=getattr(slot.result, "data", None),
                 )
