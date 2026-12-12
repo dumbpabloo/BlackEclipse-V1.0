@@ -151,12 +151,11 @@ export function Sidebar({
   );
   const activeMode = visibleModes.find((m) => m.id === navMode) ?? visibleModes[0] ?? NAV_MODES[0];
   const ActiveModeIcon = activeMode.icon;
-  // The chat history panel shows in Agentic mode or on the chat page. When the
-  // chat page is frontmost, the generic nav becomes its own scroll area so the
-  // page list scrolls under the wheel while the history keeps the sidebar's
-  // remaining height. No disclosure — every page stays in the scrollable list.
+  // The chat history panel shows in Agentic mode or on the chat page. The nav
+  // list above it always keeps its natural row height — the sidebar content
+  // scrolls as one column, so opening the chat page never shrinks the menu into
+  // a cramped scroll box.
   const showChatHistory = navMode !== 'bots' && (navMode === 'agentic' || activeTab === 'chat') && !isCollapsed;
-  const scrollPagesOnChat = navMode === 'terminal' && activeTab === 'chat' && !isCollapsed;
   const cfgMap = configMap(sidebarConfig);
   const navItems = sidebarConfig.sections
     .filter((s) => cfgMap.get(s.id)?.enabled !== false)
@@ -408,7 +407,7 @@ export function Sidebar({
             aria-label={t('a11y.mainNavigation')}
             className={`flex flex-col gap-1.5 pt-4 border-t border-border/10 w-full ${
               isCollapsed ? 'items-center px-2' : ''
-            } ${scrollPagesOnChat ? 'shrink-0 max-h-48 overflow-y-auto overscroll-contain pr-1' : ''}`}
+            }`}
           >
               {navItems.map((tab) => {
                 const isSelected = activeTab === tab.id;
