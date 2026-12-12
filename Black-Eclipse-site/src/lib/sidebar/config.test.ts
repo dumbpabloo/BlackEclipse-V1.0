@@ -16,27 +16,27 @@ beforeEach(() => {
 describe('defaultSidebarConfig', () => {
   it('assigns unique F1..F12 in canonical section order', () => {
     const config = defaultSidebarConfig();
-    expect(config.shortcutVersion).toBe(3);
+    expect(config.shortcutVersion).toBe(4);
     expect(config.shortcutsCustomized).toBe(false);
     // 12 shortcut slots exist; sections past the 12th get no default. This is
     // the explicit expected list â€” not a count derived from the source under
     // test â€” so adding/removing a section fails here on purpose.
     expect(config.sections.map((s) => s.shortcut)).toEqual([
-      'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', '', '', '', '', '', ''
+      'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', '', '', '', '', '', '', ''
     ]);
     expect(config.sections.map((s) => s.id)).toEqual(DEFAULT_SIDEBAR_SECTIONS.map((s) => s.id));
   });
 });
 
 describe('persistence round-trip', () => {
-  it('stamps shortcutVersion 3 on save and keeps an explicit custom key', () => {
+  it('stamps shortcutVersion 4 on save and keeps an explicit custom key', () => {
     const config = defaultSidebarConfig();
     // Mirrors the Settings path: assigning a key marks the config customized.
     config.shortcutsCustomized = true;
     config.sections[2].shortcut = 'F11';
     saveSidebarConfig(config);
     const raw = JSON.parse(memory.get(SIDEBAR_CONFIG_KEY)!);
-    expect(raw.shortcutVersion).toBe(3);
+    expect(raw.shortcutVersion).toBe(4);
     const loaded = loadSidebarConfig();
     expect(loaded.sections[2].shortcut).toBe('F11');
     expect(loaded.shortcutsCustomized).toBe(true);
@@ -64,7 +64,7 @@ describe('v1 migration', () => {
     // (only the first 12 get F1..F12). This is the explicit expected list, so a
     // change to the canonical section count fails here.
     expect(loadSidebarConfig().sections.map((s) => s.shortcut)).toEqual([
-      'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', '', '', '', '', '', ''
+      'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', '', '', '', '', '', '', ''
     ]);
   });
 
@@ -118,7 +118,7 @@ describe('v1 migration', () => {
     memory.set(SIDEBAR_CONFIG_KEY, JSON.stringify(reordered));
     const loaded = loadSidebarConfig();
     expect(loaded.sections[0]).toEqual({ id: 'alerts', enabled: true, shortcut: 'F1' });
-    expect(loaded.shortcutVersion).toBe(3);
+    expect(loaded.shortcutVersion).toBe(4);
   });
 
   it('drops unknown and invalid entries instead of crashing', () => {
@@ -131,12 +131,13 @@ describe('v1 migration', () => {
     };
     memory.set(SIDEBAR_CONFIG_KEY, JSON.stringify(messy));
     const loaded = loadSidebarConfig();
-    expect(loaded.sections.slice(0, 4).map((s) => s.id)).toEqual(['chat', 'charts', 'home', 'dashboard']);
-    expect(loaded.sections[3].shortcut).toBe('F2');
+    expect(loaded.sections.slice(0, 3).map((s) => s.id)).toEqual(['chat', 'dashboard', 'home']);
+    const byId = new Map(loaded.sections.map((s) => [s.id, s]));
+    expect(byId.get('dashboard')!.shortcut).toBe('F2');
     expect(loaded.sections).toHaveLength(DEFAULT_SIDEBAR_SECTIONS.length);
   });
 
-  it('inserts Charts and Dashboard after ChatBot for a stored pre-Charts order', () => {
+  it('appends newly shipped sections for a stored order that predates them', () => {
     const legacy = {
       shortcutVersion: 2,
       sections: DEFAULT_SIDEBAR_SECTIONS
@@ -149,8 +150,10 @@ describe('v1 migration', () => {
     };
     memory.set(SIDEBAR_CONFIG_KEY, JSON.stringify(legacy));
     const loaded = loadSidebarConfig();
-    expect(loaded.sections.slice(0, 3).map((s) => s.id)).toEqual(['chat', 'charts', 'home']);
-    expect(loaded.sections.map((s) => s.id)).toHaveLength(DEFAULT_SIDEBAR_SECTIONS.length);
+    const ids = loaded.sections.map((s) => s.id);
+    expect(ids).toContain('home');
+    expect(ids).toContain('charts');
+    expect(ids).toHaveLength(DEFAULT_SIDEBAR_SECTIONS.length);
   });
 
   it('repairs a drifted default scheme so the menu reads F1..F12 in order', () => {
@@ -167,7 +170,7 @@ describe('v1 migration', () => {
     memory.set(SIDEBAR_CONFIG_KEY, JSON.stringify(drifted));
     const loaded = loadSidebarConfig();
     expect(loaded.sections.map((s) => s.shortcut)).toEqual([
-      'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', '', '', '', '', '', ''
+      'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', '', '', '', '', '', '', ''
     ]);
     expect(loaded.shortcutsCustomized).toBe(false);
   });
@@ -194,14 +197,14 @@ describe('v1 migration', () => {
     reordered.sections.splice(3, 0, first);
     saveSidebarConfig(reordered);
     const loaded = loadSidebarConfig();
-    expect(loaded.sections.slice(0, 4).map((s) => s.id)).toEqual(['charts', 'home', 'dashboard', 'chat']);
+    expect(loaded.sections.slice(0, 4).map((s) => s.id)).toEqual(['dashboard', 'investor-eye', 'discovery', 'home']);
     expect(loaded.sections.slice(0, 4).map((s) => s.shortcut)).toEqual(['F1', 'F2', 'F3', 'F4']);
   });
 
   it('falls back to defaults on corrupted JSON', () => {
     memory.set(SIDEBAR_CONFIG_KEY, '{not json');
     const loaded = loadSidebarConfig();
-    expect(loaded.shortcutVersion).toBe(3);
+    expect(loaded.shortcutVersion).toBe(4);
     expect(loaded.sections[0].shortcut).toBe('F1');
   });
 
@@ -210,19 +213,19 @@ describe('v1 migration', () => {
     memory.set(SIDEBAR_CONFIG_KEY, JSON.stringify(v2));
     const loaded = loadSidebarConfig();
     expect(loaded.sections[0]).toEqual({ id: 'chat', enabled: false, shortcut: 'F1' });
-    expect(loaded.sections[1].id).toBe('charts');
-    expect(loaded.sections[2].id).toBe('home');
+    expect(loaded.sections[1].id).toBe('home');
+    expect(loaded.sections[2].id).toBe('dashboard');
   });
 });
 
 describe('shortcutTab', () => {
   it('returns the first enabled section bound to the key code', () => {
     const config = defaultSidebarConfig();
-    expect(shortcutTab(config, 'F1')).toBe('chat');
+    expect(shortcutTab(config, 'F1')).toBe('home');
     // Every default shortcut now maps to a section; an unassigned code is null.
     expect(shortcutTab(config, 'F11')).not.toBeNull();
     expect(shortcutTab(config, '')).toBeNull();
-    const disabled = { ...config, sections: config.sections.map((s) => (s.id === 'chat' ? { ...s, enabled: false } : s)) };
+    const disabled = { ...config, sections: config.sections.map((s) => (s.id === 'home' ? { ...s, enabled: false } : s)) };
     expect(shortcutTab(disabled, 'F1')).toBeNull();
   });
 });

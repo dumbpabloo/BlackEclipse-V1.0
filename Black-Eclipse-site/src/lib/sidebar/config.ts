@@ -11,7 +11,7 @@
 import {
   LayoutDashboard, ChartCandlestick, GlobeStand, ChartPie, Bot, Home,
   BookOpen, Newspaper, Orbit, Globe, Bell, ScanEye, Blocks, Brain, FolderOpen,
-  Database, FlaskConical,
+  Database, FlaskConical, Activity,
   type LucideIcon,
 } from '@/lib/icons';
 import type { AppTab } from '@/components/layout/sidebar';
@@ -35,8 +35,9 @@ export interface SidebarSectionDef {
   group: NavGroup | 'both';
 }
 
-/** The primary navigation menu, in the shipped default order. ChatBot (the
- *  harness) leads by default, but the order is fully user-customizable.
+/** The primary navigation menu, in the shipped default order. Dashboard leads
+ *  the Terminal menu, market tools follow, and Charts + Eclipse Agent sit at the
+ *  bottom so the workspace reads first. The order is fully user-customizable.
  *
  *  The Agentic mode lists ChatBot, Skills, Eclipse Memory and Artifacts. Bots is
  *  its own mode (a switcher tab) that lists the user's actual bots in the panel,
@@ -45,8 +46,8 @@ export interface SidebarSectionDef {
  *  Search, Research, Backtest) are deliberately NOT sidebar tabs â€” ChatBot
  *  reaches them through its tools. */
 export const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionDef[] = [
-  { id: 'chat', label: 'Eclipse Agent', icon: Bot, group: 'both' },
-  { id: 'charts', label: 'Charts', icon: ChartCandlestick, group: 'terminal' },
+  // Dashboard leads the Terminal menu; the agent surfaces (Charts, Eclipse Agent)
+  // trail it so the analytics workspace reads first.
   { id: 'home', label: 'Dashboard', icon: Home, group: 'terminal' },
   { id: 'dashboard', label: 'Command Center', icon: LayoutDashboard, group: 'terminal' },
   { id: 'investor-eye', label: 'Investor Eye', icon: ScanEye, group: 'terminal' },
@@ -58,11 +59,14 @@ export const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionDef[] = [
   { id: 'economics', label: 'Economics', icon: Globe, group: 'terminal' },
   { id: 'alerts', label: 'Price Alerts', icon: Bell, group: 'terminal' },
   { id: 'strategy-studio', label: 'Strategy Studio', icon: FlaskConical, group: 'terminal' },
+  { id: 'order-flow', label: 'Order Blocks', icon: Activity, group: 'terminal' },
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, group: 'graph' },
+  { id: 'tables', label: 'Tables', icon: Database, group: 'graph' },
   { id: 'skills', label: 'Skills', icon: Blocks, group: 'agentic' },
   { id: 'memory', label: 'Eclipse Memory', icon: Brain, group: 'agentic' },
   { id: 'artifacts', label: 'Artifacts', icon: FolderOpen, group: 'agentic' },
-  { id: 'tables', label: 'Tables', icon: Database, group: 'graph' },
+  { id: 'charts', label: 'Charts', icon: ChartCandlestick, group: 'terminal' },
+  { id: 'chat', label: 'Eclipse Agent', icon: Bot, group: 'both' },
 ];
 
 /** The modes a section is listed under. */
@@ -172,9 +176,49 @@ const LEGACY_DEFAULT_ORDER: string[] = [
   'journal', 'news', 'heatmap', 'economics', 'alerts',
 ];
 
+/** The order shipped before the Dashboard-first reorder (ChatBot → Charts →
+ *  Dashboard → …). An untouched save from that release adopts the new order. */
+const PREVIOUS_DEFAULT_ORDER: string[] = [
+  'chat', 'charts', 'home', 'dashboard', 'investor-eye', 'discovery',
+  'portfolio', 'journal', 'news', 'heatmap', 'economics', 'alerts',
+  'strategy-studio', 'correlation', 'earnings-hub', 'yield-curve',
+  'order-flow', 'overview', 'skills', 'memory', 'artifacts', 'tables',
+];
+
+const CURRENT_DEFAULT_ORDER = DEFAULT_SIDEBAR_SECTIONS.map((s) => s.id);
+
+/** Every order a never-customized install could have persisted. Comparing the
+ *  full id list (not a prefix) means a user's deliberate reorder never matches.
+ *  Retired ids (e.g. the removed Correlation / Earnings Hub / Yield Curve
+ *  pages, or `market-workspace`) are ignored on both sides so an old saved
+ *  default still reads as the shipped default after a page is removed. */
+function isShippedDefaultOrder(ids: readonly string[]): boolean {
+  const known = new Set<string>(CURRENT_DEFAULT_ORDER);
+  const keepKnown = (order: readonly string[]) => order.filter((id) => known.has(id));
+  const withoutInvestorEye = (order: readonly string[]) => order.filter((id) => id !== 'investor-eye');
+  const target = keepKnown(ids);
+  return [
+    LEGACY_DEFAULT_ORDER,
+    PREVIOUS_DEFAULT_ORDER,
+    CURRENT_DEFAULT_ORDER,
+    withoutInvestorEye(PREVIOUS_DEFAULT_ORDER),
+    withoutInvestorEye(CURRENT_DEFAULT_ORDER),
+  ].some((order) => {
+    const baseline = keepKnown(order);
+    return baseline.length === target.length && baseline.every((id, i) => id === target[i]);
+  });
+}
+
+/** Re-order a persisted nav whose order is a known untouched shipped default to
+ *  the CURRENT canonical order. Used for the app-wide nav store, where there is
+ *  no per-order "customized" flag. Any other order is returned unchanged. */
+export function reorderShippedDefault(ids: readonly AppTab[]): AppTab[] {
+  return isShippedDefaultOrder(ids) ? [...CURRENT_DEFAULT_ORDER] : [...ids];
+}
+
 export function defaultSidebarConfig(): SidebarConfig {
   return {
-    shortcutVersion: 3,
+    shortcutVersion: 4,
     shortcutsCustomized: false,
     // F1..F12, unique per section, following the menu's shipped order. (The old
     // scheme folded every section past the tenth onto F12, which collided once
@@ -198,34 +242,20 @@ export function loadSidebarConfig(): SidebarConfig {
     const incoming = parsed.sections.filter((section) => section && typeof section.id === 'string');
     if (incoming.length === 0) return base;
     const incomingIds = incoming.map((s) => s.id);
-    const defaultOrders = [LEGACY_DEFAULT_ORDER, DEFAULT_SIDEBAR_SECTIONS.map((s) => s.id), DEFAULT_SIDEBAR_SECTIONS.filter((s) => s.id !== 'investor-eye').map((s) => s.id)];
     const untouched = incoming.every((s) => s.enabled === true && s.shortcut === '');
-    const defaultOrder = defaultOrders.some((order) => incomingIds.length === order.length && incomingIds.every((id, i) => id === order[i]));
-    if (parsed.shortcutVersion !== 3 && parsed.shortcutsCustomized !== true && untouched && defaultOrder) return base;
+    const defaultOrder = isShippedDefaultOrder(incomingIds);
+    if (parsed.shortcutVersion !== 4 && parsed.shortcutsCustomized !== true && untouched && defaultOrder) return base;
 
     const known = new Set<string>(DEFAULT_SIDEBAR_SECTIONS.map((d) => d.id));
 
     // Preserve the user's saved ORDER for known ids, carrying over their
-    // enabled/shortcut settings. Retired ids are dropped. A newly shipped
-    // section (e.g. the Dashboard) is inserted right after ChatBot so it lands
-    // in the shipped position without resetting a custom order.
+    // enabled/shortcut settings. Retired ids are dropped. Any newly shipped
+    // section not present in a custom order is appended at the end.
     const merged: SidebarSectionConfig[] = [];
-    const alreadyOrderedHome = incomingIds.includes('home');
-    const alreadyOrderedCharts = incomingIds.includes('charts');
     for (const s of incoming) {
       if (!known.has(s.id) || merged.some((item) => item.id === s.id)) continue;
       const shortcut = typeof s.shortcut === 'string' && /^(F([1-9]|1[0-2]))?$/.test(s.shortcut) ? s.shortcut : '';
       merged.push({ id: s.id, enabled: s.enabled !== false, shortcut });
-      if (s.id === 'chat') {
-        // Newly shipped sections land in their canonical place
-        // (Agent → Charts → Dashboard) without resetting a custom order.
-        if (!alreadyOrderedCharts) {
-          merged.push({ id: 'charts', enabled: true, shortcut: '' });
-        }
-        if (!alreadyOrderedHome) {
-          merged.push({ id: 'home', enabled: true, shortcut: '' });
-        }
-      }
     }
 
     // Append any canonical section not present yet (upgrade path) at the end.
@@ -242,9 +272,9 @@ export function loadSidebarConfig(): SidebarConfig {
     // one slot blank and shift every following key by one). Deliberate custom
     // assignments survive the upgrade, de-duplicated.
     const customized = parsed.shortcutsCustomized === true
-      || (parsed.shortcutVersion !== 3 && !looksLikeDefaultShortcutSet(merged));
+      || (parsed.shortcutVersion !== 4 && !looksLikeDefaultShortcutSet(merged));
     const sections = customized ? dedupeShortcuts(merged) : assignDefaultShortcuts(merged);
-    return { sections, shortcutVersion: 3, shortcutsCustomized: customized };
+    return { sections, shortcutVersion: 4, shortcutsCustomized: customized };
   } catch {
     return base;
   }
@@ -253,7 +283,7 @@ export function loadSidebarConfig(): SidebarConfig {
 export function saveSidebarConfig(cfg: SidebarConfig) {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(SIDEBAR_CONFIG_KEY, JSON.stringify({ ...cfg, shortcutVersion: 3 }));
+    localStorage.setItem(SIDEBAR_CONFIG_KEY, JSON.stringify({ ...cfg, shortcutVersion: 4 }));
   } catch {
     /* quota / private mode â€” in-memory only */
   }
