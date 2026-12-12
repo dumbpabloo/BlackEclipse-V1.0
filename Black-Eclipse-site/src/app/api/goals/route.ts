@@ -47,10 +47,25 @@ export async function POST(request: Request) {
     if (body.taskType !== undefined && !(TASK_TYPES as readonly string[]).includes(body.taskType)) {
       return NextResponse.json({ error: "unknown task type" }, { status: 400 });
     }
+    // A goal run is a SCHEDULED task: unlike chat, it cannot carry a per-run key
+    // from the request into the Python child. Refuse a doomed goal at creation
+    // with the real remedy, instead of dispatching 20 turns that all fail with
+    // "provider is not configured" behind an empty card.
+    const resolved = await resolveRunModelSettings(undefined);
     const model =
       body.model && (body.model.provider || body.model.model)
-        ? body.model
-        : await resolveRunModelSettings(undefined);
+        ? { ...resolved, ...body.model }
+        : resolved;
+    if (!model.apiKey && !/localhost|127\.0\.0\.1/.test(model.baseUrl ?? "")) {
+      return NextResponse.json(
+        {
+          error:
+            "No LLM provider key is configured for this goal. Add one in Settings -> AI, then try /goal again.",
+          code: "PROVIDER_NOT_CONFIGURED",
+        },
+        { status: 400 },
+      );
+    }
     const input: CreateGoalInput = {
       objective,
       acceptance: Array.isArray(body.acceptance) ? body.acceptance.filter((v) => typeof v === "string").slice(0, 24) : [],
