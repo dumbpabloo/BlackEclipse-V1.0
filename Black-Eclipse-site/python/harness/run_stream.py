@@ -16,6 +16,7 @@ import asyncio
 import json
 from typing import Any, AsyncIterator
 
+from .event_finalizer import EventFinalizer
 from .run_timings import TERMINAL_EVENT_TYPES
 
 _KEEPALIVE_S = 15.0
@@ -42,6 +43,8 @@ async def iter_run_events(
     the task is still finishing, so a late subscriber never got the sentinel.
     """
     finished = False
+    finalizer = EventFinalizer(run_id=run_id)
+    emitted_any = False
     try:
         for event in service.list_events(run_id, since=since):
             seq = int(event.get("seq") or 0)
@@ -49,6 +52,8 @@ async def iter_run_events(
                 continue
             if _is_terminal(event):
                 finished = True
+            finalizer.observe(event)
+            emitted_any = True
             yield event
         # Only wait for live events while the run can still produce them.
         while not finished and service.is_active(run_id):
@@ -68,10 +73,15 @@ async def iter_run_events(
             if event is None:
                 finished = True
                 break
+            finalizer.observe(event)
+            emitted_any = True
             yield event
             if _is_terminal(event):
                 finished = True
                 break
+        if emitted_any and not finished:
+            for closing in finalizer.finalize():
+                yield closing
     finally:
         service.bus.close_stream(run_id, queue)
 

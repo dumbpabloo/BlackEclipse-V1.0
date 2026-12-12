@@ -49,6 +49,22 @@ _PROTECTED_NAMES = frozenset({
     "response_style_guide",
     "response_block_schema",
 })
+
+# Metric/experiment payloads are evidence: blanking them left the operator unable
+# to re-read the rows a final answer cited. They are compressed (head + provenance
+# + tail) instead of replaced by a placeholder — but they are NOT discovery
+# results, so they still participate in the prune stage.
+_PROTECTED_EVIDENCE_NAMES = frozenset({
+    "calculate_metrics",
+    "calculate_performance_metrics",
+    "run_backtest",
+    "run_parameter_sweep",
+    "compare_experiments",
+    "inspect_trades",
+    "get_experiment_status",
+    "model_catalog",
+    "analysis_run",
+})
 _EVIDENCE_HINTS = re.compile(
     r'"(handles|sourceUrl|citation|artifact|computation|recordId|evidence)"',
     re.IGNORECASE,
@@ -89,16 +105,24 @@ def _is_discovery_tool(message: Any) -> bool:
 
 def _is_protected(message: Any) -> bool:
     name = str(getattr(message, "name", "") or "")
-    if name in _PROTECTED_NAMES or name.startswith(_PROTECTED_PREFIXES):
+    if name in _PROTECTED_NAMES or name in _PROTECTED_EVIDENCE_NAMES:
+        return True
+    if name.startswith(_PROTECTED_PREFIXES):
         return True
     content = str(getattr(message, "content", "") or "")
     return bool(_EVIDENCE_HINTS.search(content[:2_000]))
 
 
 def _extract_action_cues(content: str) -> str:
-    """CoACT-style compact cues: durable handle IDs + first status/error line."""
+    """CoACT-style compact cues: durable handle IDs + first status/error line.
+
+    The offload handle is appended AFTER the bounded text, so scanning only the
+    first 4k lost it and the pruned row could never be paged back. Scan the
+    whole content for the engine-generated `tout_...` id; status/error cues stay
+    bounded to the head.
+    """
     cues: list[str] = []
-    handles = _HANDLE_RE.findall(content[:4_000])
+    handles = _HANDLE_RE.findall(content)
     if handles:
         unique_handles = list(dict.fromkeys(handles))[:2]
         cues.append("handles=" + ",".join(unique_handles))

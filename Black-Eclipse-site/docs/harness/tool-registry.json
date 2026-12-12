@@ -1,7 +1,7 @@
 {
-  "digest": "8e20ab544af6d91f",
+  "digest": "c512d18af2abb0d1",
   "manifestVersion": "1",
-  "toolCount": 1173,
+  "toolCount": 1174,
   "tools": [
     {
       "deprecated": false,
@@ -29453,6 +29453,28 @@
       "permission": "read",
       "replacement": null,
       "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Inspect one run by id: status, stop reason, steps/tokens/tool calls, wall clock, output size + truncation flag, the owning task/goal verdict and the artifacts it produced. Read-only.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "runId": {
+            "description": "The run id to inspect.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "name": "run_inspect",
+      "permission": "read",
+      "replacement": null,
+      "risk": "none",
       "version": "1.0.0"
     },
     {

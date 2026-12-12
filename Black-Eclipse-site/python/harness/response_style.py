@@ -67,7 +67,12 @@ _MODULES: tuple[DesignModule, ...] = (
             "never a metric. `timeline` is time-stamped events; an ordered "
             "procedure is `stepper`, not a timeline. Always carry `source` and "
             "`asOf` when the numbers came from a tool, and set `unavailable` "
-            "instead of inventing a value."
+            "instead of inventing a value. In `citations`, `url` is optional and "
+            "only for an address a fetch in this run returned: if you did not "
+            "fetch it, OMIT `url` and put provenance in `source`/`snippet`/"
+            "`retrievedAt` — never a placeholder (`\"(unverified source)\"`, "
+            "`\"#\"`, `\"N/A\"`, the bare domain). A non-URL string drops the "
+            "whole citations block; a missing key renders its evidence."
         ),
         examples=(
             (

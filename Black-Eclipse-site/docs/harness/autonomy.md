@@ -144,6 +144,19 @@ pinned automation/bot runs (`automation/dispatcher.py`).
   `verify_task` — the same authority the chat settlement path uses — and the task
   is completed *before* the goal is marked completed. A judge can say `continue`,
   `blocked` or `wait`; it can never complete a goal on prose alone.
+- **Provenance is not delivery (2026-12-12).** Before a `done` can stand, the
+  record must contain an answer the run actually wrote (`outputRecorded`) and
+  `goals/delivery.answer_delivery_issue` must accept it: empty, cut-off or bare
+  refusal answers are `continue` (or `blocked` at the turn cap), whatever the
+  judge and the evidence ledger say. This is the gate that used to report a goal
+  "done" while its final message ended mid-sentence.
+- **A long goal persists its verdict first.** When a completed turn carries a
+  long answer (or a finance/research/data/code task), `goals/delivery.write_goal_report`
+  writes it to a Markdown artifact before completion is decided and records the
+  `reportArtifact` (`path: artifact://…`) on the goal verdict. A truncated chat
+  message can no longer lose the report; the artifact is the durable copy.
+  `/runs/<id>/status` and the `run_inspect` tool expose the goal verdict, stop
+  reason and artifact ids for an operator.
 
 The **no-progress counter** hashes the verdict, the gate results, the evidence
 handles *and the turn's normalized output*. It is **diagnostic only**: a repeat

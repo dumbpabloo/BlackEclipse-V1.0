@@ -247,6 +247,9 @@ def test_every_prompt_tool_name_is_on_the_allowlist():
             # Chart/response schema field names, not tools.
             "categories", "name", "data", "symbol", "market", "interval",
             "start", "end", "field", "series", "weight",
+            # Citation source fields (url is optional; provenance fields render
+            # without it). These are schema keys, never tool names.
+            "url", "source", "snippet", "retrievedAt",
         }:
             continue
         assert token in allowed, token

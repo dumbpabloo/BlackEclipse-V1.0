@@ -180,7 +180,7 @@ renderer to keep in sync.
 | | `model3d` | interactive **3D model**: a declarative scene graph (`parts[]` with `position`/`rotation`/`scale`, optional `parent` assemblies, `material`/`tone`/`lit`, and geometry as a primitive (`box`/`cylinder`/`cone`/`sphere`/`torus`/`lathe`/`extrude`/`tube`/`gear`) **or a mechanism recipe** (`motor`/`gearbox`/`pump`/`valve`/`gauge`/`tank`/`bearing`/`gear`/`pulley`/`belt-drive`/`frame`/`bracket`/`fan`/`heat-exchanger`/`pcb`/`lever`/`spring`)) compiled to world-space meshes and drawn in an orbitable `ogl` WebGL viewport, with a numbered key, stages and `.glb` download. See ADR-048 and "3D mechanism models" in §3. |
 | Learning | `learning_map` | prerequisite-aware learning roadmap: skills as ordered stages (edges derived from `requires`), each with objectives/exercises/assessment, clickable resource links (type/duration/thumbnail), and a completion toggle that **persists** to `/api/learning/progress` when a `pathId` is present. An "alternatives" action re-enters the agent loop; a compact text outline is the fallback. Built by the Learning Research Engine — never a generated image. |
 | | `timeline` | ordered events with tone dots (alias `execution_timeline`) |
-| | `citations` | numbered sources with host/timestamps (alias `source_list`) |
+| | `citations` | numbered sources with host/timestamps (alias `source_list`). `sources[].url` is **optional and only for an address a fetch in this run actually returned**; provenance belongs in `title`/`source`/`snippet`/`retrievedAt`. A placeholder or non-http(s) string is not a link: normalization deletes the `url` key and keeps the source (previously the invalid field discarded the whole block). |
 | Media | `gallery` | inline internet-image gallery: validated results with a **direct image URL**, responsive 2–4 column grid, lazy loading, larger-image lightbox, source-page attribution, and a broken-image fallback (no invented URLs). `images[].url` must be http(s) — enforced by the contract's `httpUrl` refinement. |
 | Process | `stepper` | numbered steps with per-step status (pending/active/done/error) |
 | | `infographic` | icon cards; `icon` is a semantic key resolved via `lib/response/icons.ts` |
@@ -235,6 +235,14 @@ run to 500 chars because producers attach a short source/citation),
 `timeframe` plus chart-type synonyms (`financial_chart`), and node
 `name`/`title`→`label` / edge `source`/`target`→`from`/`to` (`diagram`,
 `node_graph`).
+
+A citation's optional `url` is also **value-checked during normalization**: an
+absolute http(s) address is kept, while any other value (`"(unverified source)"`,
+`"#"`, `"N/A"`, the bare domain, `javascript:`/`data:`, an empty string) is
+deleted so the source still renders with its `title`/`source`/`snippet`/
+`retrievedAt`. Before sending, `response_validate` warns when it had to drop one
+and tells the producer to delete the key rather than reword it — the draft's
+placeholder is never silently treated as a fetched link.
 
 **Candles and formulas (ADR-H242).** `chart` carries `candlestick`/`ohlc` as
 first-class types, and an OHLC point is `[open, high, low, close]` (the order

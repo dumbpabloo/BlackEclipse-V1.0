@@ -28,7 +28,7 @@ export interface MessageQueue {
   /** Queued count per conversation, for sidebar badges. */
   counts: Record<string, number>;
   /** Resolves to false when the text was empty or the queue is full. */
-  enqueue: (text: string, quote?: MessageQuote, chatId?: string | null) => boolean;
+  enqueue: (text: string, quote?: MessageQuote, chatId?: string | null, attachmentCount?: number) => boolean;
   remove: (id: string) => void;
   update: (id: string, text: string) => void;
   move: (id: string, direction: 'up' | 'down') => void;
@@ -72,10 +72,10 @@ export function useMessageQueue(chatId?: string | null): MessageQueue {
   );
 
   const enqueue = useCallback(
-    (text: string, quote?: MessageQuote, target?: string | null): boolean => {
+    (text: string, quote?: MessageQuote, target?: string | null, attachmentCount?: number): boolean => {
       const resolved = target ?? scopeRef.current ?? '__default__';
       if (!resolved) return false;
-      const item = enqueueStored(resolved, text, quote);
+      const item = enqueueStored(resolved, text, quote, attachmentCount);
       if (!item) return false;
       refresh();
       return true;
