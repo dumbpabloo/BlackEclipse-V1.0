@@ -40,7 +40,7 @@ function WidgetHeader({ icon: Icon, title, hint, provenance }: {
         {hint && <span className="font-mono text-[10px] text-muted-foreground/70">{hint}</span>}
         {provenance && (
           <span className={cn(
-            'rounded border px-1 py-0.5 font-mono text-[10px] font-bold tracking-wide',
+            'rounded border px-1 py-0.5 font-mono text-[10px] font-medium tracking-wide',
             provenance === 'LIVE'
               ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400'
               : 'border-amber-500/25 bg-amber-500/10 text-amber-400',
@@ -58,7 +58,7 @@ function Unavailable({ title, detail, icon }: { title: string; detail?: string; 
     <div className="flex h-full flex-col p-4">
       <WidgetHeader icon={icon} title={title} provenance="UNAVAILABLE" />
       <div className="flex flex-1 items-center justify-center text-center">
-        <p className="max-w-[28ch] text-xs italic text-amber-400/80">{detail || 'UNAVAILABLE — no data source configured.'}</p>
+        <p className="max-w-[28ch] text-xs text-amber-400/80">{detail || 'UNAVAILABLE — no data source configured.'}</p>
       </div>
     </div>
   );
@@ -135,7 +135,7 @@ export function DataTableWidget({ placement }: { placement: WidgetPlacement }) {
       <WidgetHeader icon={Table2} title={title} hint={rows.length ? `${rows.length} rows` : undefined} provenance={data.provenance} />
       {rows.length === 0 ? (
         <div className="flex flex-1 items-center justify-center py-8 text-center">
-          <p className="text-xs italic text-muted-foreground/70">No rows.</p>
+          <p className="text-xs text-muted-foreground/70">No rows.</p>
         </div>
       ) : (
         <>
@@ -222,8 +222,8 @@ export function MetricCardWidget({ placement }: { placement: WidgetPlacement }) 
     <div className="flex h-full flex-col p-4">
       <WidgetHeader icon={Activity} title={title} provenance={data.provenance} />
       <div className="flex flex-1 flex-col justify-center rounded-xl glass-card-subtle p-4">
-        <p className="truncate text-[10px] font-bold tracking-normal text-muted-foreground">{label}</p>
-        <p className={cn('mt-1.5 truncate font-mono text-2xl font-bold', tone)}>{display}</p>
+        <p className="truncate text-[10px] font-medium tracking-normal text-muted-foreground">{label}</p>
+        <p className={cn('mt-1.5 truncate font-mono text-2xl font-medium', tone)}>{display}</p>
         {source && <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground/60">{source}</p>}
       </div>
     </div>

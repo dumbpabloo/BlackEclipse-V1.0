@@ -78,7 +78,7 @@ function renderPrimitive(primitive: SdkWidgetPrimitive, placement: WidgetPlaceme
     case 'clock': return <ClockWidget placement={placement} />;
     default:
       return (
-        <div className="flex h-full items-center justify-center p-4 text-center text-xs italic text-amber-400/80">
+        <div className="flex h-full items-center justify-center p-4 text-center text-xs text-amber-400/80">
           UNAVAILABLE — unknown SDK widget primitive.
         </div>
       );

@@ -71,7 +71,7 @@ export function MarkdownWidget({ placement }: { placement: WidgetPlacement }) {
     <div className="flex h-full flex-col p-4">
       <Header icon={FileText} title={str((placement.config ?? {}).title) || 'Markdown'} />
       <div className="flex-1 overflow-y-auto custom-scrollbar">
-        {text ? <MarkdownBody text={text} /> : <p className="text-xs italic text-muted-foreground/70">No content.</p>}
+        {text ? <MarkdownBody text={text} /> : <p className="text-xs text-muted-foreground/70">No content.</p>}
       </div>
     </div>
   );
@@ -93,7 +93,7 @@ export function ListWidget({ placement }: { placement: WidgetPlacement }) {
       <div className="flex h-full flex-col p-4">
         <Header icon={List} title={title} />
         <div className="flex flex-1 items-center justify-center text-center">
-          <p className="max-w-[28ch] text-xs italic text-amber-400/80">{data?.detail || 'UNAVAILABLE — no data source configured.'}</p>
+          <p className="max-w-[28ch] text-xs text-amber-400/80">{data?.detail || 'UNAVAILABLE — no data source configured.'}</p>
         </div>
       </div>
     );
@@ -103,13 +103,13 @@ export function ListWidget({ placement }: { placement: WidgetPlacement }) {
     <div className="flex h-full flex-col p-4">
       <Header icon={List} title={title} hint={rows.length ? `${rows.length} items` : undefined} />
       {rows.length === 0 ? (
-        <p className="py-6 text-center text-xs italic text-muted-foreground/70">No items.</p>
+        <p className="py-6 text-center text-xs text-muted-foreground/70">No items.</p>
       ) : (
         <div className="flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-1.5">
           {rows.map((row, i) => (
             <div key={i} className="rounded-xl glass-card-subtle px-3 py-2">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate font-mono text-xs font-bold text-foreground">
+                <span className="truncate font-mono text-xs font-medium text-foreground">
                   {String(row[columns[0]?.key] ?? '—')}
                 </span>
                 {columns[1] && <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{String(row[columns[1].key] ?? '')}</span>}
@@ -140,7 +140,7 @@ export function StatusIndicatorWidget({ placement }: { placement: WidgetPlacemen
     <div className="flex h-full flex-col p-4">
       <Header icon={HeartPulse} title={str(cfg.title) || 'Status'} />
       <div className="flex flex-1 items-center justify-center">
-        <span className={cn('rounded-full border px-3 py-1 font-mono text-xs font-bold tracking-wide', STATUS_STYLE[status] ?? STATUS_STYLE.unknown)}>
+        <span className={cn('rounded-full border px-3 py-1 font-mono text-xs font-medium tracking-wide', STATUS_STYLE[status] ?? STATUS_STYLE.unknown)}>
           {label}
         </span>
       </div>
@@ -156,7 +156,7 @@ export function EmptyStateWidget({ placement }: { placement: WidgetPlacement }) 
     <div className="flex h-full flex-col p-4">
       <Header icon={Inbox} title={str(cfg.title) || 'Nothing here'} />
       <div className="flex flex-1 items-center justify-center text-center">
-        <p className="max-w-[30ch] text-xs italic text-muted-foreground/70">{str(cfg.message) || 'A deliberate empty placeholder.'}</p>
+        <p className="max-w-[30ch] text-xs text-muted-foreground/70">{str(cfg.message) || 'A deliberate empty placeholder.'}</p>
       </div>
     </div>
   );
@@ -168,7 +168,7 @@ export function ErrorStateWidget({ placement }: { placement: WidgetPlacement }) 
     <div className="flex h-full flex-col p-4">
       <Header icon={AlertTriangle} title={str(cfg.title) || 'Something went wrong'} />
       <div className="flex flex-1 items-center justify-center text-center">
-        <p className="max-w-[30ch] text-xs italic text-amber-400/80">{str(cfg.message) || 'A recoverable error placeholder.'}</p>
+        <p className="max-w-[30ch] text-xs text-amber-400/80">{str(cfg.message) || 'A recoverable error placeholder.'}</p>
       </div>
     </div>
   );
