@@ -6,6 +6,17 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **fix(ci): unblock the phase-0 reliability PR.** The new UI-runtime
+  registries stored heterogeneous renderers as `any`, which failed `eslint`; they
+  now erase to `Record<string, unknown>` with explicit `unknown` casts, preserving
+  the public generic APIs. The landed goal/introspection work also moved three
+  harness modules past their size pins, so `test_size_budget.py` re-pins
+  `agents.py` 1233→1238 and `service.py` 2163→2165 and adds
+  `goals/goal_runtime.py` at 1224, each with its split candidate recorded.
+  Tests: `ui-runtime.test.ts`, `test_size_budget.py`; `npx eslint .` reports
+  0 errors. no doc change — lint typing and measured size pins, contracts
+  unchanged.
+
 - **feat(ui-runtime): Phase 1–5 out-of-band Intelligent UI foundation (CopilotKit REA).**
   Added Python `EventFinalizer` (`python/harness/event_finalizer.py`, wired into
   `run_stream.py`), AG-UI-aligned out-of-band UI event emitters
