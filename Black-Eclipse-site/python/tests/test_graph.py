@@ -1048,7 +1048,7 @@ class _TransientFailureModel(ScriptedModel):
 
     async def ainvoke(self, messages):
         self.calls += 1
-        if self.calls <= 2:  # astream fails, then its ainvoke fallback fails
+        if self.calls <= 1:  # the first stream attempt is a 429
             raise RuntimeError("429 rate limit exceeded")
         return AIMessage(content="recovered after a retry")
 
@@ -1074,7 +1074,7 @@ async def test_transient_provider_error_is_retried_inside_the_graph(monkeypatch,
 
     assert result.status == "completed"
     assert result.output == "recovered after a retry"
-    assert model.calls == 3  # two failed calls, then the successful one
+    assert model.calls == 2  # one failed stream attempt, then the successful one
     retries = [e for e in store.list_events("run_test") if e["type"] == "model.retry"]
     assert len(retries) == 1
     assert retries[0]["data"]["errorClass"] == "rate_limit"

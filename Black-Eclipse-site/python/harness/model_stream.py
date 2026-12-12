@@ -33,6 +33,33 @@ def _chunk_idle_timeout_s(override: float | None = None) -> float:
         return DEFAULT_CHUNK_IDLE_TIMEOUT_S
 
 
+def _streaming_unsupported(exc: BaseException) -> bool:
+    """True only when the failure means "this model cannot stream".
+
+    The streaming path is best-effort, but the fallback is a SECOND full model
+    call. Anything that looks like a provider verdict (auth, rate limit, bad
+    request, overflow, server error) must be raised, not retried blindly.
+    """
+    if isinstance(exc, (NotImplementedError, AttributeError)):
+        # `AttributeError`: no `astream` on the model object at all.
+        return True
+    try:
+        from .model_runtime.errors import ErrorClass, classify_exception  # noqa: PLC0415
+
+        error_class = classify_exception(exc).error_class
+    except Exception:  # noqa: BLE001 - classification is advisory only
+        return False
+    if error_class is not ErrorClass.INVALID_REQUEST:
+        return False
+    # A 400 that explicitly names streaming support is the one rejection that
+    # is a capability statement rather than a request problem.
+    text = str(exc).lower()
+    return "stream" in text and any(
+        marker in text
+        for marker in ("not supported", "unsupported", "does not support", "not implemented")
+    )
+
+
 async def ainvoke_streaming(
     model: Any,
     messages: list[BaseMessage],
@@ -162,15 +189,12 @@ async def ainvoke_streaming(
     except (asyncio.TimeoutError, asyncio.CancelledError):
         raise
     except Exception as exc:  # noqa: BLE001 - not all models implement astream
-        # A real provider rejection must NOT be retried as "streaming is
-        # unsupported": that hides a context overflow and makes a second call.
-        try:
-            from .model_runtime.errors import ErrorClass, classify_exception  # noqa: PLC0415
-
-            if classify_exception(exc).error_class is ErrorClass.CONTEXT_OVERFLOW:
-                raise
-        except ImportError:  # pragma: no cover - defensive only
-            pass
+        # Only a model that CANNOT stream may fall back to a second, full call.
+        # A real provider rejection (401/403/429/400/5xx) must surface: retrying
+        # it silently doubles latency, bypasses the circuit breaker and skips
+        # credential rotation — and hides a context overflow as a "no stream".
+        if not _streaming_unsupported(exc):
+            raise
         return await await_bounded(model.ainvoke(messages), timeout_s)
 
 

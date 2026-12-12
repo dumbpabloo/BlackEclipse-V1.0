@@ -1335,8 +1335,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
             return "agent"
         # C4: an evidence failure outranks the final answer; the replan node
         # clears the draft and sends the model back with the missing evidence.
-        if state.get("replan_needed"):
-            return "replan"
+        if state.get("replan_needed") and replan_budget is not None:
+            return "replan"  # only wired with a budget; else the route is unmapped
         if state.get("final") is not None:
             return END
         last = state["messages"][-1]
