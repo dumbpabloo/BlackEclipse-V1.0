@@ -1,11 +1,13 @@
 // Fast feedback lane: typecheck, then only the tests reachable from the files
 // you actually edited in your working tree.
 //
-// WHY this exists: `npm run test` is 554 vitest files + the Python harness suite
-// + the eval floors. Measured on a dev machine, vitest alone is ~160s and the
-// breakdown is import 1325s (summed across workers) vs tests 67s — i.e. the cost
-// is re-importing the agent tool registry for tests your change cannot affect.
-// While iterating, only the affected tests are informative.
+// WHY this exists: `npm run test` is 669 vitest files + the Python harness suite
+// + the eval floors. Measured on a dev machine (2026-12-12), vitest alone is
+// ~70s wall and the breakdown is import ~300s (summed across workers) vs tests
+// ~90s — i.e. most of the cost is re-importing app modules for tests your change
+// cannot affect. While iterating, only the affected tests are informative.
+// For a persistent loop use `npm run test:watch` (vitest --changed), which
+// re-runs just the tests touching the files you save.
 //
 // This is NOT a replacement for the gate. `npm run test` + `npx tsc --noEmit`
 // are still required before a change is reported complete (AGENTS.md); this
@@ -41,7 +43,7 @@ const ts = under(changed.files, "src/", ".ts", ".tsx");
 const py = under(changed.files, "python/", ".py");
 const memory = py.filter((file) => file.startsWith("python/harness/eclipse_memory/"));
 
-// Typecheck first: 16s on this machine, and it catches the class of break the
+// Typecheck first: ~20s on this machine, and it catches the class of break the
 // tests miss (a changed type rippling into a file no test imports).
 console.log("[fast] tsc --noEmit");
 if ((run("npx", ["tsc", "--noEmit"]).status ?? 1) !== 0) {
