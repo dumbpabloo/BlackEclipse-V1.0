@@ -125,6 +125,7 @@ if (!fromRelease) {
 }
 
 let exists = false;
+let existingAssets = new Map();
 const releaseProbe = gh(["release", "view", tag, "--json", "isDraft,assets"], true);
 if ((releaseProbe.status ?? 1) === 0) {
   const existingRelease = JSON.parse(releaseProbe.stdout);
@@ -132,6 +133,9 @@ if ((releaseProbe.status ?? 1) === 0) {
     fail(`${tag} is already published. Bump the version instead of republishing it.`);
   }
   exists = true;
+  for (const asset of existingRelease.assets || []) {
+    if (asset && asset.name) existingAssets.set(asset.name, asset.size || 0);
+  }
 }
 
 // --- collect the assets -----------------------------------------------------
@@ -209,18 +213,26 @@ if (!fromRelease) {
       run("gh", args);
       exists = true;
     }
-    console.log("[release-publish] uploading the prebuilt assets to the draft…");
     // Both the Windows and macOS artifacts carry `packs/manifest.json`; a
     // release asset is keyed by NAME, so upload one file per basename.
+    // Skip any asset already attached to the draft with the exact same size
+    // (the release train uploads them directly inside GitHub Actions).
     const uploads = [];
     const seenNames = new Set();
     for (const file of [setupPath, buildPath, dmgPath, ...extraUploads].filter(Boolean)) {
       const base = path.basename(file);
       if (seenNames.has(base)) continue;
       seenNames.add(base);
+      const localSize = fs.statSync(file).size;
+      if (existingAssets.get(base) === localSize) continue;
       uploads.push(file);
     }
-    run("gh", ["release", "upload", tag, ...uploads, "--clobber"]);
+    if (uploads.length > 0) {
+      console.log(`[release-publish] uploading ${uploads.length} missing/changed asset(s) to the draft…`);
+      run("gh", ["release", "upload", tag, ...uploads, "--clobber"]);
+    } else {
+      console.log("[release-publish] all assets are already attached to the draft — skipping re-upload");
+    }
   }
 } else {
   console.log(`[release-publish] using the existing draft ${tag}…`);

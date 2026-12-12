@@ -49,9 +49,16 @@ const nextConfig: NextConfig = {
     return rules;
   },
   experimental: {
-    // The icon surface re-exports ~250 icons from a 9k-icon barrel. Without
-    // this, the full icon definition set (~1.5 MB) lands in the boot chunk.
-    optimizePackageImports: ["@phosphor-icons/react"],
+    // Barrel-heavy libraries: rewrite named imports to direct module paths so
+    // the bundler doesn't traverse thousands of unused exports on every build.
+    optimizePackageImports: [
+      "@phosphor-icons/react",
+      "@base-ui/react",
+      "echarts",
+      "@tiptap/react",
+      "@xyflow/react",
+      "lowlight",
+    ],
     // NOTE: do not enable `turbopackPersistentCaching` here. The desktop pins
     // the stable Next.js line (15.5.x), where that experimental flag is rejected
     // at boot ("can only be enabled when using the latest canary version") and

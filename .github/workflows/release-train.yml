@@ -62,7 +62,8 @@ jobs:
     uses: ./.github/workflows/desktop-release.yml
     with:
       ref: ${{ github.sha }}
-      upload_release: false
+      tag: ${{ needs.meta.outputs.tag }}
+      upload_release: true
       offline_installer: false
       smoke_tests: true
       publish: false

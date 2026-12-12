@@ -129,6 +129,17 @@ supervisor's readiness probe; `/health` remains the diagnostic document. The
 probe budget is 30 s, because the full document was measured at 20+ s under a
 concurrent build and used to be mistaken for a dead runtime.
 
+**A cold live session can look like a dead service.** The shell's mid-session
+watchdog (`desktop/src-tauri/src/main.rs`: `WATCHDOG_INTERVAL` 15 s ×
+`WATCHDOG_MISSES` 3) gives a server **45 seconds** to answer `/api/updates`; after
+that it shows the branded "SERVICE STOPPED" screen and stops the tree it owns.
+That budget fits a production server (measured 0.58 s) but not a cold `next dev`
+route compile on a loaded 16 GB host — 2026-12-11, `/api/setup` took 39.6 s and
+`/api/sdk/app` 23 s, so three probes missed and the app was branded offline while
+it was in fact still compiling. Live mode is therefore for quick edits once
+routes are warm; a cold session may show the offline card and "Try again"
+recovers. Use the production build for anything that must stay up.
+
 **The browser lane is deleted, not just gated.** `npm run dev`, `up`, `start`,
 `proxy`, `setup:hostname`, `setup:tls`, `web-guard.js`, `local-host.js`,
 `local-proxy*.js`, `start-desktop.js`, `start-eclipse.vbs`, `lib/profiles.js`,
@@ -210,6 +221,50 @@ less heap). A production build that OOMs is not an update bug: check
 inherits this same ceiling because it runs `npm run build` on the user's machine;
 the normal path downloads the release's prebuilt build instead of compiling, and
 a packaged install does not build at all (see `docs/UPDATES.md`).
+
+**A build can also wedge, and that is not a slow build.** On 2026-12-11 a
+Turbopack compile stopped producing output and files 11 seconds in and then sat
+at **0% CPU with a frozen heap indefinitely**, while `desktop:refresh` waited on
+the lock. Nothing failed, so the only signal was silence — and the lock's
+45-minute backstop is the wrong instrument because it cannot tell a dead compile
+from a busy one. **It is not this app's source.** The same hang reproduces on a
+worktree of the previous commit, with 10 GB of free RAM, and it is an upstream
+Turbopack defect in production builds of large graphs: the chunk merger forms a
+reference cycle between content-hashed async chunks and parks forever
+(vercel/next.js#97396, #97398, #92405 — the same 0% CPU signature). `next dev`
+is lazy per route and unaffected, which is why `desktop:live` works while
+`next build --turbopack` does not. `build()` now runs `next build` via `spawn`
+(not `execSync`, which blocks the event loop so no timer can fire) and watches
+two liveness signals:
+
+- **output** on stdout/stderr, and
+- **directory mtimes** under the dist dir (`build`, `server`, `static`,
+  `turbopack`, `cache`) — Turbopack adds/removes entries constantly, so one
+  `stat` per probe is enough without walking a multi-GB tree.
+
+Silence on **both** for `BE_BUILD_STALL_MS` (default 8 minutes) means a wedge:
+the watchdog prints the last output lines, kills the whole process tree
+(`taskkill /F /T` on Windows), and **retries once with webpack** — the slower
+compiler that completes where Turbopack deadlocks (~9 minutes here). So a wedge
+costs the failed attempt plus a webpack compile, not a lost build.
+`BE_BUILD_NO_FALLBACK=1` disables the retry; a genuine compile error is never
+retried. Policy lives in `scripts/lib/build-stall.js` (pure, unit-tested by
+`src/lib/desktop/build-stall.test.ts`), and the retry decision is
+`shouldRetryWithWebpack()` in `scripts/lib/server.js`.
+
+**A dead build's `.next` is discarded, never reused.** A killed build leaves a
+dist dir with no `BUILD_ID`; on Windows the half-written tree then fails the
+next compile with `EPERM: scandir …` or wedges it on a corrupt Turbopack cache —
+which is exactly how one failure became three. `build()` and
+`scripts/desktop-build.js` now delete such a dist dir *before* compiling. It is
+safe by construction: `next start` cannot serve a build with no `BUILD_ID`.
+
+If a build does wedge, the useful next step is **not** another `desktop:refresh`:
+the fallback above already re-runs it on webpack. Iteration does not depend on a
+production build at all — `npm run desktop:live` serves the same source with hot
+reload — but see the watchdog caveat below: a cold dev compile can be slower than
+the shell's patience. Bumping `next` to a release carrying the upstream Turbopack
+fix is the real cure and makes the webpack fallback unnecessary.
 
 **Build freshness is one hash, so the build must land where the hash lives.**
 `build()` records the source hash in `.next/.build-hash` and `needsBuild()`
