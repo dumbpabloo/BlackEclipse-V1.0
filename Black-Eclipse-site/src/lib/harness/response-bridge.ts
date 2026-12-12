@@ -30,6 +30,17 @@ const MAX_VALIDATE_CHARS = 200_000;
 // deliberately dense small document may still be fine.
 const INLINE_NUMBER_BUDGET = 400;
 
+/** Only an absolute http(s) address is a link; anything else is NOT a URL. */
+function isHttpUrl(value: unknown): boolean {
+  if (typeof value !== "string" || !value.trim()) return false;
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 /** Count numeric leaves in the drafted payload (the truncation risk signal). */
 function countInlineNumbers(value: unknown): number {
   if (typeof value === "number") return Number.isFinite(value) ? 1 : 0;
@@ -101,6 +112,19 @@ function responseWarnings(value: unknown): string[] {
             "declare the axis ONCE (`categories` in the simple form) and give each series `data` only.",
         );
       }
+    }
+    if (block.type === "citations" && Array.isArray(block.sources)) {
+      block.sources.forEach((source, index) => {
+        if (!source || typeof source !== "object") return;
+        const url = (source as Record<string, unknown>).url;
+        if (url === undefined || isHttpUrl(url)) return;
+        warnings.push(
+          `citations source #${index + 1} has a \`url\` that is not an absolute http(s) URL; ` +
+            "it will be OMITTED from the rendered source. Delete the `url` key entirely " +
+            "(never use a placeholder such as \"(unverified source)\", \"#\", \"N/A\" or the " +
+            "bare domain) and keep `title`/`source`/`snippet`/`retrievedAt`.",
+        );
+      });
     }
     if (Array.isArray(block.blocks)) block.blocks.forEach(visit);
     if (Array.isArray(block.tabs)) {

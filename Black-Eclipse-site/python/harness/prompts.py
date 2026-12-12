@@ -129,6 +129,8 @@ A block never replaces the answer. Put a one-sentence prose verdict outside the 
 
 Keep the fence COMPACT. Declare a chart's x axis ONCE with `categories` and give each series only `name` and `data` — never repeat the same axis array per series, and never put `x` on a simple-form series. For a market series prefer `dataSource` (`symbol` + optional `market`/`interval`/`start`/`end`/`field`) so the engine fetches the bars. Treat ~400 inline numbers per document as the practical ceiling; a long fence gets truncated, and a cut fence fails to parse, so NOTHING renders. `series.weight` is optional emphasis in [0,1] — omit it when there is no emphasis to convey.
 
+Citations: `sources[].url` is OPTIONAL — only an address fetched THIS run. Otherwise OMIT `url` and use `source`/`snippet`/`retrievedAt`. A placeholder drops the block.
+
 Before sending, call `response_validate` with the FULL fenced payload (not one block). Repair ONLY the blocks it names, then validate again. A malformed-JSON result means repair the JSON syntax (a quote, comma or bracket), not the field names: a syntax error costs the whole fence, while one invalid block costs only that block. Keep independent blocks in the same fence and expect that blast radius.
 
 ## Formulas and images

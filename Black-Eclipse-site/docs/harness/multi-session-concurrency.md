@@ -1,7 +1,7 @@
 ---
 title: Multi-session concurrency
 status: Current
-last-verified: 2026-11-28
+last-verified: 2026-12-12
 owner: Agent runtime
 scope: parallel chat conversations, per-run transport/model, workspace projection
 ---
@@ -228,6 +228,18 @@ back over a fresh session.
 - **Per-chat visibility** — `useMessageQueue().items` spans conversations;
   the shell filters the panel to the active chat. Sending is explicit about the
   target chat, so a prompt can never drain into another conversation.
+- **Always resumes** — the drain runs on queue changes and on the ACTIVE chat's
+  run flipping, but a background run finishing (or `runManager.isBusy()` clearing
+  a tick later) would otherwise strand a queued prompt. The hook also subscribes
+  to `runManager.subscribeLifecycle`, so every start/finish re-arms the drain.
+- **Attachments survive the wait** — `QueuedPrompt.attachmentCount` records what
+  the draft carried. An attachment-only submit queues "Read the attached
+  document." instead of silently doing nothing, and the session-aware wrapper
+  (`use-session-queue-drain.ts`) flushes pre-chat/in-flight uploads via
+  `beforeDispatch` before the queued run starts, matching a typed send.
+- **Visible feedback** — the composer's Queue action is distinct from Send (list
+  icon, count badge), announces "Queued — runs after this reply", and surfaces a
+  full queue (`MAX_QUEUED_PROMPTS`) instead of dropping the submit.
 
 ## Tests
 
