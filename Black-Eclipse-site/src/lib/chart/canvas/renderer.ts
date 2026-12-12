@@ -436,8 +436,12 @@ function drawPrice(
     const bodyTop = Math.min(yOpen, yClose);
     const bodyHeight = Math.max(1, Math.abs(yClose - yOpen));
     ctx.fillStyle = color;
-    // Footprint mode keeps the body as a faint context behind the clusters.
-    ctx.globalAlpha = input.showFootprint && input.footprint ? 0.18 : 1;
+    // Footprint mode keeps the body as a faint context behind the clusters,
+    // but only on bars that actually have a matching footprint column.
+    const hasFootprintCol = Boolean(
+      input.showFootprint && input.footprint && columnForBucket(input.footprint, barTimestamp(bar))
+    );
+    ctx.globalAlpha = hasFootprintCol ? 0.18 : 1;
     ctx.fillRect(
       Math.round(x - widths.body / 2),
       Math.round(bodyTop),
@@ -499,6 +503,14 @@ function drawSeries(
   });
 }
 
+function barTimestamp(bar: PriceBar): number {
+  if (typeof bar.time === 'number' && Number.isFinite(bar.time)) return bar.time;
+  if (!bar.date) return Number.NaN;
+  return bar.date.includes('T') || bar.date.includes(' ')
+    ? Date.parse(bar.date)
+    : Date.parse(`${bar.date}T00:00:00Z`);
+}
+
 function drawFootprint(
   ctx: CanvasRenderingContext2D,
   input: RenderInput,
@@ -518,73 +530,103 @@ function drawFootprint(
   for (let i = first; i <= last; i++) {
     const bar = bars[i];
     if (!bar) continue;
-    const time = bar.time ?? Date.parse(`${bar.date}T00:00:00Z`);
+    const time = barTimestamp(bar);
     if (!Number.isFinite(time)) continue;
     const column = columnForBucket(feed, time);
     if (column) pairs.push({ index: i, column });
   }
   if (pairs.length === 0) return;
 
-  let maxCell = 1;
-  for (const { column } of pairs) {
-    for (const level of column.levels) maxCell = Math.max(maxCell, level.buy, level.sell);
-  }
-
   const columnWidth = Math.max(2, input.spacing - 3);
   const half = columnWidth / 2;
+  const wantText = columnWidth >= 44;
+  // Coalesce sub-pixel price rows so bid×ask numbers never overlap when zoomed
+  // in and dense ticks stay readable when zoomed out.
+  const coalescePx = wantText ? 10.5 : 5.5;
+
+  type CoalescedRow = { y: number; buy: number; sell: number; isPoc: boolean };
+  const built: Array<{ index: number; column: NonNullable<ReturnType<typeof columnForBucket>>; rows: CoalescedRow[] }> = [];
+  let maxCell = 1;
 
   for (const { index, column } of pairs) {
+    const rows: CoalescedRow[] = [];
+    for (const level of column.levels) {
+      const y = yFor(pane, level.price);
+      const isPoc = column.poc != null && Math.abs(level.price - column.poc) < (feed.step || 1e-6) * 0.51;
+      const lastRow = rows[rows.length - 1];
+      if (lastRow && Math.abs(lastRow.y - y) < coalescePx) {
+        lastRow.buy += level.buy;
+        lastRow.sell += level.sell;
+        if (isPoc) lastRow.isPoc = true;
+      } else {
+        rows.push({ y, buy: level.buy, sell: level.sell, isPoc });
+      }
+    }
+    for (const row of rows) {
+      maxCell = Math.max(maxCell, row.buy, row.sell);
+    }
+    built.push({ index, column, rows });
+  }
+
+  for (const { index, column, rows } of built) {
     const x = xFor(index);
     const left = x - half;
     const right = x + half;
-
-    // Coalesce sub-pixel price rows: a $0.01 tick on a $2.50 range is ~1 px,
-    // which cannot be read. Neighbouring levels within one row are merged, like
-    // flowsurface's pixel-row footprint mode.
-    const rows: Array<{ y: number; buy: number; sell: number }> = [];
-    for (const level of column.levels) {
-      const y = yFor(pane, level.price);
-      const last = rows[rows.length - 1];
-      if (last && Math.abs(last.y - y) < 5.5) {
-        last.buy += level.buy;
-        last.sell += level.sell;
-      } else {
-        rows.push({ y, buy: level.buy, sell: level.sell });
-      }
-    }
-    const rowGap = rows.length > 1 ? Math.abs(rows[1].y - rows[0].y) : 10;
-    const rowHeight = Math.max(1, Math.min(9, rowGap - 0.5));
-    const showText = columnWidth >= 44 && rowGap >= 6;
+    const rowHeight = Math.max(2, Math.min(wantText ? 9.5 : 6, coalescePx - 1));
 
     for (const row of rows) {
-      const sellWidth = Math.max(row.sell > 0 ? 1 : 0, Math.min(1, row.sell / maxCell) * (half - 1));
-      const buyWidth = Math.max(row.buy > 0 ? 1 : 0, Math.min(1, row.buy / maxCell) * (half - 1));
-      ctx.globalAlpha = 0.7;
+      const sellWidth = row.sell > 0 ? Math.max(1, Math.min(1, row.sell / maxCell) * (half - 1)) : 0;
+      const buyWidth = row.buy > 0 ? Math.max(1, Math.min(1, row.buy / maxCell) * (half - 1)) : 0;
+      const sellImbalance = row.sell > 0 && row.sell >= Math.max(1e-9, row.buy) * 3;
+      const buyImbalance = row.buy > 0 && row.buy >= Math.max(1e-9, row.sell) * 3;
+
       if (row.sell > 0) {
+        ctx.globalAlpha = sellImbalance ? 0.88 : 0.55;
         ctx.fillStyle = input.theme.down;
-        ctx.fillRect(Math.round(left + half - 1 - sellWidth), Math.round(row.y - rowHeight / 2), Math.max(1, Math.round(sellWidth)), Math.max(1, Math.round(rowHeight)));
+        ctx.fillRect(
+          Math.round(left + half - 1 - sellWidth),
+          Math.round(row.y - rowHeight / 2),
+          Math.max(1, Math.round(sellWidth)),
+          Math.max(1, Math.round(rowHeight))
+        );
       }
       if (row.buy > 0) {
+        ctx.globalAlpha = buyImbalance ? 0.88 : 0.55;
         ctx.fillStyle = input.theme.up;
-        ctx.fillRect(Math.round(right - half + 1), Math.round(row.y - rowHeight / 2), Math.max(1, Math.round(buyWidth)), Math.max(1, Math.round(rowHeight)));
+        ctx.fillRect(
+          Math.round(right - half + 1),
+          Math.round(row.y - rowHeight / 2),
+          Math.max(1, Math.round(buyWidth)),
+          Math.max(1, Math.round(rowHeight))
+        );
+      }
+      if (row.isPoc) {
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = input.theme.series[1];
+        ctx.lineWidth = 1;
+        ctx.strokeRect(
+          crisp(left),
+          crisp(row.y - rowHeight / 2),
+          Math.max(2, Math.round(columnWidth)),
+          Math.max(2, Math.round(rowHeight))
+        );
       }
       ctx.globalAlpha = 1;
-      if (showText) {
-        setFont(ctx, input.theme, 7, 600);
-        drawText(ctx, formatCompact(row.sell), x - 2, row.y, input.theme.textDim, 'right');
-        drawText(ctx, formatCompact(row.buy), x + 2, row.y, input.theme.textDim, 'left');
+      if (wantText) {
+        setFont(ctx, input.theme, 7.5, sellImbalance ? 700 : 500);
+        drawText(ctx, formatCompact(row.sell), x - 2, row.y, sellImbalance ? input.theme.text : input.theme.textDim, 'right');
+        setFont(ctx, input.theme, 7.5, buyImbalance ? 700 : 500);
+        drawText(ctx, formatCompact(row.buy), x + 2, row.y, buyImbalance ? input.theme.text : input.theme.textDim, 'left');
       }
     }
-    if (column.poc != null) {
-      const y = crisp(yFor(pane, column.poc));
-      ctx.strokeStyle = input.theme.series[1];
-      ctx.globalAlpha = 0.85;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(left, y);
-      ctx.lineTo(right, y);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
+
+    // Per-candle delta footer when zoomed in enough to read.
+    if (wantText && rows.length > 0) {
+      const bottomY = Math.min(pane.rect.y + pane.rect.height - 8, Math.max(...rows.map((r) => r.y)) + rowHeight + 5);
+      const deltaSign = column.delta > 0 ? '+' : '';
+      const deltaColor = column.delta > 0 ? input.theme.up : column.delta < 0 ? input.theme.down : input.theme.textDim;
+      setFont(ctx, input.theme, 7.5, 600);
+      drawText(ctx, `Δ ${deltaSign}${formatCompact(column.delta)}`, x, bottomY, deltaColor, 'center');
     }
   }
 }

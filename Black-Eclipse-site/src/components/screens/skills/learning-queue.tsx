@@ -85,11 +85,11 @@ export function LearningQueue({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-semibold text-foreground">{candidate.title}</span>
-                    <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-bold tracking-wide text-primary">
+                    <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-medium tracking-wide text-primary">
                       {TYPE_LABEL[candidate.candidateType] ?? candidate.candidateType}
                     </span>
                     <span className={cn(
-                      "rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide",
+                      "rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-wide",
                       candidate.status === "new" ? "border-sky-400/30 bg-sky-400/10 text-sky-300"
                       : candidate.status === "rejected" ? "border-rose-400/30 bg-rose-400/10 text-rose-300"
                       : candidate.status === "drafted" ? "border-violet-400/30 bg-violet-400/10 text-violet-300"
@@ -171,7 +171,7 @@ export function LearningQueue({
 function Field({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="rounded-xl border border-border/20 bg-background/30 p-2.5">
-      <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal font-medium text-muted-foreground">{label}</p>
       <p className="mt-1 text-[11px] text-foreground leading-relaxed">{value || "—"}</p>
     </div>
   );

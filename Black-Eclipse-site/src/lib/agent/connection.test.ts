@@ -184,6 +184,93 @@ describe("probeModels auth", () => {
     expect(result.message).toContain("rejected the key");
   });
 
+  it("reports a workspace entitlement refusal as NOT_ENTITLED, not a bad key", async () => {
+    // The real OpenCode Go answer to a valid key whose workspace has no Go plan.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse(
+          {
+            error: {
+              type: "permission_error",
+              message:
+                "This workspace doesn't have OpenCode Go. Subscribe at https://opencode.ai/console/org_test/go, or use an API key from a workspace that has Go.",
+            },
+            metadata: { workspace: "org_test", reason: "none" },
+          },
+          403,
+        ),
+      ),
+    );
+    const result = await probeModels({
+      provider: {
+        id: "opencode-go",
+        name: "OpenCode Go",
+        description: "",
+        protocol: "openai",
+        authStyle: "bearer",
+        baseUrl: "https://opencode.ai/inference/go/openai/v1",
+        model: "kimi-k3",
+        modelsUrl: "https://opencode.ai/inference/go/v1/models",
+        sessionHeader: "x-opencode-session",
+        tier: "paid",
+      },
+      baseUrl: "https://opencode.ai/inference/go/openai/v1",
+      apiKey: "oc_sk_test_key",
+      model: "kimi-k3",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe("NOT_ENTITLED");
+    expect(result.message).toContain("doesn't have OpenCode Go");
+    // The remedy is subscribing / switching workspace, never re-copying the key.
+    expect(result.message).not.toContain("rejected the key");
+  });
+
+  it("keeps a 403 without an explanation as a rejected key", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("Forbidden", { status: 403 })));
+    const result = await probeModels({
+      provider: {
+        id: "openai",
+        name: "OpenAI",
+        description: "",
+        protocol: "openai",
+        authStyle: "bearer",
+        baseUrl: "https://api.openai.com/v1",
+        model: "gpt-4o-mini",
+        tier: "paid",
+      },
+      baseUrl: "https://api.openai.com/v1",
+      apiKey: "sk-test-key",
+      model: "gpt-4o-mini",
+    });
+    expect(result.code).toBe("KEY_REJECTED");
+    expect(result.message).toContain("Forbidden");
+  });
+
+  it("reports a 402 balance refusal as NOT_ENTITLED", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ error: { message: "This request requires more credits." } }, 402)),
+    );
+    const result = await probeModels({
+      provider: {
+        id: "openrouter",
+        name: "OpenRouter",
+        description: "",
+        protocol: "openai",
+        authStyle: "bearer",
+        baseUrl: "https://openrouter.ai/api/v1",
+        model: "openai/gpt-4o-mini",
+        tier: "paid",
+      },
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "sk-or-v1-test",
+      model: "openai/gpt-4o-mini",
+    });
+    expect(result.code).toBe("NOT_ENTITLED");
+    expect(result.message).toContain("requires more credits");
+  });
+
   it("sends OpenCode's x-opencode-session and a real user agent", async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
       jsonResponse({ data: [{ id: "kimi-k3" }] }),

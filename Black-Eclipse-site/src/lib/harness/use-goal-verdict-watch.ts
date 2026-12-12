@@ -24,11 +24,16 @@ import {
 import { getTask } from '@/lib/harness/clients/tasks-browser';
 import type { ActivityItem } from '@/lib/agent/response-model';
 import {
-  goalActivitiesFromToolRows,
+  goalActivitiesFromRunTrace,
+  goalRunFailure,
+  goalRunTerminalStatus,
   goalTurnRunIds,
   splitGoalWatchTargets,
+  type GoalRunEvent,
+  type GoalRunTrace,
   type GoalToolRow,
 } from '@/lib/harness/goal-activity';
+import { notifyGoalsChanged, onGoalsChanged } from '@/lib/harness/goals-events';
 
 export interface GoalVerdictLine {
   goalId: string;
@@ -46,6 +51,8 @@ export interface GoalTurnActivity {
   /** `running` until the turn's task reaches a terminal phase. */
   status: 'running' | 'completed' | 'failed';
   activities: ActivityItem[];
+  /** The honest reason the turn failed, when the runtime reported one. */
+  error?: string;
 }
 
 export interface GoalWatchHandlers {
@@ -56,15 +63,21 @@ export interface GoalWatchHandlers {
 const POLL_MS = 5_000;
 const HIDDEN_POLL_MS = 15_000;
 
-/** The turn's tool rows, from the runtime's persisted trace; null when the run is unknown. */
-async function fetchToolRows(runId: string): Promise<GoalToolRow[] | null> {
+/** The turn's persisted trace; null when the runtime does not know the run. */
+async function fetchRunTrace(runId: string): Promise<GoalRunTrace | null> {
   const res = await fetch(`/api/harness/runs/${encodeURIComponent(runId)}/events`, {
     headers: { Accept: 'application/json' },
   });
   if (res.status === 404) return null;
-  if (!res.ok) return [];
-  const body = (await res.json().catch(() => ({}))) as { toolExecutions?: GoalToolRow[] };
-  return Array.isArray(body.toolExecutions) ? body.toolExecutions : [];
+  if (!res.ok) return { toolExecutions: [], events: [] };
+  const body = (await res.json().catch(() => ({}))) as {
+    toolExecutions?: GoalToolRow[];
+    events?: GoalRunEvent[];
+  };
+  return {
+    toolExecutions: Array.isArray(body.toolExecutions) ? body.toolExecutions : [],
+    events: Array.isArray(body.events) ? body.events : [],
+  };
 }
 
 function turnStatus(taskStatus: string | null | undefined): GoalTurnActivity['status'] {
@@ -124,34 +137,67 @@ export function useGoalWatch(
               verdict: verdict.verdict,
               reason: verdict.reason,
             });
+            // A verdict is also a status change (a finished goal closes), so
+            // let the strip re-read instead of painting one poll behind.
+            notifyGoalsChanged();
           }
           // A closed goal gets this one verdict sweep and no activity read.
           if (closing.includes(goal)) continue;
           if (!goal.taskId || stopped) continue;
           const task = await getTask(goal.taskId).catch(() => null);
+          const turn = Math.max(1, Number(goal.usedTurns) || 1);
+          const taskError = task?.error ?? null;
           // The task's live run id is not exposed mid-turn; try the candidates
           // and keep the first the runtime knows (404 means "not this one").
           let runId: string | null = null;
-          let rows: GoalToolRow[] | null = null;
+          let trace: GoalRunTrace | null = null;
           for (const candidate of goalTurnRunIds(goal.taskId, task)) {
-            rows = await fetchToolRows(candidate);
-            if (rows !== null) {
+            trace = await fetchRunTrace(candidate);
+            if (trace !== null) {
               runId = candidate;
               break;
             }
           }
-          if (!runId) continue;
-          const activities = goalActivitiesFromToolRows(rows);
+          if (!runId) {
+            // A task can fail before a run is recorded (a refused dispatch, a
+            // lost worker). Its error is still the honest explanation; never
+            // leave the card blank just because there is no run trace.
+            const error = String(taskError ?? '').trim();
+            if (!error) continue;
+            const snapshot: GoalTurnActivity = {
+              goalId: goal.id,
+              turn,
+              runId: '',
+              status: 'failed',
+              activities: [{
+                id: 'run_failed',
+                kind: 'tool',
+                name: 'run_failed',
+                label: 'Run failed',
+                status: 'failed',
+                detail: error,
+              }],
+              error,
+            };
+            const signature = `${snapshot.turn}|${snapshot.status}|${error}`;
+            if (emitted.current.get(goal.id) === signature) continue;
+            emitted.current.set(goal.id, signature);
+            handlers.onActivity.current?.(snapshot);
+            continue;
+          }
+          const activities = goalActivitiesFromRunTrace(trace);
+          const error = goalRunFailure(trace?.events, taskError);
           const snapshot: GoalTurnActivity = {
             goalId: goal.id,
-            turn: Math.max(1, Number(goal.usedTurns) || 1),
+            turn,
             runId,
-            status: turnStatus(task?.status),
+            status: goalRunTerminalStatus(trace?.events) ?? turnStatus(task?.status),
             activities,
+            ...(error ? { error } : {}),
           };
           // Emit only when something actually changed; the transcript already
           // holds the last snapshot.
-          const signature = `${snapshot.turn}|${snapshot.status}|${activities
+          const signature = `${snapshot.turn}|${snapshot.status}|${error ?? ''}|${activities
             .map((item) => `${item.id}:${item.status}`)
             .join(',')}`;
           if (emitted.current.get(goal.id) === signature) continue;
@@ -165,10 +211,18 @@ export function useGoalWatch(
       schedule(POLL_MS);
     };
 
+    const triggerNow = () => {
+      if (stopped) return;
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => void poll(), 120);
+    };
+
+    const unsubscribe = onGoalsChanged(triggerNow);
     void poll();
     return () => {
       stopped = true;
       if (timer) window.clearTimeout(timer);
+      unsubscribe();
     };
   }, [chatId, handlers.onVerdict, handlers.onActivity]);
 }

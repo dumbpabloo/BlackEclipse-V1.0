@@ -262,7 +262,7 @@ export function SkillAuthorForm({
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</label>
+      <label className="text-[10px] tracking-normal font-medium text-muted-foreground">{label}</label>
       {hint && <p className="mt-0.5 mb-1.5 text-[10px] text-muted-foreground/80">{hint}</p>}
       {children}
     </div>

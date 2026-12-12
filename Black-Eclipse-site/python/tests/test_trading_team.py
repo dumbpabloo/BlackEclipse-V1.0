@@ -317,7 +317,8 @@ def test_the_team_tools_register_idempotently():
     first = register_trading_team_tools(registry)
     assert set(first) == {
         "trading_team_review", "trading_team_policy", "trading_team_journal_review",
-        "trading_team_broker_review", "trading_team_apply_candidate",
+        "trading_team_broker_review", "trading_team_create_candidate",
+        "trading_team_apply_candidate",
     }
     assert register_trading_team_tools(registry) == []
     assert registry.get("trading_team_review") is not None

@@ -189,7 +189,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
             <span className={trade.direction === 'LONG' ? 'text-emerald-400' : 'text-rose-400'}>{trade.direction}</span>
             <span className="font-mono text-xs text-muted-foreground">{trade.exitTime.slice(0, 10)}</span>
             {trade.source === 'broker' && (
-              <span className="rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-normal text-primary">
+              <span className="rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-normal text-primary">
                 Broker
               </span>
             )}
@@ -269,7 +269,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
           ) : series.length >= 2 ? (
             <TradeReplayChart series={series} trade={replayTrade} />
           ) : (
-            <div className="h-64 flex items-center justify-center text-xs text-muted-foreground italic">
+            <div className="h-64 flex items-center justify-center text-xs text-muted-foreground">
               No price history available for {trade.symbol}.
             </div>
           )}
@@ -315,7 +315,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
                   </span>
                   <span className="flex items-center gap-3">
                     <span className="font-mono text-muted-foreground/60">{Math.round(s.score * 100)}% match</span>
-                    <span className={cn('font-mono font-bold', (isRMeasurable(s.trade) ? s.trade.rMultiple : s.trade.pnl) >= 0 ? 'text-emerald-400' : 'text-rose-400')}>
+                    <span className={cn('font-mono font-medium', (isRMeasurable(s.trade) ? s.trade.rMultiple : s.trade.pnl) >= 0 ? 'text-emerald-400' : 'text-rose-400')}>
                       {isRMeasurable(s.trade) ? fmtR(s.trade.rMultiple) : fmtMoney(s.trade.pnl)}
                     </span>
                   </span>
@@ -433,7 +433,7 @@ export function TradeDetail({ trade, allTrades, onClose, onChanged }: TradeDetai
             </button>
           </div>
           {screenshots.length === 0 ? (
-            <p className="text-xs text-muted-foreground italic">No screenshots yet.</p>
+            <p className="text-xs text-muted-foreground">No screenshots yet.</p>
           ) : (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {screenshots.map((s) => (
@@ -459,7 +459,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
   return (
     <div className="rounded-xl bg-white/[0.03] p-2.5">
       <p className="text-[10px] tracking-normal text-muted-foreground">{label}</p>
-      <p className={cn('mt-0.5 font-mono text-sm font-bold', tone ?? 'text-foreground')}>{value}</p>
+      <p className={cn('mt-0.5 font-mono text-sm font-medium', tone ?? 'text-foreground')}>{value}</p>
     </div>
   );
 }
@@ -468,7 +468,7 @@ function Ctx({ label, value, tone }: { label: string; value: string; tone?: stri
   return (
     <div className="rounded-lg bg-white/[0.02] p-2">
       <p className="text-[10px] tracking-normal text-muted-foreground">{label}</p>
-      <p className={cn('mt-0.5 font-mono text-[11px] font-bold', tone ?? 'text-foreground')}>{value}</p>
+      <p className={cn('mt-0.5 font-mono text-[11px] font-medium', tone ?? 'text-foreground')}>{value}</p>
     </div>
   );
 }

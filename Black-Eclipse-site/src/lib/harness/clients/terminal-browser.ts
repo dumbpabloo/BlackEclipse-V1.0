@@ -46,6 +46,9 @@ export interface TerminalSessionInfo {
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, {
+    // A live terminal must never read a cached poll (a stale cursor would replay
+    // output or stall it); every request goes to the runtime.
+    cache: "no-store",
     ...init,
     headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
   });

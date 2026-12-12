@@ -90,6 +90,16 @@ describe("/goal", () => {
     ]);
   });
 
+  it("starts with ONE compact line and hands the chat the goal id", async () => {
+    const { deps } = harness([tasksRoute, createRoute]);
+    const out = await runGoal("/goal find a profitable BTC strategy", deps);
+    expect(out.status).toBe("completed");
+    // No heading/key-value/"Bounded" report: the chat owns the live card.
+    expect(out.blocks).toBeUndefined();
+    expect(out.markdownText).toBe("**Goal running** — find a profitable BTC strategy");
+    expect(out.meta?.goalId).toBe("goal_1");
+  });
+
   it("refuses a gate goal when no workspace exists instead of creating a dead end", async () => {
     const { deps, calls } = harness([
       { match: (path) => path === "/api/code/tasks", reply: () => ok({ tasks: [] }) },

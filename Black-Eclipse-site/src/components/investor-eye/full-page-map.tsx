@@ -90,7 +90,7 @@ export function FullPageMap({
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-start justify-between gap-2 p-3">
         <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-white/10 glass-card-subtle px-2.5 py-1.5">
           <ScanEye size={14} className="text-primary" />
-          <span className="text-[10px] font-bold tracking-normal text-foreground">
+          <span className="text-[10px] font-medium tracking-normal text-foreground">
             Investor Eye
           </span>
           <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">
@@ -152,14 +152,14 @@ export function FullPageMap({
         />
 
         <div className="mx-auto flex items-center gap-1 rounded-xl border border-white/10 glass-card-subtle px-2 py-1">
-          <span className="mr-1 text-[10px] font-bold tracking-normal text-muted-foreground/70">Window</span>
+          <span className="mr-1 text-[10px] font-medium tracking-normal text-muted-foreground/70">Window</span>
           {TIME_RANGES.map((r) => (
             <button
               key={r.id}
               type="button"
               onClick={() => setTimeRange(r.id as TimeRangeId)}
               className={cn(
-                'rounded-md px-2 py-1 text-[10px] font-mono font-bold transition-colors cursor-pointer border',
+                'rounded-md px-2 py-1 text-[10px] font-mono font-medium transition-colors cursor-pointer border',
                 timeRange === r.id
                   ? 'border-primary/30 bg-primary/15 text-foreground'
                   : 'border-transparent text-muted-foreground hover:bg-accent/40 hover:text-foreground',

@@ -41,6 +41,24 @@ from .store import BrokerConnectionStore
 from .terminal import reveal_terminal
 
 
+def _adapter_config(connection: BrokerConnection) -> dict[str, Any]:
+    """The stored config plus the connection's mode.
+
+    Most REST adapters infer demo/real from their endpoint, but an attach-style
+    venue (MT5, moomoo OpenD) has no endpoint to read it from. Passing the mode
+    here is transient: it is never persisted and `validate_config` still owns
+    the stored shape.
+    """
+    config = dict(connection.config or {})
+    mode = (
+        connection.mode.value
+        if isinstance(connection.mode, ConnectionMode)
+        else str(connection.mode)
+    )
+    config["mode"] = mode
+    return config
+
+
 class BrokerService:
     def __init__(
         self,
@@ -151,7 +169,7 @@ class BrokerService:
         connection = self._connection(connection_id)
         adapter: Any = None
         try:
-            adapter = make_adapter(connection.kind, connection.config)
+            adapter = make_adapter(connection.kind, _adapter_config(connection))
         except KeyError as exc:
             raise AdapterUnavailable("BROKER_KIND_UNKNOWN", str(exc)) from exc
         try:
@@ -212,7 +230,7 @@ class BrokerService:
         connection = self._connection(connection_id)
         adapter: Any = None
         try:
-            adapter = make_adapter(connection.kind, connection.config)
+            adapter = make_adapter(connection.kind, _adapter_config(connection))
         except KeyError as exc:
             raise AdapterUnavailable("BROKER_KIND_UNKNOWN", str(exc)) from exc
         try:
@@ -252,7 +270,7 @@ class BrokerService:
         connection = self._connection(connection_id)
         adapter: Any = None
         try:
-            adapter = make_adapter(connection.kind, connection.config)
+            adapter = make_adapter(connection.kind, _adapter_config(connection))
         except KeyError as exc:
             raise AdapterUnavailable("BROKER_KIND_UNKNOWN", str(exc)) from exc
         try:
@@ -387,7 +405,7 @@ class BrokerService:
 
     def _trading_adapter(self, connection: BrokerConnection) -> TradingAdapter:
         try:
-            adapter = make_adapter(connection.kind, connection.config)
+            adapter = make_adapter(connection.kind, _adapter_config(connection))
         except KeyError as exc:
             raise TradeRefused("BROKER_KIND_UNKNOWN", str(exc)) from exc
         if not isinstance(adapter, TradingAdapter):
@@ -1143,7 +1161,7 @@ class BrokerService:
         connection = self._connection(connection_id)
         adapter: Any = None
         try:
-            adapter = make_adapter(connection.kind, connection.config)
+            adapter = make_adapter(connection.kind, _adapter_config(connection))
             probe = adapter.probe()
         except KeyError as exc:
             failure = AdapterUnavailable("BROKER_KIND_UNKNOWN", str(exc))

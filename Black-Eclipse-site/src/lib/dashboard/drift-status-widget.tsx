@@ -58,7 +58,7 @@ export function DriftStatusWidget() {
           </h3>
         </div>
         <span className={cn(
-          "shrink-0 rounded border px-1 py-0.5 font-mono text-[10px] font-bold tracking-wide",
+          "shrink-0 rounded border px-1 py-0.5 font-mono text-[10px] font-medium tracking-wide",
           drifting.length
             ? "border-rose-500/25 bg-rose-500/10 text-rose-400"
             : "border-emerald-500/25 bg-emerald-500/10 text-emerald-400",
@@ -69,7 +69,7 @@ export function DriftStatusWidget() {
 
       <div className="flex flex-wrap gap-1">
         {signals.length === 0 ? (
-          <p className="text-[11px] italic text-muted-foreground">No measured agent scope.</p>
+          <p className="text-[11px] text-muted-foreground">No measured agent scope.</p>
         ) : signals.map(({ scope, signal }) => (
           <span
             key={scope}

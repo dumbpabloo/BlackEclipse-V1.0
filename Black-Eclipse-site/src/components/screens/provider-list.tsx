@@ -106,11 +106,11 @@ function ProviderRow({
           <p className="text-[11px] font-medium text-foreground flex items-center gap-1.5 flex-wrap">
             <span className="truncate">{provider.name}</span>
             {provider.recommended && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold border border-primary/30 bg-primary/10 text-primary shrink-0">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium border border-primary/30 bg-primary/10 text-primary shrink-0">
                 RECOMMENDED
               </span>
             )}
-            <span className="text-[10px] font-bold tracking-normal text-muted-foreground/70 shrink-0">
+            <span className="text-[10px] font-medium tracking-normal text-muted-foreground/70 shrink-0">
               {TIER_LABEL[meta.tier]}
             </span>
           </p>
@@ -214,7 +214,7 @@ export function ProviderList({
         onClick={() => collapsible && setOpen((v) => !v)}
       >
         <div className="text-left">
-          <p className="text-[10px] tracking-normal font-bold text-primary">
+          <p className="text-[10px] tracking-normal font-medium text-primary">
             {title ?? (groups.length === 1 ? groups[0].label : "Providers")}
           </p>
           <p className="text-[10px] text-muted-foreground mt-0.5">

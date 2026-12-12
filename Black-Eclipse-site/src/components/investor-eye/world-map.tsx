@@ -567,7 +567,7 @@ export function WorldMap({ layers, highlightPoints, selectedEventKey, onSelectCo
       return (
         <div className="flex h-full w-full flex-col items-center justify-center gap-3">
           <DotGrid size={40} />
-          <span className="font-mono text-[10px] font-bold tracking-normal text-muted-foreground">
+          <span className="font-mono text-[10px] font-medium tracking-normal text-muted-foreground">
             {mode === 'globe' ? 'Initialising globe' : 'Loading map'}
           </span>
         </div>

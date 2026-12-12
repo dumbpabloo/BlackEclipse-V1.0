@@ -86,12 +86,12 @@ export function MCPApprovalsPanel({ busy, onError }: { busy: boolean; onError: (
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-mono text-foreground">{a.tool}</span>
                   <EffectBadge effect={a.effect} />
-                  <span className={cn("text-[10px] font-bold",
+                  <span className={cn("text-[10px] font-medium",
                     a.status === "approved" ? "text-emerald-400" : a.status === "consumed" ? "text-sky-400" : a.status === "denied" ? "text-rose-400" : a.status === "expired" ? "text-muted-foreground" : "text-primary")}>
                     {a.status}
                   </span>
                   {a.risk && (
-                    <span className={cn("text-[10px] font-bold", a.risk === "high" ? "text-rose-400" : "text-muted-foreground")}>
+                    <span className={cn("text-[10px] font-medium", a.risk === "high" ? "text-rose-400" : "text-muted-foreground")}>
                       {a.risk} risk
                     </span>
                   )}

@@ -35,7 +35,7 @@ function WidgetHeader({ title, hint }: { title: string; hint?: string }) {
 function EmptyNote({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 items-center justify-center py-8 text-center">
-      <p className="text-xs text-muted-foreground/70 italic">{children}</p>
+      <p className="text-xs text-muted-foreground/70">{children}</p>
     </div>
   );
 }
@@ -277,7 +277,7 @@ export function FundsComparisonChartWidget() {
           <span key={l.name} className="flex items-center gap-1.5 font-mono text-[10px]">
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: l.color }} />
             <span className="text-muted-foreground">{l.name}</span>
-            <span className={cn('font-bold', ret >= 0 ? 'text-emerald-400' : 'text-rose-400')}>{ret >= 0 ? '+' : ''}{ret.toFixed(2)}%</span>
+            <span className={cn('font-medium', ret >= 0 ? 'text-emerald-400' : 'text-rose-400')}>{ret >= 0 ? '+' : ''}{ret.toFixed(2)}%</span>
           </span>
         );
       })}

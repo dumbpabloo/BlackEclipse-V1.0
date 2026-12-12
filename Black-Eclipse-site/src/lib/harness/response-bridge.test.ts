@@ -124,6 +124,67 @@ describe('response contract bridge — validation read-back', () => {
     expect(blocks[0].error).toContain('waterfall3d');
   });
 
+  it('accepts ONE axis declaration with a named series per legend entry', async () => {
+    const markdown = JSON.stringify({
+      blocks: [{
+        type: 'chart',
+        chartType: 'line',
+        title: 'Eight sectors',
+        categories: ['06-01', '06-02', '06-03'],
+        series: Array.from({ length: 8 }, (_, i) => ({
+          name: `Sector ${i + 1}`,
+          data: [i, i + 1, i + 2],
+        })),
+      }],
+    });
+    const out = await responseContractCapability({ op: 'validate', markdown });
+    expect(out.status).toBe('OK');
+    expect(out.ok).toBe(true);
+    expect(out.warnings).toEqual([]);
+    expect(out.blockCount).toBe(1);
+  });
+
+  it('warns about a repeated axis without failing a drawable chart', async () => {
+    const markdown = JSON.stringify({
+      blocks: [{
+        type: 'chart',
+        chartType: 'line',
+        categories: ['06-01', '06-02', '06-03'],
+        panels: [{
+          marks: [
+            { type: 'line', name: 'A', x: ['06-01', '06-02', '06-03'], y: [1, 2, 3] },
+            { type: 'line', name: 'B', x: ['06-01', '06-02', '06-03'], y: [2, 3, 4] },
+          ],
+        }],
+      }],
+    });
+    const out = await responseContractCapability({ op: 'validate', markdown });
+    expect(out.status).toBe('OK');
+    expect(out.ok).toBe(true);
+    expect((out.warnings as string[]).join(' ')).toContain('repeats the SAME 3-element x axis');
+    expect((out.warnings as string[]).join(' ')).toContain('declare the axis ONCE');
+  });
+
+  it('warns when the inline-number budget is exceeded (truncation risk)', async () => {
+    const x = Array.from({ length: 131 }, (_, i) => `2026-${String(i).padStart(3, '0')}`);
+    const y = Array.from({ length: 131 }, (_, i) => i);
+    const markdown = JSON.stringify({
+      blocks: [{
+        type: 'chart',
+        chartType: 'line',
+        panels: [{ marks: Array.from({ length: 8 }, (_, i) => ({
+          type: 'line', name: `S${i}`, x, y,
+        })) }],
+      }],
+    });
+    const out = await responseContractCapability({ op: 'validate', markdown });
+    expect(out.status).toBe('OK');
+    const warnings = (out.warnings as string[]).join(' ');
+    expect(warnings).toContain('inline numbers');
+    expect(warnings).toContain('truncation');
+    expect(warnings).toContain('dataSource');
+  });
+
   it('reports malformed JSON as such', async () => {
     const out = await responseContractCapability({ op: 'validate', markdown: '```eclipse-response\n{"blocks": [}\n```' });
     expect(out.ok).toBe(false);

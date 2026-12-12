@@ -225,7 +225,7 @@ export function SkillDetailPanel({
 
           <div className="mt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-[10px] tracking-normal font-bold text-muted-foreground">
+              <label className="text-[10px] tracking-normal font-medium text-muted-foreground">
                 Run input
               </label>
               <div className="flex items-center gap-2">
@@ -320,7 +320,7 @@ export function SkillDetailPanel({
       {/* Validation */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-3">
         <Collapsible title="Validation" icon={CheckCircle2} defaultOpen badge={
-          <span className={cn("text-[10px] font-bold", skill.validation.ok ? "text-emerald-300" : "text-rose-300")}>
+          <span className={cn("text-[10px] font-medium", skill.validation.ok ? "text-emerald-300" : "text-rose-300")}>
             {skill.validation.ok ? "passed" : "failed"}
           </span>
         }>
@@ -341,12 +341,12 @@ export function SkillDetailPanel({
           <MetaRow label="Required tools">{skill.requiredTools.length ? skill.requiredTools.join(", ") : "none"}</MetaRow>
           {skill.dependencyGraph && skill.dependencyGraph.edges.length > 0 ? (
             <div className="py-1.5 border-b border-border/10">
-              <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-1">Dependencies (resolved)</p>
+              <p className="text-[10px] tracking-normal font-medium text-muted-foreground mb-1">Dependencies (resolved)</p>
               <ul className="space-y-0.5">
                 {skill.dependencyGraph.edges.map((edge, i) => (
                   <li key={`${edge.from}-${edge.to}-${i}`} className="flex items-center gap-2 text-[11px]">
                     <span className={cn(
-                      "rounded-full border px-1.5 py-0.5 text-[10px] font-bold",
+                      "rounded-full border px-1.5 py-0.5 text-[10px] font-medium",
                       edge.status === "ok" ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
                         : edge.status === "optional" ? "border-border/40 text-muted-foreground"
                         : "border-rose-400/30 bg-rose-400/10 text-rose-300"
@@ -682,7 +682,7 @@ function ExecutionsList({ executions }: { executions: SkillDetailType["execution
               <td className="py-1.5 pr-3 font-mono text-muted-foreground truncate max-w-[160px]">{execution.runId}</td>
               <td className="py-1.5 pr-3 text-muted-foreground">{execution.executionMode}</td>
               <td className="py-1.5 pr-3">
-                <span className={cn("text-[10px] font-bold", execution.status === "completed" ? "text-emerald-300" : "text-rose-300")}>{execution.status}</span>
+                <span className={cn("text-[10px] font-medium", execution.status === "completed" ? "text-emerald-300" : "text-rose-300")}>{execution.status}</span>
               </td>
               <td className="py-1.5 pr-3 text-muted-foreground">{formatDuration(execution.durationMs)}</td>
               <td className="py-1.5 pr-3 text-muted-foreground">{formatWhen(execution.createdAt)}</td>

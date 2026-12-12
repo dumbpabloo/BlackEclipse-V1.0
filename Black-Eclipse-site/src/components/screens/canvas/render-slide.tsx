@@ -191,7 +191,7 @@ export function SlideStage({ deck, slide, page, className, interactive = false }
     >
       {regions.eyebrow && (slide.eyebrow || deck.meta.author) ? (
         <div className="absolute flex items-end" style={pct(regions.eyebrow, widthIn, heightIn)}>
-          <span style={{ ...factor(fonts.eyebrow ?? 12), color: tokens.accent, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+          <span style={{ ...factor(fonts.eyebrow ?? 12), color: tokens.accent, fontWeight: 500, letterSpacing: 'normal' }}>
             {slide.eyebrow ?? deck.meta.author}
           </span>
         </div>

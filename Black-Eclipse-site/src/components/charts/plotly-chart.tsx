@@ -422,14 +422,14 @@ export function PlotlyChart({
         )}
         {state === 'unavailable' && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-end p-1">
-            <p className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] italic text-muted-foreground/70">
+            <p className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] text-muted-foreground/70">
               The interactive chart library is unavailable — showing the picture.
             </p>
           </div>
         )}
         {state === 'unavailable' && !fallbackSrc && (
           <div className="absolute inset-0 flex items-center justify-center">
-            <p className="text-xs italic text-muted-foreground/70">
+            <p className="text-xs text-muted-foreground/70">
               The interactive chart library is unavailable.
             </p>
           </div>

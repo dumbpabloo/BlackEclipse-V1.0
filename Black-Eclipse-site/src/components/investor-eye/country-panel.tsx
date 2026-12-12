@@ -158,7 +158,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
   return (
     <div>
       <div className="mb-2 flex items-center gap-2">
-        <span className="text-[11px] font-bold tracking-normal text-muted-foreground">{title}</span>
+        <span className="text-[11px] font-medium tracking-normal text-muted-foreground">{title}</span>
         <span className={cn('rounded-sm border px-1.5 text-[10px] font-mono', count > 0 ? 'border-primary/30 text-primary' : 'border-border/40 text-muted-foreground/60')}>
           {count}
         </span>
@@ -169,5 +169,5 @@ function Section({ title, count, children }: { title: string; count: number; chi
 }
 
 function Empty({ text }: { text: string }) {
-  return <div className="text-[12px] italic text-muted-foreground/70">{text}</div>;
+  return <div className="text-[12px] text-muted-foreground/70">{text}</div>;
 }

@@ -18,6 +18,8 @@ export interface EclipseEdgeData extends Record<string, unknown> {
   runState?: 'running' | 'succeeded' | 'failed';
   /** Category accent of the source node — the wire's own hue. */
   accent?: string;
+  /** Optional branch label (e.g. yes / no / case name) for condition edges. */
+  branchLabel?: string;
 }
 
 export function EclipseEdge({
@@ -89,6 +91,23 @@ export function EclipseEdge({
           filter: `drop-shadow(0 0 3px ${stroke})`,
         }}
       />
+      {!active && edgeData?.branchLabel && (
+        <EdgeLabelRenderer>
+          <div
+            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+            className={cn(
+              'nodrag nopan pointer-events-none absolute rounded-full border px-1.5 py-0.5 text-[9.5px] font-medium leading-none shadow-sm',
+              /^(yes|true|pass|approved)$/i.test(edgeData.branchLabel)
+                ? 'border-emerald-400/35 bg-[#121614]/95 text-emerald-300'
+                : /^(no|false|fail|rejected)$/i.test(edgeData.branchLabel)
+                  ? 'border-rose-400/35 bg-[#191214]/95 text-rose-300'
+                  : 'border-white/15 bg-[#151518]/95 text-muted-foreground',
+            )}
+          >
+            {edgeData.branchLabel}
+          </div>
+        </EdgeLabelRenderer>
+      )}
       {active && (
         <EdgeLabelRenderer>
           <div
@@ -104,7 +123,7 @@ export function EclipseEdge({
                 event.stopPropagation();
                 (data as EclipseEdgeData | undefined)?.onInsert?.(id);
               }}
-              className="graph-accent flex h-6 w-6 items-center justify-center rounded-full border border-white/25 bg-white/10 text-foreground shadow-lg backdrop-blur-md transition-colors hover:border-white/40 hover:bg-white/20"
+              className="graph-accent flex h-6 w-6 items-center justify-center rounded-full border border-white/25 bg-[#161618]/95 text-foreground shadow-lg transition-colors hover:border-white/40 hover:bg-[#1f1f22]"
             >
               <Plus size={12} />
             </button>
@@ -115,7 +134,7 @@ export function EclipseEdge({
                 event.stopPropagation();
                 (data as EclipseEdgeData | undefined)?.onDelete?.(id);
               }}
-              className="flex h-6 w-6 items-center justify-center rounded-full border border-white/20 bg-white/10 text-muted-foreground shadow-lg backdrop-blur-md transition-colors hover:border-rose-400/40 hover:bg-white/15 hover:text-rose-300"
+              className="flex h-6 w-6 items-center justify-center rounded-full border border-white/20 bg-[#161618]/95 text-muted-foreground shadow-lg transition-colors hover:border-rose-400/40 hover:bg-[#1f1f22] hover:text-rose-300"
             >
               <Trash2 size={11} />
             </button>

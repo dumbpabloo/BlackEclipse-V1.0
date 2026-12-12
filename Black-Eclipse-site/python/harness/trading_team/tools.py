@@ -13,7 +13,7 @@ from typing import Any, Optional
 
 from ..quant.live import LiveStrategyService
 from ..tools import ToolDefinition, ToolRegistry
-from .apply import ApplyError, apply_candidate
+from .apply import ApplyError, apply_candidate, create_candidate
 from .attribution import broker_outcomes
 from .health import TradingTeamPolicy, outcomes_from_journal, review
 
@@ -315,6 +315,57 @@ async def _policy_handler(_args: dict[str, Any], _ctx: Any) -> tuple[str, Any]:
     return json.dumps({"policy": policy}, indent=2), {"policy": policy}
 
 
+_CREATE_CANDIDATE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "strategyId": {"type": "string", "description": "Existing strategy id to branch from."},
+        "baseVersion": {"type": "string", "description": "Base strategy version (e.g. '1.0.0')."},
+        "updates": {
+            "type": "object",
+            "description": "Bounded top-level StrategySpec fields to patch (id/version are ignored).",
+        },
+        "bump": {
+            "type": "string",
+            "enum": ["patch", "minor", "major"],
+            "description": "Semver bump for the new candidate version (default 'patch').",
+        },
+    },
+    "required": ["strategyId", "baseVersion", "updates"],
+}
+
+
+async def _create_candidate_handler(
+    args: dict[str, Any], _ctx: ToolContext,
+) -> tuple[str, Any]:
+    svc = _SERVICE
+    store = getattr(svc, "quant_store", None) if svc is not None else None
+    if store is None:
+        return json.dumps({"error": "quant store is not available"}), {"error": "quant store is not available"}
+    try:
+        saved = create_candidate(
+            store,
+            str(args.get("strategyId") or "").strip(),
+            str(args.get("baseVersion") or "").strip(),
+            dict(args.get("updates") or {}),
+            bump=str(args.get("bump") or "patch"),
+        )
+    except ApplyError as exc:
+        err = exc.to_dict()
+        return json.dumps({"created": False, "error": err}), {"created": False, "error": err}
+    payload = {"created": True, "candidate": saved}
+    return json.dumps(payload, indent=2, default=str), payload
+
+
+TRADING_TEAM_TOOLS: tuple[str, ...] = (
+    "trading_team_review",
+    "trading_team_policy",
+    "trading_team_journal_review",
+    "trading_team_broker_review",
+    "trading_team_create_candidate",
+    "trading_team_apply_candidate",
+)
+
+
 def register_trading_team_tools(registry: ToolRegistry) -> list[str]:
     """Register the trading-team tools. Idempotent per name."""
     definitions = [
@@ -369,6 +420,19 @@ def register_trading_team_tools(registry: ToolRegistry) -> list[str]:
             input_schema=_BROKER_REVIEW_SCHEMA,
             handler=_broker_review_handler,
             permission="read",
+            risk="low",
+            timeout_ms=30_000,
+        ),
+        ToolDefinition(
+            name="trading_team_create_candidate",
+            description=(
+                "Create a new immutable candidate strategy version from a bounded spec "
+                "patch on an existing strategy. Validates the spec before saving; does "
+                "not approve or bind it to any bot."
+            ),
+            input_schema=_CREATE_CANDIDATE_SCHEMA,
+            handler=_create_candidate_handler,
+            permission="write",
             risk="low",
             timeout_ms=30_000,
         ),

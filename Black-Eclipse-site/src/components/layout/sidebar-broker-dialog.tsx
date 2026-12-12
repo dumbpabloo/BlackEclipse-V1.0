@@ -562,13 +562,13 @@ function SidebarBrokerDialog({
         <DialogHeader className="shrink-0 border-b border-border/10 px-5 py-3.5">
           <DialogTitle className="flex items-center gap-2 pr-12 text-sm font-semibold">
             <Handshake size={15} className="text-muted-foreground" /> Broker connection
-            <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-sky-300">
+            <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-sky-300">
               {kindBadge(selected?.kind)}
             </span>
             {selected && (
               <span
                 className={cn(
-                  "rounded-full border px-1.5 py-0.5 text-[10px] font-bold tracking-wide",
+                  "rounded-full border px-1.5 py-0.5 text-[10px] font-medium tracking-wide",
                   armed
                     ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
                     : selected.status === "connected"
@@ -580,7 +580,7 @@ function SidebarBrokerDialog({
               </span>
             )}
             {selected?.mode === "live" && (
-              <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-rose-300">
+              <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-rose-300">
                 live
               </span>
             )}
@@ -589,9 +589,9 @@ function SidebarBrokerDialog({
             </span>
           </DialogTitle>
           <DialogDescription className="text-[11px] text-muted-foreground">
-            Attach Eclipse to a running MetaTrader 5 terminal, a read-only MT4 bridge, or an
-            Alpaca / IBKR account. Reads are always safe; credentials stay inside the Python
-            runtime, never in the journal database.
+            Attach Eclipse to any registered broker — an attached terminal, a local bridge, a
+            paper book, or a REST venue. Reads are always safe; credentials stay inside the
+            Python runtime, never in the journal database.
           </DialogDescription>
           <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted-foreground/70">
             {BROKER_RESPONSIBILITY_NOTICE}
@@ -676,10 +676,11 @@ function SidebarBrokerDialog({
                 <div className="rounded-xl border border-primary/15 bg-primary/[0.04] px-3 py-2.5">
                   <p className="text-[11px] font-semibold text-foreground">No broker connected yet</p>
                   <p className="mt-0.5 text-[10.5px] text-muted-foreground">
-                    Connect any registered broker: MetaTrader 5, the MT4 HTTP bridge, or a REST
-                    venue (Alpaca, IBKR, OANDA, Tradier, Trading212, Zerodha, Binance, Kraken,
-                    Coinbase, Bitstamp, OKX, Bybit, Bitget, Gate.io, Deribit, Bitfinex, Coincheck).
-                    Eclipse tests the connection immediately and never stores a password.
+                    Connect any registered broker: an attached terminal, the MT4 HTTP bridge, a
+                    paper book, or a REST venue (Alpaca, IBKR, OANDA, Tradier, Trading212,
+                    Zerodha, Binance, Kraken, Coinbase, Bitstamp, OKX, Bybit, Bitget, Gate.io,
+                    Deribit, Bitfinex, Coincheck). Eclipse tests the connection immediately and
+                    never stores a password.
                   </p>
                 </div>
                 <ConnectionForm
@@ -848,7 +849,7 @@ function SidebarBrokerDialog({
                         action={
                           <span
                             className={cn(
-                              "rounded-full border px-2 py-0.5 text-[10px] font-bold",
+                              "rounded-full border px-2 py-0.5 text-[10px] font-medium",
                               armed
                                 ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
                                 : "border-border/30 text-muted-foreground",
@@ -973,7 +974,7 @@ function SidebarBrokerDialog({
                         />
                       ) : (
                         <p className="text-[10px] text-muted-foreground">
-                          Use Add to attach another MT5 terminal, MT4 bridge, or account.
+                          Use Add to attach another broker, terminal, bridge, or account.
                         </p>
                       )}
                     </PanelBox>

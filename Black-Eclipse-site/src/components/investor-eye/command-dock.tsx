@@ -70,12 +70,12 @@ export function CommandDock({
   }, [events, windowHours]);
 
   return (
-    <div className="pointer-events-auto w-full max-w-[1180px] overflow-hidden rounded-xl border border-white/10 bg-[#05080a]/84 shadow-[0_18px_60px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
+    <div className="glass-card pointer-events-auto w-full max-w-[1180px] overflow-hidden rounded-xl border border-white/10">
       <div className="grid grid-cols-1 divide-y divide-white/[0.07] md:grid-cols-[1.35fr_1fr_auto] md:divide-x md:divide-y-0">
         {/* WINDOW */}
         <section className="px-3 py-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10px] font-bold tracking-normal text-primary/80">Window</span>
+            <span className="font-mono text-[10px] font-medium tracking-normal text-primary/80">Window</span>
             <span className="font-mono text-[10px] text-muted-foreground/60">
               {events.length} EVENTS · {windowHours}H
             </span>
@@ -88,7 +88,7 @@ export function CommandDock({
                 onClick={() => onTimeRange(range.id as TimeRangeId)}
                 aria-pressed={timeRange === range.id}
                 className={cn(
-                  'rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold transition-colors cursor-pointer',
+                  'rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition-colors cursor-pointer',
                   timeRange === range.id
                     ? 'border-primary/45 bg-primary/15 text-primary'
                     : 'border-transparent text-muted-foreground/70 hover:border-white/10 hover:text-foreground',
@@ -121,7 +121,7 @@ export function CommandDock({
         {/* SCOPE */}
         <section className="px-3 py-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1 font-mono text-[10px] font-bold tracking-normal text-primary/80">
+            <span className="flex items-center gap-1 font-mono text-[10px] font-medium tracking-normal text-primary/80">
               <Target size={9} /> Scope
             </span>
             {targetIso ? (
@@ -138,7 +138,7 @@ export function CommandDock({
           {targetIso ? (
             <>
               <div className="mt-1 flex items-baseline gap-1.5">
-                <span className="font-mono text-[13px] font-bold text-primary">{targetIso}</span>
+                <span className="font-mono text-[13px] font-medium text-primary">{targetIso}</span>
                 <span className="min-w-0 truncate text-[10px] text-muted-foreground">{targetName}</span>
                 <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground/60">
                   {radiusKm > 0 ? `${scopedCount} in ${radiusKm}km` : 'radius off'}
@@ -179,7 +179,7 @@ export function CommandDock({
           <button
             type="button"
             onClick={onCommand}
-            className="flex items-center gap-1.5 rounded-lg border border-primary/35 bg-primary/10 px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-normal text-primary hover:bg-primary/20 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg border border-primary/35 bg-primary/10 px-2.5 py-1.5 font-mono text-[10px] font-medium tracking-normal text-primary hover:bg-primary/20 cursor-pointer"
             title="Command palette (⌘K)"
           >
             <Command size={12} /> Command

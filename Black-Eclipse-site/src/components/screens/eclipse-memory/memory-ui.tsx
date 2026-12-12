@@ -49,7 +49,7 @@ export function OriginBadge({ memory }: { memory: Pick<MemoryRecord, "authority"
   const origin = originOf(memory);
   const style = ORIGIN_STYLES[origin];
   return (
-    <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide", style.className)}>
+    <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-wide", style.className)}>
       {style.label}
     </span>
   );
@@ -70,7 +70,7 @@ export function Header({ title, hint }: { title: string; hint: string }) {
 export function FilterRow({ label, options, value, onChange }: { label: string; options: string[]; value: string; onChange: (v: string) => void }) {
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
-      <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</span>
+      <span className="text-[10px] tracking-normal font-medium text-muted-foreground">{label}</span>
       {options.map((option) => (
         <button key={option} onClick={() => onChange(option)}
           className={cn("rounded-lg px-2 py-0.5 text-[10px] font-semibold cursor-pointer",
@@ -129,7 +129,7 @@ export function TypeBadge({ type }: { type: string }) {
     constraint: "border-orange-400/30 bg-orange-400/10 text-orange-300",
   };
   return (
-    <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide", colors[type] ?? "border-border/40 text-muted-foreground")}>
+    <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-wide", colors[type] ?? "border-border/40 text-muted-foreground")}>
       {type}
     </span>
   );
@@ -143,13 +143,13 @@ export function StatusPill({ status }: { status: string }) {
     archived: "border-border/40 text-muted-foreground",
     rejected: "border-rose-400/30 bg-rose-400/10 text-rose-300",
   };
-  return <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide", colors[status] ?? "border-border/40 text-muted-foreground")}>{status}</span>;
+  return <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-wide", colors[status] ?? "border-border/40 text-muted-foreground")}>{status}</span>;
 }
 
 export function Meta({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-4 py-1 border-b border-border/10 last:border-0">
-      <dt className="text-[10px] tracking-normal font-bold text-muted-foreground shrink-0">{label}</dt>
+      <dt className="text-[10px] tracking-normal font-medium text-muted-foreground shrink-0">{label}</dt>
       <dd className="text-[11px] text-foreground text-right break-words min-w-0">{value}</dd>
     </div>
   );

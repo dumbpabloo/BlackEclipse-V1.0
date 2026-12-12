@@ -34,7 +34,9 @@ export function useEChart(getOption: () => EChartsOption | null, deps: unknown[]
     if (!el) return;
     if (!binding.current) {
       const chart = echarts.init(el);
-      const observer = new ResizeObserver(() => chart.resize());
+      const observer = new ResizeObserver(() => {
+        if (el.clientWidth > 0 && el.clientHeight > 0) chart.resize();
+      });
       observer.observe(el);
       binding.current = { el, chart, observer, deps: null };
     }

@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { guardMutation } from "@/lib/api-guard";
-import { HARNESS_PY_URL, ensurePythonRuntime } from "@/lib/harness/python-runtime";
-import { runtimeCallbackToken } from "@/lib/harness/runtime-auth";
-import { runtimeIdentityHeaders } from "@/lib/harness/runtime-identity";
+import { proxyToPythonHarness } from "@/lib/harness/python-proxy";
 
 export const dynamic = "force-dynamic";
 
@@ -23,67 +21,28 @@ function isAllowed(method: string, target: string): boolean {
   return false;
 }
 
-async function proxy(
-  request: Request,
-  path: string[],
-  method: "GET" | "PUT" | "POST",
-): Promise<Response> {
-  const target = path.join("/");
-  if (!isAllowed(method, target)) {
-    return NextResponse.json(
-      { status: "UNAVAILABLE", error: `unsupported money-guardrail route: ${method} ${target}` },
-      { status: 404 },
-    );
-  }
-  try {
-    await ensurePythonRuntime();
-    const url = new URL(`${HARNESS_PY_URL}/finance-guardrails/${target}`);
-    const incoming = new URL(request.url);
-    incoming.searchParams.forEach((v, k) => url.searchParams.set(k, v));
-    const operatorToken = runtimeCallbackToken();
-    const identityHeaders = await runtimeIdentityHeaders(request);
-    const res = await fetch(url, {
-      method,
-      headers: {
-        ...(operatorToken ? { "X-Harness-Operator": operatorToken } : {}),
-        ...identityHeaders,
-        ...(method !== "GET" ? { "Content-Type": "application/json" } : {}),
-      },
-      body: method !== "GET" ? await request.text() : undefined,
-      cache: "no-store",
-    });
-    const payload = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!res.ok) {
-      return NextResponse.json(
-        { status: "UNAVAILABLE", error: `runtime returned ${res.status}`, ...payload },
-        { status: res.status === 400 || res.status === 404 ? res.status : 502 },
-      );
-    }
-    return NextResponse.json(payload);
-  } catch (err) {
-    console.error(`[api/finance-guardrails] ${method} ${target} failed:`, err);
-    return NextResponse.json(
-      { status: "UNAVAILABLE", error: "money guardrails unavailable" },
-      { status: 503 },
-    );
-  }
-}
+const GUARDRAILS_PROXY = {
+  prefix: "/finance-guardrails",
+  label: "money guardrails",
+  isAllowed,
+  skipAuth: true,
+};
 
 export async function GET(request: Request, ctx: { params: Promise<{ path?: string[] }> }) {
   const { path = [] } = await ctx.params;
-  return proxy(request, path, "GET");
+  return proxyToPythonHarness(request, path, "GET", GUARDRAILS_PROXY);
 }
 
 export async function PUT(request: Request, ctx: { params: Promise<{ path?: string[] }> }) {
   const blocked = guardMutation(request, "finance-guardrails-config");
   if (blocked) return NextResponse.json(blocked.body, { status: blocked.status });
   const { path = [] } = await ctx.params;
-  return proxy(request, path, "PUT");
+  return proxyToPythonHarness(request, path, "PUT", GUARDRAILS_PROXY);
 }
 
 export async function POST(request: Request, ctx: { params: Promise<{ path?: string[] }> }) {
   const blocked = guardMutation(request, "finance-guardrails-evaluate");
   if (blocked) return NextResponse.json(blocked.body, { status: blocked.status });
   const { path = [] } = await ctx.params;
-  return proxy(request, path, "POST");
+  return proxyToPythonHarness(request, path, "POST", GUARDRAILS_PROXY);
 }

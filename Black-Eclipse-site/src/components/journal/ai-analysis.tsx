@@ -88,7 +88,7 @@ export function AiAnalysis({ analytics }: AiAnalysisProps) {
       {analysis ? (
         <p className="text-xs text-foreground/90 leading-relaxed whitespace-pre-wrap">{analysis}</p>
       ) : !loading && !error ? (
-        <p className="text-xs text-muted-foreground italic">
+        <p className="text-xs text-muted-foreground">
           Run an AI analysis to get personalized insights from your trading data. The AI interprets your real computed statistics.
         </p>
       ) : null}

@@ -30,7 +30,7 @@ export function Panel({ className, children, ...rest }: { className?: string; ch
 
 export function EffectBadge({ effect }: { effect: MCPEffect }) {
   return (
-    <span className={cn("inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold border", EFFECT_CLASS[effect])}>
+    <span className={cn("inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border", EFFECT_CLASS[effect])}>
       {EFFECT_LABEL[effect]}
     </span>
   );
@@ -53,7 +53,7 @@ export function stateDot(state: MCPServerView["state"], enabled: boolean): { ok:
 
 export function StateDot({ tone }: { tone: "ok" | "warn" | "bad" | "idle" }) {
   const cls =
-    tone === "ok" ? "bg-emerald-400 shadow-[0_0_8px] shadow-emerald-400/60"
+    tone === "ok" ? "bg-emerald-400"
       : tone === "warn" ? "bg-amber-400"
         : tone === "bad" ? "bg-rose-400"
           : "bg-muted-foreground/40";
