@@ -317,7 +317,7 @@ export function MetricGridBlock({
 
 export function CitationsBlock({ title, sources }: { title?: string; sources: CitationSource[] }) {
   if (sources.length === 0) {
-    return <p className="text-[12px] italic text-muted-foreground/70">No sources were recorded for this answer.</p>;
+    return <p className="text-[12px] text-muted-foreground/70">No sources were recorded for this answer.</p>;
   }
   return (
     <div className="w-full">

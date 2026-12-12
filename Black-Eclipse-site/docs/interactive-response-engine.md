@@ -1,7 +1,7 @@
 ---
 title: Interactive Response Engine
 status: Current
-last-verified: 2026-12-02
+last-verified: 2026-12-12
 ---
 
 # Interactive Response Engine
@@ -296,6 +296,16 @@ This is the answer to "the model can write into a format it cannot verify": the
 format is now queryable and checkable before emission. It does not replace the
 consumer-side leniency above — normalization still catches drift the model never
 checked.
+
+`response_validate` also returns ADVISORY warnings that do not fail a block but
+predict a lost fence: a document over roughly 400 inline numbers (truncation
+risk — prefer `dataSource`/`quant`/`ml`), and a chart that repeats the same x
+axis array across marks/series (declare it once with `categories` and send each
+series `data` only). A malformed-JSON result is a syntax problem and costs the
+whole fence; a field-bound violation costs only the named block. The model is
+told to repair the blocks the check names, re-validate the FULL fenced payload,
+and treat those two blast radii differently. See the chart design module
+(`python/harness/response_style.py`) for the authoring rules.
 
 **The schema is also injected up front.** Relying on the model to *remember* to
 call `response_block_schema` proved fragile: a live run skipped it and guessed

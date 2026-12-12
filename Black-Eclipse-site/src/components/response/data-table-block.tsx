@@ -236,7 +236,7 @@ export function DataTableBlock({
             ))}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={columns.length} className="px-3 py-6 text-center text-xs italic text-muted-foreground/70">
+                <td colSpan={columns.length} className="px-3 py-6 text-center text-xs text-muted-foreground/70">
                   {filtered.length === 0 ? 'No matching rows.' : 'No rows.'}
                 </td>
               </tr>
