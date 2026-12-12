@@ -557,6 +557,6 @@ export function SkillsScreen({ isOperator = false }: { isOperator?: boolean }) {
 
 function Badge({ children }: { children: React.ReactNode }) {
   return (
-    <span className="ml-1 rounded-full bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary">{children}</span>
+    <span className="ml-1 rounded-full bg-primary/20 px-1.5 py-0.5 text-[10px] font-medium text-primary">{children}</span>
   );
 }

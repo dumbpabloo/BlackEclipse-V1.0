@@ -25,7 +25,7 @@ function Section({ title, hint, children, defaultOpen = false }: { title: string
   return (
     <div className="rounded-xl border border-border/20 glass-card-subtle">
       <button type="button" className="flex w-full items-center justify-between px-3.5 py-2.5 cursor-pointer" onClick={() => setOpen((o) => !o)}>
-        <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{title}</span>
+        <span className="text-[10px] tracking-normal font-medium text-muted-foreground">{title}</span>
         <ChevronDown className={cn("w-3.5 h-3.5 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {open && (

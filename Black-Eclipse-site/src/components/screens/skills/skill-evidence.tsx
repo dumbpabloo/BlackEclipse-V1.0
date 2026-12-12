@@ -71,7 +71,7 @@ export function SkillPromotionEvidencePanel({
             Promotion evidence — v{evidence.version}
           </span>
           <span className={cn(
-            "ml-auto rounded-full border px-2 py-0.5 text-[10px] font-bold",
+            "ml-auto rounded-full border px-2 py-0.5 text-[10px] font-medium",
             evidence.evaluation?.status === "passed"
               ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
               : evidence.evaluation?.status
@@ -153,7 +153,7 @@ export function SkillVersionComparisonPanel({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-0.5 text-[10px] tracking-normal font-bold text-muted-foreground">
+        <label className="flex flex-col gap-0.5 text-[10px] tracking-normal font-medium text-muted-foreground">
           Compare
           <select
             value={older}
@@ -188,7 +188,7 @@ export function SkillVersionComparisonPanel({
             <ArrowRight size={12} className="text-muted-foreground" />
             <span>v{result.newer}</span>
             <span className={cn(
-              "ml-auto rounded-full border px-2 py-0.5 text-[10px] font-bold",
+              "ml-auto rounded-full border px-2 py-0.5 text-[10px] font-medium",
               result.regressed
                 ? "border-rose-400/30 bg-rose-400/10 text-rose-300"
                 : "border-emerald-400/30 bg-emerald-400/10 text-emerald-300",
@@ -213,7 +213,7 @@ export function SkillVersionComparisonPanel({
 
           {result.regressions.length > 0 && (
             <div className="mt-2">
-              <p className="text-[10px] tracking-normal font-bold text-rose-300">Regressions</p>
+              <p className="text-[10px] tracking-normal font-medium text-rose-300">Regressions</p>
               <ul className="mt-1 list-disc list-inside space-y-0.5">
                 {result.regressions.map((regression) => (
                   <li key={regression} className="text-[10px] text-foreground/80">{regression}</li>
@@ -241,7 +241,7 @@ function Metric({ label, before, after }: { label: string; before: string; after
   const changed = before !== after;
   return (
     <div className="flex items-center justify-between gap-2 border-b border-border/10 py-1 text-[10px] last:border-0">
-      <span className="tracking-normal font-bold text-muted-foreground">{label}</span>
+      <span className="tracking-normal font-medium text-muted-foreground">{label}</span>
       <span className={cn("font-mono", changed ? "text-foreground" : "text-muted-foreground")}>
         {before} → {after}
       </span>

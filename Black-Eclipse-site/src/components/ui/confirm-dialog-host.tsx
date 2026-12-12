@@ -110,7 +110,7 @@ export function ConfirmDialogHost() {
           <Button
             autoFocus={!isPrompt}
             variant={danger ? "destructive" : "default"}
-            className={cn(danger && "shadow-[0_0_18px_-6px_rgba(244,63,94,0.6)]")}
+            className={cn(danger && "border border-rose-500/30")}
             onClick={accept}
           >
             {confirmLabel}

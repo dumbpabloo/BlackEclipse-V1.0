@@ -146,7 +146,7 @@ export function UpdatesSettingsPanel() {
               )}
             </span>
             <div className="min-w-0">
-              <p className="text-[10px] font-bold tracking-normal text-primary">
+              <p className="text-[10px] font-medium tracking-normal text-primary">
                 Eclipse updates
               </p>
               <p className="mt-0.5 text-sm font-semibold tracking-tight text-foreground">
@@ -198,7 +198,7 @@ export function UpdatesSettingsPanel() {
           {mounted && (
             <span
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold",
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium",
                 available || ready
                   ? "border-primary/25 bg-primary/10 text-primary"
                   : failed

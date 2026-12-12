@@ -26,7 +26,7 @@ export function TableLoading({ pct, label }: { pct: number; label: string }) {
   return (
     <div className="flex items-center gap-2 font-mono text-[10px] text-muted-foreground/70">
       <span className="w-4 h-4 rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground/70 animate-spin" aria-hidden />
-      <span className="font-bold">{Math.floor(currentPct)}%</span>
+      <span className="font-medium">{Math.floor(currentPct)}%</span>
       {label && <span className="truncate">· {label}</span>}
     </div>
   );

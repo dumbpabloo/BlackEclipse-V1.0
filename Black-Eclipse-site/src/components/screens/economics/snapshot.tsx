@@ -186,14 +186,14 @@ export function SnapshotView() {
           <button
             onClick={() => void runAnalysis()}
             disabled={researchLoading}
-            className="h-8 px-3 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40"
+            className="h-8 px-3 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40"
           >
             {researchLoading ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />} Analyze macro regime
           </button>
           <button
             onClick={() => void refresh()}
             disabled={refreshing}
-            className="h-8 px-3 rounded-lg bg-accent/40 hover:bg-accent/70 border border-border/40 text-muted-foreground hover:text-foreground text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+            className="h-8 px-3 rounded-lg bg-accent/40 hover:bg-accent/70 border border-border/40 text-muted-foreground hover:text-foreground text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
           >
             <RefreshCw size={11} className={refreshing ? 'animate-spin' : ''} /> Refresh
           </button>
@@ -205,9 +205,9 @@ export function SnapshotView() {
         <div className="p-4 rounded-xl bg-primary/[0.04] border border-primary/20 animate-fade-in-up">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <Sparkles size={13} className="text-primary" />
-            <span className="text-[11px] font-bold text-primary tracking-normal">Macro Regime Analysis</span>
+            <span className="text-[11px] font-medium text-primary tracking-normal">Macro Regime Analysis</span>
             {research.verdict && (
-              <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">{research.verdict}</span>
+              <span className="text-[10px] font-medium font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">{research.verdict}</span>
             )}
             {typeof research.confidence === 'number' && (
               <span className="text-[10px] font-mono text-muted-foreground">confidence {Math.round(research.confidence * 100)}%</span>

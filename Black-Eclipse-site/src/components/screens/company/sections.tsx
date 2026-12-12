@@ -35,7 +35,7 @@ export function SectionShell({
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           {icon}
-          <h2 className="text-sm font-bold">{title}</h2>
+          <h2 className="text-sm font-medium">{title}</h2>
           {subtitle && <span className="text-[10px] font-mono text-muted-foreground">{subtitle}</span>}
         </div>
         {right}
@@ -104,7 +104,7 @@ export function AiResearchSection({
           <button
             onClick={research.refresh}
             disabled={running}
-            className="flex items-center gap-1 rounded-md border border-border/40 px-2 py-1 text-[10px] font-bold text-muted-foreground hover:text-foreground disabled:opacity-50"
+            className="flex items-center gap-1 rounded-md border border-border/40 px-2 py-1 text-[10px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
           >
             <RefreshCw size={11} /> {running ? 'Researching…' : 'Refresh'}
           </button>
@@ -133,13 +133,13 @@ export function AiResearchSection({
             const hiddenItems = s.items.length - items.length;
             return (
               <div key={s.title}>
-                <h3 className={cn('text-[10px] font-bold tracking-normal mb-1', toneText(s.tone))}>
+                <h3 className={cn('text-[10px] font-medium tracking-normal mb-1', toneText(s.tone))}>
                   {s.title}
                 </h3>
                 <ul className="space-y-1">
                   {items.map((it, i) => (
                     <li key={i} className="flex gap-2 text-[12px] leading-relaxed text-foreground/90">
-                      <span className={cn('mt-[7px] h-1 w-1 rounded-full shrink-0', toneDot(s.tone))} />
+                      <span className={cn('mt-2 h-1 w-1 rounded-full shrink-0', toneDot(s.tone))} />
                       <span>{it}</span>
                     </li>
                   ))}
@@ -153,7 +153,7 @@ export function AiResearchSection({
           {canCollapse && (
             <button
               onClick={() => setExpanded((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-md border border-border/40 px-2 py-1 text-[10px] font-bold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md border border-border/40 px-2 py-1 text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             >
               {expanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
               {expanded
@@ -274,7 +274,7 @@ export function ResearchedFinancialsSection({
           <button
             onClick={research.refresh}
             disabled={research.running}
-            className="flex items-center gap-1 rounded-md border border-border/40 px-2 py-1 text-[10px] font-bold text-muted-foreground hover:text-foreground disabled:opacity-50"
+            className="flex items-center gap-1 rounded-md border border-border/40 px-2 py-1 text-[10px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
           >
             <RefreshCw size={11} /> {research.running ? 'Searching…' : 'Refresh'}
           </button>
@@ -291,8 +291,8 @@ export function ResearchedFinancialsSection({
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
           {facts.map((f) => (
             <div key={f.key} className="rounded-xl border border-border/40 glass-card-subtle px-3 py-2 min-w-0" title={f.raw}>
-              <div className="text-[10px] font-bold tracking-normal text-muted-foreground truncate">{f.label}</div>
-              <div className="text-sm font-bold font-mono text-foreground truncate">{fmtFact(f)}</div>
+              <div className="text-[10px] font-medium tracking-normal text-muted-foreground truncate">{f.label}</div>
+              <div className="text-sm font-medium font-mono text-foreground truncate">{fmtFact(f)}</div>
             </div>
           ))}
         </div>
@@ -317,11 +317,11 @@ export function ResearchedFinancialsSection({
 
       {!research.running && findings.map((s) => (
         <div key={s.title}>
-          <h3 className={cn('text-[10px] font-bold tracking-normal mb-1', toneText(s.tone))}>{s.title}</h3>
+          <h3 className={cn('text-[10px] font-medium tracking-normal mb-1', toneText(s.tone))}>{s.title}</h3>
           <ul className="space-y-1">
             {s.items.map((it, i) => (
               <li key={i} className="flex gap-2 text-[12px] leading-relaxed text-foreground/90">
-                <span className={cn('mt-[7px] h-1 w-1 rounded-full shrink-0', toneDot(s.tone))} />
+                <span className={cn('mt-2 h-1 w-1 rounded-full shrink-0', toneDot(s.tone))} />
                 <span>{it}</span>
               </li>
             ))}
@@ -418,7 +418,7 @@ export function CompanyNewsSection({ news }: { news: CompanyNewsState & { refres
       icon={<Newspaper size={14} className="text-primary" />}
       title="Recent news & material events"
       subtitle={news.lastIngestAt ? `feed updated ${new Date(news.lastIngestAt).toLocaleString()}` : undefined}
-      right={<button onClick={news.refresh} className="flex items-center gap-1 rounded-md border border-border/40 px-2 py-1 text-[10px] font-bold text-muted-foreground hover:text-foreground"><RefreshCw size={11} /> Refresh</button>}
+      right={<button onClick={news.refresh} className="flex items-center gap-1 rounded-md border border-border/40 px-2 py-1 text-[10px] font-medium text-muted-foreground hover:text-foreground"><RefreshCw size={11} /> Refresh</button>}
     >
       {news.loading && (
         <div className="space-y-2" aria-busy="true">{[80, 65, 55].map((w, i) => <div key={i} className="h-3 rounded bg-muted/30 animate-pulse" style={{ width: `${w}%` }} />)}</div>
@@ -448,7 +448,7 @@ export function CompanyNewsSection({ news }: { news: CompanyNewsState & { refres
       {news.items.length > 4 && (
         <button
           onClick={() => setExpanded((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-md border border-border/40 px-2 py-1 text-[10px] font-bold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-md border border-border/40 px-2 py-1 text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
         >
           {expanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
           {expanded ? 'Show fewer' : `View all ${news.items.length} headlines`}
@@ -481,7 +481,7 @@ export function TechnicalSection({ tech, bare = false }: { tech: TechnicalSnapsh
             <div key={k} className="flex items-baseline justify-between border-b border-border/10 py-1">
               <span className="text-[11px] text-muted-foreground">{k}</span>
               <span className="text-right">
-                <span className="font-mono text-[12px] font-bold">{v}</span>
+                <span className="font-mono text-[12px] font-medium">{v}</span>
                 <span className="block text-[10px] text-muted-foreground/70">{note}</span>
               </span>
             </div>
@@ -522,7 +522,7 @@ export function RiskSection({ risks, bare = false }: { risks: RiskEntry[]; bare?
                         : <HelpCircle size={12} className="text-muted-foreground" />}
                   {r.label}
                 </span>
-                <span className="font-mono text-[12px] font-bold">{r.value}</span>
+                <span className="font-mono text-[12px] font-medium">{r.value}</span>
               </div>
               <p className="text-[10px] text-muted-foreground mt-0.5">{r.basis}</p>
               {r.evidence && <p className="text-[10px] text-amber-300/90 mt-0.5">{r.evidence}</p>}
@@ -557,13 +557,13 @@ export function TechnicalRiskSection({ tech, risks }: { tech: TechnicalSnapshot;
     >
       <div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2">
         <div className="min-w-0">
-          <h3 className="mb-2 flex items-center gap-2 text-[10px] font-bold tracking-normal text-muted-foreground">
+          <h3 className="mb-2 flex items-center gap-2 text-[10px] font-medium tracking-normal text-muted-foreground">
             Technical analysis
           </h3>
           <TechnicalSection tech={tech} bare />
         </div>
         <div className="min-w-0 border-t border-border/10 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-          <h3 className="mb-2 flex items-center gap-2 text-[10px] font-bold tracking-normal text-muted-foreground">
+          <h3 className="mb-2 flex items-center gap-2 text-[10px] font-medium tracking-normal text-muted-foreground">
             Risk analysis
             <span className="ml-auto font-normal normal-case tracking-normal text-[10px]">documented thresholds</span>
           </h3>

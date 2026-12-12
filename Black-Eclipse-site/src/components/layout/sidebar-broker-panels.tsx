@@ -277,7 +277,7 @@ export function BrokerOverviewPanel({
         </div>
         <span
           className={cn(
-            "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide",
+            "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-wide",
             bridge.available == null
               ? "border-border/30 bg-white/[0.04] text-muted-foreground"
               : bridge.available
@@ -296,7 +296,7 @@ export function BrokerOverviewPanel({
           action={
             <span
               className={cn(
-                "rounded-full border px-2 py-0.5 text-[10px] font-bold",
+                "rounded-full border px-2 py-0.5 text-[10px] font-medium",
                 account.mode === "real"
                   ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
                   : "border-sky-500/30 bg-sky-500/10 text-sky-300",
@@ -627,7 +627,7 @@ export function BrokerActivityPanel({
                 <td className="px-2 py-1.5 text-right">
                   <span
                     className={cn(
-                      "rounded-full border px-1.5 py-0.5 text-[10px] font-bold",
+                      "rounded-full border px-1.5 py-0.5 text-[10px] font-medium",
                       fill.eclipseOwned
                         ? "border-primary/30 bg-primary/10 text-primary"
                         : "border-border/30 text-muted-foreground",
@@ -666,7 +666,7 @@ export function BrokerActivityPanel({
                       {fmtStamp(order.createdAt)} · {order.retcodeName ?? order.error ?? "no broker code"}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full border border-border/30 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">
+                  <span className="shrink-0 rounded-full border border-border/30 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                     {order.status}
                   </span>
                 </div>

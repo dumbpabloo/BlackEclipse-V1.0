@@ -212,7 +212,7 @@ export function TradeForm({ form, onChange, onSubmit, onCancel, saving, error, s
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
         {/* Tags */}
         <div>
-          <p className="mb-2 text-[10px] tracking-normal font-bold text-muted-foreground">Tags</p>
+          <p className="mb-2 text-[10px] tracking-normal font-medium text-muted-foreground">Tags</p>
           <div className="flex flex-wrap gap-2">
             {tags.map((t) => (
               <button
@@ -242,7 +242,7 @@ export function TradeForm({ form, onChange, onSubmit, onCancel, saving, error, s
 
         {/* Mistakes */}
         <div>
-          <p className="mb-2 text-[10px] tracking-normal font-bold text-muted-foreground">Mistakes</p>
+          <p className="mb-2 text-[10px] tracking-normal font-medium text-muted-foreground">Mistakes</p>
           <div className="flex flex-wrap gap-2">
             {MISTAKES.map((m) => (
               <button
@@ -262,9 +262,9 @@ export function TradeForm({ form, onChange, onSubmit, onCancel, saving, error, s
 
         {/* Pre-trade checklist from the selected strategy's rules */}
         <div>
-          <p className="mb-2 text-[10px] tracking-normal font-bold text-muted-foreground">Pre-trade checklist</p>
+          <p className="mb-2 text-[10px] tracking-normal font-medium text-muted-foreground">Pre-trade checklist</p>
           {rules.length === 0 ? (
-            <span className="text-[11px] text-muted-foreground/60 italic">Select a strategy with rules to get a checklist.</span>
+            <span className="text-[11px] text-muted-foreground/60">Select a strategy with rules to get a checklist.</span>
           ) : (
             <ul className="flex flex-col gap-1.5">
               {rules.map((r) => (
@@ -322,7 +322,7 @@ export function TradeForm({ form, onChange, onSubmit, onCancel, saving, error, s
 function Field({ label, children, required }: { label: string; children: React.ReactNode; required?: boolean }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}{required && <span className="text-rose-400"> *</span>}</span>
+      <span className="text-[10px] tracking-normal font-medium text-muted-foreground">{label}{required && <span className="text-rose-400"> *</span>}</span>
       {children}
     </label>
   );

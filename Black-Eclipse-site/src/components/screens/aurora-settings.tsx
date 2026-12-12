@@ -246,7 +246,7 @@ export function AuroraSettingsPanel() {
       {/* Live preview */}
       <div className="rounded-2xl border border-white/10 dark:border-white/5 glass-card overflow-hidden mb-4">
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-border/10">
-          <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Preview</span>
+          <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Preview</span>
           <span className="text-[10px] text-muted-foreground font-mono">bearish → bullish</span>
         </div>
         <div className="p-4 space-y-3">
@@ -279,7 +279,7 @@ export function AuroraSettingsPanel() {
       {/* Presets */}
       <div className="rounded-2xl border border-white/10 dark:border-white/5 glass-card overflow-hidden mb-4">
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-border/10">
-          <span className="text-[10px] tracking-normal font-bold text-muted-foreground">
+          <span className="text-[10px] tracking-normal font-medium text-muted-foreground">
             Presets · {AURORA_PRESETS.length}
           </span>
           <Button variant="outline" size="sm" className="cursor-pointer rounded-xl h-7" onClick={reset}>
@@ -320,7 +320,7 @@ export function AuroraSettingsPanel() {
       {/* Style */}
       <div className="rounded-2xl border border-white/10 dark:border-white/5 glass-card overflow-hidden mb-4">
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-border/10">
-          <span className="text-[10px] tracking-normal font-bold text-muted-foreground">
+          <span className="text-[10px] tracking-normal font-medium text-muted-foreground">
             Style
           </span>
           <span className="text-[10px] text-muted-foreground font-mono">{style.id}</span>
@@ -376,7 +376,7 @@ export function AuroraSettingsPanel() {
       {/* Motion & Shape */}
       <div className="rounded-2xl border border-white/10 dark:border-white/5 glass-card overflow-hidden mb-4">
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-border/10">
-          <span className="text-[10px] tracking-normal font-bold text-muted-foreground">
+          <span className="text-[10px] tracking-normal font-medium text-muted-foreground">
             Motion &amp; Shape
           </span>
           {knobsCustomized && (
@@ -452,7 +452,7 @@ export function AuroraSettingsPanel() {
       {/* Per-state editors */}
       <div className="rounded-2xl border border-white/10 dark:border-white/5 glass-card overflow-hidden">
         <div className="px-5 py-3 border-b border-border/10">
-          <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Custom Colors</span>
+          <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Custom Colors</span>
         </div>
         <div className="divide-y divide-border/10">
           {STATE_ORDER.map((state) => {

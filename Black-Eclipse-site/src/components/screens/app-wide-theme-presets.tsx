@@ -102,7 +102,7 @@ export function AppWideThemePresets({ theme }: { theme: EclipseTheme }) {
         </Button>
       </div>
       {presets.length === 0 ? (
-        <p className="text-[11px] italic text-muted-foreground/70">
+        <p className="text-[11px] text-muted-foreground/70">
           No app-wide presets yet. Save the current theme below.
         </p>
       ) : (

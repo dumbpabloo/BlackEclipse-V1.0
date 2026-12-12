@@ -217,7 +217,7 @@ export function CustomizableWorkspace({
             <button
               type="button"
               onClick={() => workspace.setEditMode(false)}
-              className="glass-button inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+              className="glass-button inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
               title="Done customizing"
             >
               <Check size={12} /> Done
@@ -228,7 +228,7 @@ export function CustomizableWorkspace({
         <div className={cn('flex flex-wrap items-center justify-end gap-2', dense ? 'mb-2' : 'mb-3')}>
           <button
             onClick={refreshAll}
-            className="glass-button inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+            className="glass-button inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
             title="Force refresh all widgets (R)"
           >
             <RefreshCw size={13} /> Refresh
@@ -238,7 +238,7 @@ export function CustomizableWorkspace({
             title={workspace.editMode ? 'Done customizing (Shift+E)' : 'Customize layout (Shift+E)'}
             onClick={() => workspace.toggleEditMode()}
             className={cn(
-              'glass-button inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
+              'glass-button inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
               workspace.editMode ? 'text-primary' : 'text-muted-foreground hover:text-primary',
             )}
           >
@@ -251,7 +251,7 @@ export function CustomizableWorkspace({
       {/* Edit bar */}
       {workspace.editMode && (
         <div className="glass-card sticky top-0 z-30 mb-3 flex flex-wrap items-center gap-2 rounded-2xl px-3 py-2 shadow-lg shadow-black/20 animate-fade-in">
-          <span className="flex items-center gap-1.5 text-xs font-bold text-primary font-sans">
+          <span className="flex items-center gap-1.5 text-xs font-medium text-primary font-sans">
             <Settings2 size={14} /> Customizing
           </span>
           <span className="text-[10px] text-muted-foreground hidden md:inline">
@@ -272,7 +272,7 @@ export function CustomizableWorkspace({
                       title={hidden ? `Show ${label.toLowerCase()}` : `Remove ${label.toLowerCase()}`}
                       onClick={() => workspace.ops.setZoneHidden(zone, !hidden)}
                       className={cn(
-                        'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
+                        'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
                         hidden ? 'text-muted-foreground hover:text-primary' : 'bg-primary/15 text-primary',
                       )}
                     >
@@ -287,7 +287,7 @@ export function CustomizableWorkspace({
               title="Open widget library (Shift+W)"
               onClick={() => setLibraryOpen(v => !v)}
               className={cn(
-                'glass-button inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
+                'glass-button inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
                 libraryOpen ? 'text-primary' : 'text-muted-foreground hover:text-primary',
               )}
             >
@@ -366,7 +366,7 @@ export function CustomizableWorkspace({
       {workspace.editMode && !libraryOpen && !hideFloatingAdd && (
         <button
           onClick={() => setLibraryOpen(true)}
-          className="fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 rounded-2xl border border-primary/40 bg-primary/15 text-primary px-4 py-2.5 text-xs font-bold shadow-lg shadow-black/30 hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+          className="fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 rounded-2xl border border-primary/40 bg-primary/15 text-primary px-4 py-2.5 text-xs font-medium shadow-lg shadow-black/30 hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
         >
           <Plus size={14} /> Add Widget
         </button>

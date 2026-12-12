@@ -27,16 +27,16 @@ export function NewsDetailDialog({
       <DialogContent className="sm:max-w-2xl glass-card-strong border border-border/40 text-foreground rounded-2xl shadow-2xl p-6 overflow-hidden">
         <DialogHeader className="text-left relative z-10 pt-2">
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-[10px] font-bold text-muted-foreground font-mono bg-accent px-2 py-1 rounded">
+            <span className="text-[10px] font-medium text-muted-foreground font-mono bg-accent px-2 py-1 rounded">
               {item.source}
             </span>
             {item.category && (
-              <span className="text-[10px] font-bold text-primary/80 font-mono bg-primary/5 border border-primary/15 px-2 py-1 rounded">
+              <span className="text-[10px] font-medium text-primary/80 font-mono bg-primary/5 border border-primary/15 px-2 py-1 rounded">
                 {item.category}
               </span>
             )}
             {item.ticker && (
-              <span className="text-[10px] font-extrabold text-primary font-mono bg-primary/10 border border-primary/20 px-2 py-1 rounded">
+              <span className="text-[10px] font-semibold text-primary font-mono bg-primary/10 border border-primary/20 px-2 py-1 rounded">
                 {item.ticker}
               </span>
             )}
@@ -86,18 +86,18 @@ export function NewsDetailDialog({
 
         <div className="relative z-10 py-4 space-y-3.5 text-left text-xs leading-relaxed text-muted-foreground">
           <div>
-            <span className="text-[10px] font-bold text-foreground tracking-normal block mb-1">Briefing Overview</span>
+            <span className="text-[10px] font-medium text-foreground tracking-normal block mb-1">Briefing Overview</span>
             <p>{item.summary || 'Open the source article for the full story.'}</p>
           </div>
           {(item.sourceCount ?? 1) > 1 && (
             <div className="p-2.5 bg-amber-400/5 border border-amber-400/20 rounded-xl">
-              <span className="text-[10px] font-bold text-amber-400 tracking-normal block mb-1">Story Coverage</span>
+              <span className="text-[10px] font-medium text-amber-400 tracking-normal block mb-1">Story Coverage</span>
               <p className="text-[11px] text-foreground">{(item.clusterSources || []).join(' · ')}</p>
             </div>
           )}
           {item.importanceReasons && item.importanceReasons.length > 0 && (
             <div className="p-2.5 bg-primary/5 border border-primary/20 rounded-xl">
-              <span className="text-[10px] font-bold text-primary tracking-normal block mb-1">
+              <span className="text-[10px] font-medium text-primary tracking-normal block mb-1">
                 Why this is flagged · signal, not advice
               </span>
               <p className="text-[11px] text-foreground">{item.importanceReasons.join(' · ')}</p>

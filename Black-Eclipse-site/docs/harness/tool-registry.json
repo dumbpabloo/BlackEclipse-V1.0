@@ -1,7 +1,7 @@
 {
-  "digest": "e356f957313d2b74",
+  "digest": "8e20ab544af6d91f",
   "manifestVersion": "1",
-  "toolCount": 1162,
+  "toolCount": 1173,
   "tools": [
     {
       "deprecated": false,
@@ -1298,6 +1298,14 @@
       "effect": "external_action",
       "inputSchema": {
         "properties": {
+          "actionType": {
+            "description": "Set to 'run_strategy' (or pass strategyId) to create a quant strategy trading bot (starts in shadow mode at L0).",
+            "enum": [
+              "run_agent",
+              "run_strategy"
+            ],
+            "type": "string"
+          },
           "agentId": {
             "description": "Any installed agent preset id (e.g. eclipse-agent, code-agent). An unknown id is refused.",
             "type": "string"
@@ -1366,6 +1374,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "dynamicSymbols": {
+            "description": "Scan all symbols in the list each tick instead of only the first.",
+            "type": "boolean"
           },
           "eventFilter": {
             "description": "Event fields that must match, e.g. {\"automationId\": \"<bot id>\"}.",
@@ -1552,6 +1564,33 @@
             ],
             "type": "string"
           },
+          "stopLossPoints": {
+            "description": "Stop loss distance in broker points.",
+            "type": "number"
+          },
+          "strategyId": {
+            "description": "Saved quant strategy id for a run_strategy trading bot.",
+            "type": "string"
+          },
+          "strategyVersion": {
+            "description": "Strategy version number (default 1).",
+            "type": "integer"
+          },
+          "symbols": {
+            "description": "Symbols for a run_strategy trading bot (e.g. ['EURUSD']).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "takeProfitPoints": {
+            "description": "Take profit distance in broker points.",
+            "type": "number"
+          },
+          "timeframe": {
+            "description": "Bar timeframe for a run_strategy trading bot (e.g. 'M15', 'H1', 'H4', 'D1').",
+            "type": "string"
+          },
           "timezone": {
             "type": "string"
           },
@@ -1566,6 +1605,10 @@
               "webhook"
             ],
             "type": "string"
+          },
+          "volume": {
+            "description": "Default order volume/lots for a run_strategy trading bot (default 0.01).",
+            "type": "number"
           },
           "workspaceRoot": {
             "description": "An approved workspace root. Binding one is what grants code verbs; without it the run has no code permission.",
@@ -11063,6 +11106,28 @@
     },
     {
       "deprecated": false,
+      "description": "Inspect an execution's DAG: nodes, edges, readiness, waves, critical path.",
+      "effect": null,
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "executionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "executionId"
+        ],
+        "type": "object"
+      },
+      "name": "dependency_graph",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Delete a cloud deployment (needs approval).",
       "effect": "external_action",
       "inputSchema": {
@@ -12797,6 +12862,28 @@
     },
     {
       "deprecated": false,
+      "description": "Cancel a running orchestration execution and all of its tasks.",
+      "effect": null,
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "executionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "executionId"
+        ],
+        "type": "object"
+      },
+      "name": "execution_cancel",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Show one past execution and its evidence. Read-only.",
       "effect": null,
       "inputSchema": {
@@ -12856,6 +12943,28 @@
         "type": "object"
       },
       "name": "execution_result",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Get the live status of an orchestration execution.",
+      "effect": null,
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "executionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "executionId"
+        ],
+        "type": "object"
+      },
+      "name": "execution_status",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -22942,6 +23051,132 @@
       "version": "1.0.0"
     },
     {
+      "deprecated": false,
+      "description": "Run independent tasks concurrently and return their structured results. Tasks with no dependencies overlap; `dependsOn` orders them. Supports concurrency limits, priority, retries, timeouts and failure policies.",
+      "effect": null,
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregate": {
+            "type": "boolean"
+          },
+          "aggregateMode": {
+            "enum": [
+              "list",
+              "merge",
+              "concat",
+              "claims"
+            ],
+            "type": "string"
+          },
+          "concurrency": {
+            "type": "integer"
+          },
+          "failurePolicy": {
+            "enum": [
+              "FAIL_FAST",
+              "CONTINUE",
+              "PARTIAL_SUCCESS",
+              "RETRY_FAILED",
+              "REQUIRE_QUORUM"
+            ],
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "properties": {
+                "args": {
+                  "type": "object"
+                },
+                "cacheTtlMs": {
+                  "type": "integer"
+                },
+                "cacheable": {
+                  "type": "boolean"
+                },
+                "dedupKey": {
+                  "type": "string"
+                },
+                "dependsOn": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "function": {
+                  "description": "A registered reducer for a `function` node.",
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "input": {
+                  "type": "object"
+                },
+                "join": {
+                  "type": "object"
+                },
+                "kind": {
+                  "enum": [
+                    "agent",
+                    "tool",
+                    "function",
+                    "aggregate",
+                    "join",
+                    "noop"
+                  ],
+                  "type": "string"
+                },
+                "priority": {
+                  "enum": [
+                    "CRITICAL",
+                    "HIGH",
+                    "NORMAL",
+                    "LOW",
+                    "BACKGROUND"
+                  ],
+                  "type": "string"
+                },
+                "query": {
+                  "description": "The task for an `agent` node.",
+                  "type": "string"
+                },
+                "rateKey": {
+                  "description": "Rate-limit bucket this task consumes.",
+                  "type": "string"
+                },
+                "resources": {
+                  "type": "object"
+                },
+                "retry": {
+                  "type": "object"
+                },
+                "timeoutMs": {
+                  "type": "integer"
+                },
+                "tool": {
+                  "description": "A tool name for a `tool` node.",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks"
+        ],
+        "type": "object"
+      },
+      "name": "parallel_execute",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
       "deprecated": true,
       "description": "One minimal edit (replace/insert/delete/append/prepend) with a stale-hash guard.",
       "effect": "write",
@@ -27069,6 +27304,9 @@
       "effect": null,
       "inputSchema": {
         "properties": {
+          "acceptanceCriteria": {
+            "type": "object"
+          },
           "datasetId": {
             "type": "string"
           },
@@ -27078,7 +27316,17 @@
           "end": {
             "type": "string"
           },
+          "hypothesisId": {
+            "type": "string"
+          },
           "interval": {
+            "type": "string"
+          },
+          "lane": {
+            "enum": [
+              "full",
+              "exploratory"
+            ],
             "type": "string"
           },
           "methodId": {
@@ -27086,6 +27334,9 @@
           },
           "params": {
             "type": "object"
+          },
+          "parentReproductionId": {
+            "type": "string"
           },
           "publishedBenchmark": {
             "type": "object"
@@ -27143,12 +27394,39 @@
     },
     {
       "deprecated": false,
-      "description": "Run the validation checks that are possible for a reproduction and record the result. A pass is not a profit claim.",
+      "description": "Run the validation checks that are possible for a reproduction and record the result (including optional pre-registered acceptance criteria, cross-run trial lineage, survivorship/PIT audit, fragility/regime stress, and portfolio/capacity context). A pass is not a profit claim.",
       "effect": null,
       "inputSchema": {
         "properties": {
+          "acceptanceCriteria": {
+            "type": "object"
+          },
+          "costStress": {
+            "type": "object"
+          },
+          "hypothesisId": {
+            "type": "string"
+          },
+          "parameterPerturbation": {
+            "type": "object"
+          },
+          "portfolioContext": {
+            "type": "object"
+          },
+          "regimeBreakdown": {
+            "type": [
+              "object",
+              "array"
+            ]
+          },
           "reproductionId": {
             "type": "string"
+          },
+          "survivorshipVerified": {
+            "type": "boolean"
+          },
+          "trialCount": {
+            "type": "integer"
           }
         },
         "required": [
@@ -28789,7 +29067,7 @@
     },
     {
       "deprecated": false,
-      "description": "Validate a drafted eclipse-response payload BEFORE sending it: pass the full text containing your ```eclipse-response fence (or the bare JSON). Returns per-block errors (wrong field names, invalid values, malformed JSON) so a drifted block is fixed in-turn instead of silently failing to render. This runs the renderer's own parser.",
+      "description": "Validate a drafted eclipse-response payload BEFORE sending it: pass the FULL text containing your ```eclipse-response fence (or the bare JSON), not one block. Returns per-block errors (wrong field names, invalid values, malformed JSON) plus compaction warnings, so a drifted block is fixed in-turn instead of silently failing to render. A malformed-JSON result means repair the JSON syntax, not the field names. Runs the renderer's own parser.",
       "effect": null,
       "inputSchema": {
         "properties": {
@@ -35226,6 +35504,817 @@
         "type": "object"
       },
       "name": "system_info",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Batch many items into one call per group: ready nodes sharing a batch key are coalesced (up to maxSize) and the tool receives args[argField] as the list of itemField values.",
+      "effect": null,
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "argField": {
+            "type": "string"
+          },
+          "batchKey": {
+            "type": "string"
+          },
+          "concurrency": {
+            "type": "integer"
+          },
+          "failurePolicy": {
+            "type": "string"
+          },
+          "itemField": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array"
+          },
+          "maxSize": {
+            "type": "integer"
+          },
+          "template": {
+            "properties": {
+              "args": {
+                "type": "object"
+              },
+              "cacheTtlMs": {
+                "type": "integer"
+              },
+              "cacheable": {
+                "type": "boolean"
+              },
+              "dedupKey": {
+                "type": "string"
+              },
+              "dependsOn": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "function": {
+                "description": "A registered reducer for a `function` node.",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "input": {
+                "type": "object"
+              },
+              "join": {
+                "type": "object"
+              },
+              "kind": {
+                "enum": [
+                  "agent",
+                  "tool",
+                  "function",
+                  "aggregate",
+                  "join",
+                  "noop"
+                ],
+                "type": "string"
+              },
+              "priority": {
+                "enum": [
+                  "CRITICAL",
+                  "HIGH",
+                  "NORMAL",
+                  "LOW",
+                  "BACKGROUND"
+                ],
+                "type": "string"
+              },
+              "query": {
+                "description": "The task for an `agent` node.",
+                "type": "string"
+              },
+              "rateKey": {
+                "description": "Rate-limit bucket this task consumes.",
+                "type": "string"
+              },
+              "resources": {
+                "type": "object"
+              },
+              "retry": {
+                "type": "object"
+              },
+              "timeoutMs": {
+                "type": "integer"
+              },
+              "tool": {
+                "description": "A tool name for a `tool` node.",
+                "type": "string"
+              }
+            },
+            "required": [],
+            "type": "object"
+          }
+        },
+        "required": [
+          "items",
+          "template",
+          "batchKey"
+        ],
+        "type": "object"
+      },
+      "name": "task_batch",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Fork one execution into multiple concurrent child tasks; returns a fork id.",
+      "effect": null,
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "concurrency": {
+            "type": "integer"
+          },
+          "failurePolicy": {
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "properties": {
+                "args": {
+                  "type": "object"
+                },
+                "cacheTtlMs": {
+                  "type": "integer"
+                },
+                "cacheable": {
+                  "type": "boolean"
+                },
+                "dedupKey": {
+                  "type": "string"
+                },
+                "dependsOn": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "function": {
+                  "description": "A registered reducer for a `function` node.",
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "input": {
+                  "type": "object"
+                },
+                "join": {
+                  "type": "object"
+                },
+                "kind": {
+                  "enum": [
+                    "agent",
+                    "tool",
+                    "function",
+                    "aggregate",
+                    "join",
+                    "noop"
+                  ],
+                  "type": "string"
+                },
+                "priority": {
+                  "enum": [
+                    "CRITICAL",
+                    "HIGH",
+                    "NORMAL",
+                    "LOW",
+                    "BACKGROUND"
+                  ],
+                  "type": "string"
+                },
+                "query": {
+                  "description": "The task for an `agent` node.",
+                  "type": "string"
+                },
+                "rateKey": {
+                  "description": "Rate-limit bucket this task consumes.",
+                  "type": "string"
+                },
+                "resources": {
+                  "type": "object"
+                },
+                "retry": {
+                  "type": "object"
+                },
+                "timeoutMs": {
+                  "type": "integer"
+                },
+                "tool": {
+                  "description": "A tool name for a `tool` node.",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks"
+        ],
+        "type": "object"
+      },
+      "name": "task_fork",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Run children concurrently and join them under ALL/ANY/FIRST_SUCCESS/QUORUM/THRESHOLD.",
+      "effect": null,
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregateMode": {
+            "enum": [
+              "list",
+              "merge",
+              "concat",
+              "claims"
+            ],
+            "type": "string"
+          },
+          "policy": {
+            "enum": [
+              "ALL",
+              "ANY",
+              "FIRST_SUCCESS",
+              "QUORUM",
+              "THRESHOLD"
+            ],
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "properties": {
+                "args": {
+                  "type": "object"
+                },
+                "cacheTtlMs": {
+                  "type": "integer"
+                },
+                "cacheable": {
+                  "type": "boolean"
+                },
+                "dedupKey": {
+                  "type": "string"
+                },
+                "dependsOn": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "function": {
+                  "description": "A registered reducer for a `function` node.",
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "input": {
+                  "type": "object"
+                },
+                "join": {
+                  "type": "object"
+                },
+                "kind": {
+                  "enum": [
+                    "agent",
+                    "tool",
+                    "function",
+                    "aggregate",
+                    "join",
+                    "noop"
+                  ],
+                  "type": "string"
+                },
+                "priority": {
+                  "enum": [
+                    "CRITICAL",
+                    "HIGH",
+                    "NORMAL",
+                    "LOW",
+                    "BACKGROUND"
+                  ],
+                  "type": "string"
+                },
+                "query": {
+                  "description": "The task for an `agent` node.",
+                  "type": "string"
+                },
+                "rateKey": {
+                  "description": "Rate-limit bucket this task consumes.",
+                  "type": "string"
+                },
+                "resources": {
+                  "type": "object"
+                },
+                "retry": {
+                  "type": "object"
+                },
+                "timeoutMs": {
+                  "type": "integer"
+                },
+                "tool": {
+                  "description": "A tool name for a `tool` node.",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "threshold": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tasks"
+        ],
+        "type": "object"
+      },
+      "name": "task_join",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Map a task template over many items concurrently, then aggregate the results.",
+      "effect": null,
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "batchSize": {
+            "description": "Group items so one node receives a batch in args.items.",
+            "type": "integer"
+          },
+          "concurrency": {
+            "type": "integer"
+          },
+          "failurePolicy": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array"
+          },
+          "reduce": {
+            "type": "object"
+          },
+          "reduceMode": {
+            "enum": [
+              "list",
+              "merge",
+              "concat",
+              "claims"
+            ],
+            "type": "string"
+          },
+          "template": {
+            "properties": {
+              "args": {
+                "type": "object"
+              },
+              "cacheTtlMs": {
+                "type": "integer"
+              },
+              "cacheable": {
+                "type": "boolean"
+              },
+              "dedupKey": {
+                "type": "string"
+              },
+              "dependsOn": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "function": {
+                "description": "A registered reducer for a `function` node.",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "input": {
+                "type": "object"
+              },
+              "join": {
+                "type": "object"
+              },
+              "kind": {
+                "enum": [
+                  "agent",
+                  "tool",
+                  "function",
+                  "aggregate",
+                  "join",
+                  "noop"
+                ],
+                "type": "string"
+              },
+              "priority": {
+                "enum": [
+                  "CRITICAL",
+                  "HIGH",
+                  "NORMAL",
+                  "LOW",
+                  "BACKGROUND"
+                ],
+                "type": "string"
+              },
+              "query": {
+                "description": "The task for an `agent` node.",
+                "type": "string"
+              },
+              "rateKey": {
+                "description": "Rate-limit bucket this task consumes.",
+                "type": "string"
+              },
+              "resources": {
+                "type": "object"
+              },
+              "retry": {
+                "type": "object"
+              },
+              "timeoutMs": {
+                "type": "integer"
+              },
+              "tool": {
+                "description": "A tool name for a `tool` node.",
+                "type": "string"
+              }
+            },
+            "required": [],
+            "type": "object"
+          }
+        },
+        "required": [
+          "items",
+          "template"
+        ],
+        "type": "object"
+      },
+      "name": "task_map",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Run candidates concurrently; continue once `quorum` valid results exist.",
+      "effect": null,
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregateMode": {
+            "enum": [
+              "list",
+              "merge",
+              "concat",
+              "claims"
+            ],
+            "type": "string"
+          },
+          "quorum": {
+            "type": "integer"
+          },
+          "tasks": {
+            "items": {
+              "properties": {
+                "args": {
+                  "type": "object"
+                },
+                "cacheTtlMs": {
+                  "type": "integer"
+                },
+                "cacheable": {
+                  "type": "boolean"
+                },
+                "dedupKey": {
+                  "type": "string"
+                },
+                "dependsOn": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "function": {
+                  "description": "A registered reducer for a `function` node.",
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "input": {
+                  "type": "object"
+                },
+                "join": {
+                  "type": "object"
+                },
+                "kind": {
+                  "enum": [
+                    "agent",
+                    "tool",
+                    "function",
+                    "aggregate",
+                    "join",
+                    "noop"
+                  ],
+                  "type": "string"
+                },
+                "priority": {
+                  "enum": [
+                    "CRITICAL",
+                    "HIGH",
+                    "NORMAL",
+                    "LOW",
+                    "BACKGROUND"
+                  ],
+                  "type": "string"
+                },
+                "query": {
+                  "description": "The task for an `agent` node.",
+                  "type": "string"
+                },
+                "rateKey": {
+                  "description": "Rate-limit bucket this task consumes.",
+                  "type": "string"
+                },
+                "resources": {
+                  "type": "object"
+                },
+                "retry": {
+                  "type": "object"
+                },
+                "timeoutMs": {
+                  "type": "integer"
+                },
+                "tool": {
+                  "description": "A tool name for a `tool` node.",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks",
+          "quorum"
+        ],
+        "type": "object"
+      },
+      "name": "task_quorum",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Run producers concurrently; the first valid result wins and the rest are cancelled.",
+      "effect": null,
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregateMode": {
+            "enum": [
+              "list",
+              "merge",
+              "concat",
+              "claims"
+            ],
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "properties": {
+                "args": {
+                  "type": "object"
+                },
+                "cacheTtlMs": {
+                  "type": "integer"
+                },
+                "cacheable": {
+                  "type": "boolean"
+                },
+                "dedupKey": {
+                  "type": "string"
+                },
+                "dependsOn": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "function": {
+                  "description": "A registered reducer for a `function` node.",
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "input": {
+                  "type": "object"
+                },
+                "join": {
+                  "type": "object"
+                },
+                "kind": {
+                  "enum": [
+                    "agent",
+                    "tool",
+                    "function",
+                    "aggregate",
+                    "join",
+                    "noop"
+                  ],
+                  "type": "string"
+                },
+                "priority": {
+                  "enum": [
+                    "CRITICAL",
+                    "HIGH",
+                    "NORMAL",
+                    "LOW",
+                    "BACKGROUND"
+                  ],
+                  "type": "string"
+                },
+                "query": {
+                  "description": "The task for an `agent` node.",
+                  "type": "string"
+                },
+                "rateKey": {
+                  "description": "Rate-limit bucket this task consumes.",
+                  "type": "string"
+                },
+                "resources": {
+                  "type": "object"
+                },
+                "retry": {
+                  "type": "object"
+                },
+                "timeoutMs": {
+                  "type": "integer"
+                },
+                "tool": {
+                  "description": "A tool name for a `tool` node.",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks"
+        ],
+        "type": "object"
+      },
+      "name": "task_race",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Map a template over items concurrently, then reduce with a function/aggregate node.",
+      "effect": null,
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "concurrency": {
+            "type": "integer"
+          },
+          "failurePolicy": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array"
+          },
+          "reduce": {
+            "type": "object"
+          },
+          "template": {
+            "properties": {
+              "args": {
+                "type": "object"
+              },
+              "cacheTtlMs": {
+                "type": "integer"
+              },
+              "cacheable": {
+                "type": "boolean"
+              },
+              "dedupKey": {
+                "type": "string"
+              },
+              "dependsOn": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "function": {
+                "description": "A registered reducer for a `function` node.",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "input": {
+                "type": "object"
+              },
+              "join": {
+                "type": "object"
+              },
+              "kind": {
+                "enum": [
+                  "agent",
+                  "tool",
+                  "function",
+                  "aggregate",
+                  "join",
+                  "noop"
+                ],
+                "type": "string"
+              },
+              "priority": {
+                "enum": [
+                  "CRITICAL",
+                  "HIGH",
+                  "NORMAL",
+                  "LOW",
+                  "BACKGROUND"
+                ],
+                "type": "string"
+              },
+              "query": {
+                "description": "The task for an `agent` node.",
+                "type": "string"
+              },
+              "rateKey": {
+                "description": "Rate-limit bucket this task consumes.",
+                "type": "string"
+              },
+              "resources": {
+                "type": "object"
+              },
+              "retry": {
+                "type": "object"
+              },
+              "timeoutMs": {
+                "type": "integer"
+              },
+              "tool": {
+                "description": "A tool name for a `tool` node.",
+                "type": "string"
+              }
+            },
+            "required": [],
+            "type": "object"
+          }
+        },
+        "required": [
+          "items",
+          "template",
+          "reduce"
+        ],
+        "type": "object"
+      },
+      "name": "task_reduce",
       "permission": "read",
       "replacement": null,
       "risk": "low",

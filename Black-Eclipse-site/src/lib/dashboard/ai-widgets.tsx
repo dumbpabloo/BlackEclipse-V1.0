@@ -25,7 +25,7 @@ function WidgetHeader({ title, hint }: { title: string; hint?: string }) {
 function EmptyNote({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 items-center justify-center py-8 text-center">
-      <p className="text-xs text-muted-foreground/70 italic">{children}</p>
+      <p className="text-xs text-muted-foreground/70">{children}</p>
     </div>
   );
 }
@@ -48,7 +48,7 @@ export function AgentActivityWidget() {
         <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto scrollbar-hide">
           {runs.slice(0, 8).map(r => (
             <div key={r.id} className="flex items-center justify-between text-[10px] py-0.5">
-              <span className="font-mono font-bold text-foreground capitalize">{r.agent}</span>
+              <span className="font-mono font-medium text-foreground capitalize">{r.agent}</span>
               <span className="flex items-center gap-2">
                 <span className="font-mono text-muted-foreground">{r.toolCalls} calls</span>
                 {r.toolErrors > 0 && <span className="font-mono text-rose-400">{r.toolErrors} err</span>}

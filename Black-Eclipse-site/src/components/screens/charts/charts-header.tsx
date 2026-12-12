@@ -92,7 +92,7 @@ export function ChartsHeader({
           marketHint={layout.market}
           className="w-[180px]"
         />
-        <span className="rounded bg-accent/50 px-1 py-0.5 text-[10px] font-bold tracking-wide text-muted-foreground">
+        <span className="rounded bg-accent/50 px-1 py-0.5 text-[10px] font-medium tracking-wide text-muted-foreground">
           {layout.market}
         </span>
         <div className="hidden min-w-0 xl:block">
