@@ -56,6 +56,9 @@ import { ManifestPanel } from '@/components/screens/backtest/shared/manifest-pan
 import { paperHealth } from '@/lib/strategy-studio/paper-health';
 import { buildShareCardInput } from '@/lib/strategy-studio/share-card';
 import { ShieldCheck } from '@/lib/icons';
+import { TabBar } from '@/components/ui/tab-bar';
+
+type StudioTab = 'build' | 'prove' | 'discover' | 'portfolio' | 'deploy';
 
 const SAMPLE_PROMPT =
   'Buy BTC when the 50-day EMA crosses above the 200-day EMA, exit on the reverse cross, risk 1% per trade with a 2 ATR stop and a 3R target. Long only, daily bars, realistic fees.';
@@ -122,6 +125,7 @@ export function StrategyStudioScreen() {
   const [restoring, setRestoring] = useState(false);
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [studioTab, setStudioTab] = useState<StudioTab>('build');
 
   const boot = useRef<{ strategyId: string | null; experimentId: string | null; replaceEditor: boolean }>({
     strategyId: null,
@@ -684,6 +688,23 @@ export function StrategyStudioScreen() {
 
       <CompactSummary saved={saved} result={result} edge={edge} health={paperHealthSummary} />
 
+      <TabBar
+        variant="subtle"
+        wrap
+        className="mb-0"
+        activeId={studioTab}
+        onChange={(id) => setStudioTab(id as StudioTab)}
+        items={[
+          { id: 'build', label: 'Build & Test', badge: result ? <span className="ml-1 rounded bg-emerald-500/20 px-1 text-[9px] text-emerald-300">Ready</span> : undefined },
+          { id: 'prove', label: 'Prove & Edge', badge: edge ? <span className="ml-1 rounded bg-primary/20 px-1 text-[9px] text-primary">{edge.verdict.grade}</span> : undefined },
+          { id: 'discover', label: 'Discover & Intel' },
+          { id: 'portfolio', label: 'Portfolio & Stress' },
+          { id: 'deploy', label: 'Deploy & Live', badge: paperRuns.length > 0 ? <span className="ml-1 rounded bg-white/10 px-1 font-mono text-[9px]">{paperRuns.length}</span> : undefined },
+        ]}
+      />
+
+      <StudioAlerts error={error ?? bt.error} notice={notice} />
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
         <StudioSidebar
           templates={STRATEGY_TEMPLATES}
@@ -702,156 +723,166 @@ export function StrategyStudioScreen() {
           saved={saved}
         />
 
-        {/* ── Right: spec, results ── */}
+        {/* ── Right: focused tabbed workspace ── */}
         <div className="flex min-w-0 flex-col gap-4">
-          <MethodDiscoveryPanel
-            symbol={(splitSymbols(symbol)[0] || symbol || 'BTC-USD').toUpperCase()}
-            symbols={splitSymbols(symbol)}
-            interval={timeframe}
-            onUseSpec={(text) => {
-              setEditor(text);
-              setNotice('Method spec loaded. Review it, then save and run.');
-            }}
-            onError={setError}
-          />
+          <div className={studioTab === 'build' ? 'flex flex-col gap-4' : 'hidden'}>
+              <SpecCard
+                editor={editor}
+                onEditor={setEditor}
+                spec={spec}
+                identityId={identity.id}
+                saved={saved}
+                issues={issues}
+                copiedPath={copiedPath}
+                onCopyPath={(path) => void copyPath(path)}
+                onValidate={() => void validate()}
+                onSaveAndRun={() => void saveAndRun()}
+                busy={busy}
+                saving={saving}
+                running={bt.running}
+                progress={progress}
+              />
 
-          <ResearchIntelligencePanel
-            symbol={(splitSymbols(symbol)[0] || symbol || 'BTC-USD').toUpperCase()}
-            interval={timeframe}
-            onError={setError}
-          />
+              {result ? (
+                <ResultPanels result={result} grading={grading} onGrade={() => void gradeEdge()} />
+              ) : (
+                <EmptyResults />
+              )}
 
-          <SystemHealthPanel
-            strategyId={saved?.id}
-            version={saved ? String(saved.version ?? saved.latestVersion) : undefined}
-            onError={setError}
-          />
+              <ExperimentHistory
+                experiments={history}
+                activeId={activeExperimentId}
+                onOpen={openExperiment}
+                onDelete={(id) => void removeExperiment(id)}
+                onError={setError}
+              />
+          </div>
 
-          <LiveStrategyPanel
-            strategyId={saved?.id}
-            version={saved ? String(saved.version ?? saved.latestVersion) : undefined}
-            symbol={(splitSymbols(symbol)[0] || symbol || 'BTC-USD').toUpperCase()}
-            onError={setError}
-          />
+          <div className={studioTab === 'prove' ? 'flex flex-col gap-4' : 'hidden'}>
+              {edge ? (
+                <div className="glass-card rounded-2xl p-4">
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-primary" />
+                    <h2 className="text-sm font-semibold">Edge report</h2>
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      grade · axes · flags · figures
+                    </span>
+                    {saved ? (
+                      <PublishButton strategy={saved} report={edge} onNotice={setNotice} onError={setError} />
+                    ) : null}
+                    <span className="ml-auto font-mono text-[10px] text-muted-foreground">{edge.experimentId}</span>
+                  </div>
+                  <EdgeReportView report={edge} />
+                </div>
+              ) : (
+                <div className="glass-card rounded-2xl p-6 text-center text-xs text-muted-foreground">
+                  Run a backtest in <button type="button" onClick={() => setStudioTab('build')} className="text-primary underline cursor-pointer">Build &amp; Test</button> and click <strong>Grade Edge</strong> to generate a full robustness report.
+                </div>
+              )}
 
-          <SpecCard
-            editor={editor}
-            onEditor={setEditor}
-            spec={spec}
-            identityId={identity.id}
-            saved={saved}
-            issues={issues}
-            copiedPath={copiedPath}
-            onCopyPath={(path) => void copyPath(path)}
-            onValidate={() => void validate()}
-            onSaveAndRun={() => void saveAndRun()}
-            busy={busy}
-            saving={saving}
-            running={bt.running}
-            progress={progress}
-          />
+              {saved && result ? (
+                <ResearchStudio
+                  key={`${saved.id}:${saved.version ?? saved.latestVersion}`}
+                  selected={saved}
+                  symbols={splitSymbols(symbol)}
+                  start={start}
+                  end={end}
+                  initialCapital={capital}
+                  running={bt.running}
+                  progress={bt.progress}
+                  onRun={bt.runResearch}
+                  onError={setError}
+                />
+              ) : null}
 
-          <StudioAlerts error={error ?? bt.error} notice={notice} />
+              {activeExperimentId ? <ManifestPanel experimentId={activeExperimentId} /> : null}
+              {saved || result ? <ShareCard input={shareInput} /> : null}
+          </div>
 
-          {result ? (
-            <ResultPanels result={result} grading={grading} onGrade={() => void gradeEdge()} />
-          ) : (
-            <EmptyResults />
-          )}
+          <div className={studioTab === 'discover' ? 'flex flex-col gap-4' : 'hidden'}>
+              <MethodDiscoveryPanel
+                symbol={(splitSymbols(symbol)[0] || symbol || 'BTC-USD').toUpperCase()}
+                symbols={splitSymbols(symbol)}
+                interval={timeframe}
+                onUseSpec={(text) => {
+                  setEditor(text);
+                  setStudioTab('build');
+                  setNotice('Method spec loaded. Review it, then save and run.');
+                }}
+                onError={setError}
+              />
+
+              <ResearchIntelligencePanel
+                symbol={(splitSymbols(symbol)[0] || symbol || 'BTC-USD').toUpperCase()}
+                interval={timeframe}
+                onError={setError}
+              />
+
+              <ResearchJournalPanel
+                strategyId={saved?.id ?? null}
+                experimentId={result?.experimentId ?? null}
+                onError={setError}
+              />
+          </div>
+
+          <div className={studioTab === 'portfolio' ? 'flex flex-col gap-4' : 'hidden'}>
+              <PortfolioPanel
+                strategies={bt.strategies}
+                currentId={saved?.id ?? null}
+                start={start}
+                end={end}
+                capital={capital}
+                running={bt.running}
+                onRun={bt.runPortfolio}
+                onError={setError}
+              />
+
+              <PortfolioStressLab symbols={splitSymbols(symbol)} onError={setError} />
+          </div>
+
+          <div className={studioTab === 'deploy' ? 'flex flex-col gap-4' : 'hidden'}>
+              <PaperPanel
+                hasSaved={Boolean(saved)}
+                hasResult={Boolean(result)}
+                approved={paperApproved}
+                onApproved={setPaperApproved}
+                busy={paperBusy}
+                onPromote={() => void promote()}
+                paper={paper}
+                mode={paperModeEffective}
+                onMode={(mode) => {
+                  setPaperMode(mode);
+                  setPaperModeChosen(true);
+                }}
+                window={paperWindow}
+                track={paperRuns}
+                trackExperiments={paperExperiments}
+                expected={researchBaseline}
+              />
+
+              <LiveStrategyPanel
+                strategyId={saved?.id}
+                version={saved ? String(saved.version ?? saved.latestVersion) : undefined}
+                symbol={(splitSymbols(symbol)[0] || symbol || 'BTC-USD').toUpperCase()}
+                onError={setError}
+              />
+
+              <SystemHealthPanel
+                strategyId={saved?.id}
+                version={saved ? String(saved.version ?? saved.latestVersion) : undefined}
+                onError={setError}
+              />
+
+              {saved ? (
+                <VersionPanel
+                  strategy={saved}
+                  onError={setError}
+                  onImported={() => void bt.refresh()}
+                />
+              ) : null}
+          </div>
         </div>
       </div>
-
-      <ExperimentHistory
-        experiments={history}
-        activeId={activeExperimentId}
-        onOpen={openExperiment}
-        onDelete={(id) => void removeExperiment(id)}
-        onError={setError}
-      />
-
-      {saved ? (
-        <VersionPanel
-          strategy={saved}
-          onError={setError}
-          onImported={() => void bt.refresh()}
-        />
-      ) : null}
-
-      <PortfolioPanel
-        strategies={bt.strategies}
-        currentId={saved?.id ?? null}
-        start={start}
-        end={end}
-        capital={capital}
-        running={bt.running}
-        onRun={bt.runPortfolio}
-        onError={setError}
-      />
-
-      <ResearchJournalPanel
-        strategyId={saved?.id ?? null}
-        experimentId={result?.experimentId ?? null}
-        onError={setError}
-      />
-
-      <PortfolioStressLab symbols={splitSymbols(symbol)} onError={setError} />
-
-      {activeExperimentId ? (
-        <ManifestPanel experimentId={activeExperimentId} />
-      ) : null}
-
-      {saved || result ? <ShareCard input={shareInput} /> : null}
-
-      {edge ? (
-        <div className="glass-card rounded-2xl p-4">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-semibold">Edge report</h2>
-            <span className="font-mono text-[10px] text-muted-foreground">
-              grade · axes · flags · figures
-            </span>
-            {saved ? (
-              <PublishButton strategy={saved} report={edge} onNotice={setNotice} onError={setError} />
-            ) : null}
-            <span className="ml-auto font-mono text-[10px] text-muted-foreground">{edge.experimentId}</span>
-          </div>
-          <EdgeReportView report={edge} />
-        </div>
-      ) : null}
-
-      {saved && result ? (
-        <ResearchStudio
-          key={`${saved.id}:${saved.version ?? saved.latestVersion}`}
-          selected={saved}
-          symbols={splitSymbols(symbol)}
-          start={start}
-          end={end}
-          initialCapital={capital}
-          running={bt.running}
-          progress={bt.progress}
-          onRun={bt.runResearch}
-          onError={setError}
-        />
-      ) : null}
-
-      <PaperPanel
-        hasSaved={Boolean(saved)}
-        hasResult={Boolean(result)}
-        approved={paperApproved}
-        onApproved={setPaperApproved}
-        busy={paperBusy}
-        onPromote={() => void promote()}
-        paper={paper}
-        mode={paperModeEffective}
-        onMode={(mode) => {
-          setPaperMode(mode);
-          setPaperModeChosen(true);
-        }}
-        window={paperWindow}
-        track={paperRuns}
-        trackExperiments={paperExperiments}
-        expected={researchBaseline}
-      />
     </div>
   );
 }
