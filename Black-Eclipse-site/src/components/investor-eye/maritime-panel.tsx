@@ -81,7 +81,7 @@ export function MaritimePanel({
   const flowNodes = (payload?.nodes ?? []).filter((n) => n.latest != null).length;
 
   if (loading && !payload) {
-    return <div className="px-2 py-8 text-center text-[10px] italic text-muted-foreground/70">Loading IMF PortWatch…</div>;
+    return <div className="px-2 py-8 text-center text-[10px] text-muted-foreground/70">Loading IMF PortWatch…</div>;
   }
   if (!payload || payload.status !== 'ok') {
     return (
@@ -193,7 +193,7 @@ export function MaritimePanel({
           </div>
         ))}
         {nodes.length === 0 && (
-          <div className="px-2 py-5 text-center text-[10px] italic text-muted-foreground/60">No nodes returned.</div>
+          <div className="px-2 py-5 text-center text-[10px] text-muted-foreground/60">No nodes returned.</div>
         )}
       </div>
 

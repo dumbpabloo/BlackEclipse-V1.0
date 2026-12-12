@@ -544,7 +544,7 @@ export function InvestorEyeScreen() {
             <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-primary" />
           </span>
           <div>
-            <div className="font-mono text-[12px] font-bold leading-none tracking-normal text-foreground">
+            <div className="font-mono text-[12px] font-medium leading-none tracking-normal text-foreground">
               INVESTOR EYE
             </div>
             <div className="mt-1 font-mono text-[10px] leading-none tracking-normal text-muted-foreground/60">
@@ -553,7 +553,7 @@ export function InvestorEyeScreen() {
           </div>
         </div>
 
-        <div className="pointer-events-none hidden items-center gap-3 self-center rounded-full border border-white/[0.07] bg-black/35 px-3 py-1 font-mono text-[10px] tracking-normal text-muted-foreground/70 backdrop-blur-md lg:flex">
+        <div className="glass-card-subtle pointer-events-none hidden items-center gap-3 self-center rounded-full border border-white/[0.07] px-3 py-1 font-mono text-[10px] tracking-normal text-muted-foreground/70 lg:flex">
           <span className="flex items-center gap-1.5 text-primary">
             <span className={cn('h-1.5 w-1.5 rounded-full', loading ? 'bg-amber-400' : unavailable ? 'bg-red-400' : 'bg-primary animate-pulse')} />
             {loading ? 'LOADING' : unavailable ? 'NO FEED' : 'LIVE'}
@@ -573,7 +573,7 @@ export function InvestorEyeScreen() {
           <button
             type="button"
             onClick={() => setCommandOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-primary/30 bg-black/45 px-2 py-1.5 font-mono text-[10px] font-bold tracking-normal text-primary backdrop-blur-md hover:bg-primary/15 cursor-pointer"
+            className="glass-button flex items-center gap-1.5 rounded-lg border border-primary/30 px-2 py-1.5 font-mono text-[10px] font-medium tracking-normal text-primary hover:bg-primary/15 cursor-pointer"
             title="Command palette (⌘K / Ctrl+K)"
           >
             <Command size={12} /> <span className="hidden sm:inline">Command</span>
@@ -582,7 +582,7 @@ export function InvestorEyeScreen() {
           <button
             type="button"
             onClick={() => setAskOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-white/12 bg-black/45 px-2 py-1.5 font-mono text-[10px] font-bold tracking-normal text-foreground/85 backdrop-blur-md hover:border-primary/35 hover:text-primary cursor-pointer"
+            className="glass-button flex items-center gap-1.5 rounded-lg border border-white/12 px-2 py-1.5 font-mono text-[10px] font-medium tracking-normal text-foreground/85 hover:border-primary/35 hover:text-primary cursor-pointer"
             title="Ask the map in natural language"
           >
             <ScanEye size={12} /> <span className="hidden sm:inline">Ask</span>
@@ -590,13 +590,13 @@ export function InvestorEyeScreen() {
           <button
             type="button"
             onClick={() => void handleRefresh()}
-            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/45 px-2 py-1.5 font-mono text-[10px] tracking-normal text-muted-foreground backdrop-blur-md hover:border-primary/30 hover:text-foreground cursor-pointer"
+            className="glass-button flex items-center gap-1.5 rounded-lg border border-white/10 px-2 py-1.5 font-mono text-[10px] tracking-normal text-muted-foreground hover:border-primary/30 hover:text-foreground cursor-pointer"
             title="Refresh from sources (R)"
           >
             {refreshing ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
           </button>
           {!fullPage && (
-            <div className="flex items-center gap-0.5 rounded-lg border border-white/10 bg-black/45 p-0.5 backdrop-blur-md">
+            <div className="glass-card-subtle flex items-center gap-0.5 rounded-lg border border-white/10 p-0.5">
               <button
                 type="button"
                 onClick={handleToggleLeftPanel}
@@ -623,7 +623,7 @@ export function InvestorEyeScreen() {
           <button
             type="button"
             onClick={() => setFullPage(!fullPage)}
-            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/45 px-2 py-1.5 font-mono text-[10px] tracking-normal text-muted-foreground backdrop-blur-md hover:border-primary/30 hover:text-foreground cursor-pointer"
+            className="glass-button flex items-center gap-1.5 rounded-lg border border-white/10 px-2 py-1.5 font-mono text-[10px] tracking-normal text-muted-foreground hover:border-primary/30 hover:text-foreground cursor-pointer"
             title={fullPage ? 'Exit full map (Esc)' : 'Full map'}
           >
             {fullPage ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
@@ -632,7 +632,7 @@ export function InvestorEyeScreen() {
       </header>
 
       {highlightNote && (
-        <div className="pointer-events-auto absolute left-1/2 top-[62px] z-40 flex max-w-[80%] -translate-x-1/2 items-center gap-2 rounded border border-primary/25 bg-black/70 px-2.5 py-1 font-mono text-[10px] text-foreground backdrop-blur-md">
+        <div className="glass-card-subtle pointer-events-auto absolute left-1/2 top-[62px] z-40 flex max-w-[80%] -translate-x-1/2 items-center gap-2 rounded border border-primary/25 px-2.5 py-1 font-mono text-[10px] text-foreground">
           <span className="truncate">{highlightNote}</span>
           <button type="button" onClick={clearHighlights} className="text-muted-foreground hover:text-foreground cursor-pointer" aria-label="Clear highlights">
             <X size={9} />
@@ -643,17 +643,17 @@ export function InvestorEyeScreen() {
       {/* State banners — above the map, below the brand bar. */}
       <div className="pointer-events-none absolute inset-x-0 top-[58px] z-20 flex flex-col items-center gap-1">
         {unavailable && (
-          <div className="rounded border border-red-500/25 bg-black/70 px-2.5 py-1 font-mono text-[10px] tracking-normal text-red-300 backdrop-blur-md">
+          <div className="glass-card-subtle rounded border border-red-500/25 px-2.5 py-1 font-mono text-[10px] tracking-normal text-red-300">
             Data unavailable{lastKnownAt ? ` · last known ${formatClock(lastKnownAt, displayTz)}` : ''}
           </div>
         )}
         {!loading && !unavailable && staleGeneratedAt && (
-          <div className="rounded border border-sky-500/25 bg-black/70 px-2.5 py-1 font-mono text-[10px] tracking-normal text-sky-200 backdrop-blur-md">
+          <div className="glass-card-subtle rounded border border-sky-500/25 px-2.5 py-1 font-mono text-[10px] tracking-normal text-sky-200">
             Last known {formatClock(staleGeneratedAt, displayTz)} · refreshing
           </div>
         )}
         {switchingWindow && (
-          <div className="flex items-center gap-1.5 rounded border border-primary/30 bg-black/70 px-2.5 py-1 font-mono text-[10px] tracking-normal text-foreground backdrop-blur-md">
+          <div className="glass-card-subtle flex items-center gap-1.5 rounded border border-primary/30 px-2.5 py-1 font-mono text-[10px] tracking-normal text-foreground">
             <Loader2 size={10} className="animate-spin text-primary" />
             Loading {TIME_RANGES.find((r) => r.id === timeRange)?.label ?? `${hours}h`} · still showing {state?.windowHours}h
           </div>
@@ -748,11 +748,11 @@ export function InvestorEyeScreen() {
         <button
           type="button"
           onClick={() => handleOpenEvent(signals[0].event)}
-          className="absolute bottom-[176px] left-[54px] z-20 w-[300px] rounded-lg border border-primary/25 bg-[#05080a]/75 p-2.5 text-left shadow-[0_12px_40px_rgba(0,0,0,0.5)] backdrop-blur-xl hover:border-primary/50 cursor-pointer"
+          className="glass-card absolute bottom-[176px] left-[54px] z-20 w-[300px] rounded-lg border border-primary/25 p-2.5 text-left hover:border-primary/50 cursor-pointer"
           title="Open the top-ranked signal dossier"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10px] font-bold tracking-normal text-primary">
+            <span className="font-mono text-[10px] font-medium tracking-normal text-primary">
               Top signal
             </span>
             <span className="font-mono text-[10px] text-muted-foreground/55">
@@ -799,7 +799,7 @@ export function InvestorEyeScreen() {
           <button
             type="button"
             onClick={() => setFullPage(false)}
-            className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/70 px-3 py-1.5 font-mono text-[10px] tracking-normal text-foreground backdrop-blur-md hover:border-primary/40 cursor-pointer"
+            className="glass-button flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 font-mono text-[10px] tracking-normal text-foreground hover:border-primary/40 cursor-pointer"
           >
             <Minimize2 size={12} /> Exit map <kbd className="rounded bg-white/10 px-1 text-[10px]">ESC</kbd>
           </button>

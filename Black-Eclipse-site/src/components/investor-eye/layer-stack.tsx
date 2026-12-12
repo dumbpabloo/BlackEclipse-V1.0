@@ -94,7 +94,7 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Settings2 size={12} className="text-primary" />
-            <span className="font-mono text-[10px] font-bold tracking-normal text-primary/90">
+            <span className="font-mono text-[10px] font-medium tracking-normal text-primary/90">
               {embedded ? 'Data layers' : 'Layers'}
             </span>
           </div>
@@ -166,7 +166,7 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
 
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5 scrollbar-hide">
         {groups.length === 0 && (
-          <div className="px-2 py-6 text-center text-[10px] italic text-muted-foreground/70">
+          <div className="px-2 py-6 text-center text-[10px] text-muted-foreground/70">
             No layer matches “{query}”.
           </div>
         )}
@@ -183,7 +183,7 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
                   aria-expanded={!isCollapsed}
                 >
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: group.color }} />
-                  <span className="truncate text-[10px] font-bold tracking-normal text-muted-foreground/80">
+                  <span className="truncate text-[10px] font-medium tracking-normal text-muted-foreground/80">
                     {group.name}
                   </span>
                   <span className="font-mono text-[10px] text-muted-foreground/45">
@@ -292,7 +292,7 @@ export function LayerStack({ active, onToggle, available, embedded = false, onCl
           </label>
         )}
         <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-normal text-muted-foreground/70">
+          <span className="flex items-center gap-1.5 font-mono text-[10px] font-medium tracking-normal text-muted-foreground/70">
             <Flame size={10} className="text-orange-400" />
             Heat intensity
           </span>
