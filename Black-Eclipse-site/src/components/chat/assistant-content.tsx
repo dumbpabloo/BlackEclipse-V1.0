@@ -5,11 +5,17 @@
 // blocks) is downloaded only when the first assistant turn actually renders —
 // not on the chat shell's first paint.
 
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import { Markdown } from './markdown';
 import { ResponseView } from '@/components/response/response-view';
+import { registerEclipseToolRenderers } from '@/components/response/tool-renderers';
 import { hasResponseFence } from '@/lib/response/fence-check';
 import { planMarkdown, plannerUpgraded } from '@/lib/response/planner';
+import {
+  ActivitySurfaceRenderer,
+  ToolCallRenderer,
+  type StreamedToolCall,
+} from '@/lib/ui-runtime';
 
 /** A model-authored app fence — Markdown must own it so it renders live. */
 const APP_FENCE = /(^|\n)\s*```(?:html|htm|xhtml|svg|eclipse-app)\b/i;
@@ -25,25 +31,66 @@ const APP_FENCE = /(^|\n)\s*```(?:html|htm|xhtml|svg|eclipse-app)\b/i;
  * changing the words. While streaming, it falls back to raw Markdown so a
  * half-written block never flickers into a structured render.
  */
+export interface StreamedActivity {
+  activityId: string;
+  activityType: string;
+  content: Record<string, unknown>;
+}
+
 export const AssistantContent = memo(function AssistantContent({
   content,
   compact,
   streaming,
   onFollowup,
+  uiToolCalls,
+  uiActivities,
 }: {
   content: string;
   compact: boolean;
   streaming: boolean;
   onFollowup?: (prompt: string) => void;
+  uiToolCalls?: StreamedToolCall[];
+  uiActivities?: StreamedActivity[];
 }) {
+  useEffect(() => {
+    registerEclipseToolRenderers();
+  }, []);
+
   const planned = useMemo(() => {
     if (streaming || hasResponseFence(content) || APP_FENCE.test(content)) return null;
     const response = planMarkdown(content);
     return plannerUpgraded(response) ? response : null;
   }, [content, streaming]);
 
-  if (planned) {
-    return <ResponseView response={planned} compact={compact} onFollowup={onFollowup} />;
-  }
-  return <Markdown content={content} compact={compact} streaming={streaming} onFollowup={onFollowup} className="w-full" />;
+  const body = planned ? (
+    <ResponseView response={planned} compact={compact} onFollowup={onFollowup} />
+  ) : (
+    <Markdown content={content} compact={compact} streaming={streaming} onFollowup={onFollowup} className="w-full" />
+  );
+
+  const hasOutOfBandUi = (uiToolCalls && uiToolCalls.length > 0) || (uiActivities && uiActivities.length > 0);
+  if (!hasOutOfBandUi) return body;
+
+  return (
+    <div className="flex w-full flex-col gap-2.5">
+      {body}
+      {uiToolCalls?.map((tc) => (
+        <ToolCallRenderer
+          key={tc.toolCallId}
+          toolCall={tc}
+          compact={compact}
+          onFollowup={onFollowup}
+        />
+      ))}
+      {uiActivities?.map((act) => (
+        <ActivitySurfaceRenderer
+          key={act.activityId}
+          activityId={act.activityId}
+          activityType={act.activityType}
+          content={act.content}
+          compact={compact}
+        />
+      ))}
+    </div>
+  );
 });

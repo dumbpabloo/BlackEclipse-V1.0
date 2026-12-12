@@ -20,6 +20,9 @@
 # Serializes production builds (scripts/lib/server.js). It is written at the
 # repo root because `next build` deletes `.next` while the lock is held.
 /.next-build.lock
+# A remembered Turbopack wedge (scripts/lib/server.js): advisory runtime state,
+# never committed. A successful Turbopack build deletes it.
+/.next-build.wedge
 
 # production
 /build

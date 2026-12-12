@@ -88,6 +88,11 @@ Two invariants keep a turn honest:
   verdicts `wait` with a wake time (the pool's exact remaining cooldown, or
   `HARNESS_GOAL_COOLDOWN_WAIT_S`) and resumes on its own — it never blocks.
   `/goal resume` remains available for an operator to retry sooner.
+  **A refused key is not cooling.** The pool records a 401/403 as a *rejected*
+  credential and the run error carries the provider's own sentence
+  (`the provider rejected this credential (HTTP 403): …`), with no fake wake
+  time. The goal therefore blocks immediately with the remedy instead of
+  waiting out an hour for a key that can never recover on its own.
 
 ## Credentials for a scheduled turn
 
@@ -101,11 +106,19 @@ even though Settings showed the key.
 
 Resolution now happens **at turn time**, in this order:
 
-1. the pinned provider's declared env var (`PROVIDER_CATALOG[...].env_var`, e.g.
-   `OPENCODE_GO_API_KEY`), then
-2. `HARNESS_TASK_API_KEY` / `HARNESS_JOB_API_KEY` (deployment overrides), then
-3. `python/harness/model_credentials.py` → `GET /api/harness/model-settings`
-   on the front door, which reads the encrypted Settings vault for that provider.
+1. `python/harness/model_credentials.py` → `GET /api/harness/model-settings`
+   on the front door, which reads the encrypted Settings vault for the pinned
+   provider — the authoritative, always-current source, then
+2. `HARNESS_TASK_API_KEY` / `HARNESS_JOB_API_KEY` as a fallback for an env-only
+   deployment or an unreachable front door.
+
+The ordering is deliberate. The env pair is a **spawn-time snapshot**, so after
+an operator fixes a key the turn (which carries the fresh credential per
+request) would succeed while the goal's **judge** — which resolves its own
+settings in the long-lived process — still called the provider with the dead
+key and blocked the goal with `the judge could not answer: 401 Invalid
+credential`. Vault-first means one key fix reaches the judge too, with no
+restart.
 
 The front-door route is loopback-only, requires the operator token when one is
 configured, and answers `no-store`. The key lives in the Python process's memory
@@ -131,6 +144,19 @@ pinned automation/bot runs (`automation/dispatcher.py`).
   `verify_task` — the same authority the chat settlement path uses — and the task
   is completed *before* the goal is marked completed. A judge can say `continue`,
   `blocked` or `wait`; it can never complete a goal on prose alone.
+- **Provenance is not delivery (2026-12-12).** Before a `done` can stand, the
+  record must contain an answer the run actually wrote (`outputRecorded`) and
+  `goals/delivery.answer_delivery_issue` must accept it: empty, cut-off or bare
+  refusal answers are `continue` (or `blocked` at the turn cap), whatever the
+  judge and the evidence ledger say. This is the gate that used to report a goal
+  "done" while its final message ended mid-sentence.
+- **A long goal persists its verdict first.** When a completed turn carries a
+  long answer (or a finance/research/data/code task), `goals/delivery.write_goal_report`
+  writes it to a Markdown artifact before completion is decided and records the
+  `reportArtifact` (`path: artifact://…`) on the goal verdict. A truncated chat
+  message can no longer lose the report; the artifact is the durable copy.
+  `/runs/<id>/status` and the `run_inspect` tool expose the goal verdict, stop
+  reason and artifact ids for an operator.
 
 The **no-progress counter** hashes the verdict, the gate results, the evidence
 handles *and the turn's normalized output*. It is **diagnostic only**: a repeat

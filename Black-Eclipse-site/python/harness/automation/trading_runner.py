@@ -13,8 +13,10 @@ the trading panel explain.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Iterator
 
 from . import trading_policy as policy
 
@@ -23,9 +25,26 @@ SKIPPED = "skipped"
 BLOCKED = "blocked"
 FAILED = "failed"
 
+#: A replay/test clock. Live and normal runs leave this unset and read the wall
+#: clock; a deterministic replay pins it to the historical bar timestamp so the
+#: freshness and session checks evaluate exactly as they would have live. The
+#: ContextVar keeps concurrent runs isolated.
+_clock: ContextVar[Any] = ContextVar("trading_runner_clock", default=None)
+
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    provider = _clock.get()
+    return provider() if provider is not None else datetime.now(timezone.utc)
+
+
+@contextmanager
+def fixed_clock(moment: datetime) -> Iterator[None]:
+    """Pin `_now()` to `moment` for the duration of the block (replay)."""
+    token = _clock.set(lambda: moment)
+    try:
+        yield
+    finally:
+        _clock.reset(token)
 
 
 def _authority(definition: Any) -> Any:

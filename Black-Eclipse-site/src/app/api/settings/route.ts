@@ -17,6 +17,7 @@ import {
   isSettingsRebuildInFlight,
   setSettingsRebuildInFlight,
 } from "@/lib/settings-route-cache";
+import { clearParkedCredentials } from "@/lib/harness/credentials-reset";
 
 export const dynamic = "force-dynamic";
 
@@ -151,6 +152,7 @@ export async function POST(request: Request) {
       // declaration (setLLMConfig treats null as an explicit clear), not silently
       // keep it.
       await setLLMConfig(incoming);
+      await clearParkedCredentials();
     }
     if (Array.isArray(body.newsFeeds)) {
       const unsafe = body.newsFeeds.filter(

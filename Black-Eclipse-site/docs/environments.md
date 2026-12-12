@@ -267,6 +267,13 @@ reload — but see the watchdog caveat below: a cold dev compile can be slower t
 the shell's patience. Bumping `next` to a release carrying the upstream Turbopack
 fix is the real cure and makes the webpack fallback unnecessary.
 
+**A wedge is remembered, so it is paid for once.** The stall handler writes
+`.next-build.wedge` (runtime data, never committed) and the next build in either
+channel goes straight to webpack, logging why — on this graph that is ~4.5
+minutes instead of ~8 minutes of dead compile plus the fallback. `BE_BUILD_TURBOPACK=1`
+forces one more Turbopack attempt, and any successful Turbopack build deletes the
+marker, so an upgrade or a fixed graph resumes the fast path on its own.
+
 **Build freshness is one hash, so the build must land where the hash lives.**
 `build()` records the source hash in `.next/.build-hash` and `needsBuild()`
 compares against it, which is what lets `desktop:refresh` / `npm run build` skip
