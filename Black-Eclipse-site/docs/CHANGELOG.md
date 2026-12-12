@@ -6,12 +6,83 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **feat(ui-runtime): Phase 1–5 out-of-band Intelligent UI foundation (CopilotKit REA).**
+  Added Python `EventFinalizer` (`python/harness/event_finalizer.py`, wired into
+  `run_stream.py`), AG-UI-aligned out-of-band UI event emitters
+  (`python/harness/ui_events.py`: `tool.call.*`, `ui.activity.*`, `ui.state.*`),
+  and `python/harness/ui_middleware.py` (strip-and-restore frontend tool
+  middleware + safe multi-interrupt `build_resume_payload`); extended
+  `src/lib/agent/events.ts` with typed UI event normalization; created
+  `src/lib/ui-runtime/` (`partialJSONParse`, immutable RFC 6902 `applyJsonPatch`,
+  two-bucket `FrontendToolRegistry`, `ToolRendererRegistry`, `ContextStore`,
+  `ToolCallRenderer` with auto-resetting `ToolRenderBoundary`, React hooks
+  `useEclipseContext`/`useFrontendTool`/`useHumanInTheLoop`,
+  `ActivitySurfaceRenderer` + `DeferredChild`, and double-sandboxed MCP Apps
+  utilities `buildMcpSandboxHTML`/`denyDangerousSchemes`); registered Eclipse's
+  core response blocks as progressive tool-call renderers in
+  `src/components/response/tool-renderers.tsx` and wired out-of-band
+  `uiToolCalls`/`uiActivities` rendering into
+  `src/components/chat/assistant-content.tsx`. Tests:
+  `python/tests/test_ui_events_and_finalizer.py`,
+  `python/tests/test_ui_middleware.py`,
+  `src/lib/ui-runtime/ui-runtime.test.ts`.
+  no doc change — additive foundation behind the new `ui-runtime` module;
+  existing `eclipse-response` contract and chat surfaces are unchanged.
+
+- **feat(harness): institutional-grade quant gaps closed.** Added a static
+  look-ahead linter (`quant/lookahead_lint.py`, wired into
+  `sdk_runtime.run_strategy_source` with `lint=warn|block|off`); combinatorial
+  purged CV (method `combinatorial_purged`, `cpcv_paths`, per-block purge/embargo
+  fix, `assert_no_leakage` handles disjoint test blocks); SVI/SABR vol-surface
+  fitting + portfolio Greeks + event implied move (`quant/vol_surface.py`); bar
+  replay through the live `trading_runner` via a ContextVar clock
+  (`automation/replay.py`); pre-registered 2008/2020/2022/liquidity stress suite
+  (`portfolio/scenarios.py`); crowding check (`portfolio/crowding.py`);
+  drawdown-constrained Kelly (`quant/sizing.py`); and a strict research lineage
+  DAG (`quant/lineage.py`). New tests: `test_quant_lookahead_lint`,
+  `test_ml_cpcv`, `test_quant_vol_surface`, `test_automation_replay`,
+  `test_portfolio_scenarios`, `test_quant_lineage`.
+  docs updated: `docs/quant-engine.md`, `docs/quant-live-strategy.md`,
+  `docs/portfolio-accounting.md`, `docs/CHANGELOG.md`.
+
+- **fix(response): a placeholder citation `url` no longer discards the whole
+  citations block.** `sources[].url` is optional, but a non-empty non-URL string
+  (`"(unverified source)"`, `"#"`, `"N/A"`, a bare domain, `javascript:`) was a
+  hard schema error, so the block and its visible evidence silently dropped while
+  the rest of the fence rendered. `normalizeCitationSources` now deletes an
+  invalid `url` and keeps the source (`title`/`source`/`snippet`/`retrievedAt`);
+  `response_validate` keeps the block valid but adds an advisory naming the field
+  and telling the producer to delete the key, never reword a false link. Prompt
+  guidance (`prompts.py`, the `data` design module) states the rule: include
+  `url` only for an address fetched in the current run, otherwise omit it.
+  Tests: `contract-blocks.test.ts`, `response-bridge.test.ts`,
+  `test_prompt_qa_hardcore.py` (schema field names exempted from the tool-token
+  allowlist).
+  docs updated: `docs/interactive-response-engine.md`, `docs/CHANGELOG.md`.
+
+- **fix(chat): Queue button is distinct, honest, and actually resumes.** The
+  busy-state submit now uses a list icon + queue count instead of the Send arrow
+  and sits to the right of a quieter Stop. Queueing announces "Queued — runs
+  after this reply"; a full queue (`MAX_QUEUED_PROMPTS`) is surfaced instead of
+  silently dropping the submit, and Enter goes through the same guard. An
+  attachment-only draft queues "Read the attached document." (previously the
+  button was enabled and the click did nothing); `QueuedPrompt.attachmentCount`
+  drives a paperclip badge on the queue row. The drain now re-arms on
+  `runManager` lifecycle events so a background finish / late `isBusy()` clear
+  cannot strand a prompt, and the session-aware wrapper flushes pre-chat and
+  in-flight uploads before a drained turn starts. Tests:
+  `src/lib/chat/message-queue.test.ts` (draft text + attachment count). Also
+  pinned the pre-existing 1242-line `ai-provider-settings.tsx` overage so the
+  size-budget suite is green again. docs updated:
+  `docs/harness/multi-session-concurrency.md`, `docs/CHANGELOG.md`.
+
 - **fix(harness): Phase 0 reliability batch — resume replay, replan routing,
   streaming fallback, hard stream deadline.** Five correctness fixes in the
   live run path: (1) `tool_turn` no longer `await`s the synchronous
   `ToolGuardrail.after()`, so a resumed run that replays a recorded tool call
   completes instead of dying with `TypeError: object NoneType can't be used in
-  'await' expression`; (2) `route_after_agent` returns `"replan"` only when a
+  'await' expression` (the regression was untested because resume tests only
+  replayed a *new* step); (2) `route_after_agent` returns `"replan"` only when a
   replan budget actually wired the node, so a stray `replan_needed` can no
   longer be an unmapped route; (3) the LangChain tool adapter passes a `str`
   call id (`""`, normalized to `call_<name>`) instead of `[]`; (4) the
@@ -31,21 +102,25 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   docs updated: `docs/harness/architecture.md`, `docs/NAVIGATION.md`,
   `docs/CHANGELOG.md`.
 
-- **feat(harness): institutional-grade quant gaps closed.** Added a static
-  look-ahead linter (`quant/lookahead_lint.py`, wired into
-  `sdk_runtime.run_strategy_source` with `lint=warn|block|off`); combinatorial
-  purged CV (method `combinatorial_purged`, `cpcv_paths`, per-block purge/embargo
-  fix, `assert_no_leakage` handles disjoint test blocks); SVI/SABR vol-surface
-  fitting + portfolio Greeks + event implied move (`quant/vol_surface.py`); bar
-  replay through the live `trading_runner` via a ContextVar clock
-  (`automation/replay.py`); pre-registered 2008/2020/2022/liquidity stress suite
-  (`portfolio/scenarios.py`); crowding check (`portfolio/crowding.py`);
-  drawdown-constrained Kelly (`quant/sizing.py`); and a strict research lineage
-  DAG (`quant/lineage.py`). New tests: `test_quant_lookahead_lint`,
-  `test_ml_cpcv`, `test_quant_vol_surface`, `test_automation_replay`,
-  `test_portfolio_scenarios`, `test_quant_lineage`.
-  docs updated: `docs/quant-engine.md`, `docs/quant-live-strategy.md`,
-  `docs/portfolio-accounting.md`, `docs/CHANGELOG.md`.
+- **fix(goal): a truncated final answer can no longer report "done".** A goal
+  turn whose reply stopped at the provider output ceiling (or mid-sentence) was
+  accepted as completed because the completion gate checked provenance only.
+  `answer_truncation.py` now reads the provider finish/stop reason and
+  conservatively detects an unterminated reply; `final_answer.finish_turn` asks
+  for up to two continuations, merges the prefix with the continuation, and
+  otherwise fails the run with `TRUNCATED`. The goal completion gate also refuses
+  an empty/cut-off/refusal answer (`goals/delivery.py`) and writes a long goal's
+  verdict to a Markdown artifact before completion, recording `reportArtifact`
+  on the verdict. New read-only `GET /runs/{id}/status` + `run_inspect` tool
+  report status, stop reason, steps/tokens/wall clock, output truncation, the
+  owning task/goal verdict and artifact ids. Context pruning now preserves the
+  `tout_…` handle appended at the end of a bounded tool result and compresses
+  metric/experiment results instead of blanking them, so cited rows stay
+  recoverable. Tests: `test_answer_truncation.py`, `test_goal_delivery.py`,
+  `test_run_introspection.py`, `test_context_pruning_handles.py`. docs updated:
+  `docs/harness/architecture.md`, `docs/harness/autonomy.md`,
+  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`;
+  `docs/harness/tool-registry.json` regenerated for `run_inspect`.
 
 - **build: remember a Turbopack wedge so the fallback is paid once.** A stalled
   compile writes `.next-build.wedge` (runtime data, never committed), and the

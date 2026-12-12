@@ -29,6 +29,7 @@ from ..tasks.model import (
     TaskType,
 )
 from .cooldown import cooldown_wait_seconds, is_transient_cooldown
+from .delivery import answer_delivery_issue, write_goal_report
 from .gates import GateResult, resolve_binding, run_gates
 from .judge import JudgeOutcome, judge_goal
 from .policy import ExecutionObjectiveError, reject_execution_objective
@@ -584,6 +585,26 @@ class GoalRuntime:
         run_status = str(summary.get("status") or "")
         run_completed = run_status in ("", "completed")
         run_error = _run_error_message(summary)
+        run_output = str(summary.get("output") or "")
+        run_truncated = bool(summary.get("truncated"))
+        # `outputRecorded` distinguishes "the run wrote an answer" from a test or
+        # adapter summary that never carried one. The delivery gate only judges
+        # an answer that actually exists; an empty recorded answer IS judged.
+        output_recorded = bool(summary.get("outputRecorded"))
+        # Ask 5: persist a long goal's answer BEFORE completion is decided, so a
+        # cut-off chat message cannot lose the verdict. The reference travels on
+        # the verdict; the artifact is the durable copy.
+        report = (
+            write_goal_report(
+                self.service, goal, run_id, run_output, turn,
+                truncated=run_truncated,
+            )
+            if run_completed and output_recorded else None
+        )
+        delivery_issue = (
+            answer_delivery_issue(run_output, truncated=run_truncated)
+            if run_completed and output_recorded else ""
+        )
         gates: list[GoalGate] = []
         gate_results: list[GateResult] = []
         gate_ok = True
@@ -642,7 +663,14 @@ class GoalRuntime:
                 })
             gate_ok = all(result.ok for result in gate_results)
 
-            if gates and not gate_ok:
+            if delivery_issue:
+                # Provenance is not delivery. A cut-off/empty/refusal answer can
+                # never satisfy the goal, whatever the judge or a passing gate says.
+                if goal.used_turns >= goal.max_turns:
+                    verdict = JudgeOutcome("blocked", delivery_issue)
+                else:
+                    verdict = JudgeOutcome("continue", delivery_issue, downgraded=True)
+            elif gates and not gate_ok:
                 failed = [r for r in gate_results if not r.ok]
                 if goal.used_turns >= goal.max_turns:
                     verdict = JudgeOutcome(
@@ -710,6 +738,7 @@ class GoalRuntime:
             "invalid": verdict.invalid, "evidence": evidence,
             "gateResults": [result.to_dict() for result in gate_results],
             "progressDigest": progress_digest,
+            "reportArtifact": report,
         }
         self.store.update_goal_fields(goal.id, {
             "lastVerdict": verdict_payload,
@@ -1007,6 +1036,7 @@ class GoalRuntime:
             # run vocabulary ("completed"/"failed").
             "status": str((run or {}).get("status") or task.status.value).lower(),
             "output": (run or {}).get("output") or "",
+            "outputRecorded": bool(run),
             "error": (run or {}).get("error") or getattr(task, "error", None),
             "totalTokens": int((run or {}).get("totalTokens") or 0),
             "toolCalls": int((run or {}).get("toolCalls") or 0),
