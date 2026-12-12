@@ -8,7 +8,7 @@ import type { TranslationKey } from './types';
 export type NavTabId =
   | 'chat' | 'charts' | 'home' | 'dashboard' | 'investor-eye' | 'discovery'
   | 'portfolio' | 'journal' | 'news' | 'heatmap' | 'economics' | 'alerts'
-  | 'skills' | 'memory' | 'artifacts' | 'tasks' | 'pages' | 'ui-builder' | 'backtest' | 'strategy-studio' | 'research-data' | 'graph-studio' | 'tables' | 'overview'
+  | 'skills' | 'memory' | 'artifacts' | 'tasks' | 'pages' | 'ui-builder' | 'backtest' | 'strategy-studio' | 'order-flow' | 'research-data' | 'graph-studio' | 'tables' | 'overview'
   | 'bots';
 
 const NAV_KEY_BY_TAB: Record<NavTabId, TranslationKey> = {
@@ -32,6 +32,7 @@ const NAV_KEY_BY_TAB: Record<NavTabId, TranslationKey> = {
   'ui-builder': 'nav.uiBuilder',
   backtest: 'nav.backtest',
   'strategy-studio': 'nav.strategyStudio',
+  'order-flow': 'nav.orderFlow',
   'research-data': 'nav.researchData',
   'graph-studio': 'nav.graphStudio',
   tables: 'nav.tables',

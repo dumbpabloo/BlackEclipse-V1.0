@@ -17,6 +17,7 @@ import {
   defaultSidebarConfig,
   isNavGroup,
   loadSidebarConfig,
+  reorderShippedDefault,
   saveSidebarConfig,
   type SidebarConfig,
   type NavGroup,
@@ -33,10 +34,13 @@ export interface SidebarConfigStore {
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
   toggleCollapsed: () => void;
-  /** Active top-level menu mode (Terminal / Agentic / Bots / Graph). Per shell:
+  /** Active top-level menu mode (Agentic / Bots / Graph / Terminal). Per shell:
    *  other open tabs keep their own mode, and a remote nav update never
    *  overrides it. Keyboard shortcuts and navigation still switch it locally. */
   mode: NavGroup;
+  /** Which workspace modes are enabled in the sidebar mode switcher. */
+  enabledModes: Record<NavGroup, boolean>;
+  toggleModeEnabled: (mode: NavGroup) => void;
   /** Merge a hydrated config from localStorage (client only, post-mount). */
   hydrate: () => void;
   setConfig: (cfg: SidebarConfig) => void;
@@ -61,6 +65,45 @@ export const SIDEBAR_MODE_KEY = 'be_sidebar_mode_v1';
 export const SIDEBAR_TAB_MODE_KEY = 'be_sidebar_tab_mode_v1';
 /** Desktop sidebar collapse preference (presentation only, localStorage). */
 export const SIDEBAR_COLLAPSED_KEY = 'be_sidebar_collapsed_v1';
+/** Enabled workspace modes (presentation only, localStorage). */
+export const SIDEBAR_ENABLED_MODES_KEY = 'be_sidebar_enabled_modes_v1';
+
+const MODE_ORDER: NavGroup[] = ['agentic', 'bots', 'graph', 'terminal'];
+
+export function defaultEnabledModes(): Record<NavGroup, boolean> {
+  return { agentic: true, bots: true, graph: true, terminal: true };
+}
+
+function readEnabledModes(): Record<NavGroup, boolean> {
+  const base = defaultEnabledModes();
+  if (typeof window === 'undefined') return base;
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_ENABLED_MODES_KEY);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw) as Partial<Record<NavGroup, unknown>>;
+    for (const m of MODE_ORDER) {
+      if (typeof parsed[m] === 'boolean') base[m] = parsed[m];
+    }
+    // Guarantee at least one mode stays enabled.
+    if (!MODE_ORDER.some((m) => base[m])) base.agentic = true;
+    return base;
+  } catch {
+    return base;
+  }
+}
+
+function writeEnabledModes(modes: Record<NavGroup, boolean>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SIDEBAR_ENABLED_MODES_KEY, JSON.stringify(modes));
+  } catch {
+    /* private mode / storage disabled */
+  }
+}
+
+function firstEnabledMode(modes: Record<NavGroup, boolean>): NavGroup {
+  return MODE_ORDER.find((m) => modes[m]) ?? 'agentic';
+}
 
 function readStoredCollapsed(): boolean {
   if (typeof window === 'undefined') return false;
@@ -174,16 +217,37 @@ export const useSidebarConfigStore = create<SidebarConfigStore>((set, get) => ({
   config: defaultSidebarConfig(),
   hydrated: false,
   collapsed: false,
-  mode: 'terminal',
+  mode: 'agentic',
+  enabledModes: defaultEnabledModes(),
 
   hydrate: () => {
     const config = loadSidebarConfig();
     saveSidebarConfig(config);
-    // This tab's own mode wins; a fresh shell always starts in Terminal.
-    const mode = readStoredMode('session') ?? 'terminal';
+    const enabledModes = readEnabledModes();
+    // This tab's own mode wins; a fresh shell always starts in Agentic (or first enabled mode).
+    const stored = readStoredMode('session');
+    const mode = stored && enabledModes[stored] ? stored : firstEnabledMode(enabledModes);
     writeStoredMode('session', mode);
-    set({ config, hydrated: true, mode, collapsed: readStoredCollapsed() });
+    set({ config, hydrated: true, mode, enabledModes, collapsed: readStoredCollapsed() });
     void loadRemoteNav(config, mode);
+  },
+
+  toggleModeEnabled: (target) => {
+    const prev = get().enabledModes;
+    const nextVal = !prev[target];
+    const next = { ...prev, [target]: nextVal };
+    // Never allow disabling the last remaining mode.
+    if (!MODE_ORDER.some((m) => next[m])) return;
+    writeEnabledModes(next);
+    const currentMode = get().mode;
+    if (!next[currentMode]) {
+      const fallback = firstEnabledMode(next);
+      writeStoredMode('session', fallback);
+      writeStoredMode('local', fallback);
+      set({ enabledModes: next, mode: fallback });
+    } else {
+      set({ enabledModes: next });
+    }
   },
 
   setCollapsed: (collapsed) => {
@@ -202,11 +266,19 @@ export const useSidebarConfigStore = create<SidebarConfigStore>((set, get) => ({
     const current = useSidebarConfigStore.getState();
     const customized = current.config.shortcutsCustomized === true;
     const shortcuts = new Map(current.config.sections.map((section) => [section.id, section.shortcut] as const));
-    const mapped = nav.sections.map((section) => ({
-      id: section.id,
-      enabled: section.enabled,
-      shortcut: shortcuts.get(section.id) ?? '',
-    }));
+    // An untouched install from before the Dashboard-first reorder carries the
+    // old shipped order app-wide; rewrite it to the current canonical order so
+    // the new menu actually reaches it. A user's own reorder is kept as-is.
+    const orderedIds = reorderShippedDefault(nav.sections.map((section) => section.id));
+    const sectionsById = new Map(nav.sections.map((section) => [section.id, section]));
+    const mapped = orderedIds
+      .map((id) => sectionsById.get(id))
+      .filter((section): section is NonNullable<typeof section> => Boolean(section))
+      .map((section) => ({
+        id: section.id,
+        enabled: section.enabled,
+        shortcut: shortcuts.get(section.id) ?? '',
+      }));
     // The app-wide store orders sections but never ships shortcuts (those stay
     // local). Re-number the default scheme against the order we just adopted so
     // the menu still reads F1..F12; keep a deliberate custom mapping intact.
@@ -215,7 +287,7 @@ export const useSidebarConfigStore = create<SidebarConfigStore>((set, get) => ({
     // refresh the shared seed a newly opened shell could inspect.
     const remoteMode: NavGroup = isNavGroup(nav.mode) ? nav.mode : current.mode;
     const mode = current.mode;
-    const config: SidebarConfig = { sections, shortcutVersion: 3, shortcutsCustomized: customized };
+    const config: SidebarConfig = { sections, shortcutVersion: 4, shortcutsCustomized: customized };
     saveSidebarConfig(config);
     writeStoredMode('local', remoteMode);
     writeStoredMode('session', mode);

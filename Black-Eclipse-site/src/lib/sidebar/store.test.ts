@@ -47,12 +47,12 @@ beforeEach(() => {
 describe('shortcut slots follow the default menu order', () => {
   it('re-numbers F1..F12 after a move when the user has not customized keys', () => {
     const store = useSidebarConfigStore.getState();
-    expect(store.config.sections.map((s) => s.id).slice(0, 3)).toEqual(['chat', 'charts', 'home']);
+    expect(store.config.sections.map((s) => s.id).slice(0, 3)).toEqual(['home', 'dashboard', 'investor-eye']);
 
-    store.move(1, 0); // move Charts above ChatBot
+    store.move(1, 0); // move Command Center above Dashboard
 
     const moved = useSidebarConfigStore.getState().config.sections;
-    expect(moved.slice(0, 3).map((s) => s.id)).toEqual(['charts', 'chat', 'home']);
+    expect(moved.slice(0, 3).map((s) => s.id)).toEqual(['dashboard', 'home', 'investor-eye']);
     expect(moved.slice(0, 3).map((s) => s.shortcut)).toEqual(['F1', 'F2', 'F3']);
   });
 
@@ -109,13 +109,13 @@ describe('per-tab nav mode', () => {
     expect(shared.get(SIDEBAR_MODE_KEY)).toBe('terminal');
   });
 
-  it('a fresh tab defaults to Terminal even when the shared seed is another mode', () => {
+  it('a fresh tab defaults to Agentic even when the shared seed is another mode', () => {
     shared.set(SIDEBAR_MODE_KEY, 'bots');
 
     useSidebarConfigStore.getState().hydrate();
 
-    expect(useSidebarConfigStore.getState().mode).toBe('terminal');
-    expect(perTab.get(SIDEBAR_TAB_MODE_KEY)).toBe('terminal');
+    expect(useSidebarConfigStore.getState().mode).toBe('agentic');
+    expect(perTab.get(SIDEBAR_TAB_MODE_KEY)).toBe('agentic');
   });
 
   it('persists a local mode change for this tab and as the shared seed', () => {
