@@ -357,4 +357,37 @@ describe('templates and palette coverage', () => {
     expect(colors.size).toBeGreaterThanOrEqual(4);
     expect(PIXEL_EYE_COLORS.length).toBeGreaterThanOrEqual(6);
   });
+
+  it('renders distinct brows, eyes, noses and mouths across styles including feminine brows', () => {
+    const layerSig = (spec: typeof DEFAULT_PIXEL_SPEC, key: string) =>
+      pixelLayers(spec).find((l) => l.key === key)!.grid.map((r) => r.join('')).join('\n');
+
+    const femBrows = new Set(
+      Array.from({ length: PIXEL_BROW_COUNT }, (_, brows) =>
+        layerSig({ ...DEFAULT_PIXEL_SPEC, presentation: PIXEL_PRESENTATION_FEMININE, brows }, 'brows'),
+      ),
+    );
+    expect(femBrows.size).toBe(PIXEL_BROW_COUNT);
+
+    const eyeStyles = new Set(
+      Array.from({ length: PIXEL_EYE_COUNT }, (_, eyes) =>
+        layerSig({ ...DEFAULT_PIXEL_SPEC, eyes }, 'eyes'),
+      ),
+    );
+    expect(eyeStyles.size).toBe(PIXEL_EYE_COUNT);
+
+    const noseStyles = new Set(
+      Array.from({ length: PIXEL_NOSE_COUNT }, (_, nose) =>
+        layerSig({ ...DEFAULT_PIXEL_SPEC, nose }, 'nose'),
+      ),
+    );
+    expect(noseStyles.size).toBe(PIXEL_NOSE_COUNT);
+
+    const mouthStyles = new Set(
+      Array.from({ length: PIXEL_MOUTH_COUNT }, (_, mouth) =>
+        layerSig({ ...DEFAULT_PIXEL_SPEC, mouth }, 'mouth'),
+      ),
+    );
+    expect(mouthStyles.size).toBe(PIXEL_MOUTH_COUNT);
+  });
 });

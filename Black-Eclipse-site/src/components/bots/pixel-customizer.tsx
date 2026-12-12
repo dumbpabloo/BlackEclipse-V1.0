@@ -1,16 +1,39 @@
-// ── Pixel character wizard ───────────────────────────────────────────────────
-// A game-style, step-by-step corporate portrait creator. The preview stays
-// visible while the operator moves through Base → Skin → Face → Hair → Outfit →
-// Accessories. Every part is a closed option set from `lib/bots/pixel`, so a
-// custom character can never render broken. Controlled: the parent owns `spec`.
+// ── Pixel character studio ───────────────────────────────────────────────────
+// A pixel-art character creator studio. The left stage keeps a live animated
+// portrait visible with backdrop/crop/mood/size previews, undo/redo history,
+// and PNG/JSON export. The right inspector organizes presets, base geometry,
+// skin, face, hair, outfit, and accessories into labeled visual tiles.
+// Every part is a closed option set from `lib/bots/pixel`, so a custom
+// character can never render broken. Controlled: the parent owns `spec`.
 
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { ChevronLeft, ChevronRight, Shuffle } from '@/lib/icons';
+import {
+  Briefcase,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  Eye,
+  Gem,
+  Grid3x3,
+  Palette,
+  Redo2,
+  RotateCcw,
+  Scissors,
+  Search,
+  Shuffle,
+  Sparkles,
+  Undo2,
+  User,
+  WandSparkles,
+} from '@/lib/icons';
 import { useT } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
+import type { GhostMood } from '@/lib/bots/ghost-mood';
 import { PixelAvatar } from './pixel-avatar';
 import { LivePixelAvatar } from './live-pixel-avatar';
 import {
@@ -19,43 +42,46 @@ import {
   PIXEL_AGE_LABELS,
   PIXEL_BROW_COUNT,
   PIXEL_BROW_LABELS,
-  PIXEL_BUILD_LABELS,
-  PIXEL_CHEST_LABELS,
-  PIXEL_EYE_LABELS,
-  PIXEL_EYEWEAR_LABELS,
-  PIXEL_FACE_LABELS,
-  PIXEL_FACIAL_HAIR_LABELS,
-  PIXEL_HAIR_LABELS,
-  PIXEL_HEADSET_LABELS,
-  PIXEL_JEWELRY_LABELS,
-  PIXEL_MOUTH_LABELS,
-  PIXEL_NOSE_LABELS,
-  PIXEL_OUTFIT_LABELS,
-  PIXEL_PATTERN_LABELS,
-  PIXEL_PRESENTATION_LABELS,
   PIXEL_BUILD_COUNT,
+  PIXEL_BUILD_LABELS,
   PIXEL_CHEST_COUNT,
+  PIXEL_CHEST_LABELS,
   PIXEL_EYE_COLORS,
   PIXEL_EYE_COUNT,
+  PIXEL_EYE_LABELS,
   PIXEL_EYEWEAR_COUNT,
+  PIXEL_EYEWEAR_LABELS,
   PIXEL_FACE_COUNT,
+  PIXEL_FACE_LABELS,
   PIXEL_FACIAL_HAIR_COUNT,
+  PIXEL_FACIAL_HAIR_LABELS,
+  PIXEL_FEMININE_HAIR_STYLES,
   PIXEL_HAIR_COLORS,
   PIXEL_HAIR_COUNT,
+  PIXEL_HAIR_LABELS,
   PIXEL_HEADSET_COUNT,
+  PIXEL_HEADSET_LABELS,
   PIXEL_JEWELRY_COUNT,
+  PIXEL_JEWELRY_LABELS,
   PIXEL_MOUTH_COUNT,
+  PIXEL_MOUTH_LABELS,
   PIXEL_NOSE_COUNT,
+  PIXEL_NOSE_LABELS,
   PIXEL_OUTFIT_COLORS,
   PIXEL_OUTFIT_COUNT,
+  PIXEL_OUTFIT_LABELS,
   PIXEL_OUTFIT_PRESETS,
   PIXEL_PATTERN_COUNT,
+  PIXEL_PATTERN_LABELS,
   PIXEL_PRESENTATION_COUNT,
+  PIXEL_PRESENTATION_FEMININE,
+  PIXEL_PRESENTATION_LABELS,
   PIXEL_ROLE_GROUPS,
   PIXEL_SHIRT_COLORS,
   PIXEL_SKIN_TONES,
   PIXEL_TEMPLATES,
   pixelRoleGroup,
+  pixelSpecKey,
   withPixelPresentation,
   type PixelSpec,
 } from '@/lib/bots/pixel';
@@ -74,8 +100,10 @@ type PartKey =
   | 'build' | 'age' | 'presentation' | 'face' | 'hair' | 'brows' | 'eyes' | 'nose' | 'mouth'
   | 'facialHair' | 'outfit' | 'pattern' | 'eyewear' | 'headset' | 'chest' | 'jewelry';
 
+type StepId = 'base' | 'skin' | 'face' | 'hair' | 'outfit' | 'accessories';
+
 interface Step {
-  id: string;
+  id: StepId;
   labelKey: TranslationKey;
   parts: Array<{ key: PartKey; count: number; labelKey: TranslationKey }>;
 }
@@ -117,7 +145,16 @@ const STEPS: Step[] = [
   },
 ];
 
-/** Human names per part, shown as the tile tooltip. */
+const STEP_ICONS: Record<StepId, typeof User> = {
+  base: User,
+  skin: Palette,
+  face: Eye,
+  hair: Scissors,
+  outfit: Briefcase,
+  accessories: Gem,
+};
+
+/** Human names per part, shown on the tile and tooltip. */
 const PART_NAMES: Partial<Record<PartKey, ReadonlyArray<string>>> = {
   build: PIXEL_BUILD_LABELS,
   age: PIXEL_AGE_LABELS,
@@ -137,6 +174,96 @@ const PART_NAMES: Partial<Record<PartKey, ReadonlyArray<string>>> = {
   jewelry: PIXEL_JEWELRY_LABELS,
 };
 
+type StageBackdrop = 'glass' | 'checker' | 'dark' | 'light';
+type RoleFilter = 'all' | 'women' | 'men' | 'young' | 'teen';
+
+const MOOD_OPTIONS: ReadonlyArray<{ id: GhostMood; label: string }> = [
+  { id: 'idle', label: 'Idle' },
+  { id: 'thinking', label: 'Think' },
+  { id: 'working', label: 'Work' },
+  { id: 'speaking', label: 'Speak' },
+  { id: 'happy', label: 'Happy' },
+];
+
+const BACKDROP_STYLES: Record<StageBackdrop, string> = {
+  glass: 'glass-card-subtle',
+  checker: 'border border-white/10 bg-[linear-gradient(45deg,rgba(255,255,255,0.06)_25%,transparent_25%,transparent_75%,rgba(255,255,255,0.06)_75%),linear-gradient(45deg,rgba(255,255,255,0.06)_25%,transparent_25%,transparent_75%,rgba(255,255,255,0.06)_75%)] bg-[length:16px_16px] bg-[position:0_0,8px_8px]',
+  dark: 'border border-white/10 bg-[#0b0d12]',
+  light: 'border border-black/10 bg-[#ece8df]',
+};
+
+function pickRandom(max: number): number {
+  return Math.floor(Math.random() * max);
+}
+
+function randomizeCategory(spec: PixelSpec, stepId: StepId): PixelSpec {
+  switch (stepId) {
+    case 'base': {
+      const presentation = pickRandom(PIXEL_PRESENTATION_COUNT);
+      return withPixelPresentation(
+        {
+          ...spec,
+          build: pickRandom(PIXEL_BUILD_COUNT),
+          age: pickRandom(PIXEL_AGE_COUNT),
+          face: pickRandom(PIXEL_FACE_COUNT),
+        },
+        presentation,
+      );
+    }
+    case 'skin':
+      return {
+        ...spec,
+        skinColor: PIXEL_SKIN_TONES[pickRandom(PIXEL_SKIN_TONES.length)].color,
+      };
+    case 'face':
+      return {
+        ...spec,
+        brows: pickRandom(PIXEL_BROW_COUNT),
+        eyes: pickRandom(PIXEL_EYE_COUNT),
+        eyeColor: PIXEL_EYE_COLORS[pickRandom(PIXEL_EYE_COLORS.length)].color,
+        nose: pickRandom(PIXEL_NOSE_COUNT),
+        mouth: pickRandom(PIXEL_MOUTH_COUNT),
+        facialHair:
+          spec.presentation === PIXEL_PRESENTATION_FEMININE
+            ? 0
+            : Math.random() < 0.35
+              ? pickRandom(PIXEL_FACIAL_HAIR_COUNT)
+              : 0,
+      };
+    case 'hair': {
+      const hair =
+        spec.presentation === PIXEL_PRESENTATION_FEMININE
+          ? PIXEL_FEMININE_HAIR_STYLES[pickRandom(PIXEL_FEMININE_HAIR_STYLES.length)]
+          : pickRandom(PIXEL_HAIR_COUNT);
+      return {
+        ...spec,
+        hair,
+        hairColor: PIXEL_HAIR_COLORS[pickRandom(PIXEL_HAIR_COLORS.length)].color,
+      };
+    }
+    case 'outfit': {
+      const outfit = pickRandom(PIXEL_OUTFIT_COUNT);
+      const preset = PIXEL_OUTFIT_PRESETS[outfit] ?? PIXEL_OUTFIT_PRESETS[0];
+      return {
+        ...spec,
+        outfit,
+        pattern: preset.pattern,
+        outfitColor: preset.jacket,
+        shirtColor: preset.shirt,
+        accentColor: preset.accent,
+      };
+    }
+    case 'accessories':
+      return {
+        ...spec,
+        eyewear: Math.random() < 0.5 ? pickRandom(PIXEL_EYEWEAR_COUNT) : 0,
+        headset: Math.random() < 0.35 ? pickRandom(PIXEL_HEADSET_COUNT) : 0,
+        chest: Math.random() < 0.5 ? pickRandom(PIXEL_CHEST_COUNT) : 0,
+        jewelry: Math.random() < 0.4 ? pickRandom(PIXEL_JEWELRY_COUNT) : 0,
+      };
+  }
+}
+
 function OptionStrip({
   label,
   count,
@@ -146,6 +273,8 @@ function OptionStrip({
   onSelect,
   crop = 'head',
   preview,
+  filter = '',
+  scrollable = false,
 }: {
   label: string;
   count: number;
@@ -157,39 +286,65 @@ function OptionStrip({
   crop?: 'head' | 'full';
   /** Optional tile-spec builder (outfits must show their own palette). */
   preview?: (index: number) => PixelSpec;
+  filter?: string;
+  scrollable?: boolean;
 }) {
   const names = PART_NAMES[part];
+  const query = filter.trim().toLowerCase();
+  const indices = useMemo(() => {
+    const all = Array.from({ length: count }, (_, i) => i);
+    if (!query) return all;
+    return all.filter((i) => (names?.[i] ?? `${label} ${i + 1}`).toLowerCase().includes(query));
+  }, [count, label, names, query]);
+
   return (
     <div className="space-y-2">
-      <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">
-        {label}
+      <div className="flex items-center justify-between text-[11px] font-semibold tracking-wide text-muted-foreground">
+        <span>{label}</span>
+        <span className="font-normal text-muted-foreground/70">
+          {names?.[selected] ?? `#${selected + 1}`}
+        </span>
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {Array.from({ length: count }, (_, i) => {
+      <div
+        className={cn(
+          'grid grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-5',
+          scrollable && 'max-h-52 overflow-y-auto pr-1',
+        )}
+      >
+        {indices.map((i) => {
           const active = selected === i;
+          const tileName = names?.[i] ?? `${label} ${i + 1}`;
           return (
             <button
               key={i}
               type="button"
               onClick={() => onSelect(i)}
               aria-pressed={active}
-              aria-label={names?.[i] ?? `${label} ${i + 1}`}
-              title={names?.[i] ?? `${label} ${i + 1}`}
+              aria-label={tileName}
+              title={tileName}
               className={cn(
-                'flex h-14 w-14 items-center justify-center rounded-xl border transition-colors cursor-pointer',
+                'group flex flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 transition-all cursor-pointer',
                 active
-                  ? 'border-white/40 bg-white/[0.10]'
-                  : 'border-transparent bg-white/[0.03] hover:bg-white/[0.07]',
+                  ? 'border-white/45 bg-white/[0.11] text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]'
+                  : 'border-white/[0.04] bg-white/[0.03] text-muted-foreground hover:border-white/15 hover:bg-white/[0.07] hover:text-foreground',
               )}
             >
               <PixelAvatar
                 spec={preview ? preview(i) : { ...spec, [part]: i }}
-                size={46}
+                size={44}
                 crop={crop}
               />
+              <span className="w-full truncate text-center text-[10px] font-medium leading-tight">
+                {tileName}
+              </span>
             </button>
           );
         })}
+        {indices.length === 0 && (
+          <div className="col-span-full py-4 text-center text-xs text-muted-foreground">
+            No matching styles
+          </div>
+        )}
       </div>
     </div>
   );
@@ -206,12 +361,17 @@ function ColorRow({
   options: ReadonlyArray<{ name: string; color: string }>;
   onPick: (hex: string) => void;
 }) {
+  const activeOption = options.find((o) => o.color.toLowerCase() === value.toLowerCase());
   return (
     <div className="space-y-2">
-      <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">
-        {label}
+      <div className="flex items-center justify-between text-[11px] font-semibold tracking-wide text-muted-foreground">
+        <span>{label}</span>
+        <span className="font-mono text-[10px] font-normal text-muted-foreground/80">
+          {activeOption ? `${activeOption.name} · ` : ''}
+          {value.toUpperCase()}
+        </span>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         {options.map(({ name, color }) => {
           const active = color.toLowerCase() === value.toLowerCase();
           return (
@@ -221,19 +381,21 @@ function ColorRow({
               onClick={() => onPick(color)}
               aria-pressed={active}
               aria-label={name}
-              title={name}
+              title={`${name} (${color})`}
               className={cn(
                 'h-7 w-7 rounded-full border transition-transform cursor-pointer',
-                active ? 'scale-110 border-white/70' : 'border-white/20',
+                active
+                  ? 'scale-110 border-white ring-2 ring-white/30'
+                  : 'border-white/20 hover:scale-105',
               )}
               style={{ backgroundColor: color }}
             />
           );
         })}
         <label
-          className="relative ml-1 inline-flex h-7 w-7 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-white/25"
+          className="relative ml-1 inline-flex h-7 w-7 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-dashed border-white/35 transition-transform hover:scale-105"
           style={{ backgroundColor: value }}
-          title={`${label} — custom`}
+          title={`${label} — custom hex`}
         >
           <input
             type="color"
@@ -251,108 +413,389 @@ function ColorRow({
 export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, className }: PixelCustomizerProps) {
   const t = useT();
   const [step, setStep] = useState(0);
+  const [backdrop, setBackdrop] = useState<StageBackdrop>('glass');
+  const [stageCrop, setStageCrop] = useState<'full' | 'head'>('full');
+  const [mood, setMood] = useState<GhostMood>('idle');
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
+  const [hairSearch, setHairSearch] = useState('');
+  const [outfitSearch, setOutfitSearch] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  // Local undo/redo history stack so creators can experiment freely.
+  const [past, setPast] = useState<PixelSpec[]>([]);
+  const [future, setFuture] = useState<PixelSpec[]>([]);
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  const commitChange = useCallback(
+    (next: PixelSpec) => {
+      if (pixelSpecKey(next) === pixelSpecKey(spec)) return;
+      setPast((prev) => [...prev.slice(-29), spec]);
+      setFuture([]);
+      onChange(next);
+    },
+    [onChange, spec],
+  );
+
+  const handleUndo = useCallback(() => {
+    if (past.length === 0) return;
+    const previous = past[past.length - 1];
+    setPast((prev) => prev.slice(0, -1));
+    setFuture((prev) => [spec, ...prev.slice(0, 29)]);
+    onChange(previous);
+  }, [onChange, past, spec]);
+
+  const handleRedo = useCallback(() => {
+    if (future.length === 0) return;
+    const next = future[0];
+    setFuture((prev) => prev.slice(1));
+    setPast((prev) => [...prev.slice(-29), spec]);
+    onChange(next);
+  }, [future, onChange, spec]);
+
+  const handleCopySpec = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(spec, null, 2));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts.
+    }
+  }, [spec]);
+
+  const handleDownloadPng = useCallback(() => {
+    const svg = stageRef.current?.querySelector('svg');
+    if (!svg) return;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute('width', '512');
+    clone.setAttribute('height', '512');
+    const serialized = new XMLSerializer().serializeToString(clone);
+    const blob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const img = new window.Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, 0, 0, 512, 512);
+        const link = document.createElement('a');
+        link.download = 'eclipse-pixel-bot.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  }, []);
+
   const current = STEPS[step];
   const last = step === STEPS.length - 1;
 
+  const filteredTemplates = useMemo(() => {
+    const ordered = PIXEL_ROLE_GROUPS.flatMap((group) =>
+      PIXEL_TEMPLATES.filter((template) => pixelRoleGroup(template.spec) === group),
+    );
+    if (roleFilter === 'all') return ordered;
+    return ordered.filter((template) => {
+      const g = pixelRoleGroup(template.spec);
+      if (roleFilter === 'women') return g === 'women';
+      if (roleFilter === 'men') return g === 'men';
+      if (roleFilter === 'young') return g === 'youngWomen' || g === 'youngMen';
+      return g === 'girls' || g === 'boys';
+    });
+  }, [roleFilter]);
+
+  const currentSpecKey = pixelSpecKey(spec);
+
   return (
     <div className={cn('glass-card rounded-2xl p-4', className)}>
-      <div className="flex flex-col gap-4 lg:flex-row">
-        <div className="flex shrink-0 flex-col items-center gap-3">
-          <div className="glass-card-subtle flex h-44 w-44 items-center justify-center rounded-2xl">
-            <LivePixelAvatar spec={spec} size={176} interactive />
+      <div className="flex flex-col gap-5 lg:flex-row">
+        {/* ── Left: Character Studio Stage ────────────────────────────────── */}
+        <div className="flex shrink-0 flex-col items-center gap-3 lg:w-56">
+          {/* Stage top controls: Undo/Redo + Crop + Backdrop */}
+          <div className="flex w-full items-center justify-between gap-1">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={past.length === 0}
+                title="Undo"
+                aria-label="Undo"
+                className="glass-card-subtle inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground disabled:opacity-30 cursor-pointer"
+              >
+                <Undo2 size={13} />
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={future.length === 0}
+                title="Redo"
+                aria-label="Redo"
+                className="glass-card-subtle inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground disabled:opacity-30 cursor-pointer"
+              >
+                <Redo2 size={13} />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setStageCrop((c) => (c === 'full' ? 'head' : 'full'))}
+                title={stageCrop === 'full' ? 'Zoom to portrait' : 'Show full bust'}
+                className="glass-card-subtle rounded-lg px-2 py-1 text-[10px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                {stageCrop === 'full' ? 'Bust' : 'Face'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setBackdrop((b) =>
+                    b === 'glass' ? 'checker' : b === 'checker' ? 'dark' : b === 'dark' ? 'light' : 'glass',
+                  )
+                }
+                title="Cycle stage backdrop"
+                aria-label="Cycle stage backdrop"
+                className="glass-card-subtle inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <Grid3x3 size={13} />
+              </button>
+            </div>
           </div>
-          <div className="flex gap-1.5">
+
+          {/* Main pixel preview canvas */}
+          <div
+            ref={stageRef}
+            className={cn(
+              'relative flex h-52 w-52 items-center justify-center rounded-2xl transition-colors',
+              BACKDROP_STYLES[backdrop],
+            )}
+          >
+            <LivePixelAvatar spec={spec} size={196} crop={stageCrop} mood={mood} interactive />
+            <span className="pointer-events-none absolute bottom-1.5 right-2 rounded bg-black/40 px-1.5 py-0.5 font-mono text-[9px] text-white/60">
+              64×64
+            </span>
+          </div>
+
+          {/* Live mood / animation tester */}
+          <div className="flex w-full flex-wrap justify-center gap-1">
+            {MOOD_OPTIONS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setMood(m.id)}
+                className={cn(
+                  'rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors cursor-pointer',
+                  mood === m.id
+                    ? 'bg-white/[0.14] text-foreground'
+                    : 'text-muted-foreground hover:bg-white/[0.06] hover:text-foreground',
+                )}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {/* In-app scale preview (32px chat chip + 48px card) */}
+          <div className="glass-card-subtle flex w-full items-center justify-center gap-3 rounded-xl px-3 py-2">
+            <div className="flex items-center gap-1.5">
+              <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-white/[0.06]">
+                <PixelAvatar spec={spec} size={32} crop="head" />
+              </div>
+              <span className="text-[10px] text-muted-foreground">Chat</span>
+            </div>
+            <div className="h-5 w-px bg-white/10" />
+            <div className="flex items-center gap-1.5">
+              <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-white/[0.06]">
+                <PixelAvatar spec={spec} size={40} crop="full" />
+              </div>
+              <span className="text-[10px] text-muted-foreground">Card</span>
+            </div>
+          </div>
+
+          {/* Randomize / Reset / Export actions */}
+          <div className="grid w-full grid-cols-2 gap-1.5">
             <button
               type="button"
-              onClick={onRandomize}
-              className="glass-card-subtle inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium hover:text-foreground cursor-pointer"
+              onClick={() => {
+                setPast((prev) => [...prev.slice(-29), spec]);
+                setFuture([]);
+                onRandomize();
+              }}
+              className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium hover:text-foreground cursor-pointer"
             >
               <Shuffle size={13} /> {t('bots.randomize')}
             </button>
             <button
               type="button"
-              onClick={onReset}
-              className="glass-card-subtle rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+              onClick={() => commitChange(randomizeCategory(spec, current.id))}
+              title={`Randomize ${t(current.labelKey)}`}
+              className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
             >
-              {t('common.reset')}
+              <WandSparkles size={13} /> Tab
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadPng}
+              title="Download 512×512 crisp PNG"
+              className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <Download size={12} /> PNG
+            </button>
+            <button
+              type="button"
+              onClick={handleCopySpec}
+              title="Copy character JSON spec"
+              className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? 'Copied' : 'JSON'}
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPast((prev) => [...prev.slice(-29), spec]);
+              setFuture([]);
+              onReset();
+            }}
+            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground/80 hover:text-foreground cursor-pointer"
+          >
+            <RotateCcw size={11} /> {t('common.reset')}
+          </button>
         </div>
 
+        {/* ── Right: Category Inspector ───────────────────────────────────── */}
         <div className="min-w-0 flex-1 space-y-4">
-          <div className="flex flex-wrap gap-1">
-            {STEPS.map((s, i) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setStep(i)}
-                className={cn(
-                  'rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer',
-                  i === step
-                    ? 'bg-white/[0.10] text-foreground'
-                    : 'text-muted-foreground hover:bg-white/[0.05] hover:text-foreground',
-                )}
-              >
-                {i + 1}. {t(s.labelKey)}
-              </button>
-            ))}
+          {/* Category Tabs */}
+          <div className="flex flex-wrap gap-1 border-b border-border/10 pb-2.5">
+            {STEPS.map((s, i) => {
+              const Icon = STEP_ICONS[s.id];
+              const active = i === step;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setStep(i)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer',
+                    active
+                      ? 'bg-white/[0.12] text-foreground'
+                      : 'text-muted-foreground hover:bg-white/[0.05] hover:text-foreground',
+                  )}
+                >
+                  <Icon size={13} />
+                  {t(s.labelKey)}
+                </button>
+              );
+            })}
           </div>
 
+          {/* Step: Base (Presets + Build/Age/Presentation/Face shape) */}
           {current.id === 'base' && (
-            <div className="space-y-2">
-              <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">
-                {t('bots.pixel.roles')}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
+                  <Sparkles size={12} /> {t('bots.pixel.roles')}
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {(['all', 'women', 'men', 'young', 'teen'] as const).map((group) => (
+                    <button
+                      key={group}
+                      type="button"
+                      onClick={() => setRoleFilter(group)}
+                      className={cn(
+                        'rounded-md px-2 py-0.5 text-[10px] font-medium capitalize transition-colors cursor-pointer',
+                        roleFilter === group
+                          ? 'bg-white/[0.12] text-foreground'
+                          : 'text-muted-foreground hover:bg-white/[0.05] hover:text-foreground',
+                      )}
+                    >
+                      {group}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {PIXEL_ROLE_GROUPS.flatMap((group) =>
-                  PIXEL_TEMPLATES.filter(
-                    (template) => pixelRoleGroup(template.spec) === group,
-                  ).map((template) => (
+              <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto pr-1">
+                {filteredTemplates.map((template) => {
+                  const active = pixelSpecKey(template.spec) === currentSpecKey;
+                  return (
                     <button
                       key={template.id}
                       type="button"
-                      onClick={() => onChange({ ...template.spec })}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-transparent bg-white/[0.03] px-2 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-white/[0.07] hover:text-foreground cursor-pointer"
+                      onClick={() => commitChange({ ...template.spec })}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-xl border px-2 py-1 text-[10px] font-medium transition-colors cursor-pointer',
+                        active
+                          ? 'border-white/40 bg-white/[0.12] text-foreground'
+                          : 'border-transparent bg-white/[0.03] text-muted-foreground hover:bg-white/[0.07] hover:text-foreground',
+                      )}
                     >
                       <PixelAvatar spec={template.spec} size={24} />
                       {template.name}
                     </button>
-                  )),
-                )}
+                  );
+                })}
               </div>
             </div>
           )}
 
+          {/* Step: Skin */}
           {current.id === 'skin' && (
             <ColorRow
               label={t('bots.pixel.skinColor')}
               value={spec.skinColor}
               options={PIXEL_SKIN_TONES}
-              onPick={(hex) => onChange({ ...spec, skinColor: hex })}
+              onPick={(hex) => commitChange({ ...spec, skinColor: hex })}
             />
           )}
 
+          {/* Step: Hair */}
           {current.id === 'hair' && (
             <>
               <ColorRow
                 label={t('bots.pixel.hairColor')}
                 value={spec.hairColor}
                 options={PIXEL_HAIR_COLORS}
-                onPick={(hex) => onChange({ ...spec, hairColor: hex })}
+                onPick={(hex) => commitChange({ ...spec, hairColor: hex })}
               />
+              <div className="relative">
+                <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={hairSearch}
+                  onChange={(e) => setHairSearch(e.target.value)}
+                  placeholder="Filter 31 hairstyles…"
+                  className="w-full rounded-lg border border-white/10 bg-white/[0.04] py-1.5 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-white/25 focus:outline-none"
+                />
+              </div>
               <OptionStrip
                 label={t('bots.pixel.hair')}
                 count={PIXEL_HAIR_COUNT}
                 selected={spec.hair}
                 spec={spec}
                 part="hair"
-                onSelect={(index) => onChange({ ...spec, hair: index })}
+                filter={hairSearch}
+                scrollable
+                onSelect={(index) => commitChange({ ...spec, hair: index })}
               />
             </>
           )}
 
+          {/* Step: Outfit */}
           {current.id === 'outfit' && (
             <>
+              <div className="relative">
+                <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={outfitSearch}
+                  onChange={(e) => setOutfitSearch(e.target.value)}
+                  placeholder="Filter 30 outfits…"
+                  className="w-full rounded-lg border border-white/10 bg-white/[0.04] py-1.5 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-white/25 focus:outline-none"
+                />
+              </div>
               <OptionStrip
                 label={t('bots.pixel.outfit')}
                 count={PIXEL_OUTFIT_COUNT}
@@ -360,6 +803,8 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
                 spec={spec}
                 part="outfit"
                 crop="full"
+                filter={outfitSearch}
+                scrollable
                 preview={(index) => {
                   const preset = PIXEL_OUTFIT_PRESETS[index];
                   return preset
@@ -374,10 +819,8 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
                     : { ...spec, outfit: index };
                 }}
                 onSelect={(index) => {
-                  // Picking one of the 30 reference suits also applies its cloth
-                  // colours and fabric; the colour rows below can then override them.
                   const preset = PIXEL_OUTFIT_PRESETS[index];
-                  onChange({
+                  commitChange({
                     ...spec,
                     outfit: index,
                     ...(preset
@@ -398,40 +841,42 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
                 spec={spec}
                 part="pattern"
                 crop="full"
-                onSelect={(index) => onChange({ ...spec, pattern: index })}
+                onSelect={(index) => commitChange({ ...spec, pattern: index })}
               />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <ColorRow
                   label={t('bots.pixel.shirtColor')}
                   value={spec.shirtColor}
                   options={PIXEL_SHIRT_COLORS}
-                  onPick={(hex) => onChange({ ...spec, shirtColor: hex })}
+                  onPick={(hex) => commitChange({ ...spec, shirtColor: hex })}
                 />
                 <ColorRow
                   label={t('bots.pixel.outfitColor')}
                   value={spec.outfitColor}
                   options={PIXEL_OUTFIT_COLORS}
-                  onPick={(hex) => onChange({ ...spec, outfitColor: hex })}
+                  onPick={(hex) => commitChange({ ...spec, outfitColor: hex })}
                 />
                 <ColorRow
                   label={t('bots.pixel.accentColor')}
                   value={spec.accentColor}
                   options={PIXEL_ACCENT_COLORS}
-                  onPick={(hex) => onChange({ ...spec, accentColor: hex })}
+                  onPick={(hex) => commitChange({ ...spec, accentColor: hex })}
                 />
               </div>
             </>
           )}
 
+          {/* Step: Face */}
           {current.id === 'face' && (
             <ColorRow
               label={t('bots.pixel.eyeColor')}
               value={spec.eyeColor}
               options={PIXEL_EYE_COLORS}
-              onPick={(hex) => onChange({ ...spec, eyeColor: hex })}
+              onPick={(hex) => commitChange({ ...spec, eyeColor: hex })}
             />
           )}
 
+          {/* Shared part strips for current step */}
           {current.parts.map(({ key, count, labelKey }) => (
             <OptionStrip
               key={key}
@@ -441,7 +886,7 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
               spec={spec}
               part={key}
               onSelect={(index) =>
-                onChange(
+                commitChange(
                   key === 'presentation'
                     ? withPixelPresentation(spec, index)
                     : { ...spec, [key]: index },
@@ -450,6 +895,7 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
             />
           ))}
 
+          {/* Footer navigation */}
           <div className="flex items-center justify-between border-t border-border/10 pt-3">
             <button
               type="button"
@@ -459,6 +905,9 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
             >
               <ChevronLeft size={13} /> {t('bots.pixel.back')}
             </button>
+            <span className="text-[11px] text-muted-foreground/70">
+              {step + 1} / {STEPS.length}
+            </span>
             <button
               type="button"
               onClick={() => {
