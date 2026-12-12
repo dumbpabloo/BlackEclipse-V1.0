@@ -1,7 +1,7 @@
 ---
 title: Portfolio Accounting Engine
 status: Current
-last-verified: 2026-11-26
+last-verified: 2026-12-12
 ---
 
 # Portfolio Accounting Engine
@@ -242,6 +242,17 @@ beta, correlation and concentration (HHI). Requires price history; returns
 
 Beyond the accounting core, the package carries a full construction and risk
 layer. Everything is deterministic, validated and proposal-only.
+
+- **Pre-registered stress suite** (`scenarios.py`): the canonical 2008 GFC, March
+  2020 COVID, 2022 rate shock and a synthetic vol-spike/liquidity-freeze shock are
+  fixed factor-shock sets. `run_pre_registered(weights, loadings)` runs them all
+  and names any factor with no loading on a held name, so an omission is visible.
+- **Crowding** (`crowding.py`): `crowding_report` correlates a candidate's returns
+  against each deployed bot and flags duplicates at/above a threshold; a
+  high correlation is a sizing signal, not an automatic veto.
+- **Drawdown-constrained Kelly** (`quant/sizing.py`): `drawdown_scaled_kelly` (and
+  Kelly sizing with `current_drawdown`/`max_drawdown` on the context) scales the
+  Kelly fraction to the remaining drawdown budget, reaching zero at the budget.
 
 - **Estimation** (`estimation.py`): expected returns (arithmetic / geometric /
   EWMA / shrinkage / user) and covariance (sample / EWMA / shrinkage /

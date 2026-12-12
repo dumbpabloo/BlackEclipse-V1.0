@@ -64,7 +64,7 @@ TARGET_KINDS = (
 DATASET_SOURCES = ("market", "records")
 
 
-SPLIT_METHODS = ("chronological", "walk_forward", "purged_kfold")
+SPLIT_METHODS = ("chronological", "walk_forward", "purged_kfold", "combinatorial_purged")
 
 # "expanding" grows the train window; "rolling" uses a fixed-size train window.
 WINDOW_MODES = ("expanding", "rolling")
@@ -125,13 +125,16 @@ class SplitSpec:
     embargo: int = 0                 # periods dropped after each train label end
     purge: bool = True               # drop train labels overlapping test labels
     min_train_size: int = 0
+    #: CPCV only: how many contiguous groups form each test set. 1 is standard CPCV
+    #: (one hold-out group per fold); k>1 widens the purge window per split.
+    n_test_groups: int = 1
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "schemaVersion": CONTRACT_SCHEMA_VERSION, "method": self.method,
             "nSplits": self.n_splits, "testSize": self.test_size, "window": self.window,
             "windowMode": self.window_mode, "embargo": self.embargo, "purge": self.purge,
-            "minTrainSize": self.min_train_size,
+            "minTrainSize": self.min_train_size, "nTestGroups": self.n_test_groups,
         }
 
 

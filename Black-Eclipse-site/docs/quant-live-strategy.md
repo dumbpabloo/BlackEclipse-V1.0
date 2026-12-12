@@ -1,7 +1,7 @@
 ---
 title: Live Strategy Trials — from tested model to broker execution
 status: Current
-last-verified: 2026-11-10
+last-verified: 2026-12-12
 ---
 
 # Live Strategy Trials
@@ -141,6 +141,20 @@ A bot or skill can prepare the setup and call the signal check. It does not get 
 standing live key. A live order still needs the trial's mandate and the broker
 layer's checks. If a bot run is used, the trial must already exist and the
 connection must already be armed.
+
+## Bar replay parity
+
+`automation/replay.py` replays historical bar timestamps through the **exact**
+`automation/trading_runner.py` path — the same strategy pin, tier/consent checks,
+session and freshness gates, and order/risk routing a live run uses. There is no
+second simulator and no duplicated decision logic.
+
+`replay_bars(service, definition, bars)` pins `trading_runner._now()` to each bar
+via a `ContextVar` clock (`fixed_clock`), so a bar that would have been stale or
+outside a session is judged as it would have been at that moment. The caller
+supplies a `service` whose gateway/broker read the historical feed; shadow mode
+needs no broker. This is the pre-deployment parity check that removes
+research-to-production drift.
 
 ## Kill switch
 
