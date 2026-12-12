@@ -25,10 +25,12 @@ export type ActivityRendererComponent<TContent = Record<string, unknown>> = Comp
   ActivityRenderProps<TContent>
 >;
 
+type StoredActivityRenderer = ActivityRendererComponent<Record<string, unknown>>;
+
 type Listener = () => void;
 
 export class ActivityRendererRegistry {
-  private readonly renderers = new Map<string, ActivityRendererComponent<any>>();
+  private readonly renderers = new Map<string, StoredActivityRenderer>();
   private readonly listeners = new Set<Listener>();
   private version = 0;
 
@@ -36,12 +38,12 @@ export class ActivityRendererRegistry {
     activityType: string,
     component: ActivityRendererComponent<TContent>,
   ): () => void {
-    this.renderers.set(activityType, component as ActivityRendererComponent<any>);
+    this.renderers.set(activityType, component as unknown as StoredActivityRenderer);
     this.notify();
     return () => {};
   }
 
-  resolve(activityType: string): ActivityRendererComponent<any> | undefined {
+  resolve(activityType: string): StoredActivityRenderer | undefined {
     return this.renderers.get(activityType) ?? this.renderers.get(WILDCARD_TOOL_NAME);
   }
 
