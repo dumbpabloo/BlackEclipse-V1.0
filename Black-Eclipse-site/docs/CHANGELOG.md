@@ -6,6 +6,14 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **test(cache): make the discovery-cache invalidation test deterministic on
+  Windows.** `test_cache_returns_a_hit_then_invalidates_on_change` rewrote
+  `package.json` with same-length content and relied on `time.sleep(0.01)` to
+  move `st_mtime_ns`; a same-length rewrite can land in the same coarse Windows
+  timestamp tick, so the cache's size+mtime signature matched and the assertion
+  failed on `main`. It now sets a strictly newer mtime with `os.utime`, matching
+  the existing watcher-test fix. test-only; no doc change — test-isolation fix.
+
 - **fix(sidebar): keep the Terminal menu full-size on the Eclipse Agent page.**
   Opening the Agent from Terminal mode used to clamp the nav list into a small
   scrolling box (`max-h-48`/`38vh`), squashing the menu. The nav now always keeps
