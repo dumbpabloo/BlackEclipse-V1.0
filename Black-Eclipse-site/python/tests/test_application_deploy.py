@@ -8,6 +8,7 @@ temporary project. No network, no real cloud binary.
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 
@@ -23,12 +24,17 @@ from harness.execution.application.models import ApplicationState, HealthReport,
 
 
 def test_cache_returns_a_hit_then_invalidates_on_change(tmp_path):
-    (tmp_path / "package.json").write_text('{"name":"a"}', encoding="utf-8")
+    manifest = tmp_path / "package.json"
+    manifest.write_text('{"name":"a"}', encoding="utf-8")
     cache = DiscoveryCache(ttl_s=60)
     cache.put(tmp_path, {"v": 1})
     assert cache.get(tmp_path) == {"v": 1}
-    (tmp_path / "package.json").write_text('{"name":"b"}', encoding="utf-8")
-    time.sleep(0.01)
+    manifest.write_text('{"name":"b"}', encoding="utf-8")
+    # A same-length rewrite can land in the same coarse Windows timestamp tick,
+    # and the cache keys on size+mtime. Set a strictly newer mtime so the
+    # invalidation is deterministic instead of racing the filesystem clock.
+    stat = manifest.stat()
+    os.utime(manifest, ns=(stat.st_atime_ns, stat.st_mtime_ns + 5_000_000_000))
     assert cache.get(tmp_path) is None  # invalidated by the mtime change
 
 
