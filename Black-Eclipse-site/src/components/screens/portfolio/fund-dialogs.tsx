@@ -9,7 +9,7 @@ import { FUND_ACCENTS, FUND_ICONS, FUND_ICON_COMPONENTS } from './fund-store';
 import { newTxId, type Transaction, type TxType } from '@/lib/portfolio/types';
 
 const inputCls = 'w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl px-3 py-2.5 text-xs font-semibold focus:ring-1 focus:ring-primary outline-none';
-const labelCls = 'block text-[10px] tracking-normal font-bold text-muted-foreground mb-1';
+const labelCls = 'block text-[10px] tracking-normal font-medium text-muted-foreground mb-1';
 
 function DialogShell({ title, onClose, children, footer }: {
   title: string; onClose: () => void; children: React.ReactNode; footer: React.ReactNode;
@@ -25,8 +25,8 @@ function DialogShell({ title, onClose, children, footer }: {
   );
 }
 
-const btnPrimary = 'rounded-xl px-4 py-2.5 text-xs font-bold border transition-[color,background-color,border-color,opacity,transform] cursor-pointer bg-primary/15 text-primary border-primary/30 hover:bg-primary/25';
-const btnGhost = 'rounded-xl px-4 py-2.5 text-xs font-bold border border-border/40 bg-accent/30 text-muted-foreground hover:text-primary hover:border-primary/40 transition-[color,background-color,border-color,opacity,transform] cursor-pointer';
+const btnPrimary = 'rounded-xl px-4 py-2.5 text-xs font-medium border transition-[color,background-color,border-color,opacity,transform] cursor-pointer bg-primary/15 text-primary border-primary/30 hover:bg-primary/25';
+const btnGhost = 'rounded-xl px-4 py-2.5 text-xs font-medium border border-border/40 bg-accent/30 text-muted-foreground hover:text-primary hover:border-primary/40 transition-[color,background-color,border-color,opacity,transform] cursor-pointer';
 
 export function CreateFundDialog({ onCreate, onClose }: {
   onCreate: (name: string, icon: string, accent: string, goal: number | null, startingCash: number) => void; onClose: () => void;
@@ -77,7 +77,7 @@ export function CreateFundDialog({ onCreate, onClose }: {
               className="h-7 w-7 rounded-full cursor-pointer bg-transparent border border-border/40 p-0.5"
               title="Custom color"
             />
-            <span className="text-[10px] font-bold tracking-normal text-muted-foreground">Custom</span>
+            <span className="text-[10px] font-medium tracking-normal text-muted-foreground">Custom</span>
           </label>
         </div>
       </div>
@@ -155,7 +155,7 @@ export function AddTransactionDialog({ onAdd, onClose }: {
         <div className="flex flex-wrap gap-1.5">
           {(['BUY', 'SELL', 'DIVIDEND', 'DEPOSIT', 'WITHDRAWAL'] as TxType[]).map(t => (
             <button key={t} onClick={() => setType(t)}
-              className={cn('rounded-xl border px-2.5 py-1.5 text-[10px] font-bold cursor-pointer transition-[color,background-color,border-color,opacity,transform]',
+              className={cn('rounded-xl border px-2.5 py-1.5 text-[10px] font-medium cursor-pointer transition-[color,background-color,border-color,opacity,transform]',
                 type === t ? 'border-primary/50 bg-primary/15 text-primary' : 'border-border/40 bg-accent/20 text-muted-foreground hover:text-foreground')}>
               {t}
             </button>
@@ -197,7 +197,7 @@ export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onClose }:
       onClose={onClose}
       footer={<>
         <button className={btnGhost} onClick={onClose}>Cancel</button>
-        <button className="rounded-xl px-4 py-2.5 text-xs font-bold border border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-[color,background-color,border-color,opacity,transform] cursor-pointer" onClick={() => { onConfirm(); onClose(); }}>
+        <button className="rounded-xl px-4 py-2.5 text-xs font-medium border border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-[color,background-color,border-color,opacity,transform] cursor-pointer" onClick={() => { onConfirm(); onClose(); }}>
           {confirmLabel}
         </button>
       </>}
