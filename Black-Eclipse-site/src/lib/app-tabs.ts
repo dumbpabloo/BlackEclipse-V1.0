@@ -31,6 +31,7 @@ export const APP_TABS = [
   'ui-builder',
   'backtest',
   'strategy-studio',
+  'order-flow',
   'research-data',
   'factor-lab',
   'ml-lab',

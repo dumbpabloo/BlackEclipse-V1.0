@@ -34,8 +34,7 @@ export interface AppNavManifestSection {
 }
 
 export const APP_NAV_SECTIONS: readonly AppNavManifestSection[] = [
-  { id: 'chat', label: 'Eclipse Agent', group: 'both' },
-  { id: 'charts', label: 'Charts', group: 'terminal' },
+  // Dashboard leads the Terminal menu; Charts and Eclipse Agent trail it.
   { id: 'home', label: 'Dashboard', group: 'terminal' },
   { id: 'dashboard', label: 'Command Center', group: 'terminal' },
   { id: 'investor-eye', label: 'Investor Eye', group: 'terminal' },
@@ -47,11 +46,14 @@ export const APP_NAV_SECTIONS: readonly AppNavManifestSection[] = [
   { id: 'economics', label: 'Economics', group: 'terminal' },
   { id: 'alerts', label: 'Price Alerts', group: 'terminal' },
   { id: 'strategy-studio', label: 'Strategy Studio', group: 'terminal' },
+  { id: 'order-flow', label: 'Order Flow', group: 'terminal' },
   { id: 'overview', label: 'Overview', group: 'graph' },
+  { id: 'tables', label: 'Tables', group: 'graph' },
   { id: 'skills', label: 'Skills', group: 'agentic' },
   { id: 'memory', label: 'Eclipse Memory', group: 'agentic' },
   { id: 'artifacts', label: 'Artifacts', group: 'agentic' },
-  { id: 'tables', label: 'Tables', group: 'graph' },
+  { id: 'charts', label: 'Charts', group: 'terminal' },
+  { id: 'chat', label: 'Eclipse Agent', group: 'both' },
 ];
 
 export const APP_NAV_IDS: readonly AppTab[] = APP_NAV_SECTIONS.map((section) => section.id);
@@ -98,7 +100,8 @@ function isAppTab(value: unknown): value is AppTab {
 export function defaultAppNav(): AppNavConfig {
   return {
     sections: APP_NAV_SECTIONS.map((section) => ({ id: section.id, enabled: true })),
-    mode: 'terminal',
+    // A fresh shell opens on the Eclipse Agent, not the market Terminal.
+    mode: 'agentic',
   };
 }
 
@@ -109,7 +112,7 @@ export function defaultAppNav(): AppNavConfig {
  */
 export function normalizeAppNav(raw: unknown): AppNavConfig {
   const value = isRecord(raw) ? raw : {};
-  const mode = isAppNavMode(value.mode) ? value.mode : 'terminal';
+  const mode = isAppNavMode(value.mode) ? value.mode : 'agentic';
   const sections: AppNavSection[] = [];
   if (Array.isArray(value.sections)) {
     for (const entry of value.sections) {
@@ -119,26 +122,8 @@ export function normalizeAppNav(raw: unknown): AppNavConfig {
     }
   }
   const present = new Set(sections.map((section) => section.id));
-  // A newly shipped section is inserted in its canonical position (right after
-  // ChatBot) for an existing nav order, instead of silently landing at the end.
-  // Charts shipped after Home, so a saved order that predates it gets Charts
-  // first, then Home — the shipped Terminal order (Agent → Charts → Dashboard).
-  if (!present.has('charts')) {
-    const chatIndex = sections.findIndex((section) => section.id === 'chat');
-    if (chatIndex >= 0) {
-      sections.splice(chatIndex + 1, 0, { id: 'charts', enabled: true });
-      present.add('charts');
-    }
-  }
-  if (!present.has('home')) {
-    const anchor = sections.findIndex((section) => section.id === 'charts');
-    const chatIndex = sections.findIndex((section) => section.id === 'chat');
-    const at = anchor >= 0 ? anchor + 1 : chatIndex + 1;
-    if (at > 0) {
-      sections.splice(at, 0, { id: 'home', enabled: true });
-      present.add('home');
-    }
-  }
+  // Keep the order a caller supplied; every known section missing from the
+  // payload is appended in canonical order so the nav can never lose an entry.
   for (const section of APP_NAV_SECTIONS) {
     if (!present.has(section.id)) sections.push({ id: section.id, enabled: true });
   }
