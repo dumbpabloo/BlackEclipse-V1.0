@@ -375,6 +375,9 @@ ECLIPSE_AGENT = AgentConfig(
         # Round 5 / C3: discovery + safe read-only dispatch, and the pager for a
         # truncated tool result's full text.
         "harness_inspect",
+        # One read-only answer to "what happened to run X?" (status, stop reason,
+        # steps/tokens, owning goal verdict, produced artifacts).
+        "run_inspect",
         "tool_search",
         # Schema-on-demand for a catalogue-only tool, before `tool_invoke`.
         "load_tool_schema",
@@ -992,6 +995,8 @@ CODE_AGENT_TOOLS = [
     # Round 5 / C3: discovery, safe read-only dispatch, full-output pager,
     # confined read-only code over the catalog.
     "tool_search",
+    # Read-only run introspection (status/stop reason/usage/artifacts).
+    "run_inspect",
     # Schema-on-demand for a catalogue-only tool, before `tool_invoke`.
     "load_tool_schema",
     "tool_invoke",

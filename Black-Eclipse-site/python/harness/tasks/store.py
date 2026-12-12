@@ -785,6 +785,28 @@ class TaskStore:
         ).fetchall()
         return [_execution_row(r) for r in rows]
 
+    def task_id_for_run(self, run_id: str) -> Optional[str]:
+        """The durable task whose execution produced this run, or None.
+
+        A run id is the operator's handle; a task is the scheduler's. An
+        operator inspecting a run needs the second to read its goal/verdict.
+        """
+        if not run_id:
+            return None
+        row = self._db.execute(
+            "SELECT taskId FROM HarnessTaskExecution WHERE runId=? "
+            "ORDER BY startedAt DESC LIMIT 1",
+            (str(run_id),),
+        ).fetchone()
+        if row is not None:
+            return str(row["taskId"])
+        row = self._db.execute(
+            "SELECT id FROM HarnessTask WHERE assignedRunId=? "
+            "ORDER BY createdAt DESC LIMIT 1",
+            (str(run_id),),
+        ).fetchone()
+        return str(row["id"]) if row is not None else None
+
     # ── Checkpoints ──────────────────────────────────────────────────────────
     def save_checkpoint(
         self, *, task_id: str, label: str, payload: Optional[dict[str, Any]],

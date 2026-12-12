@@ -6,6 +6,26 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **fix(goal): a truncated final answer can no longer report "done".** A goal
+  turn whose reply stopped at the provider output ceiling (or mid-sentence) was
+  accepted as completed because the completion gate checked provenance only.
+  `answer_truncation.py` now reads the provider finish/stop reason and
+  conservatively detects an unterminated reply; `final_answer.finish_turn` asks
+  for up to two continuations, merges the prefix with the continuation, and
+  otherwise fails the run with `TRUNCATED`. The goal completion gate also refuses
+  an empty/cut-off/refusal answer (`goals/delivery.py`) and writes a long goal's
+  verdict to a Markdown artifact before completion, recording `reportArtifact`
+  on the verdict. New read-only `GET /runs/{id}/status` + `run_inspect` tool
+  report status, stop reason, steps/tokens/wall clock, output truncation, the
+  owning task/goal verdict and artifact ids. Context pruning now preserves the
+  `tout_…` handle appended at the end of a bounded tool result and compresses
+  metric/experiment results instead of blanking them, so cited rows stay
+  recoverable. Tests: `test_answer_truncation.py`, `test_goal_delivery.py`,
+  `test_run_introspection.py`, `test_context_pruning_handles.py`. docs updated:
+  `docs/harness/architecture.md`, `docs/harness/autonomy.md`,
+  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`;
+  `docs/harness/tool-registry.json` regenerated for `run_inspect`.
+
 - **fix(harness): Phase 0 reliability batch — resume replay, replan routing,
   streaming fallback, hard stream deadline.** Five correctness fixes in the
   live run path: (1) `tool_turn` no longer `await`s the synchronous

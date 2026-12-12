@@ -107,7 +107,7 @@ rows are badged in the list and Today chips. `POST /evolution/drift/candidate` t
 | `choices_mode.py` | the composer's Auto/Choices/Off preference: `apply_choices_context` appends a per-run `runtime_context` block ONLY when `input.context.choicesMode == "on"` (and `clarify` is on the run's surface), nudging the model to ask ONE question with 2–4 concrete options before an ambiguous turn. Presentation guidance, never a grant; `off`/`auto` add nothing |
 | `replan.py` | **Phase 11**: bounded replanning — the trigger (`should_replan`), the bound (`ReplanBudget`), the deterministic directive (`build_replan_instruction`) and the optional model-authored plan (`model_replan`). The `replan` node rides the SAME graph. `HARNESS_REPLAN_ENABLED` still forces it for any agent; ordinary `eclipse-agent` chat now gets the bounded path by default so a failed or stalled tool step gets one revised approach before the run ends. Custom agents keep the opt-in (ADR-H122 as amended) |
 | `answer_guard.py` | **bounded answer recovery (2026-11-16; zero-tool capability path 2026-12-08)**: a PURE classifier + directive generator. `is_bare_refusal` recognises a short route-specific give-up (not a substantive partial answer, not a policy refusal); `sources_restricted` honours an explicit user source restriction; `recovery_reason` permits at most `MAX_ANSWER_RECOVERIES` (2) extra turns while the run still has steps and an untried permitted route; `build_recovery_instruction` names those routes. A **zero-tool capability refusal** of an actionable request (the "any model" dead end) is a separate `capability_no_tool_call` path: `looks_like_capability_refusal` + `is_work_request` (or a terse content-free brush-off) gate it, `build_capability_instruction` names only bound starting routes (`tool_search`/`load_tool_schema`/`analysis_run`/`capability_request`/`capability_build`/`delegate`/`clarify`), and advice/authority refusals stay final. `recovery_reason` also treats a capability refusal after one exploratory tool as a blocked route. `render_fallback_block` puts the concrete ladder next to the user turn. The graph owns the loop (`answer_recoveries`/`recovery_pending`/`tools_used`/`unavailable_tools`); events are `answer.recovery_started` / `answer.recovered` / `answer.recovery_exhausted`, and `run_outcome.answerRecovery` reads them. A refusal after the ladder is exhausted is accepted |
-| `final_answer.py` | **final-answer settlement** (extracted from `graph.py`, 2026-11-16): the no-tool-call branch — empty-final budget failure, bounded answer recovery (calls `answer_guard.maybe_recover`), one-shot `recovery_pending`, C4 `plan.finish_answer`, `answer.recovered`, the accepted state, checkpoint and step event. The graph owns the loop/edges; this module owns the branch. `RunSpec.dispatch_allowed` keeps the PRE-disclosure surface for dispatch: hiding a tool is an advertising choice, never a revocation (a policy removal is absent from both sets). |
+| `final_answer.py` | **final-answer settlement** (extracted from `graph.py`, 2026-11-16): the no-tool-call branch — empty-final budget failure, bounded answer recovery (calls `answer_guard.maybe_recover`), one-shot `recovery_pending`, C4 `plan.finish_answer`, `answer.recovered`, the accepted state, checkpoint and step event. **Truncation (2026-12-12)**: `answer_truncation.assess_truncation` reads the provider finish/stop reason *and* conservatively detects prose that stops mid-sentence; a cut-off reply gets up to `MAX_TRUNCATION_CONTINUATIONS` (2) continuation turns, the prefix is merged with the continuation, and a reply still cut off at the bound (or on a forced final turn) fails the run with `TRUNCATED` — never `completed`. The graph owns the loop/edges; this module owns the branch. `RunSpec.dispatch_allowed` keeps the PRE-disclosure surface for dispatch: hiding a tool is an advertising choice, never a revocation (a policy removal is absent from both sets). |
 | `tool_disclosure.py` | **progressive tool disclosure**: when the advertised schemas cross the declared window's threshold (or `ABSOLUTE_SCHEMA_BUDGET_TOKENS` = 20k when the window is unknown), effectful/interactive/core tools stay bound and the read-only tail is catalogued behind `tool_search`/`tool_invoke`. A second, hard **bound-schema budget** (`BOUND_SCHEMA_BUDGET_TOKENS` = 20k, `HARNESS_BOUND_SCHEMA_BUDGET_TOKENS`) trims discretionary READ-ONLY tools until the bound schema fits; effectful/interactive/core tools are never removed. The tail is query-focused (`rank_tools` + `FOCUS_READ_TOOLS`, `DEFAULT_MAX_READ_TOOLS` = 32), so a data turn keeps its ordinary tools. `DisclosurePlan.to_dict` always records `window`/`windowUnknown`/`maxReadTools`, plus `boundSchemaTokens`/`boundBudgetTokens`/`budgetRemoved`; `execute_run` narrows `allowed` BEFORE the RunSpec/build_graph binding. `tool_schema_load.py` adds the missing third step: `load_tool_schema` returns a catalogued tool's exact `parameters` (bounded, ≤5 per call, read-only, allowlist-checked) before `tool_invoke`, and is in `CORE_TOOLS` so it stays bound exactly when narrowing is active |
 | `history.py` | history bounding (`_bounded_history`/`_history_messages`) + the inert dropped-context block, extracted from `graph.py` (size ratchet) and re-exported there |
 | `checkpoint_io.py` | checkpoint (de)serialization (`serialize_messages`/`restore_messages`/`checkpoint_payload_of`), extracted from `graph.py` (size ratchet) and re-exported there |
@@ -709,7 +709,14 @@ truncated result now stores the FULL text in `ToolOutput` (run-scoped,
 2M-char ceiling) and returns `ToolResult.output_id`. The result text names the
 handle and the next offset; `read_tool_output` pages it back (12k default, 24k
 max) only for the run that produced it. Offload is fail-open: if the store is
-unavailable, the old truncation still applies.
+unavailable, the old truncation still applies. **Context pruning keeps the
+handle (2026-12-12).** The handle marker is appended at the *end* of the bounded
+text, so the old "scan the first 4k for cues" step dropped it and a pruned
+result could never be paged back. Cue extraction now scans the whole content for
+the engine-generated `tout_…` id, and metric/experiment tools
+(`calculate_metrics`, `run_backtest`, `get_experiment_status`, `analysis_run`,
+…) are compressed (head + provenance + tail) instead of blanked, so the cited
+rows remain recoverable after the run.
 
 **Tools are discoverable, not all bound (Round 5 / C3, ADR-H352).**
 `tool_search` returns up to 12 matching tools with their exact parameters (the
@@ -1052,6 +1059,17 @@ DERIVED, read-only
 record — `GET /runs/{id}/outcome` — and a fact that was never recorded is
 `null`, never guessed. The module owns its own `RunOutcome` table (the
 `run_lineage.py` pattern) so the ratcheted `persistence.py` does not grow.
+
+**Run status introspection (2026-12-12).** `python/harness/run_introspection.py`
+answers "what happened to run X?" from the same canonical records:
+`GET /runs/{id}/status` and the read-only `run_inspect` tool return the run
+status, a specific **stop reason** (the terminal error, an `answer.truncated`
+event, or the status itself), steps/tool calls/tokens/wall clock, the output
+size and truncation flag, the owning task + goal verdict (turn, reason, report
+artifact) and the artifacts tagged with the run id. That is the operator's
+distinction between *still running*, *crashed*, *truncated* and *genuinely
+finished*; `bot_inspect_run` and `get_experiment_status` are different
+subsystems and cannot answer it.
 
 **Run lineage, checkpoints and resume (Phase 1).** A run now has an identity that
 survives a crash. `build_graph` writes a bounded `RunCheckpoint` at every durable
