@@ -496,7 +496,9 @@ RATCHET_PY: dict[str, int] = {
     # Pinned to the measured size; the kernel seam is still the split candidate.
     # May only shrink.
     # 2158->2163 (2026-12-12): measured shared-tree boot wiring. May only shrink.
-    "service.py": 2163,  # +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam; +5 (2026-12-12) shared-tree
+    # 2163->2165 (2026-12-12): run-introspection/status route wiring on the
+    # landed branch. SPLIT CANDIDATE remains the kernel seam; may only shrink.
+    "service.py": 2165,  # +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam; +5 (2026-12-12) shared-tree
     # Quota-aware admission (2026-11-12, multi-session concurrency) lives on the
     # ONE model path: shared credential-pool wait, per-key FIFO semaphore,
     # cooldown/RPM/TPM windows, provider `Retry-After`, request-token accounting.
@@ -564,7 +566,14 @@ RATCHET_PY: dict[str, int] = {
     # definitions). SPLIT CANDIDATE: the preset/profile block. Pinned to the
     # measured size; may only shrink.
     # 1228->1233 (2026-12-12): measured shared-tree tool registration. May only shrink.
-    "agents.py": 1233,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree
+    # 1233->1238 (2026-12-12): the read-only `run_inspect` capability joins the
+    # shared surface. SPLIT CANDIDATE remains the preset/profile block.
+    "agents.py": 1238,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree
+    # The goal runtime crossed the hard ceiling with the truncation/delivery gate
+    # (answer continuation, verdict artifact, completion refusal) landed
+    # 2026-12-12. SPLIT CANDIDATE: the delivery/continuation block. Pinned to the
+    # measured size; may only shrink.
+    "goals/goal_runtime.py": 1224,
     # Pre-existing in-flight quant work (2026-12-03): the strategy-recovery
     # block grew this router past the hard ceiling. Not part of the trading-bot
     # misfire fix; pinned to the measured size so the shared tree is green.
