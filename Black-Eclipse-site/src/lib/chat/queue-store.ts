@@ -134,11 +134,12 @@ export function enqueueStored(
   chatId: string,
   text: string,
   quote?: MessageQuote,
+  attachmentCount?: number,
 ): QueuedPrompt | null {
   const book = readBook();
   const queue = queueFor(book, chatId);
   const before = queue.items.length;
-  const next = enqueuePrompt(queue.items, text, newId, Date.now(), quote, chatId);
+  const next = enqueuePrompt(queue.items, text, newId, Date.now(), quote, chatId, attachmentCount);
   if (next.length === before) return null;
   queue.items = [...next].slice(-MAX_QUEUED_PROMPTS);
   queue.updatedAt = Date.now();

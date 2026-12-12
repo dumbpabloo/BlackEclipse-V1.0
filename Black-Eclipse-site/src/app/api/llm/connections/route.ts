@@ -12,6 +12,7 @@ import { deleteProviderKey, saveProviderKey } from "@/lib/provider-keys";
 import { getLLMConfig, setLLMConfig } from "@/lib/settings";
 import { normalizeBaseUrl } from "@/lib/providers/registry";
 import { invalidateSettingsCache } from "@/lib/settings-route-cache";
+import { clearParkedCredentials } from "@/lib/harness/credentials-reset";
 
 export const dynamic = "force-dynamic";
 
@@ -83,6 +84,7 @@ export async function POST(request: Request) {
       });
       invalidateSettingsCache();
     }
+    await clearParkedCredentials();
 
     const [publicRow] = (await listCustomConnectionsPublic()).filter((c) => c.id === saved.id);
     return NextResponse.json({ ok: true, connection: publicRow });
@@ -110,6 +112,7 @@ export async function DELETE(request: Request) {
       await setLLMConfig({ provider: "mock", apiKey: "" });
     }
     invalidateSettingsCache();
+    await clearParkedCredentials();
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[api/llm/connections] DELETE error:", err);

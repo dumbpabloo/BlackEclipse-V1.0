@@ -28,6 +28,11 @@ class SizingContext:
     kelly_win_rate: Optional[float] = None
     kelly_payoff: Optional[float] = None       # avg_win / avg_loss
     weight: Optional[float] = None             # portfolio weight (risk_parity/equal)
+    #: Optional drawdown constraint for Kelly sizing: when both are supplied, the
+    #: Kelly fraction is scaled by the remaining drawdown budget (see
+    #: `drawdown_scaled_kelly`). Either missing means no scaling.
+    current_drawdown: Optional[float] = None   # positive fraction, e.g. 0.08
+    max_drawdown: Optional[float] = None       # positive fraction budget, e.g. 0.20
 
 
 @dataclass
@@ -47,6 +52,30 @@ def _apply_constraints(quantity: float, price: float, cfg: PositionSizing) -> fl
     if cfg.min_quantity and qty < cfg.min_quantity:
         return 0.0
     return max(0.0, qty)
+
+
+def drawdown_scaled_kelly(
+    kelly_fraction: float, current_drawdown: float, max_drawdown: float,
+) -> tuple[float, dict]:
+    """Scale a Kelly fraction by the remaining drawdown budget.
+
+    ``scale = clip(1 - current/max, 0, 1)`` — at the budget the size is zero, at a
+    fresh high-water mark the full Kelly fraction applies. Inputs are positive
+    *fractions* (0.15 = 15%); a non-positive budget cannot be scaled and returns
+    ``(0.0, ...)`` rather than guessing.
+    """
+    if max_drawdown <= 0:
+        return 0.0, {"reason": "max_drawdown must be positive", "scale": 0.0}
+    dd = max(0.0, float(current_drawdown))
+    remaining = max(0.0, 1.0 - dd / float(max_drawdown))
+    scaled = max(0.0, float(kelly_fraction)) * remaining
+    return scaled, {
+        "baseKelly": float(kelly_fraction),
+        "currentDrawdown": dd,
+        "maxDrawdown": float(max_drawdown),
+        "remainingBudgetFraction": remaining,
+        "scale": remaining,
+    }
 
 
 def compute_quantity(
@@ -96,8 +125,14 @@ def compute_quantity(
         fraction = cfg.kelly_fraction if t == "fractional_kelly" else 1.0
         if fraction is None:
             fraction = 1.0
-        raw = equity * kelly * fraction / price
-        detail.update({"kelly": kelly, "fraction": fraction, "winRate": w, "payoff": b})
+        scaled = kelly * fraction
+        if ctx.current_drawdown is not None and ctx.max_drawdown is not None:
+            scaled, dd_detail = drawdown_scaled_kelly(scaled, ctx.current_drawdown,
+                                                      ctx.max_drawdown)
+            detail["drawdown"] = dd_detail
+        raw = equity * scaled / price
+        detail.update({"kelly": kelly, "fraction": fraction, "winRate": w, "payoff": b,
+                       "appliedKelly": scaled})
     elif t == "risk_parity":
         if ctx.weight is None:
             return None, {"reason": "risk_parity requires a target weight", "method": t}
