@@ -32,6 +32,7 @@ import { searchWorkspaceFiles } from '@/lib/harness/clients/code-browser';
 import type { FileRef } from '@/lib/chat/file-sources';
 import { buildUserTurn } from '@/lib/chat/paste';
 import { DEFAULT_QUOTE_PROMPT, turnTextForHarness } from '@/lib/chat/quote';
+import { draftTextForQueue } from '@/lib/chat/message-queue';
 import { useChatConversationActions } from '@/lib/chat/use-chat-conversation-actions';
 import { useChatMessageActions } from '@/lib/chat/use-chat-message-actions';
 import { mostRecentConversation, saveConversationsCache } from '@/lib/chat/chat-organization';
@@ -165,7 +166,7 @@ import { AttachmentPreview } from '@/components/chat/attachment-preview';
 import { MarketRegimeControl } from '@/components/layout/market-regime-control';
 import { useAgentRun, useRunningConversationIds, ChatRequestError } from '@/lib/agent/use-agent-run';
 import { runManager } from '@/lib/agent/run-manager';
-import { useChatQueueDrain } from '@/lib/chat/use-chat-queue-drain';
+import { useSessionQueueDrain } from '@/lib/chat/use-session-queue-drain';
 import { useChatModel } from '@/lib/agent/use-chat-model';
 import { useReasoningEffort } from '@/lib/agent/use-reasoning-effort';
 import { NEW_CHAT_SCOPE } from '@/lib/agent/scoped-mode';
@@ -777,11 +778,12 @@ function StockChatContent() {
   const addMessageToActiveChat = (userMsg: Message): string =>
     addMessageToChat(activeConversationIdRef.current, userMsg);
 
-  const drainQueueRef = useChatQueueDrain({
+  const drainQueueRef = useSessionQueueDrain({
     messageQueue,
     addMessageToChat,
     dispatchTurn: (chatId, userText, userMsg) =>
       dispatchTurnRef.current(chatId, userText, userMsg),
+    sessionController,
     blocked: () => runInFlightRef.current || goalActive,
     conversationExists: (id) => conversationsRef.current.some((c) => c.id === id),
     revision: `${agentBusy}:${goalActive}:${conversations.length}`,
@@ -877,9 +879,9 @@ function StockChatContent() {
       messageQueue.sizeFor(activeConversationIdRef.current) > 0
     ) {
       const quote = pendingQuote;
-      const queuedText = typed || (quote ? DEFAULT_QUOTE_PROMPT : '');
+      const queuedText = draftTextForQueue(typed, { quote, attachmentCount: attachmentChips.length });
       if (!queuedText) return;
-      if (messageQueue.enqueue(queuedText, quote ?? undefined)) {
+      if (messageQueue.enqueue(queuedText, quote ?? undefined, undefined, attachmentChips.length)) {
         setQuery('');
         clearQuote();
         sound.tick();

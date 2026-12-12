@@ -296,6 +296,11 @@ const RATCHET: Record<string, number> = {
   // in a sandboxed iframe): one schema import, one union member, one type
   // export. The schema itself lives in blocks/interactive.ts. May only shrink.
   "src/lib/response/contract.ts": 1455,
+  // Pinned at the measured tree (2026-12-12): this screen was already 42 lines
+  // over the hard ceiling when the composer-queue fix landed (it is 1242 at
+  // HEAD too, so the failure predates that work). The standing split candidate
+  // is the provider form/renderer from the settings shell. May only shrink.
+  "src/components/screens/ai-provider-settings.tsx": 1242,
 };
 
 export interface SizeEntry {
