@@ -49,7 +49,10 @@ RATCHET_PY: dict[str, int] = {
     # include_router, paid for by joining the four stdlib imports. May only shrink.
     # +2 (2026-11-25): the presentations router import + include (the deck
     # subsystem's only main.py seam). Split candidate remains the setup routes.
-    "main.py": 1287,  # +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers
+    "main.py": 1298,  # +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers
+    # +11 (2026-12-12): the credential-reset route, so a fixed key is usable
+    # immediately instead of after the pool's parked hour. Split candidate
+    # remains the setup routes. May only shrink from here.
     # Grew with the deterministic finance tool catalog (`finance_calc`,
     # 2026-11-09). SPLIT CANDIDATE: the finance tool block.
     # Re-pinned 1222 -> 1227 (2026-11-11) for in-flight shared-tree research
@@ -498,7 +501,7 @@ RATCHET_PY: dict[str, int] = {
     # ONE model path: shared credential-pool wait, per-key FIFO semaphore,
     # cooldown/RPM/TPM windows, provider `Retry-After`, request-token accounting.
     # SPLIT CANDIDATE: `model_runtime/admission.py`. May only shrink from here.
-    "model_runtime/runtime.py": 1269,
+    "model_runtime/runtime.py": 1290,  # +21 (2026-12-12): a refused credential raises an actionable auth error instead of the cooling message
     # The MT5 bridge grew past the hard ceiling with broker-native bars
     # (`copy_rates_from_pos`) and the position lifecycle (partial close, SLTP
     # verify). It is one wire protocol in one place; SPLIT CANDIDATE: reads vs

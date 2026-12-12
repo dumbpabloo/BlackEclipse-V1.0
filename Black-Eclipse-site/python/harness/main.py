@@ -506,6 +506,17 @@ def model_runtime_route(payload: dict[str, Any], _: bool = Depends(require_opera
     return {"success": True, "decision": decision.to_dict()}
 
 
+@app.post("/model-runtime/credentials/reset")
+def model_runtime_credentials_reset(_: bool = Depends(require_operator)) -> dict[str, Any]:
+    """Forget every parked credential (cooldowns and rejections).
+
+    Called by the front door when an operator saves or clears a key: a fixed
+    credential must not stay locked out by the previous failure for an hour.
+    """
+    from .model_runtime.credential_pool import reset_credential_pools  # noqa: PLC0415
+    return {"success": True, "pools": reset_credential_pools()}
+
+
 @app.get("/model-runtime/health")
 def model_runtime_health(_: bool = Depends(require_operator)) -> dict[str, Any]:
     return {"success": True, **get_runtime().health_report()}

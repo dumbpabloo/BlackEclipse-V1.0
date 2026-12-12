@@ -56,11 +56,23 @@ function describeStall({ silentForMs, tail = [] }) {
   );
 }
 
+/**
+ * Whether a remembered Turbopack wedge should send the next build straight to
+ * webpack. The marker is written when a build stalls, so the tax is paid once
+ * per checkout instead of on every refresh. `BE_BUILD_TURBOPACK=1` retries the
+ * fast bundler anyway (the next successful build clears the marker).
+ */
+function preferWebpack(marker, env = {}) {
+  if (String((env && env.BE_BUILD_TURBOPACK) || "") === "1") return false;
+  return Boolean(String(marker || "").trim());
+}
+
 module.exports = {
   DEFAULT_STALL_MS,
   TAIL_LINES,
   stallMsFromEnv,
   isStalled,
+  preferWebpack,
   pushTail,
   describeStall,
 };
