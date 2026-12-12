@@ -45,8 +45,11 @@ export interface ScopedContextItem {
 
 type Listener = () => void;
 
+type StoredToolRenderer = ToolRendererComponent<Record<string, unknown>, unknown>;
+type StoredFrontendTool = FrontendToolDefinition<Record<string, unknown>>;
+
 export class ToolRendererRegistry {
-  private readonly renderers = new Map<string, ToolRendererComponent<any, any>>();
+  private readonly renderers = new Map<string, StoredToolRenderer>();
   private readonly listeners = new Set<Listener>();
   private version = 0;
 
@@ -54,7 +57,7 @@ export class ToolRendererRegistry {
     name: string,
     component: ToolRendererComponent<TArgs, TResult>,
   ): () => void {
-    this.renderers.set(name, component as ToolRendererComponent<any, any>);
+    this.renderers.set(name, component as unknown as StoredToolRenderer);
     this.notify();
     // Intentionally return a no-op unregister by default so historical chat
     // turns keep rendering even after a screen unmounts (CopilotKit invariant).
@@ -67,7 +70,7 @@ export class ToolRendererRegistry {
     }
   }
 
-  resolve(name: string): ToolRendererComponent<any, any> | undefined {
+  resolve(name: string): StoredToolRenderer | undefined {
     return this.renderers.get(name) ?? this.renderers.get(WILDCARD_TOOL_NAME);
   }
 
@@ -95,15 +98,15 @@ export class ToolRendererRegistry {
 }
 
 export class FrontendToolRegistry {
-  private staticTools: FrontendToolDefinition<any>[] = [];
-  private readonly hookTools = new Map<string, FrontendToolDefinition<any>>();
+  private staticTools: StoredFrontendTool[] = [];
+  private readonly hookTools = new Map<string, StoredFrontendTool>();
 
-  setStaticTools(tools: FrontendToolDefinition<any>[]): void {
+  setStaticTools(tools: StoredFrontendTool[]): void {
     this.staticTools = [...tools];
   }
 
   addHookTool<TArgs = Record<string, unknown>>(tool: FrontendToolDefinition<TArgs>): () => void {
-    this.hookTools.set(tool.name, tool as FrontendToolDefinition<any>);
+    this.hookTools.set(tool.name, tool as unknown as StoredFrontendTool);
     return () => {
       if (this.hookTools.get(tool.name) === tool) {
         this.hookTools.delete(tool.name);
@@ -111,7 +114,7 @@ export class FrontendToolRegistry {
     };
   }
 
-  getTool(name: string): FrontendToolDefinition<any> | undefined {
+  getTool(name: string): StoredFrontendTool | undefined {
     return (
       this.hookTools.get(name) ??
       this.staticTools.find((t) => t.name === name) ??
@@ -125,7 +128,7 @@ export class FrontendToolRegistry {
     description: string;
     parameters?: Record<string, unknown>;
   }> {
-    const merged = new Map<string, FrontendToolDefinition<any>>();
+    const merged = new Map<string, StoredFrontendTool>();
     for (const tool of this.staticTools) {
       if (tool.name !== WILDCARD_TOOL_NAME) merged.set(tool.name, tool);
     }
