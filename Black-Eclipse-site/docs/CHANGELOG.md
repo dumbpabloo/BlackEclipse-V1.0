@@ -6,6 +6,12 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **fix(sidebar): keep the Terminal menu full-size on the Eclipse Agent page.**
+  Opening the Agent from Terminal mode used to clamp the nav list into a small
+  scrolling box (`max-h-48`/`38vh`), squashing the menu. The nav now always keeps
+  its natural row height and the sidebar column scrolls as a whole, as before.
+  no doc change — layout-only fix, nav vocabulary and contracts unchanged.
+
 - **fix(ci): unblock the phase-0 reliability PR.** The new UI-runtime
   registries stored heterogeneous renderers as `any`, which failed `eslint`; they
   now erase to `Record<string, unknown>` with explicit `unknown` casts, preserving
