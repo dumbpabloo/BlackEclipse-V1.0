@@ -34,6 +34,9 @@ export type ConnectionErrorCode =
   | "INVALID_INPUT"
   | "MISSING_KEY"
   | "KEY_REJECTED"
+  /** The key may be fine; the account/workspace has no plan, credits or quota
+   * for the request. Never report this as a bad key — the remedy is different. */
+  | "NOT_ENTITLED"
   | "RATE_LIMITED"
   | "UNREACHABLE"
   | "PRIVACY_BLOCKED"
@@ -242,27 +245,112 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-async function readDetail(response: Response): Promise<string | undefined> {
+/** Read an error body once. Long enough to parse JSON, never unbounded. */
+async function readErrorBody(response: Response): Promise<string | undefined> {
   try {
     const text = await response.text();
     if (!text) return undefined;
-    return text.slice(0, 400);
+    return text.slice(0, 1200);
   } catch {
     return undefined;
   }
 }
 
+/** Never echo a credential, even if the provider reflects it in an error. */
+function redactCredential(text: string | undefined, apiKey: string): string | undefined {
+  if (!text) return text;
+  if (!apiKey || apiKey.length < 8) return text;
+  return text.split(apiKey).join("[redacted]");
+}
+
+function messageFromJson(node: unknown, depth = 0): string | undefined {
+  if (depth > 3 || !node || typeof node !== "object") return undefined;
+  const record = node as Record<string, unknown>;
+  const err = record.error;
+  if (typeof err === "string" && err.trim()) return err.trim();
+  if (err && typeof err === "object") {
+    const nested = err as Record<string, unknown>;
+    if (typeof nested.message === "string" && nested.message.trim()) return nested.message.trim();
+    if (typeof nested.detail === "string" && nested.detail.trim()) return nested.detail.trim();
+  }
+  for (const key of ["message", "detail", "error_description"]) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  if (Array.isArray(record.errors)) {
+    const first = messageFromJson(record.errors[0], depth + 1);
+    if (first) return first;
+  }
+  return undefined;
+}
+
+/**
+ * The provider's own sentence from an error body. Gateways disagree on shape —
+ * OpenAI-style `{error:{message}}`, OpenCode's `{error:{type,message}}`, plain
+ * `{message}` — and an HTML error page or a bare status line carries none.
+ */
+export function errorBodyMessage(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const text = raw.trim();
+  if (!text) return undefined;
+  try {
+    const found = messageFromJson(JSON.parse(text));
+    if (found) return found.slice(0, 400);
+  } catch {
+    // Not JSON: fall through to the plain-text path.
+  }
+  if (text.startsWith("<")) return undefined; // HTML error page, not a sentence
+  return text.slice(0, 400);
+}
+
+// A 403 is not automatically a bad key. OpenCode Go answers a valid key from a
+// workspace without the Go plan with 403 + permission_error, and other gateways
+// use 403 for quota/plan/workspace limits. Reporting those as "key rejected"
+// sends the operator to rotate a key that was never the problem.
+const ENTITLEMENT_MARKERS =
+  /subscribe|doesn'?t have|does not have|not subscribed|no active subscription|not entitled|permission_error|upgrade|workspace|plan (?:is|does|req)|no access|not allowed on this (?:plan|account)/i;
+const QUOTA_MARKERS =
+  /credit|balance|billing|payment|insufficient (?:quota|credit|funds)|quota exceeded|out of credits|usage limit|monthly (?:limit|usage)/i;
+
 function friendlyHttpFailure(
   provider: ProviderDescriptor,
   status: number,
+  providerMessage?: string,
 ): { code: ConnectionErrorCode; message: string } {
-  if (status === 401 || status === 403) {
+  if (status === 401) {
     return {
       code: "KEY_REJECTED",
       message: `${provider.name} rejected the key. Copy it again from the provider's key page.`,
     };
   }
+  if (status === 402) {
+    return {
+      code: "NOT_ENTITLED",
+      message: providerMessage
+        ? `${provider.name}: ${providerMessage}`
+        : `${provider.name} says this account has no credits for that request. Add credits or switch to a plan that includes it.`,
+    };
+  }
+  if (status === 403) {
+    // The key authenticated (otherwise 401), but this account may not use it.
+    if (providerMessage && (ENTITLEMENT_MARKERS.test(providerMessage) || QUOTA_MARKERS.test(providerMessage))) {
+      return { code: "NOT_ENTITLED", message: providerMessage };
+    }
+    return {
+      code: "KEY_REJECTED",
+      message: providerMessage
+        ? `${provider.name} refused the key (HTTP 403). ${providerMessage}`
+        : `${provider.name} rejected the key. Copy it again from the provider's key page.`,
+    };
+  }
   if (status === 429) {
+    // A monthly usage cap is not a "wait a moment" rate limit.
+    if (providerMessage && QUOTA_MARKERS.test(providerMessage)) {
+      return {
+        code: "NOT_ENTITLED",
+        message: `${provider.name}: ${providerMessage}`,
+      };
+    }
     return {
       code: "RATE_LIMITED",
       message: `${provider.name} is rate-limiting requests right now. Wait a moment and try again.`,
@@ -342,11 +430,12 @@ export async function probeModels(
       };
     }
 
-    const failure = friendlyHttpFailure(provider, response.status);
+    const raw = redactCredential(await readErrorBody(response), target.apiKey);
+    const failure = friendlyHttpFailure(provider, response.status, errorBodyMessage(raw));
     return {
       ok: false,
       ...failure,
-      detail: (await readDetail(response)) ?? `HTTP ${response.status}`,
+      detail: (raw ? raw.slice(0, 400) : undefined) ?? `HTTP ${response.status}`,
       httpStatus: response.status,
       latencyMs,
       models: [],
@@ -411,11 +500,12 @@ export async function probeChat(
         models: [],
       };
     }
-    const failure = friendlyHttpFailure(provider, response.status);
+    const raw = redactCredential(await readErrorBody(response), target.apiKey);
+    const failure = friendlyHttpFailure(provider, response.status, errorBodyMessage(raw));
     return {
       ok: false,
       ...failure,
-      detail: (await readDetail(response)) ?? `HTTP ${response.status}`,
+      detail: (raw ? raw.slice(0, 400) : undefined) ?? `HTTP ${response.status}`,
       httpStatus: response.status,
       latencyMs,
       models: [],

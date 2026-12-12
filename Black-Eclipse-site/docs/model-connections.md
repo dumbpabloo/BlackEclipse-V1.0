@@ -1,7 +1,7 @@
 ---
 title: Model connections — how an LLM provider is connected
 status: Current
-last-verified: 2026-11-29
+last-verified: 2026-12-12
 ---
 
 # Model connections
@@ -183,6 +183,34 @@ returns 200.
    succeeded, never just that the model list was reachable.
 7. **Secrets stay server-side.** The browser receives `hasApiKey` and a masked
    hint only. The probe uses the key in memory and never logs it.
+8. **HTTP 401 and HTTP 403 are not the same failure.** A 401 is a rejected
+   credential (`KEY_REJECTED`). A 403 can mean the key authenticated but the
+   account may not use it — OpenCode Go answers a valid key from a workspace
+   without the Go plan with 403 `permission_error` ("This workspace doesn't
+   have OpenCode Go"), and gateways use 403 for plan/workspace/quota limits.
+   When the error body carries that reason, the probe reports `NOT_ENTITLED`
+   with the provider's own sentence (plus a link to its page), never "copy the
+   key again". A bare 403 with no explanation stays `KEY_REJECTED`, and 402 /
+   monthly-cap 429 also report `NOT_ENTITLED`. The provider message is parsed
+   from `{error:{message}}`, `{error:"..."}` or `{message}` and the key is
+   redacted if a provider echoes it.
+
+## Scheduled runs (goals, loops, automations)
+
+Interactive chat carries the credential in the run request. A **scheduled** run
+(a goal turn, loop tick, or a bot/automation with a pinned model) has no such
+request, so `python/harness/model_credentials.py` asks the front door at turn
+time: `GET /api/harness/model-settings?provider=…` returns the pinned provider's
+current credential from the vault. The route is operator-token guarded (loopback
+only when no token is configured) and answers `no-store`; Python caches it in
+memory for a few seconds.
+
+This exists because the alternative — `HARNESS_TASK_API_KEY` /
+`HARNESS_JOB_API_KEY` in the child env — is a spawn-time snapshot. A key saved
+after the runtime started never reached it, so the second goal turn failed with
+"not configured". `ModelSettings.key_status` now separates `absent` (no key in
+the vault) from `undelivered` (a key exists but the worker could not obtain it),
+so the error names the real remedy. Both remain non-retryable.
 
 ## UI
 
@@ -194,8 +222,10 @@ used by:
 
 It is paste-first: a key is detected from its prefix, the provider card is
 selected, Connect tests and saves in one click, and the model list is discovered
-and selectable. Errors are plain language with a "get a key" link. Advanced
-fields (base URL, model) are collapsed and only shown on request.
+and selectable. Errors are plain language with a "get a key" link; an
+entitlement/credit refusal (`NOT_ENTITLED`) instead points at the provider's page
+and repeats the provider's reason, because rotating the key cannot fix it.
+Advanced fields (base URL, model) are collapsed and only shown on request.
 
 Choosing **Custom / other** reveals the named-connection fields: connection
 name, required base URL, auth style (Bearer / x-api-key / api-key / custom
@@ -207,8 +237,8 @@ deleting removes both the record and its vault entry.
 
 - `src/lib/providers/registry.test.ts` — key detection, URL normalisation, auth
   headers, Python-catalog parity.
-- `src/lib/agent/connection.test.ts` — Anthropic/Gemini auth, honest failures,
-  atomic connect (no write on failure).
+- `src/lib/agent/connection.test.ts` — Anthropic/Gemini auth, honest failures
+  (401 vs 403-entitlement vs 402), atomic connect (no write on failure).
 - `src/lib/settings.test.ts` — persist-before-key, named-provider key resolution.
 
 ## Native Responses API and reasoning traces (W13)

@@ -137,6 +137,20 @@ class CredentialPool:
     def credentials(self, provider: str) -> list[Credential]:
         return list(self._credentials.get(str(provider or ""), []))
 
+    def cooling_message(self, provider: str) -> str:
+        """The honest "nothing is usable" line, with the exact wake time.
+
+        The stable ``all credentials for this provider are cooling`` prefix is
+        what the goal loop matches to park (wait) instead of blocking.
+        """
+        wait_s = self.seconds_until_available(provider)
+        if wait_s is None or wait_s <= 0:
+            return "all credentials for this provider are cooling"
+        return (
+            "all credentials for this provider are cooling "
+            f"(next key available in {max(1, int(round(wait_s)))}s)"
+        )
+
     def record_success(self, credential: Optional[Credential]) -> None:
         if credential is None:
             return

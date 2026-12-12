@@ -125,7 +125,7 @@ function StatusChip({ state }: { state: ProviderState }) {
     "needs-key": "Not connected",
   };
   return (
-    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold", map[state])}>
+    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium", map[state])}>
       {state === "needs-key" ? <CircleDashed size={9} /> : <Check size={9} />}
       {label[state]}
     </span>
@@ -367,7 +367,7 @@ function ProviderRow({
         <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-foreground">
           {preset.name}
           {preset.recommended && (
-            <span className="rounded-full border border-white/10 bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold text-foreground">
+            <span className="rounded-full border border-white/10 bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-foreground">
               RECOMMENDED
             </span>
           )}
@@ -441,7 +441,7 @@ function CustomConnectionItem({
       </div>
       <span
         className={cn(
-          "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
+          "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium",
           active
             ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
             : "border-white/12 bg-white/[0.04] text-muted-foreground",
@@ -574,10 +574,10 @@ function PrivacySettings({
         <IconBadge icon={privacy.localModelsOnly ? ShieldCheck : Cloud} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[10px] font-bold tracking-normal text-primary">Privacy</p>
+            <p className="text-[10px] font-medium tracking-normal text-primary">Privacy</p>
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
+                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium",
                 privacy.localModelsOnly
                   ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
                   : "border-white/12 bg-white/[0.04] text-muted-foreground",
