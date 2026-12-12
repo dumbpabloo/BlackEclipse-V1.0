@@ -123,8 +123,8 @@ export function JournalAnalyticsView({ analytics, trades }: AnalyticsProps) {
             <RDistributionChart rValues={rValues} height={220} />
           ) : (
             <div className="flex h-[220px] flex-col items-center justify-center gap-1.5 text-center">
-              <p className="font-mono text-[10px] tracking-normal font-bold text-muted-foreground">R Distribution</p>
-              <p className="text-xs text-muted-foreground italic">UNAVAILABLE — no trade has a captured stop, so R cannot be measured.</p>
+              <p className="font-mono text-[10px] tracking-normal font-medium text-muted-foreground">R Distribution</p>
+              <p className="text-xs text-muted-foreground">UNAVAILABLE — no trade has a captured stop, so R cannot be measured.</p>
             </div>
           )}
         </div>

@@ -184,7 +184,7 @@ export function GraphPanel({ onSelectCountry }: { onSelectCountry?: (iso2: strin
     <>
       <div className="glass-card rounded-xl border border-white/10 dark:border-white/5 px-3 py-2.5">
         <div className="mb-1.5 flex items-center justify-between gap-2">
-          <span className="text-[10px] font-bold tracking-normal text-muted-foreground">
+          <span className="text-[10px] font-medium tracking-normal text-muted-foreground">
             Relationship Graph
           </span>
           <span className="flex items-center gap-2">
@@ -206,11 +206,11 @@ export function GraphPanel({ onSelectCountry }: { onSelectCountry?: (iso2: strin
         </div>
 
         {topic.source === 'UNAVAILABLE' && (
-          <div className="text-[10px] italic text-muted-foreground/70">Graph unavailable.</div>
+          <div className="text-[10px] text-muted-foreground/70">Graph unavailable.</div>
         )}
 
         {topic.source !== 'UNAVAILABLE' && graph && graph.nodes.length === 0 && (
-          <div className="text-[10px] italic text-muted-foreground/70">
+          <div className="text-[10px] text-muted-foreground/70">
             No relationships derived yet — they are built from ingested events.
           </div>
         )}
@@ -239,11 +239,11 @@ export function GraphPanel({ onSelectCountry }: { onSelectCountry?: (iso2: strin
               ))}
             </div>
             {graph!.totals.truncated && (
-              <div className="mt-1 text-[10px] italic text-muted-foreground/60">
+              <div className="mt-1 text-[10px] text-muted-foreground/60">
                 Showing the {graph!.nodes.length} most-connected of {graph!.totals.nodes} nodes.
               </div>
             )}
-            <div className="mt-1 text-[10px] italic text-muted-foreground/60">
+            <div className="mt-1 text-[10px] text-muted-foreground/60">
               Edges are co-mentions in real source records unless marked otherwise. Click a country to
               pivot the map.
             </div>
@@ -256,7 +256,7 @@ export function GraphPanel({ onSelectCountry }: { onSelectCountry?: (iso2: strin
       {expanded && hasGraph && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[86] flex flex-col bg-background">
           <div className="flex items-center gap-2 border-b border-border/10 px-4 py-2.5">
-            <span className="text-[10px] font-bold tracking-normal text-foreground">
+            <span className="text-[10px] font-medium tracking-normal text-foreground">
               Relationship Graph
             </span>
             <span className="font-mono text-[10px] text-muted-foreground">
@@ -293,7 +293,7 @@ export function GraphPanel({ onSelectCountry }: { onSelectCountry?: (iso2: strin
           <div className="min-h-0 flex-1 p-3">
             <GraphChart graph={graph!} onSelectCountry={onSelectCountry} className="h-full w-full" />
           </div>
-          <div className="border-t border-border/10 px-4 py-2 text-[10px] italic text-muted-foreground/60">
+          <div className="border-t border-border/10 px-4 py-2 text-[10px] text-muted-foreground/60">
             Edges are co-mentions in real source records unless marked otherwise. Drag to rearrange,
             scroll to zoom. Click a country node to pivot the map behind this view.
           </div>
