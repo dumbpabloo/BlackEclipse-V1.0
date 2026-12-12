@@ -48,26 +48,15 @@ DELIBERATE_INVISIBLE: frozenset[str] = frozenset({
     "fabric_dlq_list", "fabric_job_cancel", "fabric_job_retry", "fabric_job_status",
     "fabric_jobs_children", "fabric_jobs_list", "fabric_stats", "fabric_submit",
     "fabric_workers",
-    # Parallel-execution primitives: used INTERNALLY by the automation dispatcher
-    # and the fabric manager; the operator console exposes orchestration directly.
-    "dependency_graph", "execution_cancel", "execution_status", "parallel_execute",
-    "task_batch", "task_fork", "task_join", "task_map", "task_quorum", "task_race",
-    "task_reduce",
+    # Parallel-execution primitives were internal-only; they are now advertised
+    # to ECLIPSE_AGENT via ORCHESTRATION_TOOLS, so they are no longer invisible.
     # Operator context surfaces: the UI resolves world events / assembled context
-    # server-side; they are not chat tool surfaces.
-    "get_world_events", "search_context",
+    # server-side; `search_context` is not a chat tool surface.
+    "search_context",
     # Cluster/infra mutations: no approval kind exists yet (recorded open item,
     # audit §6 R3-07), and port-forward/logs-follow are long-lived streams, not
     # chat-turn shaped. They stay registered-but-unreachable ON PURPOSE.
     "deploy_promote", "k8s_logs_follow", "k8s_port_forward",
-    # Trading-team review computations (`trading_team/`): read-only over the
-    # caller's closed outcomes + approved baseline, except `apply_candidate`
-    # which mutates the candidate. They are driven by the bot-trading operator
-    # route / desk today, not by a chat allowlist; keep them registered but
-    # invisible until that agent surface (and its approval path) lands.
-    "trading_team_review", "trading_team_policy",
-    "trading_team_journal_review", "trading_team_broker_review",
-    "trading_team_apply_candidate",
 })
 
 
@@ -166,8 +155,7 @@ def test_the_documented_set_is_exactly_the_operator_surface() -> None:
     # The families named in ADR-H182/ADR-H184 are all here; a shrinking set is a
     # deliberate change, not an accident.
     for name in ("recovery_summary", "artifact_list", "fabric_stats",
-                 "parallel_execute", "get_world_events", "search_context",
-                 "deploy_promote"):
+                 "search_context", "deploy_promote"):
         assert name in DELIBERATE_INVISIBLE
 
 

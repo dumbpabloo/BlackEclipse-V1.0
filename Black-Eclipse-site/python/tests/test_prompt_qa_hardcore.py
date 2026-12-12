@@ -227,8 +227,9 @@ def test_a_coding_graph_turn_gets_boundaries_and_no_finance_tools(monkeypatch, t
 
 
 def test_the_prompt_is_small_and_has_no_duplicate_rule():
-    assert len(PROMPT) <= 21_000
-    assert len(PROMPT.split()) <= 3_300
+    # 22k since the compact-fence/chart-contract guidance (2026-12-12).
+    assert len(PROMPT) <= 22_000
+    assert len(PROMPT.split()) <= 3_500
     sentences = [
         re.sub(r"\s+", " ", part).strip()
         for part in re.split(r"(?<=[.!?])\s+", PROMPT)
@@ -240,6 +241,12 @@ def test_the_prompt_is_small_and_has_no_duplicate_rule():
 def test_every_prompt_tool_name_is_on_the_allowlist():
     allowed = set(ECLIPSE_AGENT.tools)
     for token in re.findall(r"`([a-z][a-z0-9_]+)`", PROMPT):
-        if token in {"data_table", "chart", "interactive", "eclipse-response", "point_in_time", "result", "blocks"}:
+        if token in {
+            "data_table", "chart", "interactive", "eclipse-response", "point_in_time",
+            "result", "blocks",
+            # Chart/response schema field names, not tools.
+            "categories", "name", "data", "symbol", "market", "interval",
+            "start", "end", "field", "series", "weight",
+        }:
             continue
         assert token in allowed, token
