@@ -90,7 +90,7 @@ export function AlertsPanel() {
         <span className="flex items-center gap-1.5">
           {open ? <ChevronDown size={12} className="text-muted-foreground" /> : <ChevronRight size={12} className="text-muted-foreground" />}
           <Bell size={12} className={cn(matchCount > 0 ? 'text-amber-400' : 'text-muted-foreground')} />
-          <span className="text-[10px] font-bold tracking-normal text-muted-foreground">Alerts</span>
+          <span className="text-[10px] font-medium tracking-normal text-muted-foreground">Alerts</span>
         </span>
         <span className="flex items-center gap-2 font-mono text-[10px]">
           {loading && <Loader2 size={11} className="animate-spin text-muted-foreground" />}
@@ -103,7 +103,7 @@ export function AlertsPanel() {
       {open && (
         <div className="space-y-2 border-t border-border/10 px-3 py-2">
           {matchCount === 0 && rules.length > 0 && !loading && (
-            <div className="text-[10px] italic text-muted-foreground/70">
+            <div className="text-[10px] text-muted-foreground/70">
               No rule is firing in the current 24h window.
             </div>
           )}

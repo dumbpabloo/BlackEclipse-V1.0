@@ -47,7 +47,7 @@ export function SavedViews() {
       {open && (
         <div className="absolute right-0 top-full z-40 mt-1 w-64 glass-card-strong rounded-xl border border-white/10 p-2">
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[10px] font-bold tracking-normal text-muted-foreground">Saved views</span>
+            <span className="text-[10px] font-medium tracking-normal text-muted-foreground">Saved views</span>
             <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer" aria-label="Close saved views">
               <X size={11} />
             </button>
@@ -73,7 +73,7 @@ export function SavedViews() {
 
           <div className="mt-2 max-h-56 space-y-1 overflow-y-auto scrollbar-hide">
             {views.length === 0 && (
-              <div className="py-2 text-center text-[10px] italic text-muted-foreground/70">
+              <div className="py-2 text-center text-[10px] text-muted-foreground/70">
                 No saved views yet.
               </div>
             )}

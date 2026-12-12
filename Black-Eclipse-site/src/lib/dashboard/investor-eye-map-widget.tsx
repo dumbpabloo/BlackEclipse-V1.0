@@ -256,7 +256,7 @@ export function InvestorEyeMapWidget({ placement }: { placement: WidgetPlacement
         <button
           type="button"
           onClick={openFullScreen}
-          className="rounded-lg border border-white/15 dark:border-white/10 bg-accent/30 px-2 py-1.5 text-[10px] font-bold tracking-wide text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer"
+          className="rounded-lg border border-white/15 dark:border-white/10 bg-accent/30 px-2 py-1.5 text-[10px] font-medium tracking-wide text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer"
           title="Open Investor Eye for the full intelligence panels"
         >
           Open

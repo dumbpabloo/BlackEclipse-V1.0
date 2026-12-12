@@ -63,7 +63,7 @@ export function AnaloguesPanel({
     <div className="glass-card rounded-xl border border-white/10 dark:border-white/5 px-3 py-2.5">
       <div className="mb-1.5 flex items-center gap-1.5">
         <TrendingUp size={11} className="text-muted-foreground" />
-        <span className="text-[10px] font-bold tracking-normal text-muted-foreground">
+        <span className="text-[10px] font-medium tracking-normal text-muted-foreground">
           Historical Analogues
         </span>
         <span className="text-[10px] font-mono text-muted-foreground/60">{eventType.replace(/_/g, ' ')}</span>
@@ -76,7 +76,7 @@ export function AnaloguesPanel({
       )}
 
       {!loading && !data?.available && (
-        <div className="text-[10px] italic text-muted-foreground/70">
+        <div className="text-[10px] text-muted-foreground/70">
           {data?.note ?? 'No historical context available.'}
         </div>
       )}
@@ -84,7 +84,7 @@ export function AnaloguesPanel({
       {!loading && data?.available && analogues && (
         <>
           {analogues.analoguePeriods.length === 0 ? (
-            <div className="text-[10px] italic text-muted-foreground/70">
+            <div className="text-[10px] text-muted-foreground/70">
               No prior periods of this event type are stored yet.
             </div>
           ) : (
@@ -115,7 +115,7 @@ export function AnaloguesPanel({
               </span>
             </div>
             {analogues.availability === 'UNAVAILABLE' || !analogues.series?.length ? (
-              <div className="mt-1 text-[10px] italic text-muted-foreground/70">
+              <div className="mt-1 text-[10px] text-muted-foreground/70">
                 No stored price history for this instrument — unavailable rather than simulated.
               </div>
             ) : (
@@ -123,7 +123,7 @@ export function AnaloguesPanel({
             )}
           </div>
 
-          <div className="mt-1.5 text-[10px] italic leading-relaxed text-muted-foreground/60">
+          <div className="mt-1.5 text-[10px] leading-relaxed text-muted-foreground/60">
             {analogues.disclaimer}
           </div>
         </>
@@ -136,7 +136,7 @@ export function AnaloguesPanel({
 function Sparkline({ series }: { series: Array<{ date: string; value: number }> }) {
   const values = series.map((p) => p.value).filter((v) => Number.isFinite(v));
   if (values.length < 2) {
-    return <div className="mt-1 text-[10px] italic text-muted-foreground/70">Insufficient history.</div>;
+    return <div className="mt-1 text-[10px] text-muted-foreground/70">Insufficient history.</div>;
   }
   const min = Math.min(...values);
   const max = Math.max(...values);

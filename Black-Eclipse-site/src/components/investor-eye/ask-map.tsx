@@ -158,7 +158,7 @@ export function AskMap({
       <div className="w-full max-w-[720px] overflow-hidden rounded-2xl border border-white/12 bg-[#06080a]/95 shadow-[0_30px_100px_rgba(0,0,0,0.8)]">
         <div className="flex items-center gap-2 border-b border-white/[0.07] px-3 py-2.5">
           <ScanEye size={13} className="text-primary" />
-          <span className="font-mono text-[10px] font-bold tracking-normal text-foreground">Ask the map</span>
+          <span className="font-mono text-[10px] font-medium tracking-normal text-foreground">Ask the map</span>
           <div className="ml-2 flex rounded-md border border-white/10 p-0.5">
             {(['map', 'ai'] as const).map((m) => (
               <button
@@ -200,7 +200,7 @@ export function AskMap({
           <button
             type="submit"
             disabled={busy || !query.trim()}
-            className="flex items-center gap-1 rounded border border-primary/35 bg-primary/10 px-2 py-1 font-mono text-[10px] font-bold tracking-normal text-primary hover:bg-primary/20 disabled:opacity-40 cursor-pointer"
+            className="flex items-center gap-1 rounded border border-primary/35 bg-primary/10 px-2 py-1 font-mono text-[10px] font-medium tracking-normal text-primary hover:bg-primary/20 disabled:opacity-40 cursor-pointer"
           >
             {busy && <Loader2 size={9} className="animate-spin" />}
             {mode === 'map' ? 'Ask' : busy ? 'Thinking' : 'Ask AI'}

@@ -27,7 +27,7 @@ export function HudIconRail({
   return (
     <div
       className={cn(
-        'pointer-events-auto flex flex-col gap-1 rounded-xl border border-white/10 bg-[#05080a]/70 p-1 shadow-[0_8px_30px_rgba(0,0,0,0.55)] backdrop-blur-xl',
+        'glass-card-subtle pointer-events-auto flex flex-col gap-1 rounded-xl border border-white/10 p-1',
         className,
       )}
       role="toolbar"
@@ -53,7 +53,7 @@ export function HudIconRail({
           >
             <Icon size={14} />
             {item.badge !== undefined && item.badge !== 0 && (
-              <span className="absolute -right-0.5 -top-0.5 rounded-sm bg-primary px-1 font-mono text-[10px] font-bold leading-[10px] text-black">
+              <span className="absolute -right-0.5 -top-0.5 rounded-sm bg-primary px-1 font-mono text-[10px] font-medium leading-[10px] text-black">
                 {item.badge}
               </span>
             )}
@@ -74,7 +74,7 @@ export function HudPanel({
   return (
     <div
       className={cn(
-        'pointer-events-auto absolute top-[58px] bottom-[138px] z-30 overflow-hidden rounded-xl border border-white/10 bg-[#05080a]/72 shadow-[0_18px_60px_rgba(0,0,0,0.65)] backdrop-blur-2xl',
+        'glass-card pointer-events-auto absolute top-[58px] bottom-[138px] z-30 overflow-hidden rounded-xl border border-white/10',
         side === 'left' ? 'left-[52px] w-[286px]' : 'right-[52px] w-[368px]',
         className,
       )}

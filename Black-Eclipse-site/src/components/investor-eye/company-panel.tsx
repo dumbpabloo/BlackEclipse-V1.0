@@ -74,7 +74,7 @@ export function CompanyPanel({
 
         <Block title="Related entities" hint="Derived from stored relationships — not an inferred supply chain.">
           {relations.length === 0 ? (
-            <div className="text-[10px] italic text-muted-foreground/70">
+            <div className="text-[10px] text-muted-foreground/70">
               No relationships derived for this company yet.
             </div>
           ) : (
@@ -115,8 +115,8 @@ export function CompanyPanel({
 function Block({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="mb-1 text-[10px] font-bold tracking-normal text-muted-foreground">{title}</div>
-      {hint && <div className="mb-1 text-[10px] italic text-muted-foreground/70">{hint}</div>}
+      <div className="mb-1 text-[10px] font-medium tracking-normal text-muted-foreground">{title}</div>
+      {hint && <div className="mb-1 text-[10px] text-muted-foreground/70">{hint}</div>}
       {children}
     </div>
   );

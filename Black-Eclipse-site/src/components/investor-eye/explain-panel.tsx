@@ -69,7 +69,7 @@ export function ExplainPanel({ eventId }: { eventId?: string }) {
   return (
     <div>
       <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="text-[10px] font-bold tracking-normal text-muted-foreground">
+        <span className="text-[10px] font-medium tracking-normal text-muted-foreground">
           Analyst
         </span>
         {state.status === 'done' && (

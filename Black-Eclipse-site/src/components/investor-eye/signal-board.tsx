@@ -6,11 +6,14 @@
 // a headline feed — the feed lives in the Selection pane — and it never says
 // "buy" or "sell". Every row explains its own order.
 
+import { useMemo, useState } from 'react';
 import { ArrowUpRight, MapPin, ShieldAlert } from '@/lib/icons';
 import { SEVERITY_COLORS } from '@/lib/investor-eye/layers';
 import { relativeAge } from '@/lib/investor-eye/format';
 import type { Signal } from '@/lib/investor-eye/exposure';
 import { cn } from '@/lib/utils';
+
+type SignalFilter = 'all' | 'portfolio' | 'high';
 
 interface SignalBoardProps {
   signals: Signal[];
@@ -19,9 +22,25 @@ interface SignalBoardProps {
 }
 
 export function SignalBoard({ signals, onSelect, onFocusCountry }: SignalBoardProps) {
+  const [filter, setFilter] = useState<SignalFilter>('all');
+
+  const portfolioCount = useMemo(
+    () => signals.filter((s) => s.affected.some((a) => a.portfolioWeight > 0)).length,
+    [signals],
+  );
+  const highCount = useMemo(
+    () => signals.filter((s) => s.event.severity === 'high' || s.event.severity === 'critical').length,
+    [signals],
+  );
+  const visible = useMemo(() => {
+    if (filter === 'portfolio') return signals.filter((s) => s.affected.some((a) => a.portfolioWeight > 0));
+    if (filter === 'high') return signals.filter((s) => s.event.severity === 'high' || s.event.severity === 'critical');
+    return signals;
+  }, [signals, filter]);
+
   if (signals.length === 0) {
     return (
-      <div className="rounded-xl border border-border/20 px-3 py-4 text-center text-[10px] italic text-muted-foreground/70">
+      <div className="rounded-xl border border-border/20 px-3 py-4 text-center text-[10px] text-muted-foreground/70">
         No events in this window. The map is honest about an empty feed — it does
         not invent signals.
       </div>
@@ -29,8 +48,36 @@ export function SignalBoard({ signals, onSelect, onFocusCountry }: SignalBoardPr
   }
 
   return (
-    <div className="space-y-1">
-      {signals.map((signal, index) => {
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-1">
+        {([
+          ['all', `All (${signals.length})`],
+          ['portfolio', `Portfolio (${portfolioCount})`],
+          ['high', `High+ (${highCount})`],
+        ] as Array<[SignalFilter, string]>).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setFilter(id)}
+            aria-pressed={filter === id}
+            className={cn(
+              'rounded-lg border px-2 py-0.5 text-[10px] font-medium transition-colors cursor-pointer',
+              filter === id
+                ? 'border-primary/40 bg-primary/15 text-primary'
+                : 'border-white/[0.06] bg-white/[0.02] text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {visible.length === 0 ? (
+        <div className="rounded-xl border border-border/20 px-3 py-3 text-center text-[10px] text-muted-foreground/70">
+          No signals match this filter.
+        </div>
+      ) : (
+        <div className="space-y-1">
+          {visible.map((signal, index) => {
         const { event } = signal;
         const color = SEVERITY_COLORS[event.severity];
         return (
@@ -40,7 +87,7 @@ export function SignalBoard({ signals, onSelect, onFocusCountry }: SignalBoardPr
             onClick={() => onSelect(signal)}
             className="group flex w-full items-start gap-2 rounded-xl border border-white/[0.06] bg-white/[0.015] px-2 py-2 text-left transition-colors hover:border-primary/30 hover:bg-primary/[0.04] cursor-pointer"
           >
-            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-bold"
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-medium"
               style={{ borderColor: `${color}66`, color, backgroundColor: `${color}14` }}
             >
               {index + 1}
@@ -105,6 +152,8 @@ export function SignalBoard({ signals, onSelect, onFocusCountry }: SignalBoardPr
           </button>
         );
       })}
+        </div>
+      )}
     </div>
   );
 }
