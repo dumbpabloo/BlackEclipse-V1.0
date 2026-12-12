@@ -49,10 +49,11 @@ import type { WebhookNodeSummary } from '@/lib/graph-studio/webhook-summary';
 import { canConnect } from '@/lib/graph-studio/patches';
 import { buildDuplicateNodes, buildClipboard } from '@/lib/graph-studio/edit-ops';
 import { useGraphEditor } from '@/lib/graph-studio/editor-store';
-import { EclipseNode, type EclipseNodeData } from './eclipse-node';
+import { EclipseNode, type BotNodeSummary, type EclipseNodeData } from './eclipse-node';
 import { EclipseEdge, type EclipseEdgeData } from './eclipse-edge';
 import { NodeSearchPanel, type NodeInsertTarget } from './node-search-panel';
 import { GraphOnboarding } from './graph-onboarding';
+import type { AutomationView } from '@/lib/harness/clients/automation-browser';
 
 const nodeTypes = { eclipse: EclipseNode };
 const edgeTypes = { eclipse: EclipseEdge };
@@ -117,6 +118,17 @@ function samePorts(a: PortDef[], b: PortDef[]): boolean {
   });
 }
 
+function latestActivityByNode(run: GraphRunRecord | null): Map<string, string> {
+  const map = new Map<string, string>();
+  if (!run?.events?.length) return map;
+  for (const ev of run.events) {
+    if (!ev.nodeId) continue;
+    const msg = ev.message?.trim() || ev.kind.replace(/^node\./, '').replace(/_/g, ' ');
+    if (msg) map.set(ev.nodeId, msg);
+  }
+  return map;
+}
+
 function sameNodeData(a: EclipseNodeData, b: EclipseNodeData): boolean {
   return (
     a.label === b.label
@@ -153,6 +165,11 @@ function sameNodeData(a: EclipseNodeData, b: EclipseNodeData): boolean {
     && a.webhook?.lastStatus === b.webhook?.lastStatus
     && a.webhook?.lastReceivedAt === b.webhook?.lastReceivedAt
     && a.webhook?.lastError === b.webhook?.lastError
+    && a.bot?.id === b.bot?.id
+    && a.bot?.name === b.bot?.name
+    && a.bot?.enabled === b.bot?.enabled
+    && a.bot?.model === b.bot?.model
+    && a.liveActivity === b.liveActivity
     && a.extraFields === b.extraFields
     && a.expanded === b.expanded
     && a.accent === b.accent
@@ -174,11 +191,14 @@ function buildNodes(
   expandedNodes: Record<string, boolean>,
   schedules: WorkflowSchedule[],
   webhooks: WorkflowWebhook[],
+  bots: AutomationView[],
   prev: Node<EclipseNodeData>[],
   callbacks: NodeCallbacks,
 ): Node<EclipseNodeData>[] {
   const counts = diagnosticCounts(diagnostics);
   const statuses = runStatuses(run);
+  const activities = latestActivityByNode(run);
+  const botById = new Map(bots.map((b) => [b.id, b]));
   const prevNodes = new Map(prev.map((n) => [n.id, n]));
   const wiredInputs = new Map<string, string[]>();
   const wiredOutputs = new Map<string, string[]>();
@@ -246,6 +266,20 @@ function buildNodes(
           lastError: linkedWebhook.lastError,
         }
       : undefined;
+    const linkedBotId = node.type === 'agent.bot' && typeof node.config?.botId === 'string'
+      ? node.config.botId
+      : '';
+    const linkedBot = linkedBotId ? botById.get(linkedBotId) : undefined;
+    const bot: BotNodeSummary | undefined = linkedBot
+      ? {
+          id: linkedBot.id,
+          name: linkedBot.name,
+          enabled: linkedBot.state === 'active',
+          model: typeof linkedBot.action?.config?.model === 'string'
+            ? linkedBot.action.config.model
+            : undefined,
+        }
+      : undefined;
     const data: EclipseNodeData = {
       label: node.label ?? def?.label ?? node.type,
       type: node.type,
@@ -269,6 +303,8 @@ function buildNodes(
       testable: def ? canTestNode(def) || canTestNodeWithNetwork(def) : false,
       schedule,
       webhook,
+      bot,
+      liveActivity: activities.get(node.id),
       accent: 'var(--primary)',
       ...callbacks,
     };
@@ -326,6 +362,10 @@ function buildEdges(
   const prevEdges = new Map(prev.map((edge) => [edge.id, edge]));
   return ir.edges.map((edge) => {
     const accent = 'var(--primary)';
+    const branchLabel = edge.condition?.trim()
+      || (/^(yes|no|true|false|approved|rejected|default|pass|fail)$/i.test(edge.sourceHandle)
+        ? edge.sourceHandle
+        : undefined);
     return {
       id: edge.id,
       source: edge.source,
@@ -339,6 +379,7 @@ function buildEdges(
         onDelete: callbacks.onDelete,
         runState: edgeRunState(run, edge.source, edge.target),
         accent,
+        branchLabel,
       },
       style: { stroke: accent, strokeWidth: 2 },
     };
@@ -463,9 +504,13 @@ export interface GraphCanvasProps {
   onSave?: () => void;
   /** Open the node inspector. `null` closes it (pane click / selection clear). */
   onInspectNode?: (nodeId: string | null) => void;
+  /** Saved bots available for bot-native node cards and the Bot Roster picker. */
+  bots?: AutomationView[];
+  /** Live Watch mode hides authoring affordances to focus on execution state. */
+  watchMode?: boolean;
 }
 
-function CanvasInner({ onSave, onInspectNode }: GraphCanvasProps) {
+function CanvasInner({ onSave, onInspectNode, bots = [], watchMode = false }: GraphCanvasProps) {
   const ir = useGraphEditor((s) => s.ir);
   const workflowId = useGraphEditor((s) => s.workflowId);
   const diagnostics = useGraphEditor((s) => s.diagnostics);
@@ -700,9 +745,9 @@ function CanvasInner({ onSave, onInspectNode }: GraphCanvasProps) {
       setEdges([]);
       return;
     }
-    setNodes((prev) => buildNodes(ir, diagnostics, run, testStates, expandedNodes, schedules, webhooks, prev, nodeCallbacks));
+    setNodes((prev) => buildNodes(ir, diagnostics, run, testStates, expandedNodes, schedules, webhooks, bots, prev, nodeCallbacks));
     setEdges((prev) => buildEdges(ir, run, edgeCallbacks, prev));
-  }, [ir, diagnostics, run, testStates, expandedNodes, schedules, webhooks, nodeCallbacks, edgeCallbacks]);
+  }, [ir, diagnostics, run, testStates, expandedNodes, schedules, webhooks, bots, nodeCallbacks, edgeCallbacks]);
 
   // Programmatic selection (select-all / duplicate / paste) lands in the store.
   // React Flow owns selection during pointer interaction (and reports it back
@@ -1057,20 +1102,22 @@ function CanvasInner({ onSave, onInspectNode }: GraphCanvasProps) {
 
       {/* Right-edge add affordance — the node library is a search panel, so a
           persistent button keeps "add a step" discoverable without the old rail. */}
-      <button
-        type="button"
-        onClick={() => openPaneSearch()}
-        title="Add a node (Ctrl+Tab)"
-        className="glass-card-subtle absolute right-3 top-3 z-10 flex items-center gap-2 rounded-xl border border-black/10 py-1.5 pl-1.5 pr-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-black/20 hover:text-foreground dark:border-white/10 dark:hover:border-white/20"
-      >
-        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-black/[0.04] text-foreground dark:bg-white/[0.06]">
-          <Plus size={12} />
-        </span>
-        <span>Add node</span>
-        <kbd className="ml-1 rounded border border-black/10 bg-black/[0.03] px-1.5 py-0.5 font-mono text-[10px] font-normal text-muted-foreground/80 dark:border-white/10 dark:bg-white/[0.04]">
-          Ctrl+Tab
-        </kbd>
-      </button>
+      {!watchMode && (
+        <button
+          type="button"
+          onClick={() => openPaneSearch()}
+          title="Add a node (Ctrl+Tab)"
+          className="glass-card-subtle absolute right-3 top-3 z-10 flex items-center gap-2 rounded-xl border border-black/10 py-1.5 pl-1.5 pr-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-black/20 hover:text-foreground dark:border-white/10 dark:hover:border-white/20"
+        >
+          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-black/[0.04] text-foreground dark:bg-white/[0.06]">
+            <Plus size={12} />
+          </span>
+          <span>Add node</span>
+          <kbd className="ml-1 rounded border border-black/10 bg-black/[0.03] px-1.5 py-0.5 font-mono text-[10px] font-normal text-muted-foreground/80 dark:border-white/10 dark:bg-white/[0.04]">
+            Ctrl+Tab
+          </kbd>
+        </button>
+      )}
 
       {ir && ir.nodes.length === 0 && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
@@ -1092,9 +1139,10 @@ function CanvasInner({ onSave, onInspectNode }: GraphCanvasProps) {
 
       {ir && !search && <GraphOnboarding />}
 
-      {search && (
+      {search && !watchMode && (
         <NodeSearchPanel
           target={search}
+          bots={bots}
           onClose={() => setSearch(null)}
         />
       )}

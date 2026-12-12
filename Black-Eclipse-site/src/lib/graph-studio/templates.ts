@@ -493,8 +493,150 @@ function decisionDemo(): WorkflowIR {
   );
 }
 
+function botMarketBrief(): WorkflowIR {
+  return buildGraph(
+    'Bot market briefing',
+    'Pull market data and hand a prompt to one of your saved Bots to produce a structured briefing.',
+    [
+      { id: 'trigger', type: 'trigger.manual' },
+      {
+        id: 'prompt',
+        type: 'data.value',
+        label: 'Briefing prompt',
+        config: { dataType: 'string', value: 'Summarize AAPL trend, key levels, and near-term catalysts in 3 bullets.' },
+      },
+      {
+        id: 'bot',
+        type: 'agent.bot',
+        label: 'Analyst Bot',
+        config: {
+          objective: 'Analyze the requested ticker and return a concise, actionable market briefing.',
+          maxSteps: 6,
+        },
+      },
+      { id: 'result', type: 'output.result', config: { label: 'Bot briefing' } },
+    ],
+    [
+      { source: 'trigger', sourceHandle: 'start', target: 'prompt', targetHandle: 'in' },
+      { source: 'prompt', sourceHandle: 'value', target: 'bot', targetHandle: 'query' },
+      { source: 'bot', sourceHandle: 'finding', target: 'result', targetHandle: 'value' },
+    ],
+  );
+}
+
+function botSignalGate(): WorkflowIR {
+  return buildGraph(
+    'Signal-gated bot alert',
+    'Fetch bars and compute an SMA first; only wake up your Bot when the condition passes.',
+    [
+      { id: 'trigger', type: 'trigger.manual' },
+      { id: 'market', type: 'finance.market_data', config: { symbol: 'AAPL', interval: '1d', lookback: 120 } },
+      { id: 'indicator', type: 'finance.indicator', config: { kind: 'sma', period: 50 } },
+      { id: 'condition', type: 'logic.condition', config: { operator: 'truthy' } },
+      { id: 'gate', type: 'flow.gate', label: 'Only on signal' },
+      {
+        id: 'bot',
+        type: 'agent.bot',
+        label: 'Alert Bot',
+        config: {
+          objective: 'A technical signal fired. Inspect the setup and write a short trade-readiness note.',
+          maxSteps: 6,
+        },
+      },
+      { id: 'result', type: 'output.result', config: { label: 'Alert note' } },
+    ],
+    [
+      { source: 'trigger', sourceHandle: 'start', target: 'market', targetHandle: 'symbol' },
+      { source: 'market', sourceHandle: 'series', target: 'indicator', targetHandle: 'series' },
+      { source: 'indicator', sourceHandle: 'values', target: 'condition', targetHandle: 'value' },
+      { source: 'condition', sourceHandle: 'true', target: 'gate', targetHandle: 'in' },
+      { source: 'indicator', sourceHandle: 'values', target: 'gate', targetHandle: 'value' },
+      { source: 'gate', sourceHandle: 'value', target: 'bot', targetHandle: 'query' },
+      { source: 'bot', sourceHandle: 'finding', target: 'result', targetHandle: 'value' },
+    ],
+  );
+}
+
+function botDeskHandoff(): WorkflowIR {
+  return buildGraph(
+    'Two-bot desk review',
+    'Run an Analyst Bot and a Risk Reviewer Bot on the same brief to compare thesis vs. downside.',
+    [
+      { id: 'trigger', type: 'trigger.manual' },
+      {
+        id: 'brief',
+        type: 'data.value',
+        label: 'Desk brief',
+        config: { dataType: 'string', value: 'Evaluate NVDA ahead of earnings: catalysts, valuation, and key risks.' },
+      },
+      {
+        id: 'analyst',
+        type: 'agent.bot',
+        label: 'Analyst Bot',
+        config: {
+          objective: 'Draft a bull/bear thesis with key catalysts and price levels.',
+          maxSteps: 6,
+        },
+      },
+      {
+        id: 'risk',
+        type: 'agent.bot',
+        label: 'Risk Reviewer Bot',
+        config: {
+          objective: 'Identify blind spots, downside scenarios, and invalidation levels.',
+          maxSteps: 6,
+        },
+      },
+      { id: 'thesisOut', type: 'output.result', config: { label: 'Analyst thesis' } },
+      { id: 'riskOut', type: 'output.result', config: { label: 'Risk review' } },
+    ],
+    [
+      { source: 'trigger', sourceHandle: 'start', target: 'brief', targetHandle: 'in' },
+      { source: 'brief', sourceHandle: 'value', target: 'analyst', targetHandle: 'query' },
+      { source: 'brief', sourceHandle: 'value', target: 'risk', targetHandle: 'query' },
+      { source: 'analyst', sourceHandle: 'finding', target: 'thesisOut', targetHandle: 'value' },
+      { source: 'risk', sourceHandle: 'finding', target: 'riskOut', targetHandle: 'value' },
+    ],
+  );
+}
+
+export interface BotWorkflowExample {
+  templateId: string;
+  title: string;
+  badge: string;
+  summary: string;
+  steps: string[];
+}
+
+export const BOT_WORKFLOW_EXAMPLES: BotWorkflowExample[] = [
+  {
+    templateId: 'bot-market-brief',
+    title: 'Bot market briefing',
+    badge: 'Single Bot',
+    summary: 'Send a structured prompt into one of your saved Bots and capture its finding as a workflow output.',
+    steps: ['Trigger', 'Prompt', 'Your Bot', 'Output'],
+  },
+  {
+    templateId: 'bot-signal-gate',
+    title: 'Signal-gated bot alert',
+    badge: 'Conditional',
+    summary: 'Run deterministic market math first and only wake up your Bot when the condition gate passes.',
+    steps: ['Bars', 'SMA', 'Gate', 'Alert Bot'],
+  },
+  {
+    templateId: 'bot-desk-handoff',
+    title: 'Two-bot desk review',
+    badge: 'Multi-Bot',
+    summary: 'Fan out one brief to an Analyst Bot and a Risk Reviewer Bot in parallel to compare perspectives.',
+    steps: ['Brief', 'Analyst + Risk Bots', '2 Outputs'],
+  },
+];
+
 export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   { id: 'blank', name: 'Blank', description: 'A trigger and a result. Start here.', build: blank },
+  { id: 'bot-market-brief', name: 'Bot market briefing', description: 'Prompt → Your Bot → structured briefing output.', build: botMarketBrief },
+  { id: 'bot-signal-gate', name: 'Signal-gated bot alert', description: 'Bars → SMA → gate → only wake your Bot on signal.', build: botSignalGate },
+  { id: 'bot-desk-handoff', name: 'Two-bot desk review', description: 'Fan out a brief to Analyst + Risk Bots in parallel.', build: botDeskHandoff },
   { id: 'if-else', name: 'If / else', description: 'Branch on a value with control gates.', build: ifElse },
   { id: 'market-scan', name: 'Market scan', description: 'Stored bars → SMA → z-score → branch.', build: marketScan },
   { id: 'price-check', name: 'Price + indicator', description: 'Market data → SMA → branch.', build: priceCheck },
