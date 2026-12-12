@@ -6,6 +6,17 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **perf(test): stop importing the Phosphor icon barrel — vitest suite 390s -> 70s.**
+  `src/lib/icons/index.ts` now imports each icon from its deep
+  `@phosphor-icons/react/dist/csr/<Name>` entry instead of the package root. The
+  root is a barrel over ~1,500 icon modules, so every vitest worker that touched
+  an icon re-transformed and executed all of them (~26s per test file; the full
+  suite spent 3,283s in imports across workers). Deep imports cut the whole suite
+  to ~70s with no test changes. Also added `npm run test:watch` (`vitest
+  --changed`) for a persistent affected-only loop, and refreshed the stale
+  timing notes in `scripts/test-fast.js`. docs updated:
+  `docs/environments.md`, `docs/CHANGELOG.md`.
+
 - **fix(trading): hand `run_once` the scanned live signal, not the ranked scan row.**
   The multi-symbol scan ranks lightweight rows (`symbol`/`signal`/`score`/`bar`/
   `indicators`), but the new `precomputed_signal` parameter of

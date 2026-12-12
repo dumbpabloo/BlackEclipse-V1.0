@@ -59,6 +59,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run && node scripts/test-python.js && node scripts/test-evals.js",
     "test:fast": "node scripts/test-fast.js",
+    "test:watch": "vitest --changed",
     "verify": "node scripts/verify.js",
     "test:py": "node scripts/test-python.js",
     "memory:prune": "node scripts/prune-agent-memory.js",

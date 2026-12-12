@@ -1,7 +1,7 @@
 ---
 title: Development and production servers
 status: Current
-last-verified: 2026-12-10
+last-verified: 2026-12-12
 ---
 
 # Desktop channels — Stable and Dev
@@ -147,8 +147,9 @@ recovers. Use the production build for anything that must stay up.
 longer defaults to a website: it opens the native app, and `black eclipse`,
 `black start` and `black proxy` print where the functionality went and exit 1.
 There is no flag to bring the browser server back. Validation is `npm test`
-(while iterating: `npm run test:fast` = `tsc` plus only the tests reachable from
-your working-tree changes; before reporting done: `npm run verify` = the FULL
+(while iterating: `npm run test:watch` keeps a persistent vitest loop over only
+the tests touching the files you save; `npm run test:fast` = `tsc` plus those
+same affected tests as a one-shot; before reporting done: `npm run verify` = the FULL
 suite for each domain you changed - `src/` → vitest, `python/` → pytest, the
 memory subsystem → eval floors. Neither is a substitute for `npm test` on a
 release),
