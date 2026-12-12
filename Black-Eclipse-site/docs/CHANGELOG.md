@@ -6,6 +6,28 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **fix(trading): hand `run_once` the scanned live signal, not the ranked scan row.**
+  The multi-symbol scan ranks lightweight rows (`symbol`/`signal`/`score`/`bar`/
+  `indicators`), but the new `precomputed_signal` parameter of
+  `live.run_once` expects the full `live.signal()` payload (it reads
+  `signal["action"]`). The runner passed the row, so every demo/live bot run
+  raised `KeyError('action')` and surfaced as `BROKER_UNAVAILABLE`;
+  `test_trading_bot_e2e` caught it. The raw reading is now kept on the scan row
+  and forwarded. no doc change — bug fix, contracts unchanged.
+
+- **fix(finance-facts): stop false-positive "Data caveat: high/low/open" fragments on market bars.**
+  `analysis.py` now passes `require_definition=not is_market_fact(fact)` to the
+  quality gate (the classifier was never wired into the definition gate), and
+  `quality._MARKET_METRICS` recognises raw OHLCV labels (`open`, `high`, `low`,
+  `close`, `adjclose`, `adj_close`, `volume`, `vwap`) alongside the canonical
+  multiples. `enforce.py` also skips the definition disclosure for a market fact
+  that is otherwise complete and renders caveat names as `metric or definition`
+  (never `Data caveat: :`). Genuine unresolved accounting metrics such as a bare
+  `revenue` still caveat, and the value-mismatch true positive is untouched.
+  Regression tests added to `python/tests/test_finance_facts_enforce.py` and
+  `python/tests/test_finance_facts.py`.
+  docs updated: `docs/CHANGELOG.md`.
+
 - **fix(response): stop a chart fence from being lost to truncation or a field-bound violation.**
   `response_style.py`/`prompts.py` now require ONE chart-level `categories`
   axis with per-series `data` only, prefer `dataSource` for market series, keep
