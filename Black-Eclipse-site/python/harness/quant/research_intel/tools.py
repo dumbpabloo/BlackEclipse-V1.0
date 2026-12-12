@@ -481,6 +481,10 @@ async def quant_reproduce_method_tool(args: dict[str, Any], ctx: Any) -> tuple[s
             params=args.get("params") if isinstance(args.get("params"), dict) else None,
             dataset_id=args.get("datasetId"), dataset_version=args.get("datasetVersion"),
             tolerance=float(args.get("tolerance") or 0.25),
+            hypothesis_id=args.get("hypothesisId"),
+            parent_reproduction_id=args.get("parentReproductionId"),
+            acceptance_criteria=args.get("acceptanceCriteria") if isinstance(args.get("acceptanceCriteria"), dict) else None,
+            lane=str(args.get("lane") or "full"),
         )
         return (
             f"{method_id}: {record['status']} (`{record['id']}`)\n"
@@ -498,7 +502,18 @@ async def quant_validate_method_tool(args: dict[str, Any], ctx: Any) -> tuple[st
         reproduction_id = str(args.get("reproductionId") or "").strip()
         if not reproduction_id:
             raise QuantError("reproductionId is required")
-        result = validate_reproduction(store, reproduction_id)
+        result = validate_reproduction(
+            store,
+            reproduction_id,
+            acceptance_criteria=args.get("acceptanceCriteria") if isinstance(args.get("acceptanceCriteria"), dict) else None,
+            hypothesis_id=args.get("hypothesisId"),
+            trial_count=int(args["trialCount"]) if args.get("trialCount") is not None else None,
+            survivorship_verified=args.get("survivorshipVerified") if isinstance(args.get("survivorshipVerified"), bool) else None,
+            parameter_perturbation=args.get("parameterPerturbation") if isinstance(args.get("parameterPerturbation"), dict) else None,
+            cost_stress=args.get("costStress") if isinstance(args.get("costStress"), dict) else None,
+            regime_breakdown=args.get("regimeBreakdown") if isinstance(args.get("regimeBreakdown"), (dict, list)) else None,
+            portfolio_context=args.get("portfolioContext") if isinstance(args.get("portfolioContext"), dict) else None,
+        )
         validation = result["validation"]
         return (
             f"Validation: {validation['status']}\n"
@@ -772,13 +787,28 @@ def register_research_tools(registry: Any) -> list[str]:
              "interval": {"type": "string"}, "start": {"type": "string"},
              "end": {"type": "string"}, "publishedBenchmark": {"type": "object"},
              "params": {"type": "object"}, "datasetId": {"type": "string"},
-             "datasetVersion": {"type": "string"}, "tolerance": {"type": "number"}},
+             "datasetVersion": {"type": "string"}, "tolerance": {"type": "number"},
+             "hypothesisId": {"type": "string"},
+             "parentReproductionId": {"type": "string"},
+             "acceptanceCriteria": {"type": "object"},
+             "lane": {"type": "string", "enum": ["full", "exploratory"]}},
              "required": ["methodId"]}, 120_000)
     _def("quant_validate_method",
          "Run the validation checks that are possible for a reproduction and record "
-         "the result. A pass is not a profit claim.",
+         "the result (including optional pre-registered acceptance criteria, "
+         "cross-run trial lineage, survivorship/PIT audit, fragility/regime stress, "
+         "and portfolio/capacity context). A pass is not a profit claim.",
          quant_validate_method_tool, {"type": "object", "properties": {
-             "reproductionId": {"type": "string"}}, "required": ["reproductionId"]})
+             "reproductionId": {"type": "string"},
+             "acceptanceCriteria": {"type": "object"},
+             "hypothesisId": {"type": "string"},
+             "trialCount": {"type": "integer"},
+             "survivorshipVerified": {"type": "boolean"},
+             "parameterPerturbation": {"type": "object"},
+             "costStress": {"type": "object"},
+             "regimeBreakdown": {"type": ["object", "array"]},
+             "portfolioContext": {"type": "object"}},
+             "required": ["reproductionId"]})
     _def("quant_attach_implementation",
          "Attach a Python `run(rows, params)` implementation to a method. The code "
          "is tested in an isolated worker before it is saved. A failed test "

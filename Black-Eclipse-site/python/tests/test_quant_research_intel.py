@@ -274,6 +274,69 @@ def test_reproduction_compares_a_supplied_benchmark(store):
     assert rep["status"] in ("reproduced", "partial")
 
 
+def test_validation_with_acceptance_criteria_lineage_stress_and_portfolio(store):
+    store.seed_catalog()
+    series = _ou_series()
+    rep1 = reproduce_method(
+        store, method_id="stats.ornstein_uhlenbeck", series=series,
+        hypothesis_id="hyp-ou-1",
+        acceptance_criteria={"minObservations": 100, "maxTrials": 5, "requireSurvivorshipVerified": True},
+    )
+    rep2 = reproduce_method(
+        store, method_id="stats.ornstein_uhlenbeck", series=series,
+        hypothesis_id="hyp-ou-1", parent_reproduction_id=rep1["id"],
+        acceptance_criteria={"minObservations": 100, "maxTrials": 5, "requireSurvivorshipVerified": True},
+    )
+    val = validate_reproduction(
+        store, rep2["id"],
+        survivorship_verified=True,
+        parameter_perturbation={"stable": True, "maxDrop": 0.12},
+        cost_stress={"multiplier": 2.0, "survives": True, "netReturn": 0.08},
+        regime_breakdown=[{"regime": "high_vol", "positive": True}, {"regime": "low_vol", "positive": True}],
+        portfolio_context={"turnover": 2.1, "capacityUsd": 5_000_000, "maxCorrelationToApproved": 0.4},
+    )["validation"]
+    assert val["status"] == "pass"
+    assert val["hypothesisId"] == "hyp-ou-1"
+    assert val["cumulativeTrials"] == 2
+    by_name = {c["check"]: c["status"] for c in val["checks"]}
+    assert by_name["multiple_testing"] == "pass"
+    assert by_name["cost_impact"] == "pass"
+    assert by_name["data_bias_audit"] == "pass"
+    assert by_name["parameter_perturbation"] == "pass"
+    assert by_name["regime_stability"] == "pass"
+    assert by_name["portfolio_context"] == "pass"
+    assert by_name["acceptance_criteria"] == "pass"
+
+
+def test_exploratory_lane_cannot_pass_validation(store):
+    store.seed_catalog()
+    rep = reproduce_method(
+        store, method_id="stats.ornstein_uhlenbeck", series=_ou_series(),
+        lane="exploratory",
+    )
+    val = validate_reproduction(store, rep["id"])["validation"]
+    assert val["status"] == "fail"
+    assert val["exploratoryLabel"] == "EXPLORATORY / UNVALIDATED"
+    assert any(c["check"] == "workflow_lane" and c["status"] == "fail" for c in val["checks"])
+
+
+def test_acceptance_criteria_failure_blocks_pass(store):
+    store.seed_catalog()
+    rep = reproduce_method(
+        store, method_id="stats.ornstein_uhlenbeck", series=_ou_series(),
+        hypothesis_id="hyp-fail-1",
+    )
+    val = validate_reproduction(
+        store, rep["id"],
+        acceptance_criteria={"minObservations": 10_000, "requireSurvivorshipVerified": True},
+        survivorship_verified=False,
+    )["validation"]
+    assert val["status"] == "fail"
+    ac = next(c for c in val["checks"] if c["check"] == "acceptance_criteria")
+    assert ac["status"] == "fail"
+    assert "SURVIVORSHIP_UNVERIFIED" in ac["detail"]
+
+
 # ── dossier ──────────────────────────────────────────────────────────────────
 
 def test_dossier_is_partial_when_evidence_is_missing_and_marks_it(store):

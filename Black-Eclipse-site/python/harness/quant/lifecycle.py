@@ -150,8 +150,9 @@ class LifecycleService:
                                      f"experiment {experiment_id!r} was not found") from exc
         elif to_state == "validated":
             need("outOfSample")
-            need("deflatedSharpe")
-            need("pbo")
+            dsr_ev = need("deflatedSharpe")
+            pbo_ev = need("pbo")
+            self._enforce_validation_thresholds(evidence, dsr_ev, pbo_ev)
         elif to_state == "paper":
             need("approvalId")
             need("paperRunId")
@@ -166,6 +167,60 @@ class LifecycleService:
                     "EVIDENCE_REQUIRED",
                     "the live gate needs a clean live-trial result",
                     detail={"liveTrialStatus": status},
+                )
+
+    def _enforce_validation_thresholds(
+        self, evidence: dict[str, Any], dsr_ev: Any, pbo_ev: Any
+    ) -> None:
+        """Enforce numeric DSR/PBO thresholds and TrialLedger count when supplied."""
+        from .trial_accounting import DEFAULT_MAX_PBO, DEFAULT_MIN_DSR, TrialLedger
+
+        enforce = bool(evidence.get("enforceThresholds") or evidence.get("hypothesisId"))
+        min_dsr = float(evidence.get("minDsr", DEFAULT_MIN_DSR))
+        max_pbo = float(evidence.get("maxPbo", DEFAULT_MAX_PBO))
+
+        dsr_val: float | None = None
+        if isinstance(dsr_ev, (int, float)) and not isinstance(dsr_ev, bool):
+            dsr_val = float(dsr_ev)
+        elif isinstance(dsr_ev, dict):
+            raw = dsr_ev.get("deflatedSharpeRatio")
+            if raw is None:
+                raw = dsr_ev.get("dsr")
+            if raw is not None:
+                dsr_val = float(raw)
+
+        pbo_val: float | None = None
+        if isinstance(pbo_ev, (int, float)) and not isinstance(pbo_ev, bool):
+            pbo_val = float(pbo_ev)
+        elif isinstance(pbo_ev, dict) and pbo_ev.get("pbo") is not None:
+            pbo_val = float(pbo_ev["pbo"])
+
+        if enforce or dsr_val is not None:
+            if dsr_val is None or dsr_val < min_dsr:
+                raise LifecycleError(
+                    "DSR_GATE_FAILED",
+                    f"deflatedSharpe {dsr_val} is below required {min_dsr}",
+                    detail={"dsr": dsr_val, "minDsr": min_dsr},
+                )
+        if enforce or pbo_val is not None:
+            if pbo_val is None or pbo_val > max_pbo:
+                raise LifecycleError(
+                    "PBO_GATE_FAILED",
+                    f"pbo {pbo_val} exceeds allowed {max_pbo}",
+                    detail={"pbo": pbo_val, "maxPbo": max_pbo},
+                )
+
+        hyp_id = evidence.get("hypothesisId")
+        if hyp_id:
+            ledger = TrialLedger(self.store)
+            actual_trials = ledger.trial_count(str(hyp_id))
+            reported = evidence.get("trialCount")
+            if reported is not None and int(reported) < actual_trials:
+                raise LifecycleError(
+                    "TRIAL_COUNT_MISMATCH",
+                    f"reported trialCount ({reported}) is less than logged trials ({actual_trials})",
+                    detail={"hypothesisId": str(hyp_id), "reported": int(reported),
+                            "actualTrials": actual_trials},
                 )
 
     def list(self, *, state: str | None = None,

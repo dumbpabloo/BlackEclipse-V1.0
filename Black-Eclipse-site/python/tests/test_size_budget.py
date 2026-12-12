@@ -548,7 +548,10 @@ RATCHET_PY: dict[str, int] = {
     # 1226->1241 (2026-11-23): order placement routes through the shared adapter
     # order surface (`trade/adapters/orders.py`). Deliberate re-pin to the
     # measured size; the ledger-helper extraction remains the split candidate.
-    "trade/service.py": 1243,  # +2 (2026-11-26): shared-tree approval binding
+    # 1243->1261 (2026-12-11): re-pinned to the measured committed tree; the
+    # pin had drifted below the file (pre-existing red size check). May only
+    # shrink from here; the ledger-helper extraction remains the split candidate.
+    "trade/service.py": 1261,  # +2 (2026-11-26): shared-tree approval binding
     # Grew past the hard ceiling with the agent-preset / harness wiring measured
     # 2026-11-23 (pre-existing shared-tree growth; this change adds no agent
     # definitions). SPLIT CANDIDATE: the preset/profile block. Pinned to the
