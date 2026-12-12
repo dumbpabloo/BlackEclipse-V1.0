@@ -6,6 +6,16 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **fix(ci): align the tool-surface, prompt and terminal guards with the landed agent surface.**
+  `code/authorizers.py` now admits the advertised `trading_team_create_candidate`
+  and `trading_team_apply_candidate` writes (the apply handler still claims its
+  single-use `trading_strategy_apply` approval); the registry-visibility
+  allowlist drops orchestration/world-event/trading-team names that are now
+  advertised; the prompt budget moves to 22k chars / 3,500 words and exempts the
+  new chart field names (`categories`, `data`, `name`, `symbol`, …) from the tool
+  allowlist scan; and the terminal crash test waits briefly for the asynchronous
+  `process.crashed` event instead of racing it. docs updated: `docs/CHANGELOG.md`.
+
 - **chore(ci): re-pin the harness size budget to the measured branch tree.**
   `scripts/size-budget.json` now records the measured total (609,863 lines) and
   the six directories that grew with the landed trading-broker/quant/order-flow
