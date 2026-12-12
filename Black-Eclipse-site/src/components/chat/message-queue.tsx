@@ -7,7 +7,7 @@
 // promoted to run next (which interrupts the in-flight reply first).
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronUp, ListChecks, Pause, Pencil, Play, Trash2, X } from '@/lib/icons';
+import { ChevronDown, ChevronUp, ListChecks, Paperclip, Pause, Pencil, Play, Trash2, X } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import type { QueuedPrompt } from '@/lib/chat/message-queue';
 import { isQueuePaused, setQueuePaused, subscribeQueueStore } from '@/lib/chat/queue-store';
@@ -148,6 +148,15 @@ export function MessageQueue({
               )}
 
               <div className="flex shrink-0 items-center gap-0.5">
+                {!editing && item.attachmentCount ? (
+                  <span
+                    className="inline-flex items-center gap-0.5 rounded-full bg-white/5 px-1 py-0.5 text-[10px] tabular-nums text-muted-foreground/80"
+                    title={`${item.attachmentCount} attachment${item.attachmentCount === 1 ? '' : 's'} — read by this turn`}
+                  >
+                    <Paperclip size={10} />
+                    {item.attachmentCount}
+                  </span>
+                ) : null}
                 {editing ? (
                   <>
                     <button

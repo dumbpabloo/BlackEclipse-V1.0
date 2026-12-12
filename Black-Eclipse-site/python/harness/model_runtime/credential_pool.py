@@ -44,6 +44,13 @@ class Credential:
     label: str = "run"
     cooldown_until: float = 0.0
     failures: int = 0
+    # A 401/403 means the provider *refused* this credential: the key is wrong,
+    # revoked, or its workspace lacks the subscription. That is NOT a cooling
+    # key — retrying cannot fix it and no wake time is honest. The pool parks it
+    # to avoid hammering, but the message must say "rejected", not "cooling".
+    rejected: bool = False
+    rejected_status: Optional[int] = None
+    rejected_reason: str = ""
 
     @property
     def cooling(self) -> bool:
@@ -137,6 +144,36 @@ class CredentialPool:
     def credentials(self, provider: str) -> list[Credential]:
         return list(self._credentials.get(str(provider or ""), []))
 
+    def all_rejected(self, provider: str) -> bool:
+        """True when every key for this provider was refused (401/403).
+
+        A refused key is a hard, operator-fixable failure: the pool is
+        unavailable, but it is not "cooling" and no wake time is honest.
+        """
+        credentials = self._credentials.get(str(provider or ""), [])
+        return bool(credentials) and all(credential.rejected for credential in credentials)
+
+    def rejection_message(self, provider: str) -> str:
+        """The honest "the key itself was refused" line (no fake wake time).
+
+        The provider's own reason is included when the pool kept one (e.g.
+        "This workspace doesn't have OpenCode Go"), because "cooling (next key
+        available in 3558s)" hid an entitlement problem for an hour.
+        """
+        credentials = self._credentials.get(str(provider or ""), [])
+        rejected = [credential for credential in credentials if credential.rejected]
+        if not rejected:
+            return self.cooling_message(provider)
+        first = rejected[0]
+        status = f"HTTP {first.rejected_status}" if first.rejected_status else "credential refused"
+        reason = (first.rejected_reason or "").strip()
+        detail = f": {reason}" if reason else ""
+        return (
+            f"the provider rejected this credential ({status}){detail}. "
+            "Fix the key or its subscription in Settings -> AI, then retry; "
+            "waiting will not fix it."
+        )
+
     def cooling_message(self, provider: str) -> str:
         """The honest "nothing is usable" line, with the exact wake time.
 
@@ -156,6 +193,9 @@ class CredentialPool:
             return
         credential.failures = 0
         credential.cooldown_until = 0.0
+        credential.rejected = False
+        credential.rejected_status = None
+        credential.rejected_reason = ""
 
     def record_failure(
         self,
@@ -163,15 +203,26 @@ class CredentialPool:
         *,
         status: Optional[int] = None,
         retry_after_s: Optional[float] = None,
+        message: Optional[str] = None,
     ) -> None:
         if credential is None:
             return
         credential.failures += 1
         if status in (401, 403):
-            # A bad key is not retried: park it until an operator/rotation clears it.
+            # A refused key is not a cooling key. Park it so the same dead
+            # credential is not hammered, but remember WHY: the next run must
+            # say "rejected (HTTP 403): <reason>", not "cooling, wait 59 min".
+            credential.rejected = True
+            credential.rejected_status = status
+            credential.rejected_reason = str(message or "").strip()[:400]
             credential.cooldown_until = self._now() + 3600.0
             return
         if status in (402, 429) or retry_after_s is not None:
+            # A quota/rate response means the provider ACCEPTED the credential,
+            # so an earlier rejection no longer holds.
+            credential.rejected = False
+            credential.rejected_status = None
+            credential.rejected_reason = ""
             delay = retry_after_s if retry_after_s is not None else min(
                 900.0, 30.0 * (2 ** max(0, credential.failures - 1))
             )
@@ -188,6 +239,8 @@ class CredentialPool:
                     "label": credential.label,
                     "cooling": credential.cooldown_until > self._now(),
                     "failures": credential.failures,
+                    "rejected": credential.rejected,
+                    "rejectedStatus": credential.rejected_status,
                 })
         return out
 
@@ -224,4 +277,16 @@ def get_credential_pool(
     return pool
 
 
-__all__ = ["Credential", "CredentialPool", "get_credential_pool"]
+def reset_credential_pools() -> int:
+    """Forget every pool (and therefore every cooldown / rejection).
+
+    Called when an operator saves a key or changes the model: a key that was
+    parked for an hour must not keep the app locked after the fix. Returns the
+    number of pools cleared.
+    """
+    count = len(_SHARED_POOLS)
+    _SHARED_POOLS.clear()
+    return count
+
+
+__all__ = ["Credential", "CredentialPool", "get_credential_pool", "reset_credential_pools"]

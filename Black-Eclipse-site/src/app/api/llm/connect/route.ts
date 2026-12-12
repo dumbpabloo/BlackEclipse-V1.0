@@ -5,6 +5,7 @@ import { deleteProviderKey } from "@/lib/provider-keys";
 import { getLLMConfig, setLLMConfig } from "@/lib/settings";
 import { getProvider } from "@/lib/providers/registry";
 import { invalidateSettingsCache } from "@/lib/settings-route-cache";
+import { clearParkedCredentials } from "@/lib/harness/credentials-reset";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
@@ -63,7 +64,10 @@ export async function POST(request: Request) {
     apiKeyPrefix: typeof body.apiKeyPrefix === "string" ? body.apiKeyPrefix : undefined,
   });
 
-  if (result.ok) invalidateSettingsCache();
+  if (result.ok) {
+    invalidateSettingsCache();
+    await clearParkedCredentials();
+  }
   return NextResponse.json(result);
 }
 
@@ -90,5 +94,6 @@ export async function DELETE(request: Request) {
     await setLLMConfig({ provider: "mock", apiKey: "" });
   }
   invalidateSettingsCache();
+  await clearParkedCredentials();
   return NextResponse.json({ ok: true });
 }
