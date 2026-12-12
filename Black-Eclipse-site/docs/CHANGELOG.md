@@ -12,7 +12,9 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   the public generic APIs. The landed goal/introspection work also moved three
   harness modules past their size pins, so `test_size_budget.py` re-pins
   `agents.py` 1233→1238 and `service.py` 2163→2165 and adds
-  `goals/goal_runtime.py` at 1224, each with its split candidate recorded.
+  `goals/goal_runtime.py` at 1224, each with its split candidate recorded;
+  `scripts/size-budget.json` is re-pinned to the measured 612,712-line tree
+  (`.`, `quant`, `routers`, `portfolio` moved).
   Tests: `ui-runtime.test.ts`, `test_size_budget.py`; `npx eslint .` reports
   0 errors. no doc change — lint typing and measured size pins, contracts
   unchanged.
