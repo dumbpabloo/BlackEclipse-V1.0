@@ -72,7 +72,7 @@ export function Timeline({ value, onChange, events, windowHours }: TimelineProps
                 aria-pressed={on}
                 title={`Show the last ${r.label}`}
                 className={cn(
-                  'rounded-md px-2 py-1 text-[10px] font-mono font-bold transition-colors cursor-pointer border',
+                  'rounded-md px-2 py-1 text-[10px] font-mono font-medium transition-colors cursor-pointer border',
                   on ? 'text-foreground' : 'border-transparent text-muted-foreground hover:bg-accent/40 hover:text-foreground',
                 )}
                 style={on ? { borderColor: `${color}66`, backgroundColor: `${color}2e`, color } : undefined}
@@ -88,7 +88,7 @@ export function Timeline({ value, onChange, events, windowHours }: TimelineProps
           {spaced.map((t, i) => (
             <span
               key={i}
-              className={cn('absolute top-1/2 h-3 w-[3px] -translate-y-1/2 rounded-sm', severityTick(t.severity))}
+              className={cn('absolute top-1/2 h-3 w-1 -translate-y-1/2 rounded-sm', severityTick(t.severity))}
               style={{ left: `${t.pct}%`, opacity: 0.85 }}
               title={`${t.pct.toFixed(0)}% through window`}
             />
@@ -107,7 +107,7 @@ export function Timeline({ value, onChange, events, windowHours }: TimelineProps
 
       {/* Severity rail legend — the tick colours, named (spec §34). */}
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/10 pt-1.5">
-        <span className="text-[10px] font-bold tracking-normal text-muted-foreground/70">Severity</span>
+        <span className="text-[10px] font-medium tracking-normal text-muted-foreground/70">Severity</span>
         {SEVERITY_ORDER.map((sev) => (
           <span key={sev} className="inline-flex items-center gap-1 text-[10px] capitalize text-muted-foreground">
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: SEVERITY_COLORS[sev] }} />
