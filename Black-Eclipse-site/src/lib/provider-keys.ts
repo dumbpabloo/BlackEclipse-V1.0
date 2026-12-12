@@ -198,6 +198,20 @@ export function providerKeyDef(envVar: string): ProviderKeyDef | undefined {
  */
 const vaultApplied = new Set<string>();
 
+/**
+ * Serialize read-modify-write cycles on the vault. Without this, two saves that
+ * overlap (two provider cards, a double click, chat tabs adding keys at once)
+ * both read the pre-write map and the last write wins — silently dropping every
+ * key the other request had just added. That is the "I added a second key and
+ * the first disappeared" failure.
+ */
+let vaultMutation: Promise<unknown> = Promise.resolve();
+function withVaultLock<T>(work: () => Promise<T>): Promise<T> {
+  const run = vaultMutation.then(work, work);
+  vaultMutation = run.catch(() => undefined);
+  return run;
+}
+
 /** Test seam. */
 export function resetVaultApplied(): void {
   vaultApplied.clear();
@@ -231,41 +245,9 @@ async function writeVault(record: VaultRecord): Promise<void> {
   });
 }
 
-/** Persist a key (encrypted). An empty value removes it. */
-export async function saveProviderKey(envVar: string, plaintext: string): Promise<void> {
-  if (!BY_ENV.has(envVar) && !isCustomConnectionKeyEnvVar(envVar)) {
-    throw new Error(`Unknown provider key: ${envVar}`);
-  }
-  const vault = await readVault();
-  const trimmed = plaintext.trim();
-  if (!trimmed) delete vault.keys[envVar];
-  else vault.keys[envVar] = encryptSecret(trimmed);
-  vault.updatedAt = new Date().toISOString();
-  await writeVault(vault);
-  applyStoredKeysToEnv();
-}
-
-export async function deleteProviderKey(envVar: string): Promise<void> {
-  const vault = await readVault();
-  if (!(envVar in vault.keys)) return;
-  delete vault.keys[envVar];
-  vault.updatedAt = new Date().toISOString();
-  await writeVault(vault);
-  // Only clear the process variable if THIS process put it there from the vault.
-  // A real deployment env var must never be destroyed by removing a stored key.
-  if (vaultApplied.has(envVar)) {
-    delete process.env[envVar];
-    vaultApplied.delete(envVar);
-  }
-  applyStoredKeysToEnv();
-}
-
-/** Decrypt one stored key, or null when none is stored / it fails to decrypt. */
-export async function storedProviderKey(envVar: string): Promise<string | null> {
-  const vault = await readVault();
-  const payload = vault.keys[envVar];
-  if (!payload) return null;
-  if (!isEncryptedPayload(payload)) return null;
+/** Decrypt one vault payload, or null when it is absent / unreadable. */
+function decryptVaultPayload(payload: string | undefined): string | null {
+  if (!payload || !isEncryptedPayload(payload)) return null;
   try {
     return decryptSecret(payload);
   } catch {
@@ -273,6 +255,72 @@ export async function storedProviderKey(envVar: string): Promise<string | null> 
     // it as absent rather than crashing the resolution path.
     return null;
   }
+}
+
+/**
+ * Remove a key from this process's env after it leaves the vault.
+ *
+ * `vaultApplied` is only reliable within one module instance. Next.js can load
+ * this module more than once (instrumentation vs. a route handler, or after a
+ * dev HMR reload), so the process that applied a key at boot may not be the one
+ * handling the delete. We therefore also clear the live value when it is
+ * byte-for-byte the value that was stored in the vault — that proves *this*
+ * process is not serving a real deployment variable.
+ */
+function clearAppliedKey(envVar: string, previousValue: string | null): void {
+  const applied = vaultApplied.has(envVar);
+  const live = process.env[envVar];
+  if (live !== undefined && (applied || (previousValue !== null && live === previousValue))) {
+    delete process.env[envVar];
+  }
+  vaultApplied.delete(envVar);
+}
+
+/** Persist a key (encrypted). An empty value removes it. */
+export async function saveProviderKey(envVar: string, plaintext: string): Promise<void> {
+  if (!BY_ENV.has(envVar) && !isCustomConnectionKeyEnvVar(envVar)) {
+    throw new Error(`Unknown provider key: ${envVar}`);
+  }
+  await withVaultLock(async () => {
+    const vault = await readVault();
+    const trimmed = plaintext.trim();
+    const previous = vault.keys[envVar];
+    if (!trimmed) {
+      delete vault.keys[envVar];
+    } else {
+      vault.keys[envVar] = encryptSecret(trimmed);
+    }
+    vault.updatedAt = new Date().toISOString();
+    await writeVault(vault);
+    // Clearing through the POST ("save an empty value") must clear the live
+    // process variable too, otherwise the key keeps working and keeps showing as
+    // configured until a restart.
+    if (!trimmed) clearAppliedKey(envVar, decryptVaultPayload(previous));
+    await applyStoredKeysToEnv();
+  });
+}
+
+export async function deleteProviderKey(envVar: string): Promise<void> {
+  await withVaultLock(async () => {
+    const vault = await readVault();
+    const previous = vault.keys[envVar];
+    if (previous !== undefined) {
+      delete vault.keys[envVar];
+      vault.updatedAt = new Date().toISOString();
+      await writeVault(vault);
+    }
+    // Even when the vault entry is already gone, an earlier partial clear may
+    // have left the value in process.env. Clear it so a second "Remove" is not a
+    // no-op.
+    clearAppliedKey(envVar, decryptVaultPayload(previous));
+    await applyStoredKeysToEnv();
+  });
+}
+
+/** Decrypt one stored key, or null when none is stored / it fails to decrypt. */
+export async function storedProviderKey(envVar: string): Promise<string | null> {
+  const vault = await readVault();
+  return decryptVaultPayload(vault.keys[envVar]);
 }
 
 /**
@@ -299,11 +347,21 @@ export async function resolveProviderKey(envVar: string): Promise<string | null>
 export async function applyStoredKeysToEnv(): Promise<number> {
   const vault = await readVault();
   let applied = 0;
-  for (const envVar of Object.keys(vault.keys)) {
+
+  // Prune variables THIS instance applied that have since left the vault. A
+  // delete in another module instance cannot update this Set directly, so
+  // without this a removed key can linger in process.env.
+  for (const envVar of [...vaultApplied]) {
+    if (envVar in vault.keys) continue;
+    if (process.env[envVar] !== undefined) delete process.env[envVar];
+    vaultApplied.delete(envVar);
+  }
+
+  for (const [envVar, payload] of Object.entries(vault.keys)) {
     // Track which vars this process itself populated, so a later save/delete can
     // update them without ever touching a real deployment variable.
     if (vaultApplied.has(envVar)) {
-      const stored = await storedProviderKey(envVar);
+      const stored = decryptVaultPayload(payload);
       if (stored) {
         process.env[envVar] = stored;
         applied++;
@@ -314,7 +372,7 @@ export async function applyStoredKeysToEnv(): Promise<number> {
       continue;
     }
     if (process.env[envVar] && process.env[envVar]!.trim() !== '') continue; // real env wins
-    const stored = await storedProviderKey(envVar);
+    const stored = decryptVaultPayload(payload);
     if (!stored) continue;
     process.env[envVar] = stored;
     vaultApplied.add(envVar);

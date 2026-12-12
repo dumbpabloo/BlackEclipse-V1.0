@@ -47,12 +47,20 @@ export interface NotebookProvenance {
   citation?: string | null;
 }
 
+export type NotebookCellType = 'code' | 'markdown';
+
 export interface NotebookCell {
   id: string;
   chatId: string;
+  /** Defaults to 'code' when omitted (backward-compatible with existing notebooks). */
+  cellType?: NotebookCellType;
   source: string;
   language: 'python';
   status: NotebookCellStatus;
+  /** Jupyter-style execution counter (In [1], In [2], ...) for code cells. */
+  executionCount?: number | null;
+  /** Last run duration in milliseconds. */
+  durationMs?: number | null;
   outputs: Record<string, unknown>;
   artifacts: NotebookArtifact[];
   figure?: NotebookFigure | null;

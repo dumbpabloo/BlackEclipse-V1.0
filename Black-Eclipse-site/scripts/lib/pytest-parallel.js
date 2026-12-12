@@ -41,6 +41,12 @@ async function runParallel({ py, cwd, env, files, workers, args = [] }) {
       const log = path.join(logDir, `worker-${worker}-${index}.log`);
       logs.push(log);
       const out = fs.openSync(log, "w");
+      // Report each chunk as a line the moment it starts and ends. Logs are
+      // buffered until the end (failure blocks stay readable), so without this
+      // a 30-60 minute serial run printed one line and looked hung.
+      const label = `chunk ${index + 1}/${chunks.length} (${chunk.length} files)`;
+      const startedAt = Date.now();
+      console.log(`[test] python: ${label} started`);
       // `env` may be a factory: concurrent workers must not share one SQLite
       // file, or their startup migrations race (duplicate column) and a chunk
       // fails during COLLECTION before a single test runs.
@@ -48,6 +54,10 @@ async function runParallel({ py, cwd, env, files, workers, args = [] }) {
       const child = spawn(py, ["-m", "pytest", ...args, ...chunk], { cwd, env: chunkEnv, stdio: ["ignore", out, out] });
       child.on("close", (code) => {
         fs.closeSync(out);
+        const seconds = Math.round((Date.now() - startedAt) / 1000);
+        console.log(
+          `[test] python: ${label} ${code === 0 ? "passed" : `FAILED (exit ${code})`} in ${seconds}s`,
+        );
         resolve(code ?? 1);
       });
       child.on("error", () => {

@@ -88,18 +88,18 @@ export function MarketTables(props: MarketTablesProps) {
                           <td
                             onClick={(e) => handleSymbolClick(pair.symbol, pair.name, { price: pair.price, changePercent: pair.changePct }, e)}
                             title="Ctrl+click to open in new tab"
-                            className="py-3 px-4 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
+                            className="py-3 px-4 font-medium font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
                           >
                             {pair.symbol.replace('=X', '')}
                           </td>
                           <td className="py-3 px-4 text-foreground/80 truncate max-w-[180px] whitespace-nowrap">{pair.name}</td>
                           <td className="py-3 px-4 text-foreground/75 hidden sm:table-cell whitespace-nowrap font-mono">{pair.base}</td>
                           <td className="py-3 px-4 text-foreground/75 hidden sm:table-cell whitespace-nowrap font-mono">{pair.quote}</td>
-                          <td className="py-3 px-4 text-right font-mono font-bold text-foreground whitespace-nowrap">
+                          <td className="py-3 px-4 text-right font-mono font-medium text-foreground whitespace-nowrap">
                             {pair.found ? formatUsdPrice(pair.symbol, pair.price) : '—'}
                           </td>
                           <td className={cn(
-                            "py-3 px-4 text-right font-mono font-bold whitespace-nowrap",
+                            "py-3 px-4 text-right font-mono font-medium whitespace-nowrap",
                             isPositive ? 'text-emerald-400' : 'text-rose-400'
                           )}>
                             {pair.found ? `${isPositive ? '+' : ''}${pair.changePct.toFixed(2)}%` : '—'}
@@ -157,17 +157,17 @@ export function MarketTables(props: MarketTablesProps) {
                           <td
                             onClick={(e) => handleSymbolClick(c.symbol, c.name, { price: c.price, changePercent: c.changePct }, e)}
                             title="Ctrl+click to open in new tab"
-                            className="py-3 px-4 font-bold text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
+                            className="py-3 px-4 font-medium text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
                           >
                             {c.name}
                           </td>
                           <td className="py-3 px-4 font-mono text-foreground/75 whitespace-nowrap">{c.symbol}</td>
                           <td className="py-3 px-4 text-foreground/75 hidden sm:table-cell whitespace-nowrap font-mono">{c.unit}</td>
-                          <td className="py-3 px-4 text-right font-mono font-bold text-foreground whitespace-nowrap">
+                          <td className="py-3 px-4 text-right font-mono font-medium text-foreground whitespace-nowrap">
                             {c.found ? formatUsdPrice(c.symbol, c.price) : '—'}
                           </td>
                           <td className={cn(
-                            "py-3 px-4 text-right font-mono font-bold whitespace-nowrap",
+                            "py-3 px-4 text-right font-mono font-medium whitespace-nowrap",
                             isPositive ? 'text-emerald-400' : 'text-rose-400'
                           )}>
                             {c.found ? `${isPositive ? '+' : ''}${c.changePct.toFixed(2)}%` : '—'}

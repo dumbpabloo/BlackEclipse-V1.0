@@ -119,7 +119,11 @@ def test_crash_detection_reports_exit_code_and_category(manager):
     assert done["state"] == "CRASHED"
     assert done["exitCode"] == 7
     assert done["error"] and done["error"]["category"] in ("PROCESS_CRASH", "COMMAND_NOT_FOUND")
-    # The crash is emitted with a last-output tail.
+    # The crash is emitted with a last-output tail. The monitor publishes the
+    # terminal state before the event, so poll briefly rather than racing it.
+    deadline = time.time() + 2.0
+    while time.time() < deadline and not any(t == "process.crashed" for t, _ in manager.events):
+        time.sleep(0.05)
     assert any(t == "process.crashed" for t, _ in manager.events)
 
 

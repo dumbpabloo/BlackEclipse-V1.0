@@ -31,20 +31,26 @@ function goal(overrides: Partial<GoalView>): GoalView {
 }
 
 describe("goal bar visibility", () => {
-  it("hides an idle 0-turn goal that never ran or scheduled", () => {
-    expect(isLiveGoal(goal({ status: "active" }))).toBe(false);
+  it("shows an active goal even before its first turn has a run", () => {
+    // Pause must be reachable the moment a goal exists, not only once a run id
+    // has been written.
+    expect(isLiveGoal(goal({ status: "active" }))).toBe(true);
+    expect(isLiveGoal(goal({ status: "active", taskStatus: "TODO" }))).toBe(true);
+  });
+
+  it("hides an idle paused goal that never ran or scheduled", () => {
     expect(isLiveGoal(goal({ status: "paused" }))).toBe(false);
   });
 
-  it("shows a goal that is running, scheduled, or has history", () => {
+  it("shows a paused/blocked goal that is running, scheduled, or has history", () => {
     expect(isLiveGoal(goal({ currentRunId: "run_1" }))).toBe(true);
     expect(isLiveGoal(goal({ nextRunAt: "2026-11-21T01:00:00Z" }))).toBe(true);
     expect(isLiveGoal(goal({ usedTurns: 1 }))).toBe(true);
     expect(isLiveGoal(goal({ status: "blocked" }))).toBe(true);
-    expect(isLiveGoal(goal({ taskStatus: "TODO" }))).toBe(true);
+    expect(isLiveGoal(goal({ status: "paused", taskStatus: "TODO" }))).toBe(true);
   });
 
-  it("hides cancelled/completed and caps the strip", () => {
+  it("hides cancelled/completed and caps the strip to ONE goal", () => {
     expect(isLiveGoal(goal({ status: "cancelled", usedTurns: 1 }))).toBe(false);
     const list = [
       goal({ id: "a", usedTurns: 1 }),
@@ -52,6 +58,7 @@ describe("goal bar visibility", () => {
       goal({ id: "c", usedTurns: 1 }),
       goal({ id: "d", usedTurns: 1 }),
     ];
-    expect(visibleGoalBarGoals(list).map((g) => g.id)).toEqual(["a", "b", "c"]);
+    // One loop at a time: extra goals never stack on the composer.
+    expect(visibleGoalBarGoals(list).map((g) => g.id)).toEqual(["a"]);
   });
 });

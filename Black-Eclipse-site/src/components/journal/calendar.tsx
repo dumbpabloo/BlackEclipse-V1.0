@@ -187,9 +187,9 @@ function MonthStat({
     <div className="relative overflow-hidden rounded-2xl glass-card p-3.5">
       <div className="flex items-center gap-2">
         {icon && <span className="text-muted-foreground/60">{icon}</span>}
-        <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</p>
+        <p className="text-[10px] tracking-normal font-medium text-muted-foreground">{label}</p>
       </div>
-      <p className={cn('mt-1.5 font-mono text-lg font-bold leading-none tabular-nums', accent ?? 'text-foreground')}>{value}</p>
+      <p className={cn('mt-1.5 font-mono text-lg font-medium leading-none tabular-nums', accent ?? 'text-foreground')}>{value}</p>
       {sub && <p className="mt-1 font-mono text-[10px] text-muted-foreground/70 truncate">{sub}</p>}
 
       {progress != null && (

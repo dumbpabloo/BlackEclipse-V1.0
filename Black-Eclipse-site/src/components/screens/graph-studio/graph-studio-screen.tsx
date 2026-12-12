@@ -194,22 +194,26 @@ export function GraphStudioScreen({
   useHydrateBotAvatars();
   const avatars = useBotAvatarStore((s) => s.avatars);
   const [linkedBot, setLinkedBot] = useState<AutomationView | null>(null);
+  const [bots, setBots] = useState<AutomationView[]>([]);
+  const [watchMode, setWatchMode] = useState(false);
   useEffect(() => {
-    if (!workflowId) {
-      setLinkedBot(null);
-      return;
-    }
     let live = true;
     void listAutomations()
       .then((items) => {
         if (!live) return;
+        setBots(items);
         setLinkedBot(
-          items.find(
-            (item) => item.action.type === 'execute_workflow' && item.action.workflowId === workflowId,
-          ) ?? null,
+          workflowId
+            ? items.find(
+                (item) => item.action.type === 'execute_workflow' && item.action.workflowId === workflowId,
+              ) ?? null
+            : null,
         );
       })
-      .catch(() => { if (live) setLinkedBot(null); });
+      .catch(() => {
+        if (!live) return;
+        setLinkedBot(null);
+      });
     return () => { live = false; };
   }, [workflowId]);
   // One-off trigger input for the next run. Text lives in the execution dock;
@@ -493,59 +497,60 @@ export function GraphStudioScreen({
   return (
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden">
       {/* Editor header — identity on the left, run/save actions on the right. */}
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-white/10 bg-background/30 px-3">
+      <header className="glass-card-subtle flex h-[52px] shrink-0 items-center gap-2 border-b border-white/10 px-3">
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={backHome}
           title="Back to Overview"
-          className="gap-1.5 text-muted-foreground"
+          className="h-8 gap-1 rounded-lg px-2 text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
         >
-          <ChevronLeft size={14} /> <span className="hidden sm:inline">Overview</span>
+          <ChevronLeft size={14} /> <span className="hidden sm:inline text-[12px]">Overview</span>
         </Button>
         <span className="h-4 w-px bg-white/10" />
 
         {linkedBot ? (
           <span
-            title={`Bot: ${linkedBot.name}`}
-            className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg ring-1 ring-inset ring-primary/20"
+            title={`Linked Bot: ${linkedBot.name}`}
+            className="flex shrink-0 items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 py-0.5 pl-1 pr-2"
           >
-            <BotAvatar
-              botId={linkedBot.id}
-              spec={avatarFor(avatars, linkedBot.id)}
-              size={28}
-              title={linkedBot.name}
-            />
-            {dirty && (
-              <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-400 ring-1 ring-background" />
-            )}
+            <span className="relative flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-lg ring-1 ring-inset ring-primary/30">
+              <BotAvatar
+                botId={linkedBot.id}
+                spec={avatarFor(avatars, linkedBot.id)}
+                size={24}
+                title={linkedBot.name}
+              />
+            </span>
+            <span className="hidden max-w-[110px] truncate text-[11px] font-medium text-primary xl:inline">
+              {linkedBot.name}
+            </span>
           </span>
         ) : (
           <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
             <GitBranch size={14} />
-            {dirty && (
-              <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-400 ring-1 ring-background" />
-            )}
           </span>
         )}
 
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
           <input
             value={ir.name}
             onChange={(event) => dispatch({ op: 'set_meta', name: event.target.value })}
             placeholder="Workflow name"
-            size={Math.min(Math.max(ir.name.length || 1, 10), 34)}
+            size={Math.min(Math.max(ir.name.length || 1, 10), 32)}
             title="Rename workflow"
-            className="min-w-[10ch] max-w-[260px] rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-[13px] font-semibold tracking-tight text-foreground outline-none hover:border-white/10 focus:border-primary/50"
+            className="min-w-[10ch] max-w-[240px] rounded-lg border border-transparent bg-transparent px-2 py-1 text-[13px] font-semibold tracking-tight text-foreground outline-none transition-colors hover:border-white/10 hover:bg-white/[0.03] focus:border-primary/50 focus:bg-white/[0.04]"
           />
-          <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
+          <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
             v{currentVersion}
           </span>
           <span
             className={cn(
-              'flex shrink-0 items-center gap-1 text-[10px] font-medium',
-              dirty ? 'text-amber-400' : 'text-emerald-400/90',
+              'hidden shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium md:flex',
+              dirty
+                ? 'border-amber-500/25 bg-amber-500/10 text-amber-300'
+                : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300',
             )}
             title={dirty
               ? (autoSave ? 'Unsaved — auto-save will persist shortly' : 'Unsaved changes')
@@ -554,71 +559,136 @@ export function GraphStudioScreen({
             <span className={cn('h-1.5 w-1.5 rounded-full', dirty ? 'bg-amber-400' : 'bg-emerald-400')} />
             {busy ? 'Saving…' : dirty ? 'Unsaved' : 'Saved'}
           </span>
-          {notice && <span className="shrink-0 truncate text-[10px] text-primary">{notice}</span>}
+          {notice && <span className="shrink-0 truncate text-[10.5px] font-medium text-primary">{notice}</span>}
         </div>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <button
-                  type="button"
-                  title="Execution mode"
-                  className="flex cursor-pointer items-center gap-1.5 rounded-md border border-white/10 bg-background/60 px-2 py-1 text-[10.5px] font-medium text-foreground outline-none transition-colors hover:border-white/20 focus-visible:border-sky-400/50"
-                />
-              }
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {/* Execution mode + Build/Watch segmented cluster */}
+          <div className="flex items-center gap-0.5 rounded-xl border border-white/10 bg-white/[0.03] p-0.5">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <button
+                    type="button"
+                    title="Execution mode"
+                    className="flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[11px] font-medium text-foreground outline-none transition-colors hover:bg-white/[0.07] focus-visible:ring-1 focus-visible:ring-primary/50"
+                  />
+                }
+              >
+                <span className="hidden text-[10px] font-medium text-muted-foreground/70 xl:inline">
+                  Mode
+                </span>
+                <span className="capitalize">{ir.settings.executionMode}</span>
+                <ChevronDown size={11} className="text-muted-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-36">
+                {MODES.map((mode) => (
+                  <DropdownMenuItem
+                    key={mode}
+                    onClick={() => dispatch({ op: 'set_settings', settings: { executionMode: mode as ExecutionMode } })}
+                  >
+                    <span className="flex-1 capitalize">{mode}</span>
+                    {ir.settings.executionMode === mode && <Check size={12} className="opacity-70" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <span className="h-4 w-px bg-white/10" />
+
+            <button
+              type="button"
+              onClick={() => setWatchMode(false)}
+              className={cn(
+                'h-7 rounded-lg px-2 text-[11px] font-medium transition-colors',
+                !watchMode
+                  ? 'bg-white/12 text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
             >
-              <span className="hidden text-[10px] font-semibold tracking-normal text-muted-foreground/60 lg:inline">
-                Mode
-              </span>
-              <span className="capitalize">{ir.settings.executionMode}</span>
-              <ChevronDown size={11} className="text-muted-foreground" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-36">
-              {MODES.map((mode) => (
-                <DropdownMenuItem
-                  key={mode}
-                  onClick={() => dispatch({ op: 'set_settings', settings: { executionMode: mode as ExecutionMode } })}
-                >
-                  <span className="flex-1 capitalize">{mode}</span>
-                  {ir.settings.executionMode === mode && <Check size={12} className="opacity-70" />}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+              Build
+            </button>
+            <button
+              type="button"
+              onClick={() => setWatchMode(true)}
+              className={cn(
+                'flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11px] font-medium transition-colors',
+                watchMode
+                  ? 'bg-sky-500/20 text-sky-300 shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {run?.status === 'running' && (
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" />
+              )}
+              Watch
+            </button>
+          </div>
 
-          <span className="mx-0.5 h-4 w-px bg-white/10" />
-          <Button type="button" variant="ghost" size="icon-sm" disabled={past === 0} onClick={undo} title="Undo (Ctrl+Z)">
-            <Undo2 size={13} />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" disabled={future === 0} onClick={redo} title="Redo (Ctrl+Shift+Z)">
-            <Redo2 size={13} />
-          </Button>
+          {/* Undo / Redo cluster */}
+          <div className="hidden items-center rounded-xl border border-white/10 bg-white/[0.03] p-0.5 sm:flex">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={past === 0}
+              onClick={undo}
+              title="Undo (Ctrl+Z)"
+              className="h-7 w-7 rounded-lg hover:bg-white/[0.08]"
+            >
+              <Undo2 size={13} />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={future === 0}
+              onClick={redo}
+              title="Redo (Ctrl+Shift+Z)"
+              className="h-7 w-7 rounded-lg hover:bg-white/[0.08]"
+            >
+              <Redo2 size={13} />
+            </Button>
+          </div>
 
-          <span className="mx-0.5 h-4 w-px bg-white/10" />
-          <Button
-            type="button"
-            variant={rightPanel === 'assistant' ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={() => toggleRail('assistant')}
-            title="Workflow assistant"
-            className="gap-1.5"
-          >
-            <Sparkles size={12} />
-            <span className="hidden sm:inline">Assistant</span>
-          </Button>
-          <Button
-            type="button"
-            variant={rightPanel === 'issues' ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={() => setRightPanel((panel) => (panel === 'issues' ? (selection.nodeIds.length === 1 ? 'node' : null) : 'issues'))}
-            title="Validation issues"
-            className={cn('gap-1.5', errorCount > 0 && 'text-rose-300 hover:text-rose-200')}
-          >
-            <WarningCircle size={12} />
-            <span className={cn(errorCount > 0 && 'tabular-nums')}>{errorCount > 0 ? errorCount : 'Issues'}</span>
-          </Button>
+          {/* Inspector toggles */}
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant={rightPanel === 'assistant' ? 'secondary' : 'ghost'}
+              size="sm"
+              onClick={() => toggleRail('assistant')}
+              title="Workflow assistant"
+              className={cn(
+                'h-8 gap-1.5 rounded-xl px-2.5 text-[11.5px]',
+                rightPanel === 'assistant'
+                  ? 'border border-primary/30 bg-primary/15 text-primary'
+                  : 'border border-transparent hover:bg-white/[0.06]',
+              )}
+            >
+              <Sparkles size={12} />
+              <span className="hidden lg:inline">Assistant</span>
+            </Button>
+            <Button
+              type="button"
+              variant={rightPanel === 'issues' ? 'secondary' : 'ghost'}
+              size="sm"
+              onClick={() => setRightPanel((panel) => (panel === 'issues' ? (selection.nodeIds.length === 1 ? 'node' : null) : 'issues'))}
+              title="Validation issues"
+              className={cn(
+                'h-8 gap-1.5 rounded-xl px-2.5 text-[11.5px]',
+                rightPanel === 'issues' && 'border border-white/15 bg-white/10',
+                errorCount > 0 && 'border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/15 hover:text-rose-200',
+              )}
+            >
+              <WarningCircle size={12} />
+              <span className={cn(errorCount > 0 && 'tabular-nums')}>{errorCount > 0 ? errorCount : 'Issues'}</span>
+            </Button>
+          </div>
 
+          <span className="h-4 w-px bg-white/10" />
+
+          {/* Save & Run cluster */}
           <button
             type="button"
             onClick={() => {
@@ -635,10 +705,10 @@ export function GraphStudioScreen({
               ? 'Auto-save is on — edits are persisted after a short pause'
               : 'Auto-save is off — use Save (Ctrl+S)'}
             className={cn(
-              'flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[10.5px] font-medium transition-colors',
+              'hidden h-8 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-medium transition-colors xl:flex',
               autoSave
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15'
-                : 'border-white/10 bg-background/60 text-muted-foreground hover:text-foreground',
+                ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15'
+                : 'border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.06] hover:text-foreground',
             )}
           >
             <span className={cn('h-1.5 w-1.5 rounded-full', autoSave ? 'bg-emerald-400' : 'bg-slate-500')} />
@@ -652,7 +722,7 @@ export function GraphStudioScreen({
             disabled={!ir || busy || errorCount > 0}
             onClick={() => void save()}
             title={errorCount > 0 ? 'Fix validation errors before saving' : 'Save (Ctrl+S)'}
-            className="gap-1.5"
+            className="h-8 gap-1.5 rounded-xl border-white/12 bg-white/[0.03] px-3 text-[11.5px] hover:bg-white/[0.08]"
           >
             {dirty ? <Save size={12} /> : <Check size={12} />} Save
           </Button>
@@ -693,16 +763,22 @@ export function GraphStudioScreen({
                         ? 'Run this workflow with the effects it declares'
                         : 'Run a test execution of the saved version')
             }
-            className="gap-1.5"
+            className="h-8 gap-1.5 rounded-xl px-3.5 text-[11.5px] font-semibold shadow-sm"
           >
             <Play size={11} />
-            {runBusy ? 'Starting…' : run?.status === 'running' ? 'Running…' : dirty ? 'Save & run' : 'Start workflow'}
+            {runBusy ? 'Starting…' : run?.status === 'running' ? 'Running…' : dirty ? 'Save & run' : 'Run'}
           </Button>
 
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button type="button" variant="ghost" size="icon-sm" title="More actions" />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  title="More actions"
+                  className="h-8 w-8 rounded-xl hover:bg-white/[0.06]"
+                />
               }
             >
               <MoreHorizontal size={15} />
@@ -734,7 +810,12 @@ export function GraphStudioScreen({
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="relative min-h-0 flex-1">
-            <GraphCanvas onSave={save} onInspectNode={setInspectedNodeId} />
+            <GraphCanvas
+              onSave={save}
+              onInspectNode={setInspectedNodeId}
+              bots={bots}
+              watchMode={watchMode}
+            />
           </div>
           <ExecutionDock
             onStart={() => void startRun()}

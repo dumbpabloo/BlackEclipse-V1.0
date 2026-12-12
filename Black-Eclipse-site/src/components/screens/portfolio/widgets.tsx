@@ -77,28 +77,45 @@ export function PerformanceWidget({ data }: WidgetProps) {
   const primary = useChartPalette().lines.primary;
   const benchColor = useChartPalette().lines.series[0];
   const hasNav = data.risk.nav.length >= 2;
+  const hasBench = data.risk.benchmarkNav.length === data.risk.nav.length;
   const ref = useEChart(() => {
     if (!hasNav) return null;
-    const grid = { left: 8, right: 8, top: 10, bottom: 0, containLabel: true };
+    const baseNav = data.risk.nav[0] || 1;
+    const baseBench = hasBench ? (data.risk.benchmarkNav[0] || 1) : 1;
+    const fundPct = data.risk.nav.map((v) => Number((((v / baseNav) - 1) * 100).toFixed(2)));
+    const benchPct = hasBench
+      ? data.risk.benchmarkNav.map((v) => Number((((v / baseBench) - 1) * 100).toFixed(2)))
+      : [];
+    const grid = { left: 10, right: 12, top: 14, bottom: hasBench ? 26 : 8, containLabel: true };
     return {
       ...baseChartOption(),
       grid,
-      xAxis: { type: 'category', data: data.risk.navDates.length ? data.risk.navDates : data.risk.nav.map((_, i) => i), axisLine: { lineStyle: { color: 'rgba(148,163,184,0.04)' } }, axisLabel: { color: '#94a3b8', fontSize: 9 } },
-      yAxis: { type: 'value', scale: true, splitLine: { lineStyle: { color: 'rgba(148,163,184,0.03)' } }, axisLabel: { color: '#94a3b8', fontSize: 9, formatter: (v: number) => v.toFixed(2) } },
+      xAxis: {
+        type: 'category',
+        data: data.risk.navDates.length ? data.risk.navDates : data.risk.nav.map((_, i) => i),
+        axisLine: { lineStyle: { color: 'rgba(148,163,184,0.08)' } },
+        axisLabel: { color: '#94a3b8', fontSize: 10, hideOverlap: true },
+      },
+      yAxis: {
+        type: 'value',
+        scale: true,
+        splitLine: { lineStyle: { color: 'rgba(148,163,184,0.06)' } },
+        axisLabel: { color: '#94a3b8', fontSize: 10, formatter: (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}%` },
+      },
       series: [
-        { name: 'Fund NAV', type: 'line', data: data.risk.nav, showSymbol: false, lineStyle: { width: 2, color: primary }, areaStyle: { color: primary, opacity: 0.08 } },
-        ...(data.risk.benchmarkNav.length === data.risk.nav.length
-          ? [{ name: 'SPY', type: 'line' as const, data: data.risk.benchmarkNav, showSymbol: false, lineStyle: { width: 1, color: benchColor, type: 'dashed' as const } }]
+        { name: 'Portfolio', type: 'line', data: fundPct, showSymbol: false, smooth: 0.15, lineStyle: { width: 2, color: primary }, areaStyle: { color: primary, opacity: 0.1 } },
+        ...(hasBench
+          ? [{ name: 'SPY', type: 'line' as const, data: benchPct, showSymbol: false, smooth: 0.15, lineStyle: { width: 1.5, color: benchColor, type: 'dashed' as const } }]
           : []),
       ],
-      legend: data.risk.benchmarkNav.length ? { bottom: 0, textStyle: { color: '#94a3b8', fontSize: 9 }, itemWidth: 12 } : undefined,
+      legend: hasBench ? { bottom: 0, textStyle: { color: '#94a3b8', fontSize: 10 }, itemWidth: 14 } : undefined,
     };
-  }, [hasNav, data.risk.nav, data.risk.benchmarkNav, data.risk.navDates, primary]);
+  }, [hasNav, hasBench, data.risk.nav, data.risk.benchmarkNav, data.risk.navDates, primary, benchColor]);
 
   return (
     <div className="flex h-full flex-col p-4">
-      <WidgetHeader icon={ChartLine} title="Performance" hint="NAV · 3MO" />
-      {hasNav ? <div ref={ref} className="min-h-[160px] flex-1" />
+      <WidgetHeader icon={ChartLine} title="Performance" hint="Return % · 3MO" />
+      {hasNav ? <div ref={ref} className="min-h-[180px] flex-1" />
         : <EmptyNote>Price history unavailable for current holdings yet.</EmptyNote>}
     </div>
   );
@@ -118,14 +135,23 @@ export function AllocationWidget({ data }: WidgetProps) {
     if (!holdings.length) return null;
     return {
       ...baseChartOption(),
-      tooltip: { trigger: 'item', backgroundColor: 'rgba(18,18,20,0.5)', appendTo: 'body', borderColor: 'rgba(255,255,255,0.12)', borderWidth: 1, padding: [10, 12], textStyle: { color: '#e5e7eb', fontSize: 11 }, extraCssText: 'backdrop-filter: blur(18px) saturate(1.35); border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06);' },
+      tooltip: {
+        trigger: 'item',
+        formatter: '{b}: ${c} ({d}%)',
+        backgroundColor: 'rgba(18,18,20,0.85)',
+        appendTo: 'body',
+        borderColor: 'rgba(255,255,255,0.12)',
+        borderWidth: 1,
+        padding: [8, 12],
+        textStyle: { color: '#e5e7eb', fontSize: 11 },
+      },
       series: [{
-        type: 'pie', radius: ['58%', '82%'], center: ['50%', '50%'],
+        type: 'pie', radius: ['56%', '82%'], center: ['50%', '50%'],
         label: { show: false }, silent: false,
         data: holdings.slice(0, 9).map((h, i) => ({ name: h.symbol, value: Number(h.valueUsd.toFixed(2)), itemStyle: { color: donutColors[i % donutColors.length] } })),
       }],
     };
-  }, [holdings]);
+  }, [holdings, donutColors]);
 
   if (!holdings.length) {
     return (
@@ -139,12 +165,12 @@ export function AllocationWidget({ data }: WidgetProps) {
   return (
     <div className="flex h-full flex-col p-4">
       <WidgetHeader icon={PieChart} title="Allocation" hint={`${holdings.length} POS`} />
-      <div ref={ref} className="min-h-[120px] flex-1" />
-      <div className="mt-2 flex min-h-0 shrink-0 flex-col gap-1">
+      <div ref={ref} className="min-h-[140px] flex-1" />
+      <div className="mt-2 flex max-h-36 shrink-0 flex-col gap-1.5 overflow-y-auto pr-1 custom-scrollbar">
         {holdings.map((h, i) => (
           <div key={h.symbol} className="flex items-center gap-2 text-xs">
             <span className="w-2 h-2 rounded-full shrink-0" style={{ background: donutColors[i % donutColors.length] }} />
-            <span className="font-mono font-bold text-foreground w-16 truncate">{h.symbol}</span>
+            <span className="font-mono font-medium text-foreground w-16 truncate">{h.symbol}</span>
             <div className="flex-1 h-1 rounded-full bg-border/40 overflow-hidden">
               <div className="h-full rounded-full" style={{ width: `${Math.min(100, h.allocation)}%`, background: donutColors[i % donutColors.length] }} />
             </div>
@@ -160,43 +186,121 @@ export function AllocationWidget({ data }: WidgetProps) {
 
 export function HoldingsWidget({ fund, data }: WidgetProps) {
   const holdings = data.stats.holdings;
+  const [query, setQuery] = useState('');
+  const [sortBy, setSortBy] = useState<'symbol' | 'value' | 'weight' | 'pnl' | 'pnlPct'>('value');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+
+  const toggleSort = (col: typeof sortBy) => {
+    if (sortBy === col) setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'));
+    else {
+      setSortBy(col);
+      setSortDir(col === 'symbol' ? 'asc' : 'desc');
+    }
+  };
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const filtered = q ? holdings.filter((h) => h.symbol.toLowerCase().includes(q)) : holdings;
+    const pnlPctOf = (h: (typeof holdings)[number]) =>
+      h.avgCost > 0 && h.quantity > 0 ? (h.unrealizedPnLUsd / (h.avgCost * h.quantity)) * 100 : 0;
+    return [...filtered].sort((a, b) => {
+      const dir = sortDir === 'asc' ? 1 : -1;
+      if (sortBy === 'symbol') return a.symbol.localeCompare(b.symbol) * dir;
+      if (sortBy === 'weight') return (a.allocation - b.allocation) * dir;
+      if (sortBy === 'pnl') return (a.unrealizedPnLUsd - b.unrealizedPnLUsd) * dir;
+      if (sortBy === 'pnlPct') return (pnlPctOf(a) - pnlPctOf(b)) * dir;
+      return (a.valueUsd - b.valueUsd) * dir;
+    });
+  }, [holdings, query, sortBy, sortDir]);
+
+  const totalValue = useMemo(() => rows.reduce((s, h) => s + h.valueUsd, 0), [rows]);
+  const totalPnl = useMemo(() => rows.reduce((s, h) => s + h.unrealizedPnLUsd, 0), [rows]);
+
   return (
     <div className="flex h-full flex-col p-4">
-      <WidgetHeader icon={Table2} title="Holdings" hint={`${holdings.length}`} />
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <WidgetHeader icon={Table2} title="Holdings" hint={`${rows.length}/${holdings.length}`} />
+        {holdings.length > 0 && (
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter symbol..."
+            className="w-36 rounded-lg border border-white/10 bg-background/60 px-2.5 py-1 text-[11px] outline-none focus:border-primary/40"
+          />
+        )}
+      </div>
       {holdings.length === 0 ? <EmptyNote>No open positions.</EmptyNote> : (
         <div className="flex-1 overflow-auto custom-scrollbar rounded-xl glass-card-subtle shadow-inner shadow-black/20">
           <table className="w-full text-left border-separate border-spacing-0 text-xs">
             <thead className="sticky top-0 z-10">
               <tr className="glass-card-subtle">
-                {['Symbol', 'Qty', 'Avg', 'Price', 'Value', 'P/L'].map((h, i) => (
-                  <th key={h} className={cn(
-                    'border-b border-white/10 py-2.5 px-3 text-[10px] tracking-normal text-muted-foreground/80 font-mono font-semibold whitespace-nowrap',
-                    i === 0 ? 'text-left' : 'text-right',
-                  )}>{h}</th>
+                {([
+                  ['symbol', 'Symbol', true],
+                  [null, 'Qty', false],
+                  [null, 'Avg Cost', false],
+                  [null, 'Price', false],
+                  ['value', 'Value', false],
+                  ['weight', 'Weight', false],
+                  ['pnl', 'P/L ($)', false],
+                  ['pnlPct', 'P/L (%)', false],
+                ] as Array<[typeof sortBy | null, string, boolean]>).map(([key, label, left]) => (
+                  <th
+                    key={label}
+                    onClick={key ? () => toggleSort(key) : undefined}
+                    className={cn(
+                      'border-b border-white/10 py-2.5 px-3 text-[10px] tracking-normal text-muted-foreground/80 font-mono font-semibold whitespace-nowrap',
+                      left ? 'text-left' : 'text-right',
+                      key && 'cursor-pointer hover:text-primary select-none',
+                    )}
+                  >
+                    {label}{key && sortBy === key ? (sortDir === 'desc' ? ' ↓' : ' ↑') : ''}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody className="font-mono">
-              {holdings.map(h => (
-                <tr key={h.symbol} className="group transition-colors hover:bg-white/[0.05]">
-                  <td className="border-b border-white/5 py-2.5 px-3 font-bold text-foreground whitespace-nowrap">
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: fund?.accent ?? '#34d399' }} />
-                      {h.symbol}
-                      <span className="rounded border border-border/30 bg-accent/30 px-1 text-[10px] font-semibold text-muted-foreground">{h.currency}</span>
-                    </span>
-                  </td>
-                  <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{h.quantity.toLocaleString()}</td>
-                  <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{h.avgCost.toFixed(2)}</td>
-                  <td className="border-b border-white/5 py-2.5 px-3 text-right text-foreground tabular-nums whitespace-nowrap">{h.currentPrice ? h.currentPrice.toFixed(2) : '—'}</td>
-                  <td className="border-b border-white/5 py-2.5 px-3 text-right text-foreground font-bold tabular-nums whitespace-nowrap">{fmtK(h.valueUsd)}</td>
-                  <td className={cn('border-b border-white/5 py-2.5 px-3 text-right font-bold tabular-nums whitespace-nowrap',
-                    toneClass(h.unrealizedPnLUsd))}>
-                    {h.unrealizedPnLUsd !== 0 ? fmtPct(h.avgCost > 0 ? (h.unrealizedPnLUsd / (h.avgCost * h.quantity)) * 100 : 0) : '—'}
-                  </td>
-                </tr>
-              ))}
+              {rows.map((h) => {
+                const pnlPct = h.avgCost > 0 && h.quantity > 0 ? (h.unrealizedPnLUsd / (h.avgCost * h.quantity)) * 100 : 0;
+                return (
+                  <tr key={h.symbol} className="group transition-colors hover:bg-white/[0.05]">
+                    <td className="border-b border-white/5 py-2.5 px-3 font-medium text-foreground whitespace-nowrap">
+                      <span className="flex items-center gap-1.5">
+                        <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: fund?.accent ?? '#34d399' }} />
+                        {h.symbol}
+                        <span className="rounded border border-border/30 bg-accent/30 px-1 text-[10px] font-semibold text-muted-foreground">{h.currency}</span>
+                      </span>
+                    </td>
+                    <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{h.quantity.toLocaleString()}</td>
+                    <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{h.avgCost.toFixed(2)}</td>
+                    <td className="border-b border-white/5 py-2.5 px-3 text-right text-foreground tabular-nums whitespace-nowrap">{h.currentPrice ? h.currentPrice.toFixed(2) : '—'}</td>
+                    <td className="border-b border-white/5 py-2.5 px-3 text-right text-foreground font-medium tabular-nums whitespace-nowrap">{fmtUsd(h.valueUsd)}</td>
+                    <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-1 w-8 overflow-hidden rounded-full bg-white/10">
+                          <span className="block h-full rounded-full bg-primary/80" style={{ width: `${Math.min(100, h.allocation)}%` }} />
+                        </span>
+                        {h.allocation.toFixed(1)}%
+                      </span>
+                    </td>
+                    <td className={cn('border-b border-white/5 py-2.5 px-3 text-right font-medium tabular-nums whitespace-nowrap', toneClass(h.unrealizedPnLUsd))}>
+                      {h.unrealizedPnLUsd !== 0 ? fmtUsd(h.unrealizedPnLUsd) : '—'}
+                    </td>
+                    <td className={cn('border-b border-white/5 py-2.5 px-3 text-right font-medium tabular-nums whitespace-nowrap', toneClass(h.unrealizedPnLUsd))}>
+                      {h.unrealizedPnLUsd !== 0 ? fmtPct(pnlPct) : '—'}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
+            <tfoot>
+              <tr className="bg-white/[0.03] font-mono text-[11px] font-semibold">
+                <td colSpan={4} className="py-2 px-3 text-muted-foreground">Total ({rows.length})</td>
+                <td className="py-2 px-3 text-right text-foreground tabular-nums">{fmtUsd(totalValue)}</td>
+                <td className="py-2 px-3 text-right text-muted-foreground tabular-nums">100%</td>
+                <td className={cn('py-2 px-3 text-right tabular-nums', toneClass(totalPnl))}>{fmtUsd(totalPnl)}</td>
+                <td className="py-2 px-3" />
+              </tr>
+            </tfoot>
           </table>
         </div>
       )}
@@ -233,7 +337,7 @@ export function TransactionsWidget({ fund, data }: WidgetProps) {
                 <tr key={t.id} className="transition-colors hover:bg-white/[0.05]">
                   <td className="border-b border-white/5 py-2.5 px-3 text-muted-foreground tabular-nums whitespace-nowrap">{t.date}</td>
                   <td className="border-b border-white/5 py-2.5 px-3 whitespace-nowrap">
-                    <span className={cn('rounded-md border px-1.5 py-0.5 text-[10px] font-bold tracking-wide',
+                    <span className={cn('rounded-md border px-1.5 py-0.5 text-[10px] font-medium tracking-wide',
                       t.type === 'BUY' ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400'
                         : t.type === 'SELL' ? 'border-rose-500/25 bg-rose-500/10 text-rose-400'
                           : t.type === 'DIVIDEND' ? 'border-amber-500/25 bg-amber-500/10 text-amber-400'
@@ -241,7 +345,7 @@ export function TransactionsWidget({ fund, data }: WidgetProps) {
                       {t.type}
                     </span>
                   </td>
-                  <td className="border-b border-white/5 py-2.5 px-3 font-bold text-foreground whitespace-nowrap">{t.symbol}</td>
+                  <td className="border-b border-white/5 py-2.5 px-3 font-medium text-foreground whitespace-nowrap">{t.symbol}</td>
                   <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{t.quantity.toLocaleString()}</td>
                   <td className="border-b border-white/5 py-2.5 px-3 text-right text-foreground tabular-nums whitespace-nowrap">{t.price.toLocaleString()}</td>
                   <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{t.fee ? t.fee.toFixed(2) : '—'}</td>
@@ -378,15 +482,15 @@ export function MonteCarloWidget({ data }: WidgetProps) {
       <WidgetHeader icon={Gauge} title="Monte Carlo Projection" hint="GBM P05/P50/P95" />
       {result ? <>
         <div className="grid grid-cols-3 gap-2 mb-2">
-          <label className="flex flex-col gap-1 text-[10px] tracking-normal font-bold text-muted-foreground">
+          <label className="flex flex-col gap-1 text-[10px] tracking-normal font-medium text-muted-foreground">
             Years
             <input type="number" min={1} max={30} value={years} onChange={e => setYears(Math.max(1, Math.min(30, Number(e.target.value) || 1)))} className={inputCls} />
           </label>
-          <label className="flex flex-col gap-1 text-[10px] tracking-normal font-bold text-muted-foreground">
+          <label className="flex flex-col gap-1 text-[10px] tracking-normal font-medium text-muted-foreground">
             Monthly $
             <input type="number" min={0} step={50} value={monthly} onChange={e => setMonthly(Math.max(0, Number(e.target.value) || 0))} className={inputCls} />
           </label>
-          <label className="flex flex-col gap-1 text-[10px] tracking-normal font-bold text-muted-foreground">
+          <label className="flex flex-col gap-1 text-[10px] tracking-normal font-medium text-muted-foreground">
             Vol (from risk)
             <div className={cn(inputCls, 'opacity-60')}>{vol.toFixed(0)}%</div>
           </label>
@@ -422,10 +526,10 @@ export function InsightsWidget({ data }: WidgetProps) {
           ))}
           {data.attribution.length > 0 && (
             <div className="mt-1">
-              <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-1.5">Top P/L contributors</p>
+              <p className="text-[10px] tracking-normal font-medium text-muted-foreground mb-1.5">Top P/L contributors</p>
               {data.attribution.slice(0, 3).map(a => (
                 <div key={a.symbol} className="flex items-center justify-between font-mono text-[11px] py-0.5">
-                  <span className="font-bold text-foreground">{a.symbol}</span>
+                  <span className="font-medium text-foreground">{a.symbol}</span>
                   <span className={toneClass(a.dollar)}>{fmtUsd(a.dollar)} · {a.pts.toFixed(1)} pts</span>
                 </div>
               ))}
@@ -464,15 +568,15 @@ export function RebalanceWidget({ data }: WidgetProps) {
           return (
             <div key={r.symbol} className="flex min-h-0 flex-col justify-center rounded-xl bg-neutral-500/10 bg-white/[0.05] px-3 py-2.5 min-w-0">
               <div className="flex items-baseline justify-between gap-2 mb-1.5">
-                <span className="font-mono text-xs font-bold text-foreground">{r.symbol}</span>
-                <span className={cn('text-[10px] font-bold', quiet ? 'text-muted-foreground' : r.drift > 0 ? 'text-rose-400' : 'text-emerald-400')}>
+                <span className="font-mono text-xs font-medium text-foreground">{r.symbol}</span>
+                <span className={cn('text-[10px] font-medium', quiet ? 'text-muted-foreground' : r.drift > 0 ? 'text-rose-400' : 'text-emerald-400')}>
                   {quiet ? 'Hold' : r.drift > 0 ? `Trim ${fmtK(dollar)}` : `Add ${fmtK(dollar)}`}
                 </span>
               </div>
               <div className="flex gap-3 flex-wrap font-mono text-[10px] text-muted-foreground">
                 <span>Now {r.cur.toFixed(1)}%</span>
                 <span>Target {target.toFixed(1)}%</span>
-                <span className={cn('font-bold', quiet ? 'text-muted-foreground' : r.drift > 0 ? 'text-rose-400' : 'text-emerald-400')}>
+                <span className={cn('font-medium', quiet ? 'text-muted-foreground' : r.drift > 0 ? 'text-rose-400' : 'text-emerald-400')}>
                   {r.drift >= 0 ? '+' : ''}{r.drift.toFixed(1)} pts
                 </span>
               </div>
@@ -604,7 +708,7 @@ export function PortfolioHeatmapWidget({ data }: WidgetProps) {
         <div className="flex items-center gap-2 min-w-0">
           <Grid3x3 size={14} className="text-primary shrink-0" />
           <h3 className="text-sm font-semibold text-foreground truncate">Portfolio Heatmap</h3>
-          <span className={cn('font-mono text-[10px] font-bold', toneClass(weightedDay))}>
+          <span className={cn('font-mono text-[10px] font-medium', toneClass(weightedDay))}>
             {weightedDay >= 0 ? '+' : ''}{weightedDay.toFixed(2)}%
           </span>
         </div>
@@ -852,7 +956,7 @@ export function RiskMatrixWidget({ data }: WidgetProps) {
           <tbody className="font-mono">
             {rows.map(r => (
               <tr key={r.symbol} className="transition-colors hover:bg-white/[0.05]">
-                <td className="border-b border-white/5 py-2.5 px-3 font-bold text-foreground whitespace-nowrap">{r.symbol}</td>
+                <td className="border-b border-white/5 py-2.5 px-3 font-medium text-foreground whitespace-nowrap">{r.symbol}</td>
                 <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{r.weight.toFixed(1)}%</td>
                 <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{r.vol.toFixed(1)}%</td>
                 <td className="border-b border-white/5 py-2.5 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{r.beta.toFixed(2)}</td>
@@ -861,7 +965,7 @@ export function RiskMatrixWidget({ data }: WidgetProps) {
                     <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-border/40 sm:block">
                       <span className="block h-full rounded-full bg-primary" style={{ width: `${(r.contrib / maxContrib) * 100}%` }} />
                     </span>
-                    <span className="w-12 text-right font-bold text-foreground tabular-nums">{r.contrib.toFixed(1)}%</span>
+                    <span className="w-12 text-right font-medium text-foreground tabular-nums">{r.contrib.toFixed(1)}%</span>
                   </span>
                 </td>
               </tr>

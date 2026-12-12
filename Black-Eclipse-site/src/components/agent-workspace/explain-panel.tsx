@@ -181,7 +181,7 @@ export function ExplainPanel({ runId }: { runId: string | null }) {
                 <ul className="mt-0.5 space-y-0.5 text-[11.5px] text-muted-foreground">
                   {g.reasons.map(([reason, count]) => (
                     <li key={reason} className="flex items-start gap-1.5">
-                      <span className="mt-[5px] h-1 w-1 shrink-0 rounded-full bg-muted-foreground/40" />
+                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-muted-foreground/40" />
                       <span className="flex-1">{friendlyReason(reason)}</span>
                       {count > 1 && <span className="shrink-0 text-muted-foreground/60">×{count}</span>}
                     </li>

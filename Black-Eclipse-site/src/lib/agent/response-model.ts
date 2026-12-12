@@ -429,6 +429,8 @@ export interface AssistantTurn {
   runId?: string;
   /** A typed client intent from a routed command (`navigate`/`openCanvas`). */
   ui?: import('@/lib/harness/commands/command-ui').CommandUiAction;
+  /** The goal a routed `/goal` command started, so the chat can open its card. */
+  goalId?: string;
   /**
    * The provider + model that actually served this turn (from the run record).
    * Absent until `client.final` arrives and for runs that did not report one.

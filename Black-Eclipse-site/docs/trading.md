@@ -61,11 +61,15 @@ credentials. Nothing secret enters the app, the database or model context.
 |---|---|---|---|
 | **MetaTrader 5** (`mt5`) | Local IPC to `terminal64.exe` | attach to a logged-in terminal | `adapters/mt5.py` |
 | MetaTrader 4 (`mt4_bridge`) | Local HTTP JSON bridge | bridge secret name | `adapters/mt4_bridge.py` |
+| CQG (`cqg`), Rithmic (`rithmic`) | Local HTTP futures **gateway** bridge (same JSON contract) | `bridgeUrl` + optional bridge secret | `adapters/futures_gateway.py` |
 | Alpaca (`alpaca`) | HTTPS REST | `credentialRef` NAME (`KEY:SECRET`) | `adapters/alpaca.py` |
 | Webull (`webull`) / moomoo (`moomoo`) | **paper simulator** (offline JSON book) | none; live needs partner credentials | `adapters/paper_us.py` |
+| moomoo live (`moomoo_live`) | Local OpenD gateway (Futu OpenAPI over IPC) | attach; optional trade-unlock secret | `adapters/moomoo_opend.py` |
 | IBKR (`ibkr`) | Client Portal Gateway HTTPS | `credentialRef` NAME (gateway cookie) | `adapters/ibkr.py` |
 | Trading 212, Zerodha, Tradier, OANDA | HTTPS REST | `credentialRef` NAME | `adapters/` |
-| Binance, Kraken, Coinbase, Bitstamp, OKX, Bybit, Bitget, Gate.io, Deribit, Bitfinex, Coincheck | HTTPS REST | `credentialRef` NAME | `adapters/` |
+| Dhan, Upstox, FYERS | HTTPS REST (India) | `credentialRef` token (+ `clientId`) | `adapters/` |
+| Charles Schwab, tastytrade | HTTPS REST (US, OAuth Bearer) | `credentialRef` access token (+ `accountId`) | `adapters/` |
+| Binance, MEXC, KuCoin, Crypto.com, Kraken, Coinbase, Bitstamp, OKX, Bybit, Bitget, Gate.io, Deribit, Bitfinex, Coincheck | HTTPS REST | `credentialRef` NAME | `adapters/` |
 | Any plugin broker | plugin host | per-plugin encrypted secrets | `plugins/` |
 
 A new broker is a **registration**, not a refactor. It implements
@@ -1269,16 +1273,29 @@ a kind without execution is read-only.
 | `bybit` | Bybit (unified) | `credentials` | `live` | `crypto`, `derivatives` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `coinbase` | Coinbase Exchange | `credentials` | `live` | `crypto` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `coincheck` | Coincheck | `credentials` | `live` | `crypto` | `account`, `orders`, `positions`, `quote` | yes | yes |
+| `cqg` | CQG (futures gateway) | `bridge` | `demo`, `live` | `cfd`, `futures`, `fx`, `metals`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
+| `cryptocom` | Crypto.com Exchange (spot) | `credentials` | `live` | `crypto` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `deribit` | Deribit (derivatives) | `credentials` | `live` | `crypto`, `derivatives`, `options` | `account`, `orders`, `positions`, `quote` | yes | yes |
+| `dhan` | Dhan | `credentials` | `live` | `etf`, `futures`, `options`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
+| `fyers` | FYERS | `credentials` | `live` | `etf`, `futures`, `options`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `gateio` | Gate.io v4 | `credentials` | `live` | `crypto`, `derivatives` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `ibkr` | Interactive Brokers | `credentials` | `demo`, `live` | `etf`, `futures`, `fx`, `options`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `kraken` | Kraken | `credentials` | `live` | `crypto` | `account`, `orders`, `positions`, `quote` | yes | yes |
+| `kucoin` | KuCoin (spot) | `credentials` | `live` | `crypto` | `account`, `orders`, `positions`, `quote` | yes | yes |
+| `mexc` | MEXC (spot) | `credentials` | `live` | `crypto` | `account`, `orders`, `positions`, `quote` | yes | yes |
+| `moomoo` | moomoo (paper) | `none` | `demo` | `etf`, `options`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
+| `moomoo_live` | moomoo (live / OpenD) | `attach` | `demo`, `live` | `etf`, `options`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | no — the `futu` SDK is not installed (pip install futu-api) |
 | `mt4_bridge` | MetaTrader 4 (bridge) | `bridge` | `demo`, `live` | `cfd`, `futures`, `fx`, `metals`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `mt5` | MetaTrader 5 | `attach` | `demo`, `live` | `cfd`, `crypto`, `futures`, `fx`, `metals`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `oanda` | OANDA v20 (FX/CFD) | `credentials` | `demo`, `live` | `cfd`, `fx`, `metals` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `okx` | OKX | `credentials` | `live` | `crypto` | `account`, `orders`, `positions`, `quote` | yes | yes |
+| `rithmic` | Rithmic (futures gateway) | `bridge` | `demo`, `live` | `cfd`, `futures`, `fx`, `metals`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
+| `schwab` | Charles Schwab | `oauth` | `live` | `etf`, `options`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
+| `tastytrade` | tastytrade | `oauth` | `live` | `etf`, `options`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `tradier` | Tradier | `credentials` | `demo`, `live` | `etf`, `options`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `trading212` | Trading212 | `credentials` | `demo`, `live` | `etf`, `stocks` | `account`, `orders`, `positions` | yes | yes |
+| `upstox` | Upstox | `credentials` | `live` | `etf`, `futures`, `options`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
+| `webull` | Webull (paper) | `none` | `demo` | `etf`, `options`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
 | `zerodha` | Zerodha Kite | `credentials` | `live` | `etf`, `futures`, `options`, `stocks` | `account`, `orders`, `positions`, `quote` | yes | yes |
 
 <!-- END GENERATED broker-capability-matrix -->
@@ -1295,10 +1312,37 @@ a kind without execution is read-only.
   `cancel_all` (magic-scoped kill switch), `close_position`, `order_status`,
   `deals_since`;
 - quotes are the connection's declared `prices` (a paper mark), never a fabricated
-  live price;
+  live price. `prices` (symbol → mark) and `price` (single fallback mark) are
+  allowlisted connection settings, so the mark persists through the normal
+  connection API instead of being silently dropped by `validate_config`;
 - `account()["mode"] == "demo"` and `paper: true`, so the live gate and mandate
-  gate refuse a live order. Live Webull/moomoo needs partner credentials and the
-  official order APIs ? that seam is intentionally not faked.
+  gate refuse a live order. Live **Webull** needs partner credentials and the
+  official order API — that seam is intentionally not faked. Live **moomoo** is
+  available as a separate kind (below).
+
+## moomoo live via OpenD
+
+`moomoo_live` is an **attach** kind (like MT5): the operator runs moomoo's
+**OpenD** daemon on loopback and logs into their account, and the `futu` SDK
+(`pip install futu-api`) talks to it. Eclipse never stores the moomoo password
+unless you point `credentialRef` at the trade-unlock secret.
+
+- `availability()` only reports whether the `futu` SDK imports; a missing OpenD
+  or a logged-out account is a named `MOOMOO_*` refusal at read time.
+- `modes=("demo", "live")`: a demo connection uses the OpenD **simulate**
+  account and a live connection the **real** account. The service passes the
+  connection mode to the adapter (REST venues infer it from their endpoint).
+- Config: `host` (default `127.0.0.1`), `port` (default `11111`), `market`
+  (default `US`), `securityFirm` (default `FUTUINC`), `accountId`, optional
+  `credentialRef` (trade-unlock password secret).
+- Attached stop-loss/take-profit on a securities entry is refused
+  (`STOP_UNSUPPORTED`); a `stop` entry maps to OpenD's `STOP` type with the
+  trigger in `aux_price`. Ownership is the order `remark` `eclipse-<magic>`, so
+  the kill switch only cancels Eclipse-placed orders. No websocket stream.
+
+Tests: `python/tests/test_moomoo_opend.py` (fake `futu` SDK: registration,
+availability, demo/real gate, positions/quote mapping, stop refusal, market
+submit, magic-scoped kill switch, close side, missing-SDK refusal).
 
 Tests: `python/tests/test_paper_brokers_w20.py` (preview, market fill + persistence,
 resting limit, magic-scoped kill switch, close, order status, JSON book).

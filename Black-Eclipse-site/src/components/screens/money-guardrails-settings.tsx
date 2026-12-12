@@ -269,7 +269,7 @@ export function MoneyGuardrailsSettings() {
                   {intent.reasons[0] ?? intent.rules.join(", ")}
                 </p>
               </div>
-              <span className={cn("shrink-0 text-[10px] font-bold", DECISION_TONE[intent.decision])}>
+              <span className={cn("shrink-0 text-[10px] font-medium", DECISION_TONE[intent.decision])}>
                 {intent.decision}
               </span>
             </div>

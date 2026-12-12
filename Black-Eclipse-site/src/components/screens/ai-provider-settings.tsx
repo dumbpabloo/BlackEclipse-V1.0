@@ -125,7 +125,7 @@ function StatusChip({ state }: { state: ProviderState }) {
     "needs-key": "Not connected",
   };
   return (
-    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold", map[state])}>
+    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium", map[state])}>
       {state === "needs-key" ? <CircleDashed size={9} /> : <Check size={9} />}
       {label[state]}
     </span>
@@ -367,7 +367,7 @@ function ProviderRow({
         <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-foreground">
           {preset.name}
           {preset.recommended && (
-            <span className="rounded-full border border-white/10 bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold text-foreground">
+            <span className="rounded-full border border-white/10 bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-foreground">
               RECOMMENDED
             </span>
           )}
@@ -441,7 +441,7 @@ function CustomConnectionItem({
       </div>
       <span
         className={cn(
-          "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
+          "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium",
           active
             ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
             : "border-white/12 bg-white/[0.04] text-muted-foreground",
@@ -574,10 +574,10 @@ function PrivacySettings({
         <IconBadge icon={privacy.localModelsOnly ? ShieldCheck : Cloud} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[10px] font-bold tracking-normal text-primary">Privacy</p>
+            <p className="text-[10px] font-medium tracking-normal text-primary">Privacy</p>
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
+                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium",
                 privacy.localModelsOnly
                   ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
                   : "border-white/12 bg-white/[0.04] text-muted-foreground",
@@ -876,6 +876,8 @@ export function AIProviderSettings({
   const [showAll, setShowAll] = useState(false);
   const [connectTarget, setConnectTarget] = useState<string | null>(null);
   const [editingConnection, setEditingConnection] = useState<CustomConnectionRow | null>(null);
+  // A new session remounts the form so "Add another" never reuses the last one.
+  const [connectSession, setConnectSession] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [removingKey, setRemovingKey] = useState(false);
 
@@ -1007,10 +1009,13 @@ export function AIProviderSettings({
     }
   };
 
-  const openConnect = (providerId: string) => {
-    setEditingConnection(null);
-    setConnectTarget(providerId);
+  const openPanel = (target: string, connection: CustomConnectionRow | null) => {
+    setEditingConnection(connection);
+    setConnectTarget(target);
+    setConnectSession((session) => session + 1);
   };
+  const openConnect = (providerId: string) => openPanel(providerId, null);
+  const openEdit = (connection: CustomConnectionRow) => openPanel("custom", connection);
 
   const removeActiveKey = async () => {
     setRemovingKey(true);
@@ -1019,10 +1024,24 @@ export function AIProviderSettings({
         await fetch(`/api/llm/connections?id=${encodeURIComponent(llm.connectionId)}`, {
           method: "DELETE",
         });
-      } else if (llm.provider !== "mock" && llm.provider !== "auto") {
-        await fetch(`/api/llm/connect?providerId=${encodeURIComponent(llm.provider)}`, {
-          method: "DELETE",
-        });
+      } else {
+        // Resolve the key from the ACTIVE preset, not just the saved id: an
+        // "auto" config still has a key, and a keyless local provider owns none.
+        const preset =
+          llm.provider === "mock"
+            ? undefined
+            : presetForBaseUrl(llm.baseUrl) ?? getProvider(llm.provider);
+        const envVar =
+          llm.provider === "custom"
+            ? "CUSTOM_LLM_API_KEY"
+            : preset && !preset.keyless
+              ? preset.envVar
+              : undefined;
+        if (envVar) {
+          await fetch(`/api/provider-keys?envVar=${encodeURIComponent(envVar)}`, {
+            method: "DELETE",
+          });
+        }
       }
       updateLlm({ provider: "mock", apiKey: "", model: "", connectionId: undefined }, 0);
       reload();
@@ -1035,8 +1054,7 @@ export function AIProviderSettings({
 
   const replaceActiveKey = () => {
     if (activeConnection) {
-      setEditingConnection(activeConnection);
-      setConnectTarget("custom");
+      openEdit(activeConnection);
       return;
     }
     openConnect(activeId ?? "");
@@ -1069,8 +1087,7 @@ export function AIProviderSettings({
           // Editing the active custom gateway should edit THAT connection, not
           // create a second one with the same endpoint.
           if (activeConnection) {
-            setEditingConnection(activeConnection);
-            setConnectTarget("custom");
+            openEdit(activeConnection);
           } else {
             openConnect(activeId ?? "");
           }
@@ -1084,6 +1101,7 @@ export function AIProviderSettings({
       {connectTarget !== null && (
         <div className="rounded-2xl border border-primary/25 bg-primary/[0.03] p-4 sm:p-5">
           <ProviderConnect
+            key={`${connectTarget}:${connectSession}`}
             initialProviderId={connectTarget || undefined}
             initialBaseUrl={
               editingConnection?.baseUrl ??
@@ -1131,8 +1149,7 @@ export function AIProviderSettings({
                 busy={busyId === connection.id}
                 onUse={() => void activateConnection(connection)}
                 onEdit={() => {
-                  setEditingConnection(connection);
-                  setConnectTarget("custom");
+                  openEdit(connection);
                 }}
                 onDelete={() => void deleteConnection(connection)}
               />

@@ -42,6 +42,30 @@ def test_config_rejects_secret_values_and_unknown_keys():
     }
 
 
+def test_paper_marks_survive_validation():
+    """A paper connection's declared marks must persist (previously dropped)."""
+    assert validate_config({"prices": {"AAPL": "200", "MSFT": 410.5}, "price": "100"}) == {
+        "prices": {"AAPL": 200.0, "MSFT": 410.5},
+        "price": 100.0,
+    }
+    with pytest.raises(BrokerConfigError):
+        validate_config({"prices": "not-an-object"})
+    with pytest.raises(BrokerConfigError):
+        validate_config({"prices": {"AAPL": -1}})
+    with pytest.raises(BrokerConfigError):
+        validate_config({"price": 0})
+
+
+def test_moomoo_opend_settings_survive_validation():
+    cleaned = validate_config({
+        "host": "127.0.0.1", "port": "11111", "market": "US",
+        "securityFirm": "FUTUINC", "accountId": "123",
+    })
+    assert cleaned["port"] == 11111
+    assert cleaned["securityFirm"] == "FUTUINC"
+    assert cleaned["market"] == "US"
+
+
 # ── store ───────────────────────────────────────────────────────────────────
 def _store(tmp_path) -> BrokerConnectionStore:
     return BrokerConnectionStore(AgentMemoryStore(os.path.join(str(tmp_path), "broker.db")))

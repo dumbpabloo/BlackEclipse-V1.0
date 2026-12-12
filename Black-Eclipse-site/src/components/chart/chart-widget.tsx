@@ -581,7 +581,7 @@ export function ChartWidget({
               <SearchX className="text-rose-400" size={20} />
             </div>
             <div>
-              <p className="text-sm font-bold text-foreground">Symbol not found</p>
+              <p className="text-sm font-medium text-foreground">Symbol not found</p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
                 {error ? error : `No price data available for “${chartState.symbol}”.`}
               </p>
@@ -589,13 +589,13 @@ export function ChartWidget({
             <div className="flex items-center gap-2">
               <button
                 onClick={openSearch}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 px-3 py-1.5 text-[11px] font-bold text-primary transition-colors hover:bg-primary/25 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 px-3 py-1.5 text-[11px] font-medium text-primary transition-colors hover:bg-primary/25 cursor-pointer"
               >
                 <Search size={12} /> Search symbols
               </button>
               <button
                 onClick={refresh}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border/40 bg-accent/30 px-3 py-1.5 text-[11px] font-bold text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border/40 bg-accent/30 px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
               >
                 <RefreshCw size={12} /> Retry
               </button>
@@ -647,7 +647,7 @@ function LivePriceOverlay({
     >
       <span className={cn('h-1.5 w-1.5 rounded-full', closedMarket ? 'bg-amber-400' : 'animate-pulse bg-primary')} />
       <span className="text-muted-foreground">{closedMarket ? 'closed' : candle.label}</span>
-      <span className="font-bold tabular-nums text-foreground">{formatCountdown(candleLeft)}</span>
+      <span className="font-medium tabular-nums text-foreground">{formatCountdown(candleLeft)}</span>
     </div>
   );
 }
@@ -681,10 +681,10 @@ function PriceFooter({
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border/10 glass-card-subtle px-3 py-1.5 text-[11px] font-mono">
-      <span className="font-bold text-foreground">{symbol}</span>
+      <span className="font-medium text-foreground">{symbol}</span>
       {quote ? (
         <>
-          <span className="font-bold" style={{ color }}>
+          <span className="font-medium" style={{ color }}>
             {quote.currency}{fmtPrice(quote.price)}
           </span>
           <span className="font-semibold" style={{ color }}>
@@ -704,7 +704,7 @@ function PriceFooter({
         <span className="text-muted-foreground">
           {closedMarket ? 'market closed ·' : 'next'} {candle.label}
         </span>
-        <span className="font-bold tabular-nums text-foreground">{formatCountdown(candleLeft)}</span>
+        <span className="font-medium tabular-nums text-foreground">{formatCountdown(candleLeft)}</span>
       </span>
 
       <span className="ml-auto flex items-center gap-1.5 text-muted-foreground">
@@ -714,7 +714,7 @@ function PriceFooter({
               <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
             </span>
             <span title="Time until next refresh">
-              refreshes in <span className="font-bold text-foreground">{secondsLeft}s</span>
+              refreshes in <span className="font-medium text-foreground">{secondsLeft}s</span>
             </span>
           </>
         ) : (
@@ -731,7 +731,7 @@ function PriceFooter({
             onClick={() => onRefreshMs(o.ms)}
             title={o.ms ? `Refresh every ${o.label}` : 'Disable auto-refresh'}
             className={cn(
-              'rounded-md px-1.5 py-0.5 text-[10px] font-bold transition-colors cursor-pointer',
+              'rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors cursor-pointer',
               o.ms === refreshMs ? 'bg-muted-foreground/20 text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -743,7 +743,7 @@ function PriceFooter({
       <button
         onClick={onRefresh}
         title="Refresh now"
-        className="inline-flex items-center gap-1 rounded-lg bg-accent/40 px-2 py-1 text-[10px] font-bold text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground cursor-pointer"
+        className="inline-flex items-center gap-1 rounded-lg bg-accent/40 px-2 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground cursor-pointer"
       >
         <RefreshCw size={11} className={cn(loading && 'animate-spin')} />
       </button>
@@ -852,7 +852,7 @@ function SymbolSearch({
               setOpen(false);
             }
           }}
-          className="w-20 bg-transparent font-mono text-[11px] font-bold text-foreground outline-none placeholder:text-muted-foreground/50"
+          className="w-20 bg-transparent font-mono text-[11px] font-medium text-foreground outline-none placeholder:text-muted-foreground/50"
           placeholder="Symbol"
           spellCheck={false}
         />
@@ -873,10 +873,10 @@ function SymbolSearch({
               )}
             >
               <span className="flex flex-col min-w-0">
-                <span className="font-mono text-[11px] font-bold text-foreground">{s.symbol}</span>
+                <span className="font-mono text-[11px] font-medium text-foreground">{s.symbol}</span>
                 <span className="truncate text-[10px] text-muted-foreground">{s.name}</span>
               </span>
-              <span className="ml-2 shrink-0 rounded bg-accent/40 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">{s.marketId}</span>
+              <span className="ml-2 shrink-0 rounded bg-accent/40 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{s.marketId}</span>
             </button>
           ))}
         </div>
@@ -934,7 +934,7 @@ function ChartToolbar({
             key={tf}
             onClick={() => onTimeframe(tf)}
             className={cn(
-              'rounded-md px-1.5 py-0.5 text-[10px] font-bold transition-colors cursor-pointer',
+              'rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors cursor-pointer',
               tf === state.timeframe ? 'bg-muted-foreground/20 text-foreground' : 'text-muted-foreground hover:text-foreground'
             )}
           >
@@ -950,7 +950,7 @@ function ChartToolbar({
             key={ct}
             onClick={() => onChartType(ct)}
             className={cn(
-              'rounded-md px-1.5 py-0.5 text-[10px] font-bold capitalize transition-colors cursor-pointer',
+              'rounded-md px-1.5 py-0.5 text-[10px] font-medium capitalize transition-colors cursor-pointer',
               ct === state.chartType ? 'bg-muted-foreground/20 text-foreground' : 'text-muted-foreground hover:text-foreground'
             )}
           >
@@ -1023,7 +1023,7 @@ function ChartToolbar({
       <button
         onClick={onRefresh}
         title="Refresh data"
-        className="inline-flex items-center gap-1 rounded-lg bg-accent/40 px-2 py-1 text-[10px] font-bold text-muted-foreground hover:text-foreground hover:bg-accent/70 transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1 rounded-lg bg-accent/40 px-2 py-1 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-accent/70 transition-colors cursor-pointer"
       >
         <RefreshCw size={12} className={cn(loading && 'animate-spin')} />
       </button>
@@ -1062,7 +1062,7 @@ function IndicatorMenu({
     >
       {() => (
         <>
-          <div className="px-2 py-1 text-[10px] font-bold tracking-normal text-muted-foreground">Panes</div>
+          <div className="px-2 py-1 text-[10px] font-medium tracking-normal text-muted-foreground">Panes</div>
           <button
             onClick={onToggleVolume}
             className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-accent/40 cursor-pointer"
@@ -1072,9 +1072,9 @@ function IndicatorMenu({
               <span className={cn('absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full transition-[color,background-color,border-color,opacity,transform]', showVolume ? 'left-3 bg-foreground/70' : 'left-0.5 bg-muted-foreground/60')} />
             </span>
           </button>
-          <div className="mt-1 border-t border-border/10 px-2 pt-1.5 text-[10px] font-bold tracking-normal text-muted-foreground">Active</div>
+          <div className="mt-1 border-t border-border/10 px-2 pt-1.5 text-[10px] font-medium tracking-normal text-muted-foreground">Active</div>
           {active.length === 0 && (
-            <div className="px-2 py-1 text-[10px] text-muted-foreground/60 italic">No indicators added</div>
+            <div className="px-2 py-1 text-[10px] text-muted-foreground/60">No indicators added</div>
           )}
           {active.map((cfg) => {
             const def = indicators.find((i) => i.id === cfg.id);
@@ -1091,7 +1091,7 @@ function IndicatorMenu({
               </div>
             );
           })}
-          <div className="mt-1 border-t border-border/10 pt-1.5 px-2 text-[10px] font-bold tracking-normal text-muted-foreground">Add</div>
+          <div className="mt-1 border-t border-border/10 pt-1.5 px-2 text-[10px] font-medium tracking-normal text-muted-foreground">Add</div>
           <div className="max-h-56 overflow-y-auto">
             {indicators.map((def) => (
               <button
@@ -1104,7 +1104,7 @@ function IndicatorMenu({
                   <span className="block text-[11px] font-semibold text-foreground">{def.name}</span>
                   <span className="block text-[10px] text-muted-foreground">{def.description}</span>
                 </span>
-                <span className="ml-2 rounded bg-accent/40 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">{def.category}</span>
+                <span className="ml-2 rounded bg-accent/40 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{def.category}</span>
               </button>
             ))}
           </div>
@@ -1164,9 +1164,9 @@ function CompareMenu({
     >
       {() => (
         <>
-          <div className="px-2 py-1 text-[10px] font-bold tracking-normal text-muted-foreground">Comparing vs {primarySymbol}</div>
+          <div className="px-2 py-1 text-[10px] font-medium tracking-normal text-muted-foreground">Comparing vs {primarySymbol}</div>
           {compare.length === 0 && (
-            <div className="px-2 py-1 text-[10px] text-muted-foreground/60 italic">No assets added</div>
+            <div className="px-2 py-1 text-[10px] text-muted-foreground/60">No assets added</div>
           )}
           {compare.map((c, index) => {
             const chg = changeOf(c.id);
@@ -1176,11 +1176,11 @@ function CompareMenu({
               <div key={c.id} className="flex items-center justify-between rounded-lg px-2 py-1 hover:bg-accent/40">
                 <span className="flex items-center gap-2 min-w-0">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
-                  <span className="truncate font-mono text-[11px] font-bold text-foreground">{c.symbol}</span>
+                  <span className="truncate font-mono text-[11px] font-medium text-foreground">{c.symbol}</span>
                 </span>
                 <span className="flex items-center gap-1.5">
                   {chg != null && (
-                    <span className={cn('font-mono text-[10px] font-bold', chg >= 0 ? 'text-emerald-400' : 'text-rose-400')}>
+                    <span className={cn('font-mono text-[10px] font-medium', chg >= 0 ? 'text-emerald-400' : 'text-rose-400')}>
                       {chg >= 0 ? '+' : ''}{chg.toFixed(2)}%
                     </span>
                   )}
@@ -1220,15 +1220,15 @@ function CompareMenu({
                     className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors cursor-pointer hover:bg-accent/40 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <span className="flex min-w-0 flex-col">
-                      <span className="font-mono text-[11px] font-bold text-foreground">{s.symbol}</span>
+                      <span className="font-mono text-[11px] font-medium text-foreground">{s.symbol}</span>
                       <span className="truncate text-[10px] text-muted-foreground">{s.name}</span>
                     </span>
-                    <span className="ml-2 shrink-0 rounded bg-accent/40 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">{s.marketId}</span>
+                    <span className="ml-2 shrink-0 rounded bg-accent/40 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{s.marketId}</span>
                   </button>
                 );
               })}
               {query.trim().length > 0 && !loading && suggestions.length === 0 && (
-                <div className="px-2 py-1.5 text-[10px] text-muted-foreground/60 italic">No matches</div>
+                <div className="px-2 py-1.5 text-[10px] text-muted-foreground/60">No matches</div>
               )}
             </div>
           </div>
@@ -1306,7 +1306,7 @@ function DrawingToolbar({
         <>
           {TOOL_GROUPS.map((group) => (
             <div key={group.label} className="mb-1">
-              <div className="px-2 py-0.5 text-[10px] font-bold tracking-normal text-muted-foreground">{group.label}</div>
+              <div className="px-2 py-0.5 text-[10px] font-medium tracking-normal text-muted-foreground">{group.label}</div>
               <div className="grid grid-cols-2 gap-1">
                 {group.tools.map((t) => {
                   const Icon = toolIcon(t);
@@ -1329,7 +1329,7 @@ function DrawingToolbar({
             </div>
           ))}
           <div className="mt-1 border-t border-border/10 pt-1.5">
-            <div className="px-2 py-0.5 text-[10px] font-bold tracking-normal text-muted-foreground">Manage</div>
+            <div className="px-2 py-0.5 text-[10px] font-medium tracking-normal text-muted-foreground">Manage</div>
             <div className="flex items-center gap-1 px-1">
               <button
                 onClick={() => manager.undo()}
@@ -1401,7 +1401,7 @@ function ProviderDropdown({ value, onChange }: { value: ChartProviderId; onChang
             >
               <span className="mt-0.5 text-[10px] text-muted-foreground">●</span>
               <span>
-                <span className="block text-[11px] font-bold text-foreground">{o.label}</span>
+                <span className="block text-[11px] font-medium text-foreground">{o.label}</span>
                 <span className="block text-[10px] text-muted-foreground">{o.desc}</span>
               </span>
             </button>

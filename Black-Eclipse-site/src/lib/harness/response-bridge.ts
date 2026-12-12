@@ -24,6 +24,99 @@ import type { DataBridgeResult } from "@/lib/harness/data-bridge/data-bridge-typ
 
 const MAX_VALIDATE_CHARS = 200_000;
 
+// A structured answer is ONE message. Past roughly this many inline numbers the
+// fence approaches the output budget and a truncated payload fails to parse at
+// all — a lost fence, not just a lost block. Advisory, not a hard limit: a
+// deliberately dense small document may still be fine.
+const INLINE_NUMBER_BUDGET = 400;
+
+/** Count numeric leaves in the drafted payload (the truncation risk signal). */
+function countInlineNumbers(value: unknown): number {
+  if (typeof value === "number") return Number.isFinite(value) ? 1 : 0;
+  if (Array.isArray(value)) return value.reduce<number>((n, item) => n + countInlineNumbers(item), 0);
+  if (value && typeof value === "object") {
+    return Object.values(value as Record<string, unknown>).reduce<number>(
+      (n, item) => n + countInlineNumbers(item),
+      0,
+    );
+  }
+  return 0;
+}
+
+/** One repeated axis array, with how many marks/series carry it. */
+function repeatedAxes(block: Record<string, unknown>): { length: number; count: number } {
+  const seen = new Map<string, { length: number; count: number }>();
+  const note = (axis: unknown): void => {
+    if (!Array.isArray(axis) || axis.length < 2) return;
+    const key = JSON.stringify(axis);
+    const current = seen.get(key);
+    if (current) current.count += 1;
+    else seen.set(key, { length: axis.length, count: 1 });
+  };
+  const panels = Array.isArray(block.panels) ? block.panels : [];
+  for (const panel of panels) {
+    const marks = panel && typeof panel === "object"
+      ? (panel as Record<string, unknown>).marks
+      : undefined;
+    if (!Array.isArray(marks)) continue;
+    for (const mark of marks) {
+      if (mark && typeof mark === "object") note((mark as Record<string, unknown>).x);
+    }
+  }
+  // The simple form's series must never carry an `x`; the contract strips it,
+  // but the DRAFT is what the producer wrote and the warning must name it.
+  const series = Array.isArray(block.series) ? block.series : [];
+  for (const item of series) {
+    if (item && typeof item === "object") note((item as Record<string, unknown>).x);
+  }
+  for (const entry of seen.values()) {
+    if (entry.count > 1) return entry;
+  }
+  return { length: 0, count: 0 };
+}
+
+/** Advisory compaction warnings for one draft (never turns `ok` false). */
+function responseWarnings(value: unknown): string[] {
+  const warnings: string[] = [];
+  const numbers = countInlineNumbers(value);
+  if (numbers > INLINE_NUMBER_BUDGET) {
+    warnings.push(
+      `this document carries ${numbers} inline numbers (practical ceiling ~${INLINE_NUMBER_BUDGET}); ` +
+        "a long fence risks truncation and then NOTHING renders — prefer `dataSource` " +
+        "(symbol/market/interval/start/end/field) or `quant`/`ml`, and trim points.",
+    );
+  }
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    if (!node || typeof node !== "object") return;
+    const block = node as Record<string, unknown>;
+    if (block.type === "chart") {
+      const repeated = repeatedAxes(block);
+      if (repeated.count > 1) {
+        warnings.push(
+          `a chart repeats the SAME ${repeated.length}-element x axis in ${repeated.count} marks/series; ` +
+            "declare the axis ONCE (`categories` in the simple form) and give each series `data` only.",
+        );
+      }
+    }
+    if (Array.isArray(block.blocks)) block.blocks.forEach(visit);
+    if (Array.isArray(block.tabs)) {
+      (block.tabs as { blocks?: unknown[] }[]).forEach((tab) => (tab.blocks ?? []).forEach(visit));
+    }
+    if (Array.isArray(block.sections)) {
+      (block.sections as { blocks?: unknown[] }[]).forEach((section) => (section.blocks ?? []).forEach(visit));
+    }
+    if (Array.isArray(block.slides)) {
+      (block.slides as { blocks?: unknown[] }[]).forEach((slide) => (slide.blocks ?? []).forEach(visit));
+    }
+  };
+  visit(value);
+  return warnings;
+}
+
 type FieldInfo = { name: string; required: boolean; kind: string; itemFields?: string[];
   /**
    * For array kinds: the element object's fields, one level deeper. The
@@ -227,6 +320,7 @@ export async function responseContractCapability(
       const message = error instanceof Error ? error.message : "parse error";
       return { status: "OK", op, ok: false, error: `malformed JSON: ${message}`, blocks: [], diagnostics: [] };
     }
+    const warnings = responseWarnings(value);
     const parsed = parseResponsePayload(value);
     const errors = parsed.diagnostics.filter((d) => d.severity === "error");
     const diagByIndex = new Map(
@@ -252,6 +346,7 @@ export async function responseContractCapability(
       blockCount: blocks.length,
       blocks,
       diagnostics: errors.map((d) => ({ code: d.code, message: d.message, blockIndex: d.blockIndex ?? null })),
+      warnings,
     };
   }
 

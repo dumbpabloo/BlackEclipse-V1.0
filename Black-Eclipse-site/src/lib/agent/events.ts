@@ -80,6 +80,8 @@ export type HarnessUiEvent =
       video?: unknown;
       /** A typed client intent from a routed command (`navigate`/`openCanvas`). */
       ui?: import('@/lib/harness/commands/command-ui').CommandUiAction;
+      /** The goal a routed `/goal` command started, so the chat opens its card. */
+      goalId?: string;
     }
   | { kind: 'error'; message: string; code?: string }
   /** The run is blocked on an operator decision (approval card). */
@@ -646,6 +648,7 @@ export function normalizeHarnessEvent(
       images: payload.images ?? undefined,
       video: payload.video ?? undefined,
       ui: coerceCommandUi(payload.ui),
+      goalId: typeof payload.goalId === 'string' ? payload.goalId : undefined,
     };
   }
 

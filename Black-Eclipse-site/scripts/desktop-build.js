@@ -20,8 +20,7 @@ const { spawnSync } = require("child_process");
 const { channelFor } = require("./lib/channels");
 const {
   acquireBuildLock,
-  buildNodeOptions,
-  nextBin,
+  runNextBuild,
   sourceHash,
 } = require("./lib/server");
 
@@ -73,7 +72,7 @@ function buildStable() {
   if (result.status !== 0) process.exit(result.status || 1);
 }
 
-function buildChannel() {
+async function buildChannel() {
   const distDir = channel.buildDir;
   const distPath = path.join(ROOT, distDir);
   log(`building ${distDir}`);
@@ -94,32 +93,29 @@ function buildChannel() {
   // shared with every other build, so snapshot and restore it.
   const before = fs.existsSync(TSCONFIG) ? fs.readFileSync(TSCONFIG) : null;
   try {
-    // Turbopack for the same reason as the stable path (scripts/lib/server.js):
-    // the webpack production compile exceeds the host's heap. Escape hatch:
-    // BE_BUILD_WEBPACK=1.
-    const bundler = process.env.BE_BUILD_WEBPACK === "1" ? [] : ["--turbopack"];
-    const result = spawnSync(process.execPath, [nextBin(), "build", ...bundler], {
-      cwd: ROOT,
-      stdio: "inherit",
-      windowsHide: true,
+    // A build that was killed leaves a corpse: a dist dir with no BUILD_ID. Next
+    // cannot reuse it — the half-written tree fails later on Windows file locks
+    // (EPERM) or wedges the retry on a corrupt Turbopack cache. Start clean.
+    if (fs.existsSync(distPath) && !fs.existsSync(path.join(distPath, "BUILD_ID"))) {
+      log(`discarding an incomplete ${distDir} before compiling`);
+      fs.rmSync(distPath, { recursive: true, force: true });
+    }
+    // Shared with the stable path so a dev build gets the same stall watchdog:
+    // Turbopack, and a compile that stops producing output or files is killed
+    // instead of holding the build lock for the full 45-minute backstop.
+    // Escape hatch for the old bundler: BE_BUILD_WEBPACK=1.
+    await runNextBuild({
+      distDir,
+      NODE_OPTIONS: process.env.NODE_OPTIONS,
       env: {
-        ...process.env,
-        NODE_ENV: "production",
-        NODE_OPTIONS: buildNodeOptions(process.env.NODE_OPTIONS),
-        NEXT_DIST_DIR: distDir,
         NEXT_TELEMETRY_DISABLED: "1",
         // A dev-channel build is a normal (non-standalone) build so the desktop
         // bootstrap can `next start` it with NEXT_DIST_DIR pointing at the pin.
         BE_STANDALONE: "",
       },
     });
-    if (result.status !== 0) {
-      console.error(`[desktop:build] build failed with exit ${result.status}`);
-      process.exit(result.status || 1);
-    }
     if (!fs.existsSync(path.join(distPath, "BUILD_ID"))) {
-      console.error(`[desktop:build] ${distDir}/BUILD_ID is missing after a successful build`);
-      process.exit(2);
+      throw new Error(`${distDir}/BUILD_ID is missing after a successful build`);
     }
     writeStamp();
     log(`built ${distDir} (build ${fs.readFileSync(path.join(distPath, "BUILD_ID"), "utf8").trim()})`);
@@ -138,5 +134,8 @@ if (channel.id === "stable") {
 } else if (hasFlag("--if-needed") && stampMatches()) {
   log("build is current — skipping");
 } else {
-  buildChannel();
+  buildChannel().catch((err) => {
+    console.error(`[desktop:build] build failed: ${err && err.message ? err.message : err}`);
+    process.exit(1);
+  });
 }

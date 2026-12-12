@@ -401,7 +401,7 @@ export function DashboardScreen({ active = true }: { active?: boolean }) {
           onToggle: () => setWatchlistOpen(v => !v),
           header: (
             <div className="mb-2 flex items-center justify-between rounded-2xl glass-card px-3 py-2">
-              <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                 <List size={13} className="text-primary" /> Watchlist
               </span>
               <button
@@ -421,7 +421,7 @@ export function DashboardScreen({ active = true }: { active?: boolean }) {
           onToggle: () => setMarketOpen(v => !v),
           header: (
             <div className="mb-2 flex items-center justify-between rounded-2xl glass-card px-3 py-2">
-              <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                 <Globe size={13} className="text-primary" /> Market
               </span>
               <button
@@ -467,7 +467,7 @@ export function DashboardScreen({ active = true }: { active?: boolean }) {
                 instead of floating over the bottom of the board. */}
             <button
               onClick={toggleFullscreen}
-              className="glass-button mr-3 inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer md:mr-6"
+              className="glass-button mr-3 inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer md:mr-6"
               title="Exit fullscreen (Esc)"
             >
               <Minimize2 size={13} /> Exit
@@ -495,7 +495,7 @@ export function DashboardScreen({ active = true }: { active?: boolean }) {
           <>
             <p className="hidden sm:block">Arrange widgets, sections and columns to suit how you trade.</p>
             {dashboardLocked && (
-              <span className="mt-1 inline-flex items-center gap-1 rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide text-amber-300">
+              <span className="mt-1 inline-flex items-center gap-1 rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide text-amber-300">
                 <Lock size={9} /> Locked
               </span>
             )}
@@ -507,7 +507,7 @@ export function DashboardScreen({ active = true }: { active?: boolean }) {
         <div className="relative">
           <button
             onClick={() => setSwitcherOpen(v => !v)}
-            className="glass-button inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+            className="glass-button inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
           >
             {dashboards.active?.name ?? 'Dashboard'}
             <ChevronDown size={13} />
@@ -563,7 +563,7 @@ export function DashboardScreen({ active = true }: { active?: boolean }) {
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={toggleFullscreen}
-            className="glass-button inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+            className="glass-button inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
             title="Fullscreen (Shift+F)"
           >
             <Maximize2 size={13} /> <span className="hidden sm:inline">Fullscreen</span>
@@ -571,7 +571,7 @@ export function DashboardScreen({ active = true }: { active?: boolean }) {
           <button
             onClick={() => void handleUndo()}
             disabled={historyBusy}
-            className="glass-button hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-40 sm:inline-flex"
+            className="glass-button hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-40 sm:inline-flex"
             title="Undo the last board change (Ctrl/Cmd+Z)"
           >
             <Undo2 size={13} /> <span className="hidden sm:inline">Undo</span>
@@ -583,7 +583,7 @@ export function DashboardScreen({ active = true }: { active?: boolean }) {
                 if (!historyOpen) void loadHistory();
               }}
               aria-expanded={historyOpen}
-              className="glass-button hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer sm:inline-flex"
+              className="glass-button hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer sm:inline-flex"
               title="Revision history"
             >
               <History size={13} /> <span className="hidden sm:inline">History</span>
@@ -591,7 +591,7 @@ export function DashboardScreen({ active = true }: { active?: boolean }) {
             {historyOpen && (
               <div className="absolute right-0 top-full z-40 mt-2 w-80 max-w-[90vw] rounded-2xl border border-white/15 p-2 shadow-2xl shadow-black/40 glass-card-strong animate-fade-in dark:border-white/10">
                 <div className="mb-1 flex items-center justify-between px-1">
-                  <span className="text-[10px] font-bold tracking-wide text-muted-foreground">Revision history</span>
+                  <span className="text-[10px] font-medium tracking-wide text-muted-foreground">Revision history</span>
                   <button
                     onClick={() => void loadHistory()}
                     disabled={historyBusy}
@@ -604,7 +604,7 @@ export function DashboardScreen({ active = true }: { active?: boolean }) {
                 {historyError && <p className="px-1 py-1 text-[10px] text-rose-300">{historyError}</p>}
                 <div className="max-h-72 space-y-1 overflow-y-auto">
                   {revisions.length === 0 && !historyBusy && (
-                    <p className="px-1 py-2 text-[11px] italic text-muted-foreground/70">No retained revisions yet.</p>
+                    <p className="px-1 py-2 text-[11px] text-muted-foreground/70">No retained revisions yet.</p>
                   )}
                   {revisions.map((entry, index) => (
                     <div key={entry.revision} className="flex items-start justify-between gap-2 rounded-lg border border-border/20 px-2 py-1.5">
@@ -637,7 +637,7 @@ export function DashboardScreen({ active = true }: { active?: boolean }) {
               const blob = new Blob([json], { type: 'application/json' });
               saveBlob(`${dashboards.active?.name ?? 'dashboard'}.json`, blob);
             }}
-            className="glass-button hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer sm:inline-flex"
+            className="glass-button hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer sm:inline-flex"
             title="Export this dashboard layout"
           >
             <Download size={13} /> <span className="hidden sm:inline">Export</span>
@@ -655,14 +655,14 @@ export function DashboardScreen({ active = true }: { active?: boolean }) {
               };
               input.click();
             }}
-            className="glass-button hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer sm:inline-flex"
+            className="glass-button hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer sm:inline-flex"
             title="Import a dashboard layout"
           >
             <Upload size={13} /> <span className="hidden sm:inline">Import</span>
           </button>
           <button
             onClick={() => dashboards.reset(dashboards.activeId!)}
-            className="glass-button hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer sm:inline-flex"
+            className="glass-button hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer sm:inline-flex"
             title="Reset this dashboard to its template"
           >
             <RotateCcw size={13} /> <span className="hidden sm:inline">Reset</span>

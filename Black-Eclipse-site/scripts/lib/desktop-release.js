@@ -50,14 +50,45 @@ function buildLooksComplete(dir) {
   return fs.existsSync(path.join(dir, "static", buildId));
 }
 
+function copyTreeFast(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const srcPath = path.join(src, entry.name);
+    const dstPath = path.join(dst, entry.name);
+    if (entry.isDirectory()) {
+      copyTreeFast(srcPath, dstPath);
+    } else if (entry.isFile()) {
+      // Hardlink on the same volume: avoids copying thousands of small Next.js
+      // chunks on Windows NTFS (and Defender re-scans). Safe because `next build`
+      // unlinks/replaces files rather than mutating old inodes in place.
+      try {
+        fs.linkSync(srcPath, dstPath);
+      } catch {
+        fs.copyFileSync(srcPath, dstPath);
+      }
+    } else {
+      fs.cpSync(srcPath, dstPath, { recursive: true, force: true });
+    }
+  }
+}
+
 function copyRuntime(from, to) {
   fs.mkdirSync(to, { recursive: true });
   for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
     if (SKIP.has(entry.name)) continue;
-    fs.cpSync(path.join(from, entry.name), path.join(to, entry.name), {
-      recursive: true,
-      force: true,
-    });
+    const srcPath = path.join(from, entry.name);
+    const dstPath = path.join(to, entry.name);
+    if (entry.isDirectory()) {
+      copyTreeFast(srcPath, dstPath);
+    } else if (entry.isFile()) {
+      try {
+        fs.linkSync(srcPath, dstPath);
+      } catch {
+        fs.copyFileSync(srcPath, dstPath);
+      }
+    } else {
+      fs.cpSync(srcPath, dstPath, { recursive: true, force: true });
+    }
   }
 }
 

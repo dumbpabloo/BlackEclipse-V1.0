@@ -111,7 +111,7 @@ export function TickerHeader({ data }: { data: FundamentalsSnapshot }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-mono text-lg font-bold text-foreground">{data.symbol}</span>
+            <span className="font-mono text-lg font-medium text-foreground">{data.symbol}</span>
             <span className="rounded-md border border-border/30 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
               {data.market}
             </span>
@@ -124,7 +124,7 @@ export function TickerHeader({ data }: { data: FundamentalsSnapshot }) {
           </p>
         </div>
         <div className="text-right">
-          <p className="font-mono text-2xl font-bold text-foreground">
+          <p className="font-mono text-2xl font-medium text-foreground">
             {price !== null ? `$${fmtNumber(price, 2)}` : '—'}
           </p>
           <p className="font-mono text-[10px] text-muted-foreground">
@@ -156,7 +156,7 @@ function ProvenanceChip({ provenance }: { provenance: FundamentalsSnapshot['prov
     UNAVAILABLE: 'border-rose-400/30 text-rose-400',
   };
   return (
-    <span className={cn('rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide', map[provenance])}>
+    <span className={cn('rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide', map[provenance])}>
       {provenance}
     </span>
   );
@@ -239,7 +239,7 @@ function StatementsSection({ data }: { data: FundamentalsSnapshot }) {
       />
 
       <section className="rounded-2xl glass-card border border-border/15 overflow-hidden">
-        <div className="grid grid-cols-3 gap-2 px-5 py-3 border-b border-border/10 text-[10px] tracking-normal font-bold text-muted-foreground">
+        <div className="grid grid-cols-3 gap-2 px-5 py-3 border-b border-border/10 text-[10px] tracking-normal font-medium text-muted-foreground">
           <span>Line item</span>
           <span className="text-right">{fiscalLabel(current.endDate)}</span>
           <span className="text-right">{fiscalLabel(prior?.endDate ?? current.endDate)}</span>
@@ -307,7 +307,7 @@ function StatementGroup({
   return (
     <div className="border-b border-border/10 last:border-b-0">
       <div className="px-5 py-2 bg-white/[0.015]">
-        <span className="text-[10px] tracking-normal font-bold text-primary/80">{title}</span>
+        <span className="text-[10px] tracking-normal font-medium text-primary/80">{title}</span>
       </div>
       {rows.map(([label, value, prior, kind]) => {
         const tone = prior !== null && value !== null ? changeTone(value - prior) : 'flat';
@@ -369,11 +369,11 @@ function ValuationSection({ data }: { data: FundamentalsSnapshot }) {
 function EarningsList({ rows, estimateOnly }: { rows: FundamentalsSnapshot['earnings']['history']; estimateOnly?: boolean }) {
   const shown = [...rows].reverse().slice(0, 8);
   if (shown.length === 0) {
-    return <p className="text-xs text-muted-foreground/70 italic py-4">No earnings {estimateOnly ? 'estimates' : 'history'} available from the configured providers.</p>;
+    return <p className="text-xs text-muted-foreground/70 py-4">No earnings {estimateOnly ? 'estimates' : 'history'} available from the configured providers.</p>;
   }
   return (
     <div className="flex flex-col">
-      <div className="grid grid-cols-3 gap-2 py-1.5 text-[10px] tracking-normal font-bold text-muted-foreground border-b border-border/10">
+      <div className="grid grid-cols-3 gap-2 py-1.5 text-[10px] tracking-normal font-medium text-muted-foreground border-b border-border/10">
         <span>Date</span><span className="text-right">Estimate</span><span className="text-right">Actual</span>
       </div>
       {shown.map((row) => (
@@ -393,7 +393,7 @@ function OwnershipBlock({ data }: { data: FundamentalsSnapshot }) {
   const o = data.ownership;
   if (!o) {
     return (
-      <p className="mt-4 text-xs text-muted-foreground/70 italic">
+      <p className="mt-4 text-xs text-muted-foreground/70">
         Ownership data unavailable from the configured providers.
       </p>
     );
@@ -408,8 +408,8 @@ function OwnershipBlock({ data }: { data: FundamentalsSnapshot }) {
     <div className="mt-4 grid grid-cols-2 gap-2">
       {items.map(([label, value]) => (
         <div key={label} className="rounded-lg glass-card-subtle p-2.5">
-          <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</p>
-          <p className="mt-0.5 font-mono text-sm font-bold text-foreground">{value}</p>
+          <p className="text-[10px] tracking-normal font-medium text-muted-foreground">{label}</p>
+          <p className="mt-0.5 font-mono text-sm font-medium text-foreground">{value}</p>
         </div>
       ))}
       <p className="col-span-2 text-[10px] text-muted-foreground/70">Source: {SOURCE_LABEL[o.source]}</p>
@@ -433,7 +433,7 @@ function TimelineSection({ data }: { data: FundamentalsSnapshot }) {
             <span className="absolute left-[-1px] top-1.5 h-2.5 w-2.5 rounded-full border border-primary/50 bg-primary/30" />
             <div className="rounded-xl glass-card-subtle border border-border/10 p-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-bold text-foreground">{entry.label}</span>
+                <span className="font-mono text-xs font-medium text-foreground">{entry.label}</span>
                 <span className="font-mono text-[10px] text-muted-foreground">{entry.date}</span>
               </div>
               {entry.detail && <p className="mt-1 text-[11px] text-muted-foreground">{entry.detail}</p>}
@@ -466,7 +466,7 @@ function TimelineSection({ data }: { data: FundamentalsSnapshot }) {
 function ProfileItem({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="rounded-lg glass-card-subtle p-3">
-      <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal font-medium text-muted-foreground">{label}</p>
       <p className="mt-0.5 text-sm text-foreground">{value ?? '—'}</p>
     </div>
   );
@@ -663,12 +663,12 @@ function MetricTile({ metric, currency }: { metric: FundamentalMetric; currency:
   return (
     <div className="group flex min-w-0 flex-col rounded-xl glass-card-subtle border border-border/10 p-3" title={metric.ref?.label}>
       <div className="flex items-start justify-between gap-1">
-        <p className="text-[10px] tracking-normal font-bold text-muted-foreground truncate">{metric.label}</p>
+        <p className="text-[10px] tracking-normal font-medium text-muted-foreground truncate">{metric.label}</p>
         <span className="shrink-0 rounded border border-border/25 px-1 py-px font-mono text-[10px] text-muted-foreground/80">
           {SOURCE_LABEL[metric.source]}
         </span>
       </div>
-      <p className={cn('mt-1.5 font-mono text-base font-bold truncate', hasValue ? TONE_CLASS[tone] : 'text-muted-foreground/50')}>
+      <p className={cn('mt-1.5 font-mono text-base font-medium truncate', hasValue ? TONE_CLASS[tone] : 'text-muted-foreground/50')}>
         {fmtMetricValue(metric.value, metric.unit, currency)}
       </p>
       <div className="mt-0.5 flex items-center justify-between gap-1">
@@ -695,7 +695,7 @@ function InsightCard({ insight }: { insight: FundamentalsSnapshot['insights'][nu
     <div className={cn('rounded-xl glass-card-subtle border p-3.5', tone[insight.tone])}>
       <div className="flex items-center gap-2">
         <Icon size={13} />
-        <span className="text-xs font-bold">{insight.title}</span>
+        <span className="text-xs font-medium">{insight.title}</span>
       </div>
       <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">{insight.detail}</p>
       <p className="mt-2 font-mono text-[10px] text-muted-foreground/60">Evidence: {insight.evidence.join(', ')}</p>
@@ -735,7 +735,7 @@ function SectionHead({ title, desc }: { title: string; desc: string }) {
 function ChartEmpty() {
   return (
     <div className="flex h-56 items-center justify-center">
-      <p className="text-xs text-muted-foreground/60 italic">No series data from the configured providers.</p>
+      <p className="text-xs text-muted-foreground/60">No series data from the configured providers.</p>
     </div>
   );
 }
@@ -760,7 +760,7 @@ export function UnavailableState({ symbol, market, reason }: { symbol: string; m
       <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border/25 bg-white/[0.02]">
         <BarChart3 size={22} className="text-muted-foreground" />
       </div>
-      <p className="font-mono text-sm font-bold text-foreground">UNAVAILABLE</p>
+      <p className="font-mono text-sm font-medium text-foreground">UNAVAILABLE</p>
       <p className="max-w-[46ch] text-xs text-muted-foreground leading-relaxed">
         No fundamentals for <span className="font-mono">{symbol}</span> ({market}). {reason ?? ''}
       </p>

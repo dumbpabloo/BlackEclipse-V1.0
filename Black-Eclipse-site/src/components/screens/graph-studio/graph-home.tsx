@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { confirmDialog } from '@/lib/ui/confirm-dialog';
 import {
-  ArrowRight, ChevronDown, Clock, GitBranch, Plus, Search, Trash2, Wand2,
+  ArrowRight, Bot, ChevronDown, Clock, GitBranch, Plus, Search, Sparkles, Trash2, Wand2,
 } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useWorkflowCatalog } from '@/lib/graph-studio/catalog-store';
 import { useGraphEditor } from '@/lib/graph-studio/editor-store';
-import { WORKFLOW_TEMPLATES } from '@/lib/graph-studio/templates';
+import { BOT_WORKFLOW_EXAMPLES, WORKFLOW_TEMPLATES } from '@/lib/graph-studio/templates';
 import { planGraph } from '@/lib/graph-studio/plan-client';
 
 function relativeDate(value: string): string {
@@ -147,17 +147,22 @@ export function GraphHome({
   return (
     <div ref={rootRef} className="h-full overflow-y-auto">
       <div className="w-full px-4 py-6 md:px-6 lg:px-8">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
+        <header className="glass-card-subtle flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 px-5 py-4">
+          <div className="min-w-0">
             {eyebrow && (
-              <div className="flex items-center gap-2 text-[11px] font-medium tracking-normal text-primary">
-                <GitBranch size={14} /> {eyebrow}
+              <div className="flex items-center gap-1.5 text-[11px] font-medium tracking-normal text-primary">
+                <GitBranch size={13} /> {eyebrow}
               </div>
             )}
-            <h1 className="mt-1 text-[24px] font-semibold tracking-tight text-foreground">{title}</h1>
+            <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
+              <h1 className="text-[22px] font-semibold tracking-tight text-foreground">{title}</h1>
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10.5px] font-medium tabular-nums text-muted-foreground">
+                {summaries.length} saved
+              </span>
+            </div>
             <p className="mt-1 max-w-xl text-[12px] text-muted-foreground">{subtitle}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -167,13 +172,17 @@ export function GraphHome({
                 setGenerateOpen((value) => !value);
                 setPlanError(null);
               }}
+              className={cn(
+                'h-8 gap-1.5 rounded-xl border-white/12 bg-white/[0.03] px-3 text-[12px] hover:bg-white/[0.07]',
+                generateOpen && 'border-primary/40 bg-primary/10 text-primary',
+              )}
             >
               <Wand2 size={13} /> Generate from prompt
             </Button>
             <DropdownMenu open={templatesOpen} onOpenChange={setTemplatesOpen}>
               <DropdownMenuTrigger
                 render={
-                  <Button type="button" size="sm" disabled={busy} className="gap-1.5" />
+                  <Button type="button" size="sm" disabled={busy} className="h-8 gap-1.5 rounded-xl px-3.5 text-[12px] shadow-sm" />
                 }
               >
                 <Plus size={13} /> New workflow <ChevronDown size={11} className="opacity-70" />
@@ -346,6 +355,57 @@ export function GraphHome({
             </article>
           ))}
         </div>
+
+        <section className="mt-8">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-normal text-primary">
+                <Bot size={13} /> Bots in Workflows — Examples
+              </div>
+              <p className="mt-0.5 text-[11.5px] text-muted-foreground">
+                Drop any saved Bot into a graph with <kbd className="rounded border border-white/15 bg-white/[0.05] px-1 py-0.5 text-[10px] font-medium text-foreground">Tab</kbd> or <kbd className="rounded border border-white/15 bg-white/[0.05] px-1 py-0.5 text-[10px] font-medium text-foreground">Ctrl+Tab</kbd>, wire data or gates into it, then pick your Bot in the node inspector.
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 grid gap-2.5 md:grid-cols-3">
+            {BOT_WORKFLOW_EXAMPLES.map((example) => (
+              <button
+                key={example.templateId}
+                type="button"
+                disabled={busy}
+                onClick={() => void beginFromTemplate(example.templateId)}
+                className="glass-card-subtle group flex cursor-pointer flex-col rounded-2xl border border-white/10 p-4 text-left transition-[color,background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-white/[0.04] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                    <Sparkles size={10} /> {example.badge}
+                  </span>
+                  <span className="flex items-center gap-1 text-[10.5px] font-medium text-muted-foreground transition-colors group-hover:text-primary">
+                    Try example <ArrowRight size={11} />
+                  </span>
+                </div>
+                <span className="mt-2.5 text-[13px] font-semibold tracking-tight text-foreground">
+                  {example.title}
+                </span>
+                <span className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                  {example.summary}
+                </span>
+                <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-white/[0.06] pt-2.5">
+                  {example.steps.map((step, i) => (
+                    <span key={step} className="inline-flex items-center gap-1 text-[10px] text-foreground/80">
+                      <span className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-medium">
+                        {step}
+                      </span>
+                      {i < example.steps.length - 1 && (
+                        <ArrowRight size={9} className="text-muted-foreground/60" />
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
 
         <section className="mt-8">
           <h2 className="text-[11px] font-semibold tracking-normal text-muted-foreground">Start from a template</h2>

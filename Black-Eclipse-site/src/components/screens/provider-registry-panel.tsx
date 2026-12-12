@@ -234,7 +234,7 @@ function ProviderRegistryRow({
         <div className="min-w-0">
           <p className="text-[11px] font-semibold text-foreground flex items-center gap-1.5 flex-wrap">
             {provider.name}
-            <span className="text-[10px] font-bold tracking-normal text-muted-foreground/70">{TIER_LABEL[meta.tier]}</span>
+            <span className="text-[10px] font-medium tracking-normal text-muted-foreground/70">{TIER_LABEL[meta.tier]}</span>
           </p>
           <p className="text-[10px] text-primary/90 mt-0.5">{meta.purpose}</p>
           {meta.usedBy.length > 0 && (
@@ -490,7 +490,7 @@ export function ProviderRegistry({
       if (groupRows.length === 0) return null;
       return (
         <div key={group}>
-          <p className="px-4 pt-3 pb-1 text-[10px] tracking-normal font-bold text-muted-foreground/70">
+          <p className="px-4 pt-3 pb-1 text-[10px] tracking-normal font-medium text-muted-foreground/70">
             {group}
           </p>
           <div className="divide-y divide-border/10">{groupRows.map(renderRow)}</div>
@@ -509,7 +509,7 @@ export function ProviderRegistry({
       ) : (
         <AlertCircle size={11} className="text-amber-400 shrink-0" />
       )}
-      <span className={cn("text-[10px] tracking-normal font-bold", tone === "ok" ? "text-emerald-400/90" : "text-amber-400/90")}>
+      <span className={cn("text-[10px] tracking-normal font-medium", tone === "ok" ? "text-emerald-400/90" : "text-amber-400/90")}>
         {label}
       </span>
       <span className="text-[10px] text-muted-foreground/60">{count}</span>
@@ -520,7 +520,7 @@ export function ProviderRegistry({
     <div className="rounded-2xl border border-border/20 glass-card overflow-hidden">
       <div className="px-4 py-3 border-b border-border/10 flex items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] tracking-normal font-bold text-primary flex items-center gap-1.5">
+          <p className="text-[10px] tracking-normal font-medium text-primary flex items-center gap-1.5">
             <Plug size={11} /> {title}
           </p>
           <p className="text-[10px] text-muted-foreground mt-0.5">
@@ -649,7 +649,7 @@ export function ProviderKeyEditor({ envVar, label, onChanged }: { envVar: string
             <span className="text-[10px] font-mono text-muted-foreground/60">{envVar}</span>
             <span
               className={cn(
-                "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold border",
+                "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium border",
                 configured
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                   : "border-border/40 text-muted-foreground"
@@ -736,7 +736,7 @@ export function InvestorEyeSources() {
   return (
     <div className="rounded-2xl border border-border/20 glass-card overflow-hidden">
       <div className="px-4 py-3 border-b border-border/10">
-        <p className="text-[10px] tracking-normal font-bold text-primary flex items-center gap-1.5">
+        <p className="text-[10px] tracking-normal font-medium text-primary flex items-center gap-1.5">
           <Plug size={11} /> Investor Eye event sources
         </p>
         <p className="text-[10px] text-muted-foreground mt-0.5">

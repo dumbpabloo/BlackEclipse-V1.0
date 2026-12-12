@@ -53,7 +53,7 @@ export function DemoDataBanner({ onChanged }: { onChanged?: () => void }) {
       'mb-4 flex flex-wrap items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-xs',
       'border-sky-500/20 bg-sky-500/[0.06]',
     )}>
-      <span className="flex shrink-0 items-center gap-1.5 font-bold text-sky-400">
+      <span className="flex shrink-0 items-center gap-1.5 font-medium text-sky-400">
         <Database size={12} /> DEMO DATA
       </span>
       <p className="min-w-0 flex-1 text-muted-foreground">
@@ -66,7 +66,7 @@ export function DemoDataBanner({ onChanged }: { onChanged?: () => void }) {
           type="button"
           onClick={clear}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-[10px] font-bold text-rose-400 transition-[color,background-color,border-color,opacity,transform] hover:bg-rose-500/20 disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-[10px] font-medium text-rose-400 transition-[color,background-color,border-color,opacity,transform] hover:bg-rose-500/20 disabled:opacity-50 cursor-pointer"
         >
           <Trash2 size={11} /> {busy ? 'Removing…' : 'Remove demo data'}
         </button>

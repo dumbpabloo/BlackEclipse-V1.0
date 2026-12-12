@@ -91,14 +91,14 @@ export function MonthCalendarCard({ trades, onSelectDay }: MonthCalendarCardProp
             </span>
             {stats.rAvailable && (
               <span className={cn(
-                'rounded-lg px-2 py-1 font-mono text-[10px] font-bold tabular-nums',
+                'rounded-lg px-2 py-1 font-mono text-[10px] font-medium tabular-nums',
                 stats.netR >= 0 ? 'cal-cell--pos' : 'cal-cell--neg',
               )}>
                 {fmtR(stats.netR)}
               </span>
             )}
             <span className={cn(
-              'rounded-lg px-2 py-1 font-mono text-[10px] font-bold tabular-nums',
+              'rounded-lg px-2 py-1 font-mono text-[10px] font-medium tabular-nums',
               stats.netPnl >= 0 ? 'cal-cell--pos' : 'cal-cell--neg',
             )}>
               {fmtMoney(stats.netPnl)}
@@ -112,7 +112,7 @@ export function MonthCalendarCard({ trades, onSelectDay }: MonthCalendarCardProp
             >
               <ChevronLeft size={13} />
             </button>
-            <span className="min-w-[104px] text-center font-mono text-[10px] font-bold text-foreground">{monthLabel}</span>
+            <span className="min-w-[104px] text-center font-mono text-[10px] font-medium text-foreground">{monthLabel}</span>
             <button
               onClick={goNext}
               aria-label="Next month"

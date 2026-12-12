@@ -63,8 +63,10 @@ import { EffortControl } from './effort-control';
 import { ApprovalCard } from './approval-card';
 import { ClarificationCard } from './clarification-card';
 import { MessageQueue } from './message-queue';
-import { GoalBar } from './goal-bar';
 import { useMessageQueue } from '@/lib/chat/use-message-queue';
+import { useGoalRunning } from '@/lib/harness/use-goal-running';
+import { pauseGoal } from '@/lib/harness/clients/autonomy-browser';
+import { notifyGoalsChanged } from '@/lib/harness/goals-events';
 import { useEditorContext } from '@/lib/chat/use-editor-context';
 import { clearEditorContext, editorContextLabel, formatEditorContext } from '@/lib/chat/editor-context';
 
@@ -238,6 +240,10 @@ export function ChatDock({
   const sessionIdRef = useRef<string>('dock-temp');
   const [dockSessionId, setDockSessionId] = useState<string>('dock-temp');
   const [pickerMode, setPickerMode] = useState<'all' | 'images' | null>(null);
+  // A goal turn is a background task; mirror it so the send button is Pause.
+  const goalRun = useGoalRunning(dockSessionId);
+  const goalActive = goalRun.running;
+  const composerBusy = busy || goalActive;
 
   // Insert a token (`/` or `@`) at the end of the draft and keep focus.
   const insertToken = (token: string) => {
@@ -623,7 +629,7 @@ export function ChatDock({
     // each reply completes, in the order the prompts were typed. A queued prompt
     // carries the editor snapshot inline because the queue has no hidden field;
     // the drain then sends exactly what the bubble shows.
-    if (busy || messageQueue.sizeFor(sessionIdRef.current) > 0) {
+    if (composerBusy || messageQueue.sizeFor(sessionIdRef.current) > 0) {
       const queued = context ? `${question}\n\n${context}` : question;
       if (messageQueue.enqueue(queued, undefined, sessionIdRef.current)) {
         setQuery('');
@@ -646,6 +652,11 @@ export function ChatDock({
   };
 
   const cancel = () => {
+    // A goal is paused, not cancelled: its turn is a background task.
+    if (!agentRun.active && goalRun.goal) {
+      void pauseGoal(goalRun.goal.id, 'chat dock').finally(() => notifyGoalsChanged());
+      return;
+    }
     agentRun.cancel();
   };
 
@@ -707,12 +718,12 @@ export function ChatDock({
   // A draft is sendable whether or not a reply is running: while busy the send
   // action queues it instead of dropping it.
   const canSend = query.trim().length > 0 || Boolean(editorContext);
-  const canQueue = busy && canSend;
+  const canQueue = composerBusy && canSend;
 
   /** Promote a queued prompt and interrupt the current reply so it runs next. */
   const runQueuedNext = (id: string) => {
     messageQueue.promote(id);
-    if (busy) void cancel();
+    if (composerBusy) void cancel();
   };
 
   const dock = hostVisible && visible && mounted && typeof document !== 'undefined' && createPortal(
@@ -735,7 +746,7 @@ export function ChatDock({
             onPointerDown={onPillPointerDown}
             style={pillPos ? { left: pillPos.x, top: pillPos.y, right: 'auto', bottom: 'auto' } : undefined}
             className={cn(
-              'fixed z-[90] inline-flex touch-none select-none items-center gap-2 rounded-full border border-white/12 dark:border-white/8 glass-card px-3.5 py-2 text-xs font-bold text-muted-foreground shadow-2xl shadow-black/50 transition-colors hover:text-primary',
+              'fixed z-[90] inline-flex touch-none select-none items-center gap-2 rounded-full border border-white/12 dark:border-white/8 glass-card px-3.5 py-2 text-xs font-medium text-muted-foreground shadow-2xl shadow-black/50 transition-colors hover:text-primary',
               pillPos ? 'cursor-grab active:cursor-grabbing' : 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 ml-auto cursor-grab active:cursor-grabbing md:bottom-4',
             )}
             title="Drag to move · click to expand"
@@ -832,9 +843,6 @@ export function ChatDock({
           onRunNow={runQueuedNext}
           onClear={() => messageQueue.clear(sessionIdRef.current)}
         />
-
-        {/* W4: the active goal / loop status strip, above the composer. */}
-        <GoalBar sessionId={dockSessionId} />
 
         {/* Composer — always visible, bottom-centre. */}
         <div
@@ -941,7 +949,7 @@ export function ChatDock({
                   <span>Skills</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => insertToken('@')}>
-                  <span aria-hidden className="flex h-[15px] w-[15px] shrink-0 items-center justify-center font-mono text-sm">@</span>
+                  <span aria-hidden className="flex h-4 w-4 shrink-0 items-center justify-center font-mono text-sm">@</span>
                   <span>Mention</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -994,7 +1002,7 @@ export function ChatDock({
                 className="h-9 w-9"
                 iconSize={17}
               />
-              {!voiceActive && (busy ? (
+              {!voiceActive && (composerBusy ? (
                 <>
                   {canQueue && (
                     <button

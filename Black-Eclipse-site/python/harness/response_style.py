@@ -114,14 +114,32 @@ _MODULES: tuple[DesignModule, ...] = (
             "A chart block IS the drawing: put the data in the block and let the "
             "engine draw it. A computed series is drawn here too: a backtest is "
             "its equity curve, with a drawdown panel beside it — not a table of "
-            "trades. For a short series use `series`; for a named market "
-            "series use `dataSource` (symbol + optional interval/start/end/field) "
-            "so 250 prices never travel in the message. Use `financial_chart` "
-            "only when the user named a symbol and wants the live terminal view. "
+            "trades.\n"
+            "ONE AXIS, ONCE. In the simple form declare the x axis ONCE at chart "
+            "level with `categories`, then give each series only `name` and "
+            "`data`, index-aligned to those categories. Never repeat the axis "
+            "array inside every series, and never put an `x` on a simple-form "
+            "series. A repeated 131-date axis eight times is 1,048 numbers that "
+            "the fence does not need — and the message that carries them gets "
+            "truncated, which loses the WHOLE document, not just the chart.\n"
+            "PREFER A NAMED SOURCE. For a market series use `dataSource` "
+            "(`symbol` + optional `market`/`interval`/`start`/`end`/`field`) so "
+            "the engine fetches the bars; a chart that spells out 250 prices is a "
+            "long message, and a long message gets truncated. Use `quant`/`ml` "
+            "for a stored figure. Use `financial_chart` only when the user named "
+            "a symbol and wants the live terminal view.\n"
+            "BUDGET. Treat ~400 inline numbers per document as the practical "
+            "ceiling — across ALL blocks, not per chart. Beyond that, fetch or "
+            "reference the data instead of retyping it, and trim points rather "
+            "than risk a cut fence.\n"
+            "`series.weight` is optional visual emphasis in [0,1] — it is never a "
+            "probability or a size. Omit it entirely when there is no emphasis to "
+            "convey; 3 is invalid (it would drop that block).\n"
             "A linear regression is a `regression` mark (or `chartType: "
             "\"regression\"`); never fit the line yourself. Use `panels`/`marks` "
             "for anything the simple kinds cannot express (violin, box, Gantt, "
-            "funnel, dual axis). 3D is a MARK, not a `chartType`: use a `surface` "
+            "funnel, dual axis); a mark carries `x` only when its axis differs "
+            "from its siblings'. 3D is a MARK, not a `chartType`: use a `surface` "
             "mark for a grid (`x` + `y` + a flat row-major `z`, or a `matrix`) or "
             "a `scatter3d` mark for a point cloud (`x` + `y` + `z`). Carry "
             "`source`/`asOf`, and put a tool's "
@@ -141,6 +159,23 @@ _MODULES: tuple[DesignModule, ...] = (
                             "asOf": "2025-09-30",
                             "categories": ["Cloud", "Services", "Hardware"],
                             "series": [{"name": "Revenue ($M)", "data": [120, 180, 90]}],
+                        }
+                    ]
+                },
+            ),
+            (
+                "Two series sharing ONE axis declaration (the axis is never repeated)",
+                {
+                    "blocks": [
+                        {
+                            "type": "chart",
+                            "chartType": "line",
+                            "title": "Momentum vs benchmark",
+                            "categories": ["06-01", "06-02", "06-03", "06-04"],
+                            "series": [
+                                {"name": "Momentum", "data": [101.2, 102.4, 101.9, 103.1]},
+                                {"name": "Benchmark", "data": [100.0, 100.6, 100.4, 101.0]},
+                            ],
                         }
                     ]
                 },

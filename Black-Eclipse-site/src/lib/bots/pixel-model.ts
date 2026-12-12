@@ -4,12 +4,10 @@
 // so a custom character can never render broken. A bot id always produces the
 // same character, and a stored spec round-trips through JSON.
 //
-// Rendering is handled by `components/bots/pixel-avatar.tsx`. It draws smooth
-// vector portraits (128×128 viewBox) directly from this spec: the part indices
-// select face/hair/eye/outfit geometry rather than a bitmap. The 64×64 role
-// grids in `pixel-art.ts` remain as the authoring/determinism test surface but
-// are no longer what the UI paints. No artwork files are loaded, so the portrait
-// works anywhere a bot appears and costs no image request.
+// Rendering is handled by `components/bots/pixel-avatar.tsx`, which compiles
+// the 64×64 role grids in `pixel-art.ts` into crisp per-colour SVG paths. No
+// artwork files are loaded, so the portrait works anywhere a bot appears and
+// costs no image request.
 
 import { createRng, hashString, mulberry32 } from './ghost';
 

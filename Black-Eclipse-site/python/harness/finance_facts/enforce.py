@@ -26,6 +26,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from .quality import is_market_label
+
 # Phrases that already disclose an ambiguity/conflict, so we do not add a second.
 _HONESTY_MARKERS = (
     "ambiguous", "not stated", "unclear", "sources disagree", "disagree",
@@ -232,6 +234,50 @@ def _metric_named(answer_lowered: str, metric: str) -> bool:
     return any(probe and probe in answer_lowered for probe in {human, spaced})
 
 
+def _metric_labels(analysis: dict[str, Any]) -> dict[str, str]:
+    """A display name per metric key, so a caveat never reads `: :`.
+
+    The recorded fact carries the raw label and the resolved definition; either
+    may be empty, so fall back to the other rather than emitting a bare colon.
+    """
+    labels: dict[str, str] = {}
+    for fact in analysis.get("facts") or []:
+        if not isinstance(fact, dict):
+            continue
+        metric = str(fact.get("metric") or "").strip()
+        definition = str(fact.get("definition") or "").strip()
+        name = metric or definition
+        if not name:
+            continue
+        for key in {metric.lower(), definition.lower()}:
+            if key:
+                labels.setdefault(key, name)
+    return labels
+
+
+def _complete_market_metrics(analysis: dict[str, Any]) -> set[str]:
+    """Metrics whose recorded fact is a market observation and otherwise complete.
+
+    A price/OHLCV bar needs no accounting definition, so an exclusion caused only
+    by the definition gate must not produce a definition caveat. A market fact
+    that still fails another gate (period, freshness, evidence…) is NOT skipped.
+    """
+    complete: set[str] = set()
+    for fact in analysis.get("facts") or []:
+        if not isinstance(fact, dict):
+            continue
+        metric = str(fact.get("metric") or "").strip()
+        definition = fact.get("definition")
+        if not is_market_label(metric, definition):
+            continue
+        if fact.get("exclusions"):
+            continue
+        for key in (metric, str(definition or "")):
+            if key:
+                complete.add(key.lower())
+    return complete
+
+
 def _mentions_metric(answer_lowered: str, metric: str) -> bool:
     """Whether the answer asserts a number for this metric.
 
@@ -286,11 +332,21 @@ def enforce_finance_answer(
             result.required_disclosures.append(f"sources disagree on {metric}")
 
     # 3. An asserted, excluded metric with no conflict is still owed a disclosure,
-    #    UNLESS the answer already discloses it in the same sentence.
+    #    UNLESS the answer already discloses it in the same sentence. A market
+    #    observation (a price/OHLCV bar) has no accounting definition to resolve,
+    #    so a definition-only exclusion on an otherwise complete fact is a false
+    #    positive — do not caveat it.
+    complete_market = _complete_market_metrics(analysis)
+    labels = _metric_labels(analysis)
     for metric in result.presented_excluded:
+        if metric.lower() in complete_market:
+            continue
         if not _answer_discloses(answer, metric):
+            name = labels.get(metric.lower()) or metric
+            if not name:
+                continue
             result.required_disclosures.append(
-                f"{metric}: its accounting definition or provenance is unresolved"
+                f"{name}: its accounting definition or provenance is unresolved"
             )
 
     # 4. A stated figure that contradicts the run's own admissible fact is not a

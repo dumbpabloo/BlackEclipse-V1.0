@@ -46,6 +46,13 @@ members:
     capabilities: [quant, strategy]
     tools:
       - trading_team_review
+      - trading_team_create_candidate
+      - list_strategies
+      - get_strategy
+      - run_backtest
+      - run_walk_forward
+      - run_monte_carlo
+      - run_robustness_analysis
       - read_run_output
       - app_api_get
     instructions: |

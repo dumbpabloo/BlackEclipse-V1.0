@@ -610,6 +610,10 @@ def reproduce_method(
     dataset_id: str | None = None,
     dataset_version: str | None = None,
     tolerance: float = 0.25,
+    hypothesis_id: str | None = None,
+    parent_reproduction_id: str | None = None,
+    acceptance_criteria: dict[str, Any] | None = None,
+    lane: str = "full",
 ) -> dict[str, Any]:
     """Run a known method and record the result. Never claims a trading edge."""
     try:
@@ -675,22 +679,52 @@ def reproduce_method(
         "status": status,
         "observedMetrics": observed,
         "publishedBenchmark": benchmark,
-        "fidelity": fidelity,
+        "fidelity": {
+            **fidelity,
+            **({
+                "lineage": {
+                    "hypothesisId": hypothesis_id,
+                    "parentReproductionId": parent_reproduction_id,
+                    "lane": lane,
+                },
+            } if (hypothesis_id or parent_reproduction_id or lane != "full") else {}),
+            **({"acceptanceCriteria": acceptance_criteria} if acceptance_criteria else {}),
+        },
         "datasetId": dataset_id,
         "datasetVersion": dataset_version,
     }
     return store.save_reproduction(record)
 
 
-def validate_reproduction(store: Any, reproduction_id: str) -> dict[str, Any]:
+def validate_reproduction(
+    store: Any,
+    reproduction_id: str,
+    *,
+    acceptance_criteria: dict[str, Any] | None = None,
+    hypothesis_id: str | None = None,
+    trial_count: int | None = None,
+    survivorship_verified: bool | None = None,
+    parameter_perturbation: dict[str, Any] | None = None,
+    cost_stress: dict[str, Any] | None = None,
+    regime_breakdown: dict[str, Any] | list[dict[str, Any]] | None = None,
+    portfolio_context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Apply the checks that are actually possible for this reproduction."""
     rep = store.get_reproduction(reproduction_id)
     observed = rep.get("observedMetrics") or {}
+    fidelity = rep.get("fidelity") or {}
+    lineage = fidelity.get("lineage") or {}
+    lane = str(lineage.get("lane") or "full").lower()
     checks: list[dict[str, Any]] = []
 
     def add(name: str, status: str, detail: str, evidence: Any = None) -> None:
         checks.append({"check": name, "status": status, "detail": detail,
                        "evidence": evidence})
+
+    if lane == "exploratory":
+        add("workflow_lane", "fail",
+            "EXPLORATORY / UNVALIDATED lane cannot pass full validation or enter Governance",
+            {"lane": lane})
 
     observations = int(observed.get("observations") or 0)
     add("data_integrity",
@@ -728,11 +762,102 @@ def validate_reproduction(store: Any, reproduction_id: str) -> dict[str, Any]:
 
     add("reproducibility", "pass",
         "the estimator is deterministic for the same inputs and parameters")
-    add("multiple_testing", "not_checked",
-        "the number of methods compared in this research session must be supplied "
-        "to the multiple-testing engine")
-    add("cost_impact", "not_checked",
-        "reproduction is an estimator test; trading costs belong to the adaptation")
+
+    # Cross-run trial lineage & multiple testing
+    resolved_hid = hypothesis_id or lineage.get("hypothesisId")
+    linked_trials = 0
+    if resolved_hid and hasattr(store, "list_reproductions"):
+        for other in store.list_reproductions(rep["methodId"]):
+            other_hid = ((other.get("fidelity") or {}).get("lineage") or {}).get("hypothesisId")
+            if other_hid == resolved_hid:
+                linked_trials += 1
+    cumulative_trials = max(linked_trials, int(trial_count or 0))
+    if cumulative_trials > 0:
+        add("multiple_testing", "pass",
+            f"cumulative trial count is {cumulative_trials}"
+            + (f" under hypothesis {resolved_hid}" if resolved_hid else ""),
+            {"hypothesisId": resolved_hid, "cumulativeTrials": cumulative_trials,
+             "linkedReproductions": linked_trials})
+    else:
+        add("multiple_testing", "not_checked",
+            "the number of methods compared in this research session must be supplied "
+            "to the multiple-testing engine")
+
+    if cost_stress is not None:
+        survives = cost_stress.get("survives")
+        if survives is None and cost_stress.get("netReturn") is not None:
+            survives = float(cost_stress["netReturn"]) > 0
+        mult = cost_stress.get("multiplier", 2.0)
+        add("cost_impact", "pass" if survives else "fail",
+            f"cost stress at {mult}x slippage/spread: {'survived' if survives else 'failed'}",
+            cost_stress)
+    else:
+        add("cost_impact", "not_checked",
+            "reproduction is an estimator test; trading costs belong to the adaptation")
+
+    # Optional survivorship / PIT universe bias audit
+    criteria = acceptance_criteria or fidelity.get("acceptanceCriteria")
+    if survivorship_verified is not None or (criteria and criteria.get("requireSurvivorshipVerified")):
+        if survivorship_verified is True:
+            add("data_bias_audit", "pass",
+                "point-in-time universe membership and survivorship verified")
+        else:
+            add("data_bias_audit", "warn",
+                "SURVIVORSHIP_UNVERIFIED: point-in-time universe / delistings not verified")
+
+    # Optional fragility & regime stress checks
+    if parameter_perturbation is not None:
+        stable = parameter_perturbation.get("stable")
+        if stable is None and parameter_perturbation.get("maxDrop") is not None:
+            stable = float(parameter_perturbation["maxDrop"]) <= 0.25
+        add("parameter_perturbation", "pass" if stable else "warn",
+            "parameter perturbation stability " + ("passed" if stable else "showed fragility"),
+            parameter_perturbation)
+
+    if regime_breakdown is not None:
+        items = list(regime_breakdown.values()) if isinstance(regime_breakdown, dict) else list(regime_breakdown)
+        positive = sum(
+            1 for item in items
+            if isinstance(item, dict) and (
+                item.get("positive") is True
+                or (item.get("sharpe") is not None and float(item["sharpe"]) > 0)
+                or (item.get("skill") is not None and float(item["skill"]) > 0)
+            )
+        )
+        total = len(items)
+        ratio = positive / total if total else 0.0
+        add("regime_stability", "pass" if (total > 0 and ratio >= 0.5) else "warn",
+            f"{positive}/{total} regimes positive",
+            {"positive": positive, "total": total, "regimes": regime_breakdown})
+
+    if portfolio_context is not None:
+        corr = portfolio_context.get("maxCorrelationToApproved")
+        redundant = corr is not None and float(corr) > 0.85
+        add("portfolio_context", "warn" if redundant else "pass",
+            (f"high correlation ({corr:.2f}) to an already-approved method"
+             if redundant else "turnover, capacity, and correlation context recorded"),
+            portfolio_context)
+
+    # Pre-registered acceptance criteria gate
+    if criteria:
+        failed_rules: list[str] = []
+        if criteria.get("minObservations") is not None and observations < int(criteria["minObservations"]):
+            failed_rules.append(f"observations {observations} < {criteria['minObservations']}")
+        if criteria.get("maxRelativeParamChange") is not None:
+            if change is None or change > float(criteria["maxRelativeParamChange"]):
+                failed_rules.append(f"relativeParamChange {change} > {criteria['maxRelativeParamChange']}")
+        if criteria.get("minOosSkill") is not None:
+            skill = oos.get("skill")
+            if skill is None or float(skill) < float(criteria["minOosSkill"]):
+                failed_rules.append(f"oosSkill {skill} < {criteria['minOosSkill']}")
+        if criteria.get("maxTrials") is not None and cumulative_trials > int(criteria["maxTrials"]):
+            failed_rules.append(f"cumulativeTrials {cumulative_trials} > {criteria['maxTrials']}")
+        if criteria.get("requireSurvivorshipVerified") and survivorship_verified is not True:
+            failed_rules.append("survivorship not verified (SURVIVORSHIP_UNVERIFIED)")
+        add("acceptance_criteria", "fail" if failed_rules else "pass",
+            "pre-registered acceptance criteria "
+            + (f"failed: {'; '.join(failed_rules)}" if failed_rules else "passed"),
+            {"criteria": criteria, "failures": failed_rules})
 
     failures = [c for c in checks if c["status"] == "fail"]
     unchecked = [c for c in checks if c["status"] == "not_checked"]
@@ -742,13 +867,19 @@ def validate_reproduction(store: Any, reproduction_id: str) -> dict[str, Any]:
         overall = "incomplete"
     else:
         overall = "pass"
-    validation = {
+    validation: dict[str, Any] = {
         "reproductionId": reproduction_id,
         "methodId": rep["methodId"],
         "status": overall,
         "checks": checks,
         "note": "A pass is a statement about the checks performed, not a profit claim.",
     }
+    if lane == "exploratory":
+        validation["lane"] = "exploratory"
+        validation["exploratoryLabel"] = "EXPLORATORY / UNVALIDATED"
+    if resolved_hid:
+        validation["hypothesisId"] = resolved_hid
+        validation["cumulativeTrials"] = cumulative_trials
     saved = store.save_validation(reproduction_id, validation)
     return {"validation": validation, "reproduction": saved}
 

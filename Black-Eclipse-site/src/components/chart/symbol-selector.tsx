@@ -147,14 +147,14 @@ export function SymbolSelector({
           )}
         >
           <span className="flex min-w-0 flex-col">
-            <span className="font-mono text-[11px] font-bold text-foreground">{s.symbol}</span>
+            <span className="font-mono text-[11px] font-medium text-foreground">{s.symbol}</span>
             <span className="truncate text-[10px] text-muted-foreground">{s.name}</span>
           </span>
           <span className="ml-2 flex shrink-0 items-center gap-1.5">
             {s.price != null && s.price > 0 && (
               <span className="font-mono text-[10px] text-muted-foreground">{s.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
             )}
-            {showMarket && <span className="rounded bg-accent/40 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">{s.marketId}</span>}
+            {showMarket && <span className="rounded bg-accent/40 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{s.marketId}</span>}
           </span>
         </div>
       ))}
@@ -167,7 +167,7 @@ export function SymbolSelector({
               onMouseDown={(e) => { e.preventDefault(); chartTyped(); }}
               className="mt-1 w-full rounded-lg bg-primary/15 px-2 py-1.5 text-left text-[10px] text-foreground hover:bg-primary/25"
             >
-              Chart <span className="font-mono font-bold">{rawSymbol}</span>
+              Chart <span className="font-mono font-medium">{rawSymbol}</span>
               <span className="ml-1 text-muted-foreground">on {rawMarket}</span>
             </button>
           )}
@@ -182,7 +182,7 @@ export function SymbolSelector({
           onMouseDown={(e) => { e.preventDefault(); chartTyped(); }}
           className="mt-0.5 w-full rounded-lg px-2 py-1 text-left text-[10px] text-muted-foreground hover:bg-accent/50 hover:text-foreground"
         >
-          Chart <span className="font-mono font-bold text-foreground">{rawSymbol}</span> on {rawMarket} ↵
+          Chart <span className="font-mono font-medium text-foreground">{rawSymbol}</span> on {rawMarket} ↵
         </button>
       )}
     </div>
@@ -209,7 +209,7 @@ export function SymbolSelector({
           }}
           placeholder={placeholder}
           spellCheck={false}
-          className={cn('bg-transparent font-mono font-bold text-foreground outline-none placeholder:text-muted-foreground/50', compact ? 'w-24 text-[10px]' : 'w-32 text-[11px]')}
+          className={cn('bg-transparent font-mono font-medium text-foreground outline-none placeholder:text-muted-foreground/50', compact ? 'w-24 text-[10px]' : 'w-32 text-[11px]')}
         />
         {loading && <span className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground/70" />}
       </div>

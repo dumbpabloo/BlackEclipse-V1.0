@@ -110,23 +110,23 @@ export function JournalSettings({ onChanged }: { onChanged?: () => void }) {
           <div className="flex flex-col gap-6 p-5">
             {/* Profile */}
             <section>
-              <h3 className="mb-3 text-[10px] tracking-normal font-bold text-muted-foreground">Trader</h3>
+              <h3 className="mb-3 text-[10px] tracking-normal font-medium text-muted-foreground">Trader</h3>
               {profile ? (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <label className="flex flex-col gap-1">
-                    <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Name</span>
+                    <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Name</span>
                     <input value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} className={inputCls} />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Currency</span>
+                    <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Currency</span>
                     <input value={profile.currency} onChange={(e) => setProfile({ ...profile, currency: e.target.value.toUpperCase() })} className={inputCls} />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Account Size</span>
+                    <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Account Size</span>
                     <input type="number" step="any" value={profile.accountSize} onChange={(e) => setProfile({ ...profile, accountSize: Number(e.target.value) })} className={inputCls} />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Risk / Trade</span>
+                    <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Risk / Trade</span>
                     <div className="flex items-center gap-2">
                       <input type="number" step="0.1" min={0} value={(profile.riskPerTrade * 100).toFixed(2)} onChange={(e) => setProfile({ ...profile, riskPerTrade: Number(e.target.value) / 100 })} className={inputCls} />
                       <span className="text-xs text-muted-foreground">%</span>
@@ -141,18 +141,18 @@ export function JournalSettings({ onChanged }: { onChanged?: () => void }) {
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground italic">Loading…</p>
+                <p className="text-xs text-muted-foreground">Loading…</p>
               )}
             </section>
 
             {/* Accounts */}
             <section>
-              <h3 className="mb-3 text-[10px] tracking-normal font-bold text-muted-foreground">Trading Accounts</h3>
+              <h3 className="mb-3 text-[10px] tracking-normal font-medium text-muted-foreground">Trading Accounts</h3>
               <div className="flex flex-col gap-2">
                 {accounts.map((a) => (
                   <div key={a.id} className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-foreground truncate">{a.name}{a.broker ? <span className="text-muted-foreground font-normal"> · {a.broker}</span> : null}</p>
+                      <p className="text-xs font-medium text-foreground truncate">{a.name}{a.broker ? <span className="text-muted-foreground font-normal"> · {a.broker}</span> : null}</p>
                       <p className="font-mono text-[10px] text-muted-foreground">{a.currency} · start {a.initialBalance.toLocaleString()}</p>
                     </div>
                     <button onClick={() => void removeAccount(a.id)} className="text-muted-foreground hover:text-rose-400 transition-colors cursor-pointer" title="Delete account">
@@ -160,7 +160,7 @@ export function JournalSettings({ onChanged }: { onChanged?: () => void }) {
                     </button>
                   </div>
                 ))}
-                {accounts.length === 0 && <p className="text-[11px] text-muted-foreground/60 italic">No accounts yet. Add one to separate P&amp;L by broker/account.</p>}
+                {accounts.length === 0 && <p className="text-[11px] text-muted-foreground/60">No accounts yet. Add one to separate P&amp;L by broker/account.</p>}
               </div>
 
               <div className={cn('mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5')}>
@@ -176,7 +176,7 @@ export function JournalSettings({ onChanged }: { onChanged?: () => void }) {
 
             {/* Broker sync */}
             <section>
-              <h3 className="mb-1 text-[10px] tracking-normal font-bold text-muted-foreground">
+              <h3 className="mb-1 text-[10px] tracking-normal font-medium text-muted-foreground">
                 Broker Connection
               </h3>
               <p className="mb-3 text-[10px] text-muted-foreground/70">

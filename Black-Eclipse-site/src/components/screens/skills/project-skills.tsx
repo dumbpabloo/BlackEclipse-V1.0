@@ -135,7 +135,7 @@ export function ProjectSkills({ isOperator }: { isOperator: boolean }) {
 
             {reviewChanges.length > 0 && reviewChanges.some((c) => c.status !== "unchanged") && (
               <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-3">
-                <p className="mb-2 text-[10px] tracking-normal font-bold text-muted-foreground">Changed-skill review</p>
+                <p className="mb-2 text-[10px] tracking-normal font-medium text-muted-foreground">Changed-skill review</p>
                 <ul className="space-y-1.5">
                   {reviewChanges.filter((c) => c.status !== "unchanged").map((c) => (
                     <li key={c.skillId} className="flex items-center justify-between gap-3 text-[10px]">
@@ -169,12 +169,12 @@ export function ProjectSkills({ isOperator }: { isOperator: boolean }) {
 
           {status.trusted.length > 0 && (
             <div className="mt-5 rounded-2xl border border-white/10 glass-card p-4">
-              <p className="text-[10px] tracking-normal font-bold text-muted-foreground mb-2">Trust decisions</p>
+              <p className="text-[10px] tracking-normal font-medium text-muted-foreground mb-2">Trust decisions</p>
               <ul className="space-y-1">
                 {trustedPager.pageItems.map((t) => (
                   <li key={t.path} className="flex items-center justify-between gap-3 text-[11px]">
                     <span className="truncate text-foreground">{t.path}</span>
-                    <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold",
+                    <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium",
                       t.trusted ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "border-border/40 text-muted-foreground")}>
                       {t.trusted ? "trusted" : "revoked"}
                     </span>
@@ -187,7 +187,7 @@ export function ProjectSkills({ isOperator }: { isOperator: boolean }) {
 
           {history.length > 0 && (
             <div className="mt-5 rounded-2xl border border-white/10 glass-card p-4">
-              <p className="mb-2 flex items-center gap-1.5 text-[10px] tracking-normal font-bold text-muted-foreground">
+              <p className="mb-2 flex items-center gap-1.5 text-[10px] tracking-normal font-medium text-muted-foreground">
                 <History size={11} /> Approval history
               </p>
               <ul className="space-y-1.5">

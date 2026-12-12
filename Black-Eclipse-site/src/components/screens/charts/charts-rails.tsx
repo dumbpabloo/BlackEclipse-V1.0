@@ -37,7 +37,7 @@ export function SymbolRail({
   return (
     <aside className="glass-card flex h-full min-h-0 flex-col rounded-xl border border-white/5">
       <div className="flex items-center justify-between px-3 py-2">
-        <h2 className="text-[10px] font-bold tracking-normal text-muted-foreground">Symbols</h2>
+        <h2 className="text-[10px] font-medium tracking-normal text-muted-foreground">Symbols</h2>
         <button
           type="button"
           onClick={onClose}
@@ -169,7 +169,7 @@ export function StudiesRail({
   return (
     <aside className="glass-card flex h-full min-h-0 flex-col rounded-xl border border-white/5">
       <div className="flex items-center justify-between px-3 py-2">
-        <h2 className="text-[10px] font-bold tracking-normal text-muted-foreground">Studies</h2>
+        <h2 className="text-[10px] font-medium tracking-normal text-muted-foreground">Studies</h2>
         <button
           type="button"
           onClick={onClose}

@@ -10,6 +10,9 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
+const { buildLooksComplete } = require("./desktop-release");
+const { describeStall, isStalled, pushTail, stallMsFromEnv } = require("./build-stall");
+
 const root = path.join(__dirname, "..", "..");
 const nextDir = path.join(root, ".next");
 const hashFile = path.join(nextDir, ".build-hash");
@@ -23,6 +26,10 @@ const hashFile = path.join(nextDir, ".build-hash");
 const BUILD_LOCK =
   process.env.BE_BUILD_LOCK_PATH || path.join(root, ".next-build.lock");
 const BUILD_WAIT_MS = 45 * 60 * 1000;
+// A build that has written nothing and printed nothing for this long is wedged,
+// not slow (see scripts/lib/build-stall.js). The lock's 45-minute backstop is
+// the wrong instrument: it cannot tell a dead compile from a busy one.
+const BUILD_STALL_MS = stallMsFromEnv(process.env.BE_BUILD_STALL_MS);
 // Node 22's default old-space ceiling is ~4 GB and this app's production graph
 // exceeds it (observed here at 4.04 GB, 6.05 GB and 8.07 GB on the same
 // source). Requiring every caller to remember NODE_OPTIONS made
@@ -259,7 +266,7 @@ function markBuilt() {
  * Returns true when a build ran, false when another build finished this exact
  * source while we were waiting, so the work was already done.
  */
-function build(options = {}) {
+async function build(options = {}) {
   const release = acquireBuildLock({
     waitMs: options.waitMs,
     onWait:
@@ -273,42 +280,196 @@ function build(options = {}) {
   if (!release) throw new Error("timed out waiting for another production build to finish");
   try {
     if (!needsBuild()) return false;
+    // A `.next` without a BUILD_ID is the corpse of a build that died mid-flight
+    // (2026-12-11: `EPERM: scandir …\.next\server\app\api\harness\runs\[id]`).
+    // `next build` cannot reuse it — the half-written tree only makes the next
+    // compile fail on Windows file locks or wedge on a corrupt Turbopack cache.
+    // Deleting it is safe: `next start` cannot serve a build with no BUILD_ID.
+    discardPartialBuild();
     // Hash the sources as they are WHEN THE BUILD STARTS. Writing the hash
     // computed at the end records edits that `next build` never compiled — a
     // file changed mid-build then looked "already built" on the next refresh,
     // and a stale chunk was promoted (the release whose Stop control was
     // missing). Recording the start hash means such a build is honestly stale.
     const startedHash = sourceHash();
-    // Turbopack, not webpack. The production webpack compile of this graph grew
-    // past a 15 GB live heap and OOM'd the updater/desktop refresh on a 16 GB
-    // host (measured 2026-11-19: "Ineffective mark-compacts near heap limit" at
-    // 12 GB and again at 15 GB), while Turbopack built the same tree in ~3 min.
-    // The only webpack-specific config is a dev chunk-load timeout, so a
-    // production Turbopack build loses nothing; `BE_BUILD_WEBPACK=1` keeps the
-    // old path available if a bundle ever needs it.
-    const bundler = process.env.BE_BUILD_WEBPACK === "1" ? "" : " --turbopack";
-    execSync(`npx next build${bundler}`, {
-      cwd: root,
-      stdio: "inherit",
-      env: {
-        ...process.env,
-        // Pin what decides WHERE the output lands, because the freshness hash
-        // below is always recorded in `.next/.build-hash`. Inheriting
-        // `NODE_ENV=development` (or a NEXT_DIST_DIR left by a live/dev session)
-        // sent the compile to `.next-dev` while marking `.next` as current, so
-        // the next refresh said "already built" and re-pinned the OLD build.
-        // Silent, and exactly the "I updated and nothing changed" report.
-        NODE_ENV: "production",
-        NEXT_DIST_DIR: ".next",
-        NODE_OPTIONS: buildNodeOptions(),
-      },
-    });
+    try {
+      await runNextBuild();
+    } catch (err) {
+      // Turbopack's production chunk merger can deadlock on a large graph at 0%
+      // CPU (vercel/next.js#97396 / #92405). Webpack compiles the same tree, just
+      // slower, so a wedge is not a dead end: discard the partial output and
+      // retry once with the webpack path. `BE_BUILD_NO_FALLBACK=1` opts out.
+      if (!shouldRetryWithWebpack(err)) throw err;
+      console.log("[build] retrying with webpack — Turbopack wedged on this graph (see docs/environments.md)");
+      discardPartialBuild();
+      await runNextBuild({ bundler: "webpack" });
+    }
     fs.mkdirSync(nextDir, { recursive: true });
     fs.writeFileSync(hashFile, startedHash);
     return true;
   } finally {
     release();
   }
+}
+
+/** Directories a compile writes into; their mtime is the cheap liveness signal. */
+const BUILD_PROGRESS_DIRS = ["build", "server", "static", "turbopack", "cache"];
+
+/**
+ * Newest mtime among the directories `next build` writes to.
+ *
+ * Directory mtime moves whenever an entry is added, removed or renamed, which a
+ * compiling Turbopack does constantly — so one `stat` per probe is enough to
+ * tell "still working" from "dead", without walking the multi-GB tree.
+ */
+function progressMarker(distDir = ".next") {
+  let newest = 0;
+  for (const rel of BUILD_PROGRESS_DIRS) {
+    try {
+      const stat = fs.statSync(path.join(root, distDir, rel));
+      if (stat.mtimeMs > newest) newest = stat.mtimeMs;
+    } catch {
+      /* not created yet */
+    }
+  }
+  return newest;
+}
+
+/** Kill a build and everything it spawned (the shell + turbopack workers). */function killBuildTree(child) {
+  if (!child || !child.pid) return;
+  try {
+    if (process.platform === "win32") {
+      execSync(`taskkill /F /T /PID ${child.pid}`, { stdio: "ignore" });
+    } else {
+      child.kill("SIGKILL");
+    }
+  } catch {
+    /* already gone */
+  }
+}
+
+/**
+ * Whether a failed build is the Turbopack wedge that webpack survives.
+ *
+ * Turbopack's production chunk merger can deadlock at 0% CPU on a large graph
+ * (vercel/next.js#97396 / #92405); webpack compiles the same tree in ~9 minutes
+ * instead of never. Only a *stall* is retried — a real compile error must surface
+ * unchanged, and `BE_BUILD_NO_FALLBACK=1` keeps the failure as-is.
+ */
+function shouldRetryWithWebpack(err) {
+  return Boolean(err && err.stalled) && process.env.BE_BUILD_NO_FALLBACK !== "1";
+}
+
+/**
+ * Compile the production bundle, killing it when it wedges.
+ *
+ * This is `spawn`, not `execSync`, for one reason: `execSync` blocks the event
+ * loop, so no timer can fire while the child runs — a watchdog could never
+ * observe a dead compile. Keeping the loop free lets the interval below sample
+ * real progress and end a wedged build in minutes instead of waiting on the
+ * lock's 45-minute backstop.
+ */
+function runNextBuild(options = {}) {
+  const distDir = options.distDir || ".next";
+  // Turbopack, not webpack, by default. The production webpack compile of this
+  // graph grew past a 15 GB live heap and OOM'd the updater/desktop refresh on a
+  // 16 GB host (2026-11-19: "Ineffective mark-compacts near heap limit" at 12 GB
+  // and again at 15 GB) and takes ~9 minutes here, while Turbopack builds the
+  // same tree in ~3 min. `options.bundler === "webpack"` (or
+  // `BE_BUILD_WEBPACK=1`) selects the slower, working path — `build()` uses it
+  // automatically when Turbopack wedges.
+  const useWebpack = options.bundler === "webpack" || process.env.BE_BUILD_WEBPACK === "1";
+  const bundler = useWebpack ? "" : " --turbopack";
+  return new Promise((resolve, reject) => {
+    const child = spawn(`npx next build${bundler}`, {
+      cwd: root,
+      shell: true,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        ...(options.env || {}),
+        // Pin what decides WHERE the output lands, because the freshness hash
+        // is always recorded in `.next/.build-hash`. Inheriting
+        // `NODE_ENV=development` (or a NEXT_DIST_DIR left by a live/dev session)
+        // sent the compile to `.next-dev` while marking `.next` as current, so
+        // the next refresh said "already built" and re-pinned the OLD build.
+        NODE_ENV: "production",
+        NEXT_DIST_DIR: distDir,
+        NODE_OPTIONS: buildNodeOptions(options.NODE_OPTIONS),
+      },
+    });
+
+    const tail = [];
+    let lastActivity = Date.now();
+    let stalled = false;
+
+    const note = (chunk) => {
+      process.stdout.write(chunk);
+      lastActivity = Date.now();
+      pushTail(tail, chunk);
+    };
+    child.stdout.on("data", note);
+    child.stderr.on("data", note);
+
+    const probeMs = Math.max(5_000, Math.min(15_000, Math.floor(BUILD_STALL_MS / 4)));
+    const watchdog = setInterval(() => {
+      const marker = progressMarker(distDir);
+      if (marker > lastActivity) lastActivity = marker;
+      const silentFor = Date.now() - lastActivity;
+      if (!isStalled(silentFor, BUILD_STALL_MS)) return;
+      stalled = true;
+      clearInterval(watchdog);
+      console.error(describeStall({ silentForMs: silentFor, tail }));
+      killBuildTree(child);
+    }, probeMs);
+
+    child.on("error", (err) => {
+      clearInterval(watchdog);
+      reject(err);
+    });
+    child.on("close", (code) => {
+      clearInterval(watchdog);
+      if (stalled) {
+        const minutes = Math.round(BUILD_STALL_MS / 60000);
+        const error = new Error(
+          `the production build wedged (no output or file writes for ${minutes} min) and was killed — ` +
+            `the partial .next is discarded on the next build`
+        );
+        // `build()` retries with webpack on this; nothing else should treat a
+        // stall as recoverable.
+        error.stalled = true;
+        reject(error);
+        return;
+      }
+      if (code === 0) resolve();
+      else reject(new Error(`npx next build exited with code ${code}`));
+    });
+  });
+}
+
+/** Whether `.next` exists but is not a build `next start` could serve. */
+function hasPartialBuild() {
+  if (!fs.existsSync(nextDir)) return false;
+  return !buildLooksComplete(nextDir);
+}
+
+/** Delete a dead build tree so the next compile starts from nothing. */
+function discardPartialBuild() {
+  if (!hasPartialBuild()) return false;
+  console.log("[build] discarding an incomplete .next (no BUILD_ID) before compiling…");
+  try {
+    fs.rmSync(nextDir, { recursive: true, force: true });
+  } catch (err) {
+    // Windows can hold handles inside a tree a killed build touched. Say so
+    // instead of letting `next build` fail later with a confusing EPERM.
+    console.error(
+      `[build] could not remove the incomplete .next (${err && err.message ? err.message : err}); ` +
+        `close the app/build holding it and retry`
+    );
+    throw err;
+  }
+  return true;
 }
 
 /**
@@ -375,7 +536,12 @@ function sourceHash() {
     "eslint.config.mjs",
   ];
   const hash = crypto.createHash("sha256");
-  const skip = new Set(["node_modules", ".next", "generated", "__pycache__"]);
+  const skip = new Set(["node_modules", ".next", "generated", "__pycache__", "__tests__", "__mocks__"]);
+  // Tests never reach the build output, but this repo keeps 600+ `*.test.ts(x)`
+  // files under `src`. Hashing them made every test edit (and every new test the
+  // agent is required to add) invalidate the freshness hash and pay a full
+  // production compile for a byte-identical build.
+  const isTestFile = (name) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(name);
   const walk = (dir) => {
     let entries;
     try {
@@ -389,6 +555,7 @@ function sourceHash() {
         if (skip.has(e.name)) continue;
         walk(full);
       } else {
+        if (isTestFile(e.name)) continue;
         try {
           // Content, not mtime: editors that rewrite a file without changing it
           // (save-all, formatters) must not invalidate an expensive production
@@ -466,6 +633,10 @@ module.exports = {
   buildInProgress,
   buildNodeOptions,
   buildEnv,
+  hasPartialBuild,
+  discardPartialBuild,
+  runNextBuild,
+  shouldRetryWithWebpack,
   acquireBuildLock,
   nextBin,
   startServer,

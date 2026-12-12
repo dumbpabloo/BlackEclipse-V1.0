@@ -76,7 +76,7 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
             {/* The engine's cost-basis method, persisted — not a display toggle. */}
             <label
               title="Cost-basis method (saved on the fund and used by the engine)"
-              className="glass-button inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[10px] font-bold text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform]"
+              className="glass-button inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[10px] font-medium text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform]"
             >
               <RefreshCw size={10} />
               <select
@@ -88,7 +88,7 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
                   setMethodBusy(true);
                   try { await onSetCostBasis(next); } finally { setMethodBusy(false); }
                 }}
-                className="cursor-pointer bg-transparent text-[10px] font-bold text-foreground outline-none disabled:cursor-wait"
+                className="cursor-pointer bg-transparent text-[10px] font-medium text-foreground outline-none disabled:cursor-wait"
               >
                 {COST_BASIS_METHODS.map((method) => (
                   <option key={method} value={method} className="bg-neutral-900 text-foreground">{method}</option>
@@ -102,7 +102,7 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
                   ? 'Positions, cost basis and P&L come from the Python Portfolio Accounting Engine.'
                   : 'Waiting for the Python engine…'}
               className={cn(
-                'rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tracking-normal',
+                'rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium tracking-normal',
                 data.engine.source === 'engine'
                   ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300'
                   : 'border-amber-400/30 bg-amber-400/10 text-amber-300',
@@ -113,7 +113,7 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
           </div>
           <button
             onClick={() => setAddTxOpen(true)}
-            className="glass-button-add inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+            className="glass-button-add inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
           >
             <Plus size={13} /> Transaction
           </button>
@@ -151,11 +151,11 @@ export function FundWorkspace({ fund, onBack, onAddTransaction, onSetCostBasis }
 function StatChip({ label, value, tone, sub, loading }: { label: string; value: string; tone?: number; sub?: string; loading?: boolean }) {
   return (
     <div className="rounded-xl glass-card-subtle px-2.5 py-1 min-w-0">
-      <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</p>
+      <p className="text-[10px] tracking-normal font-medium text-muted-foreground">{label}</p>
       {loading ? (
         <span className="mt-0.5 block h-3.5 w-3.5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground/70" aria-hidden />
       ) : (
-        <p className={cn('font-mono text-xs font-bold truncate',
+        <p className={cn('font-mono text-xs font-medium truncate',
           tone == null ? 'text-foreground' : tone > 0 ? 'text-emerald-400' : tone < 0 ? 'text-rose-400' : 'text-muted-foreground')}>
           {value}{sub ? ` · ${sub}` : ''}
         </p>

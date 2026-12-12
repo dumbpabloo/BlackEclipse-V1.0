@@ -225,6 +225,9 @@ async def run_strategy(service: Any, definition: Any, *, run_id: str,
             "reason": str(reading.get("reason") or ""),
             "bar": reading.get("bar"),
             "indicators": reading.get("indicators") or {},
+            # Keep the raw live signal (it carries `action`) so the execute step
+            # reuses the exact reading that was ranked instead of recomputing it.
+            "reading": reading,
         })
 
     chosen = _choose(evaluations)
@@ -280,12 +283,26 @@ async def run_strategy(service: Any, definition: Any, *, run_id: str,
         ))
 
     try:
-        result = await live.run_once(
-            trial_id, gateway=gateway, symbol=chosen["symbol"],
-            automation_id=str(getattr(definition, "id", "")),
-            bot_version=int(getattr(definition, "version", 1) or 1),
-            dry_run=dry_run or mode == "shadow",
-        )
+        import inspect
+        run_once_kwargs: dict[str, Any] = {
+            "gateway": gateway,
+            "symbol": chosen["symbol"],
+            "automation_id": str(getattr(definition, "id", "")),
+            "bot_version": int(getattr(definition, "version", 1) or 1),
+            "dry_run": dry_run or mode == "shadow",
+        }
+        sig = inspect.signature(live.run_once)
+        if "max_open_positions" in sig.parameters:
+            run_once_kwargs["max_open_positions"] = int(getattr(authority, "max_open_positions", 2) or 2)
+        if "require_stop" in sig.parameters:
+            run_once_kwargs["require_stop"] = bool(getattr(authority, "require_stop", True))
+        if "precomputed_signal" in sig.parameters:
+            # `chosen` is the ranked scan row (no `action`); run_once needs the
+            # full signal payload, so hand it the raw reading kept on the row.
+            precomputed = chosen.get("reading")
+            if precomputed:
+                run_once_kwargs["precomputed_signal"] = precomputed
+        result = await live.run_once(trial_id, **run_once_kwargs)
     except Exception as exc:  # noqa: BLE001 - a refusal is a decision, not a crash
         code = getattr(exc, "code", None) or "BROKER_UNAVAILABLE"
         state = BLOCKED if code not in ("RUNTIME_UNAVAILABLE",) else FAILED

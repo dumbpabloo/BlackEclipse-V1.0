@@ -67,6 +67,12 @@ def _task_model_settings(manager: TaskManager, task: Task) -> ModelSettings:
     `metadata.modelSettings` (so a whole plan can pin a provider), then the
     env-configured default. A headless run still needs SOME provider; with none
     configured the run fails honestly rather than fabricating an answer.
+
+    A goal turn pins the operator's provider/model/base URL (a snapshot without
+    the credential, which is never persisted). Fill the key from the provider's
+    declared env var, then the task/job default, so a scheduled goal uses the
+    SAME configured credential as interactive chat instead of failing with
+    "Provider … is not configured".
     """
     override = (task.metadata or {}).get("modelSettings")
     if not (isinstance(override, dict) and override.get("provider") and override.get("model")):
@@ -74,9 +80,44 @@ def _task_model_settings(manager: TaskManager, task: Task) -> ModelSettings:
         override = (plan.metadata or {}).get("modelSettings") if plan is not None else None
     if isinstance(override, dict) and override.get("provider") and override.get("model"):
         try:
-            return ModelSettings(**override)
+            settings = ModelSettings(**override)
         except Exception:  # noqa: BLE001 - a bad override falls back to defaults
             log.warning("invalid modelSettings override", exc_info=True)
+        else:
+            if not settings.api_key:
+                # The runtime process inherits the operator's saved keys from
+                # the front door (applyStoredKeysToEnv -> child env). Resolve
+                # the key for the PINNED provider, not merely the default one.
+                from ..models import PROVIDER_CATALOG  # noqa: PLC0415
+
+                spec = PROVIDER_CATALOG.get(settings.provider)
+                env_key = os.environ.get(spec.env_var) if spec and spec.env_var else None
+                settings.api_key = (
+                    env_key
+                    or os.environ.get("HARNESS_TASK_API_KEY")
+                    or os.environ.get("HARNESS_JOB_API_KEY")
+                )
+                if not settings.api_key:
+                    # The env is a SPAWN-TIME snapshot: a key saved in Settings
+                    # after the runtime started is not in it. Ask the front door
+                    # for the vault's current key for this pinned provider, so a
+                    # goal turn does not fail with "not configured" on turn 2.
+                    from ..model_credentials import resolve_credentials  # noqa: PLC0415
+
+                    resolved = resolve_credentials(
+                        settings.provider, settings.model, settings.base_url or "",
+                    )
+                    if resolved.api_key:
+                        settings.api_key = resolved.api_key
+                        if not settings.base_url and resolved.base_url:
+                            settings.base_url = resolved.base_url
+                        if not settings.model and resolved.model:
+                            settings.model = resolved.model
+                    else:
+                        # "absent" and "undelivered" are different failures; the
+                        # builder turns this into the actionable message.
+                        settings.key_status = resolved.status
+            return settings
     return _default_model_settings()
 
 

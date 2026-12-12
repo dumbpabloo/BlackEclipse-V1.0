@@ -140,7 +140,7 @@ function CueRow({ name }: { name: SoundName }) {
         <div className="min-w-0">
           <p className="text-xs font-semibold text-foreground flex items-center gap-2">
             {def.label}
-            {customized && <span className="text-[10px] font-bold text-primary border border-primary/30 rounded-full px-1.5 py-0.5">custom</span>}
+            {customized && <span className="text-[10px] font-medium text-primary border border-primary/30 rounded-full px-1.5 py-0.5">custom</span>}
           </p>
           <p className="text-[10px] text-muted-foreground/70 mt-0.5">{def.hint}</p>
         </div>
@@ -322,7 +322,7 @@ export function SoundSettingsPanel() {
           <div className="flex items-center gap-2">
             <Volume2 size={13} className="text-primary" />
             <Label className="text-xs font-semibold">AI result voice</Label>
-            <span className="text-[10px] font-bold tracking-normal text-primary/80 border border-primary/30 rounded-full px-1.5 py-0.5">
+            <span className="text-[10px] font-medium tracking-normal text-primary/80 border border-primary/30 rounded-full px-1.5 py-0.5">
               recommended: Soft chime
             </span>
           </div>

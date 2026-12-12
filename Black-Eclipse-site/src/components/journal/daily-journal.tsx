@@ -225,14 +225,14 @@ export function DailyJournal({ date, onBack }: DailyJournalProps) {
           {/* Trades */}
           <Section title={`Trades (${trades.length})`}>
             {trades.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic">No trades recorded for this day.</p>
+              <p className="text-xs text-muted-foreground">No trades recorded for this day.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs font-mono">
                   <thead className="border-b border-white/10">
                     <tr>
                       {['Time', 'Symbol', 'Dir', 'Entry', 'Exit', 'R', 'P&L', 'Session', 'Setup', 'Emotion'].map((h) => (
-                        <th key={h} className="px-3 py-2 text-[10px] tracking-normal text-muted-foreground font-bold">{h}</th>
+                        <th key={h} className="px-3 py-2 text-[10px] tracking-normal text-muted-foreground font-medium">{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -243,12 +243,12 @@ export function DailyJournal({ date, onBack }: DailyJournalProps) {
                           {fmtClock(t.entryTime)}
                           {t.exitTime ? <span className="text-muted-foreground/50"> → {fmtClock(t.exitTime)}</span> : <span className="text-muted-foreground/50"> → open</span>}
                         </td>
-                        <td className="px-3 py-2 font-bold text-foreground">{t.symbol}</td>
+                        <td className="px-3 py-2 font-medium text-foreground">{t.symbol}</td>
                         <td className="px-3 py-2">{t.direction === 'LONG' ? <span className="text-emerald-400">LONG</span> : <span className="text-rose-400">SHORT</span>}</td>
                         <td className="px-3 py-2 text-muted-foreground">{fmtPrice(t.entry)}</td>
                         <td className="px-3 py-2 text-muted-foreground">{fmtPrice(t.exit)}</td>
-                        <td className={cn('px-3 py-2 font-bold', !hasR(t) ? 'text-muted-foreground/50' : t.rMultiple >= 0 ? 'text-emerald-400' : 'text-rose-400')}>{hasR(t) ? fmtR(t.rMultiple) : '—'}</td>
-                        <td className={cn('px-3 py-2 font-bold', t.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400')}>{fmtMoney(t.pnl)}</td>
+                        <td className={cn('px-3 py-2 font-medium', !hasR(t) ? 'text-muted-foreground/50' : t.rMultiple >= 0 ? 'text-emerald-400' : 'text-rose-400')}>{hasR(t) ? fmtR(t.rMultiple) : '—'}</td>
+                        <td className={cn('px-3 py-2 font-medium', t.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400')}>{fmtMoney(t.pnl)}</td>
                         <td className="px-3 py-2 text-muted-foreground">{t.session ?? '—'}</td>
                         <td className="px-3 py-2 text-muted-foreground">{t.setup?.name ?? '—'}</td>
                         <td className="px-3 py-2 text-muted-foreground">{t.emotion ?? '—'}</td>
@@ -292,8 +292,8 @@ export function DailyJournal({ date, onBack }: DailyJournalProps) {
 function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="rounded-2xl glass-card p-3">
-      <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</p>
-      <p className={cn('mt-1 font-mono text-sm font-bold', tone ?? 'text-foreground')}>{value}</p>
+      <p className="text-[10px] tracking-normal font-medium text-muted-foreground">{label}</p>
+      <p className={cn('mt-1 font-mono text-sm font-medium', tone ?? 'text-foreground')}>{value}</p>
     </div>
   );
 }
@@ -310,7 +310,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}</span>
+      <span className="text-[10px] tracking-normal font-medium text-muted-foreground">{label}</span>
       {children}
     </label>
   );

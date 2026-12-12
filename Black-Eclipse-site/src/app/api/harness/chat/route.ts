@@ -104,6 +104,7 @@ export async function POST(request: Request) {
           runId: newRunId(),
           command: cmdResult.command,
           ...(cmdResult.ui ? { ui: cmdResult.ui } : {}),
+          ...(cmdResult.meta?.goalId ? { goalId: cmdResult.meta.goalId } : {}),
           documentsUsed: [],
         });
       }

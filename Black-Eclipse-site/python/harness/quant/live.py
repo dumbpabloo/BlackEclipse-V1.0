@@ -598,12 +598,18 @@ class LiveStrategyService:
         symbol: str | None = None, dataset: Any = None,
         automation_id: str = "", bot_version: int | None = None,
         dry_run: bool = False,
+        max_open_positions: int | None = None,
+        require_stop: bool | None = None,
+        precomputed_signal: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         trial = self.get(trial_id)
         if trial["status"] not in ("ready", "running", "paused"):
             raise QuantError(f"live trial is {trial['status']}; it cannot run")
-        signal = await self.signal(trial_id, gateway=gateway, symbol=symbol,
-                                   dataset=dataset)
+        signal = (
+            precomputed_signal
+            if precomputed_signal is not None
+            else await self.signal(trial_id, gateway=gateway, symbol=symbol, dataset=dataset)
+        )
         action = signal["action"]
         result: dict[str, Any] = {"signal": signal, "order": None, "closed": []}
         if action == "none":
@@ -683,8 +689,8 @@ class LiveStrategyService:
                         **DEFAULT_LIMITS,
                         "maxMargin": float(trial["maxMargin"]),
                         "maxLot": max(float(trial["volume"]), 0.01),
-                        "maxOpenPositions": 2,
-                        "requireStop": True,
+                        "maxOpenPositions": int(max_open_positions) if max_open_positions is not None else 2,
+                        "requireStop": bool(require_stop) if require_stop is not None else True,
                     }
                     risk = check_order(
                         intent=payload, quote=quote, account=account,

@@ -321,7 +321,7 @@ export function MarketHeatmapWidget({ placement }: { placement?: WidgetPlacement
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-semibold text-foreground truncate">Market Heatmap</h3>
           {data && !data.empty && (
-            <span className={cn('font-mono text-[10px] font-bold', overall >= 0 ? 'text-emerald-400' : 'text-rose-400')}>
+            <span className={cn('font-mono text-[10px] font-medium', overall >= 0 ? 'text-emerald-400' : 'text-rose-400')}>
               {pctLabel(overall)}
             </span>
           )}
@@ -369,7 +369,7 @@ export function MarketHeatmapWidget({ placement }: { placement?: WidgetPlacement
               setMarket(activeMarket);
               try { window.localStorage.removeItem(storageKey); } catch { /* ignore */ }
             }}
-            className="hidden rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 px-2 py-1.5 text-[10px] font-bold tracking-wide text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer sm:block"
+            className="hidden rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 px-2 py-1.5 text-[10px] font-medium tracking-wide text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer sm:block"
             title="Follow the active market tab"
           >
             Follow tab
@@ -406,11 +406,11 @@ export function MarketHeatmapWidget({ placement }: { placement?: WidgetPlacement
 
   const body = !data ? (
     <div className="flex flex-1 items-center justify-center py-8 text-center">
-      <p className="text-xs italic text-muted-foreground/70">Loading heatmap…</p>
+      <p className="text-xs text-muted-foreground/70">Loading heatmap…</p>
     </div>
   ) : data.empty || !tree.length ? (
     <div className="flex flex-1 items-center justify-center py-8 text-center">
-      <p className="max-w-[28ch] text-xs italic text-amber-400/80">
+      <p className="max-w-[28ch] text-xs text-amber-400/80">
         No priced constituents for {marketViewName(market)} in JDDS yet.
       </p>
     </div>

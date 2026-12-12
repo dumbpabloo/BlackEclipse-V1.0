@@ -54,10 +54,23 @@ def _settings_for(loop: Any) -> ModelSettings:
     base_url = str(getattr(loop, "model_base_url", "") or "") \
         or os.environ.get("HARNESS_TASK_BASE_URL") \
         or os.environ.get("HARNESS_JOB_BASE_URL", "")
+    api_key = os.environ.get("HARNESS_TASK_API_KEY") or os.environ.get("HARNESS_JOB_API_KEY")
+    key_status = None
+    if not api_key:
+        # A loop tick is a scheduled run: the child env is a spawn-time snapshot,
+        # so a key saved later never reached it. Resolve the pinned provider's
+        # current credential from the front door's vault (in-memory only).
+        from ..model_credentials import resolve_credentials  # noqa: PLC0415
+
+        resolved = resolve_credentials(provider, model, base_url)
+        if resolved.api_key:
+            api_key = resolved.api_key
+            base_url = base_url or (resolved.base_url or "")
+        else:
+            key_status = resolved.status
     return ModelSettings(
         provider=provider, model=model, base_url=base_url or None,
-        api_key=os.environ.get("HARNESS_TASK_API_KEY")
-        or os.environ.get("HARNESS_JOB_API_KEY"),
+        api_key=api_key, key_status=key_status,
     )
 
 

@@ -30,7 +30,7 @@ export function WidgetHeader({ icon: Icon, title, hint }: { icon: React.Componen
 export function EmptyNote({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 items-center justify-center py-8 text-center">
-      <p className="text-xs text-muted-foreground/70 italic">{children}</p>
+      <p className="text-xs text-muted-foreground/70">{children}</p>
     </div>
   );
 }
@@ -40,12 +40,12 @@ export const Tile = React.forwardRef<HTMLDivElement, {
 }>(function Tile({ label, value, tone, sub, loading }, ref) {
   return (
     <div ref={ref} className="flex min-w-0 flex-col justify-center rounded-xl glass-card-subtle p-3">
-      <p className="text-[10px] tracking-normal font-bold text-muted-foreground truncate">{label}</p>
+      <p className="text-[10px] tracking-normal font-medium text-muted-foreground truncate">{label}</p>
       {loading ? (
         <span className="mt-1.5 block h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground/70" aria-hidden />
       ) : (
         <>
-          <p className={cn('mt-1 font-mono text-sm font-bold truncate', tone ?? 'text-foreground')}>{value}</p>
+          <p className={cn('mt-1 font-mono text-sm font-medium truncate', tone ?? 'text-foreground')}>{value}</p>
           {sub && <p className={cn('font-mono text-[10px] truncate', tone ?? 'text-muted-foreground')}>{sub}</p>}
         </>
       )}

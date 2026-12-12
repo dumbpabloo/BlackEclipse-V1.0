@@ -175,7 +175,7 @@ export function MiniCalendar({
         <h3 className="text-sm font-semibold text-foreground">
           Last {effWeeks} Weeks
         </h3>
-        <span className={cn('font-mono text-[10px] font-bold', total > 0 ? 'text-emerald-400' : total < 0 ? 'text-rose-400' : 'text-muted-foreground/70')}>
+        <span className={cn('font-mono text-[10px] font-medium', total > 0 ? 'text-emerald-400' : total < 0 ? 'text-rose-400' : 'text-muted-foreground/70')}>
           {allDaysUseR ? fmtR(total) : fmtMoney(total)}
         </span>
       </div>
@@ -301,7 +301,7 @@ export function MiniCalendar({
               top: Math.max(8, Math.min(hoverPos.y + 12, window.innerHeight - 190)),
             }}
           >
-            <p className="font-mono text-[10px] font-bold text-foreground">{hovered.date}</p>
+            <p className="font-mono text-[10px] font-medium text-foreground">{hovered.date}</p>
             <div className="mt-2 space-y-1 font-mono text-[10px]">
               {hovered.day.rAvailable ? (
                 <Row label="Net R" value={fmtR(hovered.day.netR)} tone={hovered.day.netR >= 0 ? 'text-emerald-400' : 'text-rose-400'} />
@@ -329,7 +329,7 @@ function Row({ label, value, tone }: { label: string; value: string; tone?: stri
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-muted-foreground/70">{label}</span>
-      <span className={cn('font-bold text-foreground', tone)}>{value}</span>
+      <span className={cn('font-medium text-foreground', tone)}>{value}</span>
     </div>
   );
 }

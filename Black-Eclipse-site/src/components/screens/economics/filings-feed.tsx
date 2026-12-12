@@ -133,7 +133,7 @@ export function FilingsFeedView() {
         </div>
         <button
           type="submit"
-          className="h-9 px-3 rounded-lg bg-primary/10 border border-primary/20 text-primary font-mono text-[11px] font-bold hover:bg-primary/20 cursor-pointer"
+          className="h-9 px-3 rounded-lg bg-primary/10 border border-primary/20 text-primary font-mono text-[11px] font-medium hover:bg-primary/20 cursor-pointer"
         >
           Search
         </button>
@@ -282,7 +282,7 @@ export function FilingsFeedView() {
                           href={filing.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
                         >
                           Open <ExternalLink size={10} />
                         </a>

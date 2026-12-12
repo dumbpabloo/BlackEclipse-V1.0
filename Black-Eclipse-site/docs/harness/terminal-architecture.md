@@ -1,7 +1,7 @@
 ---
 title: Terminal, Shell & Process Subsystem
 status: Current
-last-verified: 2026-11-21
+last-verified: 2026-12-10
 ---
 
 # Terminal, Shell & Process Subsystem
@@ -243,6 +243,11 @@ in the runtime.
 * **Output** — a long-poll stream (`GET /terminal/sessions/{id}/stream`) delivers
   raw bytes with ANSI preserved (~0.06 s latency, not a timer), so xterm renders
   colours and layout. The backend strips its hidden cwd sentinel from the display.
+  The stream payload carries only `text` + cursors + `running` (no per-chunk
+  envelope), and a since-cursor read walks the buffer from the tail, so a long
+  scrollback never adds a full-buffer scan to each keystroke's echo. The PTY
+  reader uses a 2 ms → 50 ms idle backoff: instant after a burst, near-zero CPU
+  when quiet.
 * **Resize** — the window is fit to the panel and the PTY is resized to match.
 * **Durability** — the session lives in the Python runtime, so closing the panel
   or reloading the page does NOT kill the shell. The panel passes a durable

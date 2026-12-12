@@ -122,7 +122,7 @@ export function ManageModelsDialog({
               type="button"
               onClick={() => void runDiscover()}
               disabled={discovering}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border/40 bg-accent/30 px-3 py-1.5 text-[11px] font-bold text-foreground/90 transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-50 cursor-pointer"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border/40 bg-accent/30 px-3 py-1.5 text-[11px] font-medium text-foreground/90 transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw size={12} className={cn(discovering && 'animate-spin')} />
               {discovering ? 'Discovering…' : 'Discover'}
@@ -212,7 +212,7 @@ export function ManageModelsDialog({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 px-4 py-2 text-xs font-bold text-primary transition-[color,background-color,border-color,opacity,transform] hover:bg-primary/25 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 px-4 py-2 text-xs font-medium text-primary transition-[color,background-color,border-color,opacity,transform] hover:bg-primary/25 cursor-pointer"
           >
             Done
           </button>
