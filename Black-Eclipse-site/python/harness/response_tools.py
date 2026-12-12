@@ -143,13 +143,32 @@ async def response_schema_prompt_block(data_bridge: Any) -> str:
     return _fmt_schema_prompt(payload)
 
 
+def _fmt_warnings(warnings: list[str]) -> list[str]:
+    if not warnings:
+        return []
+    return ["Advisory (does not fail validation, but fix before sending):"] + [
+        f"- {warning}" for warning in warnings
+    ]
+
+
 def _fmt_validation(payload: dict[str, Any]) -> str:
+    warnings = [str(w) for w in payload.get("warnings") or []]
     if payload.get("error") and not payload.get("blocks"):
-        return f"Response check could not run: {payload.get('error')}"
+        lines = [f"Response check could not run: {payload.get('error')}"]
+        if "malformed JSON" in str(payload.get("error")):
+            lines.append(
+                "That is a SYNTAX error: repair the JSON itself (a missing quote, comma "
+                "or closing bracket) — do NOT rename fields or rewrite blocks. A syntax "
+                "error costs the WHOLE fence; one invalid block only costs that block."
+            )
+        lines.extend(_fmt_warnings(warnings))
+        return "\n".join(lines)
     blocks = payload.get("blocks") or []
     if payload.get("ok"):
         names = ", ".join(str(b.get("type")) for b in blocks)
-        return f"OK — {len(blocks)} block(s) validated and will render: {names}."
+        lines = [f"OK — {len(blocks)} block(s) validated and will render: {names}."]
+        lines.extend(_fmt_warnings(warnings))
+        return "\n".join(lines)
     failed = [b for b in blocks if not b.get("ok")]
     lines = [
         f"NOT OK — {len(failed)} of {len(blocks)} block(s) would fail to render "
@@ -163,9 +182,11 @@ def _fmt_validation(payload: dict[str, Any]) -> str:
     for diag in payload.get("diagnostics") or []:
         if diag.get("blockIndex") is None:
             lines.append(f"- envelope: {diag.get('code')}: {diag.get('message')}")
+    lines.extend(_fmt_warnings(warnings))
     lines.append(
         "Fix ONLY the listed blocks (keep every other block and the JSON valid), "
-        "then call response_validate again before sending the answer."
+        "then call response_validate again on the FULL fenced payload before "
+        "sending the answer."
     )
     return "\n".join(lines)
 
@@ -299,10 +320,12 @@ def register_response_contract_tools(registry: ToolRegistry) -> None:
             name="response_validate",
             description=(
                 "Validate a drafted eclipse-response payload BEFORE sending it: pass the "
-                "full text containing your ```eclipse-response fence (or the bare JSON). "
-                "Returns per-block errors (wrong field names, invalid values, malformed "
-                "JSON) so a drifted block is fixed in-turn instead of silently failing to "
-                "render. This runs the renderer's own parser."
+                "FULL text containing your ```eclipse-response fence (or the bare JSON), "
+                "not one block. Returns per-block errors (wrong field names, invalid "
+                "values, malformed JSON) plus compaction warnings, so a drifted block is "
+                "fixed in-turn instead of silently failing to render. A malformed-JSON "
+                "result means repair the JSON syntax, not the field names. Runs the "
+                "renderer's own parser."
             ),
             input_schema={
                 "type": "object",

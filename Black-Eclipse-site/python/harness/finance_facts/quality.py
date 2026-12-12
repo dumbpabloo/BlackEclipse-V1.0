@@ -52,14 +52,22 @@ GATE_ORDER: tuple[str, ...] = (
 # accounting-definition resolution, and requiring one would wrongly exclude it.
 _MARKET_METRICS: frozenset[str] = frozenset(
     {"price", "volume", "market_cap", "shares_outstanding", "change_pct",
-     "pe_ratio", "pb_ratio", "ps_ratio", "ev_ebitda", "dividend_yield"}
+     "pe_ratio", "pb_ratio", "ps_ratio", "ev_ebitda", "dividend_yield",
+     # Raw OHLCV bar labels: a bar is a market observation, not an accounting
+     # figure, so it has no definition to resolve.
+     "open", "high", "low", "close", "adjclose", "adj_close", "vwap"}
 )
 
 
+def is_market_label(metric: Optional[str], definition: Optional[str] = None) -> bool:
+    """True when a raw label or a resolved definition names a market observation."""
+    return definition in _MARKET_METRICS or metric in _MARKET_METRICS
+
+
 def is_market_fact(fact: FinancialFact) -> bool:
-    """True when a fact is a market observation (price/volume/multiple), whether
-    it is keyed by its raw label (`marketCap`) or its resolved definition."""
-    return fact.definition in _MARKET_METRICS or fact.metric in _MARKET_METRICS
+    """True when a fact is a market observation (price/volume/multiple/OHLCV),
+    whether it is keyed by its raw label (`marketCap`) or its resolved definition."""
+    return is_market_label(fact.metric, fact.definition)
 
 
 def evaluate(

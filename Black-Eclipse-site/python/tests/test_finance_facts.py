@@ -465,6 +465,54 @@ def test_analysis_excludes_an_ambiguous_revenue_from_a_clean_answer():
 
 
 
+def test_analysis_keeps_a_raw_market_bar_without_a_definition():
+    # A high/low/open bar has no accounting definition; it must not be excluded
+    # or caveated as an ambiguous accounting metric.
+    from harness.finance_facts.analysis import analyze_result
+    from harness.retrieval.contract import (
+        EvidenceItem, FinancialRetrievalResult, InstrumentIdentity,
+        NormalizedFinancialObject, SourceReference,
+    )
+
+    ident = InstrumentIdentity(market="US", symbol="TEST", currency="USD", assetClass="equity")
+    ref = SourceReference(source="feed", sourceType="structured")
+    objs = [NormalizedFinancialObject(name="low", value=210.5, unit="USD", currency="USD",
+                                      dataTimestamp="2026-12-11", identity=ident, source=ref)]
+    ev = EvidenceItem(id="e1", kind="structured", summary="bar", objects=objs, source=ref)
+    r = FinancialRetrievalResult(status="OK", objective="x", dataType="historical_prices",
+                                 instrument="TEST", identity=ident, evidence=[ev],
+                                 sourceReferences=[ref], strategy=["JDDS"], freshness="daily", quality="valid")
+    a = analyze_result(r)
+    assert "low" not in a.excluded
+    assert a.presentable, a.excluded
+    assert not any("low" in note for note in a.notes)
+    verdict = next(f for f in a.facts if f.metric == "low")
+    assert verdict.quality_passed
+    assert not any("definition" in d for d in verdict.disclosures)
+
+
+def test_analysis_still_excludes_an_unresolved_accounting_metric():
+    # The genuine ambiguity must survive the market-fact exemption.
+    from harness.finance_facts.analysis import analyze_result
+    from harness.retrieval.contract import (
+        EvidenceItem, FinancialRetrievalResult, InstrumentIdentity,
+        NormalizedFinancialObject, SourceReference,
+    )
+
+    ident = InstrumentIdentity(market="US", symbol="TEST", currency="USD", assetClass="equity")
+    ref = SourceReference(source="SEC 10-K", sourceType="primary")
+    objs = [NormalizedFinancialObject(name="revenue", value=100.0, unit="USD", currency="USD",
+                                      period="FY2025", dataTimestamp="2025-12-31",
+                                      identity=ident, source=ref)]
+    ev = EvidenceItem(id="e1", kind="structured", summary="s", objects=objs, source=ref)
+    r = FinancialRetrievalResult(status="OK", objective="x", dataType="company_profile",
+                                 instrument="TEST", identity=ident, evidence=[ev],
+                                 sourceReferences=[ref], strategy=["JDDS"], freshness="slow", quality="valid")
+    a = analyze_result(r)
+    assert "revenue" in a.excluded
+    assert not a.presentable
+
+
 # ── adapter: the existing retrieval contract lifts into a fact ───────────────
 
 
