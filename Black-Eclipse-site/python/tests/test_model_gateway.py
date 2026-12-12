@@ -9,6 +9,7 @@ from langchain_core.messages import AIMessage
 
 from harness.model_runtime import ModelRuntime
 from harness.model_runtime.credential_pool import CredentialPool
+from harness.model_runtime.errors import ErrorClass, ModelError
 from harness.model_runtime.gateway import GatewayRequest, ModelGateway, plan_candidates
 from harness.model_runtime.routing import RouteCandidate, RoutingDecision, RoutingRequirements
 from harness.model_runtime.runtime import Resolution
@@ -68,6 +69,104 @@ def test_credential_pool_cooldown_and_rotation():
     assert pool.available("openai")
     assert "key-a" not in str(pool.snapshot())
     assert "key-b" not in str(pool.snapshot())
+
+
+def test_refused_credential_reports_the_reason_not_a_fake_cooldown():
+    """A 401/403 is a rejected key, not a cooling one.
+
+    The old pool parked a refused key for an hour and then every run said
+    "all credentials for this provider are cooling (next key available in
+    3558s)" — hiding an entitlement problem (OpenCode Go: "this workspace
+    doesn't have OpenCode Go") behind a wait that could never help.
+    """
+    now = [100.0]
+    pool = CredentialPool(now=lambda: now[0])
+    credential = pool.add("opencode-go", "bad-key")
+    pool.record_failure(
+        credential, status=403, message="This workspace doesn't have OpenCode Go",
+    )
+
+    assert pool.available("opencode-go") is False
+    assert pool.all_rejected("opencode-go") is True
+    message = pool.rejection_message("opencode-go")
+    assert "cooling" not in message
+    assert "HTTP 403" in message
+    assert "doesn't have OpenCode Go" in message
+    # The reason is never a secret: only the provider's sentence is kept.
+    assert "bad-key" not in message
+    assert "rejected" in pool.snapshot()[0]
+
+
+@pytest.mark.asyncio
+async def test_refused_credential_fails_fast_with_the_provider_reason():
+    runtime, resolution, settings = _resolution()
+    settings = settings.model_copy(update={"api_key": "bad-key"})
+    resolution = runtime.resolve_for_run(settings)
+    pool = CredentialPool()
+    credential = pool.add("ollama", "bad-key")
+    pool.record_failure(
+        credential, status=403, message="This workspace doesn't have OpenCode Go",
+    )
+
+    async def invoke_fn(model):
+        raise AssertionError("a rejected credential must never be used")
+
+    with pytest.raises(ModelError) as info:
+        await runtime.invoke_traced(
+            invoke_fn=invoke_fn,
+            primary_model=object(),
+            resolution=resolution,
+            credential_pool=pool,
+        )
+    assert info.value.error_class is ErrorClass.AUTHORIZATION_ERROR
+    assert "rejected" in info.value.message
+    assert "cooling" not in info.value.message
+    assert info.value.retryable is False
+
+
+def test_a_later_rate_limit_clears_a_rejection():
+    now = [100.0]
+    pool = CredentialPool(now=lambda: now[0])
+    credential = pool.add("opencode-go", "key")
+    pool.record_failure(credential, status=403, message="no subscription")
+    # A 429 proves the provider ACCEPTED the key (subscription restored), so the
+    # pool must stop claiming it is rejected.
+    pool.record_failure(credential, status=429, retry_after_s=5)
+    assert pool.all_rejected("opencode-go") is False
+    now[0] = 110.0
+    assert pool.available("opencode-go")
+
+
+def test_goal_loop_does_not_wait_out_a_rejected_credential():
+    from harness.goals.cooldown import is_transient_cooldown
+
+    assert is_transient_cooldown(
+        "all credentials for this provider are cooling (next key available in 240s)"
+    )
+    assert not is_transient_cooldown(
+        "the provider rejected this credential (HTTP 403): This workspace doesn't "
+        "have OpenCode Go. Fix the key or its subscription in Settings -> AI, then "
+        "retry; waiting will not fix it."
+    )
+
+
+def test_reset_credential_pools_forgets_every_park():
+    from harness.model_runtime.credential_pool import get_credential_pool, reset_credential_pools
+
+    settings = ModelSettings(
+        provider="opencode-go", model="m",
+        base_url="https://opencode.ai/inference/go/openai/v1",
+        api_key="reset-key",
+    )
+    pool = get_credential_pool(settings, environ={})
+    credential = pool.add("opencode-go", "reset-key")
+    pool.record_failure(credential, status=401, message="bad key")
+    assert reset_credential_pools() >= 1
+    # A fresh pool is built, with no inherited rejection.
+    fresh = get_credential_pool(settings, environ={})
+    assert fresh.all_rejected("opencode-go") is False
+    assert fresh.available("opencode-go")
+
 
 
 @pytest.mark.asyncio

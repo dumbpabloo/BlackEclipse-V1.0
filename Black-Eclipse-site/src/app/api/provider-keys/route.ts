@@ -10,6 +10,7 @@ import {
   saveProviderKey,
 } from "@/lib/provider-keys";
 import { invalidateSettingsCache } from "@/lib/settings-route-cache";
+import { clearParkedCredentials } from "@/lib/harness/credentials-reset";
 
 export const dynamic = "force-dynamic";
 
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
     // A saved/cleared key changes `hasApiKey` and integration status, so do not
     // let the 60s settings snapshot keep describing the pre-change state.
     invalidateSettingsCache();
+    await clearParkedCredentials();
     return NextResponse.json({
       ok: true,
       // Re-list so the UI reflects the true post-save resolution state.
@@ -93,6 +95,7 @@ export async function DELETE(request: Request) {
   try {
     await deleteProviderKey(envVar);
     invalidateSettingsCache();
+    await clearParkedCredentials();
     return NextResponse.json({ ok: true, keys: await listProviderKeyStatus() });
   } catch (err) {
     console.error("[api/provider-keys] delete error:", err);

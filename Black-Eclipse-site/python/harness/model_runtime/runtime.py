@@ -568,6 +568,27 @@ class ModelRuntime:
             # skipped, never faked (spec A31/A45).
 
         if not candidates:
+            # A refused credential (401/403) is a hard failure with a remedy —
+            # never a "cooling" key with a fabricated wake time. Say what the
+            # provider said so the operator can fix the key/subscription.
+            if credential_pool is not None and credential_pool.all_rejected(run_provider):
+                rejected = credential_pool.credentials(run_provider)
+                status = next(
+                    (c.rejected_status for c in rejected if c.rejected and c.rejected_status),
+                    None,
+                )
+                raise ModelError(
+                    error_class=(
+                        ErrorClass.AUTHORIZATION_ERROR
+                        if status == 403
+                        else ErrorClass.AUTHENTICATION_ERROR
+                    ),
+                    message=credential_pool.rejection_message(run_provider),
+                    provider_id=run_provider,
+                    model_id=getattr(resolution.settings, "model", None),
+                    status_code=status,
+                    retryable=False,
+                )
             # The message names the exact recovery time so the goal loop can
             # park for it (wait) instead of blocking or retrying blind.
             raise ModelError(
@@ -695,6 +716,7 @@ class ModelRuntime:
                                 credential,
                                 status=error.status_code,
                                 retry_after_s=_retry_after_seconds(exc),
+                                message=error.message,
                             )
                         last_error = error
                         if error.error_class is ErrorClass.RATE_LIMIT:

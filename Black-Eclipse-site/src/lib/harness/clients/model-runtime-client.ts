@@ -203,6 +203,22 @@ export async function getRuntimeRouting(): Promise<RuntimeRoutingView> {
   return request<RuntimeRoutingView>("/model-runtime/routing", { method: "GET" });
 }
 
+/**
+ * Clear every parked credential (transient cooldowns AND hard rejections).
+ *
+ * A key that was refused an hour ago must not keep failing after the operator
+ * fixes it. Called after a key is saved or cleared; a no-op when nothing was
+ * parked. Deliberately non-throwing for callers — a save must not fail because
+ * the runtime was restarting.
+ */
+export async function resetCredentialCooldowns(): Promise<number> {
+  const body = await request<{ pools?: number }>("/model-runtime/credentials/reset", {
+    method: "POST",
+    timeoutMs: 10_000,
+  });
+  return Number(body.pools ?? 0);
+}
+
 export async function getRuntimeDecisions(limit = 20): Promise<RuntimeRouteDecisionView[]> {
   const body = await request<{ decisions: RuntimeRouteDecisionView[] }>(
     `/model-runtime/routing/decisions?limit=${limit}`,

@@ -6,6 +6,43 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **build: remember a Turbopack wedge so the fallback is paid once.** A stalled
+  compile writes `.next-build.wedge` (runtime data, never committed), and the
+  next build in either channel goes straight to webpack — ~4.5 minutes here
+  instead of ~8 minutes of dead compile plus the fallback. `BE_BUILD_TURBOPACK=1`
+  forces one more attempt, and a successful Turbopack build deletes the marker,
+  so a fixed graph or a `next` upgrade resumes the fast path. The decision is
+  pure (`preferWebpack` in `scripts/lib/build-stall.js`) and unit-tested. docs
+  updated: `docs/environments.md`, `docs/CHANGELOG.md`.
+
+- **feat(settings): a "Retry now" control clears a parked credential.** New
+  `POST /api/harness/model-runtime/credentials/reset` forwards the runtime reset;
+  Settings › AI calls it and reports how many parked credential sets were
+  cleared. A renewed subscription or a replaced key is therefore usable at once,
+  without waiting out the old cooldown or restarting the runtime. docs updated:
+  `docs/model-connections.md`, `docs/CHANGELOG.md`.
+
+- **fix(credentials): a refused provider key is reported as rejected, not as a
+  fake hour-long cooldown.** A 401/403 (bad key, revoked key, or a workspace
+  without the subscription — e.g. OpenCode Go's "This workspace doesn't have
+  OpenCode Go") was parked in the credential pool like a transient 429, so the
+  next run failed with `all credentials for this provider are cooling (next key
+  available in 3558s)`: an hour of waiting that could never help, with the real
+  reason hidden. The pool now records refused credentials separately and the
+  runtime raises `the provider rejected this credential (HTTP 403): <provider
+  sentence>` with no wake time, which the goal loop blocks on immediately with
+  the remedy. Saving/clearing a key or changing the model calls the new
+  `POST /model-runtime/credentials/reset` so a fixed key is usable at once
+  (`reset_credential_pools()`). Separately, the goal **judge** now resolves its
+  credential from the Settings vault *before* the spawn-time
+  `HARNESS_TASK_API_KEY`, which had left it calling the old key after a fix and
+  blocking with `401 Invalid credential` while the turn itself succeeded. Tests:
+  `test_model_gateway.py` (rejected-vs-cooling, reset), new
+  `test_goal_credentials.py`. Size budgets re-pinned deliberately
+  (`scripts/size-budget.json` total 609,975/`.` 47,567; `test_size_budget.py`
+  `main.py` 1,298 and `model_runtime/runtime.py` 1,290). docs updated:
+  `docs/harness/autonomy.md`, `docs/model-connections.md`, `docs/CHANGELOG.md`.
+
 - **fix(ci): align the tool-surface, prompt and terminal guards with the landed agent surface.**
   `code/authorizers.py` now admits the advertised `trading_team_create_candidate`
   and `trading_team_apply_candidate` writes (the apply handler still claims its
@@ -102,7 +139,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   Diagnosed an app state of `provider: "mock"` with the OpenCode Go base URL and no key; a real chat probe showed the pasted `oc_sk_...` key authenticates but its workspace has no Go entitlement (HTTP 403 `permission_error`), while the Go key already used by the local OpenCode install does (billing_source `go`). Connected through `POST /api/llm/connect`, which probes the model list plus one real chat request, stores the key encrypted under `OPENCODE_GO_API_KEY`, and persists `llm_config` with no plaintext key; end-to-end `/api/harness/chat` returned OK on `deepseek-v4.1-flash`. no doc change - runtime configuration only, no contract or setup change.
 
 - **fix(sidebar): replace the chat-page "Other pages" dropdown with a plain scrollable nav list, scoped to Terminal mode.**
-  Removed the `pagesOpenOnChat` disclosure from `src/components/layout/sidebar.tsx`; on the chat page in Terminal mode the nav is now a `max-h-[38vh] overflow-y-auto` list so pages scroll under the wheel while Chat History keeps the remaining height. Agentic mode and other tabs keep the full nav. no doc change — UI-only adjustment to the previous entry.
+  Removed the `pagesOpenOnChat` disclosure from `src/components/layout/sidebar.tsx`; on the chat page in Terminal mode the nav is now a non-shrinking `max-h-48 overflow-y-auto` list (`shrink-0`, `overscroll-contain`) so at least a few pages stay visible and the rest scroll under the wheel while Chat History keeps the remaining height. Agentic mode and other tabs keep the full nav. no doc change — UI-only adjustment to the previous entry.
 
 - **chore(terminal): remove the Correlation Matrix, Earnings Hub and Yield Curve pages from the app.**
   Removed the `correlation`, `earnings-hub`, and `yield-curve` tabs end-to-end: `AppTab`/deep-link vocabulary (`src/lib/app-tabs.ts`, `src/lib/search/deep-link.ts`), sidebar + SDK nav manifests (`src/lib/sidebar/config.ts`, `src/lib/sdk/app-shell-types.ts`), i18n nav keys (`src/lib/i18n/nav.ts`, `dictionaries/navigation.ts`), search registry launchers (`src/lib/search/registry.ts`), the `TerminalToolsPanels` mount (`stock-chat.tsx`), and the four screen files (`terminal-tools-panels.tsx`, `correlation-matrix.tsx`, `earnings-hub.tsx`, `yield-curve-monitor.tsx`). The shipped-order migration now ignores retired ids so untouched installs still normalize to the current menu. no doc change — page removal; the Economics tab's yield-curve indicator and the Portfolio correlation widget are unrelated and stay.

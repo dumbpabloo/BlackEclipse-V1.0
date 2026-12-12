@@ -17,6 +17,7 @@ const stall = requireScript("../../../scripts/lib/build-stall.js") as {
   TAIL_LINES: number;
   stallMsFromEnv: (value: unknown) => number;
   isStalled: (silentForMs: number, stallMs?: number) => boolean;
+  preferWebpack: (marker: unknown, env?: Record<string, string>) => boolean;
   pushTail: (tail: string[], chunk: unknown, limit?: number) => string[];
   describeStall: (input: { silentForMs: number; tail?: string[] }) => string;
 };
@@ -82,6 +83,21 @@ describe("partial build detection", () => {
     expect(typeof server.build).toBe("function");
     expect(typeof server.hasPartialBuild).toBe("function");
     expect(typeof server.discardPartialBuild).toBe("function");
+  });
+});
+
+describe("remembered Turbopack wedge", () => {
+  it("sends the next build to webpack only after a recorded wedge", () => {
+    // A wedge is a property of this checkout + graph, not a per-build coin
+    // flip: re-discovering it costs the whole stall window before the fallback.
+    expect(stall.preferWebpack("")).toBe(false);
+    expect(stall.preferWebpack(undefined)).toBe(false);
+    expect(stall.preferWebpack("2026-12-12T10:00:00Z production build stalled\n")).toBe(true);
+  });
+
+  it("lets an operator retry Turbopack explicitly", () => {
+    expect(stall.preferWebpack("stalled", { BE_BUILD_TURBOPACK: "1" })).toBe(false);
+    expect(stall.preferWebpack("stalled", { BE_BUILD_TURBOPACK: "0" })).toBe(true);
   });
 });
 

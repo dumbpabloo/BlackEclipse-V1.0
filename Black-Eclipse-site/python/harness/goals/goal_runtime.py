@@ -166,6 +166,10 @@ _NON_RETRYABLE_MARKERS: tuple[str, ...] = (
     "not subscribed",
     "no active subscription",
     "permission_error",
+    # the gateway refused the key itself (401/403). It now says so instead of
+    # reporting a fabricated cooldown, and no amount of waiting fixes it.
+    "provider rejected this credential",
+    "credential refused",
 )
 
 
@@ -210,21 +214,24 @@ def _settings_for(goal: Any = None, *, judge: bool = False) -> ModelSettings:
         or os.environ.get("HARNESS_JOB_MODEL", "llama3.1")
     base_url = base_url or os.environ.get("HARNESS_TASK_BASE_URL") \
         or os.environ.get("HARNESS_JOB_BASE_URL", "")
-    api_key = os.environ.get("HARNESS_TASK_API_KEY") \
-        or os.environ.get("HARNESS_JOB_API_KEY")
+    api_key = ""
     key_status = None
-    if not api_key:
-        # Scheduled path: the child env is a spawn-time snapshot. Resolve the
-        # pinned provider's key from the front door's vault (in-memory only) so
-        # the judge never reports "not configured" for a key saved after boot.
-        from ..model_credentials import resolve_credentials  # noqa: PLC0415
+    # Resolve from the front door's vault FIRST. HARNESS_TASK_API_KEY /
+    # HARNESS_JOB_API_KEY are a snapshot of the env at spawn time: after an
+    # operator fixes a key, the turn runs with the new one (carried per request)
+    # while the JUDGE kept using the dead snapshot and blocked the goal with
+    # "401 Invalid credential". The vault is authoritative; the env is only a
+    # fallback for an env-only deployment or an unreachable front door.
+    from ..model_credentials import resolve_credentials  # noqa: PLC0415
 
-        resolved = resolve_credentials(provider, model, base_url)
-        if resolved.api_key:
-            api_key = resolved.api_key
-            base_url = base_url or (resolved.base_url or "")
-        else:
-            key_status = resolved.status
+    resolved = resolve_credentials(provider, model, base_url)
+    if resolved.api_key:
+        api_key = resolved.api_key
+    else:
+        key_status = resolved.status
+        api_key = os.environ.get("HARNESS_TASK_API_KEY") \
+            or os.environ.get("HARNESS_JOB_API_KEY") or ""
+    base_url = base_url or (resolved.base_url or "")
     return ModelSettings(
         provider=provider, model=model,
         base_url=base_url or None,
