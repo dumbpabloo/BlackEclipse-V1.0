@@ -91,6 +91,21 @@ describe('response contract bridge — validation read-back', () => {
     expect(blocks[2].ok).toBe(true);
   });
 
+  it('warns that a non-URL citation placeholder will be omitted, and still validates the block', async () => {
+    const markdown = JSON.stringify({
+      blocks: [{
+        type: 'citations',
+        sources: [{ title: 'VZ statistics', url: '(unverified source)', source: 'stockanalysis.com' }],
+      }],
+    });
+    const out = await responseContractCapability({ op: 'validate', markdown });
+    expect(out.status).toBe('OK');
+    expect(out.ok).toBe(true);
+    const warnings = (out.warnings as string[]).join(' ');
+    expect(warnings).toContain('not an absolute http(s) URL');
+    expect(warnings).toContain('Delete the `url` key');
+  });
+
   it('validates the natural 3D surface shape (kind + flat z)', async () => {
     const markdown = JSON.stringify({
       blocks: [{

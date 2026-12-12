@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_ATTACHMENT_PROMPT,
   MAX_QUEUED_PROMPTS,
+  draftTextForQueue,
   enqueuePrompt,
   moveQueued,
   promoteQueued,
@@ -61,5 +63,20 @@ describe('message queue (pure list rules)', () => {
     const items = make(['a', 'b', 'c']);
     expect(promoteQueued(items, items[2].id).map((i) => i.text)).toEqual(['c', 'a', 'b']);
     expect(promoteQueued(items, items[0].id)).toBe(items);
+  });
+
+  it('builds a real draft text from quote/attachments when nothing was typed', () => {
+    const quote = { text: 'quoted', messageId: 'm1', role: 'assistant' as const };
+    expect(draftTextForQueue('  typed  ')).toBe('typed');
+    expect(draftTextForQueue('', { quote: null })).toBe('');
+    expect(draftTextForQueue('', { quote })).toBe('Explain the quoted passage.');
+    expect(draftTextForQueue('', { attachmentCount: 2 })).toBe(DEFAULT_ATTACHMENT_PROMPT);
+  });
+
+  it('records the attachment count so the queue row can show it', () => {
+    const next = enqueuePrompt([], 'read these', id, 1, undefined, 'chat_a', 3);
+    expect(next[0]).toMatchObject({ text: 'read these', chatId: 'chat_a', attachmentCount: 3 });
+    // Zero stays omitted so legacy items keep their exact shape.
+    expect(enqueuePrompt([], 'plain', id)[0].attachmentCount).toBeUndefined();
   });
 });
