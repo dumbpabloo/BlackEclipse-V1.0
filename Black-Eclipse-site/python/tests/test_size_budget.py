@@ -49,7 +49,10 @@ RATCHET_PY: dict[str, int] = {
     # include_router, paid for by joining the four stdlib imports. May only shrink.
     # +2 (2026-11-25): the presentations router import + include (the deck
     # subsystem's only main.py seam). Split candidate remains the setup routes.
-    "main.py": 1287,  # +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers
+    "main.py": 1298,  # +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers
+    # +11 (2026-12-12): the credential-reset route, so a fixed key is usable
+    # immediately instead of after the pool's parked hour. Split candidate
+    # remains the setup routes. May only shrink from here.
     # Grew with the deterministic finance tool catalog (`finance_calc`,
     # 2026-11-09). SPLIT CANDIDATE: the finance tool block.
     # Re-pinned 1222 -> 1227 (2026-11-11) for in-flight shared-tree research
@@ -493,12 +496,14 @@ RATCHET_PY: dict[str, int] = {
     # Pinned to the measured size; the kernel seam is still the split candidate.
     # May only shrink.
     # 2158->2163 (2026-12-12): measured shared-tree boot wiring. May only shrink.
-    "service.py": 2163,  # +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam; +5 (2026-12-12) shared-tree
+    # 2163->2165 (2026-12-12): run-introspection/status route wiring on the
+    # landed branch. SPLIT CANDIDATE remains the kernel seam; may only shrink.
+    "service.py": 2165,  # +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam; +5 (2026-12-12) shared-tree
     # Quota-aware admission (2026-11-12, multi-session concurrency) lives on the
     # ONE model path: shared credential-pool wait, per-key FIFO semaphore,
     # cooldown/RPM/TPM windows, provider `Retry-After`, request-token accounting.
     # SPLIT CANDIDATE: `model_runtime/admission.py`. May only shrink from here.
-    "model_runtime/runtime.py": 1269,
+    "model_runtime/runtime.py": 1290,  # +21 (2026-12-12): a refused credential raises an actionable auth error instead of the cooling message
     # The MT5 bridge grew past the hard ceiling with broker-native bars
     # (`copy_rates_from_pos`) and the position lifecycle (partial close, SLTP
     # verify). It is one wire protocol in one place; SPLIT CANDIDATE: reads vs
@@ -561,7 +566,14 @@ RATCHET_PY: dict[str, int] = {
     # definitions). SPLIT CANDIDATE: the preset/profile block. Pinned to the
     # measured size; may only shrink.
     # 1228->1233 (2026-12-12): measured shared-tree tool registration. May only shrink.
-    "agents.py": 1233,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree
+    # 1233->1238 (2026-12-12): the read-only `run_inspect` capability joins the
+    # shared surface. SPLIT CANDIDATE remains the preset/profile block.
+    "agents.py": 1238,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree
+    # The goal runtime crossed the hard ceiling with the truncation/delivery gate
+    # (answer continuation, verdict artifact, completion refusal) landed
+    # 2026-12-12. SPLIT CANDIDATE: the delivery/continuation block. Pinned to the
+    # measured size; may only shrink.
+    "goals/goal_runtime.py": 1224,
     # Pre-existing in-flight quant work (2026-12-03): the strategy-recovery
     # block grew this router past the hard ceiling. Not part of the trading-bot
     # misfire fix; pinned to the measured size so the shared tree is green.

@@ -34,6 +34,7 @@ import tempfile
 from typing import Any, Optional
 
 from .engine import BacktestResult
+from .lookahead_lint import lint_strategy_source, render_findings
 
 _WORKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sdk_worker.py")
 
@@ -144,16 +145,39 @@ def run_strategy_source(
     extra_files: Optional[dict[str, str]] = None,
     entry: str = "strategy.py",
     sandbox: str = "auto",
+    lint: str = "warn",
 ) -> tuple[Optional[BacktestResult], Optional[dict[str, Any]]]:
     """Run `source` (plus optional sibling `extra_files`) over `rows`.
 
     Returns `(result, error)` — exactly one is set. `entry` is the module file the
     worker loads; sibling modules in `extra_files` are importable by name.
+
+    `lint` runs the static look-ahead linter (`lookahead_lint`) before the worker
+    starts: ``"off"`` skips it, ``"warn"`` (default) attaches findings to the
+    result warnings, and ``"block"`` refuses to run a strategy with a blocking
+    finding (`SDK_LOOKAHEAD_LEAK`). Static lint is a guard-rail, not a proof — the
+    engine's bar ordering and `point_in_time` row filtering remain the guarantees.
     """
     if not source.strip():
         return None, {"code": "SDK_EMPTY_SOURCE", "message": "strategy source is empty"}
     if not rows:
         return None, {"code": "SDK_NO_DATA", "message": "no market data provided"}
+
+    lint_report: Optional[dict[str, Any]] = None
+    if lint != "off":
+        try:
+            lint_report = lint_strategy_source(source)
+        except SyntaxError as exc:
+            return None, {"code": "SDK_SYNTAX_ERROR",
+                          "message": f"strategy source does not parse: {exc.msg}",
+                          "detail": {"line": exc.lineno, "offset": exc.offset}}
+        if lint == "block" and not lint_report["ok"]:
+            return None, {
+                "code": "SDK_LOOKAHEAD_LEAK",
+                "message": "strategy source contains a blocking look-ahead pattern; "
+                           "fix it or pass lint='warn' to run anyway",
+                "detail": {"findings": lint_report["findings"]},
+            }
 
     with tempfile.TemporaryDirectory(prefix="be-sdk-") as tmp:
         src_path = os.path.join(tmp, entry)
@@ -215,6 +239,11 @@ def run_strategy_source(
                       "message": first.get("message", "strategy raised during the run"),
                       "detail": {"type": first.get("type"), "symbol": first.get("symbol")},
                       "warnings": result.warnings}
+    if lint_report and lint_report["findings"]:
+        result.warnings.extend(
+            {"code": f["code"], "message": line, "detail": {"lookaheadLint": True}}
+            for f, line in zip(lint_report["findings"], render_findings(lint_report["findings"]))
+        )
     return result, None
 
 

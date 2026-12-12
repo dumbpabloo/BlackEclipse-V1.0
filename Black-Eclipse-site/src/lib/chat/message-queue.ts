@@ -7,6 +7,7 @@
 // so the behaviour is testable without React.
 
 import type { MessageQuote } from '@/types/chat';
+import { DEFAULT_QUOTE_PROMPT } from './quote';
 
 export interface QueuedPrompt {
   id: string;
@@ -21,6 +22,31 @@ export interface QueuedPrompt {
   chatId?: string;
   /** A quoted passage that travels with this prompt when it drains. */
   quote?: MessageQuote;
+  /**
+   * How many attachments the draft carried when it was queued. The documents
+   * themselves stay in the session; this only lets the queue row show them and
+   * lets an attachment-only submit become a real "read the document" turn.
+   */
+  attachmentCount?: number;
+}
+
+/** Prompt used when the user queues attachments without typing a question. */
+export const DEFAULT_ATTACHMENT_PROMPT = 'Read the attached document.';
+
+/**
+ * The text a submit should queue. Typed prose wins; otherwise a quote or an
+ * attachment supplies a neutral prompt. Empty drafts return '' so a click that
+ * has nothing to send is a no-op rather than a silently dropped turn.
+ */
+export function draftTextForQueue(
+  typed: string,
+  options: { quote?: MessageQuote | null; attachmentCount?: number } = {},
+): string {
+  const trimmed = typed.trim();
+  if (trimmed) return trimmed;
+  if (options.quote) return DEFAULT_QUOTE_PROMPT;
+  if ((options.attachmentCount ?? 0) > 0) return DEFAULT_ATTACHMENT_PROMPT;
+  return '';
 }
 
 /** A bounded queue: past this the user is told to wait instead of silently
@@ -38,6 +64,7 @@ export function enqueuePrompt(
   now = Date.now(),
   quote?: MessageQuote,
   chatId?: string,
+  attachmentCount?: number,
 ): readonly QueuedPrompt[] {
   const trimmed = text.trim();
   if (!trimmed) return items;
@@ -50,6 +77,7 @@ export function enqueuePrompt(
       createdAt: now,
       ...(chatId ? { chatId } : {}),
       ...(quote ? { quote } : {}),
+      ...(attachmentCount && attachmentCount > 0 ? { attachmentCount } : {}),
     },
   ];
 }

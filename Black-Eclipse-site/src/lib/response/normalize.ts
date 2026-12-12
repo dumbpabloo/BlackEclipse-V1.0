@@ -222,14 +222,34 @@ function normalizeTonesDeep(node: unknown, callout: boolean): unknown {
   return out;
 }
 
-/** `sources` entries may spell the label `name` or `label`; the contract wants `title`. */
+/** Only an absolute http(s) address is a link; anything else is NOT a URL. */
+function isHttpUrl(value: unknown): boolean {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * `sources` entries may spell the label `name` or `label` (the contract wants
+ * `title`). `url` is OPTIONAL, so a producer that did not fetch an address must
+ * OMIT the key — but models sometimes write a human-readable placeholder there
+ * (`"(unverified source)"`, `"N/A"`, the bare domain). A non-URL string is a
+ * hard validation error that would discard the whole citations block and take
+ * its visible evidence with it, so drop the false link and keep the source.
+ */
 function normalizeCitationSources(value: unknown): unknown {
   if (!Array.isArray(value)) return value;
   return value.map((item) => {
     if (!isRecord(item)) return item;
-    if (item.title !== undefined) return item;
-    const title = item.name ?? item.label;
-    return typeof title === 'string' ? { ...item, title } : item;
+    const out = { ...item };
+    if (out.url !== undefined && !isHttpUrl(out.url)) delete out.url;
+    if (out.title !== undefined) return out;
+    const title = out.name ?? out.label;
+    return typeof title === 'string' ? { ...out, title } : out;
   });
 }
 

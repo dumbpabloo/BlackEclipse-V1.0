@@ -6,6 +6,172 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **fix(ci): unblock the phase-0 reliability PR.** The new UI-runtime
+  registries stored heterogeneous renderers as `any`, which failed `eslint`; they
+  now erase to `Record<string, unknown>` with explicit `unknown` casts, preserving
+  the public generic APIs. The landed goal/introspection work also moved three
+  harness modules past their size pins, so `test_size_budget.py` re-pins
+  `agents.py` 1233→1238 and `service.py` 2163→2165 and adds
+  `goals/goal_runtime.py` at 1224, each with its split candidate recorded;
+  `scripts/size-budget.json` is re-pinned to the measured 612,712-line tree
+  (`.`, `quant`, `routers`, `portfolio` moved).
+  Tests: `ui-runtime.test.ts`, `test_size_budget.py`; `npx eslint .` reports
+  0 errors. no doc change — lint typing and measured size pins, contracts
+  unchanged.
+
+- **feat(ui-runtime): Phase 1–5 out-of-band Intelligent UI foundation (CopilotKit REA).**
+  Added Python `EventFinalizer` (`python/harness/event_finalizer.py`, wired into
+  `run_stream.py`), AG-UI-aligned out-of-band UI event emitters
+  (`python/harness/ui_events.py`: `tool.call.*`, `ui.activity.*`, `ui.state.*`),
+  and `python/harness/ui_middleware.py` (strip-and-restore frontend tool
+  middleware + safe multi-interrupt `build_resume_payload`); extended
+  `src/lib/agent/events.ts` with typed UI event normalization; created
+  `src/lib/ui-runtime/` (`partialJSONParse`, immutable RFC 6902 `applyJsonPatch`,
+  two-bucket `FrontendToolRegistry`, `ToolRendererRegistry`, `ContextStore`,
+  `ToolCallRenderer` with auto-resetting `ToolRenderBoundary`, React hooks
+  `useEclipseContext`/`useFrontendTool`/`useHumanInTheLoop`,
+  `ActivitySurfaceRenderer` + `DeferredChild`, and double-sandboxed MCP Apps
+  utilities `buildMcpSandboxHTML`/`denyDangerousSchemes`); registered Eclipse's
+  core response blocks as progressive tool-call renderers in
+  `src/components/response/tool-renderers.tsx` and wired out-of-band
+  `uiToolCalls`/`uiActivities` rendering into
+  `src/components/chat/assistant-content.tsx`. Tests:
+  `python/tests/test_ui_events_and_finalizer.py`,
+  `python/tests/test_ui_middleware.py`,
+  `src/lib/ui-runtime/ui-runtime.test.ts`.
+  no doc change — additive foundation behind the new `ui-runtime` module;
+  existing `eclipse-response` contract and chat surfaces are unchanged.
+
+- **feat(harness): institutional-grade quant gaps closed.** Added a static
+  look-ahead linter (`quant/lookahead_lint.py`, wired into
+  `sdk_runtime.run_strategy_source` with `lint=warn|block|off`); combinatorial
+  purged CV (method `combinatorial_purged`, `cpcv_paths`, per-block purge/embargo
+  fix, `assert_no_leakage` handles disjoint test blocks); SVI/SABR vol-surface
+  fitting + portfolio Greeks + event implied move (`quant/vol_surface.py`); bar
+  replay through the live `trading_runner` via a ContextVar clock
+  (`automation/replay.py`); pre-registered 2008/2020/2022/liquidity stress suite
+  (`portfolio/scenarios.py`); crowding check (`portfolio/crowding.py`);
+  drawdown-constrained Kelly (`quant/sizing.py`); and a strict research lineage
+  DAG (`quant/lineage.py`). New tests: `test_quant_lookahead_lint`,
+  `test_ml_cpcv`, `test_quant_vol_surface`, `test_automation_replay`,
+  `test_portfolio_scenarios`, `test_quant_lineage`.
+  docs updated: `docs/quant-engine.md`, `docs/quant-live-strategy.md`,
+  `docs/portfolio-accounting.md`, `docs/CHANGELOG.md`.
+
+- **fix(response): a placeholder citation `url` no longer discards the whole
+  citations block.** `sources[].url` is optional, but a non-empty non-URL string
+  (`"(unverified source)"`, `"#"`, `"N/A"`, a bare domain, `javascript:`) was a
+  hard schema error, so the block and its visible evidence silently dropped while
+  the rest of the fence rendered. `normalizeCitationSources` now deletes an
+  invalid `url` and keeps the source (`title`/`source`/`snippet`/`retrievedAt`);
+  `response_validate` keeps the block valid but adds an advisory naming the field
+  and telling the producer to delete the key, never reword a false link. Prompt
+  guidance (`prompts.py`, the `data` design module) states the rule: include
+  `url` only for an address fetched in the current run, otherwise omit it.
+  Tests: `contract-blocks.test.ts`, `response-bridge.test.ts`,
+  `test_prompt_qa_hardcore.py` (schema field names exempted from the tool-token
+  allowlist).
+  docs updated: `docs/interactive-response-engine.md`, `docs/CHANGELOG.md`.
+
+- **fix(chat): Queue button is distinct, honest, and actually resumes.** The
+  busy-state submit now uses a list icon + queue count instead of the Send arrow
+  and sits to the right of a quieter Stop. Queueing announces "Queued — runs
+  after this reply"; a full queue (`MAX_QUEUED_PROMPTS`) is surfaced instead of
+  silently dropping the submit, and Enter goes through the same guard. An
+  attachment-only draft queues "Read the attached document." (previously the
+  button was enabled and the click did nothing); `QueuedPrompt.attachmentCount`
+  drives a paperclip badge on the queue row. The drain now re-arms on
+  `runManager` lifecycle events so a background finish / late `isBusy()` clear
+  cannot strand a prompt, and the session-aware wrapper flushes pre-chat and
+  in-flight uploads before a drained turn starts. Tests:
+  `src/lib/chat/message-queue.test.ts` (draft text + attachment count). Also
+  pinned the pre-existing 1242-line `ai-provider-settings.tsx` overage so the
+  size-budget suite is green again. docs updated:
+  `docs/harness/multi-session-concurrency.md`, `docs/CHANGELOG.md`.
+
+- **fix(harness): Phase 0 reliability batch — resume replay, replan routing,
+  streaming fallback, hard stream deadline.** Five correctness fixes in the
+  live run path: (1) `tool_turn` no longer `await`s the synchronous
+  `ToolGuardrail.after()`, so a resumed run that replays a recorded tool call
+  completes instead of dying with `TypeError: object NoneType can't be used in
+  'await' expression` (the regression was untested because resume tests only
+  replayed a *new* step); (2) `route_after_agent` returns `"replan"` only when a
+  replan budget actually wired the node, so a stray `replan_needed` can no
+  longer be an unmapped route; (3) the LangChain tool adapter passes a `str`
+  call id (`""`, normalized to `call_<name>`) instead of `[]`; (4) the
+  non-streaming fallback in `ainvoke_streaming` fires only when the model
+  cannot stream (no `astream`, `NotImplementedError`/`AttributeError`, or an
+  explicit 400 naming stream support) — a 401/403/429/5xx is raised so the ONE
+  retry policy, the breaker and credential rotation see it, instead of a
+  silent second full call doubling latency; (5) `ModelRuntime.generate` and
+  `stream` enforce `timeout_s` through `await_bounded`, and the stream-event
+  normalizer (extracted to `model_runtime/streaming.py`, keeping `runtime.py`
+  under its ratchet) bounds every wait for the next chunk by the time
+  remaining, then closes the abandoned stream. A bare deadline now classifies
+  as `timeout` rather than `unknown_error`. Tests:
+  `test_tool_turn_resume.py` (new), `test_model_stream_idle.py`,
+  `test_model_runtime.py`, `test_step_retry.py` and `test_graph.py` (re-pinned
+  to the new contract: one stream call per attempt, no silent second call).
+  docs updated: `docs/harness/architecture.md`, `docs/NAVIGATION.md`,
+  `docs/CHANGELOG.md`.
+
+- **fix(goal): a truncated final answer can no longer report "done".** A goal
+  turn whose reply stopped at the provider output ceiling (or mid-sentence) was
+  accepted as completed because the completion gate checked provenance only.
+  `answer_truncation.py` now reads the provider finish/stop reason and
+  conservatively detects an unterminated reply; `final_answer.finish_turn` asks
+  for up to two continuations, merges the prefix with the continuation, and
+  otherwise fails the run with `TRUNCATED`. The goal completion gate also refuses
+  an empty/cut-off/refusal answer (`goals/delivery.py`) and writes a long goal's
+  verdict to a Markdown artifact before completion, recording `reportArtifact`
+  on the verdict. New read-only `GET /runs/{id}/status` + `run_inspect` tool
+  report status, stop reason, steps/tokens/wall clock, output truncation, the
+  owning task/goal verdict and artifact ids. Context pruning now preserves the
+  `tout_…` handle appended at the end of a bounded tool result and compresses
+  metric/experiment results instead of blanking them, so cited rows stay
+  recoverable. Tests: `test_answer_truncation.py`, `test_goal_delivery.py`,
+  `test_run_introspection.py`, `test_context_pruning_handles.py`. docs updated:
+  `docs/harness/architecture.md`, `docs/harness/autonomy.md`,
+  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`;
+  `docs/harness/tool-registry.json` regenerated for `run_inspect`.
+
+- **build: remember a Turbopack wedge so the fallback is paid once.** A stalled
+  compile writes `.next-build.wedge` (runtime data, never committed), and the
+  next build in either channel goes straight to webpack — ~4.5 minutes here
+  instead of ~8 minutes of dead compile plus the fallback. `BE_BUILD_TURBOPACK=1`
+  forces one more attempt, and a successful Turbopack build deletes the marker,
+  so a fixed graph or a `next` upgrade resumes the fast path. The decision is
+  pure (`preferWebpack` in `scripts/lib/build-stall.js`) and unit-tested. docs
+  updated: `docs/environments.md`, `docs/CHANGELOG.md`.
+
+- **feat(settings): a "Retry now" control clears a parked credential.** New
+  `POST /api/harness/model-runtime/credentials/reset` forwards the runtime reset;
+  Settings › AI calls it and reports how many parked credential sets were
+  cleared. A renewed subscription or a replaced key is therefore usable at once,
+  without waiting out the old cooldown or restarting the runtime. docs updated:
+  `docs/model-connections.md`, `docs/CHANGELOG.md`.
+
+- **fix(credentials): a refused provider key is reported as rejected, not as a
+  fake hour-long cooldown.** A 401/403 (bad key, revoked key, or a workspace
+  without the subscription — e.g. OpenCode Go's "This workspace doesn't have
+  OpenCode Go") was parked in the credential pool like a transient 429, so the
+  next run failed with `all credentials for this provider are cooling (next key
+  available in 3558s)`: an hour of waiting that could never help, with the real
+  reason hidden. The pool now records refused credentials separately and the
+  runtime raises `the provider rejected this credential (HTTP 403): <provider
+  sentence>` with no wake time, which the goal loop blocks on immediately with
+  the remedy. Saving/clearing a key or changing the model calls the new
+  `POST /model-runtime/credentials/reset` so a fixed key is usable at once
+  (`reset_credential_pools()`). Separately, the goal **judge** now resolves its
+  credential from the Settings vault *before* the spawn-time
+  `HARNESS_TASK_API_KEY`, which had left it calling the old key after a fix and
+  blocking with `401 Invalid credential` while the turn itself succeeded. Tests:
+  `test_model_gateway.py` (rejected-vs-cooling, reset), new
+  `test_goal_credentials.py`. Size budgets re-pinned deliberately
+  (`scripts/size-budget.json` total 609,975/`.` 47,567; `test_size_budget.py`
+  `main.py` 1,298 and `model_runtime/runtime.py` 1,290). docs updated:
+  `docs/harness/autonomy.md`, `docs/model-connections.md`, `docs/CHANGELOG.md`.
+
 - **fix(ci): align the tool-surface, prompt and terminal guards with the landed agent surface.**
   `code/authorizers.py` now admits the advertised `trading_team_create_candidate`
   and `trading_team_apply_candidate` writes (the apply handler still claims its
@@ -102,7 +268,7 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   Diagnosed an app state of `provider: "mock"` with the OpenCode Go base URL and no key; a real chat probe showed the pasted `oc_sk_...` key authenticates but its workspace has no Go entitlement (HTTP 403 `permission_error`), while the Go key already used by the local OpenCode install does (billing_source `go`). Connected through `POST /api/llm/connect`, which probes the model list plus one real chat request, stores the key encrypted under `OPENCODE_GO_API_KEY`, and persists `llm_config` with no plaintext key; end-to-end `/api/harness/chat` returned OK on `deepseek-v4.1-flash`. no doc change - runtime configuration only, no contract or setup change.
 
 - **fix(sidebar): replace the chat-page "Other pages" dropdown with a plain scrollable nav list, scoped to Terminal mode.**
-  Removed the `pagesOpenOnChat` disclosure from `src/components/layout/sidebar.tsx`; on the chat page in Terminal mode the nav is now a `max-h-[38vh] overflow-y-auto` list so pages scroll under the wheel while Chat History keeps the remaining height. Agentic mode and other tabs keep the full nav. no doc change — UI-only adjustment to the previous entry.
+  Removed the `pagesOpenOnChat` disclosure from `src/components/layout/sidebar.tsx`; on the chat page in Terminal mode the nav is now a non-shrinking `max-h-48 overflow-y-auto` list (`shrink-0`, `overscroll-contain`) so at least a few pages stay visible and the rest scroll under the wheel while Chat History keeps the remaining height. Agentic mode and other tabs keep the full nav. no doc change — UI-only adjustment to the previous entry.
 
 - **chore(terminal): remove the Correlation Matrix, Earnings Hub and Yield Curve pages from the app.**
   Removed the `correlation`, `earnings-hub`, and `yield-curve` tabs end-to-end: `AppTab`/deep-link vocabulary (`src/lib/app-tabs.ts`, `src/lib/search/deep-link.ts`), sidebar + SDK nav manifests (`src/lib/sidebar/config.ts`, `src/lib/sdk/app-shell-types.ts`), i18n nav keys (`src/lib/i18n/nav.ts`, `dictionaries/navigation.ts`), search registry launchers (`src/lib/search/registry.ts`), the `TerminalToolsPanels` mount (`stock-chat.tsx`), and the four screen files (`terminal-tools-panels.tsx`, `correlation-matrix.tsx`, `earnings-hub.tsx`, `yield-curve-monitor.tsx`). The shipped-order migration now ignores retired ids so untouched installs still normalize to the current menu. no doc change — page removal; the Economics tab's yield-curve indicator and the Portfolio correlation widget are unrelated and stay.

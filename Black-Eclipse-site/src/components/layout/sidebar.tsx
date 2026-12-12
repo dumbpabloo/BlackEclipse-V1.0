@@ -408,7 +408,7 @@ export function Sidebar({
             aria-label={t('a11y.mainNavigation')}
             className={`flex flex-col gap-1.5 pt-4 border-t border-border/10 w-full ${
               isCollapsed ? 'items-center px-2' : ''
-            } ${scrollPagesOnChat ? 'max-h-[38vh] overflow-y-auto pr-1' : ''}`}
+            } ${scrollPagesOnChat ? 'shrink-0 max-h-48 overflow-y-auto overscroll-contain pr-1' : ''}`}
           >
               {navItems.map((tab) => {
                 const isSelected = activeTab === tab.id;

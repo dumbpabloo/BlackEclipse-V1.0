@@ -141,9 +141,9 @@ async def test_retry_async_stops_when_the_run_deadline_is_spent():
 
 @pytest.mark.asyncio
 async def test_invoke_model_step_retries_and_emits_a_durable_event():
-    # Each failed attempt costs two calls: `astream` fails and
-    # `ainvoke_streaming` falls back to `ainvoke`, which fails too.
-    model = _FlakyModel(failures=4)
+    # Each failed attempt is ONE stream call: a provider verdict is raised, not
+    # silently retried as "streaming unsupported" with a second `ainvoke`.
+    model = _FlakyModel(failures=2)
     emitter = _Emitter()
 
     response = await invoke_model_step(
@@ -179,9 +179,10 @@ async def test_invoke_model_step_does_not_retry_after_text_was_streamed():
             step=1,
         )
 
-    # One stream attempt, and exactly one fallback ainvoke inside
-    # `ainvoke_streaming`; no second step attempt (which would duplicate text).
+    # One stream attempt and NO second full call: a 500 mid-stream is a real
+    # failure, so the fallback must not re-send the request (that would both
+    # duplicate text and bypass the breaker). No step retry either.
     assert model.stream_calls == 1
-    assert model.invoke_calls == 1
+    assert model.invoke_calls == 0
     assert emitter.deltas == ["partial"]
     assert not [e for e in emitter.events if e[0] == "model.retry"]

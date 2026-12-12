@@ -153,6 +153,36 @@ describe('producer field-name synonyms are normalized (not dropped)', () => {
     expect(parsed.diagnostics).toHaveLength(0);
   });
 
+  it('drops a non-URL placeholder `url` from citations instead of dropping the block', () => {
+    // Reproduces the live failure: `url` is optional, but a sentinel string is a
+    // hard validation error and took the whole source list with it.
+    const parsed = parseResponsePayload({
+      blocks: [
+        {
+          type: 'citations',
+          title: 'Sources retrieved this run (2026-12-12)',
+          sources: [
+            {
+              title: 'Verizon (VZ) statistics',
+              url: '(unverified source)',
+              source: 'stockanalysis.com',
+            },
+          ],
+        },
+      ],
+    });
+    const block = parsed.blocks[0];
+    expect(block.type).toBe('citations');
+    if (block.type === 'citations') {
+      expect(block.sources).toHaveLength(1);
+      expect(block.sources[0].title).toBe('Verizon (VZ) statistics');
+      expect(block.sources[0].source).toBe('stockanalysis.com');
+      expect(block.sources[0].url).toBeUndefined();
+      expect('url' in block.sources[0]).toBe(false);
+    }
+    expect(parsed.diagnostics).toHaveLength(0);
+  });
+
   it('accepts string table columns and positional array rows', () => {
     const parsed = parseResponsePayload({
       blocks: [
@@ -812,11 +842,16 @@ describe('website-style visual blocks', () => {
 });
 
 describe('link scheme safety', () => {
-  it('rejects a javascript: URL in citations (block degrades, not executed)', () => {
+  it('drops a javascript: URL in citations (block renders, link is never executed)', () => {
     const parsed = parseResponsePayload({
       blocks: [{ type: 'citations', sources: [{ title: 'evil', url: 'javascript:alert(1)' }] }],
     });
-    expect(parsed.blocks[0].type).toBe('unknown');
+    const block = parsed.blocks[0];
+    expect(block.type).toBe('citations');
+    if (block.type === 'citations') {
+      expect(block.sources[0].title).toBe('evil');
+      expect(block.sources[0].url).toBeUndefined();
+    }
   });
 
   it('rejects a data: URL in an artifact', () => {

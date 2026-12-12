@@ -86,3 +86,47 @@ async def test_a_model_without_astream_falls_back():
         model, [], timeout_s=5.0, emitter=emitter, finalizing=True,
     )
     assert result.content == "fallback answer"
+
+
+class _RejectingModel:
+    """`astream` fails with a provider verdict; `ainvoke` would succeed."""
+
+    def __init__(self, exc: BaseException) -> None:
+        self.exc = exc
+        self.invoke_calls = 0
+
+    async def astream(self, _messages):  # noqa: ANN001, ANN202
+        raise self.exc
+        yield AIMessageChunk(content="")  # pragma: no cover - makes this a generator
+
+    async def ainvoke(self, _messages):  # noqa: ANN001, ANN202
+        self.invoke_calls += 1
+        return AIMessageChunk(content="silent retry")
+
+
+class _ProviderStatusError(RuntimeError):
+    def __init__(self, status_code: int, message: str) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [401, 403, 429, 500])
+async def test_a_provider_rejection_is_not_retried_as_a_plain_call(status):
+    emitter = _Emitter()
+    model = _RejectingModel(_ProviderStatusError(status, "provider said no"))
+    with pytest.raises(_ProviderStatusError):
+        await ainvoke_streaming(model, [], timeout_s=5.0, emitter=emitter, finalizing=False)
+    # The fallback is a SECOND full model call: it must not fire for a verdict.
+    assert model.invoke_calls == 0
+
+
+@pytest.mark.asyncio
+async def test_an_explicit_stream_unsupported_400_still_falls_back():
+    emitter = _Emitter()
+    model = _RejectingModel(
+        _ProviderStatusError(400, "streaming is not supported for this model")
+    )
+    result = await ainvoke_streaming(model, [], timeout_s=5.0, emitter=emitter, finalizing=False)
+    assert result.content == "silent retry"
+    assert model.invoke_calls == 1

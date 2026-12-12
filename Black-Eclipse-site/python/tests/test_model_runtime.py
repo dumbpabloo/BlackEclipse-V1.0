@@ -937,3 +937,81 @@ def test_provider_adapter_delegates_to_the_harness_model_factory(monkeypatch) ->
     monkeypatch.setattr(harness_models, "build_chat_model", lambda settings: sentinel)
     settings = ModelSettings(provider="ollama", model="m", base_url="http://localhost:11434/v1")
     assert DelegatingAdapter().build(settings) is sentinel
+
+
+# ── deadlines on the streaming path (Phase 0.5) ─────────────────────────────
+
+
+class _StallingStreamer:
+    """Yields one chunk, then stalls. Cancellation is slow, not instant."""
+
+    async def astream(self, messages):  # noqa: ANN001, ANN201
+        from langchain_core.messages import AIMessageChunk
+
+        yield AIMessageChunk(content="partial")
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            # Swallow briefly: a real adapter can be slow to unwind.
+            await asyncio.sleep(0.02)
+            raise
+
+
+@pytest.mark.asyncio
+async def test_stream_normalization_enforces_the_total_deadline() -> None:
+    """`_stream_normalized(timeout_s=...)` must end the stream at the deadline.
+
+    Before the fix, the total budget was accepted and ignored: only the caller's
+    outer deadline (minutes away) settled a stalled provider stream.
+    """
+    import time
+
+    from harness.model_runtime.runtime import _stream_normalized
+
+    events = []
+    started = time.monotonic()
+    async for event in _stream_normalized(_StallingStreamer(), [], 0.05):
+        events.append(event)
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 1.0
+    assert any(e.type == "text_delta" and e.text == "partial" for e in events)
+    errors = [e for e in events if e.type == "error"]
+    assert errors, "a stalled stream must surface a terminal error event"
+    assert errors[0].error["errorClass"] == "timeout"
+    assert events[-1].type == "done"
+
+
+@pytest.mark.asyncio
+async def test_stream_falls_back_without_waiting_on_a_swallowed_cancellation() -> None:
+    """A model without `astream` is bounded by `await_bounded`, not `wait_for`."""
+    import time
+
+    class _NoStream:
+        async def ainvoke(self, messages):  # noqa: ANN001, ANN202
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                await asyncio.sleep(0.02)
+                raise
+
+    rt = _runtime_with([
+        _model("ollama", "m", capabilities=_caps(text="supported")),
+    ], providers=[ProviderInfo(id="ollama", label="Ollama", kind="ollama")])
+
+    started = time.monotonic()
+    with pytest.raises(asyncio.TimeoutError):
+        async for _event in rt.stream(
+            settings=_settings("ollama", "m"),
+            messages=[],
+            timeout_s=0.05,
+            builder=lambda _settings: _NoStream(),
+        ):
+            pass
+    assert time.monotonic() - started < 1.0
+
+
+def test_timeout_exception_classifies_as_timeout() -> None:
+    """A bare `asyncio.TimeoutError` has no message for the text rules."""
+    assert classify_exception(asyncio.TimeoutError()).error_class is ErrorClass.TIMEOUT
+    assert classify_exception(TimeoutError()).error_class is ErrorClass.TIMEOUT

@@ -212,6 +212,68 @@ async def finish_turn(
     evidence settlement and the accepted final state — exactly the behavior the
     graph had inline, now in one testable function.
     """
+    # A cut-off answer is not a finished answer. A provider finish reason wins;
+    # otherwise prose that stops mid-sentence is caught by a conservative
+    # heuristic. Prepend any prefix already streamed before this turn so a
+    # continuation is delivered as ONE complete answer.
+    from .answer_truncation import (  # noqa: PLC0415
+        MAX_TRUNCATION_CONTINUATIONS,
+        assess_truncation,
+        build_continuation_instruction,
+        merge_continuation,
+    )
+
+    if state.get("answer_prefix_pending") and state.get("answer_prefix"):
+        final_text = merge_continuation(str(state.get("answer_prefix") or ""), final_text)
+    truncated, truncation_reason = assess_truncation(response, final_text)
+    if truncated:
+        continuations = int(state.get("answer_truncation_continuations", 0) or 0)
+        await emitter.emit(
+            "answer.truncated",
+            {
+                "reason": truncation_reason,
+                "answerChars": len(final_text),
+                "attempt": continuations + 1,
+            },
+        )
+        # A FORCED final turn cannot call a tool or spend another model turn, so
+        # there is no honest recovery left: fail with TRUNCATED, never "done".
+        if (
+            not finalizing
+            and step < max_steps
+            and continuations < MAX_TRUNCATION_CONTINUATIONS
+        ):
+            instruction = build_continuation_instruction(final_text, truncation_reason)
+            continued: dict[str, Any] = {
+                **state,
+                **usage_state,
+                "step": step,
+                "messages": [
+                    *state["messages"], response,
+                    HumanMessage(content=instruction),
+                ],
+                "answer_prefix": final_text,
+                "answer_prefix_pending": True,
+                "answer_truncation_continuations": continuations + 1,
+                "recovery_pending": True,
+                "final": None,
+            }
+            await emit_step_completed(
+                step, status="ok",
+                tool_calls=int(state.get("tool_calls", 0) or 0),
+                tool_errors=int(state.get("tool_errors", 0) or 0),
+            )
+            return continued
+        message = (
+            f"The final answer was cut off after {len(final_text)} characters "
+            f"({truncation_reason or 'unknown reason'}) and could not be completed "
+            "within the continuation budget."
+        )
+        error = {"code": "TRUNCATED", "message": message}
+        await emitter.emit("run.failed", {"error": error})
+        await emit_step_completed(step, status="failed", error=error)
+        return {**state, **usage_state, "step": step, "error": error}
+
     # A forced final turn that produced no text is not an answer. Report the
     # honest failure rather than a blank "completed".
     if finalizing and not final_text.strip():
@@ -307,6 +369,8 @@ async def finish_turn(
                 HumanMessage(content=build_shape_instruction()),
             ],
             "answer_shape_fixes": fixes + 1,
+            "answer_prefix": None,
+            "answer_prefix_pending": False,
             "recovery_pending": True,
             "final": None,
         }
@@ -336,6 +400,8 @@ async def finish_turn(
         "final": final_text,
         "replan_needed": replan_needed,
         "plan_step_id": plan_step_id,
+        "answer_prefix": None,
+        "answer_prefix_pending": False,
     }
     await note_final_answer(
         emitter, int(state.get("answer_recoveries", 0) or 0), final_text,

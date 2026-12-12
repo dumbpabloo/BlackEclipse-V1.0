@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Plus, ArrowUp, Pause, Loader2, FileText, X, Layers, Image as ImageIcon, Blocks, SquarePen, MessageSquareText, Terminal, Sparkles } from '@/lib/icons';
+import { Plus, ArrowUp, Pause, Loader2, FileText, X, Layers, Image as ImageIcon, Blocks, SquarePen, MessageSquareText, Terminal, Sparkles, ListChecks } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { ProviderLogo } from '@/components/providers/provider-logo';
 import { VoiceInputButtonView } from './voice-input-button';
@@ -42,6 +42,7 @@ import { useT } from '@/lib/i18n/use-t';
 import { isKeyboardScopeVisible } from '@/lib/keyboard';
 import { CHAT_FOCUS_EVENT } from '@/hooks/use-chat-focus-keybind';
 import type { QueuedPrompt } from '@/lib/chat/message-queue';
+import { MAX_QUEUED_PROMPTS } from '@/lib/chat/message-queue';
 import type { MessageQuote } from '@/types/chat';
 import { quoteSourceLabel } from '@/lib/chat/quote';
 import { MessageQueue } from './message-queue';
@@ -209,6 +210,31 @@ export function ChatInput({
   const queryRef = useRef(query);
   queryRef.current = query;
   const voiceSelectionRef = useRef<{ start: number; end: number } | null>(null);
+  const queuedCount = queued?.length ?? 0;
+  const queueFull = queuedCount >= MAX_QUEUED_PROMPTS;
+  const hasComposerContent = Boolean(query.trim() || quote || (attachments && attachments.length > 0));
+  // A short, visible acknowledgement when a submit becomes a queued turn (or
+  // when the queue is full and nothing was queued). Without it the draft simply
+  // clears and the user cannot tell whether the prompt was accepted.
+  const [queueNotice, setQueueNotice] = useState<'queued' | 'full' | null>(null);
+  const queueNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const previousQueuedRef = useRef(queuedCount);
+  useEffect(() => {
+    if (queuedCount <= previousQueuedRef.current) {
+      previousQueuedRef.current = queuedCount;
+      return;
+    }
+    previousQueuedRef.current = queuedCount;
+    setQueueNotice('queued');
+    if (queueNoticeTimer.current) clearTimeout(queueNoticeTimer.current);
+    queueNoticeTimer.current = setTimeout(() => setQueueNotice(null), 2400);
+  }, [queuedCount]);
+  useEffect(
+    () => () => {
+      if (queueNoticeTimer.current) clearTimeout(queueNoticeTimer.current);
+    },
+    [],
+  );
   const captureVoiceSelection = useCallback(() => {
     const el = textareaRef.current;
     voiceSelectionRef.current = el
@@ -391,6 +417,18 @@ export function ChatInput({
   }, []);
   const handleSubmit = useCallback(
     (e: React.FormEvent) => {
+      // A full queue must say so instead of silently dropping the submit.
+      if (
+        busy &&
+        queueFull &&
+        (queryRef.current.trim() || quote || (attachments && attachments.length > 0))
+      ) {
+        e.preventDefault();
+        setQueueNotice('full');
+        if (queueNoticeTimer.current) clearTimeout(queueNoticeTimer.current);
+        queueNoticeTimer.current = setTimeout(() => setQueueNotice(null), 3000);
+        return;
+      }
       // Shell mode owns submit: a `!` draft RUNS, it is never sent as a prompt.
       if (shellMode && onRunShell) {
         e.preventDefault();
@@ -407,7 +445,18 @@ export function ChatInput({
       recordDraftCommand();
       onSend(e);
     },
-    [onSend, onRunShell, recordDraftCommand, runModeCommand, shellMode, setQuery],
+    [
+      onSend,
+      onRunShell,
+      recordDraftCommand,
+      runModeCommand,
+      shellMode,
+      setQuery,
+      busy,
+      queueFull,
+      quote,
+      attachments,
+    ],
   );
 
   // ── Bot / group / file `@mention` palette ────────────────────────────────
@@ -605,8 +654,8 @@ export function ChatInput({
         return;
       }
       if (runModeCommand()) return;
-      recordDraftCommand();
-      onSend(e);
+      // Route through submit so the queue-full guard applies to Enter too.
+      handleSubmit(e);
     }
   };
 
@@ -972,17 +1021,19 @@ export function ChatInput({
             />
             {!voiceActive && (busy ? (
               <div className="flex items-center gap-1.5">
-                {(query.trim() || quote || (attachments && attachments.length > 0)) && (
-                  <Button
-                    type="submit"
-                    size="icon"
-                    title="Queue this prompt — it runs after the current reply"
-                    aria-label="Queue this prompt"
-                    className="flex h-8 items-center gap-1 rounded-full border-0 bg-primary px-2.5 text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-0 focus-visible:outline-none"
+                {queueNotice && (
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    className={cn(
+                      'hidden whitespace-nowrap text-[10px] font-medium sm:inline',
+                      queueNotice === 'full' ? 'text-rose-300' : 'text-primary/80',
+                    )}
                   >
-                    <ArrowUp size={14} />
-                    <span className="hidden text-[11px] font-semibold min-[420px]:inline">Queue</span>
-                  </Button>
+                    {queueNotice === 'full'
+                      ? `Queue full (${MAX_QUEUED_PROMPTS})`
+                      : 'Queued — runs after this reply'}
+                  </span>
                 )}
                 <Button
                   type="button"
@@ -990,10 +1041,34 @@ export function ChatInput({
                   onClick={onCancel}
                   title="Stop generating"
                   aria-label="Stop generating"
-                  className="p-1.5 border-0 bg-foreground text-background hover:bg-foreground/90 rounded-full shrink-0 h-8 w-8 cursor-pointer transition-colors flex items-center justify-center focus-visible:ring-0 focus-visible:outline-none"
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-transparent p-1.5 text-foreground transition-colors hover:bg-white/10 focus-visible:ring-0 focus-visible:outline-none"
                 >
                   <Pause size={15} fill="currentColor" />
                 </Button>
+                {hasComposerContent && (
+                  <Button
+                    type="submit"
+                    disabled={queueFull}
+                    title={
+                      queueFull
+                        ? `Queue is full (${MAX_QUEUED_PROMPTS}) — remove one or wait for a turn to run`
+                        : 'Queue this prompt — it runs after the current reply'
+                    }
+                    aria-label={queueFull ? 'Queue is full' : 'Queue this prompt'}
+                    className="flex h-8 items-center gap-1 rounded-full border-0 bg-primary px-2.5 text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-primary focus-visible:ring-0 focus-visible:outline-none"
+                  >
+                    <ListChecks size={14} />
+                    <span className="hidden text-[11px] font-semibold min-[420px]:inline">Queue</span>
+                    {queuedCount > 0 && (
+                      <span
+                        aria-hidden
+                        className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-foreground/20 px-1 text-[10px] font-semibold tabular-nums"
+                      >
+                        {queuedCount}
+                      </span>
+                    )}
+                  </Button>
+                )}
               </div>
             ) : (
               <Button 

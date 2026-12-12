@@ -105,6 +105,8 @@ def test_code_agent_has_no_finance_tool():
         # Round 5 / C3: shared discovery + full-output pager + confined code,
         # not finance tools.
         "tool_search", "load_tool_schema", "tool_invoke", "read_tool_output", "tool_code",
+        # Read-only run introspection shares no finance permission.
+        "run_inspect",
         "spawn", "board_write", "board_read", "board_search",
         "capability_request", "capability_build", "capability_status",
         "capability_external", "capability_adapter",

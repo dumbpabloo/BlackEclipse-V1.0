@@ -194,6 +194,15 @@ returns 200.
    monthly-cap 429 also report `NOT_ENTITLED`. The provider message is parsed
    from `{error:{message}}`, `{error:"..."}` or `{message}` and the key is
    redacted if a provider echoes it.
+9. **A refused credential is not a cooling one.** At runtime the credential pool
+   (`model_runtime/credential_pool.py`) records a 401/403 as **rejected** and
+   keeps the provider's own sentence. The run fails with
+   `the provider rejected this credential (HTTP 403): …` and no wake time, so a
+   goal blocks with the remedy instead of parking for an hour. Saving or
+   clearing a key — or changing the model, or the **Retry now** button in
+   Settings › AI — calls `POST /model-runtime/credentials/reset`, which forgets
+   every parked pool, so a fixed key is usable immediately rather than after the
+   old cooldown.
 
 ## Scheduled runs (goals, loops, automations)
 
@@ -211,6 +220,14 @@ after the runtime started never reached it, so the second goal turn failed with
 "not configured". `ModelSettings.key_status` now separates `absent` (no key in
 the vault) from `undelivered` (a key exists but the worker could not obtain it),
 so the error names the real remedy. Both remain non-retryable.
+
+The **goal judge** resolves through the same helper, and the vault is asked
+*before* the env snapshot. The judge runs inside the long-lived Python process;
+when it trusted `HARNESS_TASK_API_KEY` it kept using the key that was current at
+spawn time, so a turn that succeeded with a freshly saved key was immediately
+judged by a call that failed `401 Invalid credential`, and the goal blocked.
+Env remains the fallback when the vault has no key or the front door is
+unreachable.
 
 ## UI
 

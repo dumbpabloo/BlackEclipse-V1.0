@@ -11,11 +11,18 @@ const path = require("path");
 const crypto = require("crypto");
 
 const { buildLooksComplete } = require("./desktop-release");
-const { describeStall, isStalled, pushTail, stallMsFromEnv } = require("./build-stall");
+const { describeStall, isStalled, preferWebpack, pushTail, stallMsFromEnv } = require("./build-stall");
 
 const root = path.join(__dirname, "..", "..");
 const nextDir = path.join(root, ".next");
 const hashFile = path.join(nextDir, ".build-hash");
+// Turbopack's production chunk merger deadlocks on this graph (0% CPU, no
+// writes, never exits). Webpack completes the same tree, so a wedge is
+// remembered across builds instead of being re-discovered with an 8-minute
+// watchdog on every refresh. Deliberately OUTSIDE `.next`: every build recreates
+// that directory. `BE_BUILD_TURBOPACK=1` retries Turbopack anyway; a successful
+// Turbopack build clears the marker.
+const wedgeFile = path.join(root, ".next-build.wedge");
 // One production build at a time, machine-wide. `next build` wipes and rewrites
 // the SAME `.next` directory, so two concurrent builds corrupt each other's
 // output (and the app then fails to start with no useful error). The file lives
@@ -300,6 +307,9 @@ async function build(options = {}) {
       // slower, so a wedge is not a dead end: discard the partial output and
       // retry once with the webpack path. `BE_BUILD_NO_FALLBACK=1` opts out.
       if (!shouldRetryWithWebpack(err)) throw err;
+      // Remember it: the next refresh goes straight to webpack instead of
+      // paying the stall window again (see `rememberTurbopackWedge`).
+      rememberTurbopackWedge("production build stalled");
       console.log("[build] retrying with webpack — Turbopack wedged on this graph (see docs/environments.md)");
       discardPartialBuild();
       await runNextBuild({ bundler: "webpack" });
@@ -361,6 +371,36 @@ function shouldRetryWithWebpack(err) {
 }
 
 /**
+ * Remember that Turbopack wedged on this checkout, so the next build skips the
+ * 8-minute dead compile. The record is advisory and local (never committed).
+ */
+function rememberTurbopackWedge(reason) {
+  try {
+    fs.writeFileSync(wedgeFile, `${new Date().toISOString()} ${reason}\n`);
+  } catch {
+    /* an unwritable marker costs time, never correctness */
+  }
+}
+
+/** Read the remembered wedge ("" when Turbopack has not wedged here). */
+function rememberedTurbopackWedge() {
+  try {
+    return fs.readFileSync(wedgeFile, "utf8");
+  } catch {
+    return "";
+  }
+}
+
+/** A successful Turbopack build proves the marker is stale. */
+function forgetTurbopackWedge() {
+  try {
+    fs.rmSync(wedgeFile, { force: true });
+  } catch {
+    /* absent/already gone */
+  }
+}
+
+/**
  * Compile the production bundle, killing it when it wedges.
  *
  * This is `spawn`, not `execSync`, for one reason: `execSync` blocks the event
@@ -378,7 +418,18 @@ function runNextBuild(options = {}) {
   // same tree in ~3 min. `options.bundler === "webpack"` (or
   // `BE_BUILD_WEBPACK=1`) selects the slower, working path — `build()` uses it
   // automatically when Turbopack wedges.
-  const useWebpack = options.bundler === "webpack" || process.env.BE_BUILD_WEBPACK === "1";
+  const forcedWebpack = options.bundler === "webpack" || process.env.BE_BUILD_WEBPACK === "1";
+  // A wedge that already happened here is not worth re-proving: it costs the
+  // full stall window before the fallback starts. A successful Turbopack build
+  // clears the marker, and BE_BUILD_TURBOPACK=1 ignores it.
+  const remembered = forcedWebpack ? "" : rememberedTurbopackWedge();
+  const useWebpack = forcedWebpack || preferWebpack(remembered, process.env);
+  if (remembered && !forcedWebpack && useWebpack) {
+    console.log(
+      "[build] Turbopack wedged on this checkout before — building with webpack " +
+        "(set BE_BUILD_TURBOPACK=1 to retry Turbopack)"
+    );
+  }
   const bundler = useWebpack ? "" : " --turbopack";
   return new Promise((resolve, reject) => {
     const child = spawn(`npx next build${bundler}`, {
@@ -442,8 +493,11 @@ function runNextBuild(options = {}) {
         reject(error);
         return;
       }
-      if (code === 0) resolve();
-      else reject(new Error(`npx next build exited with code ${code}`));
+      if (code === 0) {
+        // A successful Turbopack build proves the remembered wedge is stale.
+        if (!useWebpack) forgetTurbopackWedge();
+        resolve();
+      } else reject(new Error(`npx next build exited with code ${code}`));
     });
   });
 }

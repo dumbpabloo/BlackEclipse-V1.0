@@ -621,7 +621,9 @@ class ToolRegistry:
             # The graph attaches ctx per call via `run_tool`; the LangChain path
             # uses the run-scoped context for THIS task (Round 5 / ADR-H348).
             ctx = _ACTIVE_CTX.get() or ToolContext(run_id="", log=lambda *_: None)
-            result = await self.execute(tool.name, [], args, ctx)
+            # `call_id` is a string key (lineage/effects); this adapter runs
+            # outside a model tool-call, so it has no provider id.
+            result = await self.execute(tool.name, "", args, ctx)
             return result.text
 
         return StructuredTool.from_function(

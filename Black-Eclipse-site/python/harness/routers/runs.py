@@ -54,6 +54,31 @@ def explain_run_endpoint(run_id: str) -> dict[str, Any]:
     }
 
 
+@router.get("/runs/{run_id}/status")
+def run_status_endpoint(run_id: str) -> dict[str, Any]:
+    """One bounded answer to "what happened to this run?" (2026-12-12).
+
+    Status, the recorded stop reason, steps/tokens/wall clock, output size and
+    truncation flag, the owning task/goal verdict and produced artifacts.
+    Derived read-only from records the runtime already wrote.
+    """
+    from ..run_introspection import build_run_report  # noqa: PLC0415
+
+    if not service.get_run(run_id):
+        raise HTTPException(status_code=404, detail="Run not found")
+    return {
+        "success": True,
+        **build_run_report(
+            run_id,
+            service.memory_store,
+            run=service.get_run(run_id),
+            events=service.list_events(run_id),
+            task_manager=getattr(service, "tasks", None),
+            artifacts_service=getattr(service, "artifacts", None),
+        ),
+    }
+
+
 @router.get("/runs/{run_id}/outcome")
 def run_outcome_endpoint(run_id: str) -> dict[str, Any]:
     """The ONE record naming how this run was routed (W1.3).

@@ -1,7 +1,7 @@
 ---
 title: Quant Engine — Trading, Backtesting & Research
 status: Current
-last-verified: 2026-12-10
+last-verified: 2026-12-12
 ---
 
 # Quant Engine — Trading, Backtesting & Research
@@ -68,7 +68,11 @@ market data → indicator context → signal (rules) → risk → order
 | Standalone commission/slippage/spread/impact diagnostics | `quant/costs.py` |
 | Bootstrap CIs + chronological out-of-sample split | `quant/validation.py` |
 | Deflated Sharpe + Probability of Backtest Overfitting (CSCV) | `quant/multiple_testing.py` |
+| Trial-aware promotion gate (append-only trial ledger, DSR + PBO thresholds) | `quant/trial_accounting.py` |
+| Static look-ahead linter for strategy source | `quant/lookahead_lint.py` (wired into `sdk_runtime.py`) |
+| Strict research lineage DAG (dataset → … → live bot) | `quant/lineage.py` |
 | Options pricing/IV/Greeks + multi-leg strategy analytics | `quant/options.py` |
+| Vol surface (SVI/SABR), portfolio Greeks, event implied move | `quant/vol_surface.py` |
 | Continuous futures contract splice + back-adjustment | `quant/futures.py` |
 | Advanced tools (engine selection, cost sim, OOS, bootstrap, compare) | `quant/advanced_tools.py` |
 | Parameter spaces (dotted paths, ranges, grid/sample) | `quant/params.py` |
@@ -123,6 +127,15 @@ market data → indicator context → signal (rules) → risk → order
    higher bar's close is at or before the primary bar's close
    (`data.align_higher_to_primary`). Confirmation indicators are namespaced
    `key@tf`; higher-TF price fields are exposed as `close@tf`, etc.
+
+**Source-level look-ahead lint.** Bar ordering cannot see a leak written into the
+strategy itself. `quant/lookahead_lint.py` statically scans `on_data`/`initialize`
+source for the usual accidents — a negative `shift`/`np.roll` (LA001), a centered
+rolling window (LA002), back-fill (LA003), and a full-sample scaler/PCA fit
+(LA004). `sdk_runtime.run_strategy_source` runs it before the worker: `lint="warn"`
+(default) attaches findings to the result warnings, `lint="block"` refuses with
+`SDK_LOOKAHEAD_LEAK`, `lint="off"` skips it. It is a guard-rail, not a proof — the
+engine's bar ordering and `point_in_time` row filtering remain the guarantees.
 
 ## Data sources — built-in providers vs. your own dataset
 
@@ -655,6 +668,19 @@ are missing. It is intentionally separate from `robustness.py` (which aggregates
 stability/sample-size/regime evidence into a verdict) — neither is applied
 mechanically.
 
+**Trial accounting is automatic.** `quant/trial_accounting.py` writes every run
+against a hypothesis to an append-only `QuantHypothesisTrial` ledger and
+`evaluate_promotion_gate` applies hard DSR/PBO thresholds using the *logged* trial
+count, so a sweep cannot hide 50 failed runs behind one winner.
+
+**Combinatorial purged CV (CPCV).** `ml/splits.py` (method
+`combinatorial_purged`) holds out every k-of-N contiguous group, purges training
+labels that overlap each held-out block and embargoes rows just after it —
+carrying disjoint test blocks forward correctly rather than using their empty
+min/max span. `cpcv_paths` resolves the folds into the `C(N-1,k-1)` balanced
+backtest paths, and `assert_no_leakage` re-derives the no-overlap invariant from
+the assignments. `MAX_CPCV_COMBINATIONS` refuses a design that would explode.
+
 ## Engine selection
 
 `run_backtest` / `run_event_driven_backtest` run the authoritative event engine;
@@ -708,6 +734,16 @@ with `difference` / `ratio` back-adjustment (or `none`), records every roll (dat
 contracts, gap, factor), leaves the newest contract unadjusted, and labels the
 result an explicit backtest **proxy**. Option **backtesting** and deliverable
 futures contracts are deliberately not claimed.
+
+**Volatility surface.** `quant/vol_surface.py` works across a smile, not one
+strike: `fit_svi` (raw Gatheral SVI, deterministic grid + least-squares for
+`(a,b)`) and `fit_sabr` (Hagan lognormal, fixed β, Nelder–Mead for `(α,ρ,ν)`) each
+report `rmse`, `nPoints` and their assumptions; `fit_surface` fits one slice per
+expiry and names a slice it could not fit rather than dropping it.
+`portfolio_greeks` aggregates net delta/gamma/theta/vega/rho/value across legs via
+the same Black-Scholes model, and `event_implied_move` returns the ATM-straddle
+implied absolute move (not annualised, not a probability). Single-slice
+arbitrage checks are reported; calendar arbitrage is explicitly out of scope.
 
 ## Research engines
 

@@ -24,6 +24,8 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, AsyncIterator, Callable, Deque, Optional
 
+from ..async_timeout import await_bounded
+
 from . import capability as _capability
 from .catalog import ALIASES
 from .errors import ErrorClass, ModelError, classify_exception
@@ -39,6 +41,7 @@ from .registry import (
     build_default_registries,
 )
 from .routing import ModelRouter, RoutingDecision, RoutingPolicy, TaskProfiles
+from .streaming import _events_from_message, _stream_normalized, _text
 from .structured import StructuredOutputManager
 from .types import (
     Attempt,
@@ -568,6 +571,27 @@ class ModelRuntime:
             # skipped, never faked (spec A31/A45).
 
         if not candidates:
+            # A refused credential (401/403) is a hard failure with a remedy —
+            # never a "cooling" key with a fabricated wake time. Say what the
+            # provider said so the operator can fix the key/subscription.
+            if credential_pool is not None and credential_pool.all_rejected(run_provider):
+                rejected = credential_pool.credentials(run_provider)
+                status = next(
+                    (c.rejected_status for c in rejected if c.rejected and c.rejected_status),
+                    None,
+                )
+                raise ModelError(
+                    error_class=(
+                        ErrorClass.AUTHORIZATION_ERROR
+                        if status == 403
+                        else ErrorClass.AUTHENTICATION_ERROR
+                    ),
+                    message=credential_pool.rejection_message(run_provider),
+                    provider_id=run_provider,
+                    model_id=getattr(resolution.settings, "model", None),
+                    status_code=status,
+                    retryable=False,
+                )
             # The message names the exact recovery time so the goal loop can
             # park for it (wait) instead of blocking or retrying blind.
             raise ModelError(
@@ -695,6 +719,7 @@ class ModelRuntime:
                                 credential,
                                 status=error.status_code,
                                 retry_after_s=_retry_after_seconds(exc),
+                                message=error.message,
                             )
                         last_error = error
                         if error.error_class is ErrorClass.RATE_LIMIT:
@@ -853,7 +878,9 @@ class ModelRuntime:
 
         async def _invoke(model: Any) -> Any:
             bound = model.bind_tools(lc_tools) if lc_tools and hasattr(model, "bind_tools") else model
-            return await asyncio.wait_for(bound.ainvoke(messages), timeout=timeout_s)
+            # `await_bounded`, not `wait_for`: a provider adapter that swallows
+            # cancellation cannot hold the call past its deadline.
+            return await await_bounded(bound.ainvoke(messages), timeout_s)
 
         response = await self.invoke(
             invoke_fn=_invoke,
@@ -898,7 +925,7 @@ class ModelRuntime:
         )
         model = self._build_bound(resolution, builder, _to_langchain_tools(tools or []))
         if not hasattr(model, "astream"):
-            response = await asyncio.wait_for(model.ainvoke(messages), timeout=timeout_s)
+            response = await await_bounded(model.ainvoke(messages), timeout_s)
             async for event in _events_from_message(response):
                 yield event
             yield StreamEvent(type="done")
@@ -1182,63 +1209,6 @@ def _to_langchain_tools(tools: list[ToolSchema]) -> list[Any]:
         except Exception:  # noqa: BLE001
             continue
     return lc_tools
-
-
-def _text(message: Any) -> str:
-    content = getattr(message, "content", "")
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        parts = []
-        for block in content:
-            if isinstance(block, dict) and block.get("type") == "text":
-                parts.append(block.get("text", ""))
-            elif isinstance(block, str):
-                parts.append(block)
-        return "".join(parts)
-    return str(content)
-
-
-async def _events_from_message(response: Any) -> AsyncIterator[StreamEvent]:
-    text = _text(response)
-    if text:
-        yield StreamEvent(type="text_delta", text=text)
-    for call in (getattr(response, "tool_calls", None) or []):
-        if isinstance(call, dict):
-            yield StreamEvent(
-                type="tool_call_end",
-                tool_call=ToolCall(id=str(call.get("id") or ""), name=str(call.get("name") or ""), arguments=call.get("args") or {}),
-            )
-    usage = extract_usage(response)
-    if usage.total_tokens:
-        yield StreamEvent(type="usage", usage=usage)
-
-
-async def _stream_normalized(model: Any, messages: list[Any], timeout_s: float) -> AsyncIterator[StreamEvent]:
-    """Normalize a provider stream into the common event vocabulary (spec §29)."""
-    from ..model_stream import merge_chunks  # local import: avoid cycle
-
-    aggregated: Any = None
-    try:
-        async for chunk in model.astream(messages):
-            aggregated = chunk if aggregated is None else merge_chunks(aggregated, chunk)
-            text = _text(chunk) if getattr(chunk, "content", "") else ""
-            if text:
-                yield StreamEvent(type="text_delta", text=text)
-        final = aggregated
-        for call in (getattr(final, "tool_calls", None) or []):
-            if isinstance(call, dict):
-                yield StreamEvent(
-                    type="tool_call_end",
-                    tool_call=ToolCall(id=str(call.get("id") or ""), name=str(call.get("name") or ""), arguments=call.get("args") or {}),
-                )
-        usage = extract_usage(final)
-        if usage.total_tokens:
-            yield StreamEvent(type="usage", usage=usage)
-    except Exception as exc:  # noqa: BLE001
-        yield StreamEvent(type="error", error=classify_exception(exc).to_dict())
-    finally:
-        yield StreamEvent(type="done")
 
 
 # ── process-wide default runtime ────────────────────────────────────────────
