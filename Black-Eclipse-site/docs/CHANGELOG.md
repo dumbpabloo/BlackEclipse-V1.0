@@ -6,6 +6,22 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **feat(harness): institutional-grade quant gaps closed.** Added a static
+  look-ahead linter (`quant/lookahead_lint.py`, wired into
+  `sdk_runtime.run_strategy_source` with `lint=warn|block|off`); combinatorial
+  purged CV (method `combinatorial_purged`, `cpcv_paths`, per-block purge/embargo
+  fix, `assert_no_leakage` handles disjoint test blocks); SVI/SABR vol-surface
+  fitting + portfolio Greeks + event implied move (`quant/vol_surface.py`); bar
+  replay through the live `trading_runner` via a ContextVar clock
+  (`automation/replay.py`); pre-registered 2008/2020/2022/liquidity stress suite
+  (`portfolio/scenarios.py`); crowding check (`portfolio/crowding.py`);
+  drawdown-constrained Kelly (`quant/sizing.py`); and a strict research lineage
+  DAG (`quant/lineage.py`). New tests: `test_quant_lookahead_lint`,
+  `test_ml_cpcv`, `test_quant_vol_surface`, `test_automation_replay`,
+  `test_portfolio_scenarios`, `test_quant_lineage`.
+  docs updated: `docs/quant-engine.md`, `docs/quant-live-strategy.md`,
+  `docs/portfolio-accounting.md`, `docs/CHANGELOG.md`.
+
 - **build: remember a Turbopack wedge so the fallback is paid once.** A stalled
   compile writes `.next-build.wedge` (runtime data, never committed), and the
   next build in either channel goes straight to webpack — ~4.5 minutes here
