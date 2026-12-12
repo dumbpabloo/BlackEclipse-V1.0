@@ -106,7 +106,7 @@ export function ExposureTable({ rows, selectedIso, onSelect, portfolioCountries 
 
       <div className="mt-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-0.5 scrollbar-hide">
         {visible.length === 0 && (
-          <div className="px-2 py-5 text-center text-[10px] italic text-muted-foreground/70">
+          <div className="px-2 py-5 text-center text-[10px] text-muted-foreground/70">
             No country matches this filter in the current window.
           </div>
         )}

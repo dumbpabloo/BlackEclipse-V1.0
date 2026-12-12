@@ -117,7 +117,7 @@ export function SourceHealthPanel() {
         <span className="flex items-center gap-1.5">
           {open ? <ChevronDown size={12} className="text-muted-foreground" /> : <ChevronRight size={12} className="text-muted-foreground" />}
           <Activity size={12} className={cn(degraded > 0 ? 'text-amber-400' : 'text-muted-foreground')} />
-          <span className="text-[10px] font-bold tracking-normal text-muted-foreground">Data Sources</span>
+          <span className="text-[10px] font-medium tracking-normal text-muted-foreground">Data Sources</span>
         </span>
         <span className="flex items-center gap-2 font-mono text-[10px]">
           {loading && <Loader2 size={11} className="animate-spin text-muted-foreground" />}
@@ -147,7 +147,7 @@ export function SourceHealthPanel() {
           </div>
 
           {sources.length === 0 && !loading && (
-            <div className="text-[10px] italic text-muted-foreground/70">No source runs recorded yet.</div>
+            <div className="text-[10px] text-muted-foreground/70">No source runs recorded yet.</div>
           )}
 
           {sources.map((s) => {
@@ -258,7 +258,7 @@ export function SourceHealthPanel() {
 
           {attributions.length > 0 && (
             <div className="border-t border-border/10 pt-1.5 text-[10px] leading-relaxed text-muted-foreground/60">
-              <span className="font-bold tracking-normal text-muted-foreground/70">Attribution: </span>
+              <span className="font-medium tracking-normal text-muted-foreground/70">Attribution: </span>
               {attributions.join(' · ')}
             </div>
           )}

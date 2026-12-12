@@ -120,11 +120,11 @@ export function InvestorEyeWidget({ placement }: { placement: WidgetPlacement })
 
       {loading ? (
         <div className="flex flex-1 items-center justify-center text-center">
-          <p className="text-xs italic text-muted-foreground/70">Loading world state…</p>
+          <p className="text-xs text-muted-foreground/70">Loading world state…</p>
         </div>
       ) : unavailable ? (
         <div className="flex flex-1 items-center justify-center text-center">
-          <p className="max-w-[26ch] text-xs italic text-amber-400/80">
+          <p className="max-w-[26ch] text-xs text-amber-400/80">
             UNAVAILABLE — world-state feed not connected.
             {t.data?.lastKnownAt ? ` Last known ${formatClock(t.data.lastKnownAt, tz)}.` : ''}
           </p>
@@ -140,7 +140,7 @@ export function InvestorEyeWidget({ placement }: { placement: WidgetPlacement })
 
           {rows.length === 0 ? (
             <div className="flex flex-1 items-center justify-center text-center">
-              <p className="text-xs italic text-muted-foreground/70">No events in this window.</p>
+              <p className="text-xs text-muted-foreground/70">No events in this window.</p>
             </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto scrollbar-hide">
@@ -154,7 +154,7 @@ export function InvestorEyeWidget({ placement }: { placement: WidgetPlacement })
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono text-[10px] text-muted-foreground">{formatClock(e.publishedAt, tz)}</span>
                         <span
-                          className="rounded-sm px-1 text-[10px] font-bold tracking-wide"
+                          className="rounded-sm px-1 text-[10px] font-medium tracking-wide"
                           style={{ color: sev, backgroundColor: `${sev}1f` }}
                         >
                           {TYPE_LABEL[e.eventType] ?? e.eventType}
