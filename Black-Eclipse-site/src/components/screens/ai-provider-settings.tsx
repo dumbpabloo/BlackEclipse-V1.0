@@ -23,6 +23,7 @@ import {
   KeyRound,
   Loader2,
   Plug,
+  RotateCcw,
   Ruler,
   Server,
   ShieldAlert,
@@ -156,6 +157,8 @@ function ActiveConnection({
 }) {
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<{ ok: boolean; message: string; latencyMs?: number } | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const [resetNote, setResetNote] = useState<string | null>(null);
 
   // A saved base URL is not an active provider. When the config is `mock` the
   // app has no provider, even if the leftover URL still looks like Ollama.
@@ -206,6 +209,32 @@ function ActiveConnection({
       setTest({ ok: false, message: "Could not run the test." });
     } finally {
       setTesting(false);
+    }
+  };
+
+  const retryNow = async () => {
+    setResetting(true);
+    setResetNote(null);
+    try {
+      const res = await fetch("/api/harness/model-runtime/credentials/reset", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      const data = (await res.json()) as { success?: boolean; pools?: number; error?: string };
+      if (!res.ok) {
+        setResetNote(data.error || "Could not clear the parked credentials.");
+      } else {
+        setResetNote(
+          data.pools
+            ? `Cleared ${data.pools} parked credential set${data.pools === 1 ? "" : "s"} — retry now.`
+            : "No parked credentials — the saved key is used on the next run.",
+        );
+      }
+    } catch {
+      setResetNote("Could not reach the agent runtime.");
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -321,6 +350,18 @@ function ActiveConnection({
           {testing ? <Loader2 size={13} className="mr-1.5 animate-spin" /> : <Activity size={13} className="mr-1.5" />}
           {testing ? "Testing…" : "Test connection"}
         </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="cursor-pointer rounded-lg"
+          disabled={resetting || !configured}
+          onClick={() => void retryNow()}
+          title="Clear a parked cooldown or a refused key so the next run uses the saved credential immediately"
+        >
+          {resetting ? <Loader2 size={13} className="mr-1.5 animate-spin" /> : <RotateCcw size={13} className="mr-1.5" />}
+          Retry now
+        </Button>
         {test && (
           <span className={cn("inline-flex items-center gap-1.5 text-[11px]", test.ok ? "text-emerald-300" : "text-rose-300")}>
             {test.ok ? <Check size={11} /> : <CircleDashed size={11} />}
@@ -329,6 +370,9 @@ function ActiveConnection({
               <span className="text-muted-foreground/60">· {test.latencyMs} ms</span>
             )}
           </span>
+        )}
+        {resetNote && (
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">{resetNote}</span>
         )}
       </div>
     </div>
