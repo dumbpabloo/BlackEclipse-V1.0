@@ -1,7 +1,8 @@
 'use client';
 
 import { Fragment, ReactNode, memo, useMemo, useRef } from 'react';
-import { ExternalLink, Globe } from '@/lib/icons';
+import { ExternalLink, Globe, Play } from '@/lib/icons';
+import { useNotebook } from './notebook-provider';
 import { cn } from '@/lib/utils';
 import {
   BlockNode,
@@ -60,6 +61,22 @@ interface MarkdownProps {
   onFollowup?: (prompt: string) => void;
 }
 
+
+function PythonNotebookButton({ code }: { code: string }) {
+  const notebook = useNotebook();
+  if (!notebook || !notebook.chatId) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => notebook.openWithCode(code)}
+      title="Open in Quant Notebook to run and iterate"
+      className="hover-reveal flex items-center gap-1 rounded-md border border-white/10 bg-background/80 px-2 py-1 text-[10px] font-medium text-primary opacity-0 backdrop-blur transition-opacity hover:bg-primary/15 group-hover/code:opacity-100 focus:opacity-100"
+    >
+      <Play size={10} />
+      Notebook
+    </button>
+  );
+}
 
 export function renderInline(nodes: InlineNode[]): ReactNode[] {
   return nodes.map((node, i) => {
@@ -356,11 +373,16 @@ const Block = memo(function Block({
               <code className="font-mono">{block.value}</code>
             )}
           </pre>
-          <CopyButton
-            value={block.value}
-            label={block.language ? `${block.language} code` : 'code'}
-            className="hover-reveal absolute right-1.5 top-1.5 bg-background/60 opacity-0 backdrop-blur transition-opacity group-hover/code:opacity-100 focus:opacity-100"
-          />
+          <div className="absolute right-1.5 top-1.5 flex items-center gap-1">
+            {(block.language === 'python' || block.language === 'py') && !streaming && (
+              <PythonNotebookButton code={block.value} />
+            )}
+            <CopyButton
+              value={block.value}
+              label={block.language ? `${block.language} code` : 'code'}
+              className="hover-reveal bg-background/60 opacity-0 backdrop-blur transition-opacity group-hover/code:opacity-100 focus:opacity-100"
+            />
+          </div>
         </div>
       );
 

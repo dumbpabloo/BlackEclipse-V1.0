@@ -2,7 +2,9 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowDown, Clock, Cpu, Pencil, RotateCcw, Check, X, Copy, ThumbsUp, ThumbsDown, SquarePen, GitBranch, MessageSquareText } from '@/lib/icons';
+import { AlertTriangle, ArrowDown, Clock, Code, Cpu, Pencil, RotateCcw, Check, X, Copy, ThumbsUp, ThumbsDown, SquarePen, GitBranch, MessageSquareText } from '@/lib/icons';
+import { detectQuantResearchIntent } from '@/lib/chat/quant-intent';
+import { useNotebook } from './notebook-provider';
 import { cn } from '@/lib/utils';
 import { Message, type MessageQuote, type ShellRun } from '@/types/chat';
 import { boundQuote } from '@/lib/chat/quote';
@@ -116,6 +118,46 @@ const NEAR_BOTTOM_PX = 96;
  * attachment now, but a long typed prompt (or a paste on a surface without the
  * attachment hook) must not paint an unscrollable wall of text.
  */
+/**
+ * Context-aware Quant Notebook CTA: only renders when the assistant turn
+ * involves quantitative research, backtesting, modeling, or Python analysis.
+ * Never shown for normal financial conversations.
+ */
+function QuantNotebookCta({
+  assistantContent,
+  userPrompt,
+  toolNames,
+}: {
+  assistantContent: string;
+  userPrompt?: string;
+  toolNames?: string[];
+}) {
+  const notebook = useNotebook();
+  if (!notebook || !notebook.chatId) return null;
+  const intent = detectQuantResearchIntent(assistantContent, userPrompt, toolNames);
+  if (!intent.isQuantResearch) return null;
+
+  const handleOpen = () => {
+    if (intent.pythonBlocks.length > 0) {
+      notebook.openWithCode(intent.pythonBlocks[0]);
+    } else {
+      notebook.open();
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleOpen}
+      className="flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary transition-colors hover:bg-primary/20 cursor-pointer"
+      title="Continue this quantitative research in the executable Jupyter-style Notebook"
+    >
+      <Code size={10} />
+      <span>Open in Notebook</span>
+    </button>
+  );
+}
+
 const LONG_USER_MESSAGE_CHARS = 2_000;
 const USER_MESSAGE_PREVIEW_CHARS = 800;
 
@@ -584,7 +626,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
           </div>
         ) : null}
         <div className={compact ? 'space-y-3' : 'space-y-6'}>
-        {messages.map((msg) => {
+        {messages.map((msg, msgIndex) => {
           const working = msg.role === 'assistant' && msg.status != null && msg.status !== 'completed';
           const inCanvas = msg.role === 'assistant' && canvasMessageId != null && canvasMessageId === msg.id;
           return (
@@ -809,6 +851,11 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                               <SquarePen size={11} />
                             </button>
                           )}
+                          <QuantNotebookCta
+                            assistantContent={msg.content}
+                            userPrompt={msgIndex > 0 && messages[msgIndex - 1]?.role === 'user' ? messages[msgIndex - 1].content : undefined}
+                            toolNames={msg.activities?.map((a) => a.name)}
+                          />
                           {onRetryMessage && (
                             <button
                               type="button"
