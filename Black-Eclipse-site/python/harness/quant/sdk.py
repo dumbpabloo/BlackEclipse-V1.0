@@ -166,6 +166,69 @@ class Context:
         v = float(arr[self._index]) if self._index < len(arr) else float("nan")
         return None if np.isnan(v) else v
 
+    def indicator_prev(self, id: str, offset: int = 1,
+                       symbol: Optional[str] = None) -> Optional[float]:
+        """Indicator value `offset` bars ago, or None during warm-up."""
+        idx = self._index - max(1, int(offset))
+        if idx < 0:
+            return None
+        arrays = self._arrays.get(symbol or self._symbol or "", {})
+        arr = arrays.get(id)
+        if arr is None or idx >= len(arr):
+            return None
+        v = float(arr[idx])
+        return None if np.isnan(v) else v
+
+    def _resolve_val(self, ref: Any, idx: int, symbol: Optional[str]) -> Optional[float]:
+        if isinstance(ref, (int, float)):
+            return float(ref)
+        if idx < 0:
+            return None
+        arrays = self._arrays.get(symbol or self._symbol or "", {})
+        arr = arrays.get(str(ref))
+        if arr is None or idx >= len(arr):
+            return None
+        v = float(arr[idx])
+        return None if np.isnan(v) else v
+
+    def crossed_above(self, fast: Any, slow: Any, symbol: Optional[str] = None) -> bool:
+        """True when `fast` (indicator id or number) crossed above `slow` on this bar."""
+        prev_a = self._resolve_val(fast, self._index - 1, symbol)
+        prev_b = self._resolve_val(slow, self._index - 1, symbol)
+        curr_a = self._resolve_val(fast, self._index, symbol)
+        curr_b = self._resolve_val(slow, self._index, symbol)
+        if None in (prev_a, prev_b, curr_a, curr_b):
+            return False
+        return prev_a <= prev_b and curr_a > curr_b  # type: ignore[operator]
+
+    def crossed_below(self, fast: Any, slow: Any, symbol: Optional[str] = None) -> bool:
+        """True when `fast` (indicator id or number) crossed below `slow` on this bar."""
+        prev_a = self._resolve_val(fast, self._index - 1, symbol)
+        prev_b = self._resolve_val(slow, self._index - 1, symbol)
+        curr_a = self._resolve_val(fast, self._index, symbol)
+        curr_b = self._resolve_val(slow, self._index, symbol)
+        if None in (prev_a, prev_b, curr_a, curr_b):
+            return False
+        return prev_a >= prev_b and curr_a < curr_b  # type: ignore[operator]
+
+    def returns(self, period: int = 1, field: str = "close",
+                symbol: Optional[str] = None) -> Optional[float]:
+        """Simple return over `period` bars, or None if history is insufficient."""
+        n = max(1, int(period))
+        if self._index < n:
+            return None
+        s = self._series[symbol or self._symbol or ""]
+        arr = getattr(s, field)
+        prev = float(arr[self._index - n])
+        curr = float(arr[self._index])
+        if prev == 0.0 or np.isnan(prev) or np.isnan(curr):
+            return None
+        return (curr - prev) / prev
+
+    def bar_count(self) -> int:
+        """Number of bars seen so far (1-based)."""
+        return self._index + 1
+
     def history(self, field: str = "close", n: int = 1, symbol: Optional[str] = None) -> np.ndarray:
         s = self._series[symbol or self._symbol or ""]
         arr = getattr(s, field)
