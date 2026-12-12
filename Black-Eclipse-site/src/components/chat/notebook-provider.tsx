@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { Code } from '@/lib/icons';
 import { useT } from '@/lib/i18n/use-t';
-import type { NotebookCell } from '@/lib/chat/notebook-types';
+import type { NotebookCell, NotebookCellType } from '@/lib/chat/notebook-types';
 import {
   readNotebook,
   restartNotebookKernel,
@@ -34,10 +34,13 @@ export interface NotebookContextValue {
   busy: boolean;
   open: () => void;
   close: () => void;
-  addCell: () => void;
+  addCell: (cellType?: NotebookCellType, initialSource?: string) => void;
+  openWithCode: (source: string) => void;
   createChartCell: (seed: ChartCellSeed) => void;
   updateSource: (id: string, source: string) => void;
   runCell: (id: string) => void;
+  runAllCells: () => void;
+  moveCell: (id: string, direction: 'up' | 'down') => void;
   deleteCell: (id: string) => void;
   restart: () => void;
 }
@@ -104,7 +107,15 @@ export function NotebookButton({ className }: { className?: string }) {
   );
 }
 
-export function NotebookProvider({ chatId, children }: { chatId: string | null; children: ReactNode }) {
+export function NotebookProvider({
+  chatId,
+  onAskAgent,
+  children,
+}: {
+  chatId: string | null;
+  onAskAgent?: (prompt: string) => void;
+  children: ReactNode;
+}) {
   const t = useT();
   const [cells, setCells] = useState<NotebookCell[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -112,6 +123,7 @@ export function NotebookProvider({ chatId, children }: { chatId: string | null; 
   const [notice, setNotice] = useState<string | null>(null);
   const cellsRef = useRef<NotebookCell[]>([]);
   cellsRef.current = cells;
+  const execCounterRef = useRef(0);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -152,11 +164,43 @@ export function NotebookProvider({ chatId, children }: { chatId: string | null; 
   const open = useCallback(() => setIsOpen(true), []);
   const close = useCallback(() => setIsOpen(false), []);
 
-  const addCell = useCallback(() => {
+  const addCell = useCallback((cellType: NotebookCellType = 'code', initialSource?: string) => {
     if (!chatId) return;
-    commit([...cellsRef.current, makeCell(chatId, templateSource())]);
+    const defaultSrc =
+      initialSource ??
+      (cellType === 'markdown'
+        ? '### Research Note\nDocument your hypothesis, parameters, or observations here.'
+        : templateSource());
+    commit([...cellsRef.current, makeCell(chatId, defaultSrc, { cellType })]);
     setIsOpen(true);
   }, [chatId, commit]);
+
+  const openWithCode = useCallback((source: string) => {
+    if (!chatId) return;
+    const trimmed = source.trim();
+    if (!trimmed) {
+      setIsOpen(true);
+      return;
+    }
+    const existing = cellsRef.current.find(
+      (c) => (c.cellType ?? 'code') === 'code' && c.source.trim() === trimmed,
+    );
+    if (!existing) {
+      commit([...cellsRef.current, makeCell(chatId, trimmed, { cellType: 'code' })]);
+    }
+    setIsOpen(true);
+  }, [chatId, commit]);
+
+  const moveCell = useCallback((id: string, direction: 'up' | 'down') => {
+    const list = [...cellsRef.current];
+    const idx = list.findIndex((c) => c.id === id);
+    if (idx === -1) return;
+    const target = direction === 'up' ? idx - 1 : idx + 1;
+    if (target < 0 || target >= list.length) return;
+    const [item] = list.splice(idx, 1);
+    list.splice(target, 0, item);
+    commit(list);
+  }, [commit]);
 
   const createChartCell = useCallback((seed: ChartCellSeed) => {
     if (!chatId) return;
@@ -184,51 +228,76 @@ export function NotebookProvider({ chatId, children }: { chatId: string | null; 
     commit(cellsRef.current.filter((cell) => cell.id !== id));
   }, [commit]);
 
-  const runCell = useCallback((id: string) => {
-    if (!chatId || busy) return;
+  const executeOne = useCallback(async (id: string) => {
+    if (!chatId) return;
     const cell = cellsRef.current.find((item) => item.id === id);
-    if (!cell) return;
-    setBusy(true);
-    setNotice(null);
+    if (!cell || (cell.cellType ?? 'code') === 'markdown') return;
     const running = cellsRef.current.map((item) =>
       item.id === id ? { ...item, status: 'running' as const, error: null } : item,
     );
     commit(running);
-    void runNotebookCell(chatId, cell.id, cell.source, cell.inputs ?? {})
-      .then((result) => {
-        const next = cellsRef.current.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                status: (result.status || 'failed') as NotebookCell['status'],
-                outputs: result.outputs,
-                artifacts: result.artifacts,
-                figure: result.figure,
-                error: result.error,
-                updatedAt: new Date().toISOString(),
-              }
-            : item,
-        );
-        commit(next);
-      })
-      .catch((err: unknown) => {
-        const message = err instanceof Error ? err.message : t('notebook.runFailed');
-        const next = cellsRef.current.map((item) =>
-          item.id === id
-            ? { ...item, status: 'failed' as const, error: message, updatedAt: new Date().toISOString() }
-            : item,
-        );
-        commit(next);
-      })
-      .finally(() => setBusy(false));
-  }, [busy, chatId, commit, t]);
+    try {
+      const result = await runNotebookCell(chatId, cell.id, cell.source, cell.inputs ?? {});
+      execCounterRef.current += 1;
+      const count = execCounterRef.current;
+      const next = cellsRef.current.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              status: (result.status || 'failed') as NotebookCell['status'],
+              executionCount: count,
+              durationMs: result.durationMs ?? null,
+              outputs: result.outputs,
+              artifacts: result.artifacts,
+              figure: result.figure,
+              error: result.error,
+              updatedAt: new Date().toISOString(),
+            }
+          : item,
+      );
+      commit(next);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : t('notebook.runFailed');
+      const next = cellsRef.current.map((item) =>
+        item.id === id
+          ? { ...item, status: 'failed' as const, error: message, updatedAt: new Date().toISOString() }
+          : item,
+      );
+      commit(next);
+    }
+  }, [chatId, commit, t]);
+
+  const runCell = useCallback((id: string) => {
+    if (!chatId || busy) return;
+    setBusy(true);
+    setNotice(null);
+    void executeOne(id).finally(() => setBusy(false));
+  }, [busy, chatId, executeOne]);
+
+  const runAllCells = useCallback(() => {
+    if (!chatId || busy) return;
+    const codeIds = cellsRef.current
+      .filter((c) => (c.cellType ?? 'code') === 'code')
+      .map((c) => c.id);
+    if (codeIds.length === 0) return;
+    setBusy(true);
+    setNotice(null);
+    void (async () => {
+      for (const id of codeIds) {
+        await executeOne(id);
+      }
+    })().finally(() => setBusy(false));
+  }, [busy, chatId, executeOne]);
 
   const restart = useCallback(() => {
     if (!chatId || busy) return;
     setBusy(true);
     setNotice(null);
     void restartNotebookKernel(chatId)
-      .then(() => setNotice(t('notebook.restarted')))
+      .then(() => {
+        execCounterRef.current = 0;
+        setNotice(t('notebook.restarted'));
+      })
       .catch(() => setNotice(t('notebook.restartFailed')))
       .finally(() => setBusy(false));
   }, [busy, chatId, t]);
@@ -243,9 +312,12 @@ export function NotebookProvider({ chatId, children }: { chatId: string | null; 
         open,
         close,
         addCell,
+        openWithCode,
         createChartCell,
         updateSource,
         runCell,
+        runAllCells,
+        moveCell,
         deleteCell,
         restart,
       }}
@@ -259,9 +331,12 @@ export function NotebookProvider({ chatId, children }: { chatId: string | null; 
           onClose={close}
           onAdd={addCell}
           onRun={runCell}
+          onRunAll={runAllCells}
+          onMove={moveCell}
           onChange={updateSource}
           onDelete={deleteCell}
           onRestart={restart}
+          onAskAgent={onAskAgent}
         />
       )}
     </NotebookContext.Provider>
