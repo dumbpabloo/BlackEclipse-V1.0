@@ -998,6 +998,44 @@ def quant_intent_block(
                 "walk-forward -> robustness). Do not hand-roll a backtest in prose "
                 "and do not use a code-write kit for it."
             )
+        norm_q = _norm(query)
+        if any(_has(norm_q, p) for p in (
+            "option", "options", "iron condor", "straddle", "strangle",
+            "covered call", "vertical spread", "put spread", "call spread", "butterfly",
+        )):
+            lines.append(
+                "Options strategy: use option analytics (`price_option`, Greeks/IV) and "
+                "`backtest_option_chain` (supports `profit_target_pct`, `stop_loss_pct`, "
+                "and `exit_dte` early-exit rules). State honestly that historical chain "
+                "backtesting is European/cash-settled without early assignment."
+            )
+        if any(_has(norm_q, p) for p in (
+            "futures", "continuous contract", "roll yield", "contango", "backwardation",
+        )):
+            lines.append(
+                "Futures strategy: construct a continuous proxy via `splice_continuous` "
+                "(explicit `roll_dates` or automatic roll inference) and label results as "
+                "continuous-proxy backtests rather than deliverable contracts."
+            )
+        if any(_has(norm_q, p) for p in (
+            "python strategy", "custom python", "custom logic", "ml strategy",
+            "machine learning strategy",
+        )) and _has_tool(available, "run_python_strategy"):
+            lines.append(
+                "Custom Python strategy: use `run_python_strategy` with a `Strategy` "
+                "subclass (`ctx.declare_indicator`, `ctx.crossed_above`, `ctx.crossed_below`, "
+                "`ctx.returns`, `ctx.buy`/`ctx.sell`/`ctx.close`) so it runs on the shared "
+                "backtest engine with identical accounting and isolated execution."
+            )
+        if any(_has(norm_q, p) for p in (
+            "trading bot", "automate", "paper trade", "live trade", "deploy", "schedule",
+        )):
+            lines.append(
+                "Strategy-to-Bot handoff: create, validate, and backtest the strategy first "
+                "so it is persisted in the strategy registry; then offer to bind it to a "
+                "scheduled trading bot (`run_strategy`) under a demo/paper mandate. Live "
+                "order execution always requires explicit operator consent in Trading Bots."
+            )
         else:
             lines.append(
                 "State plainly which native strategy tool is missing from this run, "

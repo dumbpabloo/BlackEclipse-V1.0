@@ -132,6 +132,8 @@ async def _dataset_for(
         _gateway(ctx), strategy, start=args.get("start"), end=args.get("end"),
         symbols=symbols if symbols is not None else args.get("symbols"),
         data_source=source, bridge=getattr(ctx, "data_bridge", None),
+        allow_stale=bool(args.get("allowStaleData") or args.get("allow_stale_data") or False),
+        max_data_age_days=args.get("maxDataAgeDays") or args.get("max_data_age_days"),
     )
 
 
@@ -292,6 +294,8 @@ async def _run_one(
     dataset = await dataset_from_strategy(
         gateway, strategy, start=args.get("start"), end=args.get("end"),
         symbols=args.get("symbols"), data_source=data_source, bridge=bridge,
+        allow_stale=bool(args.get("allowStaleData") or args.get("allow_stale_data") or False),
+        max_data_age_days=args.get("maxDataAgeDays") or args.get("max_data_age_days"),
     )
     cfg = BacktestConfig(
         initial_capital=float(args.get("initialCapital") or 100_000.0),

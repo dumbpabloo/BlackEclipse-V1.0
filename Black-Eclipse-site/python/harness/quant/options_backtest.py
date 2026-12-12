@@ -99,10 +99,22 @@ def _leg_value(leg: dict[str, Any], *, spot: float, days_to_expiry: float,
             "value": float(priced["price"]) * qty * mult}
 
 
-def backtest_option_chain(snapshots: list[dict[str, Any]], *,
-                          initial_capital: float = 100_000.0,
-                          commission_per_contract: Optional[float] = None) -> dict[str, Any]:
-    """Run a multi-leg option position over a supplied chain history."""
+def backtest_option_chain(
+    snapshots: list[dict[str, Any]],
+    *,
+    initial_capital: float = 100_000.0,
+    commission_per_contract: Optional[float] = None,
+    profit_target_pct: Optional[float] = None,
+    stop_loss_pct: Optional[float] = None,
+    exit_dte: Optional[float] = None,
+) -> dict[str, Any]:
+    """Run a multi-leg option position over a supplied chain history.
+
+    Optional early-exit rules (evaluated on each snapshot after entry):
+      * `profit_target_pct`: close when P&L >= abs(entry_value) * (profit_target_pct / 100)
+      * `stop_loss_pct`: close when P&L <= -abs(entry_value) * (stop_loss_pct / 100)
+      * `exit_dte`: close when days_to_expiry <= exit_dte
+    """
     if not snapshots:
         raise OptionsBacktestError("at least one chain snapshot is required")
     chain = [ChainSnapshot.from_dict(s) for s in snapshots]
@@ -145,6 +157,9 @@ def backtest_option_chain(snapshots: list[dict[str, Any]], *,
     drawdown: list[dict[str, Any]] = [{"date": chain[0].date, "drawdown": 0.0}]
 
     last_greeks: Optional[dict[str, float]] = None
+    exit_reason = "end_of_chain"
+    exit_commission = 0.0
+    basis = abs(entry_value)
     for snap in chain[1:]:
         days = _days_between(snap.date, expiry)
         position_value = 0.0
@@ -166,14 +181,35 @@ def backtest_option_chain(snapshots: list[dict[str, Any]], *,
                         greeks_total[k] += float(v)
         last_greeks = greeks_total
         equity = cash + position_value
+        pnl = equity - initial_capital
+
+        # Check optional early-exit rules (profit target, stop loss, or DTE).
+        triggered: Optional[str] = None
+        if days <= 0:
+            triggered = "expiry"
+        elif profit_target_pct is not None and basis > 0 and pnl >= basis * (float(profit_target_pct) / 100.0):
+            triggered = "profit_target"
+        elif stop_loss_pct is not None and basis > 0 and pnl <= -basis * (float(stop_loss_pct) / 100.0):
+            triggered = "stop_loss"
+        elif exit_dte is not None and days <= float(exit_dte):
+            triggered = "exit_dte"
+
+        if triggered in ("profit_target", "stop_loss", "exit_dte"):
+            exit_commission = entry_commission
+            equity -= exit_commission
+            pnl = equity - initial_capital
+
         peak = max(peak, equity)
         dd = (equity / peak - 1.0) * 100.0 if peak else 0.0
         curve.append({
             "date": snap.date, "spot": snap.spot, "equity": equity,
-            "positionValue": position_value, "pnl": equity - initial_capital,
+            "positionValue": position_value, "pnl": pnl,
             "daysToExpiry": max(0, days),
         })
         drawdown.append({"date": snap.date, "drawdown": dd})
+        if triggered is not None:
+            exit_reason = triggered
+            break
 
     final = curve[-1]
     total_return = (final["equity"] / initial_capital - 1.0) * 100.0
@@ -185,6 +221,7 @@ def backtest_option_chain(snapshots: list[dict[str, Any]], *,
         "entryDate": chain[0].date,
         "expiry": expiry,
         "exitDate": final["date"],
+        "exitReason": exit_reason,
         "legs": entry,
         "equityCurve": curve,
         "drawdownCurve": drawdown,
@@ -194,10 +231,11 @@ def backtest_option_chain(snapshots: list[dict[str, Any]], *,
             "maxDrawdown": max_dd,
             "entryPremium": entry_value,
             "entryCommission": entry_commission,
+            "exitCommission": exit_commission,
             "observations": len(curve),
         },
         "greeks": last_greeks,
-        "settledAtExpiry": _days_between(final["date"], expiry) <= 0,
+        "settledAtExpiry": exit_reason == "expiry" or _days_between(final["date"], expiry) <= 0,
         "capability": {
             "historicalOptionChain": "partial",
             "earlyExercise": "unsupported",
