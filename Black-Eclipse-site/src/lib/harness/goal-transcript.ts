@@ -41,7 +41,10 @@ export function goalStartMessage(goalId: string, objective: string): Message {
 export function goalObjectiveFromPrompt(text: string): string {
   return text
     .replace(/^\s*\/goal\b/i, '')
-    .replace(/--[a-z-]+(?:\s+[^\s-][^\s]*)?/gi, ' ')
+    // Boolean flags take no value and must not eat the following objective word.
+    .replace(/--parallel\b/gi, ' ')
+    // Value flags: --flag "quoted value", --flag 'quoted value', --flag=val, or --flag val.
+    .replace(/--[a-z-]+(?:=(?:"[^"]*"|'[^']*'|\S+)|\s+(?:"[^"]*"|'[^']*'|[^\s-][^\s]*))?/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -51,22 +54,41 @@ export function goalActivityMessage(
   snapshot: GoalTurnActivity,
   existing?: Message,
 ): Message {
+  const failed = snapshot.status === 'failed';
+  const error = failed && snapshot.error ? snapshot.error : undefined;
   return {
     id: goalMessageId(snapshot.goalId),
     role: 'assistant',
     content:
       `**Goal · turn ${snapshot.turn}** — ` +
-      (snapshot.status === 'running' ? 'working' : snapshot.status),
+      (snapshot.status === 'running' ? 'working' : snapshot.status) +
+      (error ? `\n\n${error}` : ''),
     status:
       snapshot.status === 'running'
         ? 'tool_running'
-        : snapshot.status === 'failed'
+        : failed
           ? 'error'
           : 'completed',
     activities: snapshot.activities,
+    // A real failure stays a first-class error card: the reason is visible even
+    // when the run stopped before its first tool call.
+    ...(error ? { error: { code: 'GOAL_TURN_FAILED', message: error } } : {}),
     // Keep what a previous poll already wrote (a quote, a late approval card).
     ...(existing?.attachments ? { attachments: existing.attachments } : {}),
   };
+}
+
+/** The turn number a goal card currently shows, or null for a start card. */
+export function goalMessageTurn(content: string | undefined): number | null {
+  const match = /\bturn (\d+)\b/i.exec(content ?? '');
+  return match ? Number(match[1]) : null;
+}
+
+/** Whether a card has been closed by a verdict (not just by live activity). */
+export function isGoalVerdictMessage(message?: Message): boolean {
+  // `goalVerdictMessage` is the only writer that bolds the verdict after the
+  // em dash: "**Goal · turn 3** — **continue**".
+  return Boolean(message && /—\s*\*\*/.test(message.content));
 }
 
 /** The same card, closed by its verdict — the steps stay visible beside it. */
