@@ -140,7 +140,7 @@ export function UpdateButton() {
       >
         {running ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
         {available && !running && (
-          <span className="absolute right-3.5 top-2.5 h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_7px_currentColor]" />
+          <span className="absolute right-3.5 top-2.5 h-1.5 w-1.5 rounded-full bg-primary" />
         )}
       </button>
 

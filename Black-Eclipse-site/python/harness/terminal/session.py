@@ -57,7 +57,13 @@ _MAX_SESSION_OUTPUT_CHARS = 60_000
 _DEFAULT_TIMEOUT_S = 120
 _MAX_TIMEOUT_S = 900
 _QUIET_S = 0.6
-_READ_BLOCK = 4096
+_READ_BLOCK = 16_384
+#: PTY idle backoff. A blocking `read` never reaches this, but on a backend that
+#: returns an empty string when no bytes are pending, a flat 50 ms sleep put a
+#: 50 ms floor under every echoed keystroke. Start at 2 ms after each burst,
+#: then back off to 50 ms so an idle session still costs almost no CPU.
+_PTY_IDLE_MIN_S = 0.002
+_PTY_IDLE_MAX_S = 0.05
 
 #: A sentinel line whose value is a real path (drive letter or POSIX root). In a
 #: PTY the shell echoes the COMMAND too, where the sentinel is followed by `%CD%`
@@ -256,19 +262,22 @@ class ShellSession:
                 pass
 
     def _pump_pty(self) -> None:
+        idle_delay = _PTY_IDLE_MIN_S
         while self._live.alive:
             try:
                 chunk = self._live.pty.read(_READ_BLOCK) if self._live.pty else ""
             except Exception:  # noqa: BLE001
                 break
             if chunk:
+                idle_delay = _PTY_IDLE_MIN_S
                 self.buffer.append(StreamName.STDOUT.value, chunk, now_iso())
                 with self._output_cv:
                     self._output_cv.notify_all()
             elif self._live.pty and not self._live.pty.isalive():
                 break
             else:
-                time.sleep(0.05)
+                time.sleep(idle_delay)
+                idle_delay = min(idle_delay * 2, _PTY_IDLE_MAX_S)
         self._live.alive = False
         if self.status == "running":
             self.status = "exited"

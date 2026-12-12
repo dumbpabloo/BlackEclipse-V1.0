@@ -44,7 +44,7 @@ export function DataStatusChip({ status, className }: { status: DataStatus; clas
       title={status.sources.map((s) => `${s.name}: ${sourceState(s)}`).join('\n')}
     >
       <span className={cn('h-1.5 w-1.5 rounded-full', dot(status.provenance), live && 'animate-pulse')} />
-      <span className="text-[10px] font-mono font-bold tracking-wide text-foreground">{status.provenance}</span>
+      <span className="text-[10px] font-mono font-medium tracking-wide text-foreground">{status.provenance}</span>
       <span className="text-[10px] font-mono text-muted-foreground">{status.label}</span>
       {throttled.length > 0 && (
         <span className="text-[10px] font-mono text-amber-400" title="Some sources are throttled — the feed may be thinner than usual">

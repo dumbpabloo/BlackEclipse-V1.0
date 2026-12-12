@@ -65,8 +65,8 @@ export function JournalOverview({ analytics, trades, onOpenTrades, onOpenCalenda
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
         {kpis.map((k) => (
           <div key={k.label} className="rounded-2xl glass-card p-3">
-            <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{k.label}</p>
-            <p className={cn('mt-1 font-mono text-sm font-bold truncate', k.tone ?? 'text-foreground')}>{k.value}</p>
+            <p className="text-[10px] tracking-normal font-medium text-muted-foreground">{k.label}</p>
+            <p className={cn('mt-1 font-mono text-sm font-medium truncate', k.tone ?? 'text-foreground')}>{k.value}</p>
             {k.sub && <p className="font-mono text-[10px] text-muted-foreground/70 truncate">{k.sub}</p>}
           </div>
         ))}
@@ -124,8 +124,8 @@ export function JournalOverview({ analytics, trades, onOpenTrades, onOpenCalenda
             <RDistributionChart rValues={rValues} height={220} />
           ) : (
             <div className="flex h-[220px] flex-col items-center justify-center gap-1.5 text-center">
-              <p className="font-mono text-[10px] tracking-normal font-bold text-muted-foreground">R Distribution</p>
-              <p className="text-xs text-muted-foreground italic">UNAVAILABLE — no trade has a captured stop, so R cannot be measured.</p>
+              <p className="font-mono text-[10px] tracking-normal font-medium text-muted-foreground">R Distribution</p>
+              <p className="text-xs text-muted-foreground">UNAVAILABLE — no trade has a captured stop, so R cannot be measured.</p>
             </div>
           )}
         </div>
@@ -160,14 +160,14 @@ export function JournalOverview({ analytics, trades, onOpenTrades, onOpenCalenda
           <button onClick={onOpenTrades} className="text-[11px] font-semibold text-primary hover:text-primary/80 cursor-pointer">View all →</button>
         </div>
         {recent.length === 0 ? (
-          <p className="p-6 text-center text-xs text-muted-foreground italic">No trades yet.</p>
+          <p className="p-6 text-center text-xs text-muted-foreground">No trades yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs font-mono">
               <thead className="sticky top-0 bg-[#0f0f0f]/95 border-b border-white/10">
                 <tr>
                   {['Date / time', 'Symbol', 'Dir', 'Entry', 'Exit', 'R', 'P&L'].map((h) => (
-                    <th key={h} className="px-3 py-2 text-[10px] tracking-normal text-muted-foreground font-bold">{h}</th>
+                    <th key={h} className="px-3 py-2 text-[10px] tracking-normal text-muted-foreground font-medium">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -175,12 +175,12 @@ export function JournalOverview({ analytics, trades, onOpenTrades, onOpenCalenda
                 {recent.map((t) => (
                   <tr key={t.id} className="border-b border-white/5 last:border-0 hover:bg-white/[0.03]">
                     <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{fmtDateTime(t.exitTime)}</td>
-                    <td className="px-3 py-2 font-bold text-foreground">{t.symbol}</td>
+                    <td className="px-3 py-2 font-medium text-foreground">{t.symbol}</td>
                     <td className="px-3 py-2">{t.direction === 'LONG' ? <span className="text-emerald-400">LONG</span> : <span className="text-rose-400">SHORT</span>}</td>
                     <td className="px-3 py-2 text-muted-foreground">{fmtPrice(t.entry)}</td>
                     <td className="px-3 py-2 text-muted-foreground">{t.status === 'open' ? '—' : fmtPrice(t.exit)}</td>
-                    <td className={cn('px-3 py-2 font-bold', !isRMeasurable(t) ? 'text-muted-foreground/50' : t.rMultiple >= 0 ? 'text-emerald-400' : 'text-rose-400')}>{isRMeasurable(t) ? fmtR(t.rMultiple) : '—'}</td>
-                    <td className={cn('px-3 py-2 font-bold', t.status === 'open' ? 'text-muted-foreground/70' : t.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400')}>{t.status === 'open' ? 'open' : fmtMoney(t.pnl)}</td>
+                    <td className={cn('px-3 py-2 font-medium', !isRMeasurable(t) ? 'text-muted-foreground/50' : t.rMultiple >= 0 ? 'text-emerald-400' : 'text-rose-400')}>{isRMeasurable(t) ? fmtR(t.rMultiple) : '—'}</td>
+                    <td className={cn('px-3 py-2 font-medium', t.status === 'open' ? 'text-muted-foreground/70' : t.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400')}>{t.status === 'open' ? 'open' : fmtMoney(t.pnl)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -196,7 +196,7 @@ function MiniStat({ label, value, tone }: { label: string; value: string; tone?:
   return (
     <div className="rounded-xl bg-white/[0.03] border border-white/5 p-2">
       <p className="text-[10px] tracking-normal text-muted-foreground">{label}</p>
-      <p className={cn('font-mono text-sm font-bold', tone ?? 'text-foreground')}>{value}</p>
+      <p className={cn('font-mono text-sm font-medium', tone ?? 'text-foreground')}>{value}</p>
     </div>
   );
 }
@@ -214,7 +214,7 @@ function DisciplinePanel({ analytics }: { analytics: JournalAnalytics }) {
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold text-foreground flex items-center gap-2"><ShieldCheck size={14} className="text-primary" /> Discipline Score</h3>
-        <span className="font-mono text-2xl font-bold text-primary">{d.total}<span className="text-xs text-muted-foreground">/100</span></span>
+        <span className="font-mono text-2xl font-medium text-primary">{d.total}<span className="text-xs text-muted-foreground">/100</span></span>
       </div>
       <div className="flex flex-col gap-2">
         {rows.map((r) => (

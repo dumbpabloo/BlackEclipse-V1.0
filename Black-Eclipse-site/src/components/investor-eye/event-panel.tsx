@@ -280,7 +280,7 @@ function WhatHappened({ event, article }: { event: NormalizedEvent; article: Art
         </div>
       ) : (
         <div className="space-y-1">
-          <div className="text-[10px] italic text-muted-foreground/70">
+          <div className="text-[10px] text-muted-foreground/70">
             No article headline available for this event.
           </div>
           <div className="text-[10px] leading-relaxed text-muted-foreground/60">
@@ -378,7 +378,7 @@ function WhereAndWhen({ event, onSelectCountry }: { event: NormalizedEvent; onSe
         <Row label="Coordinates" value={`${event.lat.toFixed(3)}, ${event.lon.toFixed(3)}`} />
       )}
       {method && (
-        <div className="mt-0.5 text-[10px] italic text-muted-foreground/60">location: {method}</div>
+        <div className="mt-0.5 text-[10px] text-muted-foreground/60">location: {method}</div>
       )}
       {event.countries.length > 0 && (
         <div className="mt-1.5 flex flex-wrap gap-1">
@@ -484,7 +484,7 @@ function Evidence({ sources, sourceCount }: { sources: SourceRef[]; sourceCount:
   return (
     <Block title="Sources" hint={hint}>
       {sources.length === 0 ? (
-        <div className="text-[10px] italic text-muted-foreground/70">No source list captured.</div>
+        <div className="text-[10px] text-muted-foreground/70">No source list captured.</div>
       ) : (
         <div className="space-y-1.5">
           {sources.slice(0, 12).map((s, i) => (
@@ -604,8 +604,8 @@ function EventTimeline({ event }: { event: NormalizedEvent }) {
 function Block({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="mb-1 text-[11px] font-bold tracking-normal text-muted-foreground">{title}</div>
-      {hint && <div className="mb-1 text-[11px] italic text-muted-foreground/70">{hint}</div>}
+      <div className="mb-1 text-[11px] font-medium tracking-normal text-muted-foreground">{title}</div>
+      {hint && <div className="mb-1 text-[11px] text-muted-foreground/70">{hint}</div>}
       {children}
     </div>
   );

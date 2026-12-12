@@ -11,6 +11,7 @@ import {
 } from "./command-handler-kit";
 import { callout, heading, keyValue } from "./command-render";
 import type { CommandDeps } from "./command-router";
+import { notifyGoalsChanged } from "../goals-events";
 
 export const autonomyHandlers: Record<string, Handler> = {
   "autonomy.goal": async (ctx, _spec, args, deps) => {
@@ -90,6 +91,7 @@ export const autonomyHandlers: Record<string, Handler> = {
           { method: "POST", body: {}, timeoutMs: 180_000 },
         );
         if (!res.ok) return fail("GOAL_ACTION_FAILED", frontDoorError(res.data, res.status));
+        notifyGoalsChanged();
         const goal = ((res.data as { goal?: Record<string, unknown> }).goal ?? {});
         const verdict = ((res.data as { verdict?: Record<string, unknown> }).verdict ?? {});
         return {
@@ -118,6 +120,7 @@ export const autonomyHandlers: Record<string, Handler> = {
           { method: "POST", body: { turns } },
         );
         if (!res.ok) return fail("GOAL_ACTION_FAILED", frontDoorError(res.data, res.status));
+        notifyGoalsChanged();
         const goal = ((res.data as { goal?: Record<string, unknown> }).goal ?? {});
         return {
           status: "completed",
@@ -137,6 +140,7 @@ export const autonomyHandlers: Record<string, Handler> = {
         { method: "POST", body: { reason: "chat command" } },
       );
       if (!res.ok) return fail("GOAL_ACTION_FAILED", frontDoorError(res.data, res.status));
+      notifyGoalsChanged();
       const goal = ((res.data as { goal?: Record<string, unknown> }).goal ?? {});
       return {
         status: "completed",
@@ -226,24 +230,17 @@ export const autonomyHandlers: Record<string, Handler> = {
       return fail("GOAL_FAILED", message);
     }
     const goal = ((res.data as { goal?: Record<string, unknown> }).goal ?? {});
+    // The strip reads the front door; tell it immediately so Pause appears
+    // with the goal instead of on the next poll.
+    notifyGoalsChanged();
+    const goalId = String(goal.id ?? "");
+    // ONE line: the chat owns the live goal card and the composer strip owns the
+    // controls. A heading + key-value grid + "Bounded" callout read as a second
+    // report and buried the work the user actually asked for.
     return {
       status: "completed",
-      blocks: [
-        heading("Goal started", 2),
-        keyValue("Goal", [
-          { label: "Id", value: String(goal.id ?? "-") },
-          { label: "Status", value: String(goal.status ?? "active") },
-          { label: "Turns", value: `${String(goal.usedTurns ?? 0)}/${String(goal.maxTurns ?? "-")}` },
-          { label: "Workspace", value: String(workspaceId ?? "none") },
-          { label: "Gates", value: gates.length ? gates.map((gate) => gate.check).join(", ") : "none (judge + verifier)" },
-        ]),
-        callout(
-          "note",
-          "Bounded",
-          "A failing gate never completes the goal, and a judge `done` must also pass the task verifier. " +
-            "Pause or cancel any time with /goal pause or /goal cancel.",
-        ),
-      ],
+      markdownText: `**Goal running** — ${objective}`,
+      ...(goalId ? { meta: { goalId } } : {}),
     };
   },
 

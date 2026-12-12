@@ -20,15 +20,26 @@ from typing import Any, Optional, Union
 
 KIND_MT5 = "mt5"
 KIND_MT4_BRIDGE = "mt4_bridge"
+KIND_CQG = "cqg"
+KIND_RITHMIC = "rithmic"
 KIND_ALPACA = "alpaca"
 KIND_WEBULL = "webull"
 KIND_MOOMOO = "moomoo"
+KIND_MOOMOO_LIVE = "moomoo_live"
 KIND_IBKR = "ibkr"
 KIND_TRADING212 = "trading212"
 KIND_ZERODHA = "zerodha"
+KIND_DHAN = "dhan"
+KIND_UPSTOX = "upstox"
+KIND_FYERS = "fyers"
 KIND_TRADIER = "tradier"
+KIND_SCHWAB = "schwab"
+KIND_TASTYTRADE = "tastytrade"
 KIND_OKX = "okx"
 KIND_BINANCE = "binance"
+KIND_MEXC = "mexc"
+KIND_KUCOIN = "kucoin"
+KIND_CRYPTOCOM = "cryptocom"
 KIND_KRAKEN = "kraken"
 KIND_COINBASE = "coinbase"
 KIND_BYBIT = "bybit"
@@ -61,12 +72,22 @@ ALLOWED_CONFIG_KEYS: frozenset[str] = frozenset({
     "terminalPath", "portable", "login", "server", "magic", "symbolMap",
     "symbols", "bridgeUrl", "bridgeSecretRef", "baseUrl", "dataUrl", "accountId",
     "host", "port", "clientId", "credentialRef", "notes",
+    # Paper/offline venues: an operator-declared mark per symbol (`prices`) or a
+    # single fallback mark (`price`). Without these in the allowlist a paper
+    # connection could not actually persist the quote its fills use.
+    "prices", "price",
     # Spot venues: the quote asset used to resolve an asset holding to the pair
     # that closes it (e.g. USDT -> BTC/USDT). Never guessed when absent.
     "quoteAsset",
     # Venue quoting/normalisation selectors read by the REST adapters.
     "authStyle", "currency", "category", "productType", "settle", "instType",
-    "tdMode", "marginMode", "market",
+    "tdMode", "marginMode", "market", "securityFirm",
+    # KuCoin API-key version header (2 or 3).
+    "keyVersion",
+    # India brokers: Dhan's exchange segment and order validity.
+    "exchangeSegment", "validity",
+    # US brokers: Schwab/tastytrade asset class and tastytrade User-Agent.
+    "assetType", "userAgent",
     # Terminal launch policy: attach-only unless autoLaunchTerminal is true; the
     # post-order focus can be switched off with openTerminalOnTrade: false.
     "autoLaunchTerminal", "openTerminalOnTrade",
@@ -267,6 +288,31 @@ def validate_config(config: Optional[dict[str, Any]]) -> dict[str, Any]:
                 cleaned[name] = int(value)
             except (TypeError, ValueError) as exc:
                 raise BrokerConfigError("maxOpenPositions must be an integer") from exc
+        elif name == "price":
+            try:
+                number = float(value)
+            except (TypeError, ValueError) as exc:
+                raise BrokerConfigError("price must be a number") from exc
+            if not math.isfinite(number) or number <= 0:
+                raise BrokerConfigError("price must be a positive number")
+            cleaned[name] = number
+        elif name == "prices":
+            if not isinstance(value, dict):
+                raise BrokerConfigError("prices must be an object of symbol -> price")
+            marks: dict[str, float] = {}
+            for symbol, raw in value.items():
+                try:
+                    number = float(raw)
+                except (TypeError, ValueError) as exc:
+                    raise BrokerConfigError(
+                        f"prices[{symbol!r}] must be a number"
+                    ) from exc
+                if not math.isfinite(number) or number <= 0:
+                    raise BrokerConfigError(
+                        f"prices[{symbol!r}] must be a positive number"
+                    )
+                marks[str(symbol).strip()] = number
+            cleaned[name] = marks
         else:
             cleaned[name] = str(value)
     return cleaned
@@ -534,14 +580,25 @@ __all__ = [
     "KIND_ALPACA",
     "KIND_WEBULL",
     "KIND_MOOMOO",
+    "KIND_MOOMOO_LIVE",
     "KIND_IBKR",
     "KIND_MT4_BRIDGE",
     "KIND_MT5",
+    "KIND_CQG",
+    "KIND_RITHMIC",
     "KIND_TRADING212",
     "KIND_ZERODHA",
+    "KIND_DHAN",
+    "KIND_UPSTOX",
+    "KIND_FYERS",
     "KIND_TRADIER",
+    "KIND_SCHWAB",
+    "KIND_TASTYTRADE",
     "KIND_OKX",
     "KIND_BINANCE",
+    "KIND_MEXC",
+    "KIND_KUCOIN",
+    "KIND_CRYPTOCOM",
     "KIND_KRAKEN",
     "KIND_COINBASE",
     "KIND_BYBIT",

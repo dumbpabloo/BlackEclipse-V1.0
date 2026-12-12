@@ -540,7 +540,7 @@ export function DataSourcesPanel() {
                 <span
                   key={n}
                   className={cn(
-                    "w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center border",
+                    "w-6 h-6 rounded-full text-[10px] font-medium flex items-center justify-center border",
                     step === n
                       ? "bg-primary/20 text-primary border-primary/40"
                       : step > n
@@ -866,7 +866,7 @@ export function DataSourcesPanel() {
       <div className="mt-8">
         <div className="flex items-center justify-between gap-3 mb-3">
           <div>
-            <p className="text-[10px] tracking-normal text-primary font-bold mb-1">Custom datasets</p>
+            <p className="text-[10px] tracking-normal text-primary font-medium mb-1">Custom datasets</p>
             <p className="text-[11px] text-muted-foreground">
               Stored separately from canonical market data. Records are deduplicated by identity.
             </p>

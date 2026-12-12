@@ -45,7 +45,7 @@ export function MCPLifecyclePanel({
   return (
     <div className="rounded-xl border border-border/20 glass-card-subtle p-3.5 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Connection lifecycle</span>
+        <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Connection lifecycle</span>
         {lazy && !stale && (
           <span className="text-[10px] font-mono text-amber-300">
             Lazy{typeof cached === "number" ? ` · ${cached} cached tool(s)` : ""} — not connected until first use.

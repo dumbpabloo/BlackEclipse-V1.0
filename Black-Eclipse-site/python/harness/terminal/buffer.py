@@ -129,12 +129,23 @@ class RingBuffer:
         with self._lock:
             start_seq = since_sequence if since_sequence is not None else cursor
             selected: list[OutputChunk] = []
-            for chunk in self._lines:
-                if stream is not None and chunk.stream != stream:
-                    continue
-                if start_seq is not None and chunk.sequence <= start_seq:
-                    continue
-                selected.append(chunk)
+            if start_seq is not None:
+                # The live terminal polls with its last cursor, which is normally
+                # at (or near) the tail. Walk BACKWARDS so a long scrollback does
+                # not cost a full 10k-line scan on every output chunk; stop at the
+                # first chunk the caller has already seen.
+                for chunk in reversed(self._lines):
+                    if chunk.sequence <= start_seq:
+                        break
+                    if stream is not None and chunk.stream != stream:
+                        continue
+                    selected.append(chunk)
+                selected.reverse()
+            else:
+                for chunk in self._lines:
+                    if stream is not None and chunk.stream != stream:
+                        continue
+                    selected.append(chunk)
             available = len(selected)
             if start_seq is None and tail is not None and tail >= 0:
                 selected = selected[-tail:] if tail else []

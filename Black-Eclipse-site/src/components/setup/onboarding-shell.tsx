@@ -578,7 +578,7 @@ export function OnboardingShell({
                             className={cn(
                               "relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors",
                               isActive
-                                ? "border-primary bg-primary shadow-[0_0_0_5px_color-mix(in_srgb,var(--primary)_14%,transparent)]"
+                                ? "border-primary bg-primary ring-2 ring-primary/20"
                                 : done
                                   ? "border-primary/40 bg-[color-mix(in_srgb,var(--primary)_16%,var(--card))]"
                                   : "border-white/12 bg-[color-mix(in_srgb,white_4%,var(--card))] text-muted-foreground/70",
@@ -650,7 +650,7 @@ export function OnboardingShell({
                   </span>
                 </div>
                 <div className="shrink-0 px-5 pt-4 md:hidden">
-                  <div className="h-[3px] overflow-hidden rounded-full bg-white/[0.08]">
+                  <div className="h-1 overflow-hidden rounded-full bg-white/[0.08]">
                     <div
                       className="h-full rounded-full bg-primary transition-[width] duration-500"
                       style={{ width: `${progress}%` }}

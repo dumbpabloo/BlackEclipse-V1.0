@@ -40,7 +40,7 @@ function StatTile({ icon: Icon, label, value, sub }: { icon: React.ElementType; 
     <div className="rounded-xl border border-border/20 glass-card-subtle p-4">
       <div className="flex items-center gap-2 text-muted-foreground">
         <Icon size={13} className="text-primary shrink-0" />
-        <span className="text-[10px] tracking-normal font-bold">{label}</span>
+        <span className="text-[10px] tracking-normal font-medium">{label}</span>
       </div>
       <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">{value}</p>
       {sub && <p className="mt-1 text-[10px] text-muted-foreground">{sub}</p>}
@@ -168,7 +168,7 @@ export function AnalyticsSettingsPanel() {
 
           <Panel>
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-border/10">
-              <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Daily consumption</span>
+              <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Daily consumption</span>
               <span className="text-[10px] text-muted-foreground font-mono">peak {compact(peakDay)}</span>
             </div>
             {(data?.byDay.length ?? 0) === 0 ? (
@@ -202,7 +202,7 @@ export function AnalyticsSettingsPanel() {
 
           <Panel>
             <div className="px-5 py-3.5 border-b border-border/10">
-              <span className="text-[10px] tracking-normal font-bold text-muted-foreground">By model</span>
+              <span className="text-[10px] tracking-normal font-medium text-muted-foreground">By model</span>
             </div>
             <div className="divide-y divide-border/10">
               {data!.byModel.length === 0 ? (
@@ -227,7 +227,7 @@ export function AnalyticsSettingsPanel() {
           <Panel>
             <div className="px-5 py-3.5 border-b border-border/10 flex items-center gap-2">
               <Wrench size={12} className="text-primary" />
-              <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Recent runs</span>
+              <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Recent runs</span>
             </div>
             <div className="divide-y divide-border/10">
               {data!.recent.length === 0 ? (

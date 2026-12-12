@@ -82,6 +82,7 @@ export function ChatHistoryPanel({
   const [sort, setSort] = useState<ChatSortMode>('recent');
   const [groupBy, setGroupBy] = useState<ChatGroupMode>('date');
   const [tagFilter, setTagFilter] = useState<string>('');
+  const [pinnedOnly, setPinnedOnly] = useState(false);
   const [menu, setMenu] = useState<MenuAnchor | null>(null);
   const [renaming, setRenaming] = useState<RenameTarget>(null);
   const [dropKey, setDropKey] = useState<string | null>(null);
@@ -428,7 +429,7 @@ export function ChatHistoryPanel({
             <Folder size={12} className="shrink-0 text-muted-foreground" />
           )}
           {isRenaming ? renameInput(renaming, folder.name) : (
-            <span className="truncate text-[11px] font-bold tracking-normal text-muted-foreground">{folder ? folder.name : t('sidebar.unfiled')}</span>
+            <span className="truncate text-[11px] font-medium tracking-normal text-muted-foreground">{folder ? folder.name : t('sidebar.unfiled')}</span>
           )}
           <span className="shrink-0 text-[10px] text-muted-foreground/70">{count}</span>
         </button>
@@ -450,7 +451,7 @@ export function ChatHistoryPanel({
 
   const renderDateHeader = (bucket: ChatDateBucket, count: number) => (
     <div className="flex items-center justify-between gap-1 px-1" style={{ paddingLeft: 4 }}>
-      <span className="truncate text-[11px] font-bold tracking-normal text-muted-foreground">{bucketLabel[bucket]}</span>
+      <span className="truncate text-[11px] font-medium tracking-normal text-muted-foreground">{bucketLabel[bucket]}</span>
       <span className="shrink-0 text-[10px] text-muted-foreground/70">{count}</span>
     </div>
   );
@@ -464,7 +465,7 @@ export function ChatHistoryPanel({
     <div className="flex flex-col gap-2 pb-4">
       {/* Header + global actions */}
       <div className="flex items-center justify-between px-1">
-        <span className="text-[13px] text-muted-foreground tracking-normal font-bold">
+        <span className="text-[13px] text-muted-foreground tracking-normal font-medium">
           {selecting ? t('sidebar.selectedCount', { count: selectedIds.size }) : t('sidebar.chatHistory')}
         </span>
         <div className="flex items-center gap-0.5">
@@ -534,13 +535,28 @@ export function ChatHistoryPanel({
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && query) {
+              e.stopPropagation();
+              setQuery('');
+            }
+          }}
           placeholder={t('sidebar.searchChats')}
           className="w-full min-w-0 bg-transparent text-[12px] text-foreground placeholder:text-muted-foreground/70 outline-none"
         />
-        {query && <button onClick={() => setQuery('')} className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"><X size={12} /></button>}
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            aria-label="Clear search"
+            className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <X size={12} />
+          </button>
+        )}
       </div>
 
-      {/* Controls: group-by (icon toggle) + optional tag filter + sort.
+      {/* Controls: group-by (icon toggle) + pinned filter + optional tag filter + sort.
           Both controls are background-free so the row reads flat/2D. */}
       <div className="flex items-center gap-1 px-1">
         <div className="flex items-center gap-0.5" role="group" aria-label={t('sidebar.groupBy')}>
@@ -549,6 +565,13 @@ export function ChatHistoryPanel({
           </SegmentBtn>
           <SegmentBtn active={groupBy === 'folders'} title={t('sidebar.groupFolders')} onClick={() => setGroupBy('folders')}>
             <Folder size={12} />
+          </SegmentBtn>
+          <SegmentBtn
+            active={pinnedOnly}
+            title={t('sidebar.pinned')}
+            onClick={() => setPinnedOnly((p) => !p)}
+          >
+            <Pin size={12} />
           </SegmentBtn>
         </div>
         <div className="ml-auto flex items-center gap-1">
@@ -571,18 +594,18 @@ export function ChatHistoryPanel({
       </div>
 
       {/* List */}
-      <div className={`flex flex-col gap-2.5 max-h-[45vh] overflow-y-auto pr-1 ${dragging ? 'cursor-grabbing' : ''}`}>
+      <div className={`flex flex-col gap-2.5 max-h-[55vh] overflow-y-auto pr-1 ${dragging ? 'cursor-grabbing' : ''}`}>
         {view.pinned.length > 0 && (
           <div data-droppable data-drop-key="pinned" className={`flex flex-col gap-1.5 rounded-lg ${dropKey === 'pinned' && dragging ? 'bg-primary/10 ring-1 ring-primary/40' : ''}`}>
             <div className="flex items-center gap-1.5 px-1">
               <Pin size={11} className="text-amber-400" weight="fill" />
-              <span className="text-[11px] font-bold tracking-normal text-muted-foreground">{t('sidebar.pinned')}</span>
+              <span className="text-[11px] font-medium tracking-normal text-muted-foreground">{t('sidebar.pinned')}</span>
             </div>
             {view.pinned.map((c) => renderRow(c))}
           </div>
         )}
 
-        {view.groups.map((g) => {
+        {!pinnedOnly && view.groups.map((g) => {
           if (g.bucket) {
             return (
               <div key={`bucket:${g.bucket}`} className="flex flex-col gap-1.5 rounded-lg">
@@ -606,10 +629,33 @@ export function ChatHistoryPanel({
           );
         })}
 
-        {!hasAnything && (
-          <span className="text-[11px] text-muted-foreground italic text-center py-2">
-            {query.trim() ? t('sidebar.noMatches') : t('sidebar.noSessions')}
-          </span>
+        {((pinnedOnly && view.pinned.length === 0) || (!pinnedOnly && !hasAnything)) && (
+          <div className="flex flex-col items-center gap-2 py-4 px-2 text-center">
+            <span className="text-[11px] text-muted-foreground">
+              {query.trim() || pinnedOnly ? t('sidebar.noMatches') : t('sidebar.noSessions')}
+            </span>
+            {query.trim() || pinnedOnly ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setPinnedOnly(false);
+                }}
+                className="rounded-lg border border-border/30 px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-white/[0.05] hover:text-foreground transition-colors cursor-pointer"
+              >
+                Clear filters
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onNewChat}
+                className="inline-flex items-center gap-1 rounded-lg border border-border/30 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-white/[0.08] transition-colors cursor-pointer"
+              >
+                <Plus size={12} />
+                {t('sidebar.newChat')}
+              </button>
+            )}
+          </div>
         )}
       </div>
 

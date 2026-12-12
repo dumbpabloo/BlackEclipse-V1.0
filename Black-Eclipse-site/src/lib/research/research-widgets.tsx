@@ -48,7 +48,7 @@ function WidgetHeader({ title, hint }: { title: string; hint?: string }) {
 function EmptyNote({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 items-center justify-center py-8 text-center">
-      <p className="text-xs italic text-muted-foreground/70">{children}</p>
+      <p className="text-xs text-muted-foreground/70">{children}</p>
     </div>
   );
 }
@@ -151,7 +151,7 @@ function StartFormWidget({ state }: { state: ResearchScreenState }) {
         <button
           onClick={submit}
           disabled={busy || !question.trim()}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
+          className="ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
           style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
         >
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
@@ -205,8 +205,8 @@ function AnswerWidget({ state }: { state: ResearchScreenState }) {
 function Metric({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
     <div className="rounded-lg border border-border/10 glass-card-subtle px-2.5 py-1.5">
-      <p className="text-[10px] font-bold tracking-normal text-muted-foreground">{label}</p>
-      <p className={cn('truncate text-xs font-bold text-foreground', mono && 'font-mono text-[10px]')}>{value}</p>
+      <p className="text-[10px] font-medium tracking-normal text-muted-foreground">{label}</p>
+      <p className={cn('truncate text-xs font-medium text-foreground', mono && 'font-mono text-[10px]')}>{value}</p>
     </div>
   );
 }
@@ -426,7 +426,7 @@ function GraphWidget({ state }: { state: ResearchScreenState }) {
           </div>
           {relations.length > 0 && (
             <div className="flex flex-col gap-1">
-              <p className="text-[10px] font-bold tracking-normal text-muted-foreground">Relations</p>
+              <p className="text-[10px] font-medium tracking-normal text-muted-foreground">Relations</p>
               {relations.slice(0, 30).map((r, i) => {
                 const rel = r as Record<string, unknown>;
                 return (

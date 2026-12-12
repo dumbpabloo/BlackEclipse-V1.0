@@ -93,7 +93,7 @@ export function NewSectionStrip({ anchorId, pos, dragging, isGrabbing, isAdding,
         onStripClick();
       }}
       className={cn(
-        'flex h-7 items-center justify-center gap-2 rounded-xl border border-dashed text-[10px] font-bold tracking-normal transition-[color,background-color,border-color,opacity,transform] cursor-pointer touch-none',
+        'flex h-7 items-center justify-center gap-2 rounded-xl border border-dashed text-[10px] font-medium tracking-normal transition-[color,background-color,border-color,opacity,transform] cursor-pointer touch-none',
         dragging ? 'opacity-100' : 'opacity-40 hover:opacity-100',
         isOver
           ? 'border-primary bg-primary/10 text-primary'

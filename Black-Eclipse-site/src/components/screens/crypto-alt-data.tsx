@@ -41,7 +41,7 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
 }
 
 function Note({ children }: { children: React.ReactNode }) {
-  return <p className="flex flex-1 items-center justify-center text-center text-xs text-muted-foreground/70 italic">{children}</p>;
+  return <p className="flex flex-1 items-center justify-center text-center text-xs text-muted-foreground/70">{children}</p>;
 }
 
 const rowTone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'text-rose-400' : 'text-muted-foreground');
@@ -67,7 +67,7 @@ function LiquidationsCard() {
             return (
               <div key={r.symbol}>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono font-bold">{r.symbol}</span>
+                  <span className="font-mono font-medium">{r.symbol}</span>
                   <span className="font-mono">{fmtUsd(r.total)}</span>
                 </div>
                 <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-accent/40">
@@ -104,7 +104,7 @@ function LongShortCard() {
         <div className="flex flex-1 flex-col gap-2">
           {ok.map((r) => (
             <div key={r.symbol} className="flex items-center justify-between text-xs">
-              <span className="font-mono font-bold">{r.symbol}</span>
+              <span className="font-mono font-medium">{r.symbol}</span>
               <span className="flex items-center gap-2 font-mono">
                 <span className="text-emerald-400/80">{fmt(r.longPercent)}%</span>
                 <span className="text-muted-foreground/50">/</span>
@@ -137,7 +137,7 @@ function TvlCard() {
         <div className="flex flex-1 flex-col gap-1">
           {ok.map((r) => (
             <div key={r.symbol} className="flex items-center justify-between text-xs py-0.5">
-              <span className="font-mono font-bold">{r.symbol}</span>
+              <span className="font-mono font-medium">{r.symbol}</span>
               <span className="flex items-center gap-2 font-mono">
                 <span>{fmtUsd(r.tvl)}</span>
                 {r.change != null && <span className={`w-14 text-right ${rowTone(r.change)}`}>{r.change > 0 ? '+' : ''}{fmt(r.change)}%</span>}

@@ -298,7 +298,7 @@ export function PagesScreen() {
             Custom pages you and Eclipse compose. Add or rearrange widgets like the Command Center, then save the arrangement to the page.
           </p>
           {pageLocked && (
-            <span className="mt-1 inline-flex items-center gap-1 rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide text-amber-300">
+            <span className="mt-1 inline-flex items-center gap-1 rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide text-amber-300">
               <Lock size={9} /> Locked
             </span>
           )}

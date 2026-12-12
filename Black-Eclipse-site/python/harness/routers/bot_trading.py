@@ -117,16 +117,17 @@ def _trading_bot(definition) -> bool:
     return getattr(definition.action, "type", "") == "run_strategy"
 
 
-def _grant_live_tier(definition):
-    """The operator's explicit LIVE authorization grants L2.
+def _grant_tier(definition, target: str):
+    """Promote the bot's execution tier to what the operator's chosen mode requires.
 
-    Live is a choice, not a track-record prison. The typed phrase and the armed
-    connection remain the real gates; the tier is what the mode requires, so it is
-    raised in the same operator action instead of dead-ending the form.
+    Demo requires L1; live requires L2. The typed phrase and armed connection
+    remain the real gates; raising the tier in the same operator action avoids
+    dead-ending the form or deadlocking every scheduled run on BOT_TIER_REQUIRED.
     """
+    order = {"l0": 0, "l1": 1, "l2": 2}
     authority = getattr(definition, "execution_authority", None)
-    tier = str(getattr(authority, "tier", "l0") or "l0")
-    if tier == "l2":
+    tier = str(getattr(authority, "tier", "l0") or "l0").lower()
+    if order.get(tier, 0) >= order.get(target, 0):
         return definition
     payload = (
         authority.model_dump(by_alias=False)
@@ -138,8 +139,12 @@ def _grant_live_tier(definition):
             "learning_enabled", "improve_after_failures",
         )}
     )
-    payload["tier"] = "l2"
+    payload["tier"] = target
     return _svc().update(definition.id, {"execution_authority": payload})
+
+
+def _grant_live_tier(definition):
+    return _grant_tier(definition, "l2")
 
 
 def _prepare_agent(
@@ -295,6 +300,8 @@ def prepare_trading(
     # never be alive for one bot. An agent bot has a mandate but no trial.
     if body.mode == "live":
         definition = _grant_live_tier(definition)
+    elif body.mode == "demo":
+        definition = _grant_tier(definition, "l1")
     if not _trading_bot(definition):
         return _prepare_agent(definition, body, stored=stored_consent, auto=auto)
     live = _live()

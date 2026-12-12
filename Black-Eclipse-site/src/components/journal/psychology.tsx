@@ -74,11 +74,11 @@ export function JournalPsychology({ analytics, trades }: PsychologyProps) {
           <h3 className="text-sm font-semibold text-foreground">Confidence vs Outcome</h3>
         </div>
         {corr == null ? (
-          <p className="text-xs text-muted-foreground italic">Not enough confidence-tagged trades to compute a correlation (need at least 3).</p>
+          <p className="text-xs text-muted-foreground">Not enough confidence-tagged trades to compute a correlation (need at least 3).</p>
         ) : (
           <div className="flex items-center gap-3">
             <span className={cn(
-              'font-mono text-3xl font-bold',
+              'font-mono text-3xl font-medium',
               corrTone === 'pos' ? 'text-emerald-400' : corrTone === 'neg' ? 'text-rose-400' : 'text-foreground',
             )}>
               {corr.toFixed(2)}
@@ -103,11 +103,11 @@ export function JournalPsychology({ analytics, trades }: PsychologyProps) {
           </div>
           {leaks.worstEmotion ? (
             <div className="flex items-center justify-between">
-              <span className="font-mono text-sm font-bold text-foreground">{leaks.worstEmotion[0]}</span>
-              <span className="font-mono text-sm font-bold text-rose-400">{leakLabel(leaks.worstEmotion[1])}</span>
+              <span className="font-mono text-sm font-medium text-foreground">{leaks.worstEmotion[0]}</span>
+              <span className="font-mono text-sm font-medium text-rose-400">{leakLabel(leaks.worstEmotion[1])}</span>
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground italic">No losing trades tagged with an emotion.</p>
+            <p className="text-xs text-muted-foreground">No losing trades tagged with an emotion.</p>
           )}
         </div>
 
@@ -118,11 +118,11 @@ export function JournalPsychology({ analytics, trades }: PsychologyProps) {
           </div>
           {leaks.worstMistake ? (
             <div className="flex items-center justify-between">
-              <span className="font-mono text-sm font-bold text-foreground">{leaks.worstMistake[0]}</span>
-              <span className="font-mono text-sm font-bold text-rose-400">{leakLabel(leaks.worstMistake[1])}</span>
+              <span className="font-mono text-sm font-medium text-foreground">{leaks.worstMistake[0]}</span>
+              <span className="font-mono text-sm font-medium text-rose-400">{leakLabel(leaks.worstMistake[1])}</span>
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground italic">No mistakes recorded on losing trades.</p>
+            <p className="text-xs text-muted-foreground">No mistakes recorded on losing trades.</p>
           )}
         </div>
       </div>
