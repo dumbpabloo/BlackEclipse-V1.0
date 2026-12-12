@@ -155,6 +155,7 @@ class AutonomyService:
                 "status": str((run or {}).get("status") or
                               (task.status.value if task is not None else "failed")),
                 "output": (run or {}).get("output") or "",
+                "error": (run or {}).get("error") or getattr(task, "error", None),
                 "totalTokens": int((run or {}).get("totalTokens") or 0),
                 "toolCalls": int((run or {}).get("toolCalls") or 0),
                 "modelSteps": int((run or {}).get("modelSteps") or 0),

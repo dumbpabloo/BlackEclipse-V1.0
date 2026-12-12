@@ -1803,8 +1803,12 @@ async def execute_run(
     # capabilities this run cannot use (see prompt_guides.py).
     if agent.id == DEFAULT_AGENT_ID and allowed:
         from .prompt_guides import apply_bound_guides  # noqa: PLC0415
+        from .research.investment_protocol import investment_research_protocol  # noqa: PLC0415
 
         system_prompt = apply_bound_guides(system_prompt, allowed)
+        _research_proto = investment_research_protocol(request.input.query)
+        if _research_proto:
+            system_prompt = f"{system_prompt}\n\n{_research_proto}"
     # Settings ? Persona: a bounded user overlay appended to the authoritative
     # prompt for the ordinary chat agent. It is style/emphasis only — the tool
     # allowlist above was already resolved, so the block cannot widen it. Read

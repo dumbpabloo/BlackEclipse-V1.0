@@ -12,6 +12,9 @@
 
 export const LLM_CONFIG_CHANGED_EVENT = "eclipse:llm-changed";
 
+/** Where `useChatModel` stores this window's per-chat provider/model pick. */
+export const CHAT_MODEL_CHOICE_KEY = "eclipse.chatModelChoice";
+
 export interface LlmConfigChangedDetail {
   /**
    * A provider was just connected/activated. The composer should drop its
@@ -24,6 +27,18 @@ export interface LlmConfigChangedDetail {
 /** Tell every mounted composer that the saved LLM config changed. */
 export function notifyLlmConfigChanged(detail: LlmConfigChangedDetail = {}): void {
   if (typeof window === "undefined") return;
+  // Clear the stored per-window pick here, not only inside a mounted composer.
+  // The provider is normally changed from the Settings tab, where no composer
+  // may be mounted — the event then reaches no listener and the stale pick
+  // survives to the next chat, silently outranking the new saved config (e.g.
+  // still firing a `:free` OpenRouter model after switching to OpenCode Go).
+  if (detail.resetChoice) {
+    try {
+      window.localStorage.removeItem(CHAT_MODEL_CHOICE_KEY);
+    } catch {
+      // Private mode / quota: the live composer still clears its in-memory pick.
+    }
+  }
   try {
     window.dispatchEvent(new CustomEvent<LlmConfigChangedDetail>(LLM_CONFIG_CHANGED_EVENT, { detail }));
   } catch {

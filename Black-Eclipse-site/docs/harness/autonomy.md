@@ -1,7 +1,7 @@
 ---
 title: Autonomy — goals, gates, loops and heartbeats (W4)
 status: Current
-last-verified: 2026-12-10
+last-verified: 2026-12-12
 owner: Agent runtime
 ---
 
@@ -75,6 +75,58 @@ Two invariants keep a turn honest:
 - **A failed run never reaches the judge.** Gates and the judge are skipped when
   the dispatched run did not complete; the next turn's brief carries the failure.
   (Before this, a failed run still paid for a gate sweep and a judge call.)
+  The verdict reason is the RUN's actual error (unwrapped from `{code, message}`),
+  never a bare "the turn did not complete".
+- **A configuration failure, an exhausted account quota or a missing
+  entitlement ends the goal at once.** A missing API key, an unknown provider, a
+  refused endpoint, a provider with no base URL, a provider 429 such as "monthly
+  usage limit reached", a 403 "this workspace doesn't have OpenCode Go", or a
+  402 "requires more credits" cannot be fixed by retrying the same turn, so the
+  first such run verdicts `blocked` with the remedy instead of burning all 20
+  turns on identical failures. A provider whose credential pool is **cooling**
+  is the exception: a cooldown is transient and self-healing, so the goal
+  verdicts `wait` with a wake time (the pool's exact remaining cooldown, or
+  `HARNESS_GOAL_COOLDOWN_WAIT_S`) and resumes on its own — it never blocks.
+  `/goal resume` remains available for an operator to retry sooner.
+
+## Credentials for a scheduled turn
+
+A goal turn is dispatched by the TaskScheduler, not by a chat request, so it has
+no per-request model payload to carry the operator's credential. Historically it
+fell back to `HARNESS_TASK_API_KEY` / `HARNESS_JOB_API_KEY` — a **snapshot of the
+process env taken when the Python child was spawned**. A key saved in Settings
+*after* the runtime started was therefore invisible to the worker, and every turn
+after the first failed with `Provider '<id>' is not configured (missing API key)`
+even though Settings showed the key.
+
+Resolution now happens **at turn time**, in this order:
+
+1. the pinned provider's declared env var (`PROVIDER_CATALOG[...].env_var`, e.g.
+   `OPENCODE_GO_API_KEY`), then
+2. `HARNESS_TASK_API_KEY` / `HARNESS_JOB_API_KEY` (deployment overrides), then
+3. `python/harness/model_credentials.py` → `GET /api/harness/model-settings`
+   on the front door, which reads the encrypted Settings vault for that provider.
+
+The front-door route is loopback-only, requires the operator token when one is
+configured, and answers `no-store`. The key lives in the Python process's memory
+for a short TTL only — never on disk, in a log, or in an error message.
+
+The response distinguishes two failures that used to be reported identically
+(`ModelSettings.key_status`):
+
+| `key_status` | Meaning | Goal verdict |
+|---|---|---|
+| `absent` | the vault answered and holds no key for this provider | `blocked` — "not configured (missing API key)" |
+| `undelivered` | a key EXISTS in Settings but could not be read/delivered (vault decrypt failure, front door unreachable) | `blocked` — "configured in Settings but was not delivered to the agent runtime; restart Eclipse" |
+
+Both stay non-retryable (`_NON_RETRYABLE_MARKERS`): retrying the same turn
+repeats the same failure. The distinct message points at the real remedy instead
+of sending the operator to rotate a key that was never the problem. The same
+resolver backs session loops (`loop_runtime._settings_for`), the goal judge, and
+pinned automation/bot runs (`automation/dispatcher.py`).
+  `POST /goals` also refuses to create a goal when the effective provider has no
+  key (the goal would run as a scheduled task and cannot inherit chat's
+  per-request key).
 - **A judge `done` must pass the task verifier.** Completion goes through
   `verify_task` — the same authority the chat settlement path uses — and the task
   is completed *before* the goal is marked completed. A judge can say `continue`,
@@ -92,9 +144,14 @@ A goal created from chat is **session-scoped** (`sessionId`), so the "user alway
 wins" rule has a session to inspect. A goal turn is also **visible in the chat
 transcript**, as ONE message per goal (not one per turn): `useGoalWatch` polls the
 front door while the conversation is open, creates/writes the card by
-`goal-<goalId>`, and rewrites that same id with the turn's live tool steps and
-then the verdict — so a ten-turn goal is one card. A goal that leaves the open
-set (the turn that finishes it) is swept one
+`goal-<goalId>`, and rewrites that same id with the turn's live steps and
+then the verdict — so a ten-turn goal is one card. The live steps come from the
+run's **whole persisted trace**, not only its tool rows: memory recall/profile,
+the response and quant plans, the repo map, every tool call and a failed
+`run.failed` row carrying the real error, so a turn that stops before its first
+tool call still shows why. A terminal error or a verdict closes the card; a late
+activity poll can never rewrite it with a blank "failed". A goal that leaves the
+open set (the turn that finishes it) is swept one
 last time for its closing verdict, because it records the verdict and flips its
 status in the same instant; goals that finished before the chat mounted are never
 replayed. While a turn runs, its run id is not exposed by the task (the task's
@@ -213,6 +270,7 @@ from chat (the GoalBar exposes the same actions).
 | `HARNESS_GOAL_GATE_TIMEOUT_S` | 600 | Per-gate ceiling |
 | `HARNESS_GOAL_JUDGE_PROVIDER` / `_MODEL` | empty | Optional judge model |
 | `HARNESS_GOAL_MAX_TOKENS` | 0 | Optional per-turn token cap |
+| `HARNESS_GOAL_COOLDOWN_WAIT_S` | 300 | Fallback ceiling (s) when parking a goal on a cooling credential pool; the pool's exact cooldown is used when known |
 | `HARNESS_LOOP_MIN_INTERVAL_S` | 60 | Minimum cadence |
 | `HARNESS_LOOP_MAX_TICKS` | 50 | Default loop cap |
 | `HARNESS_LOOP_MAX_NO_CHANGE` | 3 | Auto-pause threshold |

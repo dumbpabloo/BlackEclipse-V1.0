@@ -28,6 +28,7 @@ from ..tasks.model import (
     TaskStatus,
     TaskType,
 )
+from .cooldown import cooldown_wait_seconds, is_transient_cooldown
 from .gates import GateResult, resolve_binding, run_gates
 from .judge import JudgeOutcome, judge_goal
 from .policy import ExecutionObjectiveError, reject_execution_objective
@@ -98,6 +99,87 @@ def _gates(raw: Optional[list[Any]]) -> list[GoalGate]:
     return out
 
 
+def _run_error_message(summary: Optional[dict[str, Any]]) -> str:
+    """The honest reason a turn's run failed, as one line.
+
+    The runtime stores `error` as `{code, message}` (a dict after the store's
+    projection, or its JSON text from an older row). The goal verdict must say
+    WHY a turn did not complete — a generic "did not complete" left the chat
+    showing a blank failure with no remedy.
+    """
+    raw = (summary or {}).get("error")
+    if isinstance(raw, dict):
+        message = raw.get("message") or raw.get("detail") or raw.get("code")
+        return str(message or "").strip()
+    if isinstance(raw, str):
+        text = raw.strip()
+        if text.startswith("{"):
+            try:
+                parsed = json.loads(text)
+                if isinstance(parsed, dict):
+                    message = parsed.get("message") or parsed.get("detail") or parsed.get("code")
+                    return str(message or "").strip()
+            except (TypeError, ValueError):
+                pass
+        return text
+    return ""
+
+
+#: A failure that retrying the SAME turn cannot fix. Every turn would fail at
+#: the same first model call, so a 20-turn budget only wastes time and hides the
+#: real problem (the goal showed "turn 20 — failed" with no explanation).
+_NON_RETRYABLE_MARKERS: tuple[str, ...] = (
+    # provider configuration / credential
+    "missing api key",
+    "is not configured",
+    # a key EXISTS in Settings but the worker never received it: retrying the
+    # same turn repeats the same delivery failure (the remedy is a runtime
+    # restart / a reachable front door), so keep it non-retryable but say so
+    # distinctly instead of calling the provider "not configured".
+    "not delivered to the agent runtime",
+    "unknown model provider",
+    "requires a base url",
+    "requires a model id",
+    "privacy_local_models_only",
+    "endpoint_not_allowed",
+    # account quota / billing: waiting one scheduler tick cannot fix these
+    "usage limit reached",
+    "quota exceeded",
+    "insufficient quota",
+    "insufficient credit",
+    "insufficient balance",
+    "out of credits",
+    "billing",
+    "monthly limit",
+    "monthly usage",
+    "turn on use balance",
+    # credits (OpenRouter and other OpenAI-compatible gateways)
+    "requires more credits",
+    "add more credits",
+    "add credits",
+    "insufficient credits",
+    "fewer max_tokens",
+    "can only afford",
+    # entitlement: the key is valid but its workspace has no subscription
+    "doesn't have opencode go",
+    "does not have opencode go",
+    "not subscribed",
+    "no active subscription",
+    "permission_error",
+)
+
+
+def _is_non_retryable_failure(summary: Optional[dict[str, Any]]) -> bool:
+    raw = (summary or {}).get("error")
+    code = ""
+    if isinstance(raw, dict):
+        code = str(raw.get("code") or "")
+    message = _run_error_message(summary).lower()
+    if code in ("PROVIDER_NOT_CONFIGURED", "PROVIDER_QUOTA_EXCEEDED"):
+        return True
+    return any(marker in message for marker in _NON_RETRYABLE_MARKERS)
+
+
 def _model_snapshot(raw: Optional[Any]) -> dict[str, Any]:
     """Provider/model/baseUrl only — never a credential."""
     data = raw if isinstance(raw, dict) else {}
@@ -128,12 +210,26 @@ def _settings_for(goal: Any = None, *, judge: bool = False) -> ModelSettings:
         or os.environ.get("HARNESS_JOB_MODEL", "llama3.1")
     base_url = base_url or os.environ.get("HARNESS_TASK_BASE_URL") \
         or os.environ.get("HARNESS_JOB_BASE_URL", "")
+    api_key = os.environ.get("HARNESS_TASK_API_KEY") \
+        or os.environ.get("HARNESS_JOB_API_KEY")
+    key_status = None
+    if not api_key:
+        # Scheduled path: the child env is a spawn-time snapshot. Resolve the
+        # pinned provider's key from the front door's vault (in-memory only) so
+        # the judge never reports "not configured" for a key saved after boot.
+        from ..model_credentials import resolve_credentials  # noqa: PLC0415
+
+        resolved = resolve_credentials(provider, model, base_url)
+        if resolved.api_key:
+            api_key = resolved.api_key
+            base_url = base_url or (resolved.base_url or "")
+        else:
+            key_status = resolved.status
     return ModelSettings(
         provider=provider, model=model,
         base_url=base_url or None,
-        # The key is resolved from the environment at call time, never stored.
-        api_key=os.environ.get("HARNESS_TASK_API_KEY")
-        or os.environ.get("HARNESS_JOB_API_KEY"),
+        # The key is resolved at call time, never stored.
+        api_key=api_key, key_status=key_status,
     )
 
 
@@ -480,6 +576,7 @@ class GoalRuntime:
         turn = max(1, int(goal.used_turns or 1))
         run_status = str(summary.get("status") or "")
         run_completed = run_status in ("", "completed")
+        run_error = _run_error_message(summary)
         gates: list[GoalGate] = []
         gate_results: list[GateResult] = []
         gate_ok = True
@@ -488,16 +585,35 @@ class GoalRuntime:
             # A failed turn is already a deterministic "not done". Do not spend a
             # gate sweep and a judge call re-proving it: the next turn gets the
             # failure as its brief.
-            if goal.used_turns >= goal.max_turns:
+            reason = "the turn did not complete"
+            if run_error:
+                reason = f"{reason}: {run_error}"
+            if is_transient_cooldown(run_error):
+                # A cooling credential pool is a short, self-healing pause —
+                # never a dead end. Park the goal with a wake time instead of
+                # blocking it, so it resumes when the provider frees a key.
+                wait_s = cooldown_wait_seconds(run_error)
+                verdict = JudgeOutcome(
+                    "wait",
+                    f"{reason}; the provider's credentials are cooling and the "
+                    f"goal will retry in about {int(wait_s)}s",
+                    wake_at=_plus_seconds(wait_s),
+                )
+            elif _is_non_retryable_failure(summary):
+                # Missing credentials, a bad provider or an exhausted account
+                # quota are not fixed by another identical attempt. Block with
+                # the remedy instead of burning the whole turn budget on the
+                # same hard failure.
+                verdict = JudgeOutcome("blocked", reason)
+            elif goal.used_turns >= goal.max_turns:
                 verdict = JudgeOutcome(
                     "blocked",
-                    "the turn did not complete and the turn budget is exhausted",
+                    f"{reason} and the turn budget is exhausted",
                 )
             else:
                 verdict = JudgeOutcome(
                     "continue",
-                    "the turn did not complete; address the failure before "
-                    "claiming completion",
+                    f"{reason}; address the failure before claiming completion",
                     next_step="retry the failed work, then verify it",
                 )
         else:
@@ -884,6 +1000,7 @@ class GoalRuntime:
             # run vocabulary ("completed"/"failed").
             "status": str((run or {}).get("status") or task.status.value).lower(),
             "output": (run or {}).get("output") or "",
+            "error": (run or {}).get("error") or getattr(task, "error", None),
             "totalTokens": int((run or {}).get("totalTokens") or 0),
             "toolCalls": int((run or {}).get("toolCalls") or 0),
             "modelSteps": int((run or {}).get("modelSteps") or 0),
