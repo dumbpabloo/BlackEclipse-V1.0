@@ -56,10 +56,10 @@ const NAV_MODES: Array<{
   /** The workspace tab a dedicated mode opens when selected. */
   opens?: AppTab;
 }> = [
-  { id: 'terminal', labelKey: 'sidebar.terminal', icon: SquareTerminal },
   { id: 'agentic', labelKey: 'sidebar.agentic', icon: BrainCircuit },
   { id: 'bots', labelKey: 'nav.bots', icon: Ghost, opens: 'bots' },
   { id: 'graph', labelKey: 'sidebar.graphStudio', icon: GitBranch, opens: 'overview' },
+  { id: 'terminal', labelKey: 'sidebar.terminal', icon: SquareTerminal },
 ];
 
 /** Display labels for the mode hotkeys, shown on each switcher entry so the
@@ -142,10 +142,21 @@ export function Sidebar({
   useHydrateSidebarConfig();
   const sidebarConfig = useSidebarConfigStore((s) => s.config);
   const navMode = useSidebarConfigStore((s) => s.mode);
+  const enabledModes = useSidebarConfigStore((s) => s.enabledModes);
   const setNavMode = useSidebarConfigStore((s) => s.setMode);
   const setNavModeFromNavigation = useSidebarConfigStore((s) => s.setModeFromNavigation);
-  const activeMode = NAV_MODES.find((m) => m.id === navMode) ?? NAV_MODES[0];
+  const visibleModes = useMemo(
+    () => NAV_MODES.filter((m) => enabledModes[m.id] !== false),
+    [enabledModes],
+  );
+  const activeMode = visibleModes.find((m) => m.id === navMode) ?? visibleModes[0] ?? NAV_MODES[0];
   const ActiveModeIcon = activeMode.icon;
+  // The chat history panel shows in Agentic mode or on the chat page. When the
+  // chat page is frontmost, the generic nav becomes its own scroll area so the
+  // page list scrolls under the wheel while the history keeps the sidebar's
+  // remaining height. No disclosure — every page stays in the scrollable list.
+  const showChatHistory = navMode !== 'bots' && (navMode === 'agentic' || activeTab === 'chat') && !isCollapsed;
+  const scrollPagesOnChat = navMode === 'terminal' && activeTab === 'chat' && !isCollapsed;
   const cfgMap = configMap(sidebarConfig);
   const navItems = sidebarConfig.sections
     .filter((s) => cfgMap.get(s.id)?.enabled !== false)
@@ -297,7 +308,7 @@ export function Sidebar({
                   type="button"
                   aria-label={t('sidebar.modeSwitcher')}
                   title={t('sidebar.modeSwitcher')}
-                  className="shrink-0 flex w-full items-center justify-between gap-2 rounded-xl glass-card-subtle border border-border/20 px-3 py-2.5 text-[13px] font-bold text-foreground transition-colors hover:bg-white/[0.04] outline-none focus-visible:border-border/40 cursor-pointer"
+                  className="shrink-0 flex w-full items-center justify-between gap-2 rounded-xl glass-card-subtle border border-border/20 px-3 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-white/[0.04] outline-none focus-visible:border-border/40 cursor-pointer"
                 />
               }
             >
@@ -318,33 +329,31 @@ export function Sidebar({
               </span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-(--anchor-width) nav-menu-glass">
-              {NAV_MODES.map(({ id, labelKey, icon: Icon }) => {
+              {visibleModes.map(({ id, labelKey, icon: Icon }) => {
                 const isActive = navMode === id;
                 return (
                   <DropdownMenuItem
                     key={id}
                     onClick={() => {
                       // Bots / Graph Studio are dedicated modes; also open their
-                      // workspace so the panel and the page never disagree. For
-                      // Terminal/Agentic, only navigate when the current screen
-                      // does not belong to the chosen mode (leaving Bots used to
-                      // keep the Bots page under a Terminal sidebar).
+                      // workspace so the panel and the page never disagree.
+                      // Entering a mode opens its landing screen: Agentic → the
+                      // agent, Terminal → Dashboard. Re-clicking the CURRENT mode
+                      // is a no-op, so it never yanks you off the page you are on.
                       setNavMode(id);
                       const opens = NAV_MODES.find((m) => m.id === id)?.opens;
                       if (opens) {
                         onChangeTab(opens);
                         return;
                       }
-                      const def = NAV_DEF.get(activeTab);
-                      const stays = Boolean(def && (def.group === 'both' || def.group === id));
-                      if (!stays) onChangeTab(id === 'agentic' ? 'chat' : 'home');
+                      if (navMode !== id) onChangeTab(id === 'agentic' ? 'chat' : 'home');
                     }}
                     className="gap-2"
                   >
                     <Icon size={14} className="shrink-0" />
                     <span className="flex-1">{t(labelKey)}</span>
                     {MODE_SHORTCUT_LABELS.has(id) && (
-                      <span className="shrink-0 rounded-md border border-border/40 px-1 py-0.5 text-[10px] font-mono font-bold leading-none text-muted-foreground">
+                      <span className="shrink-0 rounded-md border border-border/40 px-1 py-0.5 text-[10px] font-mono font-medium leading-none text-muted-foreground">
                         {MODE_SHORTCUT_LABELS.get(id)}
                       </span>
                     )}
@@ -383,24 +392,9 @@ export function Sidebar({
           </div>
         )}
 
-        {/* Chat History Panel on Top of the menu list */}
-        {activeTab === 'chat' && !isCollapsed && (
-          <ChatHistoryPanel
-            conversations={conversations}
-            organization={organization}
-            activeConversationId={activeConversationId}
-            onSelectConversation={handleSelectChat}
-            onNewChat={onNewChat}
-            onForkConversation={onForkConversation}
-            onDeleteConversation={onDeleteConversation}
-            runningConversationIds={runningConversationIds}
-            queuedCounts={queuedCounts}
-          />
-        )}
-
         {/* Bots is the one DEDICATED mode: the sidebar lists the user's bots
             instead of the generic nav list. Every other mode — including Graph
-            Studio — shows the SAME standard navigation. */}
+            Studio — shows the SAME standard navigation on top. */}
         {navMode === 'bots' ? (
           <BotsSidebarPanel
             collapsed={isCollapsed}
@@ -414,68 +408,85 @@ export function Sidebar({
             aria-label={t('a11y.mainNavigation')}
             className={`flex flex-col gap-1.5 pt-4 border-t border-border/10 w-full ${
               isCollapsed ? 'items-center px-2' : ''
-            }`}
+            } ${scrollPagesOnChat ? 'max-h-[38vh] overflow-y-auto pr-1' : ''}`}
           >
-          {navItems.map((tab) => {
-            const isSelected = activeTab === tab.id;
-            const Icon = tab.icon;
-            const unreadCount = unreadByTab[tab.id] ?? 0;
+              {navItems.map((tab) => {
+                const isSelected = activeTab === tab.id;
+                const Icon = tab.icon;
+                const unreadCount = unreadByTab[tab.id] ?? 0;
 
-            return (
-              <a
-                key={tab.id}
-                href={destinationToHref({ tab: tab.id })}
-                data-sound="tick"
-                aria-current={isSelected ? 'page' : undefined}
-                draggable={false}
-                onClick={(e) => {
-                  // In-app navigation only. The desktop shell has one window
-                  // and its own tab strip, so the browser affordances a real
-                  // anchor implies (Ctrl/Cmd+click for a new browser tab,
-                  // middle-click, drag-to-tab) are not part of this product.
-                  e.preventDefault();
-                  handleTabClick(tab.id);
-                }}
-                title={isCollapsed
-                  ? `${tab.shortcut ? `${tab.label} (${formatShortcutKeys(tab.shortcut)})` : tab.label}${unreadCount ? ` · ${unreadCount} unread` : ''}`
-                  : undefined}
-                className={`h-8 flex items-center px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer overflow-hidden no-underline outline-none focus-visible:ring-1 focus-visible:ring-primary/50 ${
-                  isSelected
-                    ? 'rounded-lg bg-white/[0.07] text-foreground'
-                    : 'rounded-lg bg-transparent text-muted-foreground hover:bg-white/[0.04] hover:text-foreground'
-                } ${isCollapsed ? 'justify-center w-9 px-0 gap-0' : 'justify-start w-full gap-2.5'}`}
-              >
-                <span className="relative shrink-0 flex items-center justify-center">
-                  <Icon size={15} className="transition-colors duration-300" />
-                  {unreadCount > 0 && isCollapsed && (
-                    <span className="absolute -right-1.5 -top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-background" />
-                  )}
-                </span>
-                <span className={`shrink-0 whitespace-nowrap transition-[color,background-color,border-color,opacity,transform] duration-300 overflow-hidden flex-1 text-left ${
-                  isCollapsed ? 'opacity-0 -translate-x-2 w-0' : 'opacity-100 translate-x-0 w-auto'
-                }`}>{tab.label}</span>
-                {unreadCount > 0 && !isCollapsed && (
-                  <span
-                    title={`${unreadCount} unread`}
-                    className="shrink-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white"
+                return (
+                  <a
+                    key={tab.id}
+                    href={destinationToHref({ tab: tab.id })}
+                    data-sound="tick"
+                    aria-current={isSelected ? 'page' : undefined}
+                    draggable={false}
+                    onClick={(e) => {
+                      // In-app navigation only. The desktop shell has one window
+                      // and its own tab strip, so the browser affordances a real
+                      // anchor implies (Ctrl/Cmd+click for a new browser tab,
+                      // middle-click, drag-to-tab) are not part of this product.
+                      e.preventDefault();
+                      handleTabClick(tab.id);
+                    }}
+                    title={isCollapsed
+                      ? `${tab.shortcut ? `${tab.label} (${formatShortcutKeys(tab.shortcut)})` : tab.label}${unreadCount ? ` · ${unreadCount} unread` : ''}`
+                      : undefined}
+                    className={`h-8 flex items-center px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer overflow-hidden no-underline outline-none focus-visible:ring-1 focus-visible:ring-primary/50 ${
+                      isSelected
+                        ? 'rounded-lg bg-white/[0.07] text-foreground'
+                        : 'rounded-lg bg-transparent text-muted-foreground hover:bg-white/[0.04] hover:text-foreground'
+                    } ${isCollapsed ? 'justify-center w-9 px-0 gap-0' : 'justify-start w-full gap-2.5'}`}
                   >
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </span>
-                )}
-                {tab.shortcut && !isCollapsed && (
-                    <span className={`shrink-0 rounded-md border px-1 py-0.5 text-[10px] font-mono font-bold leading-none transition-colors duration-300 ${
-                      isSelected ? 'border-border/40 text-foreground' : 'border-border/40 text-muted-foreground'
-                    }`}>{formatShortcutKeys(tab.shortcut)}</span>
-                  )}
-                </a>
-            );
-          })}
-          <SavedPagesNav
-            collapsed={isCollapsed}
-            active={activeTab === 'pages'}
-            onNavigate={onCloseMobile}
-          />
-          </nav>
+                    <span className="relative shrink-0 flex items-center justify-center">
+                      <Icon size={15} className="transition-colors duration-300" />
+                      {unreadCount > 0 && isCollapsed && (
+                        <span className="absolute -right-1.5 -top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-background" />
+                      )}
+                    </span>
+                    <span className={`shrink-0 whitespace-nowrap transition-[color,background-color,border-color,opacity,transform] duration-300 overflow-hidden flex-1 text-left ${
+                      isCollapsed ? 'opacity-0 -translate-x-2 w-0' : 'opacity-100 translate-x-0 w-auto'
+                    }`}>{tab.label}</span>
+                    {unreadCount > 0 && !isCollapsed && (
+                      <span
+                        title={`${unreadCount} unread`}
+                        className="shrink-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-medium leading-none text-white"
+                      >
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
+                    )}
+                    {tab.shortcut && !isCollapsed && (
+                        <span className={`shrink-0 rounded-md border px-1 py-0.5 text-[10px] font-mono font-medium leading-none transition-colors duration-300 ${
+                          isSelected ? 'border-border/40 text-foreground' : 'border-border/40 text-muted-foreground'
+                        }`}>{formatShortcutKeys(tab.shortcut)}</span>
+                      )}
+                    </a>
+                );
+              })}
+              <SavedPagesNav
+                collapsed={isCollapsed}
+                active={activeTab === 'pages'}
+                onNavigate={onCloseMobile}
+              />
+              </nav>
+        )}
+
+        {/* Chat History Panel below the menu list (always shown in Agentic mode, or when on the chat page). */}
+        {showChatHistory && (
+          <div className="pt-3 border-t border-border/10">
+            <ChatHistoryPanel
+              conversations={conversations}
+              organization={organization}
+              activeConversationId={activeConversationId}
+              onSelectConversation={handleSelectChat}
+              onNewChat={onNewChat}
+              onForkConversation={onForkConversation}
+              onDeleteConversation={onDeleteConversation}
+              runningConversationIds={runningConversationIds}
+              queuedCounts={queuedCounts}
+            />
+          </div>
         )}
       </div>
 
@@ -490,7 +501,7 @@ export function Sidebar({
               onClick={onOpenSettings}
               onPointerEnter={prefetchSettings}
               onFocus={prefetchSettings}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent border border-border text-foreground text-xs font-bold hover:bg-accent/70 transition-colors cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent border border-border text-foreground text-xs font-medium hover:bg-accent/70 transition-colors cursor-pointer"
               title={t('sidebar.openSettings')}
               aria-label={t('sidebar.openSettings')}
             >
