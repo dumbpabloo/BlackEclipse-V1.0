@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   goalActivityMessage,
   goalMessageId,
+  goalMessageTurn,
+  goalObjectiveFromPrompt,
   goalStartMessage,
   goalTurnMessageId,
   goalVerdictMessage,
+  isGoalVerdictMessage,
 } from './goal-transcript';
 import type { GoalTurnActivity } from './use-goal-verdict-watch';
 
@@ -50,6 +53,29 @@ describe('goal transcript messages', () => {
     expect(goalActivityMessage({ ...snapshot, status: 'failed' }).status).toBe('error');
   });
 
+  it('shows a failed turn with its real reason as an error card', () => {
+    const message = goalActivityMessage({
+      ...snapshot,
+      status: 'failed',
+      error: "Provider 'opencode-go' is not configured (missing API key)",
+    });
+    expect(message.status).toBe('error');
+    expect(message.error?.message).toContain('missing API key');
+    expect(message.content).toContain('missing API key');
+    // The reason is repeated in content only so the persisted card is readable;
+    // the error card suppresses the duplicate at render time.
+    expect(isGoalVerdictMessage(message)).toBe(false);
+  });
+
+  it('recognises a verdict card and the turn it closed', () => {
+    const verdict = goalVerdictMessage(
+      { goalId: 'goal_1', turn: 7, verdict: 'continue', reason: 'more work' },
+    );
+    expect(isGoalVerdictMessage(verdict)).toBe(true);
+    expect(goalMessageTurn(verdict.content)).toBe(7);
+    expect(isGoalVerdictMessage(goalActivityMessage(snapshot))).toBe(false);
+  });
+
   it('keeps the card live for continue/wait and terminal for done/blocked', () => {
     const live = goalActivityMessage(snapshot);
     const closed = goalVerdictMessage(
@@ -70,5 +96,11 @@ describe('goal transcript messages', () => {
     expect(goalVerdictMessage({
       goalId: 'goal_1', turn: 2, verdict: 'blocked', reason: 'turn budget exhausted',
     }).status).toBe('error');
+  });
+
+  it('strips /goal and flags without eating words after boolean flags or quoted values', () => {
+    expect(goalObjectiveFromPrompt('/goal --parallel analyze AAPL')).toBe('analyze AAPL');
+    expect(goalObjectiveFromPrompt('/goal --accept "must pass tests" fix parser --turns 6')).toBe('fix parser');
+    expect(goalObjectiveFromPrompt('/goal --gate=typecheck ship widget')).toBe('ship widget');
   });
 });

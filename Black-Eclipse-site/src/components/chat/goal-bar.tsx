@@ -39,6 +39,7 @@ import { onGoalsChanged, notifyGoalsChanged } from '@/lib/harness/goals-events';
 import { Loader2, Pause, Play } from '@/lib/icons';
 import {
   GoalRowView,
+  formatLocalTime,
   goalActionButton,
   goalPauseButton,
   isQueued,
@@ -138,6 +139,26 @@ export function GoalBar({ sessionId, className }: GoalBarProps) {
     return () => window.clearInterval(timer);
   }, [hasWorking]);
 
+  // Keep open verdict history fresh as turns complete, and drop stale turn
+  // start timestamps when a goal pauses or finishes so resuming doesn't jump.
+  useEffect(() => {
+    for (const goal of goals) {
+      if (!isWorking(goal)) {
+        turnStarts.current.delete(`${goal.id}:${goal.usedTurns}`);
+      }
+    }
+    if (!openGoalId) return;
+    let cancelled = false;
+    void goalVerdictHistory(openGoalId)
+      .then((next) => {
+        if (!cancelled) setVerdicts(next);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [goals, openGoalId]);
+
   if (failed) return null;
   if (!activeGoals.length && !loop && health?.mode === 'off') {
     // Nothing running, but the engine is off: say so once instead of silently
@@ -220,11 +241,11 @@ export function GoalBar({ sessionId, className }: GoalBarProps) {
           busy={busy}
           open={openGoalId === goal.id}
           verdicts={openGoalId === goal.id ? verdicts : null}
-          onPause={() => void act('goal-pause', () => pauseGoal(goal.id, 'goal bar'))}
-          onResume={() => void act('goal-resume', () => resumeGoal(goal.id))}
-          onReevaluate={() => void act('goal-reevaluate', () => reevaluateGoal(goal.id))}
-          onExtend={() => void act('goal-extend', () => extendGoal(goal.id, 5))}
-          onCancel={() => void act('goal-cancel', () => cancelGoal(goal.id))}
+          onPause={() => void act(`goal-pause:${goal.id}`, () => pauseGoal(goal.id, 'goal bar'))}
+          onResume={() => void act(`goal-resume:${goal.id}`, () => resumeGoal(goal.id))}
+          onReevaluate={() => void act(`goal-reevaluate:${goal.id}`, () => reevaluateGoal(goal.id))}
+          onExtend={() => void act(`goal-extend:${goal.id}`, () => extendGoal(goal.id, 5))}
+          onCancel={() => void act(`goal-cancel:${goal.id}`, () => cancelGoal(goal.id))}
           onToggleDetails={(id) => void toggleDetails(id)}
         />
       ))}
@@ -238,7 +259,9 @@ export function GoalBar({ sessionId, className }: GoalBarProps) {
           <span>{t('autonomy.every', { minutes: Math.round(loop.intervalSeconds / 60) || 1 })}</span>
           <span>{t('autonomy.tick', { used: loop.usedTicks, max: loop.maxTicks })}</span>
           {loop.nextTickAt ? (
-            <span>{t('autonomy.next', { time: loop.nextTickAt.slice(11, 16) })}</span>
+            <span className="font-mono text-[10px] tabular-nums">
+              {t('autonomy.next', { time: formatLocalTime(loop.nextTickAt) })}
+            </span>
           ) : null}
           <span className="truncate max-w-[240px]" title={loop.prompt}>{loop.prompt}</span>
           <span className="ml-auto flex flex-wrap items-center justify-end gap-1">

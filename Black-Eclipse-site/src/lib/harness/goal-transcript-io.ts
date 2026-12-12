@@ -4,7 +4,7 @@
 
 import type { Message } from '@/types/chat';
 
-import { goalActivityMessage, goalTurnMessageId, goalVerdictMessage } from './goal-transcript';
+import { goalActivityMessage, goalMessageTurn, goalTurnMessageId, goalVerdictMessage, isGoalVerdictMessage } from './goal-transcript';
 import type { GoalTurnActivity, GoalVerdictLine } from './use-goal-verdict-watch';
 
 export interface GoalTranscriptTarget {
@@ -24,8 +24,15 @@ export function goalActivitySink(
     const chatId = target.chatId();
     if (!chatId) return;
     const existing = target.find(chatId, goalTurnMessageId(snapshot.goalId, snapshot.turn));
-    // A verdict already closed this turn; a late step must not reopen it.
-    if (existing?.status === 'completed') return;
+    // A verdict or a terminal failure already closed this turn; a late step
+    // must not reopen it (which used to erase the verdict reason with a blank
+    // "failed" card). A NEWER turn may still replace the card.
+    const closed =
+      existing?.status === 'completed' ||
+      existing?.status === 'error' ||
+      isGoalVerdictMessage(existing);
+    const closedTurn = existing ? goalMessageTurn(existing.content) : null;
+    if (closed && (closedTurn == null || snapshot.turn <= closedTurn)) return;
     target.write(chatId, goalActivityMessage(snapshot, existing), true);
   };
 }
