@@ -116,6 +116,30 @@ export type HarnessUiEvent =
    * (runtime `response.plan`). Display-only �?" it never changes the answer.
    */
   | { kind: 'response_plan'; plan: ResponsePlan }
+  /** Out-of-band Intelligent UI events (AG-UI-aligned). */
+  | { kind: 'ui_tool_call_start'; toolCallId: string; name: string; messageId?: string }
+  | { kind: 'ui_tool_call_args'; toolCallId: string; delta: string }
+  | { kind: 'ui_tool_call_end'; toolCallId: string; name?: string }
+  | {
+      kind: 'ui_tool_call_result';
+      toolCallId: string;
+      name: string;
+      status: string;
+      result?: unknown;
+    }
+  | {
+      kind: 'ui_activity_snapshot';
+      activityId: string;
+      activityType: string;
+      content: Record<string, unknown>;
+    }
+  | {
+      kind: 'ui_activity_delta';
+      activityId: string;
+      patch: import('@/lib/ui-runtime').JsonPatchOp[];
+    }
+  | { kind: 'ui_state_snapshot'; snapshot: Record<string, unknown> }
+  | { kind: 'ui_state_delta'; patch: import('@/lib/ui-runtime').JsonPatchOp[] }
   /**
    * A parallel fan-out began (`delegation.started`): one row per part, with the
    * user's own sub-question. The rows then update from `delegation.progress`.
@@ -726,6 +750,86 @@ export function normalizeHarnessEvent(
       ...(droppedClaims != null ? { droppedClaims } : {}),
       ...(tokens != null ? { tokens } : {}),
       ...(winner !== undefined ? { winner } : {}),
+    };
+  }
+
+  if (event === 'tool.call.start') {
+    const toolCallId = str(payload.toolCallId);
+    const name = str(payload.name);
+    if (!toolCallId || !name) return null;
+    const messageId = str(payload.messageId);
+    return {
+      kind: 'ui_tool_call_start',
+      toolCallId,
+      name,
+      ...(messageId ? { messageId } : {}),
+    };
+  }
+
+  if (event === 'tool.call.args') {
+    const toolCallId = str(payload.toolCallId);
+    const delta = typeof payload.delta === 'string' ? payload.delta : undefined;
+    if (!toolCallId || delta === undefined) return null;
+    return { kind: 'ui_tool_call_args', toolCallId, delta };
+  }
+
+  if (event === 'tool.call.end') {
+    const toolCallId = str(payload.toolCallId);
+    if (!toolCallId) return null;
+    const name = str(payload.name);
+    return { kind: 'ui_tool_call_end', toolCallId, ...(name ? { name } : {}) };
+  }
+
+  if (event === 'tool.call.result') {
+    const toolCallId = str(payload.toolCallId);
+    const name = str(payload.name) ?? '';
+    if (!toolCallId) return null;
+    return {
+      kind: 'ui_tool_call_result',
+      toolCallId,
+      name,
+      status: str(payload.status) ?? 'completed',
+      result: payload.result,
+    };
+  }
+
+  if (event === 'ui.activity.snapshot') {
+    const activityId = str(payload.activityId);
+    const activityType = str(payload.activityType);
+    if (!activityId || !activityType || !payload.content || typeof payload.content !== 'object') {
+      return null;
+    }
+    return {
+      kind: 'ui_activity_snapshot',
+      activityId,
+      activityType,
+      content: payload.content as Record<string, unknown>,
+    };
+  }
+
+  if (event === 'ui.activity.delta') {
+    const activityId = str(payload.activityId);
+    if (!activityId || !Array.isArray(payload.patch)) return null;
+    return {
+      kind: 'ui_activity_delta',
+      activityId,
+      patch: payload.patch as import('@/lib/ui-runtime').JsonPatchOp[],
+    };
+  }
+
+  if (event === 'ui.state.snapshot') {
+    if (!payload.snapshot || typeof payload.snapshot !== 'object') return null;
+    return {
+      kind: 'ui_state_snapshot',
+      snapshot: payload.snapshot as Record<string, unknown>,
+    };
+  }
+
+  if (event === 'ui.state.delta') {
+    if (!Array.isArray(payload.patch)) return null;
+    return {
+      kind: 'ui_state_delta',
+      patch: payload.patch as import('@/lib/ui-runtime').JsonPatchOp[],
     };
   }
 
