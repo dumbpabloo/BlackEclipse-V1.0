@@ -109,7 +109,7 @@ export function NewsSavedView({
       </div>
 
       <div className="flex items-center justify-between px-1 font-mono text-[11px] text-muted-foreground flex-wrap gap-2">
-        <span><span className="text-foreground font-bold">{filtered.length}</span> saved article{filtered.length === 1 ? '' : 's'}</span>
+        <span><span className="text-foreground font-medium">{filtered.length}</span> saved article{filtered.length === 1 ? '' : 's'}</span>
         <PageSizeInput pageSize={pageSize} max={200} onCommit={(n) => { setPageSize(n); setPage(1); }} />
       </div>
 
@@ -126,9 +126,9 @@ export function NewsSavedView({
             <div key={item.id}
               className="rounded-xl border border-border/20 glass-card-subtle p-3.5 flex flex-col gap-2 hover:border-primary/30 transition-colors">
               <div className="flex items-center gap-2 flex-wrap text-[10px] font-mono">
-                <span className="font-bold text-muted-foreground bg-accent/60 px-2 py-0.5 rounded border border-border/40">{item.source}</span>
+                <span className="font-medium text-muted-foreground bg-accent/60 px-2 py-0.5 rounded border border-border/40">{item.source}</span>
                 {item.category && <span className="text-primary/80 bg-primary/5 border border-primary/15 px-2 py-0.5 rounded">{item.category}</span>}
-                {item.ticker && <span className="font-extrabold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded">{item.ticker}</span>}
+                {item.ticker && <span className="font-semibold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded">{item.ticker}</span>}
                 <span className={`px-2 py-0.5 rounded-full border tracking-normal ${
                   item.sentiment === 'bullish' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                     : item.sentiment === 'bearish' ? 'bg-rose-500/10 text-rose-400 border-rose-500/30'
@@ -143,12 +143,12 @@ export function NewsSavedView({
               {item.summary && <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2">{item.summary}</p>}
               <div className="flex items-center gap-2 pt-1">
                 <button type="button" onClick={() => onRemove(item)}
-                  className="h-7 px-2.5 rounded-lg border border-amber-400/40 bg-amber-400/10 text-amber-400 text-[10px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="h-7 px-2.5 rounded-lg border border-amber-400/40 bg-amber-400/10 text-amber-400 text-[10px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
                   title="Remove bookmark">
                   <Bookmark size={11} weight="fill" /> Saved
                 </button>
                 <button type="button" onClick={() => onDiscuss(item)}
-                  className="h-7 px-2.5 rounded-lg border border-primary/20 bg-primary/10 text-primary text-[10px] font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                  className="h-7 px-2.5 rounded-lg border border-primary/20 bg-primary/10 text-primary text-[10px] font-medium inline-flex items-center gap-1.5 cursor-pointer">
                   <Sparkles size={11} /> Discuss
                 </button>
               </div>
@@ -160,7 +160,7 @@ export function NewsSavedView({
       {filtered.length > 0 && pageCount > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/10 glass-card-subtle p-3 font-mono text-[11px]">
           <span className="text-muted-foreground">
-            Page <span className="text-foreground font-bold">{safePage}</span> of <span className="text-foreground font-bold">{pageCount}</span>
+            Page <span className="text-foreground font-medium">{safePage}</span> of <span className="text-foreground font-medium">{pageCount}</span>
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
             <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}
@@ -172,7 +172,7 @@ export function NewsSavedView({
               const n = Math.max(0, safePage - 3) + idx + 1;
               return (
                 <button key={n} type="button" onClick={() => setPage(n)}
-                  className={`h-8 min-w-[32px] rounded-lg border text-[11px] font-bold cursor-pointer ${
+                  className={`h-8 min-w-[32px] rounded-lg border text-[11px] font-medium cursor-pointer ${
                     n === safePage ? 'bg-primary/15 text-primary border-primary/40' : 'bg-accent/30 text-muted-foreground border-border/30'
                   }`}>
                   {n}

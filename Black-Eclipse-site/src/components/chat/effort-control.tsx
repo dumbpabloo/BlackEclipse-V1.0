@@ -228,7 +228,7 @@ function EnergyCore() {
         {[0, 120, 240].map((deg) => (
           <span
             key={deg}
-            className="absolute left-1/2 top-1/2 h-1 w-1 rounded-full bg-primary shadow-[0_0_4px_var(--primary)]"
+            className="absolute left-1/2 top-1/2 h-1 w-1 rounded-full bg-primary"
             style={{ transform: `translate(-50%,-50%) rotate(${deg}deg) translateY(-13px)` }}
           />
         ))}

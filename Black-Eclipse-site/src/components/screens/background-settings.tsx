@@ -189,7 +189,7 @@ export function BackgroundSettingsPanel() {
                       aria-hidden
                     />
                     {b.id === DEFAULT_BACKGROUND_ID && (
-                      <span className="absolute right-1 top-1 rounded-full bg-primary/85 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-primary-foreground">
+                      <span className="absolute right-1 top-1 rounded-full bg-primary/85 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-primary-foreground">
                         Default
                       </span>
                     )}

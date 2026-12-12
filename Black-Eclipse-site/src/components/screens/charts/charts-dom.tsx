@@ -103,7 +103,7 @@ export function DomPanel({ symbol, timeframe, trades, depth, loading = false, on
   return (
     <section className="flex h-full min-h-0 flex-col border-b border-[var(--ct-line)] bg-transparent" aria-label="Depth of market">
       <div className="flex h-[22px] shrink-0 items-center gap-1 border-b border-[var(--ct-line)] px-1.5">
-        <span className="font-mono text-[10px] font-bold text-[var(--ct-text)]">{symbol}</span>
+        <span className="font-mono text-[10px] font-medium text-[var(--ct-text)]">{symbol}</span>
         <span className="text-[10px] tracking-wide text-[var(--ct-dim)]">{timeframe} · dom</span>
         <span className="flex-1" />
         {!depth?.available && <span className="text-[10px] text-[var(--ct-dim)]" title="The venue stores no book snapshot; only traded volume is shown">no book</span>}
@@ -175,7 +175,7 @@ export function TapePanel({ symbol, trades }: TapePanelProps) {
   return (
     <section className="flex h-full min-h-0 flex-col bg-transparent" aria-label="Time and sales">
       <div className="flex h-[22px] shrink-0 items-center gap-1 border-b border-[var(--ct-line)] px-1.5">
-        <span className="font-mono text-[10px] font-bold text-[var(--ct-text)]">{symbol}</span>
+        <span className="font-mono text-[10px] font-medium text-[var(--ct-text)]">{symbol}</span>
         <span className="text-[10px] tracking-wide text-[var(--ct-dim)]">tape</span>
         <span className="flex-1" />
         <span className="font-mono text-[10px] text-[var(--ct-dim)]">{rows.length ? `${rows.length} prints` : '—'}</span>
@@ -198,7 +198,7 @@ export function TapePanel({ symbol, trades }: TapePanelProps) {
             >
               <span className="text-[var(--ct-dim)]">{clock(row.ts)}</span>
               <span className={cn('text-right', row.side === 'buy' ? 'text-emerald-400' : 'text-rose-400')}>{fmtPrice(row.price)}</span>
-              <span className={cn('text-right', tier > 0.5 ? 'font-bold text-[var(--ct-text)]' : 'text-[var(--ct-text)]')}>{compact(row.qty)}</span>
+              <span className={cn('text-right', tier > 0.5 ? 'font-medium text-[var(--ct-text)]' : 'text-[var(--ct-text)]')}>{compact(row.qty)}</span>
             </div>
           );
         })}

@@ -110,7 +110,7 @@ function WeeklyView({ weeks }: { weeks: WeekReview[] }) {
                 </p>
               </div>
               <div className="text-right">
-                <p className={cn('font-mono text-xl font-bold', headlineTone)}>{headline}</p>
+                <p className={cn('font-mono text-xl font-medium', headlineTone)}>{headline}</p>
                 <p className={cn('font-mono text-[10px]', (showsR ? w.performance.netPnl : netR) >= 0 ? 'text-emerald-400/80' : 'text-rose-400/80')}>{showsR ? fmtMoney(w.performance.netPnl) : 'R unavailable — no stops captured'}</p>
               </div>
             </div>
@@ -118,15 +118,15 @@ function WeeklyView({ weeks }: { weeks: WeekReview[] }) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {w.sections.map((s) => (
                 <div key={s.title} className="rounded-xl bg-white/[0.03] p-3">
-                  <p className="mb-2 text-[10px] tracking-normal font-bold text-muted-foreground">{s.title}</p>
+                  <p className="mb-2 text-[10px] tracking-normal font-medium text-muted-foreground">{s.title}</p>
                   {s.items.length === 0 ? (
-                    <p className="text-[11px] text-muted-foreground/60 italic">No significant entries.</p>
+                    <p className="text-[11px] text-muted-foreground/60">No significant entries.</p>
                   ) : (
                     <div className="flex flex-col gap-1">
                       {s.items.map((it) => (
                         <div key={it.label} className="flex items-center justify-between text-[11px]">
                           <span className="text-muted-foreground">{it.label}</span>
-                          <span className={cn('font-mono font-bold', it.tone === 'pos' ? 'text-emerald-400' : it.tone === 'neg' ? 'text-rose-400' : 'text-foreground')}>{it.value}</span>
+                          <span className={cn('font-mono font-medium', it.tone === 'pos' ? 'text-emerald-400' : it.tone === 'neg' ? 'text-rose-400' : 'text-foreground')}>{it.value}</span>
                         </div>
                       ))}
                     </div>
@@ -138,16 +138,16 @@ function WeeklyView({ weeks }: { weeks: WeekReview[] }) {
             {w.biggestLeak && (
               <div className="mt-3 flex items-center gap-2 rounded-xl bg-rose-500/5 p-3 text-[11px]">
                 <Flame size={13} className="text-rose-400 shrink-0" />
-                <span className="text-muted-foreground">Biggest leak: <span className="font-bold text-foreground">{w.biggestLeak.key}</span></span>
-                <span className="ml-auto font-mono font-bold text-rose-400">{w.performance.rAvailable ? fmtR(w.biggestLeak.netR) : fmtMoney(w.biggestLeak.netPnl)}</span>
+                <span className="text-muted-foreground">Biggest leak: <span className="font-medium text-foreground">{w.biggestLeak.key}</span></span>
+                <span className="ml-auto font-mono font-medium text-rose-400">{w.performance.rAvailable ? fmtR(w.biggestLeak.netR) : fmtMoney(w.biggestLeak.netPnl)}</span>
               </div>
             )}
 
             <div className="mt-3 flex items-center gap-2 text-[11px]">
               <Sparkles size={13} className="text-primary shrink-0" />
               <span className="text-muted-foreground">
-                Discipline <span className="font-mono font-bold text-foreground">{w.discipline}/100</span>
-                {w.bestDay && <> · Best hour <span className="font-mono font-bold text-foreground">{w.bestDay}</span></>}
+                Discipline <span className="font-mono font-medium text-foreground">{w.discipline}/100</span>
+                {w.bestDay && <> · Best hour <span className="font-mono font-medium text-foreground">{w.bestDay}</span></>}
               </span>
             </div>
 
@@ -192,7 +192,7 @@ function WrappedView({ wrapped }: { wrapped: Wrapped | null }) {
         <div className="flex flex-wrap items-end gap-8 mb-8">
           <div>
             <p className="text-[10px] tracking-normal text-muted-foreground">{p.rAvailable ? 'Net R' : 'Net P&L'}</p>
-            <p className={cn('font-mono text-5xl font-bold leading-none', (p.rAvailable ? p.netR : p.netPnl) >= 0 ? 'text-emerald-400' : 'text-rose-400')}>{p.rAvailable ? fmtR(p.netR) : fmtMoney(p.netPnl)}</p>
+            <p className={cn('font-mono text-5xl font-medium leading-none', (p.rAvailable ? p.netR : p.netPnl) >= 0 ? 'text-emerald-400' : 'text-rose-400')}>{p.rAvailable ? fmtR(p.netR) : fmtMoney(p.netPnl)}</p>
           </div>
           <MiniMetric label="Trades" value={String(p.trades)} />
           <MiniMetric label="Win Rate" value={`${(p.winRate * 100).toFixed(0)}%`} />
@@ -210,21 +210,21 @@ function WrappedView({ wrapped }: { wrapped: Wrapped | null }) {
                   <Icon size={13} className={r.tone === 'neg' ? 'text-rose-400' : 'text-primary'} />
                   <span className="text-[10px] tracking-normal text-muted-foreground">{r.label}</span>
                 </div>
-                <p className="font-mono text-base font-bold text-foreground">{r.value}</p>
-                {r.sub && <p className={cn('font-mono text-[10px] font-bold', r.tone === 'neg' ? 'text-rose-400' : 'text-emerald-400')}>{r.sub}</p>}
+                <p className="font-mono text-base font-medium text-foreground">{r.value}</p>
+                {r.sub && <p className={cn('font-mono text-[10px] font-medium', r.tone === 'neg' ? 'text-rose-400' : 'text-emerald-400')}>{r.sub}</p>}
               </div>
             );
           })}
         </div>
 
         <div className="mt-6 flex flex-wrap gap-4 text-[11px] text-muted-foreground">
-          <span className="flex items-center gap-1.5"><Award size={13} className="text-primary" /> Discipline <span className="font-mono font-bold text-foreground">{wrapped.discipline}/100</span></span>
+          <span className="flex items-center gap-1.5"><Award size={13} className="text-primary" /> Discipline <span className="font-mono font-medium text-foreground">{wrapped.discipline}/100</span></span>
           {p.rAvailable && (
-            <span className="flex items-center gap-1.5"><TrendingDown size={13} className="text-rose-400" /> Max drawdown <span className="font-mono font-bold text-foreground">{fmtR(-p.maxDrawdown)}</span></span>
+            <span className="flex items-center gap-1.5"><TrendingDown size={13} className="text-rose-400" /> Max drawdown <span className="font-mono font-medium text-foreground">{fmtR(-p.maxDrawdown)}</span></span>
           )}
-          {wrapped.bestConfidence && <span className="flex items-center gap-1.5"><TrendingUp size={13} className="text-emerald-400" /> Best confidence <span className="font-mono font-bold text-foreground">{wrapped.bestConfidence.key}</span></span>}
+          {wrapped.bestConfidence && <span className="flex items-center gap-1.5"><TrendingUp size={13} className="text-emerald-400" /> Best confidence <span className="font-mono font-medium text-foreground">{wrapped.bestConfidence.key}</span></span>}
           {wrapped.confidenceCorrelation != null && (
-            <span className="flex items-center gap-1.5">Confidence corr <span className="font-mono font-bold text-foreground">{wrapped.confidenceCorrelation.toFixed(2)}</span></span>
+            <span className="flex items-center gap-1.5">Confidence corr <span className="font-mono font-medium text-foreground">{wrapped.confidenceCorrelation.toFixed(2)}</span></span>
           )}
         </div>
       </div>
@@ -236,7 +236,7 @@ function MiniMetric({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <p className="text-[10px] tracking-normal text-muted-foreground">{label}</p>
-      <p className="font-mono text-2xl font-bold text-foreground leading-none mt-1">{value}</p>
+      <p className="font-mono text-2xl font-medium text-foreground leading-none mt-1">{value}</p>
     </div>
   );
 }

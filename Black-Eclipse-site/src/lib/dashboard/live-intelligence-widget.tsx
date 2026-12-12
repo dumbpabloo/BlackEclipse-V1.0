@@ -252,7 +252,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
             {active.name}
           </span>
         )}
-        <span className={cn('hidden shrink-0 items-center gap-1 font-mono text-[10px] font-bold tracking-normal sm:flex', statusChip.text)}>
+        <span className={cn('hidden shrink-0 items-center gap-1 font-mono text-[10px] font-medium tracking-normal sm:flex', statusChip.text)}>
           <span className={cn('h-1.5 w-1.5 rounded-full', statusChip.dot)} aria-hidden />
           {statusChip.label}
         </span>
@@ -374,7 +374,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-border/10 bg-black/40 text-center">
         <Loader2 size={18} className="animate-spin text-primary" />
         <p className="font-mono text-[10px] text-muted-foreground/80">Checking live status…</p>
-        <p className="text-[10px] italic text-muted-foreground/50">{active?.name}</p>
+        <p className="text-[10px] text-muted-foreground/50">{active?.name}</p>
       </div>
     );
   } else if (activeOffline) {
@@ -399,7 +399,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
           <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/70 text-center">
             <Loader2 size={18} className="animate-spin text-primary" />
             <p className="font-mono text-[10px] text-muted-foreground/80">Loading stream…</p>
-            <p className="text-[10px] italic text-muted-foreground/50">{active?.name}</p>
+            <p className="text-[10px] text-muted-foreground/50">{active?.name}</p>
           </div>
         )}
         <iframe
@@ -427,7 +427,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
         >
           <Play size={18} className="ml-0.5" />
         </button>
-        <p className="max-w-[26ch] text-[10px] italic text-muted-foreground/60">
+        <p className="max-w-[26ch] text-[10px] text-muted-foreground/60">
           {playing
             ? 'Paused while off-screen to save bandwidth.'
             : `${active?.name ?? 'Stream'} paused.`}
@@ -454,7 +454,7 @@ export function LiveIntelligenceWidget({ placement }: { placement: WidgetPlaceme
           href={watchUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-primary/80 transition-colors hover:text-primary"
+          className="flex shrink-0 items-center gap-1 text-[10px] font-medium text-primary/80 transition-colors hover:text-primary"
           title="Watch at source"
         >
           <ExternalLink size={10} /> Watch at source
@@ -479,7 +479,7 @@ function StatePanel({ title, message, action, actions, onExternal }: {
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-border/10 bg-black/40 px-4 text-center">
       <AlertCircle size={18} className="text-amber-400/80" />
-      <p className="font-mono text-[10px] font-bold tracking-normal text-amber-400/90">{title}</p>
+      <p className="font-mono text-[10px] font-medium tracking-normal text-amber-400/90">{title}</p>
       <p className="max-w-[34ch] text-[10px] leading-relaxed text-muted-foreground/70">{message}</p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {all.map(a => (
@@ -487,7 +487,7 @@ function StatePanel({ title, message, action, actions, onExternal }: {
             key={a.label}
             type="button"
             onClick={a.onClick}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 px-3 py-1.5 text-[10px] font-bold text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 px-3 py-1.5 text-[10px] font-medium text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary cursor-pointer"
           >
             <a.icon size={12} /> {a.label}
           </button>
@@ -497,7 +497,7 @@ function StatePanel({ title, message, action, actions, onExternal }: {
             href={onExternal}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 px-3 py-1.5 text-[10px] font-bold text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 dark:border-white/10 bg-accent/30 px-3 py-1.5 text-[10px] font-medium text-muted-foreground transition-[color,background-color,border-color,opacity,transform] hover:border-primary/40 hover:text-primary"
           >
             <ExternalLink size={12} /> Open at source
           </a>
@@ -563,10 +563,10 @@ function ChannelManager({
       </p>
 
       {groups.length === 0 ? (
-        <p className="py-3 text-center text-[10px] italic text-muted-foreground/60">No channels match “{filter}”.</p>
+        <p className="py-3 text-center text-[10px] text-muted-foreground/60">No channels match “{filter}”.</p>
       ) : groups.map(([category, list]) => (
         <div key={category}>
-          <p className="mb-1 text-[10px] font-bold tracking-normal text-muted-foreground/50">
+          <p className="mb-1 text-[10px] font-medium tracking-normal text-muted-foreground/50">
             {LIVE_CATEGORY_LABEL[category]}
           </p>
           <div className="flex flex-wrap gap-1">
@@ -629,7 +629,7 @@ function ChannelManager({
 
       {/* Advanced: user-supplied official sources only. */}
       <div className="space-y-1.5 border-t border-border/20 pt-2.5">
-        <p className="text-[10px] font-bold tracking-normal text-muted-foreground/50">Custom source (advanced)</p>
+        <p className="text-[10px] font-medium tracking-normal text-muted-foreground/50">Custom source (advanced)</p>
         <div className="flex flex-wrap items-center gap-1.5">
           <input
             value={customInput}
@@ -648,7 +648,7 @@ function ChannelManager({
             type="button"
             onClick={submitCustom}
             disabled={!customInput.trim()}
-            className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-[10px] font-bold text-primary transition-[color,background-color,border-color,opacity,transform] hover:bg-primary/20 disabled:cursor-default disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-[10px] font-medium text-primary transition-[color,background-color,border-color,opacity,transform] hover:bg-primary/20 disabled:cursor-default disabled:opacity-40 cursor-pointer"
           >
             <Plus size={11} /> Add
           </button>

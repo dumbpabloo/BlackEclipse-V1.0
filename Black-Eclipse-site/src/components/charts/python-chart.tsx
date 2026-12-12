@@ -115,7 +115,7 @@ export function PythonChart({
       <div className={cn("flex flex-col", className)}>
         {header}
         <div className="flex items-center justify-center" style={{ height }}>
-          <p className="text-xs text-muted-foreground/70 italic">{emptyText}</p>
+          <p className="text-xs text-muted-foreground/70">{emptyText}</p>
         </div>
       </div>
     );
@@ -132,7 +132,7 @@ export function PythonChart({
         )}
         {state.status === "error" && (
           <div className="absolute inset-0 z-10 flex items-center justify-center px-3 text-center">
-            <p className="text-xs text-muted-foreground/70 italic">{state.message}</p>
+            <p className="text-xs text-muted-foreground/70">{state.message}</p>
           </div>
         )}
         {state.status === "ready" && (

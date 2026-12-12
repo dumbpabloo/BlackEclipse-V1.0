@@ -649,7 +649,7 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
       {/* Compact edit bar — single slim row */}
       {editMode && !hideEditBar && (
         <div className={cn('glass-card sticky top-0 z-30 flex flex-wrap items-center gap-2 rounded-2xl px-3 py-2 shadow-lg shadow-black/20 animate-fade-in', dense ? 'mb-2' : 'mb-3')}>
-          <span className="flex items-center gap-1.5 text-xs font-bold text-primary font-sans">
+          <span className="flex items-center gap-1.5 text-xs font-medium text-primary font-sans">
             <Columns3 size={14} /> Customizing
           </span>
           <span className="text-[10px] text-muted-foreground hidden md:inline">Drag to move · click to pick up, double-click to place · right-click / Esc cancels</span>
@@ -657,7 +657,7 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
             <button
               onClick={() => setDrawerOpen(v => !v)}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
+                'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
                 drawerOpen
                   ? 'border-primary/40 bg-primary/15 text-primary'
                   : 'border-white/15 dark:border-white/10 bg-accent/30 hover:bg-accent/60 hover:border-primary/40 hover:text-primary text-muted-foreground',
@@ -667,7 +667,7 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
             </button>
             <button
               onClick={() => { setDrawerOpen(false); workspace.setEditMode(false); }}
-              className="rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+              className="rounded-xl border border-primary/40 bg-primary/15 text-primary px-3 py-1.5 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
             >
               Done
             </button>
@@ -687,7 +687,7 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
         <div className="rounded-3xl glass-card p-12 text-center animate-fade-in-up">
           <Sparkles className="mx-auto text-primary" size={28} />
           <h3 className="mt-3 text-lg text-foreground">This workspace is empty</h3>
-          <p className="mt-1 text-xs text-muted-foreground">Open <span className="font-bold text-primary">Customize</span> to add widgets and shape the layout.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Open <span className="font-medium text-primary">Customize</span> to add widgets and shape the layout.</p>
         </div>
       )}
 
@@ -784,12 +784,12 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
       {grabbedId && (
         <div className="sticky bottom-4 z-40 mt-3 flex items-center justify-center gap-2 animate-fade-in">
           <div className="glass-card flex items-center gap-2 rounded-2xl px-3 py-2 shadow-lg shadow-black/30">
-            <span className="text-[10px] font-bold tracking-normal text-muted-foreground hidden md:inline">
+            <span className="text-[10px] font-medium tracking-normal text-muted-foreground hidden md:inline">
               Click a spot to place (double-click confirms) · right-click / Esc cancels
             </span>
             <button
               onClick={cancelGrab}
-              className="rounded-xl border border-border/40 bg-accent/30 hover:bg-accent/60 text-muted-foreground hover:text-foreground px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+              className="rounded-xl border border-border/40 bg-accent/30 hover:bg-accent/60 text-muted-foreground hover:text-foreground px-3 py-1.5 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
             >Cancel</button>
           </div>
         </div>
@@ -800,14 +800,14 @@ export function WorkspaceCanvas({ workspace, renderWidget, widgets, className, h
       {addingWidgetId && (
         <div className="sticky bottom-4 z-40 mt-3 flex items-center justify-center gap-2 animate-fade-in">
           <div className="glass-card flex items-center gap-2 rounded-2xl px-3 py-2 shadow-lg shadow-black/30">
-            <span className="text-[10px] font-bold tracking-normal text-muted-foreground hidden md:inline">
+            <span className="text-[10px] font-medium tracking-normal text-muted-foreground hidden md:inline">
               {addingMode === 'hold'
                 ? `Drop ${addingLabel ?? 'the widget'} on a column or a “New section” strip · Esc cancels`
                 : `Click a spot to place ${addingLabel ?? 'the widget'} (double-click confirms) · right-click / Esc cancels`}
             </span>
             <button
               onClick={() => onAddingEnd?.()}
-              className="rounded-xl border border-border/40 bg-accent/30 hover:bg-accent/60 text-muted-foreground hover:text-foreground px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+              className="rounded-xl border border-border/40 bg-accent/30 hover:bg-accent/60 text-muted-foreground hover:text-foreground px-3 py-1.5 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
             >Cancel</button>
           </div>
         </div>
@@ -857,7 +857,7 @@ function SectionRow({
       {/* Section edit controls */}
       {editMode && (
         <div className="mb-1.5 flex items-center gap-1.5 px-1">
-          <span className="text-[10px] tracking-normal font-bold text-muted-foreground/60">Section</span>
+          <span className="text-[10px] tracking-normal font-medium text-muted-foreground/60">Section</span>
           <div className="flex items-center rounded-xl border border-white/15 dark:border-white/10 glass-card-subtle overflow-hidden">
             <button
               onClick={() => ops.setColumnCount(section.id, section.columns.length - 1)}

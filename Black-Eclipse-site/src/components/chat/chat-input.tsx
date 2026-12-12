@@ -934,7 +934,7 @@ export function ChatInput({
                 <span>Skills</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => insertToken('@')}>
-                <span aria-hidden className="flex h-[15px] w-[15px] shrink-0 items-center justify-center font-mono text-sm">@</span>
+                <span aria-hidden className="flex h-4 w-4 shrink-0 items-center justify-center font-mono text-sm">@</span>
                 <span>Mention</span>
               </DropdownMenuItem>
             </DropdownMenuContent>

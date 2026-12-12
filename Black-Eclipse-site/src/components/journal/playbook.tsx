@@ -108,7 +108,7 @@ export function JournalPlaybook() {
           </Field>
 
           <div className="mt-3">
-            <p className="mb-1.5 text-[10px] tracking-normal font-bold text-muted-foreground">Rules</p>
+            <p className="mb-1.5 text-[10px] tracking-normal font-medium text-muted-foreground">Rules</p>
             <div className="flex flex-col gap-1.5">
               {rules.map((r, i) => (
                 <div key={i} className="flex items-center gap-2">
@@ -137,7 +137,7 @@ export function JournalPlaybook() {
       {loading ? (
         <div className="rounded-2xl glass-card p-8 text-center text-xs text-muted-foreground">Loading…</div>
       ) : strategies.length === 0 ? (
-        <div className="rounded-2xl glass-card p-8 text-center text-xs text-muted-foreground italic">No strategies yet. Create your first playbook.</div>
+        <div className="rounded-2xl glass-card p-8 text-center text-xs text-muted-foreground">No strategies yet. Create your first playbook.</div>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {strategies.map((s) => (
@@ -227,7 +227,7 @@ function TagsManager() {
         </button>
       </form>
       {tags.length === 0 ? (
-        <p className="text-xs text-muted-foreground italic">No tags yet. Create tags to categorize your trades.</p>
+        <p className="text-xs text-muted-foreground">No tags yet. Create tags to categorize your trades.</p>
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {tags.map((t) => (
@@ -244,7 +244,7 @@ function TagsManager() {
 function Field({ label, children, required }: { label: string; children: React.ReactNode; required?: boolean }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{label}{required && <span className="text-rose-400"> *</span>}</span>
+      <span className="text-[10px] tracking-normal font-medium text-muted-foreground">{label}{required && <span className="text-rose-400"> *</span>}</span>
       {children}
     </label>
   );

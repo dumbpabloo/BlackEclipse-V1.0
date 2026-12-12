@@ -59,8 +59,8 @@ function WidgetHeader({ title, hint }: { title: string; hint?: React.ReactNode }
 function ConnectNote() {
   return (
     <div className="flex flex-1 items-center justify-center text-center">
-      <p className="max-w-[26ch] text-xs italic text-muted-foreground">
-        No broker connection. Open <span className="not-italic font-medium text-foreground">Settings → Broker connection</span>{' '}
+      <p className="max-w-[26ch] text-xs text-muted-foreground">
+        No broker connection. Open <span className="not-font-medium text-foreground">Settings → Broker connection</span>{' '}
         and add MetaTrader 5.
       </p>
     </div>
@@ -172,14 +172,14 @@ export function BrokerOpenPositionsWidget() {
               className="grid grid-cols-[1fr_auto_auto_auto_auto_auto] items-center gap-2 border-t border-border/10 py-1.5 text-[10px]"
             >
               <span className="min-w-0">
-                <span className="block truncate font-mono font-bold text-foreground">{position.symbol}</span>
+                <span className="block truncate font-mono font-medium text-foreground">{position.symbol}</span>
                 <span className={cn('text-[10px]', position.side === 'buy' ? UP : DOWN)}>
                   {position.side} <span className="text-muted-foreground/70">#{position.ticket}</span>
                 </span>
               </span>
               <span className="font-mono text-muted-foreground">{position.volume}</span>
               <span className="font-mono text-muted-foreground">{fmt(position.openPrice, 5)}</span>
-              <span className={cn('text-right font-mono font-bold', tone(position.profit))}>
+              <span className={cn('text-right font-mono font-medium', tone(position.profit))}>
                 {fmt(position.profit)}
               </span>
               <button
@@ -251,7 +251,7 @@ export function BrokerWorkingOrdersWidget() {
               className="flex items-center justify-between gap-2 border-t border-border/10 py-1.5 text-[10px]"
             >
               <span className="min-w-0">
-                <span className="block truncate font-mono font-bold text-foreground">{order.symbol}</span>
+                <span className="block truncate font-mono font-medium text-foreground">{order.symbol}</span>
                 <span className="text-[10px] text-muted-foreground">
                   {order.type} · {order.volumeCurrent}
                 </span>
@@ -289,7 +289,7 @@ export function BrokerMarginUsageWidget() {
       ) : (
         <div className="flex flex-1 flex-col justify-center gap-3">
           <div className="flex items-baseline justify-between">
-            <span className="font-mono text-2xl font-bold text-foreground">{fmt(percent, 1)}%</span>
+            <span className="font-mono text-2xl font-medium text-foreground">{fmt(percent, 1)}%</span>
             <span className="text-[10px] tracking-normal text-muted-foreground">used</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-accent/40">
@@ -332,7 +332,7 @@ export function BrokerTodayPnlWidget() {
         <div className="flex flex-1 flex-col justify-center gap-3">
           <div>
             <p className="text-[10px] tracking-normal text-muted-foreground">Realized + floating</p>
-            <p className={cn('font-mono text-3xl font-bold', tone(total))}>
+            <p className={cn('font-mono text-3xl font-medium', tone(total))}>
               {total > 0 ? '+' : ''}{fmt(total)}
             </p>
           </div>
@@ -407,7 +407,7 @@ export function BrokerRecentTradesWidget() {
               className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-t border-border/10 py-1.5 text-[10px]"
             >
               <span className="min-w-0">
-                <span className="block truncate font-mono font-bold text-foreground">
+                <span className="block truncate font-mono font-medium text-foreground">
                   {row.intent.symbol} {row.intent.side} {row.intent.volume}
                 </span>
                 <span className="text-[10px] text-muted-foreground/80">

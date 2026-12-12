@@ -170,7 +170,7 @@ export function NotificationCenter() {
       >
         <Bell size={18} weight="regular" />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-background bg-rose-500 px-1 text-[10px] font-bold leading-none text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-background bg-rose-500 px-1 text-[10px] font-medium leading-none text-white">
             {unread > 9 ? '9+' : unread}
           </span>
         )}

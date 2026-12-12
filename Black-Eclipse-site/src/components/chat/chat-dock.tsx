@@ -746,7 +746,7 @@ export function ChatDock({
             onPointerDown={onPillPointerDown}
             style={pillPos ? { left: pillPos.x, top: pillPos.y, right: 'auto', bottom: 'auto' } : undefined}
             className={cn(
-              'fixed z-[90] inline-flex touch-none select-none items-center gap-2 rounded-full border border-white/12 dark:border-white/8 glass-card px-3.5 py-2 text-xs font-bold text-muted-foreground shadow-2xl shadow-black/50 transition-colors hover:text-primary',
+              'fixed z-[90] inline-flex touch-none select-none items-center gap-2 rounded-full border border-white/12 dark:border-white/8 glass-card px-3.5 py-2 text-xs font-medium text-muted-foreground shadow-2xl shadow-black/50 transition-colors hover:text-primary',
               pillPos ? 'cursor-grab active:cursor-grabbing' : 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 ml-auto cursor-grab active:cursor-grabbing md:bottom-4',
             )}
             title="Drag to move · click to expand"
@@ -949,7 +949,7 @@ export function ChatDock({
                   <span>Skills</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => insertToken('@')}>
-                  <span aria-hidden className="flex h-[15px] w-[15px] shrink-0 items-center justify-center font-mono text-sm">@</span>
+                  <span aria-hidden className="flex h-4 w-4 shrink-0 items-center justify-center font-mono text-sm">@</span>
                   <span>Mention</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>

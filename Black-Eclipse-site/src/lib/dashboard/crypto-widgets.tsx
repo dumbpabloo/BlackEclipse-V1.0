@@ -36,7 +36,7 @@ function WidgetHeader({ title, hint }: { title: string; hint?: React.ReactNode }
 function EmptyNote({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 items-center justify-center py-8 text-center">
-      <p className="text-xs text-muted-foreground/70 italic">{children}</p>
+      <p className="text-xs text-muted-foreground/70">{children}</p>
     </div>
   );
 }
@@ -74,7 +74,7 @@ export function CryptoTvlWidget() {
         <div className="flex flex-1 flex-col gap-1">
           {answered.map((r) => (
             <div key={r.symbol} className="flex items-center justify-between text-xs py-0.5">
-              <span className="font-mono font-bold text-foreground">{r.symbol}</span>
+              <span className="font-mono font-medium text-foreground">{r.symbol}</span>
               <span className="flex items-center gap-2">
                 <span className="font-mono text-foreground">{fmtUsd(r.tvlUsd)}</span>
                 {r.change != null && (
@@ -128,7 +128,7 @@ export function CryptoLiquidationsWidget() {
             return (
               <div key={r.symbol} className="text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-foreground">{r.symbol}</span>
+                  <span className="font-mono font-medium text-foreground">{r.symbol}</span>
                   <span className="font-mono text-foreground">{fmtUsd(r.total)}</span>
                 </div>
                 <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-accent/40">

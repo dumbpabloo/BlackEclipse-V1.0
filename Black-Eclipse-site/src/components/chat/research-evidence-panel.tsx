@@ -321,7 +321,7 @@ export function ResearchEvidencePanel({
                   <ul className="space-y-0.5 text-[10px] text-muted-foreground/70">
                     {failedRoutes.map((route, i) => (
                       <li key={i} className="flex items-start gap-1.5">
-                        <span className="mt-[3px] h-1 w-1 shrink-0 rounded-full bg-muted-foreground/40" />
+                        <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-muted-foreground/40" />
                         <span>{route}</span>
                       </li>
                     ))}

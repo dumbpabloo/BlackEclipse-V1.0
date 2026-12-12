@@ -448,7 +448,7 @@ export function AssetDetailChart({
           </div>
           <div className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="shrink-0 rounded-lg bg-accent/60 px-2 py-0.5 font-mono text-base font-bold text-foreground md:text-lg">
+              <span className="shrink-0 rounded-lg bg-accent/60 px-2 py-0.5 font-mono text-base font-medium text-foreground md:text-lg">
                 {symbol}
               </span>
               <h1 className="truncate text-sm font-semibold text-foreground md:text-base">{effName}</h1>
@@ -475,7 +475,7 @@ export function AssetDetailChart({
 
         <div className="flex shrink-0 items-center gap-2 md:gap-3">
           <div className="text-right">
-            <div className="font-mono text-base font-extrabold leading-tight text-foreground md:text-xl">
+            <div className="font-mono text-base font-semibold leading-tight text-foreground md:text-xl">
               {formatPriceWithCurrency(effCountry, canonicalPrice)}
             </div>
             <div className="flex items-center justify-end gap-1.5 font-mono text-[10px] md:text-[11px]">
@@ -554,7 +554,7 @@ export function AssetDetailChart({
 
             {!isCryptoAsset && has52w && (
               <div className="border-t border-border/10 pt-3">
-                <div className="flex items-center justify-between text-[10px] font-bold tracking-normal text-muted-foreground">
+                <div className="flex items-center justify-between text-[10px] font-medium tracking-normal text-muted-foreground">
                   <span>52-Week Range</span>
                   {rangePct != null && <span className="font-mono text-foreground">{Math.round(rangePct)}% of range</span>}
                 </div>
@@ -581,7 +581,7 @@ export function AssetDetailChart({
                 peRead.tone === 'amber' && 'text-amber-300',
                 peRead.tone === 'rose' && 'text-rose-300',
               )}>
-                <span className="font-bold">{peRead.label}:</span> {peRead.note}
+                <span className="font-medium">{peRead.label}:</span> {peRead.note}
               </p>
             )}
           </SectionShell>
@@ -593,7 +593,7 @@ export function AssetDetailChart({
             subtitle={describeSeriesSource(history?.source, history?.freshness as never, history?.observationTime)}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-bold tracking-normal text-muted-foreground">Performance</span>
+              <span className="text-[10px] font-medium tracking-normal text-muted-foreground">Performance</span>
               {([
                 ['1W', history?.perf?.week],
                 ['1M', history?.perf?.month ?? spark?.changePct],
@@ -602,7 +602,7 @@ export function AssetDetailChart({
                 <span key={label} className="flex items-center gap-1 rounded-md border border-border/30 px-1.5 py-0.5">
                   <span className="text-[10px] font-mono text-muted-foreground">{label}</span>
                   <span className={cn(
-                    'text-[10px] font-mono font-bold',
+                    'text-[10px] font-mono font-medium',
                     val == null ? 'text-muted-foreground/50' : val >= 0 ? 'text-emerald-400' : 'text-rose-400',
                   )}>
                     {val == null ? '—' : `${val >= 0 ? '+' : ''}${val.toFixed(2)}%`}
@@ -616,7 +616,7 @@ export function AssetDetailChart({
                       key={view}
                       onClick={() => setChartView(view)}
                       className={cn(
-                        'rounded-md px-2 py-1 text-[10px] font-bold transition-colors cursor-pointer',
+                        'rounded-md px-2 py-1 text-[10px] font-medium transition-colors cursor-pointer',
                         chartView === view
                           ? 'bg-muted-foreground/20 text-foreground'
                           : 'text-muted-foreground hover:text-foreground',
@@ -633,7 +633,7 @@ export function AssetDetailChart({
                         key={r}
                         onClick={() => setHistoryRange(r)}
                         className={cn(
-                          'rounded-md px-2 py-1 text-[10px] font-bold font-mono transition-colors cursor-pointer',
+                          'rounded-md px-2 py-1 text-[10px] font-medium font-mono transition-colors cursor-pointer',
                           historyRange === r
                             ? 'bg-primary/15 text-primary'
                             : 'text-muted-foreground hover:text-foreground',
@@ -744,7 +744,7 @@ export function AssetDetailChart({
                 const barStr = '██████████'.slice(0, filledBars) + '░░░░░░░░░░'.slice(0, emptyBars);
                 return (
                   <div className="rounded-xl border border-border/30 glass-card-subtle px-3 py-2 space-y-1">
-                    <div className="flex items-center justify-between text-[10px] font-bold tracking-normal text-muted-foreground">
+                    <div className="flex items-center justify-between text-[10px] font-medium tracking-normal text-muted-foreground">
                       <span>Circulating Ratio</span><span className="font-mono text-foreground">{ratioPercent}%</span>
                     </div>
                     <div className="font-mono text-xs text-primary">{barStr}</div>
@@ -790,7 +790,7 @@ export function AssetDetailChart({
               </div>
               {!isCryptoAsset && (
                 <div className="min-w-0 border-t border-border/10 pt-4 md:border-l md:border-t-0 md:pl-5 md:pt-0">
-                  <h3 className="mb-2 flex items-center gap-2 text-[10px] font-bold tracking-normal text-muted-foreground">
+                  <h3 className="mb-2 flex items-center gap-2 text-[10px] font-medium tracking-normal text-muted-foreground">
                     <Landmark size={12} className="text-primary" /> Leadership
                     <span className="ml-auto font-normal normal-case tracking-normal text-[10px]">provider-disclosed</span>
                   </h3>
@@ -810,7 +810,7 @@ export function AssetDetailChart({
       {/* Glossary — anchored to the header instead of floating over content */}
       {showGlossary && (
         <div className="fixed right-3 top-[100px] z-[70] max-h-[calc(100dvh-6rem)] w-[min(420px,calc(100vw-1.5rem))] space-y-2 overflow-y-auto rounded-2xl border border-border/40 glass-card-strong p-4 shadow-2xl animate-fade-in md:top-[68px]">
-          <h3 className="flex items-center gap-1.5 text-xs font-bold text-primary">
+          <h3 className="flex items-center gap-1.5 text-xs font-medium text-primary">
             <HelpCircle size={13} /> What these numbers mean
           </h3>
           {[
@@ -827,7 +827,7 @@ export function AssetDetailChart({
             ['RSI (on chart)', GLOSSARY.rsi],
           ].map(([k, v2]) => (
             <div key={k} className="border-b border-border/10 pb-1.5 text-[11px] leading-relaxed last:border-0">
-              <span className="font-bold text-foreground">{k}:</span>{' '}
+              <span className="font-medium text-foreground">{k}:</span>{' '}
               <span className="text-muted-foreground">{v2}</span>
             </div>
           ))}
@@ -843,9 +843,9 @@ function MetricCard({ label, value, sub, tone, hint }: {
 }) {
   return (
     <div className="min-w-0 rounded-xl border border-border/30 glass-card-subtle px-3 py-2.5" title={hint || undefined}>
-      <div className="truncate text-[10px] font-bold tracking-normal text-muted-foreground">{label}</div>
+      <div className="truncate text-[10px] font-medium tracking-normal text-muted-foreground">{label}</div>
       <div className={cn(
-        'truncate font-mono text-sm font-bold text-foreground',
+        'truncate font-mono text-sm font-medium text-foreground',
         tone === 'emerald' && 'text-emerald-400',
         tone === 'rose' && 'text-rose-400',
       )}>{value}</div>
@@ -857,7 +857,7 @@ function MetricCard({ label, value, sub, tone, hint }: {
 function StatRow({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="min-w-0" title={hint || undefined}>
-      <div className="truncate text-[10px] font-bold tracking-normal text-muted-foreground">{label}</div>
+      <div className="truncate text-[10px] font-medium tracking-normal text-muted-foreground">{label}</div>
       <div className="truncate font-mono text-[11px] font-semibold text-foreground">{value}</div>
     </div>
   );
@@ -867,7 +867,7 @@ function ProfileRow({ k, v }: { k: string; v: string }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-border/10 pb-1.5 last:border-0">
       <span className="text-muted-foreground shrink-0">{k}</span>
-      <span className="font-mono font-bold text-foreground truncate text-right">{v}</span>
+      <span className="font-mono font-medium text-foreground truncate text-right">{v}</span>
     </div>
   );
 }

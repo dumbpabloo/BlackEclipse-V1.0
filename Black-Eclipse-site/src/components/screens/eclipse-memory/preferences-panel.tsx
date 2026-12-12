@@ -124,7 +124,7 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
           { label: "Remembered", value: String(active.length) },
         ].map((item) => (
           <div key={item.label} className="rounded-2xl border border-white/10 glass-card p-3">
-            <p className="text-[10px] tracking-normal font-bold text-muted-foreground">{item.label}</p>
+            <p className="text-[10px] tracking-normal font-medium text-muted-foreground">{item.label}</p>
             <p className="mt-1 text-[15px] font-semibold capitalize text-foreground">{item.value}</p>
           </div>
         ))}
@@ -152,7 +152,7 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
       <div className="mb-3">
         <Section title="Learning controls" icon={Sparkles}>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Mode</span>
+            <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Mode</span>
             {([
               { value: "off", label: "Off", hint: "No inference at all." },
               { value: "ask", label: "Ask first", hint: "Propose an inert inference for confirmation." },
@@ -175,7 +175,7 @@ export function Preferences({ isOperator }: { isOperator: boolean }) {
             ))}
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Dimensions</span>
+            <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Dimensions</span>
             {summary.dimensions.map((dimension) => (
               <button
                 key={dimension.id}

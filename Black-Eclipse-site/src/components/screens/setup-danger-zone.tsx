@@ -108,7 +108,7 @@ export function SetupDangerZone() {
   return (
     <div className="mt-4 space-y-3">
       <div className="rounded-2xl border border-rose-500/20 bg-rose-500/[0.03] p-4">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold tracking-normal text-rose-300">
+        <p className="flex items-center gap-1.5 text-[10px] font-medium tracking-normal text-rose-300">
           <AlertTriangle size={12} /> Setup &amp; reset
         </p>
         <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">

@@ -398,7 +398,7 @@ export function Policies({ isOperator }: { isOperator: boolean }) {
                   disabled={!isOperator || locked || saving}
                   onClick={() => setDraft({ ...draft, [key]: !value })}
                   className={cn(
-                    "shrink-0 flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[10px] font-bold cursor-pointer",
+                    "shrink-0 flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[10px] font-medium cursor-pointer",
                     value ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300" : "border-border/40 text-muted-foreground",
                     (locked || !isOperator) && "opacity-60 cursor-not-allowed"
                   )}

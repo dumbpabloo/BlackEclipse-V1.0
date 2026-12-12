@@ -224,7 +224,7 @@ export function TradeApprovalBanner({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <p className="text-[10px] font-bold tracking-wide text-primary">
+                  <p className="text-[10px] font-medium tracking-wide text-primary">
                     Trade approval
                   </p>
                   <span
