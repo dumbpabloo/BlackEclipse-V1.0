@@ -117,6 +117,45 @@ async def test_validate_tool_names_the_failing_block_and_next_step():
 
 
 @pytest.mark.asyncio
+async def test_validate_tool_surfaces_advisory_warnings_without_failing():
+    reg = ToolRegistry()
+    register_response_contract_tools(reg)
+    bridge = _Bridge({
+        "status": "OK",
+        "ok": True,
+        "blocks": [{"index": 0, "type": "chart", "ok": True}],
+        "warnings": ["a chart repeats the SAME 131-element x axis in 8 marks/series"],
+    })
+    result = await reg.execute(
+        "response_validate", "c1", {"markdown": "```eclipse-response\n{}\n```"}, _ctx(bridge)
+    )
+    assert result.ok
+    assert result.text.startswith("OK —")
+    assert "Advisory" in result.text
+    assert "repeats the SAME 131-element x axis" in result.text
+
+
+@pytest.mark.asyncio
+async def test_validate_tool_tells_the_model_to_repair_syntax_not_fields():
+    reg = ToolRegistry()
+    register_response_contract_tools(reg)
+    bridge = _Bridge({
+        "status": "OK",
+        "ok": False,
+        "error": "malformed JSON: Expected ',' or ']' after array element",
+        "blocks": [],
+        "diagnostics": [],
+    })
+    result = await reg.execute(
+        "response_validate", "c1", {"markdown": "```eclipse-response\n{}\n```"}, _ctx(bridge)
+    )
+    assert result.ok
+    assert "SYNTAX error" in result.text
+    assert "do NOT rename fields" in result.text
+    assert "WHOLE fence" in result.text
+
+
+@pytest.mark.asyncio
 async def test_validate_tool_confirms_a_healthy_payload():
     reg = ToolRegistry()
     register_response_contract_tools(reg)
@@ -168,6 +207,9 @@ async def test_style_guide_loads_nuance_fields_and_examples():
     assert "chartType" in result.text
     assert "Example 1" in result.text
     assert "```json" in result.text
+    assert "declare the x axis ONCE" in result.text
+    assert "~400 inline numbers" in result.text
+    assert "series.weight" in result.text and "[0,1]" in result.text
     assert bridge.calls == [("response_contract", {"op": "schema"})]
 
 

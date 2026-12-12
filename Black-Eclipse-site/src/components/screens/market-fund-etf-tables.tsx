@@ -77,11 +77,11 @@ export function FundEtfTables(props: FundEtfTablesProps) {
             <span className="font-semibold font-mono text-foreground">{total}</span> {noun}
           </div>
           <div className="flex items-center gap-2 glass-card-subtle px-3 py-1.5 rounded-xl border border-border/30">
-            <span className="text-[10px] font-bold text-muted-foreground/80">Show:</span>
+            <span className="text-[10px] font-medium text-muted-foreground/80">Show:</span>
             <select
               value={limit}
               onChange={(e) => setLimitFn(Number(e.target.value))}
-              className="bg-transparent text-[11px] font-bold text-foreground font-mono focus:outline-none cursor-pointer"
+              className="bg-transparent text-[11px] font-medium text-foreground font-mono focus:outline-none cursor-pointer"
             >
               <option value={50} className="bg-card text-foreground">50</option>
               <option value={100} className="bg-card text-foreground">100</option>
@@ -98,7 +98,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
             >
               Previous
             </Button>
-            <div className="text-[11px] font-mono font-bold px-2.5 py-0.5 bg-accent/30 rounded-lg">
+            <div className="text-[11px] font-mono font-medium px-2.5 py-0.5 bg-accent/30 rounded-lg">
               Page {page} of {pages}
             </div>
             <Button
@@ -123,7 +123,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
               <div className="glass-card-subtle border border-amber-500/10 rounded-2xl p-3 flex items-center gap-3 text-amber-400 mb-3">
                 <Info className="w-4 h-4 shrink-0" />
                 <span className="text-xs font-semibold flex-1">SIMULATED DATA — no ETF universe loaded in JDDS; showing a curated demo list, not live prices.</span>
-                <span className="text-[10px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-bold">DEMO</span>
+                <span className="text-[10px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-medium">DEMO</span>
               </div>
             )}
           <div className="w-full overflow-x-auto custom-scrollbar glass-card-subtle border border-white/10 dark:border-white/5 rounded-2xl shadow-md">
@@ -171,15 +171,15 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                         <td
                           onClick={(e) => handleSymbolClick(etf.symbol, etf.name, { marketCap: etf.aum, price: etf.price, changePercent: etf.changePercent, volume: etf.volume }, e)}
                           title="Ctrl+click to open in new tab"
-                          className="py-3 px-4 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
+                          className="py-3 px-4 font-medium font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
                         >
                           {etf.symbol}
                         </td>
                         <td className="py-3 px-4 text-foreground/80 truncate max-w-[130px] whitespace-nowrap">{etf.name}</td>
                         <td className="py-3 px-4 text-foreground/75 hidden sm:table-cell whitespace-nowrap">{etf.category}</td>
-                        <td className="py-3 px-4 text-right font-mono font-bold text-foreground whitespace-nowrap">{priceWithCurrency(userCountry, etf.price)}</td>
+                        <td className="py-3 px-4 text-right font-mono font-medium text-foreground whitespace-nowrap">{priceWithCurrency(userCountry, etf.price)}</td>
                         <td className={cn(
-                          "py-3 px-4 text-right font-mono font-bold whitespace-nowrap",
+                          "py-3 px-4 text-right font-mono font-medium whitespace-nowrap",
                           isPositive ? 'text-emerald-400' : 'text-rose-400'
                         )}>
                           {isPositive ? '+' : ''}{etf.changePercent.toFixed(2)}%
@@ -213,7 +213,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
               <div className="glass-card-subtle border border-amber-500/10 rounded-2xl p-3 flex items-center gap-3 text-amber-400 mb-3">
                 <Info className="w-4 h-4 shrink-0" />
                 <span className="text-xs font-semibold flex-1">SIMULATED DATA — no fund universe loaded in JDDS; showing a curated demo list, not live NAVs.</span>
-                <span className="text-[10px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-bold">DEMO</span>
+                <span className="text-[10px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-medium">DEMO</span>
               </div>
             )}
           <div className="w-full overflow-x-auto custom-scrollbar glass-card-subtle border border-white/10 dark:border-white/5 rounded-2xl shadow-md">
@@ -266,7 +266,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                         <td
                           onClick={(e) => handleSymbolClick(fund.symbol, fund.name, { marketCap: fund.aum, price: fund.nav, changePercent: fund.changePercent }, e)}
                           title="Ctrl+click to open in new tab"
-                          className="py-3 px-4 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
+                          className="py-3 px-4 font-medium font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
                         >
                           {fund.symbol}
                         </td>
@@ -274,7 +274,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                         <td className="py-3 px-4 text-foreground/75 hidden sm:table-cell whitespace-nowrap">{fund.category}</td>
                         <td className="py-3 px-4 text-right font-mono font-semibold text-foreground whitespace-nowrap">{priceWithCurrency(userCountry, fund.nav)}</td>
                         <td className={cn(
-                          "py-3 px-4 text-right font-mono font-bold whitespace-nowrap",
+                          "py-3 px-4 text-right font-mono font-medium whitespace-nowrap",
                           isPositive ? 'text-emerald-400' : 'text-rose-400'
                         )}>
                           {isPositive ? '+' : ''}{fund.changePercent.toFixed(2)}%
@@ -330,7 +330,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
             <div className="glass-card-subtle border border-amber-500/10 rounded-2xl p-3 flex items-center gap-3 text-amber-400 mb-3">
               <Info className="w-4 h-4 shrink-0" />
               <span className="text-xs font-semibold flex-1">SIMULATED DATA — dividend stock rows are a curated demo list, not live market prices.</span>
-              <span className="text-[10px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-bold">DEMO</span>
+              <span className="text-[10px] bg-amber-500/15 px-2 py-0.5 rounded font-mono font-medium">DEMO</span>
             </div>
             <div className="w-full overflow-x-auto custom-scrollbar glass-card-subtle border border-white/10 dark:border-white/5 rounded-2xl shadow-md">
             <table className="w-full text-left border-collapse text-[11px]">
@@ -378,15 +378,15 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                         <td
                           onClick={(e) => handleSymbolClick(dividendStock.symbol, dividendStock.name, { peRatio: dividendStock.peRatio, marketCap: dividendStock.marketCap, dividendYield: dividendStock.dividendYield, price: dividendStock.price, changePercent: dividendStock.changePercent, volume: dividendStock.volume }, e)}
                           title="Ctrl+click to open in new tab"
-                          className="py-3 px-4 font-bold font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
+                          className="py-3 px-4 font-medium font-mono text-foreground/80 hover:underline whitespace-nowrap cursor-pointer"
                         >
                           {dividendStock.symbol}
                         </td>
                         <td className="py-3 px-4 text-foreground/80 truncate max-w-[130px] whitespace-nowrap">{dividendStock.name}</td>
-                        <td className="py-3 px-4 text-emerald-400 font-bold font-mono hidden sm:table-cell whitespace-nowrap">{dividendStock.dividendYield}</td>
+                        <td className="py-3 px-4 text-emerald-400 font-medium font-mono hidden sm:table-cell whitespace-nowrap">{dividendStock.dividendYield}</td>
                         <td className="py-3 px-4 text-right font-mono font-semibold text-foreground whitespace-nowrap">{priceWithCurrency(userCountry, dividendStock.price)}</td>
                         <td className={cn(
-                          "py-3 px-4 text-right font-mono font-bold whitespace-nowrap",
+                          "py-3 px-4 text-right font-mono font-medium whitespace-nowrap",
                           isPositive ? 'text-emerald-400' : 'text-rose-400'
                         )}>
                           {isPositive ? '+' : ''}{dividendStock.changePercent.toFixed(2)}%
@@ -394,7 +394,7 @@ export function FundEtfTables(props: FundEtfTablesProps) {
                         <td className="py-3 px-4 text-right font-mono text-foreground/75 hidden md:table-cell whitespace-nowrap">{dividendStock.volume}</td>
                         <td className="py-3 px-4 text-right font-mono text-foreground/75 hidden md:table-cell whitespace-nowrap">{dividendStock.marketCap}</td>
                         <td className="py-3 px-4 text-right font-mono text-foreground/75 hidden sm:table-cell whitespace-nowrap">{dividendStock.peRatio}</td>
-                        <td className="py-3 px-4 text-center whitespace-nowrap hidden lg:table-cell text-emerald-400 font-bold font-mono">
+                        <td className="py-3 px-4 text-center whitespace-nowrap hidden lg:table-cell text-emerald-400 font-medium font-mono">
                           {dividendStock.safetyRating}
                         </td>
                         <td className="py-3 px-4 text-center whitespace-nowrap">

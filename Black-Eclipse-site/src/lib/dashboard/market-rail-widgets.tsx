@@ -29,7 +29,7 @@ interface ForexRow { symbol: string; name: string; price: number; changePct: num
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <span className="text-[10px] font-bold tracking-normal text-muted-foreground mb-2 block">
+    <span className="text-[10px] font-medium tracking-normal text-muted-foreground mb-2 block">
       {children}
     </span>
   );
@@ -38,7 +38,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 /** Header showing which market the widget is currently rendering. */
 function MarketChip({ market }: { market: string }) {
   return (
-    <span className="font-mono text-[10px] font-bold tracking-wide text-primary shrink-0">
+    <span className="font-mono text-[10px] font-medium tracking-wide text-primary shrink-0">
       {marketViewName(market)}
     </span>
   );
@@ -64,12 +64,12 @@ function FearGreedWidget({ placement }: { placement?: WidgetPlacement }) {
   return (
     <div className="flex h-full flex-col p-3">
       <div className="flex items-center justify-between mb-2">
-        <span className="flex items-center gap-1.5 text-[10px] font-bold tracking-normal text-muted-foreground">
+        <span className="flex items-center gap-1.5 text-[10px] font-medium tracking-normal text-muted-foreground">
           <Gauge size={11} className="text-primary" /> Fear &amp; Greed
         </span>
         <span className="flex items-center gap-2">
           <MarketPicker placement={placement} />
-          <span className="font-mono text-sm font-bold text-foreground">{fearGreed}</span>
+          <span className="font-mono text-sm font-medium text-foreground">{fearGreed}</span>
         </span>
       </div>
       <div className="h-2 rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 overflow-hidden">
@@ -94,7 +94,7 @@ function MarketBreadthWidget({ placement }: { placement?: WidgetPlacement }) {
   return (
     <div className="flex h-full flex-col p-3">
       <span className="mb-2 flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-[10px] font-bold tracking-normal text-muted-foreground">
+        <span className="flex items-center gap-1.5 text-[10px] font-medium tracking-normal text-muted-foreground">
           <Activity size={11} className="text-primary" /> Market Breadth
         </span>
         <MarketPicker placement={placement} />
@@ -133,19 +133,19 @@ function TopMoversPanelWidget({ placement }: { placement?: WidgetPlacement }) {
       </span>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-400 mb-1"><TrendingUp size={10} /> Gainers</span>
+          <span className="flex items-center gap-1 text-[10px] font-medium text-emerald-400 mb-1"><TrendingUp size={10} /> Gainers</span>
           {gainers.map(s => (
             <div key={s.symbol} className="flex items-center justify-between text-[10px] py-0.5">
-              <span className="font-mono font-bold text-foreground">{s.symbol}</span>
+              <span className="font-mono font-medium text-foreground">{s.symbol}</span>
               <span className={cn('font-mono', tone(s.changePct))}>{s.changePct > 0 ? '+' : ''}{fmt(s.changePct)}%</span>
             </div>
           ))}
         </div>
         <div>
-          <span className="flex items-center gap-1 text-[10px] font-bold text-rose-400 mb-1"><TrendingUp size={10} className="rotate-180" /> Losers</span>
+          <span className="flex items-center gap-1 text-[10px] font-medium text-rose-400 mb-1"><TrendingUp size={10} className="rotate-180" /> Losers</span>
           {losers.map(s => (
             <div key={s.symbol} className="flex items-center justify-between text-[10px] py-0.5">
-              <span className="font-mono font-bold text-foreground">{s.symbol}</span>
+              <span className="font-mono font-medium text-foreground">{s.symbol}</span>
               <span className={cn('font-mono', tone(s.changePct))}>{s.changePct > 0 ? '+' : ''}{fmt(s.changePct)}%</span>
             </div>
           ))}
@@ -291,14 +291,14 @@ function LiveIndicesWidget({ placement }: { placement?: WidgetPlacement }) {
       <div className="flex flex-1 flex-col gap-1">
         {rows.slice(0, 8).map(i => (
           <div key={i.symbol} className="flex items-center justify-between text-[10px] py-0.5">
-            <span className="font-mono font-bold text-foreground">{i.name}</span>
+            <span className="font-mono font-medium text-foreground">{i.name}</span>
             <span className="flex items-center gap-2">
               <span className="font-mono text-foreground">{fmt(i.price)}</span>
               <span className={cn('font-mono w-12 text-right', tone(i.changePercent))}>{i.changePercent > 0 ? '+' : ''}{fmt(i.changePercent)}%</span>
             </span>
           </div>
         ))}
-        {rows.length === 0 && <p className="text-[10px] text-muted-foreground/60 italic py-4 text-center">Loading indices…</p>}
+        {rows.length === 0 && <p className="text-[10px] text-muted-foreground/60 py-4 text-center">Loading indices…</p>}
       </div>
     </div>
   );
@@ -316,14 +316,14 @@ function LiveForexWidget() {
       <div className="flex flex-1 flex-col gap-1">
         {rows.slice(0, 8).map(p => (
           <div key={p.symbol} className="flex items-center justify-between text-[10px] py-0.5">
-            <span className="font-mono font-bold text-foreground">{p.symbol.replace('=X', '')}</span>
+            <span className="font-mono font-medium text-foreground">{p.symbol.replace('=X', '')}</span>
             <span className="flex items-center gap-2">
               <span className="font-mono text-foreground">{fmt(p.price, 4)}</span>
               <span className={cn('font-mono w-12 text-right', tone(p.changePct))}>{p.changePct > 0 ? '+' : ''}{fmt(p.changePct)}%</span>
             </span>
           </div>
         ))}
-        {rows.length === 0 && <p className="text-[10px] text-muted-foreground/60 italic py-4 text-center">Loading forex…</p>}
+        {rows.length === 0 && <p className="text-[10px] text-muted-foreground/60 py-4 text-center">Loading forex…</p>}
       </div>
     </div>
   );
@@ -341,14 +341,14 @@ function LiveCryptoWidget() {
       <div className="flex flex-1 flex-col gap-1">
         {rows.slice(0, 8).map(i => (
           <div key={i.symbol} className="flex items-center justify-between text-[10px] py-0.5">
-            <span className="font-mono font-bold text-foreground">{i.name}</span>
+            <span className="font-mono font-medium text-foreground">{i.name}</span>
             <span className="flex items-center gap-2">
               <span className="font-mono text-foreground">{fmt(i.price)}</span>
               <span className={cn('font-mono w-12 text-right', tone(i.changePercent))}>{i.changePercent > 0 ? '+' : ''}{fmt(i.changePercent)}%</span>
             </span>
           </div>
         ))}
-        {rows.length === 0 && <p className="text-[10px] text-muted-foreground/60 italic py-4 text-center">Loading crypto…</p>}
+        {rows.length === 0 && <p className="text-[10px] text-muted-foreground/60 py-4 text-center">Loading crypto…</p>}
       </div>
     </div>
   );
@@ -366,14 +366,14 @@ function LiveCommoditiesWidget() {
       <div className="flex flex-1 flex-col gap-1">
         {rows.slice(0, 8).map(c => (
           <div key={c.symbol} className="flex items-center justify-between text-[10px] py-0.5">
-            <span className="font-mono font-bold text-foreground truncate">{c.name}</span>
+            <span className="font-mono font-medium text-foreground truncate">{c.name}</span>
             <span className="flex items-center gap-2">
               <span className="font-mono text-foreground">{fmt(c.price)}</span>
               <span className={cn('font-mono w-12 text-right', tone(c.changePct))}>{c.changePct > 0 ? '+' : ''}{fmt(c.changePct)}%</span>
             </span>
           </div>
         ))}
-        {rows.length === 0 && <p className="text-[10px] text-muted-foreground/60 italic py-4 text-center">Loading commodities…</p>}
+        {rows.length === 0 && <p className="text-[10px] text-muted-foreground/60 py-4 text-center">Loading commodities…</p>}
       </div>
     </div>
   );
@@ -389,14 +389,14 @@ function CountryWatchWidget({ placement }: { placement?: WidgetPlacement }) {
         <MarketPicker placement={placement} />
       </span>
       {stocks.length === 0 ? (
-        <p className="py-4 text-center text-[10px] italic text-muted-foreground/60">
+        <p className="py-4 text-center text-[10px] text-muted-foreground/60">
           No priced constituents for {marketViewName(market)} in JDDS yet.
         </p>
       ) : (
         <div className="flex flex-1 flex-col gap-1 overflow-y-auto scrollbar-hide">
           {stocks.slice(0, 8).map(s => (
             <div key={s.symbol} className="flex items-center justify-between gap-2 text-[10px] py-0.5">
-              <span className="font-mono font-bold text-foreground truncate">{s.symbol}</span>
+              <span className="font-mono font-medium text-foreground truncate">{s.symbol}</span>
               <span className="flex items-center gap-2 shrink-0">
                 <span className="font-mono text-foreground">{fmt(s.price)}</span>
                 <span className={cn('w-12 text-right font-mono', tone(s.changePct))}>

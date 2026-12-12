@@ -73,7 +73,7 @@ export function DashboardOnboarding({
                     isSel ? 'border-primary/40 bg-primary/15 text-primary' : 'border-border/40 bg-accent/40 text-muted-foreground')}>
                     <Icon size={16} />
                   </span>
-                  <span className="text-sm font-bold text-foreground">{t.name}</span>
+                  <span className="text-sm font-medium text-foreground">{t.name}</span>
                   <span className="text-[10px] text-muted-foreground leading-snug">{t.desc}</span>
                 </button>
               );
@@ -86,7 +86,7 @@ export function DashboardOnboarding({
             onClick={() => onComplete({ templateId: selected ?? 'trader', name: selected ?? 'Trader' })}
             disabled={!selected}
             className={cn(
-              'rounded-xl border px-4 py-2 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
+              'rounded-xl border px-4 py-2 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
               selected
                 ? 'border-primary/40 bg-primary/15 text-primary hover:bg-primary/25'
                 : 'border-border/40 bg-accent/30 text-muted-foreground opacity-40 cursor-not-allowed',

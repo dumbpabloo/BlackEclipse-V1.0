@@ -132,7 +132,7 @@ export function ApprovalCard({ approval, anchor, onDecide }: ApprovalCardProps) 
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <p className="text-[10px] font-bold tracking-wide text-primary">
+              <p className="text-[10px] font-medium tracking-wide text-primary">
                 Approval needed
               </p>
               <span className="rounded-md border border-border/40 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
@@ -144,7 +144,7 @@ export function ApprovalCard({ approval, anchor, onDecide }: ApprovalCardProps) 
                 </span>
               )}
               {riskStyle && (
-                <span className={cn('rounded-md border px-1.5 py-0.5 text-[10px] font-bold', riskStyle)}>
+                <span className={cn('rounded-md border px-1.5 py-0.5 text-[10px] font-medium', riskStyle)}>
                   {risk} risk
                 </span>
               )}
@@ -157,7 +157,7 @@ export function ApprovalCard({ approval, anchor, onDecide }: ApprovalCardProps) 
               <ul className="mt-2 space-y-1">
                 {challenge.reasons.slice(0, 5).map((reason) => (
                   <li key={reason} className="flex gap-1.5 text-[11px] leading-relaxed text-foreground/75">
-                    <span className="mt-[3px] h-1 w-1 shrink-0 rounded-full bg-primary" />
+                    <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-primary" />
                     <span>{reason}</span>
                   </li>
                 ))}

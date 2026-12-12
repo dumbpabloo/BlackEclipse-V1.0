@@ -95,7 +95,7 @@ export function LayerController({ active, onToggle, available, showLegend = true
   return (
     <div className={cn('glass-card rounded-xl border border-white/10 dark:border-white/5 px-3 py-2', className)}>
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <div className="text-[10px] font-bold tracking-normal text-muted-foreground">
+        <div className="text-[10px] font-medium tracking-normal text-muted-foreground">
           Intelligence Layers
         </div>
         <div className="text-[10px] font-mono text-muted-foreground/60">
@@ -108,7 +108,7 @@ export function LayerController({ active, onToggle, available, showLegend = true
           <div key={group.id} className="flex items-center gap-1">
             {/* Group label — colour-coded rail so the grouping reads instantly. */}
             <span
-              className="mr-0.5 select-none rounded-md px-1.5 py-0.5 text-[10px] font-bold tracking-normal"
+              className="mr-0.5 select-none rounded-md px-1.5 py-0.5 text-[10px] font-medium tracking-normal"
               style={{
                 color: group.color,
                 backgroundColor: `${group.color}1f`,
@@ -165,7 +165,7 @@ export function LayerController({ active, onToggle, available, showLegend = true
 
       {showLegend && (
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/10 pt-1.5">
-          <span className="text-[10px] font-bold tracking-normal text-muted-foreground/70">Legend</span>
+          <span className="text-[10px] font-medium tracking-normal text-muted-foreground/70">Legend</span>
           {(Object.keys(LAYER_META) as LayerId[]).map((id) => {
             const meta = LAYER_META[id];
             if (!meta.symbol && !meta.glyph) return null;

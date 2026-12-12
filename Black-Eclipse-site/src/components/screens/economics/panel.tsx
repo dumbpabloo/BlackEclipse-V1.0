@@ -529,8 +529,8 @@ export function EconPanel({ source }: PanelProps) {
             ['POINTS', String(stats.points), 'observations'],
           ] as [string, string, string][]).map(([label, value, sub]) => (
             <div key={label} className="p-2.5 rounded-xl glass-card-subtle border border-border/20">
-              <p className="text-[10px] font-bold tracking-normal text-muted-foreground/70">{label}</p>
-              <p className={`text-[15px] font-bold font-mono mt-0.5 ${label === 'CHANGE' ? (stats.change != null && stats.change >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-foreground'}`}>
+              <p className="text-[10px] font-medium tracking-normal text-muted-foreground/70">{label}</p>
+              <p className={`text-[15px] font-medium font-mono mt-0.5 ${label === 'CHANGE' ? (stats.change != null && stats.change >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-foreground'}`}>
                 {value}
               </p>
               {sub && <p className="text-[10px] text-muted-foreground/60 mt-0.5">{sub}</p>}
@@ -703,7 +703,7 @@ export function EconPanel({ source }: PanelProps) {
         <div className="p-4 rounded-xl glass-card-subtle border border-border/20 animate-fade-in-up">
           <div className="flex items-center gap-2 mb-2">
             <Sparkles size={13} className="text-primary" />
-            <span className="text-[11px] font-bold text-primary tracking-normal">Trend Summary</span>
+            <span className="text-[11px] font-medium text-primary tracking-normal">Trend Summary</span>
           </div>
           <p className="text-[12px] text-foreground/90 leading-relaxed whitespace-pre-wrap">{narrative}</p>
         </div>
@@ -712,9 +712,9 @@ export function EconPanel({ source }: PanelProps) {
         <div className="p-4 rounded-xl bg-primary/[0.04] border border-primary/20 animate-fade-in-up">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <Sparkles size={13} className="text-primary" />
-            <span className="text-[11px] font-bold text-primary tracking-normal">AI Research</span>
+            <span className="text-[11px] font-medium text-primary tracking-normal">AI Research</span>
             {research.verdict && (
-              <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+              <span className="text-[10px] font-medium font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                 {research.verdict}
               </span>
             )}
@@ -726,7 +726,7 @@ export function EconPanel({ source }: PanelProps) {
           {research.agents.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mt-3 pt-2 border-t border-border/20">
               {research.agents.map((a) => (
-                <span key={a.name} className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-accent/40 border border-border/30 text-muted-foreground">
+                <span key={a.name} className="text-[10px] font-mono font-medium px-2 py-0.5 rounded bg-accent/40 border border-border/30 text-muted-foreground">
                   {a.name} · {a.status} · {a.toolCalls} tools
                 </span>
               ))}
@@ -742,10 +742,10 @@ export function EconPanel({ source }: PanelProps) {
             <table className="w-full text-[12px] font-mono">
               <thead className="sticky top-0 bg-[#0f0f0f]/95 backdrop-blur border-b border-border/20">
                 <tr>
-                  <th className="text-left px-3 py-2 text-[10px] tracking-normal text-muted-foreground font-bold">Date</th>
-                  <th className="text-right px-3 py-2 text-[10px] tracking-normal text-muted-foreground font-bold">Value</th>
+                  <th className="text-left px-3 py-2 text-[10px] tracking-normal text-muted-foreground font-medium">Date</th>
+                  <th className="text-right px-3 py-2 text-[10px] tracking-normal text-muted-foreground font-medium">Value</th>
                   {valueKeys.slice(0, 2).map((k) => (
-                    <th key={k} className="text-right px-3 py-2 text-[10px] tracking-normal text-muted-foreground font-bold">{k}</th>
+                    <th key={k} className="text-right px-3 py-2 text-[10px] tracking-normal text-muted-foreground font-medium">{k}</th>
                   ))}
                 </tr>
               </thead>
@@ -753,7 +753,7 @@ export function EconPanel({ source }: PanelProps) {
                 {pageRows.map((r, i) => (
                   <tr key={`${r.date}-${i}`} className="border-b border-border/10 last:border-0 hover:bg-accent/20 transition-colors">
                     <td className="px-3 py-1.5 text-muted-foreground" style={{ borderLeft: `3px solid ${source.color}` }}>{r.date}</td>
-                    <td className="px-3 py-1.5 text-right font-bold text-foreground">{r.value !== null ? fmt(r.value) : <span className="text-muted-foreground/40">—</span>}</td>
+                    <td className="px-3 py-1.5 text-right font-medium text-foreground">{r.value !== null ? fmt(r.value) : <span className="text-muted-foreground/40">—</span>}</td>
                     {valueKeys.slice(0, 2).map((k) => (
                       <td key={k} className="px-3 py-1.5 text-right text-muted-foreground/80 truncate max-w-[140px]">{String(r[k] ?? '')}</td>
                     ))}

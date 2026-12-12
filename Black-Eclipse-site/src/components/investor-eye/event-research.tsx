@@ -26,7 +26,7 @@ export function EventResearch({ event }: { event: NormalizedEvent }) {
   return (
     <div>
       <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="text-[10px] font-bold tracking-normal text-muted-foreground">
+        <span className="text-[10px] font-medium tracking-normal text-muted-foreground">
           Evidence &amp; Research (engine)
         </span>
         {(r.state === 'COMPLETED' || r.state === 'PARTIAL') && (

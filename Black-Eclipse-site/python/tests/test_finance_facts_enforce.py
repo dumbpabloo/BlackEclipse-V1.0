@@ -211,6 +211,58 @@ def test_attach_value_mismatches_keeps_the_record_for_task_verification():
     assert "valueMismatches" not in original["financeAnalysis"]
 
 
+def test_a_complete_market_bar_owes_no_definition_caveat():
+    # A raw OHLCV label ("low") has no accounting definition to resolve; when the
+    # fact is otherwise complete its definition exclusion is a false positive.
+    verdict = enforce_finance_answer(
+        "The session low was 210.5 USD.",
+        _analysis(
+            excluded=["low"], presentable=False,
+            facts=[{
+                "metric": "low", "definition": None, "value": 210.5,
+                "admissible": True, "exclusions": [], "source": "feed",
+            }],
+        ),
+    )
+    assert verdict.presented_excluded == ["low"]
+    assert verdict.required_disclosures == []
+
+
+def test_a_genuine_unresolved_accounting_fact_still_owes_the_caveat():
+    # This fix must not silence real definition ambiguity.
+    verdict = enforce_finance_answer(
+        "The company's revenue was 2.7 trillion TRY.",
+        _analysis(
+            excluded=["revenue"], presentable=False,
+            facts=[{
+                "metric": "revenue", "definition": None, "value": 2.7e12,
+                "admissible": False, "exclusions": ["revenue"],
+            }],
+        ),
+    )
+    assert verdict.presented_excluded == ["revenue"]
+    assert any(
+        "revenue" in d and "definition" in d
+        for d in verdict.required_disclosures
+    )
+
+
+def test_a_market_fact_failing_another_gate_is_not_exempted():
+    # Only a definition-only exclusion is exempt; a real period failure stands.
+    verdict = enforce_finance_answer(
+        "The session low was 210.5 USD.",
+        _analysis(
+            excluded=["low"], presentable=False,
+            facts=[{
+                "metric": "low", "definition": None, "value": 210.5,
+                "admissible": False, "exclusions": ["low", "low"],
+                "source": "feed",
+            }],
+        ),
+    )
+    assert any("low" in d for d in verdict.required_disclosures)
+
+
 def test_disclosure_note_is_a_plain_sentence():
     note = disclosure_note(["sources disagree on price", "revenue: unresolved"])
     assert note.startswith("Data caveat:")

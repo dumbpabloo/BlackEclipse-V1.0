@@ -338,7 +338,7 @@ export function TradingCard() {
           }
         />
         {data.realized.dealCount === 0 ? (
-          <p className="py-4 text-center text-[11px] italic text-muted-foreground/70">
+          <p className="py-4 text-center text-[11px] text-muted-foreground/70">
             No broker deals in the last 30 days.
           </p>
         ) : (
@@ -374,7 +374,7 @@ export function TradingCard() {
             }
           />
           {topPositions.length === 0 ? (
-            <p className="py-3 text-center text-[11px] italic text-muted-foreground/70">No open positions.</p>
+            <p className="py-3 text-center text-[11px] text-muted-foreground/70">No open positions.</p>
           ) : (
             <ul className="divide-y divide-white/5">
               {topPositions.map((position) => (
@@ -453,7 +453,7 @@ export function TradingCard() {
         <div className="rounded-2xl border border-white/5 bg-white/[0.015] p-3 lg:col-span-3">
           <TileHeader icon={<History size={11} />} label={`Working orders · ${data.orders.length}`} />
           {data.orders.length === 0 ? (
-            <p className="py-3 text-center text-[11px] italic text-muted-foreground/70">No working orders.</p>
+            <p className="py-3 text-center text-[11px] text-muted-foreground/70">No working orders.</p>
           ) : (
             <ul className="divide-y divide-white/5">
               {data.orders.slice(0, 4).map((order) => (
@@ -485,7 +485,7 @@ export function TradingCard() {
           {data.journalLoading ? (
             <p className="py-3 text-center text-[11px] text-muted-foreground/60">Loading journal…</p>
           ) : !journal || !journalHasTrades ? (
-            <p className="py-3 text-center text-[11px] italic text-muted-foreground/70">
+            <p className="py-3 text-center text-[11px] text-muted-foreground/70">
               {journal ? 'No journal trades yet — log trades to see your edge.' : 'Journal analytics unavailable.'}
             </p>
           ) : (

@@ -19,8 +19,18 @@ import {
   describeSchedule, formatNextFire, type ScheduleNodeSummary,
 } from '@/lib/graph-studio/schedule-summary';
 import { webhookPathLabel, type WebhookNodeSummary } from '@/lib/graph-studio/webhook-summary';
+import { BotAvatar } from '@/components/bots/bot-avatar';
+import { avatarFor, useBotAvatarStore } from '@/lib/bots/avatar-store';
 import { ConfigField } from './config-field';
 import { nodeIcon } from './node-icons';
+
+export interface BotNodeSummary {
+  id: string;
+  name: string;
+  enabled: boolean;
+  model?: string;
+  lastState?: string;
+}
 
 export interface EclipseNodeData extends Record<string, unknown> {
   label: string;
@@ -56,6 +66,10 @@ export interface EclipseNodeData extends Record<string, unknown> {
   schedule?: ScheduleNodeSummary;
   /** Linked endpoint for a trigger.webhook node (read-only summary). */
   webhook?: WebhookNodeSummary;
+  /** Linked saved bot for an agent.bot node (read-only summary). */
+  bot?: BotNodeSummary;
+  /** Latest live event/tool label while this node is executing. */
+  liveActivity?: string;
   /** Hue shared by the selected outline and every wire leaving this node. */
   accent: string;
   onConfigCommit?: (nodeId: string, key: string, value: unknown) => void;
@@ -114,6 +128,7 @@ function handleTop(index: number, count: number): string {
 
 export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeData>>) {
   const Icon = nodeIcon(data.icon, data.category);
+  const avatars = useBotAvatarStore((s) => s.avatars);
   const accent = data.accent ?? 'var(--primary)';
   const hasError = data.errorCount > 0;
   const hasWarning = !hasError && data.warningCount > 0;
@@ -134,11 +149,27 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
         unmet.length > 0 && !hasError && 'ring-1 ring-amber-400/45',
       )}
     >
-      {/* Identity: neutral icon tile, title + subtitle, quiet run-state dot. */}
+      {/* Identity: bot avatar when bound to a bot, else neutral icon tile. */}
       <div className="relative z-10 flex items-center gap-3 px-3.5 py-3.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#f2f2f4] text-muted-foreground dark:bg-[#1a1a1c] dark:text-foreground/85">
-          <Icon size={17} weight="regular" />
-        </span>
+        {data.bot ? (
+          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[#f2f2f4] dark:bg-[#1a1a1c]">
+            <BotAvatar botId={data.bot.id} spec={avatarFor(avatars, data.bot.id)} size={36} />
+            <span
+              className={cn(
+                'absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full ring-1 ring-background',
+                run === 'running'
+                  ? 'animate-pulse bg-sky-400'
+                  : data.bot.enabled
+                    ? 'bg-emerald-400'
+                    : 'bg-slate-500',
+              )}
+            />
+          </span>
+        ) : (
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#f2f2f4] text-muted-foreground dark:bg-[#1a1a1c] dark:text-foreground/85">
+            <Icon size={17} weight="regular" />
+          </span>
+        )}
         <span className="min-w-0 flex-1">
           <span
             className="block truncate text-[13px] font-semibold leading-tight tracking-tight text-foreground"
@@ -182,6 +213,55 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
       {unmet.length > 0 && (
         <div className="relative z-10 border-t border-amber-400/20 bg-amber-400/[0.06] px-3 py-1 text-[10px] leading-tight text-amber-200/90">
           Connect {unmet.join(', ')}
+        </div>
+      )}
+
+      {/* Bot-native status & live activity strip for agent.bot nodes. */}
+      {data.type === 'agent.bot' && (
+        <div className="relative z-10 border-t border-black/10 px-3 py-2 dark:border-white/10">
+          {data.bot ? (
+            <>
+              <div className="flex items-center gap-1.5 text-[10px]">
+                <span
+                  className={cn(
+                    'h-1.5 w-1.5 shrink-0 rounded-full',
+                    run === 'running'
+                      ? 'animate-pulse bg-sky-400'
+                      : run === 'failed'
+                        ? 'bg-rose-400'
+                        : data.bot.enabled
+                          ? 'bg-emerald-400'
+                          : 'bg-slate-500',
+                  )}
+                />
+                <span className="truncate font-medium text-foreground">{data.bot.name}</span>
+                {data.bot.model && (
+                  <span className="ml-auto shrink-0 rounded bg-black/[0.05] px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground dark:bg-white/[0.07]">
+                    {data.bot.model}
+                  </span>
+                )}
+              </div>
+              {data.liveActivity && (
+                <div
+                  className="mt-1 truncate text-[10px] text-sky-300/90"
+                  title={data.liveActivity}
+                >
+                  {data.liveActivity}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="text-[10px] text-muted-foreground">
+              No bot bound — pick one in <span className="text-foreground">Node</span> or drag from <span className="text-foreground">Bots</span>.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Live activity strip for non-bot nodes while executing. */}
+      {data.type !== 'agent.bot' && data.liveActivity && run === 'running' && (
+        <div className="relative z-10 border-t border-sky-400/20 bg-sky-400/[0.06] px-3 py-1 text-[10px] leading-tight text-sky-300 truncate">
+          {data.liveActivity}
         </div>
       )}
 
@@ -345,7 +425,7 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
       {data.inputs.length > 1 && data.inputs.map((port, index) => (
         <span
           key={`in-label-${port.id}`}
-          className="pointer-events-none absolute left-[-9px] z-10 -translate-x-full -translate-y-1/2 whitespace-nowrap rounded bg-background/80 px-1 text-[10px] font-medium leading-none text-muted-foreground backdrop-blur-sm"
+          className="pointer-events-none absolute left-[-9px] z-10 -translate-x-full -translate-y-1/2 whitespace-nowrap rounded bg-background/95 px-1 text-[10px] font-medium leading-none text-muted-foreground"
           style={{ top: handleTop(index, data.inputs.length) }}
         >
           {port.name}
@@ -372,7 +452,7 @@ export function EclipseNode({ id, data, selected }: NodeProps<Node<EclipseNodeDa
         <span
           key={`out-label-${port.id}`}
           className={cn(
-            'pointer-events-none absolute right-[-9px] z-10 max-w-[64px] translate-x-full -translate-y-1/2 truncate whitespace-nowrap rounded px-1 text-[10px] font-medium leading-none backdrop-blur-sm',
+            'pointer-events-none absolute right-[-9px] z-10 max-w-[64px] translate-x-full -translate-y-1/2 truncate whitespace-nowrap rounded bg-background/95 px-1 text-[10px] font-medium leading-none',
             port.kind === 'control'
               ? 'bg-background/85 text-foreground/90'
               : 'bg-background/70 text-muted-foreground',

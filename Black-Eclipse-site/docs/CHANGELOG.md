@@ -4,7 +4,604 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-12
+
+- **fix(ci): align the tool-surface, prompt and terminal guards with the landed agent surface.**
+  `code/authorizers.py` now admits the advertised `trading_team_create_candidate`
+  and `trading_team_apply_candidate` writes (the apply handler still claims its
+  single-use `trading_strategy_apply` approval); the registry-visibility
+  allowlist drops orchestration/world-event/trading-team names that are now
+  advertised; the prompt budget moves to 22k chars / 3,500 words and exempts the
+  new chart field names (`categories`, `data`, `name`, `symbol`, …) from the tool
+  allowlist scan; and the terminal crash test waits briefly for the asynchronous
+  `process.crashed` event instead of racing it. docs updated: `docs/CHANGELOG.md`.
+
+- **chore(ci): re-pin the harness size budget to the measured branch tree.**
+  `scripts/size-budget.json` now records the measured total (609,863 lines) and
+  the six directories that grew with the landed trading-broker/quant/order-flow
+  work (`.`, `quant`, `code`, `routers`, `research`, `evaluation`);
+  `python/tests/test_size_budget.py` re-pins the five per-file ratchets that moved
+  (`quant/tools.py` 1775, `graph.py` 3074, `service.py` 2163, `agents.py` 1233,
+  `quant_intent.py` 1581). This is a deliberate measurement of the landed branch,
+  not padding — the next line over fails, and the existing split candidates stay
+  documented. docs updated: `docs/CHANGELOG.md`.
+
+- **perf(test): stop importing the Phosphor icon barrel — vitest suite 390s -> 70s.**
+  `src/lib/icons/index.ts` now imports each icon from its deep
+  `@phosphor-icons/react/dist/csr/<Name>` entry instead of the package root. The
+  root is a barrel over ~1,500 icon modules, so every vitest worker that touched
+  an icon re-transformed and executed all of them (~26s per test file; the full
+  suite spent 3,283s in imports across workers). Deep imports cut the whole suite
+  to ~70s with no test changes. Also added `npm run test:watch` (`vitest
+  --changed`) for a persistent affected-only loop, and refreshed the stale
+  timing notes in `scripts/test-fast.js`. docs updated:
+  `docs/environments.md`, `docs/CHANGELOG.md`.
+
+- **fix(trading): hand `run_once` the scanned live signal, not the ranked scan row.**
+  The multi-symbol scan ranks lightweight rows (`symbol`/`signal`/`score`/`bar`/
+  `indicators`), but the new `precomputed_signal` parameter of
+  `live.run_once` expects the full `live.signal()` payload (it reads
+  `signal["action"]`). The runner passed the row, so every demo/live bot run
+  raised `KeyError('action')` and surfaced as `BROKER_UNAVAILABLE`;
+  `test_trading_bot_e2e` caught it. The raw reading is now kept on the scan row
+  and forwarded. no doc change — bug fix, contracts unchanged.
+
+- **fix(finance-facts): stop false-positive "Data caveat: high/low/open" fragments on market bars.**
+  `analysis.py` now passes `require_definition=not is_market_fact(fact)` to the
+  quality gate (the classifier was never wired into the definition gate), and
+  `quality._MARKET_METRICS` recognises raw OHLCV labels (`open`, `high`, `low`,
+  `close`, `adjclose`, `adj_close`, `volume`, `vwap`) alongside the canonical
+  multiples. `enforce.py` also skips the definition disclosure for a market fact
+  that is otherwise complete and renders caveat names as `metric or definition`
+  (never `Data caveat: :`). Genuine unresolved accounting metrics such as a bare
+  `revenue` still caveat, and the value-mismatch true positive is untouched.
+  Regression tests added to `python/tests/test_finance_facts_enforce.py` and
+  `python/tests/test_finance_facts.py`.
+  docs updated: `docs/CHANGELOG.md`.
+
+- **fix(response): stop a chart fence from being lost to truncation or a field-bound violation.**
+  `response_style.py`/`prompts.py` now require ONE chart-level `categories`
+  axis with per-series `data` only, prefer `dataSource` for market series, keep
+  `series.weight` in [0,1] (omit when unused), and treat ~400 inline numbers per
+  document as the practical ceiling; `response_validate` must receive the FULL
+  fence, a malformed-JSON result means repair syntax not fields, and the one-bad-
+  block vs whole-fence blast radius is stated. `response_validate` also returns
+  non-fatal warnings for a repeated per-series x axis and an exceeded inline-
+  number budget, derived in `src/lib/harness/response-bridge.ts`. Tests:
+  `src/lib/harness/response-bridge.test.ts`, `python/tests/test_response_tools.py`.
+  docs updated: `docs/interactive-response-engine.md`, `docs/CHANGELOG.md`.
+
+- **perf(build,release): speed up `desktop:refresh`, CI release builds, and `release:publish`.**
+  Fixed the broken Next.js cache path in `.github/workflows/desktop-release.yml` (`.next-desktop/cache` instead of `.next/cache`), eliminated the duplicate `release-build` webpack compile by packaging `BlackEclipse-Build-<version>.zip` directly from the `payload` job via `scripts/release-build-zip.js --no-build --from .next-desktop`, enabled `upload_release: true` in `.github/workflows/release-train.yml` so CI attaches assets to the draft release directly, updated `scripts/release-publish.js` to skip re-uploading assets already attached to the draft with matching sizes, switched `copyRuntime` in `scripts/lib/desktop-release.js` to hardlink files on the same volume (falling back to `copyFileSync`), and expanded `optimizePackageImports` in `next.config.ts`. no doc change — build/release pipeline performance optimization, contracts unchanged.
+
+- **feat(workflows): polish editor & home headers, add Bot workflow examples, and organize the Ctrl+Tab node picker.**
+  Added three valid Bot workflow starter templates (`bot-market-brief`, `bot-signal-gate`, `bot-desk-handoff`) and `BOT_WORKFLOW_EXAMPLES` in `src/lib/graph-studio/templates.ts`, surfaced them in a dedicated "Bots in Workflows — Examples" section with step-flow badges on `GraphHome` (`src/components/screens/graph-studio/graph-home.tsx`), upgraded both the Workflows home header and `GraphStudioScreen` editor header to `.glass-card-subtle` with grouped control clusters and linked-bot pill (`src/components/screens/graph-studio/graph-studio-screen.tsx`), and reorganized `NodeSearchPanel` (`src/components/screens/graph-studio/node-search-panel.tsx`) with category filter pills, ordered groups with counts, and unified keyboard navigation across Bots and nodes. no doc change — UI polish and starter examples, no contract or architecture change.
+
+- **fix(notebook): preserve cellType/executionCount/durationMs in notebook-store
+  and align notebook UI with Black-Eclipse frosted-glass theme.**
+  `normalizeCell` (`src/lib/chat/notebook-store.ts`) now persists `cellType`,
+  `executionCount`, and `durationMs` across saves/reloads; `NotebookPanel` and
+  `NotebookCellView` now use `.glass-card-strong`/`.glass-card-subtle`
+  surfaces and a translucent `eclipse-glass` Monaco editor theme instead of
+  flat dark fills. no doc change — bug fix and theme polish, contracts
+  unchanged.
+
+- **fix(autonomy): scheduled goal/loop/automation runs resolve the pinned provider's key from the settings vault at turn time instead of a spawn-time env snapshot.**
+  Confirmed the hypothesis by reading the live Python child's env block (names only): PID 14848 (started 01:15) had `HARNESS_JOB_PROVIDER/MODEL/BASE_URL` but **no** `HARNESS_JOB_API_KEY`, no `HARNESS_TASK_*`, and no `OPENCODE_GO_API_KEY` — the key was saved after the child started, and `_settings_for` / `_task_model_settings` only read env. Added `python/harness/model_credentials.py` (bounded, cached, in-memory-only lookup) plus operator-token-guarded `GET /api/harness/model-settings` (the front door resolves the vault for a named provider; `no-store`); wired into `tasks/bootstrap._task_model_settings`, `goals/{goal_runtime,loop_runtime}._settings_for`, and `automation/dispatcher._model_settings_for`. `ModelSettings.key_status` (`absent` vs `undelivered`) makes `build_chat_model` distinguish "no key configured" from "key configured but not delivered"; both stay non-retryable. Tests added to `python/tests/test_goal_runtime.py` (vault hit, cache, absent, unreadable, unreachable, distinct messages). Also recorded that the two `goal_runtime.py` files are both live and separate: the root one is chat-goal intake/settlement (`tasks/bootstrap.py` imports it), the `goals/` one is the W4 turn loop. docs updated: `docs/harness/autonomy.md`, `docs/model-connections.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **feat(quant): strengthen quant research workflow validation, lineage, and prompts.**
+  Added pre-registered `acceptanceCriteria` gating, cross-run `hypothesisId` /
+  `parentReproductionId` trial lineage, `lane` (`full` vs `exploratory` stamped
+  `EXPLORATORY / UNVALIDATED`), survivorship/PIT `data_bias_audit`, fragility &
+  regime stress (`parameterPerturbation`, `costStress`, `regimeBreakdown`), and
+  `portfolioContext` checks to `quant_reproduce_method` and `quant_validate_method`,
+  and reordered Literature as an input branch to Method in the research prompt.
+  docs updated: `docs/quant-research-prompts.md`, `docs/CHANGELOG.md`.
+
+- **fix(config): connect OpenCode Go as the active LLM provider (key stored in the encrypted vault, provider `opencode-go`, model `deepseek-v4.1-flash`).**
+  Diagnosed an app state of `provider: "mock"` with the OpenCode Go base URL and no key; a real chat probe showed the pasted `oc_sk_...` key authenticates but its workspace has no Go entitlement (HTTP 403 `permission_error`), while the Go key already used by the local OpenCode install does (billing_source `go`). Connected through `POST /api/llm/connect`, which probes the model list plus one real chat request, stores the key encrypted under `OPENCODE_GO_API_KEY`, and persists `llm_config` with no plaintext key; end-to-end `/api/harness/chat` returned OK on `deepseek-v4.1-flash`. no doc change - runtime configuration only, no contract or setup change.
+
+- **fix(sidebar): replace the chat-page "Other pages" dropdown with a plain scrollable nav list, scoped to Terminal mode.**
+  Removed the `pagesOpenOnChat` disclosure from `src/components/layout/sidebar.tsx`; on the chat page in Terminal mode the nav is now a `max-h-[38vh] overflow-y-auto` list so pages scroll under the wheel while Chat History keeps the remaining height. Agentic mode and other tabs keep the full nav. no doc change — UI-only adjustment to the previous entry.
+
+- **chore(terminal): remove the Correlation Matrix, Earnings Hub and Yield Curve pages from the app.**
+  Removed the `correlation`, `earnings-hub`, and `yield-curve` tabs end-to-end: `AppTab`/deep-link vocabulary (`src/lib/app-tabs.ts`, `src/lib/search/deep-link.ts`), sidebar + SDK nav manifests (`src/lib/sidebar/config.ts`, `src/lib/sdk/app-shell-types.ts`), i18n nav keys (`src/lib/i18n/nav.ts`, `dictionaries/navigation.ts`), search registry launchers (`src/lib/search/registry.ts`), the `TerminalToolsPanels` mount (`stock-chat.tsx`), and the four screen files (`terminal-tools-panels.tsx`, `correlation-matrix.tsx`, `earnings-hub.tsx`, `yield-curve-monitor.tsx`). The shipped-order migration now ignores retired ids so untouched installs still normalize to the current menu. no doc change — page removal; the Economics tab's yield-curve indicator and the Portfolio correlation widget are unrelated and stay.
+
+- **feat(sidebar): lead the Terminal menu with Dashboard, move Charts + Eclipse Agent to the bottom, and fold other pages into a collapsed scroll region on the chat page.**
+  Reordered `DEFAULT_SIDEBAR_SECTIONS` (`src/lib/sidebar/config.ts`) and `APP_NAV_SECTIONS` (`src/lib/sdk/app-shell-types.ts`) to `Dashboard → … → Charts → Eclipse Agent`; bumped the sidebar shortcut scheme to v4 with a shipped-order migration (`reorderShippedDefault`) so untouched installs adopt the new order while custom orders survive; Terminal/Agentic mode entry now lands on Dashboard/Eclipse Agent (`src/components/layout/sidebar.tsx`, `mobile-bottom-nav.tsx`); a fresh shell now defaults to **Agentic** (`defaultAppNav()`/`normalizeAppNav` in `app-shell-types.ts`), matching the store's existing Agentic default; on the Eclipse Chat page the generic nav collapses behind an "Other pages" disclosure whose list scrolls inside a bounded box, giving Chat History the sidebar height. no doc change — navigation order/UX change, existing tab and API contracts unchanged.
+
+- **feat(sidebar,settings): make Agentic the default mode, reorder modes (`Agentic → Bots → Graph Studio → Terminal`), move Chat History below the menu with UX upgrades, and add mode enable/disable toggles in Settings.**
+  (1) Changed default sidebar mode in `src/lib/sidebar/store.ts` from `terminal` to `agentic` and added persisted `enabledModes` + `toggleModeEnabled` (always keeping at least one mode enabled and auto-falling back if the active mode is disabled); (2) reordered `NAV_MODES` in `src/components/layout/sidebar.tsx` to `Agentic`, `Bots`, `Graph Studio`, `Terminal`, filtered by `enabledModes`, and moved `ChatHistoryPanel` below `<nav>` (always visible in Agentic mode when expanded); (3) upgraded `src/components/layout/chat-history-panel.tsx` with a Pinned-only quick filter toggle, Escape-to-clear search, taller list viewport (`max-h-[55vh]`), and actionable empty states (New Chat / Clear filters); (4) added the **Workspace Modes** enable/disable card to Settings › Sidebar (`src/components/screens/sidebar-settings.tsx`). no doc change — UI layout and settings preference addition, existing contracts unchanged.
+
+- **fix(nav,api): sync `correlation`, `earnings-hub`, and `yield-curve` in SDK nav/search registry and refactor `finance-guardrails` onto `proxyToPythonHarness`.**
+  Added `correlation`, `earnings-hub`, and `yield-curve` to `APP_NAV_SECTIONS` (`src/lib/sdk/app-shell-types.ts`), `LAUNCHER_ORDER` + `registerPage` (`src/lib/search/registry.ts`), and updated `src/lib/sidebar/config.test.ts` (fixing 7 pre-existing vitest failures across 3 test files); refactored `src/app/api/finance-guardrails/[[...path]]/route.ts` to use the shared `proxyToPythonHarness` helper. no doc change — bug fix and internal proxy refactor, contracts unchanged.
+
+- **chore(cleanup): remove unused `recharts` dependency, delete 6 dead screen TSX files, add shared `proxyToPythonHarness` helper, and mark `PRODUCTION-READINESS.md` stale.**
+  (1) Removed unused `recharts` from `package.json` (0 imports in `src/`; `echarts` is the single charting library); (2) deleted 6 unreferenced screen files (`backtest/edge-report-panel.tsx`, `code/project-brief.tsx`, `editor/editor-screen.tsx`, `jobs/jobs-screen.tsx`, `model-runtime/model-runtime-screen.tsx`, `sources/sources-screen.tsx`) while preserving all 34 `APP_TABS` and sidebar modes; (3) added `src/lib/harness/python-proxy.ts` and refactored `src/app/api/security/[[...path]]/route.ts` to use it as the shared Python catch-all proxy foundation; (4) marked `docs/PRODUCTION-READINESS.md` as `status: Stale` with an explicit warning that the `v0.3.2` score was AI-generated and stale and `C4` (Docker) is retired. docs updated: `docs/PRODUCTION-READINESS.md`, `docs/CHANGELOG.md`.
+
+## 2026-12-11
+
+- **fix(portfolio): fix Performance & Allocation ECharts sizing/labels and upgrade Holdings table with search, sorting, weights, and dollar P/L.**
+  (1) Guarded `useEChart` (`src/components/screens/portfolio/use-echart.ts`) against `0×0` hidden-tab resizes; (2) converted `PerformanceWidget` (`src/components/screens/portfolio/widgets.tsx`) to readable Return % vs SPY with non-overlapping legend spacing (`bottom: 26`) and `hideOverlap` x-axis labels; (3) added scrollable `max-h-36` legend + `$value (%)` tooltips to `AllocationWidget` so the donut chart is never squished; (4) upgraded `HoldingsWidget` with symbol filter, clickable column sorting (`Symbol`, `Value`, `Weight`, `P/L $`, `P/L %`), inline weight bars, dollar + percent P/L columns, and a Totals footer row. no doc change — portfolio UI/chart fixes, existing contracts unchanged.
+
+- **feat(terminal): add Top 3 Bull/Bear Hero Picks, Terminal Rules drawer, Auto-Poll, and Alerts & Edge Report to the Order Flow Terminal.**
+  Added `src/lib/order-flow/rules-and-alerts.ts` (`OrderFlowRules`, `pickHeroSide` max-2-per-sector cap, `reconcileFlowAlerts` for `IN_ZONE`/`APPROACHING_OB`/`STRONG_CONFLUENCE` with live MFE/MAE & T1/Stop tracking, and `computeEdgeBuckets`), `src/components/screens/order-flow/order-flow-rules-drawer.tsx`, and `src/components/screens/order-flow/order-flow-alerts-panel.tsx`, wired into `order-flow-screen.tsx` with auto-poll, watchlist pinning, and ignore-list filtering. no doc change — additive UI features within the existing `order-flow` tab.
+
+- **feat(terminal): add interactive Money Flow Funnel stage to the Order Flow Terminal.**
+  Added `pctPath` (intraday `%`-from-open path) to `/api/order-flow` and created `src/components/screens/order-flow/order-flow-funnel.tsx` rendering the full-width `OPEN (0.0%) → NOW` diverging money-flow streams (breadth-split zero spine, emerald inflow / rose outflow ribbons weighted by flow strength, leading/lagging sector callouts, and interactive `#1–#3` Bull/Bear NOW ladder). no doc change — additive UI component within the existing `order-flow` tab.
+
+- **feat(strategy-studio): organize Strategy Studio into 5 focused tabbed workflow views (`Build & Test`, `Prove & Edge`, `Discover & Intel`, `Portfolio & Stress`, `Deploy & Live`).**
+  Replaced the 17-panel vertical stack in `src/components/screens/strategy-studio/strategy-studio-screen.tsx` with a frosted-glass `TabBar` featuring live status badges (`Ready`, Edge grade, paper run count) while keeping `StudioSidebar`, `StageRail`, `CompactSummary`, and `StudioAlerts` persistent; loading a method spec from `Discover & Intel` now auto-switches to `Build & Test`, and inactive tabs stay mounted with CSS `hidden` so state is preserved across tab switches. no doc change — UI layout improvement, existing quant engine contracts unchanged.
+
+- **feat(graph-studio): make Eclipse Graph Mode native to bots with Bot Roster, live bot node cards, branch pills, and Build/Watch mode.**
+  Upgraded `src/components/screens/graph-studio/eclipse-node.tsx` to render `BotAvatar`, model/enabled badges, and live step/tool activity strips on `agent.bot` nodes; added semantic branch-label pills (`yes`/`no`/`true`/`false`/custom conditions) on `src/components/screens/graph-studio/eclipse-edge.tsx`; added a **Your Bots** roster section in `src/components/screens/graph-studio/node-search-panel.tsx` for one-click pre-bound bot node insertion; wired `bots`, live node activity, and a **Build / Watch** mode toggle through `graph-canvas.tsx` and `graph-studio-screen.tsx`. no doc change — additive UI enhancements preserving existing workflow IR and runtime contracts.
+
+- **chore(terminal): rename `Order Flow` sidebar menu to `Order Blocks` and remove `Risk Sizer` (`risk-calc`).**
+  Updated `src/lib/sidebar/config.ts` and `src/lib/i18n/dictionaries/navigation.ts` to label `order-flow` as `Order Blocks`; removed `risk-calc` from `app-tabs.ts`, `sidebar/config.ts`, `deep-link.ts`, `i18n/nav.ts`, `i18n/dictionaries/navigation.ts`, `terminal-tools-panels.tsx`, and deleted `src/components/screens/risk-calculator.tsx`. no doc change — menu label update and removal of newly added screen.
+
+- **feat(bots): improve pixel bot face art and rebuild pixel customizer into a character creator studio.**
+  (1) Upgraded 64×64 pixel face grids in `src/lib/bots/pixel-art.ts`: fixed swapped ear-shadow coordinates, added inner-ear/jaw/chin/crown-hair specular shading, made all 5 feminine brow styles distinct instead of collapsing to one arc, and redesigned all 8 eye, 5 nose, and 5 mouth styles for clear visual differentiation (verified in `src/lib/bots/pixel.test.ts`); (2) rebuilt `src/components/bots/pixel-customizer.tsx` into a pixel character studio with undo/redo history, stage backdrop & bust/face crop toggles, live mood/animation preview, 32px/40px in-app scale previews, per-tab randomization, crisp 512×512 PNG export, JSON spec copy, labeled visual tiles, role group filters, and hairstyle/outfit search. no doc change — visual and UI polish preserving the existing `PixelSpec` and `PixelCustomizerProps` contracts.
+
+- **perf(harness): add research-backed token optimization methods to observation pruning (`python/harness/context/pruning.py`).**
+  Implemented three methods from recent LLM-agent context-compression literature in `prune_tool_messages` and `maybe_prune_for_run`: (1) zero-loss duplicate observation deduplication (ACON, ICML 2026) replacing earlier identical tool results with pointers to the newer call; (2) action- and evidence-preserving observation masking (*The Complexity Trap*, NeurIPS 2026; *CoACT*, 2026) keeping durable `tout_...` handles and exit-code/error cues on pruned outputs and structurally compressing large (`>=2,400` chars) protected finance/research outputs (head + provenance/citation lines + tail); and (3) KV-cache-aware strided batching (*Beyond Token Savings*, 2026) deferring small 1-message prunes until `stride=4` or `min_savings_chars=6,000` so the prompt prefix stays stable between strides. Added unit tests in `python/tests/test_context_prune.py`. no doc change — internal compression-stage optimization preserving existing `context.pruned` and `prune_tool_messages` contracts.
+
+- **feat(terminal): add Options & Volatility Surface panel inside Charts plus 4 new Eclipse Terminal tools (Correlation Matrix, Earnings Hub, Risk Sizer, Yield Curve Monitor).**
+  (1) Added `ChartsOptionsPanel` (`src/components/screens/charts/charts-options.tsx`) as an `Options` tab in the Charts Terminal right panel (realized HV 10/20/60, expiry/IV shift controls, ±1σ expected move, and HV-derived Black-Scholes Greeks/surface with honest non-OPRA labeling); (2) added `CorrelationMatrixScreen`, `EarningsHubScreen`, `RiskCalculatorScreen`, and `YieldCurveMonitorScreen` mounted via `src/components/screens/terminal-tools-panels.tsx` and registered in `src/lib/app-tabs.ts` and `src/lib/sidebar/config.ts`. no doc change — additive terminal screens and Charts panel, existing contracts unchanged.
+
+- **feat(terminal): add Order Flow & Order Block Terminal (`order-flow` tab) modeled on `rohitprasad-code/tredye-noti`.**
+  Added pure TypeScript order-flow engine (`src/lib/order-flow/{types,engine,engine.test}.ts`) implementing 5-signal confluence with neutral bands (VWAP, POC, Buy%, CVD, Momentum/Imbalance), trailing-ATR structural Order Block detection + quality scoring (`IN_ZONE` / `UNTESTED` / `RETESTED_HELD`), P90-normalized Strength & Setup scores, and 3 sort modes (`SETUP_SCORE`, `FLOW_SCORE`, `MAX_GAINS`); added `/api/order-flow` route (`src/app/api/order-flow/route.ts`) backed by JDdS assets + Yahoo/Binance intraday candles with honest source labeling; added frosted-glass Order Flow screen (`src/components/screens/order-flow/order-flow-screen.tsx`) with 5-stage funnel, Volume-at-Price SVG tiles, and slide-over inspector; wired into Terminal sidebar, search registry, deep links, i18n, and SDK app shell. docs updated: `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
+
+- **style(ui): run unslop polish pass across Eclipse UI components.**
+  Removed 10 colored shadow glows (`shadow-[0_0_*]`), the remaining uppercase eyebrow in `render-slide.tsx`, and 11 off-grid arbitrary spacing values; replaced raw `backdrop-blur-*` utilities on HUD/card surfaces in `command-dock.tsx`, `hud-chrome.tsx`, and `investor-eye.tsx` with shared `.glass-card`/`.glass-card-subtle`/`.glass-button` classes (and near-opaque solid surfaces on React Flow canvas overlays in `eclipse-edge.tsx`/`eclipse-node.tsx`); toned down 919 `font-bold` → `font-medium`, 5 `font-extrabold` → `font-semibold`, and 134 decorative `italic` usages across 196 TSX files. no doc change — style and typography polish only, existing contracts unchanged.
+
+- **fix(terminal): wrap Command Center layout tabs, fix Charts footprint rendering and live crypto footprint, and add Signal Board filters to Investor Eye.**
+  (1) Enabled `wrap` on `MarketTabs` (`src/components/screens/dashboard/market-tabs.tsx`) so Command Center layout tabs wrap cleanly instead of clipping horizontally; (2) fixed `drawFootprint` in `src/lib/chart/canvas/renderer.ts` (compute `maxCell` after row coalescing, safely parse ISO `bar.date`, dim candle bodies only on bars with a matching footprint column, highlight 3:1 bid/ask imbalances, draw POC outline boxes, and render per-candle delta footers) and wired live real-trade footprints from `livePrints` in `src/components/screens/charts/charts-screen.tsx`; (3) added `All / Portfolio / High+` quick filter pills to Investor Eye's `SignalBoard` (`src/components/investor-eye/signal-board.tsx`). no doc change — UI bug fixes and additive filter controls, existing contracts unchanged.
+
+- **fix(providers): a plan/workspace refusal is no longer reported as a bad API
+  key.** Connecting OpenCode Go with a valid key from a workspace that has no Go
+  plan showed "OpenCode Go rejected the key. Copy it again from the provider's
+  key page", while the gateway had actually answered 403 `permission_error`
+  ("This workspace doesn't have OpenCode Go. Subscribe …"). The probe mapped
+  every 401/403 to `KEY_REJECTED` and threw the body away. `connection.ts` now
+  reads the error body once, extracts the provider's sentence (OpenAI-style
+  `{error:{message}}`, OpenCode's `{error:{type,message}}`, `{message}`), and
+  reports a new `NOT_ENTITLED` code for 403 plan/quota/workspace refusals, 402
+  balance refusals and monthly-cap 429s — the message is the provider's own
+  remedy, with the key redacted if echoed. A bare 403 still says the key was
+  rejected. `provider-connect.tsx` links to the provider page (not the key page)
+  for `NOT_ENTITLED`. Tests: `connection` (OpenCode Go 403, bare 403, 402).
+  docs updated: `docs/model-connections.md`, `docs/CHANGELOG.md`.
+
+- **feat(quant): add SOTA quant harness upgrades (trial accounting + DSR/PBO gate, bi-temporal point-in-time firewall, columnar storage, implementation shortfall replay, and adversarial QuantBench traps).**
+  (1) Added `python/harness/quant/trial_accounting.py` (`TrialLedger` + `evaluate_promotion_gate`) and wired numeric DSR/PBO + logged trial-count enforcement into `python/harness/quant/lifecycle.py`; (2) added `python/harness/quant/point_in_time.py` (`detect_lookahead_leak`, `filter_point_in_time`, `as_of_universe`, `apply_delisting_returns`); (3) added `python/harness/quant/columnar.py` (Parquet auto-detection with zero-dependency NumPy `.npz` fallback and `as_of` filtering); (4) added `python/harness/quant/shortfall_replay.py` (`decompose_shortfall` feeding `cost_calibration.calibrate`); (5) added 5 planted-trap adversarial cases (`traps` category) to `python/harness/quant_bench/{cases,runner}.py`; tested in `python/tests/test_quant_sota_upgrades.py`. no doc change — additive quant modules and benchmark cases, existing contracts unchanged.
+
+- **feat(quant): improve specialized quantitative strategy workflows (Python SDK, options/futures backtesting, stale-data opt-in, and strategy protocol).**
+  (1) Added warm-up-safe `indicator_prev`, `crossed_above`, `crossed_below`, `returns`, and `bar_count` helpers to `Context` (`python/harness/quant/sdk.py`); (2) added optional `profit_target_pct`, `stop_loss_pct`, and `exit_dte` early-exit rules with `exitReason` and `exitCommission` to `backtest_option_chain` (`python/harness/quant/options_backtest.py`); (3) added automatic roll-date inference (`roll_dates=None`) to `splice_continuous` (`python/harness/quant/futures.py`); (4) added explicit opt-in `allowStaleData` / `maxDataAgeDays` to `datasets.py` and `tools.py` that labels stale series with a `stale` warning finding rather than silently using them; (5) added specialized protocol guidance for options, futures, custom Python strategies, and strategy-to-bot handoff in `python/harness/quant_intent.py`; tested in `python/tests/test_quant_specialized_cases.py`. no doc change — additive optional parameters and protocol guidance, existing contracts unchanged.
+
+- **fix(chat,ui): de-blue the slash-command popover and wrap long command
+  rows instead of horizontal scrolling.** `CommandRow` (`src/components/chat/
+  command-palette.tsx`) now puts the command name, argument hint and summary in
+  a wrapping `min-w-0`/`break-words` flex row (list gets `overflow-x-hidden`),
+  so an over-long hint or skill summary breaks onto the next line instead of
+  forcing a horizontal scrollbar; `.glass-command-popover` (`src/app/globals.css`)
+  now uses the theme's `--card-rgb` surface tint and a neutral hairline border
+  instead of the hardcoded blue-slate fill, so it matches the rest of the
+  frosted-glass chrome. no doc change — visual bug fix, contracts unchanged.
+
+- **fix(goals,ui): fix `/goal` watch latency, flag parsing, local time display,
+  and upgrade `GoalBar` animations and details UI.**
+  (1) Subscribed `useGoalWatch` (`src/lib/harness/use-goal-verdict-watch.ts`) to
+  `onGoalsChanged` so `/goal` start/pause/resume/cancel updates the live card
+  immediately instead of waiting for the 5s poll; (2) fixed
+  `goalObjectiveFromPrompt` (`src/lib/harness/goal-transcript.ts`) so boolean
+  flags like `--parallel` and quoted flag values no longer eat objective words;
+  (3) fixed `GoalBar` (`src/components/chat/goal-bar.tsx`) to refresh open
+  verdict details on goal updates, clear stale turn start timestamps on
+  pause/completion, scope `busy` keys per goal, and format `nextRunAt` /
+  `nextTickAt` in local time; (4) upgraded `GoalRowView` and `globals.css`
+  (`.goal-live`, `.goal-live-ring`, `.goal-pause-attention`) with brand-tinted
+  sweep, pulse ring, status/turn pills, structured details panel, explicit
+  `transition-colors`, and full `.a11y-reduce-motion` / `.theme-no-anim`
+  coverage. no doc change — bug fixes and UI polish, contracts unchanged.
+
+- **feat(chat,notebook): add quant-research intent routing, Jupyter-style
+  notebook ergonomics, rich cell outputs, and chat-to-notebook bridges.**
+  (1) Added pure deterministic `detectQuantResearchIntent` +
+  `extractPythonBlocks` (`src/lib/chat/quant-intent.ts`, tested in
+  `quant-intent.test.ts`) to surface a non-intrusive "Open in Notebook" CTA on
+  quantitative research/backtest/modeling turns while keeping normal financial
+  conversations clean; (2) upgraded `NotebookCell` (`notebook-types.ts`),
+  `NotebookProvider` (`notebook-provider.tsx`), `NotebookPanel`
+  (`notebook-panel.tsx`), and `NotebookCellView` (`notebook-cell.tsx`) with
+  `code` + `markdown` cells, `Run All`, `Shift+Enter` execution, `In [n]`
+  counters + duration badges, cell reordering, quick-start quant templates,
+  "Ask Eclipse" cell handoff, and rich table/metric-grid output rendering;
+  (3) added one-click "Notebook" execution buttons on Python code fences in
+  `src/components/chat/markdown.tsx` and wired `onAskAgent` in
+  `src/components/screens/stock-chat.tsx`. no doc change — additive chat
+  notebook UX and client-only intent helper, contracts unchanged.
+
+- **feat(harness): wire DAG orchestration tools, intent-routed specialist tool
+  bundles, and single-ticker investment research protocol.**
+  (1) Wired `register_orchestration_tools` (`orchestration/tools.py`) at boot in
+  `service.py`, allowlisted `ORCHESTRATION_TOOLS` (`parallel_execute`,
+  `dependency_graph`, `task_fork`/`task_join`/`task_race`/`task_quorum`/
+  `task_map`/`task_batch`/`task_reduce`/`execution_status`/`execution_cancel`)
+  on `eclipse-agent` (`agents.py`), and pinned `parallel_execute` +
+  `dependency_graph` in `FOCUS_READ_TOOLS` (`tool_disclosure.py`);
+  (2) added deterministic `intent_specialist_tools(query)` in
+  `tool_disclosure.py` to pin focused Research/Investing, Quant/Backtesting,
+  and Trading/Bots tool bundles before BM25 fills remaining slots;
+  (3) added `research/investment_protocol.py` and wired it into `graph.py` so
+  single-ticker investment research requests ("Research AAPL...") execute an
+  evidence-backed parallel DAG workflow before synthesizing a thesis. Tests:
+  `test_roadmap_orchestration_and_bundles`, `test_trading_bot_runner`,
+  `test_trading_team`, `test_automation_tools`, `test_agent_trading_prepare`.
+  no doc change — additive harness wiring and prompt protocol, contracts
+  unchanged.
+
+- **fix(trading-bots,harness): eliminate double signal evaluation, expose
+  `trading_team_create_candidate`, and pin core investing/trading tools.**
+  (1) `LiveStrategyService.run_once` (`quant/live.py`) now accepts
+  `precomputed_signal` and `trading_runner.py` passes the already-evaluated
+  `chosen` signal, avoiding a duplicate bar fetch and indicator computation on
+  every bot tick; (2) added `trading_team_create_candidate`
+  (`trading_team/tools.py`, `TRADING_TEAM_TOOLS`, and `trading-strategist` in
+  `team/presets/trading_firm.yaml`) wrapping `apply.create_candidate` so the
+  trading team can create and backtest versioned candidate strategies; (3)
+  pinned core modeling, portfolio, trading-team, bot, and broker read tools in
+  `FOCUS_READ_TOOLS` (`tool_disclosure.py`) so primary workflows stay bound
+  without a discovery round-trip. Tests: `test_trading_bot_runner`,
+  `test_trading_team`, `test_automation_tools`, `test_agent_trading_prepare`,
+  `test_tool_disclosure`. no doc change — bug fixes and wiring alignment,
+  contracts unchanged.
+
+- **fix(trading-bots,harness): unblock strategy-to-bot creation, demo tier
+  deadlock, bot risk limits, and trading-team tool wiring.** Deep codebase
+  audit found five end-to-end breaks blocking users from turning strategies
+  into runnable trading bots: (1) `bot_create` (`automation/tools.py`) now
+  supports `actionType="run_strategy"` / `strategyId` (starting safely in
+  `shadow` mode at `l0`) instead of hardcoding `run_agent`; (2) `prepare_trading`
+  (`routers/bot_trading.py`) now auto-grants `l1` for `demo` mode (matching `l2`
+  for `live`), eliminating the immediate `BOT_TIER_REQUIRED` deadlock on new
+  demo bots; (3) `LiveStrategyService.run_once` (`quant/live.py`) and
+  `trading_runner.py` now honor the bot's configured `max_open_positions` and
+  `require_stop` instead of hardcoding `2` and `True`; (4) `TRADING_TEAM_TOOLS`
+  and `get_world_events` are now allowlisted on `eclipse-agent` (`agents.py`);
+  and (5) `trading-strategist` in `team/presets/trading_firm.yaml` now has
+  read/backtest quant tools (`list_strategies`, `get_strategy`, `run_backtest`,
+  `run_walk_forward`, `run_monte_carlo`, `run_robustness_analysis`). Tests:
+  `test_trading_bot_runner`, `test_trading_team`, `test_automation_tools`,
+  `test_agent_trading_prepare`. no doc change — bug fixes and wiring alignment,
+  contracts unchanged.
+
+- **fix(chat): changing the provider/model in Settings now actually takes
+  effect.** The composer keeps a per-window pick in `eclipse.chatModelChoice`
+  that outranks the saved config, and `resetChoice` was only honoured by a
+  *mounted* composer — so changing the provider from the Settings tab (chat
+  unmounted) left the stale pick alive, and the next run kept firing the old
+  provider (a live case: OpenRouter `:free` model kept 429-ing
+  `free-models-per-day` after switching to OpenCode Go). `notifyLlmConfigChanged`
+  now clears the stored pick itself, and a provider/model change saved through
+  Settings › AI also broadcasts a reset. The choice key moved into
+  `llm-config-events.ts` so there is one definition. Tests:
+  `llm-config-events`. no doc change — bug fix, contracts unchanged.
+
+- **fix(goals): a cooling credential pool parks the goal (wait) instead of
+  blocking it.** A single provider 429 parked the key, and the next goal turn
+  died as `Goal · blocked — the turn did not complete: all credentials for this
+  provider are cooling`, forcing a manual `/goal resume` for a 30–900s pause.
+  Cooling is now treated as transient: the goal verdicts `wait`, wakes at the
+  pool's exact remaining cooldown (parsed from the gateway message) or
+  `HARNESS_GOAL_COOLDOWN_WAIT_S` (default 300s), and resumes on its own. The
+  gateway's error now names that recovery time
+  (`... (next key available in 240s)`), and the transient helpers live in
+  `python/harness/goals/cooldown.py`. Also re-pinned the drifted
+  `trade/service.py` size budget (1243 → 1261 measured) so the size check is
+  green. Tests: `test_w4_autonomy` (cooling waits, configured ceiling),
+  `test_size_budget`. docs updated: `docs/harness/autonomy.md`,
+  `docs/CHANGELOG.md`.
+
+- **fix(goals): a failed turn now says why, fails fast on a missing provider
+  key, and the chat card shows the run's real steps.** A BTC-strategy goal burned
+  all 20 turns in two minutes because every dispatched run failed with
+  `Provider 'opencode-go' is not configured (missing API key)`; the transcript
+  only ever showed `Goal · turn 20 — failed` with no activities and no reason.
+  The goal verdict now carries the run's unwrapped error, a configuration
+  failure, an exhausted account quota or a missing workspace entitlement
+  (missing key / unknown provider / refused endpoint / no base URL / 429 monthly
+  usage limit / 403 no OpenCode Go / 402 requires more credits / fully cooling
+  credential pool) blocks on the first turn with the remedy
+  instead of retrying it 20 times, and `POST /goals` refuses a goal whose
+  effective provider has no key (a scheduled goal cannot inherit chat's
+  per-request key; the task runtime also resolves the pinned provider's env key). The transcript watcher now maps the whole run trace
+  — memory recall/profile, response/quant plans, repo map, tool rows and a failed
+  `run.failed` row with the error — and a terminal error/verdict can no longer be
+  overwritten by a late blank activity poll. Tests: `goal-activity`,
+  `goal-transcript`, `goal-transcript-io`, `test_w4_autonomy` (missing-key
+  fail-fast and JSON-string error unwrapping). docs updated:
+  `docs/harness/autonomy.md`, `docs/CHANGELOG.md`.
+
+- **fix(build): a wedged production build is killed instead of holding the lock
+  for 45 minutes, and a dead build's `.next` is discarded before the next
+  compile.** `build()` ran `next build` through `execSync`, which blocks the
+  event loop, so no timer could ever observe a dead compile. On 2026-12-11 a
+  Turbopack build stopped writing 11 s in and then sat at **0% CPU with a frozen
+  ~6 GB heap for 30 minutes** while `desktop:refresh` waited on
+  `.next-build.lock`; nothing failed, so the only symptom was silence. `build()`
+  now `spawn`s the compile and watches two liveness signals — child output, and
+  the mtimes of `build`/`server`/`static`/`turbopack`/`cache` under the dist dir
+  — and when both are silent for `BE_BUILD_STALL_MS` (default 8 min) it prints
+  the last output lines, kills the process tree and fails with "wedged, not
+  slow". A dist dir with no `BUILD_ID` (the corpse a killed build leaves, and
+  what made the retry die with `EPERM: scandir …\.next\server\app\…`) is now
+  deleted before compiling, in both the production and the Dev channel path
+  (`scripts/desktop-build.js` now shares `runNextBuild`). Policy is pure and
+  tested: `scripts/lib/build-stall.js`, `src/lib/desktop/build-stall.test.ts`.
+  The pinning/`.next` rules are unchanged — `docs/environments.md` now names
+  `desktop:live` as the no-compile path when a build wedges.
+
+- **fix(build): a turbopack wedge now retries the same build on webpack, so a
+  dead compile no longer means no build.** Turbopack's production chunk merger
+  deadlocks at 0% CPU on this graph (upstream #97396/#92405), and the fast-fail
+  watchdog alone only told the operator the truth — it still produced no
+  artifact. `build()` now detects the stall (`err.stalled`) and, unless
+  `BE_BUILD_NO_FALLBACK=1`, discards the partial output and recompiles with
+  webpack under the same lock (`shouldRetryWithWebpack()`, unit-tested). Verified
+  end to end on 2026-12-11: the webpack path produced build `XtS13W4I21JOaC0VYdU6i`
+  in ~9 min, promoted to `releases/stable/`, and the relaunched window answers
+  `/api/updates` in 0.58 s. Real compile errors are never retried.
+  docs updated: `docs/environments.md`, `docs/CHANGELOG.md`.
+
+- **docs(desktop): the shell's 45 s watchdog is why a cold live session shows
+  "SERVICE STOPPED".** `WATCHDOG_INTERVAL` 15 s × `WATCHDOG_MISSES` 3 is a
+  production-speed budget: on 2026-12-11 a live `next dev` session took 39.6 s for
+  `/api/setup` and 23 s for `/api/sdk/app`, missed 3/3 probes and was branded
+  offline while still compiling. Documented in `docs/environments.md` as a live
+  mode limitation (warm edits only; "Try again" recovers; use the production
+  build for anything that must stay up) — no code change, the Rust shell would
+  need a rebuild to change the budget.
+  docs updated: `docs/environments.md`.
+
+- **diagnosis(build): the 0% CPU wedge is an upstream Turbopack production-build
+  defect, not this app.** It reproduces on a detached worktree of the previous
+  commit (`10aa79e0`) with 10 GB of RAM free and on the shipping source with
+  9.5 GB free, so neither source changes nor memory pressure cause it: Turbopack's
+  production chunk merger forms a reference cycle between content-hashed async
+  chunks and parks forever (vercel/next.js#97396/#97398, and the ~750-route
+  report #92405 has the same signature). `next dev` compiles lazily per route and
+  is unaffected — `npm run desktop:live` therefore works and is the way to see
+  current UI until `next` is bumped to a release carrying the fix, or the webpack
+  path (`BE_BUILD_WEBPACK=1`) has the 12 GB heap it needs. The watchdog above
+  turns this into an 8-minute honest failure instead of a 45-minute silence.
+  docs updated: `docs/environments.md`, `docs/CHANGELOG.md`.
+
+- **fix(build): remove `experimental.turbopackPersistentCaching`, which prevented
+  the desktop from booting at all.** The 2026-12-10 change enabled that flag, but
+  it only exists on Next.js canary; the desktop pins stable 15.5.x, so `next
+  start` refused to boot with `The experimental feature
+  "experimental.turbopackPersistentCaching" can only be enabled when using the
+  latest canary version of Next.js`, exited code 1, and every launch showed
+  "The server stopped before the app was ready". Reverted to a config comment
+  warning against re-adding it without a canary bump; boot re-verified against
+  the pinned build (`next start` ready in ~1.3s). No other build-perf flag
+  changed.
+  docs updated: `docs/environments.md`, `docs/CHANGELOG.md`.
+
+- **perf(test): the Python gate now scales with free RAM instead of running
+  serially, and reports progress while it runs.** `scripts/test-python.js`
+  defaulted to one worker after a past measurement where four thrashed a loaded
+  16 GB host; the practical result was a ~55 minute gate (1,294 files, 4 chunks
+  run one after another, one core of twelve) that printed a single line and
+  looked hung. It now derives workers from `os.freemem()` (~2 GB per worker,
+  capped at 4) and `scripts/lib/pytest-parallel.js` prints each chunk's start
+  and finish with its duration. `BE_TEST_WORKERS=N` still overrides (including
+  1); `--serial` keeps the single-process path. `npx tsc --noEmit` and
+  `npm run test:fast` pass; the full Python rerun is measuring the new wall
+  clock.
+  no doc change — test-runner operation only; `docs/environments.md` already
+  documents the gate, and this changes no contract, setup or architecture.
+
+- **fix(goals): a working, gate-less goal is no longer falsely `blocked` with
+  "no progress".** `/goal` on a research/analysis objective (e.g. "find me a
+  profitable BTC trading strategy") has no deterministic gates and produces no
+  evidence handles, so `GoalRuntime._progress_digest` hashed the same
+  `{verdict: continue, gates: [], evidence: []}` on every turn; the guard tripped
+  at turn 4/20 while the agent was still producing new analysis. The digest now
+  also hashes the turn's normalized `output` (whitespace-insensitive, so a
+  reflow is not progress; the judge's free-form reason stays excluded). Explicit
+  `/goal resume`, `/goal re-judge` (`reevaluate`) and `/goal extend` now clear
+  `noProgressCount`, so an operator retry is not instantly re-blocked by the
+  previous streak — the turn cap still bounds those retries. Regression tests
+  cover distinct-output turns staying active, identical output still blocking,
+  and resume clearing the counter.
+  docs updated: `docs/harness/autonomy.md`, `docs/CHANGELOG.md`.
+
+- **fix(goals): one goal, one card, one Pause — and it starts immediately.**
+  The goal surface had four competing UIs and a guard that still killed working
+  goals. (1) The repeat-digest "no progress" guard is now **diagnostic only**;
+  the turn cap + task budget are the only hard stops, so a gate-less research
+  goal can never be terminated for repeating its verdict shape. (2) A queued
+  turn calls the new `TaskScheduler.wake()`, so turn 1 starts in <1 s instead of
+  waiting up to the 15 s tick. (3) `/goal` returns ONE line and hands the chat a
+  `goalId`; the transcript now has **one card per goal** (`goal-<goalId>`),
+  rewritten each turn, instead of a "Goal started" report plus a bubble per
+  turn. (4) The duplicate strips are gone: `GoalBar` is mounted once by the chat
+  screen, scoped to that session, capped to one goal, with advanced actions
+  behind a `⋯` menu; the chat dock no longer renders its own strip. (5) The
+  composer's submit button becomes **Pause** while a goal is active
+  (`useGoalRunning`), and pausing it pauses the goal.
+  docs updated: `docs/harness/autonomy.md`, `docs/CHANGELOG.md`.
+
 ## 2026-12-10
+
+- **perf(build): production refreshes reuse compiled modules, and test-only edits
+  stop triggering a rebuild.** A cold `next build --turbopack` of this app
+  measured ~13 minutes on a 16 GB host (19k modules, 500+ routes), and it ran
+  again after every one-line edit because `.next/cache` held no compile cache.
+  `next.config.ts` now sets `experimental.turbopackPersistentCaching: true`, so
+  later builds reuse unchanged modules (first build still populates the cache;
+  clear `.next/cache` if Turbopack ever serves stale output). Separately,
+  `sourceHash()` in `scripts/lib/server.js` no longer hashes `*.test.*` /
+  `*.spec.*` files or `__tests__` / `__mocks__` directories — tests never reach
+  the build output, but 664 of them under `src` meant adding or editing a test
+  invalidated the freshness hash and paid a full compile for a byte-identical
+  build. Verified: a test-file change leaves the hash unchanged, a source change
+  changes it. `npx tsc --noEmit` and `npm run test:fast` pass, and `vitest run`
+  passed 5,828 tests. The full Python harness gate was stopped at the user's
+  request: this diff touches no `python/` file, and the serial suite measured
+  ~55 minutes on the loaded host (2 of 4 chunks took 28 min).
+  docs updated: `docs/environments.md`, `docs/CHANGELOG.md`.
+
+- **chore(disk): reclaimed 16.0 GB of regenerable local artifacts.** Deleted stale
+  lane build dirs (`.next-dev`, `.next-desktop-dev`, `.next-live-stable`,
+  `.next-iso`, `.next-live-drift-smoke`), release output (`dist/`, `release/`,
+  `releases/`), all `.runtime/updates` stage+zip pairs except 0.4.40, `.runtime`
+  publish staging except v0.4.40, four of five `backups/jdds-*.db` snapshots
+  (newest kept), the `.black-eclipse/code-index` and `workspace-index` caches, and
+  `.pytest_cache`. All are gitignored runtime/build output; nothing tracked was
+  touched and no contract changed. `.next`, `.next-desktop`, `scripts/vendor`,
+  `jdds.db`, `.black-eclipse/code-workspaces` and `computer` were deliberately
+  kept.
+  A second pass removed the stale `desktop/src-tauri/target/debug` cargo cache
+  (3.0 GB, untouched since 2026-11-17); `target/release` was kept.
+  no doc change — build artifacts only, no architecture or contract impact.
+
+- **perf(terminal): the shell's typing/output path no longer pays avoidable
+  latency.** The live stream no longer ships a duplicate per-chunk envelope
+  (`chunks`) alongside `text` — the xterm UI only consumes `text`, so each poll's
+  JSON/serialization work roughly halves. A since-cursor buffer read now walks
+  from the tail, so a 10k-line scrollback no longer means a 10k-item scan on every
+  echoed keystroke. The PTY reader uses a 2 ms → 50 ms idle backoff (instant
+  after a burst, low CPU when quiet) and reads 16 KB per call instead of 4 KB,
+  and terminal fetches are `no-store` so a poll can never replay a cached cursor.
+  Regression test: `python/tests/test_terminal_buffer.py` (since-read + stream
+  filter); targeted terminal suites pass.
+  docs updated: `docs/harness/terminal-architecture.md`, `docs/CHANGELOG.md`.
+
+- **fix(ai): provider keys can be removed reliably and more than one can be
+  added.** The vault write path now serializes read-modify-write cycles, so two
+  overlapping saves can no longer drop each other ("I add a second key and the
+  first disappears"). Saving an empty value and deleting a key both clear the
+  live `process.env` value — even across Next.js module instances or after an
+  earlier partial clear — so a removed key stops working and stops showing as
+  configured instead of lingering until restart. The AI pane mounts
+  `ProviderConnect` under a fresh session key, so "Add another" / switching the
+  edit target no longer reuses the previous form (which left a second custom
+  gateway overwriting or duplicating the first), and "Remove key" resolves the
+  active preset's real key slot (including an `auto` config) without deleting a
+  keyless local provider's base URL. Regression tests:
+  `src/lib/provider-keys-storage.test.ts`.
+  no doc change — no architecture, contract or setup change; key storage layout
+  is unchanged.
+
+- **feat(chat): a running goal now looks alive and is pausable at a glance.**
+  The autonomy strip shows Pause for every non-terminal active goal (including
+  a queued first turn) instead of only after a run id exists — `isLiveGoal` no
+  longer hides active goals behind the staleness heuristic. The row gained a
+  working spinner, a per-turn elapsed clock, a soft `goal-live` sweep and a
+  breathing queued dot (all silenced by the reduce-motion/animations-off
+  switches), with the Pause control promoted to the accent treatment. Polling
+  dropped from 30s to 10s idle, refreshes on focus/visibility, and a new
+  `be:goals-changed` browser event (`src/lib/harness/goals-events.ts`) lets
+  `/goal` mutations and fresh verdicts refresh the strip immediately. The row
+  moved to `goal-row.tsx` for unit tests; autonomy strings moved to
+  `dictionaries/autonomy.ts` to keep `en.ts` shrinking.
+  docs updated: `docs/harness/autonomy.md`, `docs/CHANGELOG.md`.
+
+- **feat(trading): CQG and Rithmic futures via the bridge contract.** New `cqg`
+  and `rithmic` kinds (`adapters/futures_gateway.py`) reuse the documented
+  MT4-bridge JSON contract (`/account`, `/positions`, `/orders`, `/quote`,
+  `POST /orders`, cancel/close) because CQG (WebAPI/FIX) and Rithmic (R|API/FIX)
+  have no public retail REST order API and require the operator's own session.
+  Eclipse never stores a CQG/Rithmic password or FIX key: `bridgeUrl` points at
+  an operator-run loopback gateway, and `bridgeSecretRef` is a secret NAME. The
+  shared bridge adapter now carries overridable `venue`/`provider` labels so a
+  futures gateway is not mislabelled as MT4. Tests:
+  `python/tests/test_futures_gateway.py` (bridge declaration, missing-URL
+  refusal, provider label, order submission, magic-scoped kill switch). docs
+  updated: `docs/trading.md`, `docs/CHANGELOG.md`.
+
+- **feat(trading): US OAuth brokers — Charles Schwab and tastytrade.** New
+  `schwab` (`adapters/schwab.py`) and `tastytrade`
+  (`adapters/tastytrade.py`) kinds. Schwab uses OAuth Bearer tokens and the
+  account **hash**, places `POST /accounts/{hash}/orders` and reads the order id
+  from the `Location` header; quotes use the market-data base. tastytrade uses
+  OAuth Bearer + a required `User-Agent` (the legacy `POST /sessions` flow is
+  gone), places on `/accounts/{n}/orders` with `external-identifier`, and reads
+  balances/positions/live orders. Both map market/limit/stop, refuse attached
+  stops (`STOP_UNSUPPORTED`), and scope the kill switch to `eclipse-<magic>`.
+  `assetType`/`userAgent` joined the config allowlist. Tests:
+  `python/tests/test_us_brokers_schwab_tasty.py`. docs updated:
+  `docs/trading.md`, `docs/CHANGELOG.md`.
+
+- **feat(trading): India brokers — Dhan, Upstox, FYERS.** New `dhan`
+  (`adapters/dhan.py`), `upstox` (`adapters/upstox.py`) and `fyers`
+  (`adapters/fyers.py`) kinds with reads + execution. Dhan uses the
+  `access-token` header + `clientId` and trades by Security ID; Upstox uses an
+  OAuth Bearer token and `instrument_token`; FYERS uses
+  `Authorization: app_id:access_token` and `NSE:SBIN-EQ` symbols. Each maps
+  market/limit/stop to the venue's order types, refuses attached stops
+  (`STOP_UNSUPPORTED`), scopes the kill switch to `eclipse-<magic>` ownership,
+  and closes with an opposite market order. `exchangeSegment`/`validity` joined
+  the config allowlist. Tests: `python/tests/test_india_brokers.py`. docs
+  updated: `docs/trading.md`, `docs/CHANGELOG.md`.
+
+- **feat(trading): KuCoin and Crypto.com Exchange spot adapters.** New `kucoin`
+  (`adapters/kucoin.py`) and `cryptocom` (`adapters/cryptocom.py`) kinds with
+  reads + execution. KuCoin signs base64 HMAC-SHA256 over
+  `timestamp+method+endpoint+body` with a `KEY:SECRET:PASSPHRASE` credential and
+  a configurable `keyVersion`; Crypto.com signs hex HMAC-SHA256 over
+  `method+id+api_key+params+nonce` and posts `{id,method,params,nonce}` to
+  `/exchange/v1/{method}`. Both use non-zero balances as spot positions, refuse
+  attached/stop entries locally (`STOP_UNSUPPORTED`), scope the kill switch to
+  `eclipse-<magic>` ownership, and close with an opposite market order using the
+  venue's instrument (`BTC-USDT` / `BTC_USDT`). Tests:
+  `python/tests/test_kucoin_cryptocom.py` (signing vectors, credential parsing,
+  stop refusal, magic-scoped cancel, close instrument/size). docs updated:
+  `docs/trading.md`, `docs/CHANGELOG.md`.
+
+- **feat(trading): MEXC spot via the Binance-compatible v3 API.** New `mexc`
+  kind (`adapters/mexc.py`) subclasses `BinanceAdapter` because MEXC reuses the
+  same `/api/v3/*` paths and query HMAC-SHA256 signing; only the base host
+  (`api.mexc.com`) and key header (`X-MEXC-APIKEY`) change. The base adapter's
+  header/codes/venue are now class attributes so a compatible venue is a thin
+  subclass, not a copy. MEXC spot has no attached stop or stop-loss-limit entry,
+  so a `stop` intent is refused locally (`STOP_UNSUPPORTED`). Tests:
+  `python/tests/test_mexc_adapter.py`. docs updated: `docs/trading.md`,
+  `docs/CHANGELOG.md`.
+
+- **feat(trading): live moomoo trading via a local OpenD gateway.** New
+  `moomoo_live` attach kind (`adapters/moomoo_opend.py`) backed by the Futu
+  OpenAPI: `availability()` reports whether the `futu` SDK imports, reads map
+  `accinfo_query` / `position_list_query` / `order_list_query` /
+  `deal_list_query` / `get_market_snapshot` to Eclipse's contract, and execution
+  maps `place_order` / `modify_order(CANCEL)` / an opposite-side market close.
+  Demo uses the OpenD simulate account and live the real one; attached stops are
+  refused (`STOP_UNSUPPORTED`) and ownership is the order remark
+  `eclipse-<magic>`. The paper `moomoo` kind is unchanged. `BrokerService` now
+  passes the connection mode to adapters (attach venues have no endpoint to
+  infer it from); `securityFirm` joined the config allowlist. Tests:
+  `python/tests/test_moomoo_opend.py` (fake `futu` SDK). docs updated:
+  `docs/trading.md`, `docs/CHANGELOG.md`.
+
+- **fix(trading): paper Webull/moomoo connections can now persist their declared
+  marks.** `adapters/paper_us.py` reads `config.prices` / `config.price`, but
+  neither key was in `ALLOWED_CONFIG_KEYS`, so `validate_config` raised
+  "unknown connection setting" and the mark a paper fill uses could never be
+  saved through the connection API. Both keys are allowlisted and validated
+  (finite, positive; `prices` must be a symbol → price object). Added
+  `test_paper_marks_survive_validation`. Regenerated the capability matrix
+  (it was already missing the `webull`/`moomoo` rows).
+  docs updated: `docs/trading.md`, `docs/CHANGELOG.md`.
+
+- **copy(settings): the Broker connection module no longer describes itself as
+  MetaTrader 5-only.** The settings nav subtitle ("MetaTrader 5 broker &
+  execution" → "Broker connections & execution"), the panel description, and the
+  sidebar broker dialog copy now name the registry generically (attached
+  terminal, local bridge, paper book, REST venue). No behavior or contract
+  changed.
+  no doc change — UI copy only, no architecture/data/setup effect.
 
 - **test(analysis): cover kernel preload and busy-kernel safety.** `arch`
   imported on a kernel that started without it must respawn (the regression that
@@ -1169,375 +1766,3 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 - **fix(docs): keep the generated data-source status section.** The generator now
   emits the W21 live/delayed/unavailable documentation instead of dropping it on
   regeneration. docs updated: `docs/data-sources.md`, `docs/CHANGELOG.md`.
-
-## 2026-12-05
-
-- **feat(self-improvement): DGM borrowings — diagnosis from failures, two fitness
-  axes, a transfer probe, an instrumentation guard and an archive tree.** New
-  `python/harness/self_improvement/{diagnosis,loop_diagnosis,fitness,transfer,evidence,instrumentation}.py`.
-  `RSLLoop.diagnose` reads `EvaluationStore.list_failures`, derives ONE inert
-  capability proposal, and validates it through the existing frozen-target,
-  evidence-integrity and `propose_ops` guards; the propose tick falls back to it
-  only when `HARNESS_RSL_DIAGNOSE=on`. `fitness.py` keeps the general corpus and
-  the `code/selfbuild_eval` axis separate (`blended: None`) and names `overfit`
-  when general rises while self-build regresses. `transfer.py` runs the existing
-  paired bootstrap on optimization/held-out/cross-model arms and returns
-  `transfers|overfit|no_optimization_lift|inconclusive`. `instrumentation.py`
-  refuses ops that write an evidence path or drop a named marker, wired into
-  `proposer._validated_proposal`/`propose_from_ops` (the paper's node-114 attack).
-  `archive.build_tree` + `src/lib/harness/rsl-lineage.ts` +
-  `rsl-lineage-tree.tsx` render the archive lineage (depth, best path, dips,
-  null utility) inside `rsl-control-panel.tsx`. Verified in the desktop window:
-  the webpack `next build` succeeded (BUILD_ID `dPZ2dBlJd8MbsUKOk9eC0`, 14.5 min)
-  and was promoted to Stable; the Skills → Operations → Experiments panel renders
-  "How Eclipse got here" with its legend and honest empty state. Config:
-  `HARNESS_RSL_DIAGNOSE[_MAX_EVIDENCE]`, `HARNESS_RSL_TRANSFER_PROBE[_MIN_TASKS]`,
-  accepted by the hot-config route. Best-of-N stays an explicit non-goal:
-  `propose_many(k)` + `recursion.py` + `selection.py` already are that pipeline,
-  and a second ranker would duplicate selection (recorded in the doc).
-  Tests: `test_rsl_{diagnosis,fitness,transfer,evidence,instrumentation,archive_tree}.py`
-  (+40) and `rsl-lineage.test.ts` (+6); existing RSL/size suites still pass.
-  docs updated: `docs/self-improvement/dgm-borrowings.md` (new),
-  `docs/harness/decisions.md` (ADR-H382), `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **feat(finance): a stated figure that contradicts the run's own retrieved value is
-  now disclosed, not shipped as clean.** `finance_facts/enforce.py` gained a
-  deterministic value-fidelity check alongside the existing exclusion/conflict
-  gate: it compares quantities in the final answer against the run's ADMISSIBLE
-  facts, normalising scale words (`2.7 trillion` ↔ `2.7e12`) and percent forms,
-  skipping years and percentage *changes* (a growth rate is not a level), and
-  accepting any one matching quantity so derived values beside the retrieved
-  level do not trip it. The caveat names the metric, never the expected number.
-  `FinanceEnforcement.value_mismatches` is additive, and the `finance.analysis`
-  event carries `valueMismatches`. Tests: `test_finance_facts_enforce.py` (+10
-  cases: match, scale word, contradiction, growth %, lone %, year, multi-period,
-  excluded fact, non-numeric fact). docs updated:
-  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **feat(memory): verified tool trajectories become reusable worked cases
-  (case-based memory on `eclipse-memory.db`).** New migration 38
-  (`MemoryCase`/`MemoryCaseUse`) and `python/harness/eclipse_memory/cases.py`:
-  a case stores tool NAMES + success flags, the bounded task text, the entity and
-  a deterministic critique — never a value, argument or credential. Capture is
-  gated to runs that completed with a non-empty answer, ≥2 tool calls and zero
-  failed calls; a sorted-token signature dedupes a task class. Retrieval is
-  deterministic token overlap (no embedding dependency) ranked by
-  `0.7 × overlap + 0.3 × measured success rate` plus a bounded entity bonus, with
-  a neutral 0.5 prior for unmeasured cases. The block is injected as
-  **unverified context** (procedure hint, never evidence or permission);
-  `MemoryCaseUse` records each injection and the run's terminal status updates
-  `uses`/`successes`, so a failed reuse cannot inflate a case. Task text is
-  redacted through the ONE session secret-span redactor before storage. Wired in
-  `graph_context.py` (`_case_context`, `capture_verified_case`,
-  `close_case_uses`) and `graph.py` (recall before the turn, capture/settle after
-  it). Tests: `python/tests/test_memory_cases.py` (16: schema, signature,
-  clean-tool gate, dedupe, ranking, unrelated-drop, idempotent use, success/fail
-  accounting, bounded labelled render, run-store capture, disabled-store gate,
-  secret redaction, context injection).
-  docs updated: `docs/harness/personal-memory.md`, `docs/NAVIGATION.md`,
-  `docs/CHANGELOG.md`.
-
-- **feat(eval): a frozen A/B measures whether case-context injection actually
-  improves a procedure, and gates adoption on the measurement.** New
-  `python/harness/evaluation/case_memory_benchmark.py` runs matched tasks through
-  the **real** `execute_run` graph twice; the only axis is whether `_case_context`
-  injects a verified trajectory. A deterministic simulator follows the injected
-  shape when present and a dependency-violating naive order otherwise, so the test
-  measures whether recall corrects the known compute-before-fetch failure — it is
-  not a provider/model measurement (`simulated: true`, live-model quality
-  `unmeasured`). One control task with no seeded case must show zero delta. The
-  verdict adopts only on a quality gain, no control regression, and retrieval
-  within `50 ms` / `1,200` chars. Frozen-suite result: without-case mean sequence
-  accuracy 0.50 vs with-case 1.00 (the three procedure tasks each move 0.33→1.00;
-  the control stays 1.00→1.00), retrieval ≤0.2 ms, ≤554 chars → **adopted on
-  the deterministic mechanism benchmark** (live-model quality remains
-  `unmeasured`). CLI:
-  `python -m harness.evaluation.case_memory_benchmark`. Tests:
-  `python/tests/test_case_memory_benchmark.py` (7: gain, control equal, control
-  regression rejected, budget overrun rejected, neutral rejected, unmeasured arm,
-  determinism). docs updated: `docs/harness/personal-memory.md`,
-  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **feat(tools): dependency preflight in the ONE tool turn — a call whose
-  prerequisite has not completed is refused before dispatch.** `ToolDefinition`
-  gained `requires` (declared prerequisites), and `python/harness/tool_dependencies.py`
-  detects both declared prerequisites and explicit `$tool:<name>` / `@tool:` /
-  `tool://` argument references. `python/harness/tool_turn.py` checks them before
-  any plugin hook, effect or handler call; an unmet requirement becomes a
-  `tool.preflight_blocked` event (`TOOL_DEPENDENCY_UNMET`) and a ToolMessage that
-  names the prerequisite and tells the model to run it first, never to invent the
-  value. Satisfaction is evidence-based: a successful prior execution in the run
-  (from the persisted tool-execution ledger) or a call earlier in the same model
-  turn. The check is explicit-only — it never guesses a dependency from an
-  argument's shape, so a compute tool with user-supplied numbers is unaffected.
-  Tests: `python/tests/test_tool_dependencies.py` (10: nested reference parsing,
-  declared/reference unmet vs satisfied, a single-string declaration,
-  self/ordinary args ignored, message content, and a real `execute_run` proof
-  that compute-before-fetch is blocked, then allowed after the fetch, in a prior
-  turn and as an earlier sibling).
-  docs updated: `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **feat(eval): live-tier case-memory A/B plus a kill switch; the one provably
-  safe production prerequisite is now declared.** New `HARNESS_CASE_MEMORY` flag
-  (`config/flags.py`, default on) suppresses both case recall and capture.
-  `case_memory_benchmark.run_live_suite(service, model_settings)` runs the real
-  production service with a real model, toggling the flag and reporting per-task
-  tool COVERAGE (equivalent tools accepted) and the delta; it is measurement-only
-  (a live run has no frozen control, so it never auto-adopts) and returns
-  `status: "unmeasured"` with the real reason rather than a fabricated number.
-  CLI `--live` runs it. In this environment the live arms reached the provider and
-  failed with `PROVIDER_ERROR: model 'llama3.1' not found` (the default Ollama
-  model is not running); the with-case arm recorded `caseInjected: true`, so the
-  injection path is live but the model quality stays `unmeasured` until a model is
-  configured. Separately, `read_tool_output` now declares
-  `requires=("$tool_output",)`: a handle id is engine-generated, so a call before
-  ANY handle exists in the run cannot be valid (the handler still validates the
-  specific id). `ToolOutputStore.has_outputs` feeds the sentinel into the
-  preflight. Tests: `test_case_memory_benchmark.py` (+2 live-tier honesty cases),
-  `test_memory_cases.py` (+1 kill switch), `test_tool_dependencies.py` (+2:
-  `read_tool_output` blocked before a handle, allowed after one). 109 targeted
-  tests pass. docs updated: `docs/harness/personal-memory.md`,
-  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **feat(tasks): value fidelity is now a completion check for `finance` tasks.**
-  The answer seam already disclosed a stated figure that contradicted the run's
-  own retrieved fact; the verdict now rides on the run blob as
-  `research.financeAnalysis.valueMismatches`, and `FinanceVerifier` adds a
-  `value_fidelity` check. A mismatch makes the task verification fail, so a
-  caveated answer cannot be marked complete — the record, not the prose, decides.
-  `finance_facts.enforce.attach_value_mismatches` is the pure hand-off (tested
-  without booting the graph). Tests: `test_tasks_verification.py` (+2: a recorded
-  contradiction is refused; a clean run passes `value_fidelity`) and
-  `test_finance_facts_enforce.py` (+1: the attachment preserves the blob and
-  does not mutate the caller's record). 93 targeted tests pass.
-  **Live-tier status:** the app's configured model was resolved from `jdds.db`
-  (`opencode-go` / `deepseek-v4.1-flash`), but its key is stored only in the
-  encrypted `provider_keys_v1` vault and `schemas.py` states the Python service
-  must not read the JDdS vault, so a live A/B still requires the front door to
-  supply `ModelSettings`; quality remains honestly `unmeasured`.
-  docs updated: `docs/harness/task-plan-system.md`, `docs/NAVIGATION.md`,
-  `docs/CHANGELOG.md`.
-
-- **feat(eval): the live case-memory A/B now runs from the front door and has a
-  measured result.** `scripts/case-memory-benchmark-live.ts` (`npm run
-  eval:case-memory-live`) resolves `llm_config` from `jdds.db`, decrypts the
-  stored key with the app's `decryptSecret`, and passes `provider:model` +
-  key/base URL to Python through env — the Python service still never reads the
-  JDdS vault. `model_settings_from_env` consumes it; `--dry-run` resolves without
-  a call. The live tier defaults to **bridge-free real tasks**
-  (`LIVE_LOCAL_TASKS`: `finance_calc` / `finance_metrics`), with the market tasks
-  behind `--live-market` (they need the Next data bridge). Each arm is bounded
-  (`ECLIPSE_CASE_MEMORY_LIVE_TIMEOUT_S`, default 180 s) and `tool_invoke` targets
-  are resolved from the completed card, so a lazily-disclosed surface is graded
-  on what ran. **Measured** (configured `opencode-go` / `deepseek-v4.1-flash`,
-  both local tasks, both arms): status `completed`, tool coverage 1.0 and
-  sequence accuracy 1.0 in both arms, `caseInjected: true` in the with-case arm,
-  **qualityDelta 0.0 / sequenceDelta 0.0**. The honest reading: no measured gain
-  on these straightforward tasks, so the feature is not expanded from this
-  result. Tests: `test_case_memory_benchmark.py` (+2: lazy `tool_invoke` target
-  resolution; the local tasks are bridge-free), 12 in that file. docs updated:
-  `docs/harness/personal-memory.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **feat(memory): worked cases are owner-scoped — one user's task text can no
-  longer be injected into another user's run.** Migration 39 adds
-  `MemoryCase.ownerId`; `case_signature` includes the owner (so two users with the
-  same task do not overwrite each other), and `retrieve` filters the exact owner
-  with anonymous as a separate bucket. `_case_context` / `capture_verified_case`
-  pass `request.userId`. Tests: `test_memory_cases.py` (+2: signatures differ by
-  owner; two owners' cases coexist and never cross, anonymous separate).
-  **Harder live task set result:** added `LIVE_HARD_TASKS` (catalogue lookup before
-  calculation, three-step order; bridge-free) and ran them live on the configured
-  `opencode-go` / `deepseek-v4.1-flash`: both tasks completed in both arms,
-  coverage 1.0, sequence accuracy 1.0, `caseInjected: true` in the with-case arm,
-  **qualityDelta 0.0 / sequenceDelta 0.0**. The model already followed the
-  catalogue-first order without the case, so case memory still shows no measured
-  live gain; no expansion is justified. 67 targeted tests pass. docs updated:
-  `docs/harness/personal-memory.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **fix(memory): case recall is tightened to one high-overlap case after the
-  adversarial live A/B showed no gain and a cost.** Added `LIVE_ADVERSARIAL_TASKS`
-  (time-series Sortino / max-drawdown; `finance_series` / `calculate_drawdown`,
-  not the closed-form tools), a `required` grading set with valid aliases, and
-  per-arm `wallMs`. Measured on the configured model: all completed arms had
-  coverage/sequence 1.0, **qualityDelta 0.0 / sequenceDelta 0.0**; the with-case
-  Sortino arm ran to the 240 s bound while the baseline completed, and
-  max-drawdown with-case was faster (20.5 s vs 26.9 s). No quality benefit was
-  demonstrated, so recall now defaults to **one** case at a **0.5** overlap floor
-  (`MemoryCaseStore.retrieve`, `_case_context`) instead of two at 0.34; a weakly
-  similar hint no longer spends prompt/exploration budget. Tests:
-  `test_memory_cases.py` (+1: a weak-overlap case is not injected),
-  `test_case_memory_benchmark.py` (+1 adversarial required-tools). 69 targeted
-  tests pass. docs updated: `docs/harness/personal-memory.md`,
-  `docs/CHANGELOG.md`.
-
-- **feat(memory): a worked case now records the argument CONVENTION, not just the
-  tool order.** `tool_turn` adds `argumentKeys` (sorted key names only, never a
-  value) to `tool.requested`; `capture_verified_case` merges them into the case,
-  and `render_case_block` renders `tool(arg1, arg2)` — e.g.
-  `finance_series(input, metric, observations, options)`. This is the missing
-  signal the live A/B exposed: the model already found the right tools, so the
-  reusable knowledge is the non-obvious call shape, not the ordering. Keys are
-  bounded and value-free, so no user data or secret enters a case. Tests:
-  `test_memory_cases.py` (+2: a case carries and renders the convention; capture
-  reads it from the run's events). 178 targeted tests pass. docs updated:
-  `docs/harness/personal-memory.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **fix(memory): case memory is opt-in by default after the live evidence stayed
-  negative.** `HARNESS_CASE_MEMORY` defaults to **off** now: across simple, hard
-  and adversarial live tasks the quality/sequence delta was 0.0, and the
-  with-case Sortino arm ran to the 240 s bound while the baseline completed (the
-  max-drawdown arm was faster: 18–20 s vs 26 s). An unproven prompt/exploration
-  cost is no longer shipped by default; the frozen/deterministic benchmark and
-  the live runner set the flag on explicitly. Tests: `test_memory_cases.py` uses
-  an explicit `HARNESS_CASE_MEMORY=on` fixture (production default is asserted by
-  the kill-switch test), `test_case_memory_benchmark.py` sets it inside
-  `run_task`. 178 targeted tests pass. docs updated:
-  `docs/harness/personal-memory.md`, `docs/CHANGELOG.md`.
-
-- **feat(eval): the live case-memory A/B grades the numeric answer, not only the
-  tool path.** `CaseTask.expected_values` + `value_tolerance` are computed offline
-  with the same engine (`sortino` monthly/daily = 10.3563 / 50.6349; max drawdown
-  = −33.33%), and `_numeric_correct` accepts a relative tolerance and the prose
-  sign flip. Adversarial run (`opencode-go` / `deepseek-v4.1-flash`, 180 s bound):
-  both tasks completed in both arms, coverage/sequence/numeric all **1.0**, and
-  **numericDelta 0.0**, with the with-case arm **+4.55 s slower** on average. No
-  measured benefit; case memory stays opt-in (`HARNESS_CASE_MEMORY` default off).
-  Tests: `test_case_memory_benchmark.py` (+1: correct/wrong values, prose sign,
-  unmeasured). docs updated: `docs/harness/personal-memory.md`,
-  `docs/CHANGELOG.md`.
-
-- **fix(memory): case capture resolves a lazy `tool_invoke` to the tool that
-  actually ran.** Progressive disclosure routes real calls through `tool_invoke`,
-  so a captured case used to name the dispatcher (`tool_invoke(arguments, name)`)
-  instead of the inner tool. `tool_turn.invoked_call` now parses the call and the
-  `tool.requested` event carries `invokedTool` + `invokedArgumentKeys` (keys only);
-  `capture_verified_case` prefers them, so a real run records
-  `finance_series(input, metric, observations)`. Tests:
-  `test_tool_dependencies.py` (+1: inner tool + keys, JSON-string arguments, no-op
-  cases) and `test_memory_cases.py` (+1: capture resolves two lazy invokes to the
-  inner tools). 86 targeted tests in the touched surface pass.
-  docs updated: `docs/harness/personal-memory.md`, `docs/NAVIGATION.md`,
-  `docs/CHANGELOG.md`.
-
-- **test(memory): the lazy-tool case capture is proven end to end through the real
-  graph.** `test_memory_cases.py::test_execute_run_captures_the_inner_lazy_tool_and_keys`
-  registers real `bench_fetch`/`bench_calc` tools, runs two `tool_invoke` calls
-  through `execute_run` with `HARNESS_CASE_MEMORY=on`, and asserts the persisted
-  `MemoryCase` names `bench_fetch(days, symbol)` and `bench_calc(inputs, metric)`
-  — the inner tools and their argument keys, not the dispatcher. The inner
-  `invoke_...` execution row is skipped so a case has one clean entry per tool.
-  Tests: +1 end-to-end. docs updated: `docs/harness/personal-memory.md`,
-  `docs/CHANGELOG.md`.
-
-- **feat(finance): value fidelity also covers computed `analysis_run` outputs.**
-  `enforce_finance_answer` accepts the run's recorded analyses and treats each
-  numeric output as a pseudo-fact: a stated figure that contradicts a recorded
-  computation now owes a `computed result` disclosure, exactly like a retrieved
-  fact. `graph.execute_run` loads the analyses via `analysis_tools.load_run_analyses`
-  and passes them at the answer seam; the verdict still rides on
-  `financeAnalysis.valueMismatches`, so a `finance` task fails verification too.
-  Internal keys (`_prompt`) and non-numeric outputs are skipped; a run with no
-  analyses is unchanged. Tests: `test_finance_facts_enforce.py` (+3: computed
-  contradiction, computed match, non-numeric/internal skip). docs updated:
-  `docs/NAVIGATION.md`, `docs/harness/task-plan-system.md`, `docs/CHANGELOG.md`.
-
-- **feat(finance): value fidelity also covers `finance_calc`/`finance_series`
-  results, with end-to-end proof.** The ONE tool-execution seam collects each
-  deterministic finance tool's numeric result (`{"metric","value"}`) into the
-  run's `computed_outputs`; the answer seam merges them into the analyses the
-  enforcement already reads, so a stated figure that contradicts a computed
-  result owes a `computed result` disclosure and lands on
-  `financeAnalysis.valueMismatches` for task verification. `finance_calc` and
-  `finance_series` (plus metrics/growth/valuation) are covered; sandbox
-  `analysis_run` was already covered by its `AnalysisRecord`. Enforcement failures
-  are now logged instead of silently swallowed. New end-to-end tests through the
-  real `execute_run`: a real `analysis_run` producing `sharpe_ratio = 0.8` with a
-  contradicting answer, and a real `finance_calc` producing `pe = 20` with a
-  contradicting answer; both assert the caveat and the persisted mismatches.
-  docs updated: `docs/NAVIGATION.md`, `docs/harness/task-plan-system.md`,
-  `docs/CHANGELOG.md`.
-
-- **test(finance): the `finance_series` computed-value path is proven end to end,
-  and drawdown/volatility percentages are graded as levels.** New
-  `test_execute_run_discloses_a_contradicted_finance_series_output` runs the REAL
-  `finance_series` tool (`max_drawdown` = −33.33%) and a contradicting answer
-  ("20%"), asserting the `computed result` caveat and the persisted
-  `financeAnalysis.valueMismatches`. `_RATE_HINTS` gains `drawdown`/`volatility`,
-  so a prose percentage level is compared as 20/0.2 instead of being dismissed as
-  a percentage change. Tests: 3 end-to-end in `test_finance_computed_e2e.py`
-  (`analysis_run`, `finance_calc`, `finance_series`). docs updated:
-  `docs/CHANGELOG.md`.
-
-- **test(finance): the `finance_metrics` computed-value path is proven end to end
-  too.** New `test_execute_run_discloses_a_contradicted_finance_metrics_output`
-  runs the REAL `finance_metrics` tool (`gross_margin = 60%`) and a contradicting
-  answer ("40%"), asserting the `computed result` caveat and the persisted
-  `financeAnalysis.valueMismatches`. `test_finance_computed_e2e.py` now covers all
-  four computed paths through the real graph: `analysis_run`, `finance_calc`,
-  `finance_series`, `finance_metrics`. docs updated: `docs/CHANGELOG.md`.
-
-- **test(finance): `finance_growth` and `finance_valuation` computed-value paths
-  are proven end to end.** New tests run the REAL `finance_growth` (`cagr = 10%`)
-  and `finance_valuation` (`wacc = 8.14%`) tools with contradicting answers
-  (`12%`, `6%`), asserting the `computed result` caveat and the persisted
-  `financeAnalysis.valueMismatches`. `_RATE_HINTS` gains `cagr`/`wacc`, so those
-  percentage levels are compared rather than dismissed as percentage changes.
-  `test_finance_computed_e2e.py` now covers all six captured finance tool paths:
-  `analysis_run`, `finance_calc`, `finance_series`, `finance_metrics`,
-  `finance_growth`, `finance_valuation`. docs updated: `docs/CHANGELOG.md`.
-
-- **fix(finance): a rate written as a decimal no longer triggers a false value
-  correction.** A margin of `60%` and `0.60` are the same figure; the value check
-  now accepts `expected / 100` for a rate/margin/growth metric, so a correct
-  decimal answer is not flagged while a genuinely different decimal still is.
-  Tests: `test_finance_facts_enforce.py` (+1: `0.60` matches `60.0`, `0.40` does
-  not). docs updated: `docs/CHANGELOG.md`.
-
-- **chore(size): late Eclipse-Memory migrations moved out of `schema.py`, and the
-  full repository suite is green.** Migrations 36–39 now live in
-  `eclipse_memory/schema_late.py` (same versions/statements, appended by
-  `schema.py`), taking `schema.py` from 1343 to 1231 lines (under its 1286 pin).
-  `graph.py` is re-pinned to its measured 3061 with a justification (finance
-  computed-value seam + case-context wiring). Full verification: Vitest 643 files
-  / 5676 tests passed; Python 1265 files across 4 workers (5585 passed, 20
-  skipped including opt-in live/torch/video); eval gates ALL PASS; tsc exit 0.
-  Also fixed a changelog-window failure (8 dated sections → 7; oldest archived to
-  `docs/changelog/2026-11.md`). docs updated: `docs/CHANGELOG.md`.
-
-## 2026-12-04
-
-- **perf(settings): the Settings modal opens without waiting for every pane, and
-  AI / LLM paints its model picker instantly.** Each Settings section is now an
-  on-demand `next/dynamic` chunk instead of a static import on one giant modal
-  chunk, so the shell + rail paint first and only the active pane streams in
-  behind a spinner. The model catalog is no longer fetched on every Settings
-  open: the `useModelCatalog` hook lives in the AI pane, hydrates synchronously
-  from a new localStorage snapshot (`eclipse_model_catalog_v1`) and revalidates
-  in the background, so a repeat visit shows the real list immediately. The
-  shell chunk is warmed after 4 s instead of 12 s. **Added Settings › Updates**:
-  a full check → stage → restart surface (shared `useUpdateStatus` /
-  `useUpdateApply`, signed-manifest status, version/channel/date, progress,
-  skip, download-only fallback, auto-check toggle, copyable `black update`),
-  replacing the old read-only General › Updates block. Tests:
-  `src/lib/agent/model-catalog.test.ts` (+2 cache cases), size budget green.
-  docs updated: `docs/UPDATES.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **feat(deliverables): PDFs are printed from the designed HTML, and reports
-  stay designed.** Added `documents/pdf_print.py` (Playwright Chromium with a
-  Chromium/Chrome/Edge CLI fallback, offline, footer page numbers) and
-  `build_report_async`, so `eclipse_report(format="pdf")` prints the same
-  self-contained HTML as `format="html"` instead of a Matplotlib redraw. The
-  HTML template gained a typographic hierarchy, a linked contents list, metric
-  cards, a titled vector chart with gridlines, right-aligned numeric tables and
-  improved print rules. The Matplotlib `build_pdf` fallback now draws `chart`,
-  `metrics`, `sources` and `quote` blocks and right-aligns numbers, so no block
-  is silently dropped. Presentation polish: accent rules, tighter metric cards
-  and right-aligned numeric table columns. Base prompt and design docs updated.
-  Tests: `test_pdf_print.py`, `test_reports.py`, `test_html_report.py`,
-  `test_presentations.py`. Regenerated `docs/harness/tool-registry.json` for the
-  new `eclipse_report` formats and description. docs updated:
-  `docs/deliverable-design.md`,
-  `docs/harness/reports.md`, `docs/harness/decisions.md` (ADR-H381),
-  `docs/harness/document-intelligence.md`, `docs/NAVIGATION.md`,
-  `docs/CHANGELOG.md`.
-

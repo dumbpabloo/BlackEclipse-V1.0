@@ -135,7 +135,7 @@ export default function DocumentEditor({
         <ToolButton label="Undo" disabled={!editable} onClick={() => editor.chain().focus().undo().run()}><Undo2 className="h-3.5 w-3.5" /></ToolButton>
         <ToolButton label="Redo" disabled={!editable} onClick={() => editor.chain().focus().redo().run()}><Redo2 className="h-3.5 w-3.5" /></ToolButton>
         <span className="mx-1 h-4 w-px bg-white/10" />
-        <ToolButton label="Bold" active={editor.isActive('bold')} disabled={!editable} onClick={() => editor.chain().focus().toggleBold().run()}><span className="font-bold">B</span></ToolButton>
+        <ToolButton label="Bold" active={editor.isActive('bold')} disabled={!editable} onClick={() => editor.chain().focus().toggleBold().run()}><span className="font-medium">B</span></ToolButton>
         <ToolButton label="Italic" active={editor.isActive('italic')} disabled={!editable} onClick={() => editor.chain().focus().toggleItalic().run()}><span className="italic">I</span></ToolButton>
         <ToolButton label="Heading 2" active={editor.isActive('heading', { level: 2 })} disabled={!editable} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>H2</ToolButton>
         <ToolButton label="Heading 3" active={editor.isActive('heading', { level: 3 })} disabled={!editable} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>H3</ToolButton>

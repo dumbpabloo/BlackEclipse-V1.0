@@ -9,12 +9,13 @@
 import { useState } from 'react';
 import {
   PanelLeft, GripVertical, ArrowUp, ArrowDown, RotateCcw, Keyboard, EyeOff,
+  BrainCircuit, Ghost, GitBranch, SquareTerminal,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { SectionHeader } from './settings-ui';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { DEFAULT_SIDEBAR_SECTIONS, SHORTCUT_OPTIONS, type SidebarSectionDef } from '@/lib/sidebar/config';
+import { DEFAULT_SIDEBAR_SECTIONS, SHORTCUT_OPTIONS, type NavGroup, type SidebarSectionDef } from '@/lib/sidebar/config';
 import { useSidebarConfigStore } from '@/lib/sidebar/store';
 import type { AppTab } from '@/components/layout/sidebar';
 import {
@@ -51,6 +52,8 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
 
 export function SidebarSettingsPanel() {
   const config = useSidebarConfigStore((s) => s.config);
+  const enabledModes = useSidebarConfigStore((s) => s.enabledModes);
+  const toggleModeEnabled = useSidebarConfigStore((s) => s.toggleModeEnabled);
   const toggleEnabled = useSidebarConfigStore((s) => s.toggleEnabled);
   const setShortcut = useSidebarConfigStore((s) => s.setShortcut);
   const move = useSidebarConfigStore((s) => s.move);
@@ -86,12 +89,45 @@ export function SidebarSettingsPanel() {
       <SectionHeader
         icon={PanelLeft}
         title="Sidebar Menu"
-        description="Reorder the navigation menu, hide items you don't use, and assign an F-key to jump straight to a screen."
+        description="Enable or disable workspace modes, reorder navigation items, and assign F-keys to jump straight to a screen."
       />
+
+      {/* Workspace Modes enable/disable */}
+      <div className="mb-4 rounded-2xl border border-white/10 dark:border-white/5 glass-card overflow-hidden">
+        <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-border/10">
+          <span className="text-xs font-medium text-foreground">Workspace Modes</span>
+          <span className="text-[11px] text-muted-foreground">At least one mode stays enabled</span>
+        </div>
+        <div className="p-2 sm:p-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          {([
+            { id: 'agentic' as NavGroup, label: 'Agentic', desc: 'Harness, Skills, Memory & Chat History', icon: BrainCircuit },
+            { id: 'bots' as NavGroup, label: 'Bots', desc: 'Scheduled autonomous & trading bots', icon: Ghost },
+            { id: 'graph' as NavGroup, label: 'Graph Studio', desc: 'Visual workflow editor & tables', icon: GitBranch },
+            { id: 'terminal' as NavGroup, label: 'Terminal', desc: 'Charts, Order Blocks, Portfolio & Quant', icon: SquareTerminal },
+          ]).map(({ id, label, desc, icon: Icon }) => (
+            <div
+              key={id}
+              className="flex items-center justify-between gap-3 rounded-xl border border-border/20 bg-white/[0.02] px-3.5 py-2.5"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Icon size={15} className="shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-foreground truncate">{label}</div>
+                  <div className="text-[10px] text-muted-foreground truncate">{desc}</div>
+                </div>
+              </div>
+              <Toggle
+                checked={enabledModes[id] !== false}
+                onChange={() => toggleModeEnabled(id)}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
 
       <div className="rounded-2xl border border-white/10 dark:border-white/5 glass-card overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-border/10">
-          <span className="text-[10px] tracking-normal font-bold text-muted-foreground">
+          <span className="text-[10px] tracking-normal font-medium text-muted-foreground">
             {config.sections.length} items
           </span>
           <Button

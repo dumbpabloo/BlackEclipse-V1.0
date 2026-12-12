@@ -61,7 +61,8 @@ export const TAB_META: Partial<Record<AppTab, TabMeta>> = {
 /** Tab order per menu mode. `bots` lists no sidebar sections, so its entries are
  *  declared here (bots first, then the shared agent surface). */
 export const MODE_TABS: Record<NavGroup, AppTab[]> = {
-  terminal: ['chat', 'charts', 'home', 'dashboard', 'discovery', 'portfolio', 'strategy-studio', 'investor-eye', 'journal', 'news', 'heatmap', 'economics', 'alerts'],
+  // Dashboard leads; Charts + Eclipse Agent trail the Terminal menu.
+  terminal: ['home', 'dashboard', 'discovery', 'portfolio', 'strategy-studio', 'investor-eye', 'journal', 'news', 'heatmap', 'economics', 'alerts', 'charts', 'chat'],
   agentic: ['chat', 'skills', 'memory', 'artifacts', 'tasks', 'pages'],
   bots: ['bots', 'chat', 'tasks', 'artifacts', 'memory', 'skills'],
   graph: ['chat', 'overview', 'tables'],
@@ -130,9 +131,11 @@ export function MobileBottomNav({
 
   const switchMode = (id: NavGroup) => {
     setMode(id);
-    // Dedicated modes also open their workspace, mirroring the desktop switcher.
+    // Dedicated modes open their workspace; Terminal/Agentic open their landing
+    // page only when entering the mode (re-tapping the current mode is a no-op).
     if (id === 'bots') onChangeTab('bots');
-    if (id === 'graph') onChangeTab('overview');
+    else if (id === 'graph') onChangeTab('overview');
+    else if (id !== mode) onChangeTab(id === 'agentic' ? 'chat' : 'home');
   };
 
   const itemCls = (active: boolean) => cn(
@@ -201,7 +204,7 @@ export function MobileBottomNav({
                     onClick={() => switchMode(id)}
                     aria-pressed={active}
                     className={cn(
-                      'flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-bold transition-colors touch-target',
+                      'flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-medium transition-colors touch-target',
                       active ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
@@ -214,7 +217,7 @@ export function MobileBottomNav({
 
             {more.length > 0 && (
               <div>
-                <p className="mb-2 px-1 text-[10px] font-bold tracking-normal text-muted-foreground/60">
+                <p className="mb-2 px-1 text-[10px] font-medium tracking-normal text-muted-foreground/60">
                   {t(MODE_LABEL_KEY[mode])}
                 </p>
                 <div className="grid grid-cols-3 gap-2">
@@ -227,7 +230,7 @@ export function MobileBottomNav({
 
             {/* Desktop-grade labs â€” reachable but flagged. */}
             <div>
-              <p className="mb-2 px-1 text-[10px] font-bold tracking-normal text-muted-foreground/60">
+              <p className="mb-2 px-1 text-[10px] font-medium tracking-normal text-muted-foreground/60">
                 Labs Â· best on desktop
               </p>
               <div className="grid grid-cols-3 gap-2">

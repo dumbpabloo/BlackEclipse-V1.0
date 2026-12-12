@@ -84,7 +84,7 @@ function TagEditor({ conv, onAdd, onRemove, onClose }: {
   };
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{t('sidebar.tags')}</span>
+      <span className="text-[10px] tracking-normal font-medium text-muted-foreground">{t('sidebar.tags')}</span>
       {tags.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {tags.map((tag) => (
@@ -128,7 +128,7 @@ export function ChatHistoryMenu(props: ChatHistoryMenuProps) {
       <ColorSwatches value={chat.color ?? null} onPick={(color) => { onSetConversationColor(chat.id, color); }} />
       <TagEditor conv={chat} onAdd={onAddTag} onRemove={onRemoveTag} onClose={onClose} />
       <div className="flex flex-col gap-1">
-        <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{t('sidebar.moveTo')}</span>
+        <span className="text-[10px] tracking-normal font-medium text-muted-foreground">{t('sidebar.moveTo')}</span>
         <div className="flex flex-wrap gap-1">
           <button onClick={() => { onMoveConversation(chat.id, null); onClose(); }} className={chip}>{t('sidebar.unfiled')}</button>
           {folders.map((f) => (
@@ -159,11 +159,11 @@ export function ChatHistoryMenu(props: ChatHistoryMenuProps) {
         <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-foreground">{folder.name}</span>
       </div>
       <div className="flex flex-col gap-2 px-3 py-2.5">
-        <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{t('sidebar.color')}</span>
+        <span className="text-[10px] tracking-normal font-medium text-muted-foreground">{t('sidebar.color')}</span>
         <ColorSwatches value={folder.color} onPick={(color) => { if (color) onSetFolderColor(folder.id, color); }} />
       </div>
       <div className="flex flex-col gap-1 px-3 pb-2.5">
-        <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{t('sidebar.moveTo')}</span>
+        <span className="text-[10px] tracking-normal font-medium text-muted-foreground">{t('sidebar.moveTo')}</span>
         <div className="flex flex-wrap gap-1">
           <button onClick={() => { onMoveFolder(folder.id, null, null); onClose(); }} className={chip}>{t('sidebar.moveToRoot')}</button>
           {folders.filter((f) => !banned.has(f.id)).map((f) => (

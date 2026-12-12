@@ -88,29 +88,37 @@ function faceGrid(spec: PixelSpec): Grid {
     band(g, y, x1 - (jaw < 0 ? 1 : 0), x2 + (jaw > 0 ? 1 : 0), 'S');
   }
 
-  // Ears, one pixel column at the eye line.
+  // Ears with subtle inner-ear shadow and top/bottom rim depth.
   for (let y = 26; y <= 32; y += 1) {
     paint(g, 15, y, 'S');
     paint(g, 48, y, 'S');
   }
-  paint(g, 25, 15, 'N'); paint(g, 33, 15, 'N');
-  paint(g, 25, 48, 'N'); paint(g, 33, 48, 'N');
+  paint(g, 15, 25, 'N'); paint(g, 15, 33, 'N');
+  paint(g, 48, 25, 'N'); paint(g, 48, 33, 'N');
+  paint(g, 15, 28, 'N'); paint(g, 15, 29, 'N');
+  paint(g, 48, 28, 'N'); paint(g, 48, 29, 'N');
 
-  // Neck: 8px wide, with a jaw shadow so the head never sits straight on the suit.
+  // Neck: 8px wide, with a curved jaw cast-shadow so the head sits naturally.
   for (let y = 42; y <= 48; y += 1) band(g, y, 28, 35, 'S');
   band(g, 42, 27, 28, 'N'); band(g, 42, 35, 36, 'N');
-  band(g, 43, 29, 34, 'N');
+  band(g, 43, 28, 35, 'N');
+  band(g, 44, 29, 34, 'N');
+  band(g, 46, 30, 33, 'L');
   band(g, 48, 28, 35, 'N');
 
-  // Light: forehead and cheekbones. Fixed light from the upper left.
+  // Light: forehead, brow ridge, cheekbones, and chin highlight.
   band(g, 13, 22, 41, 'L');
+  band(g, 14, 25, 38, 'L');
   band(g, 27, 19, 22, 'L');
-  band(g, 28, 19, 22, 'L');
+  band(g, 28, 19, 21, 'L');
   band(g, 27, 41, 44, 'L');
-  band(g, 28, 41, 44, 'L');
+  band(g, 28, 42, 44, 'L');
+  band(g, 39, 30, 33, 'L');
   if (presentation === 1 || teen) {
-    band(g, 32, 21, 23, 'Q');
-    band(g, 32, 40, 42, 'Q');
+    band(g, 31, 20, 22, 'Q');
+    band(g, 32, 20, 23, 'Q');
+    band(g, 31, 41, 43, 'Q');
+    band(g, 32, 40, 43, 'Q');
   }
 
   // Temples + a single cheek contour down to the jaw.
@@ -480,6 +488,21 @@ function hairGrid(spec: PixelSpec): Grid {
       break;
   }
 
+  // Subtle specular shine band across the upper crown for volume.
+  if (style !== 0) {
+    const shineArc: ReadonlyArray<[number, number, number]> = [
+      [5, 22, 28],
+      [6, 20, 26],
+      [5, 36, 40],
+      [6, 38, 42],
+    ];
+    for (const [y, x1, x2] of shineArc) {
+      for (let x = x1; x <= x2; x += 1) {
+        if (g[y]?.[x] === 'H') paint(g, x, y, 'R');
+      }
+    }
+  }
+
   return g;
 }
 
@@ -490,79 +513,170 @@ function browsGrid(style: number, presentation = 0): Grid {
   const g = emptyGrid();
   const s = clampIndex(style, PIXEL_BROW_COUNT, DEFAULT_PIXEL_SPEC.brows);
   const brow = (y: number, x1: number, x2: number): void => band(g, y, x1, x2, 'X');
+  if (presentation === 1) {
+    // Refined, slimmer feminine brows — still distinct for every style.
+    switch (s) {
+      case 1: // straight
+        brow(20, 21, 26); brow(20, 37, 42);
+        break;
+      case 2: // arched
+        brow(20, 21, 22); brow(19, 23, 25); paint(g, 26, 20, 'X');
+        paint(g, 37, 20, 'X'); brow(19, 38, 40); brow(20, 41, 42);
+        break;
+      case 3: // thick
+        brow(19, 22, 26); brow(20, 21, 26);
+        brow(19, 37, 41); brow(20, 37, 42);
+        break;
+      case 4: // concerned
+        brow(19, 24, 26); brow(20, 21, 23);
+        brow(19, 37, 39); brow(20, 40, 42);
+        break;
+      default: // natural
+        brow(20, 21, 26); paint(g, 23, 19, 'X'); paint(g, 24, 19, 'X');
+        brow(20, 37, 42); paint(g, 39, 19, 'X'); paint(g, 40, 19, 'X');
+        break;
+    }
+    return g;
+  }
+
   switch (s) {
     case 1: // straight
-      brow(20, 21, 27); brow(20, 36, 42);
+      brow(20, 20, 27); brow(20, 36, 43);
       break;
     case 2: // arched
-      brow(19, 23, 25); brow(20, 21, 27);
-      brow(19, 38, 40); brow(20, 36, 42);
+      brow(20, 20, 22); brow(19, 22, 25); brow(20, 25, 27);
+      brow(20, 36, 38); brow(19, 38, 41); brow(20, 41, 43);
       break;
     case 3: // thick
-      brow(19, 21, 27); brow(20, 21, 27);
-      brow(19, 36, 42); brow(20, 36, 42);
+      brow(19, 20, 27); brow(20, 20, 27);
+      brow(19, 36, 43); brow(20, 36, 43);
       break;
     case 4: // concerned
-      brow(19, 24, 27); brow(20, 21, 24);
-      brow(19, 36, 39); brow(20, 39, 42);
+      brow(19, 24, 27); brow(20, 20, 24);
+      brow(19, 36, 39); brow(20, 39, 43);
       break;
     default: // natural
-      brow(20, 21, 27); brow(19, 22, 25);
-      brow(20, 36, 42); brow(19, 38, 41);
+      brow(20, 20, 27); brow(19, 22, 25);
+      brow(20, 36, 43); brow(19, 38, 41);
       break;
-  }
-  if (presentation === 1) {
-    // One thin arc, four pixels shorter than the masculine brow.
-    for (let y = 18; y <= 21; y += 1) {
-      for (let x = 16; x <= 48; x += 1) paint(g, x, y, '.');
-    }
-    band(g, 20, 22, 26, 'X');
-    band(g, 20, 37, 41, 'X');
-    paint(g, 24, 19, 'X');
-    paint(g, 39, 19, 'X');
   }
   return g;
 }
 
 // ── Eyes ─────────────────────────────────────────────────────────────────────
-function drawEye(
-  g: Grid,
-  x: number,
-  dir: -1 | 1,
-  height: number,
-  opts: { droop?: boolean; big?: boolean; outerLash?: boolean } = {},
-): void {
-  const top = 24;
-  band(g, top, x, x + 9, 'E');
-  for (let r = 1; r <= height; r += 1) band(g, top + r, x + 1, x + 8, 'V');
-  band(g, top + 1, x + 1, x + 8, 'N'); // lid shadow
-  const ix = x + 3;
-  const iy = top + 1 + Math.max(0, Math.floor((height - 4) / 2));
-  const ih = Math.min(4, height);
-  box(g, ix, iy, ix + 3, iy + ih - 1, 'I');
-  for (let y = iy + 1; y <= iy + ih - 2; y += 1) {
-    paint(g, ix + 1, y, 'E');
-    paint(g, ix + 2, y, 'E');
-  }
-  paint(g, ix, iy, 'V');
-  if (opts.big) paint(g, ix + 3, iy + ih - 1, 'V');
-  if (opts.droop) band(g, top + 1, x + 1, x + 8, 'E');
-  band(g, top + height + 1, x + 1, x + 8, 'N');
-  if (opts.outerLash) paint(g, dir === -1 ? x - 1 : x + 10, top + 1, 'E');
+interface EyeShapeOpts {
+  height: number;
+  topOffset?: number;
+  thickUpper?: boolean;
+  taperCorners?: boolean;
+  winged?: boolean;
+  softDroop?: boolean;
+  tired?: boolean;
+  sharp?: boolean;
+  almond?: boolean;
+  bigCatchlight?: boolean;
+  feminine?: boolean;
 }
 
-function eyesGrid(style: number, _presentation = 0): Grid {
+function drawEye(g: Grid, x: number, dir: -1 | 1, opts: EyeShapeOpts): void {
+  const top = 24 + (opts.topOffset ?? 0);
+  const h = opts.height;
+  const outerX = dir === -1 ? x : x + 9;
+  const innerX = dir === -1 ? x + 9 : x;
+
+  // Upper lash line
+  if (opts.almond) {
+    band(g, top, x + 2, x + 7, 'E');
+    paint(g, x + 1, top + 1, 'E');
+    paint(g, x + 8, top + 1, 'E');
+    paint(g, outerX, top + 2, 'E');
+    paint(g, innerX, top + 2, 'E');
+  } else if (opts.taperCorners) {
+    band(g, top, x + 1, x + 8, 'E');
+    paint(g, outerX, top + 1, 'E');
+    paint(g, innerX, top + 1, 'E');
+  } else if (opts.sharp) {
+    band(g, top, x + 1, x + 8, 'E');
+    paint(g, outerX, top, 'E');
+    paint(g, innerX, top + 1, 'E');
+  } else if (opts.softDroop) {
+    band(g, top, x + 1, x + 8, 'E');
+    paint(g, outerX, top + 2, 'E');
+    paint(g, innerX, top + 1, 'E');
+  } else {
+    band(g, top, x + 1, x + 8, 'E');
+    paint(g, outerX, top + 1, 'E');
+  }
+
+  if (opts.thickUpper) {
+    band(g, top - 1, x + 2, x + 7, 'E');
+  }
+
+  // Sclera (eye white) with rounded corners
+  for (let r = 1; r <= h; r += 1) {
+    const inset = (r === 1 || r === h) && (opts.taperCorners || h >= 5) ? 2 : 1;
+    band(g, top + r, x + inset, x + 9 - inset, 'V');
+  }
+
+  // Upper lid shadow over sclera
+  band(g, top + 1, x + 1, x + 8, opts.tired ? 'E' : 'N');
+  if (opts.tired) {
+    band(g, top + 2, x + 1, x + 8, 'N');
+  }
+
+  // Iris & pupil — centred slightly inward for a focused gaze
+  const ix = x + 3;
+  const iy = top + 1 + (opts.tired ? 1 : 0);
+  const ih = Math.max(2, Math.min(opts.tired ? h - 1 : h, h >= 5 ? 4 : 3));
+  box(g, ix, iy, ix + 3, iy + ih - 1, 'I');
+
+  // Pupil core
+  const py = iy + Math.floor((ih - 1) / 2);
+  paint(g, ix + 1, py, 'E');
+  paint(g, ix + 2, py, 'E');
+  if (ih >= 4) {
+    paint(g, ix + 1, py + 1, 'E');
+    paint(g, ix + 2, py + 1, 'E');
+  }
+
+  // Specular catchlights
+  paint(g, ix, iy, 'V');
+  if (opts.bigCatchlight) {
+    paint(g, ix + 3, iy + ih - 1, 'V');
+  }
+
+  // Lower lid contour
+  band(g, top + h + 1, x + 2, x + 7, 'N');
+  if (opts.tired) {
+    band(g, top + h + 2, x + 2, x + 7, 'N');
+  }
+
+  // Winged / feminine lash flicks
+  if (opts.winged) {
+    paint(g, outerX + dir, top, 'E');
+    paint(g, outerX + dir * 2, top - 1, 'E');
+  } else if (opts.feminine) {
+    paint(g, outerX + dir, top + 1, 'E');
+  }
+}
+
+function eyesGrid(style: number, presentation = 0): Grid {
   const g = emptyGrid();
   const s = clampIndex(style, PIXEL_EYE_COUNT, DEFAULT_PIXEL_SPEC.eyes);
-  const heights = [4, 6, 4, 5, 5, 6, 4, 4];
-  const height = heights[s] ?? 4;
-  const opts = {
-    droop: s === 6,
-    big: s === 1 || s === 3 || s === 5,
-    outerLash: s === 1 || s === 3 || s === 4 || s === 5,
+  const feminine = presentation === 1;
+  const presets: Record<number, EyeShapeOpts> = {
+    0: { height: 4, taperCorners: true, feminine },                                        // Neutral
+    1: { height: 6, topOffset: -1, thickUpper: true, bigCatchlight: true, feminine },      // Anime
+    2: { height: 3, sharp: true, feminine },                                               // Sharp
+    3: { height: 5, softDroop: true, bigCatchlight: true, feminine },                      // Soft
+    4: { height: 4, taperCorners: true, winged: true, feminine },                          // Cat
+    5: { height: 6, topOffset: -1, bigCatchlight: true, feminine },                        // Wide
+    6: { height: 4, tired: true, feminine },                                               // Tired
+    7: { height: 4, almond: true, taperCorners: true, feminine },                          // Almond
   };
-  drawEye(g, 19, -1, height, opts);
-  drawEye(g, 35, 1, height, opts);
+  const opts = presets[s] ?? presets[0];
+  drawEye(g, 19, -1, opts);
+  drawEye(g, 35, 1, opts);
   return g;
 }
 
@@ -571,25 +685,42 @@ function noseGrid(style: number): Grid {
   const g = emptyGrid();
   switch (clampIndex(style, PIXEL_NOSE_COUNT, DEFAULT_PIXEL_SPEC.nose)) {
     case 1: // straight
-      band(g, 30, 31, 32, 'L');
-      band(g, 31, 31, 32, 'N');
+      paint(g, 31, 29, 'L');
+      paint(g, 31, 30, 'L');
+      paint(g, 31, 31, 'L');
+      paint(g, 32, 30, 'N');
+      paint(g, 32, 31, 'N');
       band(g, 32, 31, 32, 'N');
-      band(g, 33, 31, 32, 'N');
-      break;
-    case 2: // broad
-      band(g, 32, 30, 33, 'N');
       band(g, 33, 30, 33, 'N');
       break;
+    case 2: // broad
+      band(g, 31, 31, 32, 'L');
+      band(g, 32, 30, 33, 'N');
+      paint(g, 29, 33, 'N');
+      band(g, 33, 30, 33, 'N');
+      paint(g, 34, 33, 'N');
+      break;
     case 3: // button
+      band(g, 31, 31, 32, 'L');
+      paint(g, 30, 32, 'N');
       band(g, 32, 31, 32, 'L');
+      paint(g, 33, 32, 'N');
       band(g, 33, 31, 32, 'N');
       break;
     case 4: // long
-      band(g, 30, 31, 32, 'L');
-      for (let y = 31; y <= 34; y += 1) band(g, y, 31, 32, 'N');
+      paint(g, 31, 28, 'L');
+      paint(g, 31, 29, 'L');
+      paint(g, 31, 30, 'L');
+      paint(g, 31, 31, 'L');
+      paint(g, 32, 29, 'N');
+      paint(g, 32, 30, 'N');
+      paint(g, 32, 31, 'N');
+      paint(g, 32, 32, 'N');
+      band(g, 33, 30, 33, 'N');
       break;
     default: // small
-      band(g, 33, 31, 32, 'N');
+      paint(g, 31, 31, 'L');
+      band(g, 32, 31, 32, 'N');
       break;
   }
   return g;
@@ -601,24 +732,35 @@ function mouthGrid(style: number, presentation = 0): Grid {
   const ink = feminine ? 'M' : 'E';
   switch (clampIndex(style, PIXEL_MOUTH_COUNT, DEFAULT_PIXEL_SPEC.mouth)) {
     case 1: // slight smile
-      band(g, 35, 28, 35, ink);
-      paint(g, 27, 34, ink); paint(g, 36, 34, ink);
+      band(g, 36, 28, 35, ink);
+      paint(g, 27, 35, ink);
+      paint(g, 36, 35, ink);
+      band(g, 37, 30, 33, feminine ? 'M' : 'N');
       break;
     case 2: // serious
-      band(g, 35, 29, 34, ink);
+      band(g, 36, 28, 35, ink);
+      band(g, 37, 30, 33, feminine ? 'M' : 'N');
       break;
     case 3: // pursed
       band(g, 35, 30, 33, ink);
+      band(g, 36, 29, 34, ink);
+      band(g, 37, 31, 32, feminine ? 'M' : 'N');
       break;
     case 4: // frown
       band(g, 35, 29, 34, ink);
-      paint(g, 28, 36, ink); paint(g, 35, 36, ink);
+      paint(g, 28, 36, ink);
+      paint(g, 35, 36, ink);
+      band(g, 37, 30, 33, 'N');
       break;
     default: // neutral
-      band(g, 35, 29, 34, ink);
+      band(g, 36, 29, 34, ink);
+      band(g, 37, 30, 33, feminine ? 'M' : 'N');
       break;
   }
-  if (feminine) band(g, 36, 30, 33, 'M');
+  if (feminine) {
+    // Subtle lower-lip shine on feminine mouths
+    paint(g, 31, 37, 'L');
+  }
   return g;
 }
 

@@ -281,11 +281,11 @@ export function AlertNotificationsPanel() {
               <Monitor size={14} className="text-primary" />
               <span className="text-xs font-semibold tracking-wide">Desktop notifications</span>
               {browserOn && browserPermission === "granted" ? (
-                <span className="text-[10px] font-bold text-emerald-400 tracking-normal flex items-center gap-1">
+                <span className="text-[10px] font-medium text-emerald-400 tracking-normal flex items-center gap-1">
                   <Check size={9} /> on
                 </span>
               ) : browserPermission === "denied" ? (
-                <span className="text-[10px] font-bold text-rose-400 tracking-normal">blocked</span>
+                <span className="text-[10px] font-medium text-rose-400 tracking-normal">blocked</span>
               ) : (
                 <span className="text-[10px] text-muted-foreground tracking-normal">off</span>
               )}
@@ -367,7 +367,7 @@ export function AlertNotificationsPanel() {
               <Newspaper size={14} className="text-primary" />
               <span className="text-xs font-semibold tracking-wide">High-impact news alerts</span>
               {newsAlerts.enabled && (
-                <span className="text-[10px] font-bold text-emerald-400 tracking-normal flex items-center gap-1">
+                <span className="text-[10px] font-medium text-emerald-400 tracking-normal flex items-center gap-1">
                   <Check size={9} /> on
                 </span>
               )}
@@ -385,7 +385,7 @@ export function AlertNotificationsPanel() {
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] text-muted-foreground font-bold tracking-normal">Minimum score</span>
+            <span className="text-[10px] text-muted-foreground font-medium tracking-normal">Minimum score</span>
             {[
               { score: 75, label: "Critical only (75+)" },
               { score: 65, label: "High (65+)" },
@@ -410,7 +410,7 @@ export function AlertNotificationsPanel() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] text-muted-foreground font-bold tracking-normal">Look back</span>
+            <span className="text-[10px] text-muted-foreground font-medium tracking-normal">Look back</span>
             {[60, 180, 360, 720].map((m) => (
               <button
                 key={m}
@@ -429,7 +429,7 @@ export function AlertNotificationsPanel() {
               </button>
             ))}
             <span className="mx-1 w-px self-stretch bg-border/50" aria-hidden />
-            <span className="text-[10px] text-muted-foreground font-bold tracking-normal">Max / cycle</span>
+            <span className="text-[10px] text-muted-foreground font-medium tracking-normal">Max / cycle</span>
             {[1, 3, 5, 10].map((n) => (
               <button
                 key={n}
@@ -450,7 +450,7 @@ export function AlertNotificationsPanel() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] text-muted-foreground font-bold tracking-normal">Categories</span>
+            <span className="text-[10px] text-muted-foreground font-medium tracking-normal">Categories</span>
             {NEWS_CATEGORIES.map((c) => {
               const on = newsAlerts.categories.includes(c);
               return (
@@ -580,11 +580,11 @@ export function AlertNotificationsPanel() {
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold capitalize tracking-wide">{id}</span>
                     {configured ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold tracking-normal text-emerald-300">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-medium tracking-normal text-emerald-300">
                         <span className="size-1.5 rounded-full bg-emerald-400" /> connected
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-bold tracking-normal text-muted-foreground">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium tracking-normal text-muted-foreground">
                         not configured
                       </span>
                     )}

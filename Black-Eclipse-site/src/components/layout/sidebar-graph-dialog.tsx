@@ -86,10 +86,10 @@ function SkillsGraph({ open }: { open: boolean }) {
     );
   }
   if (error) {
-    return <div className="flex h-full items-center justify-center text-xs italic text-muted-foreground/70">{error}</div>;
+    return <div className="flex h-full items-center justify-center text-xs text-muted-foreground/70">{error}</div>;
   }
   if (!graph || graph.nodes.length === 0) {
-    return <div className="flex h-full items-center justify-center text-xs italic text-muted-foreground/70">{t('sidebar.graphEmpty')}</div>;
+    return <div className="flex h-full items-center justify-center text-xs text-muted-foreground/70">{t('sidebar.graphEmpty')}</div>;
   }
 
   return (

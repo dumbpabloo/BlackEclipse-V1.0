@@ -102,6 +102,7 @@ export const LAUNCHER_ORDER = [
   'page-economics',
   'page-alerts',
   'page-strategy-studio',
+  'page-order-flow',
   'page-overview',
   'page-skills',
   'page-memory',
@@ -225,6 +226,7 @@ registerPage({ id: 'page-bots', kind: 'page', title: 'Bots', aliases: ['bots', '
 registerPage({ id: 'page-settings', kind: 'page', title: 'Settings', aliases: ['settings', 'preferences', 'config', 'options'], keywords: ['settings', 'preferences', 'config'], icon: 'settings', tab: 'settings' });
 registerPage({ id: 'page-backtest', kind: 'page', title: 'Quant Research', aliases: ['quant research', 'backtest', 'backtesting', 'strategy', 'strategies', 'quant', 'research workspace', 'equity curve', 'optimization'], keywords: ['quant', 'research', 'backtest', 'strategy', 'optimize', 'walk forward', 'monte carlo', 'dataset', 'equity curve', 'drawdown'], icon: 'candlestick', tab: 'backtest', rankBoost: 1.2 });
 registerPage({ id: 'page-strategy-studio', kind: 'page', title: 'Strategy Studio', aliases: ['strategy studio', 'strategies', 'my strategies', 'saved strategies', 'ai strategy', 'prompt strategy', 'vibe trading', 'strategy builder', 'ai backtest', 'paper trading'], keywords: ['strategy', 'strategies', 'studio', 'ai', 'prompt', 'backtest', 'paper', 'walk forward', 'robustness', 'deploy'], icon: 'candlestick', tab: 'strategy-studio', rankBoost: 1.25 });
+registerPage({ id: 'page-order-flow', kind: 'page', title: 'Order Flow', aliases: ['order flow', 'order block', 'orderblock', 'cvd', 'vwap', 'poc', 'volume profile', 'tape flow', 'tredye'], keywords: ['order', 'flow', 'block', 'cvd', 'vwap', 'poc', 'volume', 'profile', 'confluence', 'tape'], icon: 'activity', tab: 'order-flow', rankBoost: 1.25 });
 registerPage({ id: 'page-research-data', kind: 'page', title: 'Research Data', aliases: ['research data', 'datasets', 'data quality', 'dataset explorer', 'verification', 'provenance', 'universe'], keywords: ['research', 'data', 'dataset', 'quality', 'providers', 'verification', 'provenance', 'calendar', 'universe'], icon: 'activity', tab: 'research-data', rankBoost: 1.2 });
   registerPage({ id: 'page-factor-lab', kind: 'page', title: 'Factor Lab', aliases: ['factor lab', 'factor', 'factors', 'alpha', 'alpha research', 'ic', 'rank ic', 'information coefficient', 'quantile portfolio', 'factor library', 'alpha composer'], keywords: ['factor', 'alpha', 'ic', 'rank ic', 'momentum', 'value', 'quality', 'quantile', 'portfolio', 'decay', 'validation', 'research'], icon: 'activity', tab: 'factor-lab', rankBoost: 1.2 });
   registerPage({ id: 'page-ml-lab', kind: 'page', title: 'ML Lab', aliases: ['ml lab', 'machine learning', 'ml research', 'model training', 'train model', 'dataset builder', 'model registry', 'walk forward', 'experiments'], keywords: ['ml', 'machine learning', 'model', 'training', 'dataset', 'feature', 'target', 'experiment', 'registry', 'walk forward', 'purged', 'leakage', 'evaluation', 'drift'], icon: 'activity', tab: 'ml-lab', rankBoost: 1.2 });

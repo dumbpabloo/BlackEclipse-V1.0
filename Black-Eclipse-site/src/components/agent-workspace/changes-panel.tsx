@@ -72,7 +72,7 @@ function ChangeRow({
         )}
         title={change.path}
       >
-        <span className={cn('w-3 shrink-0 font-mono text-[11px] font-bold', TONE[change.change])}>
+        <span className={cn('w-3 shrink-0 font-mono text-[11px] font-medium', TONE[change.change])}>
           {changeMark(change.change)}
         </span>
         <FileText size={11} className="shrink-0 text-muted-foreground/40" />

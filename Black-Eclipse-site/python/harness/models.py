@@ -488,6 +488,12 @@ def build_chat_model(settings: ModelSettings) -> Any:
         if not model:
             raise ValueError(f"Provider '{spec.id}' requires a model id")
         if not api_key:
+            if settings.key_status == "undelivered":
+                raise ValueError(
+                    f"Provider '{spec.id}' has a key saved in Settings but it was not "
+                    "delivered to the agent runtime. Restart Eclipse so the runtime "
+                    "reloads the saved key, then retry."
+                )
             raise ValueError(f"Provider '{spec.id}' is not configured (missing API key)")
         kwargs: dict[str, Any] = {"model": model, "base_url": base_url, "api_key": api_key}
         # Native Responses API when the row (or the run) asks for it. This is the

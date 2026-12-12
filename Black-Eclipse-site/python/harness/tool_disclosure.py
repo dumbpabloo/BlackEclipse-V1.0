@@ -141,6 +141,12 @@ FOCUS_READ_TOOLS = frozenset({
     "synthesize_method_strategy", "combine_methods", "mine_methods",
     "run_backtest", "run_walk_forward", "run_robustness_analysis",
     "model_catalog",
+    # Core financial modeling, portfolio, trading-team and bot/broker reads:
+    # keep the primary investing + trading-bot workflows visible without a
+    # discovery round-trip.
+    "financial_model_build", "portfolio_get", "trading_team_review",
+    "bot_list", "bot_get", "broker_connections", "broker_account",
+    "broker_positions", "parallel_execute", "dependency_graph",
     # An explicit `/subagents` request must reach `delegate` without a discovery
     # hop; hiding it sends the model to the unrelated A2A `delegate_task` /
     # `spawn_agent` pair. `_fit_bound_budget` also protects this set.
@@ -359,6 +365,67 @@ def _fit_bound_budget(
     return kept, removed
 
 
+#: Intent-routed specialist tool bundles. When progressive disclosure narrows
+#: the ~853-tool catalog, matching the user's domain intent pins the focused
+#: specialist bundle immediately so the model does not waste turns searching.
+_RESEARCH_INTENT_WORDS = frozenset({
+    "research", "invest", "investment", "analyze", "analysis", "valuation",
+    "dcf", "earnings", "thesis", "fundamentals", "financials", "stock",
+    "equity", "company", "filings", "10-k", "10-q", "intrinsic", "moat",
+})
+_QUANT_INTENT_WORDS = frozenset({
+    "strategy", "backtest", "quant", "quantitative", "factor", "alpha",
+    "sharpe", "drawdown", "walk-forward", "walkforward", "monte", "carlo",
+    "optimize", "robustness", "signal", "momentum", "mean-reversion", "model",
+})
+_TRADING_INTENT_WORDS = frozenset({
+    "bot", "bots", "mt5", "metatrader", "broker", "order", "orders",
+    "execute", "execution", "mandate", "shadow", "demo", "live", "trade",
+    "trading", "position", "positions", "autobot", "autonomous",
+})
+
+RESEARCH_BUNDLE_TOOLS = frozenset({
+    "get_quote", "get_historical_prices", "get_fundamentals",
+    "fundamentals_get_company_profile", "fundamentals_get_financials",
+    "financial_resolve_entity", "finance_valuation", "finance_metrics",
+    "finance_growth", "financial_model_build", "research_search",
+    "research_search_news", "macro_get_series", "parallel_execute",
+    "dependency_graph",
+})
+QUANT_BUNDLE_TOOLS = frozenset({
+    "list_strategies", "load_strategy", "create_strategy", "validate_strategy",
+    "run_backtest", "run_walk_forward", "run_monte_carlo",
+    "run_robustness_analysis", "optimize_parameters", "grade_strategy_edge",
+    "model_catalog", "parallel_execute", "dependency_graph",
+})
+TRADING_BUNDLE_TOOLS = frozenset({
+    "bot_list", "bot_get", "bot_create", "bot_update", "bot_status",
+    "bot_history", "broker_connections", "broker_account", "broker_positions",
+    "broker_orders", "broker_quote", "broker_bars", "trading_team_review",
+    "trading_team_create_candidate", "trading_team_apply_candidate",
+    "list_strategies",
+})
+
+
+def intent_specialist_tools(query: str) -> frozenset[str]:
+    """Return the specialist tool bundle(s) matching the query's domain intent."""
+    tokens = {
+        tok.strip(".,?!:;()[]\"'").lower()
+        for tok in str(query or "").split()
+        if tok.strip()
+    }
+    if not tokens:
+        return frozenset()
+    pinned: set[str] = set()
+    if tokens & _RESEARCH_INTENT_WORDS:
+        pinned |= RESEARCH_BUNDLE_TOOLS
+    if tokens & _QUANT_INTENT_WORDS:
+        pinned |= QUANT_BUNDLE_TOOLS
+    if tokens & _TRADING_INTENT_WORDS:
+        pinned |= TRADING_BUNDLE_TOOLS
+    return frozenset(pinned)
+
+
 def resolve_disclosure(
     allowed: Optional[set[str]],
     registry: Any,
@@ -432,6 +499,7 @@ def resolve_disclosure(
     kept |= CORE_TOOLS & set(allowed)
     kept |= FOCUS_READ_TOOLS & set(allowed)
     kept |= CODE_FOCUS_READ_TOOLS & set(allowed)
+    kept |= intent_specialist_tools(query) & set(allowed)
     # Focus the REST of the read-only tail on this turn. The model keeps the
     # tools a data/research answer needs and reaches the long tail through the
     # existing tool_search/tool_invoke pair.

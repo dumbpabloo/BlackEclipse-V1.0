@@ -162,7 +162,14 @@ def analyze_result(result, *, entity_id: Optional[str] = None, now: Optional[flo
 
         conflict_here = id(fact) in conflicting
 
-        report = _quality.evaluate(fact, conflict_present=conflict_here, now=now)
+        # A market bar (price/OHLCV/volume) has no accounting definition to
+        # resolve; requiring one would exclude or caveat it as ambiguous.
+        report = _quality.evaluate(
+            fact,
+            require_definition=not _quality.is_market_fact(fact),
+            conflict_present=conflict_here,
+            now=now,
+        )
         breakdown = _confidence.confidence_for(
             fact,
             cross_source_agreement=not conflict_here,

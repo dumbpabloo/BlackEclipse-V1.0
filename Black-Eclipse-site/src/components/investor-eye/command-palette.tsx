@@ -326,13 +326,13 @@ export function CommandPalette({ open, onClose, events, onRefresh }: CommandPale
 
         <div className="max-h-[54vh] overflow-y-auto px-1.5 py-1.5 scrollbar-hide">
           {flat.length === 0 && (
-            <div className="flex items-center gap-2 px-3 py-6 text-[10px] italic text-muted-foreground/70">
+            <div className="flex items-center gap-2 px-3 py-6 text-[10px] text-muted-foreground/70">
               <Search size={12} /> Nothing matches “{query}”.
             </div>
           )}
           {[...grouped.entries()].map(([group, list]) => (
             <section key={group} className="mb-1">
-              <div className="px-2 py-1 text-[10px] font-bold tracking-normal text-muted-foreground/60">
+              <div className="px-2 py-1 text-[10px] font-medium tracking-normal text-muted-foreground/60">
                 {group}
               </div>
               {list.map((item) => {

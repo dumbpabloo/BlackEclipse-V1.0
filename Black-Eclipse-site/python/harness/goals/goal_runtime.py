@@ -28,6 +28,7 @@ from ..tasks.model import (
     TaskStatus,
     TaskType,
 )
+from .cooldown import cooldown_wait_seconds, is_transient_cooldown
 from .gates import GateResult, resolve_binding, run_gates
 from .judge import JudgeOutcome, judge_goal
 from .policy import ExecutionObjectiveError, reject_execution_objective
@@ -98,6 +99,87 @@ def _gates(raw: Optional[list[Any]]) -> list[GoalGate]:
     return out
 
 
+def _run_error_message(summary: Optional[dict[str, Any]]) -> str:
+    """The honest reason a turn's run failed, as one line.
+
+    The runtime stores `error` as `{code, message}` (a dict after the store's
+    projection, or its JSON text from an older row). The goal verdict must say
+    WHY a turn did not complete — a generic "did not complete" left the chat
+    showing a blank failure with no remedy.
+    """
+    raw = (summary or {}).get("error")
+    if isinstance(raw, dict):
+        message = raw.get("message") or raw.get("detail") or raw.get("code")
+        return str(message or "").strip()
+    if isinstance(raw, str):
+        text = raw.strip()
+        if text.startswith("{"):
+            try:
+                parsed = json.loads(text)
+                if isinstance(parsed, dict):
+                    message = parsed.get("message") or parsed.get("detail") or parsed.get("code")
+                    return str(message or "").strip()
+            except (TypeError, ValueError):
+                pass
+        return text
+    return ""
+
+
+#: A failure that retrying the SAME turn cannot fix. Every turn would fail at
+#: the same first model call, so a 20-turn budget only wastes time and hides the
+#: real problem (the goal showed "turn 20 — failed" with no explanation).
+_NON_RETRYABLE_MARKERS: tuple[str, ...] = (
+    # provider configuration / credential
+    "missing api key",
+    "is not configured",
+    # a key EXISTS in Settings but the worker never received it: retrying the
+    # same turn repeats the same delivery failure (the remedy is a runtime
+    # restart / a reachable front door), so keep it non-retryable but say so
+    # distinctly instead of calling the provider "not configured".
+    "not delivered to the agent runtime",
+    "unknown model provider",
+    "requires a base url",
+    "requires a model id",
+    "privacy_local_models_only",
+    "endpoint_not_allowed",
+    # account quota / billing: waiting one scheduler tick cannot fix these
+    "usage limit reached",
+    "quota exceeded",
+    "insufficient quota",
+    "insufficient credit",
+    "insufficient balance",
+    "out of credits",
+    "billing",
+    "monthly limit",
+    "monthly usage",
+    "turn on use balance",
+    # credits (OpenRouter and other OpenAI-compatible gateways)
+    "requires more credits",
+    "add more credits",
+    "add credits",
+    "insufficient credits",
+    "fewer max_tokens",
+    "can only afford",
+    # entitlement: the key is valid but its workspace has no subscription
+    "doesn't have opencode go",
+    "does not have opencode go",
+    "not subscribed",
+    "no active subscription",
+    "permission_error",
+)
+
+
+def _is_non_retryable_failure(summary: Optional[dict[str, Any]]) -> bool:
+    raw = (summary or {}).get("error")
+    code = ""
+    if isinstance(raw, dict):
+        code = str(raw.get("code") or "")
+    message = _run_error_message(summary).lower()
+    if code in ("PROVIDER_NOT_CONFIGURED", "PROVIDER_QUOTA_EXCEEDED"):
+        return True
+    return any(marker in message for marker in _NON_RETRYABLE_MARKERS)
+
+
 def _model_snapshot(raw: Optional[Any]) -> dict[str, Any]:
     """Provider/model/baseUrl only — never a credential."""
     data = raw if isinstance(raw, dict) else {}
@@ -128,12 +210,26 @@ def _settings_for(goal: Any = None, *, judge: bool = False) -> ModelSettings:
         or os.environ.get("HARNESS_JOB_MODEL", "llama3.1")
     base_url = base_url or os.environ.get("HARNESS_TASK_BASE_URL") \
         or os.environ.get("HARNESS_JOB_BASE_URL", "")
+    api_key = os.environ.get("HARNESS_TASK_API_KEY") \
+        or os.environ.get("HARNESS_JOB_API_KEY")
+    key_status = None
+    if not api_key:
+        # Scheduled path: the child env is a spawn-time snapshot. Resolve the
+        # pinned provider's key from the front door's vault (in-memory only) so
+        # the judge never reports "not configured" for a key saved after boot.
+        from ..model_credentials import resolve_credentials  # noqa: PLC0415
+
+        resolved = resolve_credentials(provider, model, base_url)
+        if resolved.api_key:
+            api_key = resolved.api_key
+            base_url = base_url or (resolved.base_url or "")
+        else:
+            key_status = resolved.status
     return ModelSettings(
         provider=provider, model=model,
         base_url=base_url or None,
-        # The key is resolved from the environment at call time, never stored.
-        api_key=os.environ.get("HARNESS_TASK_API_KEY")
-        or os.environ.get("HARNESS_JOB_API_KEY"),
+        # The key is resolved at call time, never stored.
+        api_key=api_key, key_status=key_status,
     )
 
 
@@ -372,12 +468,24 @@ class GoalRuntime:
             "goalId": goal.id, "turn": turn, "taskId": task.id,
             "sessionId": goal.session_id,
         })
+        self._wake_scheduler()
         return task.id
-        self._emit("goal.turn.started", {
-            "goalId": goal.id, "turn": turn, "taskId": task.id,
-            "sessionId": goal.session_id,
-        })
-        return task.id
+
+    def _wake_scheduler(self) -> None:
+        """Ask the task scheduler for an immediate tick (best-effort).
+
+        A turn is enqueued as TODO; without this the first model call waits for
+        the scheduler's periodic pass (up to 15 s), which reads as "nothing
+        happened". A missing/stopped scheduler simply falls back to that tick.
+        """
+        scheduler = getattr(self.service, "task_scheduler", None)
+        wake = getattr(scheduler, "wake", None)
+        if not callable(wake):
+            return
+        try:
+            wake()
+        except Exception:  # noqa: BLE001 - the periodic tick is the fallback
+            log.debug("scheduler wake failed", exc_info=True)
 
     def _brief(self, goal: Any, turn: int) -> str:
         contract = dict(goal.contract or {})
@@ -468,6 +576,7 @@ class GoalRuntime:
         turn = max(1, int(goal.used_turns or 1))
         run_status = str(summary.get("status") or "")
         run_completed = run_status in ("", "completed")
+        run_error = _run_error_message(summary)
         gates: list[GoalGate] = []
         gate_results: list[GateResult] = []
         gate_ok = True
@@ -476,16 +585,35 @@ class GoalRuntime:
             # A failed turn is already a deterministic "not done". Do not spend a
             # gate sweep and a judge call re-proving it: the next turn gets the
             # failure as its brief.
-            if goal.used_turns >= goal.max_turns:
+            reason = "the turn did not complete"
+            if run_error:
+                reason = f"{reason}: {run_error}"
+            if is_transient_cooldown(run_error):
+                # A cooling credential pool is a short, self-healing pause —
+                # never a dead end. Park the goal with a wake time instead of
+                # blocking it, so it resumes when the provider frees a key.
+                wait_s = cooldown_wait_seconds(run_error)
+                verdict = JudgeOutcome(
+                    "wait",
+                    f"{reason}; the provider's credentials are cooling and the "
+                    f"goal will retry in about {int(wait_s)}s",
+                    wake_at=_plus_seconds(wait_s),
+                )
+            elif _is_non_retryable_failure(summary):
+                # Missing credentials, a bad provider or an exhausted account
+                # quota are not fixed by another identical attempt. Block with
+                # the remedy instead of burning the whole turn budget on the
+                # same hard failure.
+                verdict = JudgeOutcome("blocked", reason)
+            elif goal.used_turns >= goal.max_turns:
                 verdict = JudgeOutcome(
                     "blocked",
-                    "the turn did not complete and the turn budget is exhausted",
+                    f"{reason} and the turn budget is exhausted",
                 )
             else:
                 verdict = JudgeOutcome(
                     "continue",
-                    "the turn did not complete; address the failure before "
-                    "claiming completion",
+                    f"{reason}; address the failure before claiming completion",
                     next_step="retry the failed work, then verify it",
                 )
         else:
@@ -542,14 +670,13 @@ class GoalRuntime:
                         else:
                             verdict = JudgeOutcome("continue", reason, downgraded=True)
 
-        progress_digest = self._progress_digest(verdict, gate_results, evidence)
+        progress_digest = self._progress_digest(verdict, gate_results, evidence, summary)
         previous_digest = str((goal.last_verdict or {}).get("progressDigest") or "")
+        # Diagnostic only. The turn cap + budget are the spend ceiling; a repeat
+        # digest must NEVER terminate a goal on its own. A gate-less research
+        # goal legitimately re-runs the same analysis shape, and "no progress"
+        # killed working goals at turn 4/20.
         no_progress = (goal.no_progress + 1) if progress_digest == previous_digest else 0
-        if no_progress >= 3 and verdict.verdict == "continue":
-            verdict = JudgeOutcome(
-                "blocked", "no progress: the same verdict and evidence recurred "
-                "three times unchanged",
-            )
 
         record = self.store.record_verdict(
             goal.id, verdict=verdict.verdict, reason=verdict.reason,
@@ -653,14 +780,23 @@ class GoalRuntime:
     @staticmethod
     def _progress_digest(
         verdict: JudgeOutcome, gates: list[GateResult], evidence: list[str],
+        summary: Optional[dict[str, Any]] = None,
     ) -> str:
         # The judge's free-form reason is deliberately EXCLUDED: a model that
         # rephrases the same non-progress every turn would otherwise reset the
         # guard and buy itself another turn for free.
+        #
+        # The turn's ACTUAL output IS included. A goal with no deterministic
+        # gates and no evidence handles (research/analysis) used to hash the same
+        # `{verdict, gates:[], evidence:[]}` on every turn, so a productive goal
+        # was reported `blocked` at turn 4 while the agent was still producing
+        # new work. Whitespace is normalized so pure reformatting is not progress.
+        work = " ".join(str((summary or {}).get("output") or "").split())
         payload = json.dumps({
             "verdict": verdict.verdict,
             "gates": [[r.gate_id, r.ok, r.exit_code] for r in gates],
             "evidence": evidence[:10],
+            "work": hashlib.sha256(work.encode("utf-8")).hexdigest()[:16] if work else "",
         }, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
@@ -813,7 +949,9 @@ class GoalRuntime:
                 "the goal has used all of its turns; extend it before resuming",
             )
         self.store.set_goal_status(goal_id, "active")
-        self.store.update_goal_fields(goal_id, {"nextRunAt": None})
+        # An operator resume is an explicit "try again": without clearing the
+        # counter the next turn would trip the same no-progress guard instantly.
+        self.store.update_goal_fields(goal_id, {"nextRunAt": None, "noProgressCount": 0})
         self._emit("goal.resumed", {"goalId": goal_id})
         self.start_turn(goal_id)
         return self.store.get_goal(goal_id)
@@ -862,6 +1000,7 @@ class GoalRuntime:
             # run vocabulary ("completed"/"failed").
             "status": str((run or {}).get("status") or task.status.value).lower(),
             "output": (run or {}).get("output") or "",
+            "error": (run or {}).get("error") or getattr(task, "error", None),
             "totalTokens": int((run or {}).get("totalTokens") or 0),
             "toolCalls": int((run or {}).get("toolCalls") or 0),
             "modelSteps": int((run or {}).get("modelSteps") or 0),
@@ -872,7 +1011,7 @@ class GoalRuntime:
             "images": (run or {}).get("images"),
         }
         self.store.set_goal_status(goal_id, "active")
-        self.store.update_goal_fields(goal_id, {"nextRunAt": None})
+        self.store.update_goal_fields(goal_id, {"nextRunAt": None, "noProgressCount": 0})
         return await self.evaluate(
             goal_id, run_id or None, summary, force=True,
         )
@@ -893,7 +1032,9 @@ class GoalRuntime:
         })
         if goal.status in ("paused", "blocked"):
             self.store.set_goal_status(goal_id, "active")
-            self.store.update_goal_fields(goal_id, {"nextRunAt": None})
+            self.store.update_goal_fields(
+                goal_id, {"nextRunAt": None, "noProgressCount": 0},
+            )
             self.start_turn(goal_id)
         return self.store.get_goal(goal_id)
 

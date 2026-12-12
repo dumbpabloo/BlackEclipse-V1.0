@@ -66,28 +66,46 @@ def _close_at(rows: list[dict[str, Any]], when: str, *, prefer_before: bool) -> 
     return chosen["close"] if chosen else None
 
 
+def _infer_roll_dates(series: list[list[dict[str, Any]]],
+                      roll_bars_before_end: int = 1) -> list[str]:
+    """Infer roll dates from ordered contract series when none are supplied."""
+    rolls: list[str] = []
+    offset = max(1, int(roll_bars_before_end))
+    for i in range(len(series) - 1):
+        rows = series[i]
+        idx = max(0, len(rows) - offset)
+        rolls.append(rows[idx]["timestamp"])
+    return rolls
+
+
 def splice_continuous(
     contracts: list[dict[str, Any]],
-    roll_dates: list[str],
+    roll_dates: Optional[list[str]] = None,
     *,
     adjustment: str = "difference",
+    roll_bars_before_end: int = 1,
 ) -> dict[str, Any]:
     """Splice ordered `contracts` at `roll_dates` into one continuous series.
 
     `contracts` is near→far (ascending expiry); `roll_dates[i]` is when the series
     switches from `contracts[i]` to `contracts[i+1]` (length = len(contracts) - 1).
+    When `roll_dates` is omitted, roll dates are inferred from each near contract's
+    final bars (`roll_bars_before_end`).
     """
     if not contracts:
         raise FuturesError("at least one contract is required")
     if adjustment not in ("none", "difference", "ratio"):
         raise FuturesError(f"unknown adjustment {adjustment!r}")
-    if len(contracts) > 1 and len(roll_dates) != len(contracts) - 1:
-        raise FuturesError("roll_dates must have exactly one entry per roll")
 
     series = [_norm_rows(c) for c in contracts]
     for i, (c, rows) in enumerate(zip(contracts, series)):
         if not rows:
             raise FuturesError(f"contract {i} ({c.get('symbol')}) has no bars")
+
+    if roll_dates is None:
+        roll_dates = _infer_roll_dates(series, roll_bars_before_end=roll_bars_before_end)
+    if len(contracts) > 1 and len(roll_dates) != len(contracts) - 1:
+        raise FuturesError("roll_dates must have exactly one entry per roll")
     for i in range(1, len(roll_dates)):
         if roll_dates[i] < roll_dates[i - 1]:
             raise FuturesError("roll_dates must be non-decreasing")

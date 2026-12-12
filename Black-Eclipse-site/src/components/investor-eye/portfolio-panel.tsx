@@ -145,7 +145,7 @@ export function PortfolioPanel({ onExposureReady }: { onExposureReady?: (rows: A
             )}
           </Sub>
 
-          <div className="text-[10px] italic leading-relaxed text-muted-foreground/60">{data.disclaimer}</div>
+          <div className="text-[10px] leading-relaxed text-muted-foreground/60">{data.disclaimer}</div>
         </>
       )}
     </Shell>
@@ -155,7 +155,7 @@ export function PortfolioPanel({ onExposureReady }: { onExposureReady?: (rows: A
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="glass-card rounded-xl border border-white/10 dark:border-white/5 px-3 py-2.5">
-      <div className="mb-2 text-[10px] font-bold tracking-normal text-muted-foreground">
+      <div className="mb-2 text-[10px] font-medium tracking-normal text-muted-foreground">
         Portfolio Exposure
       </div>
       <div className="space-y-3">{children}</div>
@@ -173,5 +173,5 @@ function Sub({ title, children }: { title: string; children: React.ReactNode }) 
 }
 
 function Muted({ children }: { children: React.ReactNode }) {
-  return <div className="text-[10px] italic text-muted-foreground/70">{children}</div>;
+  return <div className="text-[10px] text-muted-foreground/70">{children}</div>;
 }

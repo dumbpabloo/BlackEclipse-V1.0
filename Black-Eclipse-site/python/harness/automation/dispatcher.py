@@ -182,11 +182,29 @@ class Dispatcher:
         base = self._model_settings()
         override = definition.action.config.get("modelSettings")
         if isinstance(override, dict) and override.get("model"):
+            provider = str(override.get("provider") or base.provider)
+            model = str(override["model"])
+            base_url = override.get("baseUrl") or base.base_url
+            api_key = base.api_key
+            key_status = None
+            if not api_key:
+                # A pinned provider may differ from the runtime default. The
+                # child's env is a spawn-time snapshot, so ask the front door's
+                # vault for THIS provider's current key (in-memory only).
+                from ..model_credentials import resolve_credentials  # noqa: PLC0415
+
+                resolved = resolve_credentials(provider, model, base_url or "")
+                if resolved.api_key:
+                    api_key = resolved.api_key
+                    base_url = base_url or resolved.base_url
+                else:
+                    key_status = resolved.status
             return ModelSettings(
-                provider=str(override.get("provider") or base.provider),
-                model=str(override["model"]),
-                base_url=override.get("baseUrl") or base.base_url,
-                api_key=base.api_key,
+                provider=provider,
+                model=model,
+                base_url=base_url,
+                api_key=api_key,
+                key_status=key_status,
             )
         return base
 

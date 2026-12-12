@@ -88,9 +88,9 @@ export function NewsPagination({
     <div className="flex flex-col lg:flex-row items-center justify-between gap-3 mt-8 p-4 glass-card-subtle border border-border/10 rounded-2xl font-mono select-none">
       <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-muted-foreground order-2 lg:order-1">
         <span>
-          Showing page <span className="text-foreground font-bold">{page}</span> of{' '}
-          <span className="text-foreground font-bold">{totalPages}</span>
-          {totalItems > 0 && <> · <span className="text-foreground font-bold">{totalItems}</span> articles</>}
+          Showing page <span className="text-foreground font-medium">{page}</span> of{' '}
+          <span className="text-foreground font-medium">{totalPages}</span>
+          {totalItems > 0 && <> · <span className="text-foreground font-medium">{totalItems}</span> articles</>}
         </span>
         <PageSizeInput
           pageSize={perPage}

@@ -126,19 +126,40 @@ class TaskScheduler:
         self._active_by_plan: dict[str, int] = {}
         self._claimed: dict[str, str] = {}  # task_id -> claim_token
         self._last_prune = 0.0
+        # An immediate-wake channel: enqueueing a task (`/goal`, a manual task)
+        # should not wait for the periodic tick. Created on `start()` because an
+        # Event belongs to the running loop.
+        self._wake: Optional[asyncio.Event] = None
+        self._loop_ref: Optional[asyncio.AbstractEventLoop] = None
 
     def set_fabric(self, fabric: Any) -> None:
         """Bind (or clear) the Execution Fabric after boot wiring."""
         self._fabric = fabric
 
+    def wake(self) -> None:
+        """Request an immediate scheduling pass (safe from any thread)."""
+        loop = self._loop_ref
+        event = self._wake
+        if loop is None or event is None or loop.is_closed():
+            return
+        try:
+            loop.call_soon_threadsafe(event.set)
+        except RuntimeError:
+            # The loop shut down between the check and the call.
+            pass
+
     # ── Lifecycle ────────────────────────────────────────────────────────────
     async def start(self) -> None:
         if self._task is not None and not self._task.done():
             return
+        self._loop_ref = asyncio.get_running_loop()
+        self._wake = asyncio.Event()
         self._task = asyncio.create_task(self._loop())
 
     async def stop(self) -> None:
         task, self._task = self._task, None
+        self._wake = None
+        self._loop_ref = None
         if task is not None:
             task.cancel()
             try:
@@ -164,13 +185,24 @@ class TaskScheduler:
 
     async def _loop(self) -> None:
         while True:
+            # Clear BEFORE the pass, so a wake requested DURING a pass (a task
+            # enqueued while we are claiming) runs the next pass immediately.
+            if self._wake is not None:
+                self._wake.clear()
             try:
                 await self.tick()
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - a tick failure must not kill the loop
                 log.warning("task tick failed", exc_info=True)
-            await asyncio.sleep(self._tick_seconds)
+            wake = self._wake
+            if wake is None:
+                await asyncio.sleep(self._tick_seconds)
+                continue
+            try:
+                await asyncio.wait_for(wake.wait(), timeout=self._tick_seconds)
+            except asyncio.TimeoutError:
+                pass
 
     def _now(self) -> _dt.datetime:
         moment = self._clock()

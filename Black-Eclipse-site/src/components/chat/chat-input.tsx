@@ -23,7 +23,6 @@ import type { ChatModelState } from '@/lib/agent/use-chat-model';
 import type { ReasoningEffortState } from '@/lib/agent/use-reasoning-effort';
 import { EffortControl } from './effort-control';
 import { TradeApprovalBanner } from './trade-approval-banner';
-import { GoalBar } from './goal-bar';
 import { resolveCommand, type CommandSpec } from '@/lib/harness/commands/command-registry';
 import { recordCommandRun, useCommandMemory } from '@/lib/harness/commands/command-history';
 import { useCommandSuggestions } from '@/lib/harness/commands/command-suggest';
@@ -670,7 +669,6 @@ export function ChatInput({
 
   return (
     <div className="w-full">
-      <GoalBar />
       <TradeApprovalBanner onCancel={onCancel} />
       {queued && queued.length > 0 && onQueueEdit && onQueueRemove && onQueueMove && onQueueRunNow && onQueueClear && (
         <MessageQueue
@@ -936,7 +934,7 @@ export function ChatInput({
                 <span>Skills</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => insertToken('@')}>
-                <span aria-hidden className="flex h-[15px] w-[15px] shrink-0 items-center justify-center font-mono text-sm">@</span>
+                <span aria-hidden className="flex h-4 w-4 shrink-0 items-center justify-center font-mono text-sm">@</span>
                 <span>Mention</span>
               </DropdownMenuItem>
             </DropdownMenuContent>

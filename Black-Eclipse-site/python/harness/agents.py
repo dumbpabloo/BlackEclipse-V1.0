@@ -28,6 +28,8 @@ from .a2a.tools import A2A_TOOLS
 # the SAME registry; imported here as the ONE canonical list so the allowlist
 # cannot drift from what is registered.
 from .team.tools import TEAM_TOOLS
+from .trading_team.tools import TRADING_TEAM_TOOLS
+from .orchestration.tools import TOOL_NAMES as ORCHESTRATION_TOOLS
 # The UI Engineering tools (`ui_*`). Registered by `ui/bootstrap.py` on the SAME
 # registry; imported here as the ONE canonical list so the allowlist cannot drift.
 from .ui.tools import UI_TOOLS
@@ -680,6 +682,9 @@ ECLIPSE_AGENT = AgentConfig(
         # name whose layer failed to install is simply unregistered and never
         # advertised.
         *VIDEO_TOOLS,
+        *TRADING_TEAM_TOOLS,
+        *ORCHESTRATION_TOOLS,
+        "get_world_events",
         # Response-contract read-back: the exact `eclipse-response` block field
         # names, the JIT design guide (family nuance + worked examples) and
         # pre-send validation, so a drifted block is fixed in-turn rather than

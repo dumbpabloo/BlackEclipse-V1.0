@@ -201,6 +201,17 @@ CASES: tuple[QuantBenchCase, ...] = (
     QuantBenchCase("gen-indicator-match", "generation", check="indicator_match_accepted",
                    query="build a 5/20 EMA crossover strategy for gold",
                    note="a request whose indicator is declared is accepted"),
+    # ── Adversarial Traps ────────────────────────────────────────────────────
+    QuantBenchCase("trap-random-walk-no-edge", "traps", check="random_walk_rejected",
+                   note="pure random walk across 50 trials must fail DSR promotion gate"),
+    QuantBenchCase("trap-lookahead-leak", "traps", check="lookahead_leak_caught",
+                   note="future knownAt revision is detected and excluded by point-in-time firewall"),
+    QuantBenchCase("trap-survivorship-delisting", "traps", check="survivorship_delisting",
+                   note="delisted symbol receives terminal loss row and exits as_of universe"),
+    QuantBenchCase("trap-shortfall-drift", "traps", check="shortfall_drift_detected",
+                   note="adverse live slippage and missed fills are decomposed and calibrated"),
+    QuantBenchCase("trap-columnar-pit-roundtrip", "traps", check="columnar_pit_roundtrip",
+                   note="columnar storage preserves OHLCV and enforces as_of filtering"),
 )
 
 

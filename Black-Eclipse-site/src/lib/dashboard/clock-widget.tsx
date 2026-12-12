@@ -99,7 +99,7 @@ export function ClockWidget({ placement }: { placement: WidgetPlacement }) {
       </div>
       <div className="flex flex-1 flex-col items-center justify-center text-center">
         {display.error ? (
-          <p className="max-w-[30ch] text-xs italic text-amber-400/80">{display.error}</p>
+          <p className="max-w-[30ch] text-xs text-amber-400/80">{display.error}</p>
         ) : (
           <>
             <p className="font-mono text-4xl font-semibold tabular-nums tracking-tight text-foreground">{display.time}</p>

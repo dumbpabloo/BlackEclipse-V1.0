@@ -84,7 +84,7 @@ export function AiReview({ query, tradeId, start, end, buttonLabel = 'Analyze', 
       {analysis ? (
         <p className="text-xs text-foreground/90 leading-relaxed whitespace-pre-wrap">{analysis}</p>
       ) : !loading && !error ? (
-        <p className="text-xs text-muted-foreground italic">
+        <p className="text-xs text-muted-foreground">
           Run an AI analysis to get personalized insights grounded in your real trading data.
         </p>
       ) : null}

@@ -51,7 +51,7 @@ export function InfrastructurePanel() {
       </div>
 
       <div>
-        <div className="mb-1 font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
+        <div className="mb-1 font-mono text-[10px] font-medium tracking-normal text-muted-foreground/60">
           Top operators by mapped sites
         </div>
         <div className="flex flex-wrap gap-1">
@@ -64,7 +64,7 @@ export function InfrastructurePanel() {
       </div>
 
       <div>
-        <div className="mb-1 font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
+        <div className="mb-1 font-mono text-[10px] font-medium tracking-normal text-muted-foreground/60">
           Largest hydro assets
         </div>
         <div className="space-y-0.5">
@@ -78,7 +78,7 @@ export function InfrastructurePanel() {
       </div>
 
       <div>
-        <div className="mb-1 font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
+        <div className="mb-1 font-mono text-[10px] font-medium tracking-normal text-muted-foreground/60">
           Submarine cables
         </div>
         <div className="mb-1 grid grid-cols-3 gap-1">

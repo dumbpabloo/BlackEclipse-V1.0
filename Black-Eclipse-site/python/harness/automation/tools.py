@@ -468,11 +468,42 @@ async def _create(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
         summary = f"Create a scheduled task ({trigger.get('type')}): {objective[:120]}"
         if not await _approve_autonomous_schedule(ctx, summary):
             return _SCHEDULE_NEEDS_APPROVAL, {"created": False, "approved": False}
-    action: dict[str, Any] = {
-        "type": "run_agent",
-        "objective": objective,
-        "agentId": agent_id,
-    }
+    action_type = str(args.get("actionType") or ("run_strategy" if args.get("strategyId") else "run_agent")).strip()
+    if action_type == "run_strategy":
+        strategy_id = str(args.get("strategyId") or "").strip()
+        if not strategy_id:
+            return (
+                "A strategy trading bot needs a strategyId. Nothing was created.",
+                {"created": False, "reason": "strategyId required"},
+            )
+        raw_symbols = args.get("symbols") or []
+        symbols = [str(s).strip() for s in raw_symbols if str(s).strip()] if isinstance(raw_symbols, list) else []
+        if not symbols:
+            return (
+                "A strategy trading bot needs at least one symbol (e.g. ['EURUSD']). Nothing was created.",
+                {"created": False, "reason": "symbols required"},
+            )
+        action = {
+            "type": "run_strategy",
+            "config": {
+                "strategyId": strategy_id,
+                "strategyVersion": int(args.get("strategyVersion") or 1),
+                "symbols": symbols,
+                "timeframe": str(args.get("timeframe") or "H1"),
+                "mode": "shadow",
+                "dryRun": True,
+                "volume": float(args.get("volume") or 0.01),
+                "stopLossPoints": float(args.get("stopLossPoints") or 0.0),
+                "takeProfitPoints": float(args.get("takeProfitPoints") or 0.0),
+                "dynamicSymbols": bool(args.get("dynamicSymbols") or False),
+            },
+        }
+    else:
+        action = {
+            "type": "run_agent",
+            "objective": objective,
+            "agentId": agent_id,
+        }
     authority = args.get("executionAuthority")
     if isinstance(authority, dict) and str(authority.get("tier") or "l0").lower() != "l0":
         return (
@@ -488,14 +519,20 @@ async def _create(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
         action["workspaceRoot"] = str(args["workspaceRoot"])
     if args.get("autonomy"):
         action["autonomy"] = str(args["autonomy"])
+    default_state = "draft" if action_type == "run_strategy" else "active"
+    runtime_blocks = _runtime_blocks(args)
+    if action_type == "run_strategy":
+        exec_block = dict(runtime_blocks.get("execution") or {})
+        exec_block.setdefault("misfire", "skip")
+        runtime_blocks["execution"] = exec_block
     payload: dict[str, Any] = {
         "name": name,
         "description": args.get("description") or objective,
-        "state": str(args.get("state") or "active"),
+        "state": str(args.get("state") or default_state),
         "trigger": trigger,
         "action": action,
         "tags": ["bot"],
-        **_runtime_blocks(args),
+        **runtime_blocks,
     }
     try:
         definition = service.create(payload, created_by="agent")
@@ -734,6 +771,19 @@ def register_automation_tools(registry: ToolRegistry) -> list[str]:
                     "description": "An approved workspace root. Binding one is what grants "
                     "code verbs; without it the run has no code permission.",
                 },
+                "actionType": {
+                    "type": "string",
+                    "enum": ["run_agent", "run_strategy"],
+                    "description": "Set to 'run_strategy' (or pass strategyId) to create a quant strategy trading bot (starts in shadow mode at L0).",
+                },
+                "strategyId": {"type": "string", "description": "Saved quant strategy id for a run_strategy trading bot."},
+                "strategyVersion": {"type": "integer", "description": "Strategy version number (default 1)."},
+                "symbols": {"type": "array", "items": {"type": "string"}, "description": "Symbols for a run_strategy trading bot (e.g. ['EURUSD'])."},
+                "timeframe": {"type": "string", "description": "Bar timeframe for a run_strategy trading bot (e.g. 'M15', 'H1', 'H4', 'D1')."},
+                "volume": {"type": "number", "description": "Default order volume/lots for a run_strategy trading bot (default 0.01)."},
+                "stopLossPoints": {"type": "number", "description": "Stop loss distance in broker points."},
+                "takeProfitPoints": {"type": "number", "description": "Take profit distance in broker points."},
+                "dynamicSymbols": {"type": "boolean", "description": "Scan all symbols in the list each tick instead of only the first."},
                 "autonomy": {
                     "type": "string",
                     "description": "The run's autonomy profile (e.g. edit_verify). Grants "

@@ -254,7 +254,7 @@ export function TradingSettingsPanel() {
           </div>
           <span
             className={cn(
-              "rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide",
+              "rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-wide",
               availableKinds.length > 0
                 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                 : "border-amber-500/30 bg-amber-500/10 text-amber-300",
@@ -298,7 +298,7 @@ export function TradingSettingsPanel() {
                 </div>
                 <span
                   className={cn(
-                    "rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide",
+                    "rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-wide",
                     account?.mode === "real"
                       ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
                       : "border-sky-500/30 bg-sky-500/10 text-sky-300",

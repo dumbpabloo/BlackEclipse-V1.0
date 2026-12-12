@@ -79,6 +79,167 @@ export interface GoalToolRow {
   durationMs?: number | null;
 }
 
+/** One persisted run event (`GET /api/harness/runs/{id}/events`). */
+export interface GoalRunEvent {
+  id?: string | null;
+  type?: string | null;
+  seq?: number | null;
+  data?: Record<string, unknown> | null;
+}
+
+/** The trace of a goal turn's run: what it did AND why it stopped. */
+export interface GoalRunTrace {
+  toolExecutions?: GoalToolRow[] | null;
+  events?: GoalRunEvent[] | null;
+}
+
+function eventData(event: GoalRunEvent): Record<string, unknown> {
+  return event && typeof event.data === 'object' && event.data ? event.data : {};
+}
+
+/** A bounded, human failure line from `run.failed` (or the task's own error). */
+export function goalRunFailure(
+  events: readonly GoalRunEvent[] | null | undefined,
+  taskError?: string | null,
+): string | null {
+  for (let i = (events?.length ?? 0) - 1; i >= 0; i -= 1) {
+    const event = events![i];
+    const type = String(event?.type ?? '');
+    if (type !== 'run.failed' && type !== 'run.timed_out' && type !== 'run.cancelled') continue;
+    const data = eventData(event);
+    const raw = data.error;
+    if (raw && typeof raw === 'object') {
+      const record = raw as Record<string, unknown>;
+      const message = String(record.message ?? record.detail ?? record.code ?? '').trim();
+      if (message) return message;
+    }
+    if (typeof raw === 'string' && raw.trim()) {
+      try {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        const message = String(parsed.message ?? parsed.detail ?? parsed.code ?? '').trim();
+        if (message) return message;
+      } catch {
+        return raw.trim();
+      }
+    }
+    const direct = String(data.message ?? '').trim();
+    if (direct) return direct;
+  }
+  const fallback = String(taskError ?? '').trim();
+  return fallback || null;
+}
+
+/** The run's own terminal phase, when its events prove one. */
+export function goalRunTerminalStatus(
+  events: readonly GoalRunEvent[] | null | undefined,
+): 'completed' | 'failed' | null {
+  for (let i = (events?.length ?? 0) - 1; i >= 0; i -= 1) {
+    const type = String(events![i]?.type ?? '');
+    if (type === 'run.completed') return 'completed';
+    if (type === 'run.failed' || type === 'run.timed_out' || type === 'run.cancelled') {
+      return 'failed';
+    }
+  }
+  return null;
+}
+
+/**
+ * Map a whole run trace to activity rows, oldest first.
+ *
+ * Tool rows alone were the reason a turn that failed BEFORE any tool call showed
+ * a blank card. The run still records the context it assembled and, crucially,
+ * `run.failed` with the real reason — surface both so the chat never says
+ * "nothing happened".
+ */
+export function goalActivitiesFromRunTrace(
+  trace: GoalRunTrace | null | undefined,
+): ActivityItem[] {
+  const context: ActivityItem[] = [];
+  const events = trace?.events ?? [];
+  for (const event of events) {
+    const type = String(event?.type ?? '');
+    const data = eventData(event);
+    if (type === 'memory.retrieved') {
+      const selected = Number(data.selected ?? 0);
+      if (selected <= 0) continue;
+      const usedChars = Number(data.usedChars ?? 0);
+      context.push({
+        id: 'memory_retrieved',
+        kind: 'recall',
+        name: 'memory.retrieved',
+        label: `Recalled ${selected} memor${selected === 1 ? 'y' : 'ies'} from long-term memory`,
+        status: 'completed',
+        ...(usedChars > 0 ? { summary: `${usedChars.toLocaleString()} chars recalled` } : {}),
+      });
+    } else if (type === 'memory.profile_built') {
+      const entries = Number(data.entries ?? 0);
+      if (entries <= 0) continue;
+      context.push({
+        id: 'memory_profile',
+        kind: 'recall',
+        name: 'memory.profile_built',
+        label: `Built the memory profile (${entries} entries)`,
+        status: 'completed',
+      });
+    } else if (type === 'response.plan') {
+      const mode = String(data.mode ?? '').trim();
+      if (!mode) continue;
+      context.push({
+        id: 'response_plan',
+        kind: 'bounded',
+        name: 'response.plan',
+        label: `Chose the ${mode} presentation`,
+        status: 'completed',
+      });
+    } else if (type === 'quant.plan') {
+      const kind = String(data.kind ?? 'quant').trim();
+      const tier = String(data.tier ?? '').trim();
+      context.push({
+        id: 'quant_plan',
+        kind: 'bounded',
+        name: 'quant.plan',
+        label: tier ? `Planned ${kind} analysis (${tier})` : `Planned ${kind} analysis`,
+        status: 'completed',
+      });
+    } else if (type === 'code.repo_map_built') {
+      const files = Number(data.files ?? 0);
+      if (files <= 0) continue;
+      context.push({
+        id: 'repo_map',
+        kind: 'bounded',
+        name: 'code.repo_map_built',
+        label: `Indexed ${files.toLocaleString()} project files`,
+        status: 'completed',
+      });
+    }
+  }
+
+  const tools = goalActivitiesFromToolRows(trace?.toolExecutions);
+  const failure = goalRunFailure(events);
+  const failureEvent = [...events].reverse().find((event) => {
+    const type = String(event?.type ?? '');
+    return type === 'run.failed' || type === 'run.timed_out' || type === 'run.cancelled';
+  });
+  const failureCode =
+    failureEvent && typeof eventData(failureEvent).error === 'object'
+      ? String((eventData(failureEvent).error as Record<string, unknown>).code ?? '')
+      : '';
+  const failed: ActivityItem[] =
+    failure
+      ? [{
+          id: 'run_failed',
+          kind: 'tool',
+          name: 'run.failed',
+          label: 'Run failed',
+          status: 'failed',
+          detail: failure,
+          ...(failureCode ? { code: failureCode } : {}),
+        }]
+      : [];
+
+  return [...context, ...tools, ...failed];
+}
+
 /**
  * Map tool rows to activity items, oldest first.
  *

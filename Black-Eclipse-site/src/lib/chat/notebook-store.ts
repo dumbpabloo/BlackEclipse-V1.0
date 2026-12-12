@@ -86,12 +86,22 @@ function normalizeCell(value: unknown, chatId: string): NotebookCell | null {
     : 'idle') as NotebookCellStatus;
   const status: NotebookCellStatus = stored === 'running' ? 'idle' : stored;
   const now = new Date().toISOString();
+  const cellType = row.cellType === 'markdown' ? 'markdown' : 'code';
   const cell: NotebookCell = {
     id,
     chatId,
+    cellType,
     source,
     language: 'python',
     status,
+    executionCount:
+      typeof row.executionCount === 'number' && Number.isFinite(row.executionCount)
+        ? row.executionCount
+        : null,
+    durationMs:
+      typeof row.durationMs === 'number' && Number.isFinite(row.durationMs)
+        ? row.durationMs
+        : null,
     outputs: plainObject(row.outputs),
     artifacts: Array.isArray(row.artifacts)
       ? row.artifacts.map(artifact).filter((item): item is NotebookArtifact => item !== null).slice(0, 20)

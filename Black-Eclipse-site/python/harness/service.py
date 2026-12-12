@@ -724,6 +724,11 @@ class AgenticService:
 
             set_trading_team_service(self)
             register_trading_team_tools(self.registry)
+            # DAG / parallel task orchestration: lets agents run independent
+            # research, backtest, and verification tasks concurrently in a DAG.
+            from .orchestration.tools import register_orchestration_tools  # noqa: PLC0415
+
+            register_orchestration_tools(self.registry)
         except Exception:  # noqa: BLE001 - bot tools are optional; never block boot
             log.warning("automation tools wiring skipped", exc_info=True)
         # Observability platform: ONE process-wide hub fed by this service's

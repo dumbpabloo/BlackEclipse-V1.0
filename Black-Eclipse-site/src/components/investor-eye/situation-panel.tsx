@@ -95,7 +95,7 @@ export function SituationPanel({ eventId, hours }: { eventId: string; hours: num
     return (
       <div>
         <Label />
-        <div className="text-[10px] italic text-muted-foreground/70">
+        <div className="text-[10px] text-muted-foreground/70">
           {data?.note
             ?? 'No related events of this type and place in the window — a one-off so far.'}
         </div>
@@ -184,7 +184,7 @@ function sevFromWeight(w: number): EventSeverity {
 
 function Label() {
   return (
-    <div className={cn('mb-1 flex items-center gap-1.5', 'text-[10px] font-bold tracking-normal text-muted-foreground')}>
+    <div className={cn('mb-1 flex items-center gap-1.5', 'text-[10px] font-medium tracking-normal text-muted-foreground')}>
       <Layers size={10} /> Situation
     </div>
   );

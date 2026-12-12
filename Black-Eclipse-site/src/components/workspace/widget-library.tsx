@@ -130,7 +130,7 @@ export function WidgetLibrary({
           {/* Favorites */}
           {!q && favWidgets.length > 0 && (
             <section>
-              <h4 className="flex items-center gap-1.5 text-[10px] tracking-normal font-bold text-muted-foreground mb-2">
+              <h4 className="flex items-center gap-1.5 text-[10px] tracking-normal font-medium text-muted-foreground mb-2">
                 <Star size={10} className="text-amber-400" /> Favorites
               </h4>
               <div className="flex flex-col gap-1.5">
@@ -142,7 +142,7 @@ export function WidgetLibrary({
           {/* Recently used */}
           {!q && recentWidgets.length > 0 && (
             <section>
-              <h4 className="text-[10px] tracking-normal font-bold text-muted-foreground mb-2">Recently Used</h4>
+              <h4 className="text-[10px] tracking-normal font-medium text-muted-foreground mb-2">Recently Used</h4>
               <div className="flex flex-col gap-1.5">
                 {recentWidgets.map(w => <WidgetRow key={w.id} w={w} onBegin={begin} onToggleFav={toggleFavorite} placed={placed} widgetIcon={widgetIcon} />)}
               </div>
@@ -152,12 +152,12 @@ export function WidgetLibrary({
           {/* Categories */}
           {q ? (
             <section>
-              <h4 className="text-[10px] tracking-normal font-bold text-muted-foreground mb-2">Results</h4>
+              <h4 className="text-[10px] tracking-normal font-medium text-muted-foreground mb-2">Results</h4>
               <div className="flex flex-col gap-1.5">
                 {filtered.map(w => <WidgetRow key={w.id} w={w} onBegin={begin} onToggleFav={toggleFavorite} placed={placed} widgetIcon={widgetIcon} />)}
               </div>
               {filtered.length === 0 && (
-                <p className="text-xs text-muted-foreground/70 italic py-6 text-center">No widgets match “{query}”.</p>
+                <p className="text-xs text-muted-foreground/70 py-6 text-center">No widgets match “{query}”.</p>
               )}
             </section>
           ) : (
@@ -166,7 +166,7 @@ export function WidgetLibrary({
               if (!items) return null;
               return (
                 <section key={cat}>
-                  <h4 className="text-[10px] tracking-normal font-bold text-muted-foreground mb-2">{WIDGET_CATEGORY_LABEL[cat]}</h4>
+                  <h4 className="text-[10px] tracking-normal font-medium text-muted-foreground mb-2">{WIDGET_CATEGORY_LABEL[cat]}</h4>
                   <div className="flex flex-col gap-1.5">
                     {items.map(w => <WidgetRow key={w.id} w={w} onBegin={begin} onToggleFav={toggleFavorite} placed={placed} widgetIcon={widgetIcon} />)}
                   </div>
@@ -230,7 +230,7 @@ function WidgetRow({
       >
         <Icon size={14} className="shrink-0 text-muted-foreground group-hover:text-primary transition-colors" />
         <span className="min-w-0">
-          <span className="block text-xs font-bold text-foreground">
+          <span className="block text-xs font-medium text-foreground">
             {w.label}
             {placed.has(w.id) && <span className="ml-1.5 text-[10px] font-mono text-emerald-400">placed</span>}
           </span>

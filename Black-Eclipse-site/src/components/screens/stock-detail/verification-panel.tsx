@@ -27,7 +27,7 @@ const STATE_LABEL: Record<VerificationState, string> = {
 
 function StateChip({ state }: { state: VerificationState }) {
   return (
-    <span className={cn('rounded-md border px-1.5 py-0.5 text-[10px] font-mono font-bold tracking-wide', STATE_STYLE[state])}>
+    <span className={cn('rounded-md border px-1.5 py-0.5 text-[10px] font-mono font-medium tracking-wide', STATE_STYLE[state])}>
       {STATE_LABEL[state]}
     </span>
   );
@@ -39,7 +39,7 @@ function CheckRow({ check }: { check: VerificationCheck }) {
     <div className="rounded-xl border border-border/30 glass-card-subtle p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="text-xs font-bold">{check.label}</h3>
+          <h3 className="text-xs font-medium">{check.label}</h3>
           <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">{check.detail}</p>
         </div>
         <StateChip state={check.state} />

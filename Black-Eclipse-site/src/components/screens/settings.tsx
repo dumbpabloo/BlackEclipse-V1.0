@@ -268,7 +268,7 @@ function Chip({ children, className }: { children: React.ReactNode; className?: 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border",
+        "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border",
         className
       )}
     >
@@ -282,7 +282,7 @@ function StatusDot({ ok }: { ok: boolean | undefined }) {
     <span
       className={cn(
         "inline-block w-2 h-2 rounded-full shrink-0",
-        ok ? "bg-primary shadow-[0_0_8px] shadow-primary/60" : "bg-muted-foreground/40"
+        ok ? "bg-primary" : "bg-muted-foreground/40"
       )}
     />
   );
@@ -542,6 +542,10 @@ export function Settings({
   const updateLlm = (patch: Partial<LLMConfig>, debounce = 600) => {
     setLlm((p) => {
       const next = { ...p, ...patch };
+      // Changing WHICH model the app runs is a connection change, so the
+      // composer's per-window pick must be released too — otherwise it keeps
+      // winning the run and the new saved model never takes effect.
+      const connectionChanged = next.provider !== p.provider || next.model !== p.model;
       if (llmTimer.current) clearTimeout(llmTimer.current);
       // A rejected save must not leave the UI describing a configuration the
       // server does not have. Revert only if this value is still the current
@@ -550,6 +554,10 @@ export function Settings({
         void persist({ llm: next }).then((saved) => {
           if (!saved) {
             setLlm((current) => (current === next ? p : current));
+          } else if (connectionChanged) {
+            // `persist` already broadcast a plain refresh after the server
+            // confirmed; this second signal also drops the stored pick.
+            notifyLlmConfigChanged({ resetChoice: true });
           }
         });
       }, debounce);
@@ -716,7 +724,7 @@ export function Settings({
             return (
               <div key={group} className="space-y-1.5">
                 {!needle && (
-                  <p className="px-3 pt-2 pb-0.5 text-[10px] tracking-normal font-bold text-muted-foreground/60">
+                  <p className="px-3 pt-2 pb-0.5 text-[10px] tracking-normal font-medium text-muted-foreground/60">
                     {group}
                   </p>
                 )}

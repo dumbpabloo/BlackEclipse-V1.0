@@ -54,7 +54,7 @@ function RealRateCard() {
       desc="Policy rate − CPI · the real cost of money">
       <div className="flex items-end justify-between">
         <div>
-          <div className={`text-2xl font-bold font-mono ${positive ? 'text-primary' : 'text-rose-400'}`}>
+          <div className={`text-2xl font-medium font-mono ${positive ? 'text-primary' : 'text-rose-400'}`}>
             {fmt(real)}%
           </div>
           <div className="text-[10px] font-mono text-muted-foreground mt-0.5">
@@ -98,7 +98,7 @@ function YieldCurveCard() {
       desc="2s10s spread · recession signal">
       <div className="flex items-end justify-between">
         <div>
-          <div className={`text-2xl font-bold font-mono ${color}`}>{fmt(spread)}%</div>
+          <div className={`text-2xl font-medium font-mono ${color}`}>{fmt(spread)}%</div>
           <div className="text-[10px] font-mono text-muted-foreground mt-0.5">{label}</div>
         </div>
         <div className="text-right font-mono text-[10px] text-muted-foreground">
@@ -138,7 +138,7 @@ function RegimeCard() {
       desc="Growth vs inflation regime">
       <div className="flex items-end justify-between">
         <div>
-          <div className={`text-xl font-bold ${color}`}>{regime}</div>
+          <div className={`text-xl font-medium ${color}`}>{regime}</div>
           <div className="text-[10px] font-mono text-muted-foreground mt-0.5">GDP {fmt(gdp, 1)}% · CPI {fmt(cpi, 1)}%</div>
         </div>
       </div>
@@ -169,7 +169,7 @@ function RatePathCard() {
       desc="Fed funds level · easing/hiking bias">
       <div className="flex items-end justify-between">
         <div>
-          <div className={`text-xl font-bold ${color}`}>{stance}</div>
+          <div className={`text-xl font-medium ${color}`}>{stance}</div>
           <div className="text-[10px] font-mono text-muted-foreground mt-0.5">Fed funds {fmt(rate)}%</div>
         </div>
       </div>
@@ -199,7 +199,7 @@ function DollarCard() {
       desc="Broad dollar index · EM & commodity driver">
       <div className="flex items-end justify-between">
         <div>
-          <div className={`text-xl font-bold ${color}`}>{strength}</div>
+          <div className={`text-xl font-medium ${color}`}>{strength}</div>
           <div className="text-[10px] font-mono text-muted-foreground mt-0.5">DXY {fmt(dxy, 1)}</div>
         </div>
       </div>

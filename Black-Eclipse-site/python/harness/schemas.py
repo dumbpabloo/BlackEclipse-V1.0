@@ -170,6 +170,13 @@ class ModelSettings(BaseModel):
     provider: str
     base_url: Optional[str] = None
     api_key: Optional[str] = None
+    # Why `api_key` is empty, when it is. "absent" = the vault holds no key for
+    # this provider; "undelivered" = a key exists in Settings but the worker
+    # could not obtain it. Set only by the scheduled-run resolver
+    # (`model_credentials.py`); a per-request chat payload leaves it unset.
+    # `build_chat_model` uses it to emit an actionable message instead of
+    # reporting a delivery failure as "not configured".
+    key_status: Optional[Literal["ok", "absent", "undelivered"]] = None
     # Named custom connections choose where the key travels. For a standard
     # Bearer endpoint this is absent (ChatOpenAI's normal Authorization path).
     # For x-api-key / api-key / a custom header the runtime adds a default

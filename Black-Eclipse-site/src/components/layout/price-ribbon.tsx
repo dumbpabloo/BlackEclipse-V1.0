@@ -72,7 +72,7 @@ function RibbonItem({ quote, interactive = true }: { quote: RibbonQuote; interac
   const open = () => useCommandStore.getState().dispatch({ tab: 'chart', params: { symbol: quote.symbol } });
   const content = (
     <>
-      <span className="font-mono text-[11px] font-bold tracking-wide text-muted-foreground/70 group-hover/item:text-foreground transition-colors">
+      <span className="font-mono text-[11px] font-medium tracking-wide text-muted-foreground/70 group-hover/item:text-foreground transition-colors">
         {ribbonLabel(quote.symbol)}
       </span>
       <span className="font-mono text-xs font-semibold text-foreground/90">{formatPrice(quote.symbol, quote.price)}</span>
@@ -144,16 +144,16 @@ function RibbonConfig({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="flex flex-col gap-3 overflow-y-auto scrollbar-hide p-4">
-          <p className="text-[10px] font-bold tracking-normal text-muted-foreground/70">
+          <p className="text-[10px] font-medium tracking-normal text-muted-foreground/70">
             Showing {symbols.length}/{RIBBON_MAX_SYMBOLS} · drag-free, add any symbol
           </p>
 
           {symbols.length === 0 ? (
-            <p className="text-xs italic text-muted-foreground/70">No symbols — add some below.</p>
+            <p className="text-xs text-muted-foreground/70">No symbols — add some below.</p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {symbols.map(sym => (
-                <span key={sym} className="inline-flex items-center gap-1 rounded-md border border-border/40 bg-accent/40 pl-2 pr-1 py-0.5 text-[10px] font-mono font-bold">
+                <span key={sym} className="inline-flex items-center gap-1 rounded-md border border-border/40 bg-accent/40 pl-2 pr-1 py-0.5 text-[10px] font-mono font-medium">
                   {ribbonLabel(sym)}
                   <button
                     onClick={() => remove(sym)}
@@ -185,7 +185,7 @@ function RibbonConfig({ onClose }: { onClose: () => void }) {
 
           {suggestions.length > 0 && (
             <div className="flex max-h-44 flex-col gap-0.5 overflow-y-auto">
-              <p className="text-[10px] font-bold tracking-normal text-muted-foreground/70">Matches — click to add</p>
+              <p className="text-[10px] font-medium tracking-normal text-muted-foreground/70">Matches — click to add</p>
               {suggestions.slice(0, 50).map(s => (
                 <button
                   key={`${s.symbol}-${s.marketId ?? ''}`}
@@ -193,7 +193,7 @@ function RibbonConfig({ onClose }: { onClose: () => void }) {
                   className="flex items-center justify-between gap-2 rounded-lg border border-border/30 px-2.5 py-1.5 text-left transition-colors hover:border-primary/40 hover:bg-primary/10 cursor-pointer"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className="font-mono text-[11px] font-bold text-foreground/80">{s.symbol}</span>
+                    <span className="font-mono text-[11px] font-medium text-foreground/80">{s.symbol}</span>
                     <span className="truncate text-[11px] text-muted-foreground">{s.name}</span>
                   </span>
                   {s.marketId && <span className="shrink-0 font-mono text-[10px] text-muted-foreground/70">{s.marketId}</span>}

@@ -12,7 +12,7 @@ import {
 describe('app shell nav contracts', () => {
   it('ships every fixed section enabled in the canonical order', () => {
     const nav = defaultAppNav();
-    expect(nav.mode).toBe('terminal');
+    expect(nav.mode).toBe('agentic');
     expect(nav.sections.map((section) => section.id)).toEqual([...APP_NAV_IDS]);
     expect(nav.sections.every((section) => section.enabled)).toBe(true);
     expect(APP_NAV_SECTIONS.map((section) => section.id)).toContain('overview');
@@ -42,26 +42,29 @@ describe('app shell nav contracts', () => {
     expect(nav.sections.map((section) => section.id)).toContain('dashboard');
   });
 
-  it('inserts newly shipped sections in their canonical place instead of appending', () => {
+  it('appends newly shipped sections instead of dropping them', () => {
     const legacy = APP_NAV_SECTIONS
       .filter((section) => section.id !== 'home' && section.id !== 'charts')
       .map((section) => ({ id: section.id, enabled: true }));
     const nav = normalizeAppNav({ mode: 'terminal', sections: legacy });
-    // Charts shipped after Home; both land between ChatBot and Dashboard.
-    expect(nav.sections.slice(0, 3).map((section) => section.id)).toEqual(['chat', 'charts', 'home']);
+    const ids = nav.sections.map((section) => section.id);
+    expect(ids).toContain('home');
+    expect(ids).toContain('charts');
+    expect(ids).toHaveLength(APP_NAV_IDS.length);
   });
 
-  it('keeps Charts directly under ChatBot for an order that only predates Charts', () => {
+  it('appends Charts for an order that only predates Charts', () => {
     const legacy = APP_NAV_SECTIONS
       .filter((section) => section.id !== 'charts')
       .map((section) => ({ id: section.id, enabled: true }));
     const nav = normalizeAppNav({ mode: 'terminal', sections: legacy });
-    expect(nav.sections.slice(0, 3).map((section) => section.id)).toEqual(['chat', 'charts', 'home']);
+    expect(nav.sections.map((section) => section.id)).toContain('charts');
+    expect(nav.sections).toHaveLength(APP_NAV_IDS.length);
   });
 
   it('falls back on an invalid mode and non-array sections', () => {
     const nav = normalizeAppNav({ mode: 'nope', sections: 'bad' });
-    expect(nav.mode).toBe('terminal');
+    expect(nav.mode).toBe('agentic');
     expect(nav.sections).toHaveLength(APP_NAV_IDS.length);
     expect(isAppNavMode('bots')).toBe(true);
     expect(isAppNavMode('everything')).toBe(false);

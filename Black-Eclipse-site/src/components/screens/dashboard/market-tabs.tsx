@@ -61,7 +61,7 @@ export function MarketTabs() {
           if (e.key === 'Enter') { e.preventDefault(); commitRename(); }
           else if (e.key === 'Escape') { setEditingId(null); setDraft(''); }
         }}
-        className="w-24 rounded-lg border border-primary/40 bg-background/70 px-1.5 py-0.5 text-xs font-bold text-foreground outline-none focus:ring-1 focus:ring-primary"
+        className="w-24 rounded-lg border border-primary/40 bg-background/70 px-1.5 py-0.5 text-xs font-medium text-foreground outline-none focus:ring-1 focus:ring-primary"
       />
     ) : v.name,
   }));
@@ -70,6 +70,7 @@ export function MarketTabs() {
     <div ref={rootRef} data-keyboard-scope="Command Center layouts">
       <TabBar
         variant="subtle"
+        wrap
         className="mb-3"
         items={items}
         activeId={activeId}
@@ -81,7 +82,7 @@ export function MarketTabs() {
           if (to !== -1) reorder(fromId, to);
         }}
         leading={(
-          <span className="hidden shrink-0 pl-3 pr-1 text-[10px] font-bold tracking-normal text-muted-foreground sm:inline">
+          <span className="hidden shrink-0 pl-3 pr-1 text-[10px] font-medium tracking-normal text-muted-foreground sm:inline">
             Layouts
           </span>
         )}
@@ -90,7 +91,7 @@ export function MarketTabs() {
             type="button"
             onClick={() => setCreating(true)}
             className={cn(
-              'inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 px-3 py-1.5 text-xs font-bold transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
+              'inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 px-3 py-1.5 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer',
               'dark:border-white/10 bg-accent/30 text-muted-foreground hover:border-primary/40 hover:text-primary',
             )}
             title="Add a new layout (Shift+N); focus layouts (Shift+L)"

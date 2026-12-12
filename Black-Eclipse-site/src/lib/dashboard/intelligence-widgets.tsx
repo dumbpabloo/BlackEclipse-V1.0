@@ -30,7 +30,7 @@ function WidgetHeader({ title, hint, right }: { title: string; hint?: string; ri
 function EmptyNote({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 items-center justify-center py-8 text-center">
-      <p className="text-xs text-muted-foreground/70 italic">{children}</p>
+      <p className="text-xs text-muted-foreground/70">{children}</p>
     </div>
   );
 }
@@ -59,7 +59,7 @@ export function MarketRegimeWidget({ placement }: { placement?: WidgetPlacement 
       {indices.length === 0 ? <EmptyNote>Loading regime…</EmptyNote> : (
         <div className="flex flex-1 flex-col gap-3">
           <div className="flex items-center gap-2">
-            <span className={cn('font-mono text-xl font-bold', REGIME_TONE[result.regime])}>{result.regime}</span>
+            <span className={cn('font-mono text-xl font-medium', REGIME_TONE[result.regime])}>{result.regime}</span>
           </div>
           <div className="flex flex-col gap-1.5">
             <FactorBar label="Breadth" value={f.breadth} />
@@ -107,7 +107,7 @@ export function WhatChangedWidget({ placement }: { placement?: WidgetPlacement }
           {changes.map(c => (
             <div key={c.label} className="flex items-center justify-between text-[10px] py-0.5">
               <span className="text-muted-foreground">{c.label}</span>
-              <span className={cn('font-mono font-bold', c.direction === 'up' ? 'text-emerald-400' : 'text-rose-400')}>
+              <span className={cn('font-mono font-medium', c.direction === 'up' ? 'text-emerald-400' : 'text-rose-400')}>
                 {c.direction === 'up' ? '↑' : '↓'} {c.value}
               </span>
             </div>
@@ -132,10 +132,10 @@ export function OpportunityScannerWidget({ placement }: { placement?: WidgetPlac
           {opps.map(o => (
             <div key={o.symbol} className="rounded-xl border border-border/10 glass-card-subtle px-2.5 py-2">
               <div className="flex items-center justify-between">
-                <span className="font-mono font-bold text-foreground">{o.symbol}</span>
+                <span className="font-mono font-medium text-foreground">{o.symbol}</span>
                 <span className="flex items-center gap-2">
                   <span className="text-[10px] text-muted-foreground">{o.type}</span>
-                  <span className="font-mono text-[10px] font-bold text-primary">{o.score}</span>
+                  <span className="font-mono text-[10px] font-medium text-primary">{o.score}</span>
                 </span>
               </div>
               <div className="mt-1 flex flex-col gap-0.5">
@@ -166,7 +166,7 @@ export function MarketDriversWidget({ placement }: { placement?: WidgetPlacement
             <div key={d.name} className="flex items-center gap-2 text-[10px] py-0.5">
               <span className="w-4 text-muted-foreground/50 font-mono">{i + 1}</span>
               <span className="flex-1 text-muted-foreground truncate">{d.name}</span>
-              <span className={cn('font-mono font-bold', d.direction === 'up' ? 'text-emerald-400' : 'text-rose-400')}>
+              <span className={cn('font-mono font-medium', d.direction === 'up' ? 'text-emerald-400' : 'text-rose-400')}>
                 {d.change > 0 ? '+' : ''}{d.change.toFixed(2)}%
               </span>
             </div>

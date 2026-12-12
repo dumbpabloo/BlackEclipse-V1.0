@@ -54,7 +54,7 @@ export function CsvImport({ onImported }: CsvImportProps) {
     <div>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-accent/30 px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-primary hover:border-primary/40 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-accent/30 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary hover:border-primary/40 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
       >
         {open ? <X size={13} /> : <Upload size={13} />} {open ? 'Close' : 'Import'}
       </button>
@@ -71,7 +71,7 @@ export function CsvImport({ onImported }: CsvImportProps) {
 
           {/* Format selector */}
           <div className="mb-3">
-            <p className="mb-1.5 text-[10px] tracking-normal font-bold text-muted-foreground">Source Format</p>
+            <p className="mb-1.5 text-[10px] tracking-normal font-medium text-muted-foreground">Source Format</p>
             <div className="flex flex-wrap gap-1.5">
               {IMPORT_FORMATS.map((f) => (
                 <button

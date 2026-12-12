@@ -294,6 +294,13 @@ _ADMIT_LOCAL_WRITES: frozenset[str] = frozenset({
     # advertised but had no admitting layer, so every call fell through to the
     # MCP approver and was refused.
     "chart_annotate",
+    # Trading-team strategy writes. `create_candidate` validates the bounded
+    # spec patch before saving; `apply_candidate` is effectful and the HANDLER
+    # claims a single-use `trading_strategy_apply` approval before binding the
+    # candidate to a shadow bot. Both are advertised to ECLIPSE_AGENT, so they
+    # need this admission seam or every call is refused as advertised-but-dead.
+    "trading_team_create_candidate",
+    "trading_team_apply_candidate",
 })
 
 

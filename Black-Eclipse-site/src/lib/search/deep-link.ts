@@ -39,6 +39,7 @@ const ALL_TABS: Record<AppTab, true> = {
   'ui-builder': true,
   backtest: true,
   'strategy-studio': true,
+  'order-flow': true,
   'research-data': true,
   'factor-lab': true,
   'ml-lab': true,

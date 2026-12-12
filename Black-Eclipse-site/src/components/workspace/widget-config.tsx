@@ -49,7 +49,7 @@ export function WidgetConfigPanel({
 
         <div className="flex-1 overflow-y-auto scrollbar-hide p-4">
           {fields.length === 0 ? (
-            <p className="text-xs text-muted-foreground/70 italic">This widget has no configurable settings yet.</p>
+            <p className="text-xs text-muted-foreground/70">This widget has no configurable settings yet.</p>
           ) : (
             <div className="flex flex-col gap-4">
               {fields.map(f => <Field key={f.key} field={f} value={values[f.key]} onChange={v => set(f.key, v)} />)}
@@ -60,7 +60,7 @@ export function WidgetConfigPanel({
         <div className="flex items-center justify-end gap-2 border-t border-border/10 px-4 py-3">
           <button
             onClick={() => onSave(values)}
-            className="rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-bold hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
+            className="rounded-xl border border-primary/40 bg-primary/15 text-primary px-4 py-2 text-xs font-medium hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer"
           >
             Save
           </button>
@@ -75,7 +75,7 @@ export function WidgetConfigPanel({
 
 function Field({ field, value, onChange }: { field: WidgetConfigField; value: unknown; onChange: (v: unknown) => void }) {
   const inputCls = 'w-full bg-background/60 border border-border/40 hover:border-primary/50 rounded-xl px-2.5 py-1.5 text-xs font-mono focus:ring-1 focus:ring-primary outline-none';
-  const labelCls = 'text-[10px] tracking-normal font-bold text-muted-foreground';
+  const labelCls = 'text-[10px] tracking-normal font-medium text-muted-foreground';
 
   switch (field.type) {
     case 'text':
@@ -187,14 +187,14 @@ function SymbolsField({ field, value, onChange }: { field: WidgetConfigField; va
 
   return (
     <div className="flex flex-col gap-2" ref={boxRef}>
-      <span className="text-[10px] tracking-normal font-bold text-muted-foreground">
+      <span className="text-[10px] tracking-normal font-medium text-muted-foreground">
         {field.label} · {list.length}/20
       </span>
 
       {list.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {list.map(s => (
-            <span key={s} className="inline-flex items-center gap-1 rounded-lg border border-primary/25 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary">
+            <span key={s} className="inline-flex items-center gap-1 rounded-lg border border-primary/25 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-medium text-primary">
               {s}
               <button type="button" onClick={() => remove(s)} className="cursor-pointer text-primary/70 hover:text-primary" title={`Remove ${s}`}>
                 <X size={10} />
@@ -224,7 +224,7 @@ function SymbolsField({ field, value, onChange }: { field: WidgetConfigField; va
                 onClick={() => add(s.symbol)}
                 className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-accent/50 cursor-pointer"
               >
-                <span className="font-mono font-bold text-foreground">{s.symbol}</span>
+                <span className="font-mono font-medium text-foreground">{s.symbol}</span>
                 <span className="truncate text-[10px] text-muted-foreground">{s.name} · {s.marketId}</span>
               </button>
             ))}
@@ -275,7 +275,7 @@ function SymbolField({ field, value, onChange }: { field: WidgetConfigField; val
 
   return (
     <div className="flex flex-col gap-1 relative" ref={boxRef}>
-      <span className="text-[10px] tracking-normal font-bold text-muted-foreground">{field.label}</span>
+      <span className="text-[10px] tracking-normal font-medium text-muted-foreground">{field.label}</span>
       <div className="relative">
         <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
         <input
@@ -297,7 +297,7 @@ function SymbolField({ field, value, onChange }: { field: WidgetConfigField; val
               onClick={() => { onChange(s.symbol); setQuery(s.symbol); setOpen(false); }}
               className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-accent/50 cursor-pointer"
             >
-              <span className="font-mono font-bold text-foreground">{s.symbol}</span>
+              <span className="font-mono font-medium text-foreground">{s.symbol}</span>
               <span className="truncate text-[10px] text-muted-foreground">{s.name} · {s.marketId}</span>
             </button>
           ))}

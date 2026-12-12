@@ -127,7 +127,7 @@ function ProviderOption({
             {provider.name}
           </span>
           {provider.local && (
-            <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+            <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
               LOCAL
             </span>
           )}
@@ -727,14 +727,15 @@ export function ProviderConnect({
           {error.detail && (
             <p className="mt-1 break-words font-mono text-[10px] text-rose-200/60">{error.detail}</p>
           )}
-          {provider?.docsUrl && error.code === "KEY_REJECTED" && (
+          {provider?.docsUrl && (error.code === "KEY_REJECTED" || error.code === "NOT_ENTITLED") && (
             <a
               href={provider.docsUrl}
               target="_blank"
               rel="noreferrer"
               className="mt-1.5 inline-flex items-center gap-1 text-[10.5px] font-semibold text-rose-100 underline-offset-2 hover:underline"
             >
-              Open {provider.name} key page <ExternalLink size={10} />
+              {error.code === "NOT_ENTITLED" ? `Open ${provider.name} page` : `Open ${provider.name} key page`}{" "}
+              <ExternalLink size={10} />
             </a>
           )}
         </div>

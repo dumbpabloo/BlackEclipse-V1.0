@@ -100,7 +100,7 @@ export function FileTreeRows({
                 isCollapsed ? <ChevronRight size={11} className="shrink-0 text-muted-foreground/60" />
                   : <ChevronDown size={11} className="shrink-0 text-muted-foreground/60" />
               ) : (
-                <span className="w-[11px] shrink-0" aria-hidden />
+                <span className="w-3 shrink-0" aria-hidden />
               )}
               {isDirectory ? (
                 isCollapsed ? <Folder size={12} className="shrink-0 text-muted-foreground/70" />

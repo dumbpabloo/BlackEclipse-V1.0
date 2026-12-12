@@ -66,7 +66,7 @@ export function SpacePanel({
       </div>
 
       <div>
-        <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
+        <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-medium tracking-normal text-muted-foreground/60">
           <span>Globe exposure</span>
           <span className="font-mono text-[10px] font-normal normal-case tracking-normal text-muted-foreground/45">black · no glow</span>
         </div>
@@ -91,7 +91,7 @@ export function SpacePanel({
       </div>
 
       <div>
-        <div className="mb-1 font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
+        <div className="mb-1 font-mono text-[10px] font-medium tracking-normal text-muted-foreground/60">
           Overhead now
         </div>
         <div className="space-y-0.5">
@@ -105,7 +105,7 @@ export function SpacePanel({
             </div>
           ))}
           {notable.length === 0 && (
-            <div className="px-1 py-3 text-[10px] italic text-muted-foreground/55">
+            <div className="px-1 py-3 text-[10px] text-muted-foreground/55">
               {satellites?.status === 'ok' ? 'Propagating catalogue…' : 'Satellite catalogue unavailable.'}
             </div>
           )}
@@ -113,7 +113,7 @@ export function SpacePanel({
       </div>
 
       <div>
-        <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
+        <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-medium tracking-normal text-muted-foreground/60">
           <span>Airborne sample</span>
           <span className="font-mono text-[10px] font-normal normal-case tracking-normal text-muted-foreground/45">
             {flights?.status === 'ok' ? `${flights.sampledFrom.toLocaleString()} seen` : 'unavailable'}
@@ -130,13 +130,13 @@ export function SpacePanel({
             </div>
           ))}
           {airborne === 0 && (
-            <div className="px-1 py-2 text-[10px] italic text-muted-foreground/55">No aircraft sample available.</div>
+            <div className="px-1 py-2 text-[10px] text-muted-foreground/55">No aircraft sample available.</div>
           )}
         </div>
       </div>
 
       <div>
-        <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-bold tracking-normal text-muted-foreground/60">
+        <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-medium tracking-normal text-muted-foreground/60">
           <span>Recent imagery</span>
           <span className="font-mono text-[10px] font-normal normal-case tracking-normal text-muted-foreground/45">
             {focus?.name ?? 'Global'} · NASA GIBS

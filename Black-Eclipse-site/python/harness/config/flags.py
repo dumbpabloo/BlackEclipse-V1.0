@@ -237,6 +237,11 @@ FLAG_SPECS: dict[str, FlagSpec] = {
         "HARNESS_GOAL_MAX_TOKENS", "int", "0", minimum=0, maximum=10_000_000,
         owner="W4", description="Optional per-turn token cap (0 = no extra cap)",
     ),
+    "HARNESS_GOAL_COOLDOWN_WAIT_S": _spec(
+        "HARNESS_GOAL_COOLDOWN_WAIT_S", "int", "300", minimum=30, maximum=3600,
+        owner="W4",
+        description="Fallback ceiling when parking a goal on a cooling credential pool (the exact pool cooldown is used when known)",
+    ),
     "HARNESS_LOOP_MIN_INTERVAL_S": _spec(
         "HARNESS_LOOP_MIN_INTERVAL_S", "int", "60", minimum=30, maximum=86_400,
         owner="W4", description="Minimum loop/heartbeat interval",

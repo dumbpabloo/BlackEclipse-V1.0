@@ -125,7 +125,7 @@ export function TaxLotsWidget({ fund, data }: WidgetProps) {
             <span
               key={key}
               className={cn(
-                'rounded-lg border px-2 py-1 font-mono text-[10px] font-bold',
+                'rounded-lg border px-2 py-1 font-mono text-[10px] font-medium',
                 total > 0
                   ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-300'
                   : total < 0 ? 'border-rose-400/25 bg-rose-400/10 text-rose-300' : 'border-border/30 bg-accent/20 text-muted-foreground',
@@ -142,7 +142,7 @@ export function TaxLotsWidget({ fund, data }: WidgetProps) {
           <button
             type="button"
             onClick={() => downloadRealizedGains(matches, currencyFor, base)}
-            className="glass-button rounded-lg px-2.5 py-1 font-mono text-[10px] font-bold text-muted-foreground transition-colors hover:text-primary"
+            className="glass-button rounded-lg px-2.5 py-1 font-mono text-[10px] font-medium text-muted-foreground transition-colors hover:text-primary"
             title="Download realized lot matches as CSV (native currency)"
           >
             Export realized gains CSV
@@ -152,7 +152,7 @@ export function TaxLotsWidget({ fund, data }: WidgetProps) {
 
       <div className="flex-1 overflow-auto custom-scrollbar rounded-xl glass-card-subtle">
         {matches.length === 0 ? (
-          <p className="p-4 text-xs italic text-muted-foreground/70">
+          <p className="p-4 text-xs text-muted-foreground/70">
             No realized disposals yet. Open lots are listed below.
           </p>
         ) : (
@@ -181,11 +181,11 @@ export function TaxLotsWidget({ fund, data }: WidgetProps) {
                     <td className="border-b border-white/5 py-2 px-3 text-muted-foreground whitespace-nowrap">
                       {String(match.disposedAt).slice(0, 10)}
                     </td>
-                    <td className="border-b border-white/5 py-2 px-3 font-bold text-foreground whitespace-nowrap">{match.symbol}</td>
+                    <td className="border-b border-white/5 py-2 px-3 font-medium text-foreground whitespace-nowrap">{match.symbol}</td>
                     <td className="border-b border-white/5 py-2 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{Number(match.quantity).toFixed(4)}</td>
                     <td className="border-b border-white/5 py-2 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{nativeMoney(match.proceeds, currency)}</td>
                     <td className="border-b border-white/5 py-2 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">{nativeMoney(match.costBasis, currency)}</td>
-                    <td className={cn('border-b border-white/5 py-2 px-3 text-right font-bold tabular-nums whitespace-nowrap', gain > 0 ? 'text-emerald-400' : gain < 0 ? 'text-rose-400' : 'text-foreground')}>
+                    <td className={cn('border-b border-white/5 py-2 px-3 text-right font-medium tabular-nums whitespace-nowrap', gain > 0 ? 'text-emerald-400' : gain < 0 ? 'text-rose-400' : 'text-foreground')}>
                       {nativeMoney(match.realizedPnl, currency)}
                     </td>
                     <td className="border-b border-white/5 py-2 px-3 text-right text-muted-foreground tabular-nums whitespace-nowrap">

@@ -65,7 +65,7 @@ export function ThesesClient() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
       <header className="mb-6">
-        <h1 className="text-2xl font-bold">Investment Theses</h1>
+        <h1 className="text-2xl font-medium">Investment Theses</h1>
         <p className="text-xs text-muted-foreground mt-1">
           Versioned hypotheses with supporting and contradicting evidence. The original thesis is never silently rewritten.
         </p>
@@ -91,7 +91,7 @@ export function ThesesClient() {
                       selectedId === t.id ? 'bg-primary/10' : 'hover:bg-muted/40',
                     )}
                   >
-                    <span className="font-mono font-bold">{t.symbol}</span>
+                    <span className="font-mono font-medium">{t.symbol}</span>
                     <span className="text-muted-foreground"> · {t.marketId}</span>
                     <span className={cn('ml-2 rounded border px-1 text-[10px]', STATUS_STYLE[t.status])}>{t.status}</span>
                     <p className="text-muted-foreground/80 truncate">{t.title}</p>
@@ -165,7 +165,7 @@ function NewThesisForm({ onCreated }: { onCreated: () => void }) {
         className="w-full rounded-md border border-border/40 bg-background/40 px-2 py-1 text-xs" />
       {err && <p className="text-[10px] text-rose-400">{err}</p>}
       <button type="submit" disabled={busy}
-        className="w-full rounded-md bg-primary/90 px-2 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50">
+        className="w-full rounded-md bg-primary/90 px-2 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">
         {busy ? 'Creating…' : 'Create thesis'}
       </button>
     </form>
@@ -214,7 +214,7 @@ function ThesisDetail({
       <section className="glass-card rounded-2xl p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold">{thesis.title}</h2>
+            <h2 className="text-lg font-medium">{thesis.title}</h2>
             <p className="text-xs text-muted-foreground font-mono">
               {thesis.symbol} · {thesis.marketId} · v{thesis.version}
               {thesis.reviewDate ? ` · review ${thesis.reviewDate.slice(0, 10)}` : ''}
@@ -279,7 +279,7 @@ function HealthCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="glass-card-subtle rounded-xl p-3">
       <p className="text-[10px] font-mono text-muted-foreground">{label}</p>
-      <p className="text-sm font-bold mt-1">{value}</p>
+      <p className="text-sm font-medium mt-1">{value}</p>
     </div>
   );
 }
@@ -334,7 +334,7 @@ function EvidencePanel({ thesis, onAdded }: { thesis: ThesisRecord; onAdded: () 
         <textarea value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Evidence summary" required rows={2}
           className="w-full rounded-md border border-border/40 bg-background/40 px-2 py-1 text-xs" />
         <button type="submit" disabled={busy}
-          className="rounded-md bg-primary/90 px-3 py-1 text-xs font-bold text-primary-foreground disabled:opacity-50">
+          className="rounded-md bg-primary/90 px-3 py-1 text-xs font-medium text-primary-foreground disabled:opacity-50">
           {busy ? 'Adding…' : 'Add evidence'}
         </button>
       </form>
