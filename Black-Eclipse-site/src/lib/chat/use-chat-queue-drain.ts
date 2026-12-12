@@ -16,6 +16,12 @@ export interface ChatQueueDrainOptions {
   messageQueue: MessageQueue;
   addMessageToChat: (targetId: string | null, message: Message) => string;
   dispatchTurn: (chatId: string, userText: string, message: Message) => Promise<void>;
+  /**
+   * Runs after the atomic take and before dispatch. The host uses it to flush
+   * pre-chat uploads and in-flight attachment uploads so the queued turn sees
+   * the same documents a typed send would have seen.
+   */
+  beforeDispatch?: (chatId: string) => Promise<void>;
   /** True when a delegated (@-mentioned) turn owns the runtime slot. */
   blocked: () => boolean;
   /** False while the persisted transcript list is still hydrating. */
@@ -56,12 +62,19 @@ export function useChatQueueDrain(options: ChatQueueDrainOptions) {
       ...(taken.quote ? { quote: taken.quote } : {}),
     };
     const chatId = o.addMessageToChat(taken.chatId ?? null, userMsg);
-    void o
-      .dispatchTurn(chatId, turnTextForHarness(userMsg), userMsg)
-      .finally(() => {
-        drainingRef.current = false;
-        drainRef.current();
-      });
+    const run = async () => {
+      try {
+        await o.beforeDispatch?.(chatId);
+      } catch {
+        // A failed flush must not strand the queue; the run proceeds and the
+        // missing document is reported by the session bar, not swallowed here.
+      }
+      await o.dispatchTurn(chatId, turnTextForHarness(userMsg), userMsg);
+    };
+    void run().finally(() => {
+      drainingRef.current = false;
+      drainRef.current();
+    });
   };
 
   drainRef.current = () => {
@@ -71,6 +84,17 @@ export function useChatQueueDrain(options: ChatQueueDrainOptions) {
   useEffect(() => {
     drainRef.current();
   }, [options.messageQueue.items, options.revision]);
+
+  // The revision string only changes when the ACTIVE conversation's run flips.
+  // A background run finishing, or `isBusy()` clearing a tick after that flip,
+  // would otherwise leave a queued prompt stranded with no later trigger. Run
+  // lifecycle events re-arm the drain so the queue always resumes.
+  useEffect(() => {
+    const off = runManager.subscribeLifecycle(() => drainRef.current());
+    return () => {
+      off();
+    };
+  }, []);
 
   return drainRef;
 }

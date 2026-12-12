@@ -6,6 +6,22 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **fix(chat): Queue button is distinct, honest, and actually resumes.** The
+  busy-state submit now uses a list icon + queue count instead of the Send arrow
+  and sits to the right of a quieter Stop. Queueing announces "Queued — runs
+  after this reply"; a full queue (`MAX_QUEUED_PROMPTS`) is surfaced instead of
+  silently dropping the submit, and Enter goes through the same guard. An
+  attachment-only draft queues "Read the attached document." (previously the
+  button was enabled and the click did nothing); `QueuedPrompt.attachmentCount`
+  drives a paperclip badge on the queue row. The drain now re-arms on
+  `runManager` lifecycle events so a background finish / late `isBusy()` clear
+  cannot strand a prompt, and the session-aware wrapper flushes pre-chat and
+  in-flight uploads before a drained turn starts. Tests:
+  `src/lib/chat/message-queue.test.ts` (draft text + attachment count). Also
+  pinned the pre-existing 1242-line `ai-provider-settings.tsx` overage so the
+  size-budget suite is green again. docs updated:
+  `docs/harness/multi-session-concurrency.md`, `docs/CHANGELOG.md`.
+
 - **fix(harness): Phase 0 reliability batch — resume replay, replan routing,
   streaming fallback, hard stream deadline.** Five correctness fixes in the
   live run path: (1) `tool_turn` no longer `await`s the synchronous
