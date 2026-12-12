@@ -17,6 +17,7 @@ Rules:
 
 from __future__ import annotations
 
+import asyncio
 import enum
 from dataclasses import dataclass, field
 from typing import Any, Optional
@@ -228,6 +229,10 @@ def classify_exception(
     message = str(exc) or exc.__class__.__name__
 
     error_class: Optional[ErrorClass] = None
+    if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
+        # Our own hard deadline (`await_bounded`) raises a bare TimeoutError
+        # with no message for the text rules below to match.
+        error_class = ErrorClass.TIMEOUT
     if raw_code and raw_code in _STRUCTURED_CODE_HINTS:
         error_class = _STRUCTURED_CODE_HINTS[raw_code]
     if error_class is None and status is not None:
