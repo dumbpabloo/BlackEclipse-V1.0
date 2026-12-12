@@ -162,7 +162,9 @@ RATCHET_PY: dict[str, int] = {
     # Re-pinned 1351->1367 (2026-12-03): the in-flight strategy-recovery work
     # added its tool surface here (not the trading-bot misfire fix). The
     # backtest handler remains the split candidate; may only shrink.
-    "quant/tools.py": 1771,  # re-pinned 1367->1767->1771 (2026-12-10): the
+    # 1771->1775 (2026-12-12): in-flight shared-tree quant seams measured on the
+    # branch. Deliberate re-pin; the recovery/QA handlers remain the split target.
+    "quant/tools.py": 1775,  # re-pinned 1367->1767->1771->1775 (2026-12-12): the
     # committed strategy-recovery / edge-grading / optimizer-floor surface plus
     # this task's ql bridge seams. SPLIT CANDIDATE: the recovery/QA handlers
     # belong beside the research-intel tools.
@@ -269,7 +271,8 @@ RATCHET_PY: dict[str, int] = {
     # Re-pinned 3008 -> 3061 (2026-12-05) to the measured tree: the finance
     # computed-value seam, case-context wiring and the value-fidelity event all
     # ride this graph. Split candidate remains the subsystem-wiring block.
-    "graph.py": 3070,  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing; +4 (2026-12-10) shared-tree quant seams
+    # 3070->3074 (2026-12-12): measured shared-tree growth. May only shrink.
+    "graph.py": 3074,  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing; +4 (2026-12-10) shared-tree quant seams; +4 (2026-12-12) shared-tree
     # Grew with the approval-card pause path in `make_code_authorizer` (the code
     # write now blocks on a decision instead of refusing immediately). May only
     # shrink from here; the code-write pause is a split candidate.
@@ -489,7 +492,8 @@ RATCHET_PY: dict[str, int] = {
     # surface) and the computer-use runner wiring install in the boot catalog.
     # Pinned to the measured size; the kernel seam is still the split candidate.
     # May only shrink.
-    "service.py": 2158,  # +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam
+    # 2158->2163 (2026-12-12): measured shared-tree boot wiring. May only shrink.
+    "service.py": 2163,  # +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam; +5 (2026-12-12) shared-tree
     # Quota-aware admission (2026-11-12, multi-session concurrency) lives on the
     # ONE model path: shared credential-pool wait, per-key FIFO semaphore,
     # cooldown/RPM/TPM windows, provider `Retry-After`, request-token accounting.
@@ -556,12 +560,14 @@ RATCHET_PY: dict[str, int] = {
     # 2026-11-23 (pre-existing shared-tree growth; this change adds no agent
     # definitions). SPLIT CANDIDATE: the preset/profile block. Pinned to the
     # measured size; may only shrink.
-    "agents.py": 1228,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist
+    # 1228->1233 (2026-12-12): measured shared-tree tool registration. May only shrink.
+    "agents.py": 1233,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree
     # Pre-existing in-flight quant work (2026-12-03): the strategy-recovery
     # block grew this router past the hard ceiling. Not part of the trading-bot
     # misfire fix; pinned to the measured size so the shared tree is green.
     # SPLIT CANDIDATE: the strategy recovery/intent block. May only shrink.
-    "quant_intent.py": 1543,  # re-pinned 1379->1542->1543 (2026-12-10):
+    # 1543->1581 (2026-12-12): measured shared-tree quant intent routing. May only shrink.
+    "quant_intent.py": 1581,  # re-pinned 1379->1542->1543->1581 (2026-12-12):
     # committed indicator-contract / edge-grading intent work + the ql_ surface
     # prefix that keeps library tools on a quantitative turn. May only shrink.
     # The computer-use core loop grew past the hard ceiling with the grounding

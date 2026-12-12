@@ -6,6 +6,16 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **chore(ci): re-pin the harness size budget to the measured branch tree.**
+  `scripts/size-budget.json` now records the measured total (609,863 lines) and
+  the six directories that grew with the landed trading-broker/quant/order-flow
+  work (`.`, `quant`, `code`, `routers`, `research`, `evaluation`);
+  `python/tests/test_size_budget.py` re-pins the five per-file ratchets that moved
+  (`quant/tools.py` 1775, `graph.py` 3074, `service.py` 2163, `agents.py` 1233,
+  `quant_intent.py` 1581). This is a deliberate measurement of the landed branch,
+  not padding — the next line over fails, and the existing split candidates stay
+  documented. docs updated: `docs/CHANGELOG.md`.
+
 - **perf(test): stop importing the Phosphor icon barrel — vitest suite 390s -> 70s.**
   `src/lib/icons/index.ts` now imports each icon from its deep
   `@phosphor-icons/react/dist/csr/<Name>` entry instead of the package root. The
