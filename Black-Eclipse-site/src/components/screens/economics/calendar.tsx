@@ -237,7 +237,7 @@ export function CalendarView({ focus }: { focus?: string } = {}) {
 
       {focus && (
         <p className="text-[11px] font-mono text-primary/80">
-          Showing <span className="font-bold">{focus.toUpperCase()}</span> releases first.
+          Showing <span className="font-medium">{focus.toUpperCase()}</span> releases first.
         </p>
       )}
 
@@ -304,7 +304,7 @@ export function CalendarView({ focus }: { focus?: string } = {}) {
                         <button
                           onClick={() => void analyzeEvent(e)}
                           disabled={researchLoading && analyzedId === e.id}
-                          className="h-7 px-2.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-40"
+                          className="h-7 px-2.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-40"
                         >
                           {researchLoading && analyzedId === e.id ? <Loader2 size={10} className="animate-spin" /> : <Sparkles size={10} />} Analyze
                         </button>
@@ -327,9 +327,9 @@ export function CalendarView({ focus }: { focus?: string } = {}) {
         <div className="p-4 rounded-xl bg-primary/[0.04] border border-primary/20 animate-fade-in-up">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <Sparkles size={13} className="text-primary" />
-            <span className="text-[11px] font-bold text-primary tracking-normal">Event Analysis</span>
+            <span className="text-[11px] font-medium text-primary tracking-normal">Event Analysis</span>
             {research.verdict && (
-              <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">{research.verdict}</span>
+              <span className="text-[10px] font-medium font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">{research.verdict}</span>
             )}
             {typeof research.confidence === 'number' && (
               <span className="text-[10px] font-mono text-muted-foreground">confidence {Math.round(research.confidence * 100)}%</span>

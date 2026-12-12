@@ -70,7 +70,7 @@ function Choice({
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-[10px] font-bold tracking-normal text-muted-foreground">{label}</span>
+      <span className="text-[10px] font-medium tracking-normal text-muted-foreground">{label}</span>
       {children}
     </div>
   );
@@ -210,7 +210,7 @@ export function NewsSettingsPanel() {
               </Choice>
             ))}
             <span className="mx-1 w-px self-stretch bg-border/50" aria-hidden />
-            <span className="text-[10px] font-bold tracking-normal text-muted-foreground">Density</span>
+            <span className="text-[10px] font-medium tracking-normal text-muted-foreground">Density</span>
             {(["compact", "cozy"] as const).map((d) => (
               <Choice key={d} active={cards.density === d} onClick={() => updateCards({ density: d })}>
                 {d[0].toUpperCase() + d.slice(1)}
@@ -278,7 +278,7 @@ export function NewsSettingsPanel() {
             <Bell size={14} className="text-primary" />
             <span className="text-xs font-semibold tracking-wide">Pop-ups &amp; notifications</span>
             {prefs.enabled ? (
-              <span className="flex items-center gap-1 text-[10px] font-bold tracking-normal text-emerald-400">
+              <span className="flex items-center gap-1 text-[10px] font-medium tracking-normal text-emerald-400">
                 <Check size={9} /> watching
               </span>
             ) : (

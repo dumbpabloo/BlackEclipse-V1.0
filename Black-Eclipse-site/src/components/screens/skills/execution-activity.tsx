@@ -126,7 +126,7 @@ export function ExecutionActivity({
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     <span className="text-[10px] text-muted-foreground">{formatDuration(execution.durationMs)}</span>
-                    <span className={cn("text-[10px] font-bold", execution.status === "completed" ? "text-emerald-300" : execution.status === "running" ? "text-sky-300" : "text-rose-300")}>
+                    <span className={cn("text-[10px] font-medium", execution.status === "completed" ? "text-emerald-300" : execution.status === "running" ? "text-sky-300" : "text-rose-300")}>
                       {execution.status}
                     </span>
                     <span className="text-[10px] text-muted-foreground">{formatWhen(execution.createdAt)}</span>
@@ -168,7 +168,7 @@ export function ExecutionActivity({
                       <div className="space-y-2">
                         {execution.error && (
                           <div className="rounded-xl border border-rose-400/30 bg-rose-400/5 p-2.5">
-                            <p className="text-[10px] tracking-normal font-bold text-rose-300">Error</p>
+                            <p className="text-[10px] tracking-normal font-medium text-rose-300">Error</p>
                             <p className="mt-1 text-[11px] text-foreground">{execution.error.code}: {execution.error.message}</p>
                           </div>
                         )}
@@ -177,7 +177,7 @@ export function ExecutionActivity({
                         {execution.limitations && execution.limitations.length > 0 && <ListBlock title="Limitations" items={execution.limitations} tone="muted" />}
                         {execution.evidence && execution.evidence.length > 0 && (
                           <div>
-                            <p className="text-[10px] tracking-normal font-bold text-muted-foreground">Evidence ({execution.evidence.length})</p>
+                            <p className="text-[10px] tracking-normal font-medium text-muted-foreground">Evidence ({execution.evidence.length})</p>
                             <ul className="mt-1 space-y-0.5">
                               {execution.evidence.slice(0, 8).map((item, index) => {
                                 const record = item as Record<string, unknown>;
@@ -191,7 +191,7 @@ export function ExecutionActivity({
 
                     {execution.output && (
                       <details className="mt-3">
-                        <summary className="text-[10px] tracking-normal font-bold text-muted-foreground cursor-pointer">Output</summary>
+                        <summary className="text-[10px] tracking-normal font-medium text-muted-foreground cursor-pointer">Output</summary>
                         <pre className="mt-2 max-h-[300px] overflow-auto rounded-xl border border-border/20 bg-background/40 p-3 text-[10px] text-muted-foreground whitespace-pre-wrap font-mono">{execution.output}</pre>
                       </details>
                     )}
@@ -223,7 +223,7 @@ function ListBlock({ title, items, tone }: { title: string; items: string[]; ton
   const color = tone === "amber" ? "text-amber-300" : tone === "rose" ? "text-rose-300" : "text-muted-foreground";
   return (
     <div>
-      <p className={cn("text-[10px] tracking-normal font-bold", color)}>{title}</p>
+      <p className={cn("text-[10px] tracking-normal font-medium", color)}>{title}</p>
       <ul className="mt-1 list-disc list-inside space-y-0.5">
         {items.map((item, index) => <li key={index} className="text-[10px] text-muted-foreground">{item}</li>)}
       </ul>

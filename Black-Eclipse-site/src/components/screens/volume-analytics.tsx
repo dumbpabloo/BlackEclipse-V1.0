@@ -69,8 +69,8 @@ function StatTile({ label, value, hint }: { label: string; value: string; hint?:
       className="glass-card-subtle rounded-xl border border-white/5 px-3 py-2.5"
       title={hint}
     >
-      <div className="text-[10px] font-bold tracking-normal text-muted-foreground/70">{label}</div>
-      <div className="mt-0.5 font-mono text-sm font-bold text-foreground">{value}</div>
+      <div className="text-[10px] font-medium tracking-normal text-muted-foreground/70">{label}</div>
+      <div className="mt-0.5 font-mono text-sm font-medium text-foreground">{value}</div>
     </div>
   );
 }
@@ -111,7 +111,7 @@ export function VolumeAnalyticsPanel({
           </div>
         </div>
         <span
-          className={cn('rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[10px] font-bold', conc.tone)}
+          className={cn('rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[10px] font-medium', conc.tone)}
           title={conc.note}
         >
           {conc.label} · HHI {Math.round(summary.hhi)}
@@ -142,7 +142,7 @@ export function VolumeAnalyticsPanel({
 
       {/* Distribution across contribution bands */}
       <div>
-        <div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold tracking-normal text-muted-foreground/80">
+        <div className="mb-2 flex items-center gap-1.5 text-[10px] font-medium tracking-normal text-muted-foreground/80">
           <Activity size={11} /> Distribution by contribution
         </div>
         <div className="space-y-2">
@@ -155,7 +155,7 @@ export function VolumeAnalyticsPanel({
                   style={{ width: `${Math.min(100, tier.sharePct)}%` }}
                 />
               </div>
-              <span className="w-11 shrink-0 text-right font-mono text-[10px] font-bold text-foreground">
+              <span className="w-11 shrink-0 text-right font-mono text-[10px] font-medium text-foreground">
                 {pct(tier.sharePct)}
               </span>
               <span className="w-14 shrink-0 text-right font-mono text-[10px] text-muted-foreground">
@@ -174,7 +174,7 @@ export function VolumeAnalyticsPanel({
 
       {/* Top contributors */}
       <div>
-        <div className="mb-2 text-[10px] font-bold tracking-normal text-muted-foreground/80">
+        <div className="mb-2 text-[10px] font-medium tracking-normal text-muted-foreground/80">
           Top contributors
         </div>
         <div className="space-y-1.5">
@@ -190,7 +190,7 @@ export function VolumeAnalyticsPanel({
                 aria-hidden
               />
               <span className="relative w-5 shrink-0 font-mono text-[10px] text-muted-foreground/60">#{i + 1}</span>
-              <span className="relative w-12 shrink-0 truncate font-mono text-[11px] font-bold text-primary sm:w-16">{c.symbol}</span>
+              <span className="relative w-12 shrink-0 truncate font-mono text-[11px] font-medium text-primary sm:w-16">{c.symbol}</span>
               <span className="relative hidden min-w-0 flex-1 truncate text-[10px] text-muted-foreground sm:block">{c.name}</span>
               <span className="relative hidden w-24 shrink-0 text-right font-mono text-[10px] text-muted-foreground sm:block">
                 {fmtNumber(c.volume)} {summary.unit === 'notional' ? 'notional' : 'shs'}
@@ -198,7 +198,7 @@ export function VolumeAnalyticsPanel({
               <span className="relative w-16 shrink-0 text-right font-mono text-[11px] font-semibold text-foreground sm:w-20">
                 {fmtCompact(c.turnover, summary.currency)}
               </span>
-              <span className="relative w-12 shrink-0 text-right font-mono text-[10px] font-bold text-foreground">
+              <span className="relative w-12 shrink-0 text-right font-mono text-[10px] font-medium text-foreground">
                 {pct(c.sharePct)}
               </span>
             </div>
@@ -207,7 +207,7 @@ export function VolumeAnalyticsPanel({
         {hidden > 0 && (
           <button
             onClick={() => setShowAll(true)}
-            className="mt-2 cursor-pointer text-[10px] font-bold tracking-normal text-muted-foreground hover:text-primary transition-colors"
+            className="mt-2 cursor-pointer text-[10px] font-medium tracking-normal text-muted-foreground hover:text-primary transition-colors"
           >
             Show {hidden} more contributor{hidden === 1 ? '' : 's'}
           </button>

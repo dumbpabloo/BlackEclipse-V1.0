@@ -58,7 +58,7 @@ export function PageSizeInput({
 
   return (
     <label className={cn("flex items-center gap-1.5", className)}>
-      <span className="tracking-normal font-bold text-muted-foreground/80">{label}</span>
+      <span className="tracking-normal font-medium text-muted-foreground/80">{label}</span>
       <input
         type="number"
         min={1}
@@ -70,7 +70,7 @@ export function PageSizeInput({
         onKeyDown={(e) => {
           if (e.key === "Enter") { e.preventDefault(); commit(); }
         }}
-        className="w-14 rounded-lg border border-border/30 bg-transparent px-1.5 py-0.5 font-mono text-[10px] font-bold text-foreground focus:outline-none"
+        className="w-14 rounded-lg border border-border/30 bg-transparent px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground focus:outline-none"
         aria-label={`${label} (1–${max})`}
       />
       <datalist id={listId}>
@@ -192,7 +192,7 @@ export function PaginationFooter<T>({
                 onClick={() => setPage(n)}
                 aria-current={n === page ? "page" : undefined}
                 className={cn(
-                  "h-7 min-w-7 cursor-pointer rounded-lg border px-1.5 font-mono text-[10px] font-bold transition-colors",
+                  "h-7 min-w-7 cursor-pointer rounded-lg border px-1.5 font-mono text-[10px] font-medium transition-colors",
                   n === page
                     ? "border-primary/40 bg-primary/15 text-primary"
                     : "border-border/30 bg-transparent text-muted-foreground hover:text-foreground",
@@ -292,7 +292,7 @@ export function ServerPaginationFooter({
                   disabled={disabled}
                   aria-current={n === page ? "page" : undefined}
                   className={cn(
-                    "h-7 min-w-7 cursor-pointer rounded-lg border px-1.5 font-mono text-[10px] font-bold transition-colors disabled:cursor-not-allowed",
+                    "h-7 min-w-7 cursor-pointer rounded-lg border px-1.5 font-mono text-[10px] font-medium transition-colors disabled:cursor-not-allowed",
                     n === page
                       ? "border-primary/40 bg-primary/15 text-primary"
                       : "border-border/30 bg-transparent text-muted-foreground hover:text-foreground",
@@ -303,7 +303,7 @@ export function ServerPaginationFooter({
               ),
             )
           ) : (
-            <span className="px-2 font-mono text-[10px] font-bold text-foreground">
+            <span className="px-2 font-mono text-[10px] font-medium text-foreground">
               {page} / {pageCount}
             </span>
           )}

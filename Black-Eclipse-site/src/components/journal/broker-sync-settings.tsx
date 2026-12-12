@@ -384,7 +384,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
 
   if (loading && connections.length === 0) {
     return (
-      <p className="flex items-center gap-2 text-[11px] text-muted-foreground italic">
+      <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
         <Loader2 size={12} className="animate-spin" /> Reading broker connections…
       </p>
     );
@@ -401,7 +401,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
 
   if (connections.length === 0) {
     return (
-      <p className="text-[11px] text-muted-foreground/70 italic">
+      <p className="text-[11px] text-muted-foreground/70">
         No broker connections yet. Add one from the broker button in the sidebar, then link it here.
       </p>
     );
@@ -423,7 +423,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-xs font-bold text-foreground truncate flex items-center gap-1.5">
+                <p className="text-xs font-medium text-foreground truncate flex items-center gap-1.5">
                   <Plug size={12} className={connected ? 'text-emerald-400' : 'text-muted-foreground'} />
                   {connection.label}
                   <span className="font-mono text-[10px] font-normal text-muted-foreground">
@@ -453,7 +453,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
                     <button
                       onClick={() => void runSync(connection)}
                       disabled={isBusy}
-                      className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/15 px-2 py-1 text-[11px] font-bold text-primary hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/15 px-2 py-1 text-[11px] font-medium text-primary hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
                     >
                       {isBusy && busy?.startsWith('sync') ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
                       Sync
@@ -484,7 +484,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
                     <button
                       onClick={() => void link(connection)}
                       disabled={isBusy}
-                      className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/15 px-2 py-1 text-[11px] font-bold text-primary hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/15 px-2 py-1 text-[11px] font-medium text-primary hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
                     >
                       {isBusy ? <Loader2 size={11} className="animate-spin" /> : <Link2 size={11} />}
                       Link journal
@@ -526,7 +526,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
                   </span>
                 </div>
                 <label className="flex flex-col gap-1">
-                  <span className="text-[10px] tracking-normal font-bold text-muted-foreground">
+                  <span className="text-[10px] tracking-normal font-medium text-muted-foreground">
                     Symbol map (broker = journal), one per line
                   </span>
                   <textarea
@@ -541,7 +541,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
 
                 <div className="flex flex-wrap items-end gap-2">
                   <label className="flex flex-col gap-1">
-                    <span className="text-[10px] tracking-normal font-bold text-muted-foreground">
+                    <span className="text-[10px] tracking-normal font-medium text-muted-foreground">
                       Backfill window (days)
                     </span>
                     <input
@@ -607,7 +607,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
 
       <div className="mt-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5 flex flex-col gap-2">
         <div>
-          <p className="text-[10px] tracking-normal font-bold text-muted-foreground">
+          <p className="text-[10px] tracking-normal font-medium text-muted-foreground">
             Attribution rules
           </p>
           <p className="text-[10px] text-muted-foreground/70">
@@ -713,7 +713,7 @@ export function BrokerSyncSettings({ accounts }: { accounts: AccountOption[] }) 
           <button
             onClick={() => void addRule()}
             disabled={ruleBusy}
-            className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/15 px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/15 px-2 py-1 text-[10px] font-medium text-primary hover:bg-primary/25 transition-[color,background-color,border-color,opacity,transform] cursor-pointer disabled:opacity-50"
           >
             {ruleBusy ? <Loader2 size={10} className="animate-spin" /> : <Link2 size={10} />}
             Add rule

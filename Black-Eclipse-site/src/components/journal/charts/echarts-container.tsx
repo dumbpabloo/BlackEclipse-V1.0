@@ -77,7 +77,7 @@ export function EChartsContainer({
         )}
         {empty && !loading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center">
-            <p className="text-xs text-muted-foreground/70 italic">{emptyText}</p>
+            <p className="text-xs text-muted-foreground/70">{emptyText}</p>
           </div>
         )}
         {!empty && <div ref={ref} className="h-full w-full" />}

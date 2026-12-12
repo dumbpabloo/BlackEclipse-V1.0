@@ -87,7 +87,7 @@ export function ClarificationCard({ clarification, anchor, onAnswer }: Clarifica
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <p className="text-[10px] font-bold tracking-wide text-primary">
+              <p className="text-[10px] font-medium tracking-wide text-primary">
                 Eclipse has a question
               </p>
               <span className="rounded-md border border-border/40 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
@@ -120,7 +120,7 @@ export function ClarificationCard({ clarification, anchor, onAnswer }: Clarifica
                     >
                       <span className="min-w-0 flex-1">{option}</span>
                       {recommended && (
-                        <span className="shrink-0 rounded-md border border-primary/30 px-1.5 py-0.5 text-[10px] font-bold">
+                        <span className="shrink-0 rounded-md border border-primary/30 px-1.5 py-0.5 text-[10px] font-medium">
                           Recommended
                         </span>
                       )}
