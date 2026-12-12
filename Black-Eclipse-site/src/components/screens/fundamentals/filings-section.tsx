@@ -227,7 +227,7 @@ export function FilingsSection({ symbol, market }: { symbol: string; market: str
                           href={filing.document}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
                         >
                           Open <ExternalLink size={10} />
                         </a>

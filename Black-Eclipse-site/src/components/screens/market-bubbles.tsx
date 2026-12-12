@@ -906,7 +906,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
             <div className="flex items-center justify-end gap-3 flex-wrap">
             {/* Market Selector — the same market list the heatmaps use. */}
             <div className="flex items-center gap-2 glass-card-subtle p-1.5 rounded-3xl border border-border/40 shrink-0">
-              <span className="text-[10px] font-bold text-muted-foreground/80 px-2 tracking-normal">Market:</span>
+              <span className="text-[10px] font-medium text-muted-foreground/80 px-2 tracking-normal">Market:</span>
               <select
                 value={selectedMarket}
                 onChange={e => handleMarketChange(e.target.value)}
@@ -921,7 +921,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
 
             {/* How many of the market's most-traded instruments to draw */}
             <div className="flex items-center gap-2 glass-card-subtle p-1.5 rounded-3xl border border-border/40 shrink-0">
-              <span className="text-[10px] font-bold text-muted-foreground/80 px-2 tracking-normal">Top:</span>
+              <span className="text-[10px] font-medium text-muted-foreground/80 px-2 tracking-normal">Top:</span>
               <select
                 value={topN}
                 onChange={e => setTopN(Number(e.target.value))}
@@ -983,9 +983,9 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
             >
               <option value="All" className="bg-[#121212] text-foreground">All Ranges</option>
               <option value="gainers" className="bg-[#121212] text-primary">Gainers (&gt; 0%)</option>
-              <option value="bigGainers" className="bg-[#121212] text-primary font-bold">Big Gainers (&gt; 5%)</option>
+              <option value="bigGainers" className="bg-[#121212] text-primary font-medium">Big Gainers (&gt; 5%)</option>
               <option value="losers" className="bg-[#121212] text-rose-400">Losers (&lt; 0%)</option>
-              <option value="bigLosers" className="bg-[#121212] text-rose-400 font-bold">Big Losers (&lt; -5%)</option>
+              <option value="bigLosers" className="bg-[#121212] text-rose-400 font-medium">Big Losers (&lt; -5%)</option>
             </select>
           </div>
 
@@ -1114,7 +1114,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
                 >
                   <ZoomOut size={12} />
                 </button>
-                <span className="px-1.5 text-[10px] font-mono text-primary font-bold min-w-[36px] text-center">
+                <span className="px-1.5 text-[10px] font-mono text-primary font-medium min-w-[36px] text-center">
                   {Math.round(zoomScale * 100)}%
                 </span>
                 <button
@@ -1161,7 +1161,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
           {!loading && unavailable && (
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 px-6 text-center">
               <Orbit className="text-muted-foreground/20 w-14 h-14" />
-              <p className="max-w-[36ch] text-xs italic text-amber-400/80">
+              <p className="max-w-[36ch] text-xs text-amber-400/80">
                 No priced instruments for {marketLabel} in JDDS yet — nothing to measure.
               </p>
               <p className="text-[10px] text-muted-foreground/60">
@@ -1193,7 +1193,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
         ) : (
           !loading && rawList.length > 0 && (
             <div className="glass-card border border-white/5 rounded-3xl p-5 shrink-0">
-              <p className="text-[11px] italic text-muted-foreground/70">
+              <p className="text-[11px] text-muted-foreground/70">
                 Volume Analytics unavailable — JDDS reports no traded volume for {marketLabel}.
               </p>
             </div>
@@ -1263,7 +1263,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
                         return (
                           <tr key={c.symbol} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors group">
                             <td className="py-3.5 px-4 text-muted-foreground/80">#{c.rank}</td>
-                            <td className="py-3.5 px-4 font-bold text-primary tracking-normal">{c.symbol}</td>
+                            <td className="py-3.5 px-4 font-medium text-primary tracking-normal">{c.symbol}</td>
                             <td className="py-3.5 px-4 text-muted-foreground font-sans truncate max-w-[150px]">{c.name}</td>
                             <td className="py-3.5 px-4 text-right font-semibold">
                               {formatPrice(c.price, currency)}
@@ -1363,7 +1363,7 @@ export function MarketBubbles({ onAnalyzeTicker, active = true }: MarketBubblesP
             className="w-56 p-4 rounded-xl border border-border/50 glass-card-strong text-foreground shadow-2xl pointer-events-none text-left flex flex-col gap-2 transition-[color,background-color,border-color,opacity,transform] duration-100 animate-fade-in"
           >
             <div className="flex items-center justify-between border-b border-border/20 pb-1.5">
-              <span className="font-mono text-sm font-bold tracking-normal text-primary">{hoveredData.symbol}</span>
+              <span className="font-mono text-sm font-medium tracking-normal text-primary">{hoveredData.symbol}</span>
               <span
                 className={`font-mono text-xs font-semibold px-2 py-0.5 rounded-full ${
                   hoveredData.changePercent >= 0

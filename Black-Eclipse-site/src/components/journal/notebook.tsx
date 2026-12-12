@@ -89,7 +89,7 @@ export function JournalNotebook() {
         </div>
       ) : entries.length === 0 ? (
         <div className="rounded-2xl glass-card p-8 text-center">
-          <p className="text-xs text-muted-foreground italic">No entries yet. Start writing above.</p>
+          <p className="text-xs text-muted-foreground">No entries yet. Start writing above.</p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">

@@ -52,14 +52,14 @@ export function CredentialsPanel({
   return (
     <div className="rounded-xl border border-border/20 glass-card-subtle px-3 py-2.5 space-y-2">
       <div className="flex items-center gap-2">
-        <span className="text-[10px] tracking-normal font-bold text-muted-foreground">Credentials</span>
-        {verify?.code === "credentials_valid" && <span className="text-[10px] font-bold text-emerald-400">VALID</span>}
+        <span className="text-[10px] tracking-normal font-medium text-muted-foreground">Credentials</span>
+        {verify?.code === "credentials_valid" && <span className="text-[10px] font-medium text-emerald-400">VALID</span>}
         {verify?.code === "credentials_rejected" && (
-          <span className="text-[10px] font-bold text-rose-400">
+          <span className="text-[10px] font-medium text-rose-400">
             REJECTED{verify.providerStatus ? ` (status ${verify.providerStatus})` : ""}{verify.providerCode ? ` · ${verify.providerCode}` : ""}
           </span>
         )}
-        {verify?.code === "verify_inconclusive" && <span className="text-[10px] font-bold text-amber-300">INCONCLUSIVE</span>}
+        {verify?.code === "verify_inconclusive" && <span className="text-[10px] font-medium text-amber-300">INCONCLUSIVE</span>}
       </div>
       <p className="text-[10px] text-muted-foreground leading-relaxed">
         A server can be <strong>connected</strong> and still reject its credentials. <strong>Test</strong> only proves the process

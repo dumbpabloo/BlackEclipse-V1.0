@@ -62,7 +62,7 @@ function ChangeRow({ change }: { change: TurnChange }) {
   return (
     <div className="rounded-lg border border-white/10 dark:border-white/5">
       <div className="flex items-center gap-2 px-2 py-1.5" title={change.path}>
-        <span className={cn('w-3 shrink-0 font-mono text-[11px] font-bold', MARK_TONE[change.change])}>
+        <span className={cn('w-3 shrink-0 font-mono text-[11px] font-medium', MARK_TONE[change.change])}>
           {MARK[change.change]}
         </span>
         <FileCode2 size={12} className="shrink-0 text-muted-foreground/50" />

@@ -105,7 +105,7 @@ export function AsciiProgress({
         <DotGrid size={size} />
       </div>
       <div className="flex items-center justify-center gap-2.5">
-         <span className="text-muted-foreground font-bold tabular-nums">
+         <span className="text-muted-foreground font-medium tabular-nums">
            {Math.floor(pct)}%
          </span>
         {label && <span className="text-muted-foreground/60 truncate">· {label}</span>}
