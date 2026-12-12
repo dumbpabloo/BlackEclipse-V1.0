@@ -10,7 +10,7 @@
 // DEFAULT_SIDEBAR_SECTIONS). Layout/hydration/persistence are unchanged from
 // the C0 slice; orderflow studies remain capability-gated until P0–P3 land.
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { CanvasChart } from '@/components/chart/canvas-chart';
 import { useChartBars, useLiveQuote, useQuoteBatch } from '@/lib/chart/subscription-manager';
@@ -45,7 +45,7 @@ import {
   TrendingUp,
   Type,
 } from '@/lib/icons';
-import type { StoredTrade } from '@/lib/orderflow/footprints';
+import { bucketMsForTimeframe, footprintFromTrades, type StoredTrade } from '@/lib/orderflow/footprints';
 import { normalizeLiquidation, type Liquidation } from '@/lib/orderflow/liquidations';
 import { binanceSymbol } from '@/lib/chart/providers/binance-klines';
 import { ChartsHeader } from './charts-header';
@@ -54,6 +54,7 @@ import { ChartsStatusBar, StudiesRail, SymbolRail, type OrderflowCapability } fr
 import { OrderflowPanel, type DepthFeed, type OrderflowTab } from './charts-orderflow';
 import { DomPanel, TapePanel } from './charts-dom';
 import { ChartPane } from './charts-pane';
+import { ChartsOptionsPanel } from './charts-options';
 
 const KEY_TIMEFRAMES: Timeframe[] = ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
 const EMPTY_BARS: never[] = [];
@@ -129,7 +130,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
   const [rightOpen, setRightOpen] = useState(
     () => typeof window === 'undefined' || window.innerWidth >= 768
   );
-  const [rightMode, setRightMode] = useState<'orderflow' | 'studies'>('orderflow');
+  const [rightMode, setRightMode] = useState<'orderflow' | 'studies' | 'options'>('orderflow');
   const [orderflowTab, setOrderflowTab] = useState<OrderflowTab>('tape');
   const [prints, setPrints] = useState<StoredTrade[]>([]);
   const [depth, setDepth] = useState<DepthFeed | null>(null);
@@ -485,6 +486,24 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
   const feedCapability = feedPrints.length
     ? { trades: true, depth: Boolean(feedDepth?.available || capability?.depth) }
     : capability;
+  // Use stored footprint columns when available; otherwise build real-trade
+  // footprint columns directly from live venue prints (never simulated).
+  const activeFootprint = useMemo<FootprintFeed | null>(() => {
+    if (footprint?.columns.length) return footprint;
+    if (!livePrints.length) return null;
+    const tf = FOOTPRINT_TF[layout.timeframe] ?? '1m';
+    const built = footprintFromTrades(livePrints, { bucketMs: bucketMsForTimeframe(tf) });
+    if (!built.columns.length) return null;
+    return {
+      symbol: layout.symbol,
+      timeframe: tf,
+      bucketMs: built.bucketMs,
+      step: built.step,
+      trades: built.trades,
+      derived: false,
+      columns: built.columns,
+    };
+  }, [footprint, livePrints, layout.symbol, layout.timeframe]);
   const lastClose = lastBar?.close ?? null;
   const prevClose = bars.length > 1 ? bars[bars.length - 2].close : null;
   const fallbackChange = lastClose != null && prevClose ? ((lastClose - prevClose) / prevClose) * 100 : 0;
@@ -497,7 +516,8 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
         {([
           ['orderflow', 'Orderflow'],
           ['studies', 'Studies'],
-        ] as Array<['orderflow' | 'studies', string]>).map(([mode, label]) => (
+          ['options', 'Options'],
+        ] as Array<['orderflow' | 'studies' | 'options', string]>).map(([mode, label]) => (
           <button
             key={mode}
             type="button"
@@ -515,7 +535,14 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
         ))}
       </div>
       <div className="min-h-0 flex-1">
-        {rightMode === 'orderflow' ? (
+        {rightMode === 'options' ? (
+          <ChartsOptionsPanel
+            symbol={layout.symbol}
+            spot={quote.found ? quote.price : lastClose}
+            currency={quote.found ? quote.currency : layout.market === 'CRYPTO' ? 'USDT' : '$'}
+            bars={chartBars}
+          />
+        ) : rightMode === 'orderflow' ? (
           orderflowTab === 'tape' ? (
             <div className="glass-card flex h-full min-h-0 flex-col overflow-hidden border border-[var(--ct-line)]">
               <div className="min-h-0 flex-[1.05]">
@@ -631,15 +658,15 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
           type="button"
           onClick={() => toggleStudy('footprint')}
           aria-pressed={layout.studies.footprint}
-          disabled={!capability?.trades}
+          disabled={!feedCapability?.trades}
           title={
-            capability?.trades
-              ? 'Footprint from stored trade prints (per-candle bid/ask clusters)'
-              : 'Needs stored prints for this symbol — enable the orderflow collector'
+            feedCapability?.trades
+              ? 'Footprint from real trade prints (per-candle bid/ask clusters)'
+              : 'Needs trade prints for this symbol — switch to a crypto pair or enable the orderflow collector'
           }
           className={cn(
             'shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors',
-            !capability?.trades
+            !feedCapability?.trades
               ? 'cursor-not-allowed text-muted-foreground/35'
               : layout.studies.footprint
                 ? 'bg-foreground/15 text-foreground'
@@ -720,8 +747,8 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
               onReady={onCanvasReady}
               tool={tool}
               showProfile={layout.studies.profile}
-              footprint={footprint}
-              showFootprint={layout.studies.footprint && Boolean(footprint?.columns.length)}
+              footprint={activeFootprint}
+              showFootprint={layout.studies.footprint && Boolean(activeFootprint?.columns.length)}
               drawings={drawings}
               onDrawingsChange={onDrawingsChange}
               className="h-full w-full"
@@ -751,8 +778,8 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
                     drawings={primary ? drawings : []}
                     onDrawingsChange={primary ? onDrawingsChange : undefined}
                     showProfile={layout.studies.profile}
-                    footprint={primary ? footprint : null}
-                    showFootprint={primary && layout.studies.footprint && Boolean(footprint?.columns.length)}
+                    footprint={primary ? activeFootprint : null}
+                    showFootprint={primary && layout.studies.footprint && Boolean(activeFootprint?.columns.length)}
                     onReady={primary ? onCanvasReady : undefined}
                     onViewport={primary ? handleViewport : undefined}
                     onTimeframe={(next) => {
@@ -797,7 +824,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
         loading={barsEntry.loading}
         error={barsEntry.error}
         updatedAt={barsEntry.updatedAt}
-        footprintColumns={footprint?.columns.length ?? 0}
+        footprintColumns={activeFootprint?.columns.length ?? 0}
       />
     </div>
   );
