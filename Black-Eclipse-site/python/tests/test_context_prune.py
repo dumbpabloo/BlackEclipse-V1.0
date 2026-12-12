@@ -104,3 +104,102 @@ def test_discovery_results_are_never_pruned():
     pruned, count = prune_tool_messages(messages, protect_last=0)
     assert count == 0
     assert pruned[0].content.startswith('{"tools"')
+
+
+def test_acon_duplicate_tool_results_are_deduped_even_when_protected():
+    """ACON: an earlier exact duplicate is replaced with a pointer to the newer copy."""
+    payload = '{"ticker": "AAPL", "price": 225.4, "sourceUrl": "https://example.com/aapl"} ' * 20
+    messages = [
+        ToolMessage(content=payload, tool_call_id="c1", name="market_quote", id="lc_1"),
+        ToolMessage(content="other " * 60, tool_call_id="c2", name="terminal", id="lc_2"),
+        ToolMessage(content=payload, tool_call_id="c3", name="market_quote", id="lc_3"),
+    ]
+    pruned, count = prune_tool_messages(messages, protect_last=2)
+    assert count == 1
+    assert pruned[0].content.startswith("[pruned duplicate tool result: market_quote, same_as=c3")
+    assert pruned[0].id == "lc_1"
+    assert pruned[2].content == payload
+
+
+def test_coact_action_cues_survive_pruning():
+    """CoACT: durable handle IDs and error/exit-code cues survive observation masking."""
+    body = (
+        "running tests...\n"
+        + ("log line\n" * 40)
+        + "exit code: 1\n"
+        + "[tool output tout_abcdef1234567890 | terminal | chars 0-12000 of 50000]\n"
+    )
+    messages = [
+        ToolMessage(content=body, tool_call_id="c1", name="terminal", id="lc_1"),
+        ToolMessage(content="recent", tool_call_id="c2", name="terminal", id="lc_2"),
+    ]
+    pruned, count = prune_tool_messages(messages, protect_last=1)
+    assert count == 1
+    assert pruned[0].content.startswith("[pruned tool result: terminal, original_chars=")
+    assert "tout_abcdef1234567890" in pruned[0].content
+    assert "exit code: 1" in pruned[0].content
+
+
+def test_large_protected_finance_output_is_structurally_compressed_keeping_evidence():
+    """Large protected finance/research outputs (>2.4k) are compressed while keeping provenance."""
+    head = "SEC 10-K Filing Summary for ACME Corp\n" + ("H" * 380) + "\n"
+    middle = (
+        ("filler financial table row 12345.67\n" * 120)
+        + '{"sourceUrl": "https://sec.gov/acme-10k", "recordId": "rec_99"}\n'
+        + ("more filler row 98765.43\n" * 120)
+    )
+    tail = "\nCONCLUSION: Gross margin 42.1%." + ("T" * 220)
+    full = head + middle + tail
+    assert len(full) > 5_000
+
+    messages = [
+        ToolMessage(content=full, tool_call_id="c1", name="research_filing", id="lc_1"),
+        ToolMessage(content="recent", tool_call_id="c2", name="market_quote", id="lc_2"),
+    ]
+    pruned, count = prune_tool_messages(messages, protect_last=1)
+    assert count == 1
+    compressed = pruned[0].content
+    assert compressed.startswith("[compressed tool result: research_filing,")
+    assert len(compressed) < len(full) // 3
+    assert "SEC 10-K Filing Summary" in compressed
+    assert "https://sec.gov/acme-10k" in compressed
+    assert "Gross margin 42.1%" in compressed
+
+
+async def test_strided_pruning_defers_small_batches_to_preserve_kv_cache():
+    """Beyond Token Savings: defer 1-message prunes until stride or savings threshold."""
+    from harness.context.pruning import maybe_prune_for_run
+
+    events: list[tuple[str, dict]] = []
+
+    class _Emitter:
+        async def emit(self, event_type: str, data: dict):
+            events.append((event_type, data))
+
+    # 1 small prunable message (500 chars) + 4 protected recent messages -> below stride=4 and savings=6000
+    small_msgs = [
+        ToolMessage(content="x" * 500, tool_call_id="c0", name="terminal", id="lc_0"),
+        *[
+            ToolMessage(content="recent", tool_call_id=f"r{i}", name="terminal", id=f"lc_r{i}")
+            for i in range(4)
+        ],
+    ]
+    out, committed = await maybe_prune_for_run(small_msgs, _Emitter(), step=5, stride=4, min_savings_chars=6_000)
+    assert committed == 0
+    assert out[0].content == "x" * 500
+    assert events[-1][1]["deferred"] is True
+    assert events[-1][1]["pendingPruneCount"] == 1
+
+    # 1 huge prunable message (8,000 chars) -> exceeds min_savings_chars=6000, commits immediately
+    big_msgs = [
+        ToolMessage(content="y" * 8_000, tool_call_id="c0", name="terminal", id="lc_0"),
+        *[
+            ToolMessage(content="recent", tool_call_id=f"r{i}", name="terminal", id=f"lc_r{i}")
+            for i in range(4)
+        ],
+    ]
+    out_big, committed_big = await maybe_prune_for_run(big_msgs, _Emitter(), step=6, stride=4, min_savings_chars=6_000)
+    assert committed_big == 1
+    assert out_big[0].content.startswith("[pruned tool result: terminal")
+    assert events[-1][1]["deferred"] is False
+    assert events[-1][1]["savedChars"] > 7_000
