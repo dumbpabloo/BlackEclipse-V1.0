@@ -11,9 +11,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { discoverRuntimeModels } from "@/lib/harness/clients/model-runtime-browser";
-import { onLlmConfigChanged } from "./llm-config-events";
+import { CHAT_MODEL_CHOICE_KEY, onLlmConfigChanged } from "./llm-config-events";
 
-const STORAGE_KEY = "eclipse.chatModelChoice";
+const STORAGE_KEY = CHAT_MODEL_CHOICE_KEY;
 
 export interface ChatModelProvider {
   id: string;

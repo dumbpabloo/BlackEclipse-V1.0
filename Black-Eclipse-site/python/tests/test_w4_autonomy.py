@@ -707,3 +707,205 @@ def test_a_failed_run_skips_the_gates_and_the_judge(service, monkeypatch):
     verdict = asyncio.run(runtime.evaluate(goal.id, "run_1", {"status": "failed"}))
     assert verdict["verdict"] == "continue"
     assert called == {"judge": 0, "gates": 0}
+
+
+def test_a_missing_api_key_blocks_the_first_turn_with_the_real_reason(
+    service, monkeypatch,
+):
+    """A configuration failure is not retried 20 times behind a blank card.
+
+    Regression: a goal whose provider had no key produced twenty identical
+    failed turns, and the chat only ever showed "turn 20 — failed".
+    """
+    monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")
+    runtime = GoalRuntime(service)
+    goal = runtime.create("find a profitable BTC strategy", max_turns=20, start=False)
+
+    payload = asyncio.run(runtime.evaluate(
+        goal.id, "run_1",
+        {
+            "status": "failed",
+            "error": {
+                "code": "PROVIDER_NOT_CONFIGURED",
+                "message": "Provider 'opencode-go' is not configured (missing API key)",
+            },
+        },
+    ))
+
+    assert payload["verdict"] == "blocked"
+    assert "missing API key" in payload["reason"]
+    assert runtime.get(goal.id).status == "blocked"
+
+
+def test_a_json_string_run_error_is_unwrapped_into_the_verdict(
+    service, monkeypatch,
+):
+    monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")
+    runtime = GoalRuntime(service)
+    goal = runtime.create("improve the app", max_turns=3, start=False)
+
+    payload = asyncio.run(runtime.evaluate(
+        goal.id, "run_1",
+        {
+            "status": "failed",
+            "error": '{"code": "PROVIDER_NOT_CONFIGURED", '
+                     '"message": "Provider is not configured (missing API key)"}',
+        },
+    ))
+
+    assert payload["verdict"] == "blocked"
+    assert "missing API key" in payload["reason"]
+
+
+def test_an_exhausted_account_quota_blocks_on_the_first_turn(
+    service, monkeypatch,
+):
+    """A 429 monthly limit is not retried 20 times behind a blank card."""
+    monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")
+    runtime = GoalRuntime(service)
+    goal = runtime.create("find a profitable BTC strategy", max_turns=20, start=False)
+
+    payload = asyncio.run(runtime.evaluate(
+        goal.id, "run_1",
+        {
+            "status": "failed",
+            "error": {
+                "code": "PROVIDER_ERROR",
+                "message": "Error code: 429 - OpenCode Go usage limit reached "
+                           "(monthly, resets in 9d 3h).",
+            },
+        },
+    ))
+
+    assert payload["verdict"] == "blocked"
+    assert "usage limit reached" in payload["reason"]
+    assert runtime.get(goal.id).status == "blocked"
+
+
+def test_a_missing_workspace_entitlement_blocks_on_the_first_turn(
+    service, monkeypatch,
+):
+    """A 403 "workspace doesn't have OpenCode Go" is not retried 20 times."""
+    monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")
+    runtime = GoalRuntime(service)
+    goal = runtime.create("find a profitable BTC strategy", max_turns=20, start=False)
+
+    payload = asyncio.run(runtime.evaluate(
+        goal.id, "run_1",
+        {
+            "status": "failed",
+            "error": {
+                "code": "PROVIDER_ERROR",
+                "message": "Error code: 403 - This workspace doesn't have "
+                           "OpenCode Go. Subscribe at https://opencode.ai/console/org_x/go",
+            },
+        },
+    ))
+
+    assert payload["verdict"] == "blocked"
+    assert "doesn't have OpenCode Go" in payload["reason"]
+    assert runtime.get(goal.id).status == "blocked"
+
+
+def test_a_credit_shortfall_blocks_on_the_first_turn(service, monkeypatch):
+    monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")
+    runtime = GoalRuntime(service)
+    goal = runtime.create("find a profitable BTC strategy", max_turns=20, start=False)
+
+    payload = asyncio.run(runtime.evaluate(
+        goal.id, "run_1",
+        {
+            "status": "failed",
+            "error": {
+                "code": "PROVIDER_ERROR",
+                "message": "Error code: 402 - This request requires more credits, "
+                           "or fewer max_tokens. You requested up to 16384 tokens.",
+            },
+        },
+    ))
+
+    assert payload["verdict"] == "blocked"
+    assert "requires more credits" in payload["reason"]
+    assert runtime.get(goal.id).status == "blocked"
+
+
+def test_a_cooling_credential_pool_waits_instead_of_blocking(service, monkeypatch):
+    """A provider 429 cooldown is transient: park and resume, never block.
+
+    Regression: one 429 parked the only key, and the next goal turn died as
+    "blocked" even though the pool was about to hand the key back.
+    """
+    monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")
+    runtime = GoalRuntime(service)
+    goal = runtime.create("find a profitable BTC strategy", max_turns=20, start=False)
+
+    payload = asyncio.run(runtime.evaluate(
+        goal.id, "run_1",
+        {
+            "status": "failed",
+            "error": {
+                "code": "PROVIDER_ERROR",
+                "message": "all credentials for this provider are cooling "
+                           "(next key available in 240s)",
+            },
+        },
+    ))
+
+    assert payload["verdict"] == "wait"
+    assert "cooling" in payload["reason"]
+    # The exact pool cooldown (+ a small buffer) is used, not the flag ceiling.
+    assert "245s" in payload["reason"]
+    assert payload["wakeAt"]
+    assert runtime.get(goal.id).status == "paused"
+
+
+def test_a_long_cooldown_wakes_once_at_its_exact_time(service, monkeypatch):
+    """A 900 s pool cooldown must not be retried every 120 s (burning turns)."""
+    monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")
+    monkeypatch.setenv("HARNESS_GOAL_COOLDOWN_WAIT_S", "120")
+    runtime = GoalRuntime(service)
+    goal = runtime.create("find a profitable BTC strategy", max_turns=20, start=False)
+
+    payload = asyncio.run(runtime.evaluate(
+        goal.id, "run_1",
+        {
+            "status": "failed",
+            "error": {
+                "code": "PROVIDER_ERROR",
+                "message": "all credentials for this provider are cooling "
+                           "(next key available in 900s)",
+            },
+        },
+    ))
+
+    assert payload["verdict"] == "wait"
+    assert "905s" in payload["reason"]
+    assert runtime.get(goal.id).status == "paused"
+
+
+def test_a_cooling_failure_without_a_time_uses_the_configured_ceiling(
+    service, monkeypatch,
+):
+    monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")
+    monkeypatch.setenv("HARNESS_GOAL_COOLDOWN_WAIT_S", "120")
+    runtime = GoalRuntime(service)
+    goal = runtime.create("find a profitable BTC strategy", max_turns=20, start=False)
+
+    payload = asyncio.run(runtime.evaluate(
+        goal.id, "run_1",
+        {
+            "status": "failed",
+            "error": {
+                "code": "PROVIDER_ERROR",
+                "message": "all credentials for this provider are cooling",
+            },
+        },
+    ))
+
+    assert payload["verdict"] == "wait"
+    assert "120s" in payload["reason"]
+    assert runtime.get(goal.id).status == "paused"
+
+
+
+

@@ -12,6 +12,7 @@ import types
 
 import pytest
 
+from harness import model_credentials
 from harness.goal_runtime import (
     is_chat_run,
     maybe_start_goal,
@@ -20,8 +21,15 @@ from harness.goal_runtime import (
 )
 from harness.persistence import AgentMemoryStore
 from harness.schemas import ModelSettings, RunInput, RunRequest
+from harness.tasks.bootstrap import _task_model_settings
 from harness.tasks.manager import TaskManager
-from harness.tasks.model import CriterionState, TaskStatus, TaskType
+from harness.tasks.model import (
+    CreatePlanInput,
+    CreateTaskInput,
+    CriterionState,
+    TaskStatus,
+    TaskType,
+)
 from harness.tasks.store import TaskStore
 
 
@@ -179,3 +187,129 @@ async def test_the_wrapper_never_breaks_the_run_on_bookkeeping_failure(service):
     wrap_service_for_goals(service)
     result = await service.run(_request("build a small greeting app with tests"))
     assert result.status == "completed"  # the chat turn survived
+
+# -- Scheduled turns resolve the vault key at turn time ----------------------
+# The runtime's env is a SPAWN-TIME snapshot. A key saved in Settings after the
+# runtime started never reached HARNESS_*_API_KEY, so every goal turn after the
+# first failed with "Provider ... is not configured". These tests pin the fix:
+# a scheduled run asks the front door's vault for the PINNED provider's key.
+
+_GO_BASE = "https://opencode.ai/inference/go/openai/v1"
+
+
+def _pinned_task(service, *, provider="opencode-go", model="deepseek-v4.1-flash"):
+    pinned = {"provider": provider, "model": model, "baseUrl": _GO_BASE}
+    plan = service.tasks.create_plan(CreatePlanInput(
+        name="goal", objective="do the work", description="",
+        metadata={"modelSettings": dict(pinned)},
+    ))
+    return service.tasks.create_task(CreateTaskInput(
+        title="turn", plan_id=plan.id, objective="do the work", description="",
+        metadata={"modelSettings": dict(pinned)},
+    ))
+
+
+def _clear_key_env(monkeypatch):
+    for name in ("OPENCODE_GO_API_KEY", "HARNESS_TASK_API_KEY", "HARNESS_JOB_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_scheduled_run_resolves_the_vault_key_when_the_env_snapshot_lacks_it(service, monkeypatch):
+    _clear_key_env(monkeypatch)
+    model_credentials.reset_cache()
+    calls = []
+
+    def fake_fetch(provider, model, base_url):
+        calls.append((provider, model, base_url))
+        return {
+            "provider": provider, "model": model, "baseUrl": base_url,
+            "apiKey": "vault-key", "vaultConfigured": True, "vaultError": False,
+        }
+
+    monkeypatch.setattr(model_credentials, "_fetch_from_front_door", fake_fetch)
+    settings = _task_model_settings(service.tasks, _pinned_task(service))
+    assert settings.api_key == "vault-key"
+    assert settings.base_url == _GO_BASE
+    assert calls and calls[0][0] == "opencode-go"
+
+
+def test_the_vault_lookup_is_cached_between_turns(service, monkeypatch):
+    _clear_key_env(monkeypatch)
+    model_credentials.reset_cache()
+    calls = []
+
+    def fake_fetch(provider, model, base_url):
+        calls.append(provider)
+        return {"apiKey": "vault-key", "vaultConfigured": True, "vaultError": False}
+
+    monkeypatch.setattr(model_credentials, "_fetch_from_front_door", fake_fetch)
+    task = _pinned_task(service)
+    assert _task_model_settings(service.tasks, task).api_key == "vault-key"
+    assert _task_model_settings(service.tasks, task).api_key == "vault-key"
+    assert calls == ["opencode-go"]
+
+
+def test_no_key_in_the_vault_is_reported_as_absent(service, monkeypatch):
+    _clear_key_env(monkeypatch)
+    model_credentials.reset_cache()
+    monkeypatch.setattr(
+        model_credentials, "_fetch_from_front_door",
+        lambda provider, model, base_url: {
+            "apiKey": None, "vaultConfigured": False, "vaultError": False,
+        },
+    )
+    settings = _task_model_settings(service.tasks, _pinned_task(service))
+    assert not settings.api_key
+    assert settings.key_status == "absent"
+
+
+def test_a_stored_but_unreadable_key_is_reported_as_undelivered(service, monkeypatch):
+    _clear_key_env(monkeypatch)
+    model_credentials.reset_cache()
+    monkeypatch.setattr(
+        model_credentials, "_fetch_from_front_door",
+        lambda provider, model, base_url: {
+            "apiKey": None, "vaultConfigured": True, "vaultError": True,
+        },
+    )
+    settings = _task_model_settings(service.tasks, _pinned_task(service))
+    assert not settings.api_key
+    assert settings.key_status == "undelivered"
+
+
+def test_an_unreachable_front_door_is_undelivered_not_absent(service, monkeypatch):
+    _clear_key_env(monkeypatch)
+    model_credentials.reset_cache()
+
+    def boom(provider, model, base_url):
+        raise RuntimeError("front door down")
+
+    monkeypatch.setattr(model_credentials, "_fetch_from_front_door", boom)
+    settings = _task_model_settings(service.tasks, _pinned_task(service))
+    assert settings.key_status == "undelivered"
+
+
+def test_missing_key_messages_are_distinct_and_both_non_retryable(monkeypatch):
+    from harness.goals.goal_runtime import _is_non_retryable_failure
+    from harness.models import build_chat_model
+
+    _clear_key_env(monkeypatch)
+
+    with pytest.raises(ValueError, match="not delivered to the agent runtime"):
+        build_chat_model(ModelSettings(
+            provider="opencode-go", model="deepseek-v4.1-flash",
+            base_url=_GO_BASE, api_key=None, key_status="undelivered",
+        ))
+    with pytest.raises(ValueError, match="is not configured \\(missing API key\\)"):
+        build_chat_model(ModelSettings(
+            provider="opencode-go", model="deepseek-v4.1-flash",
+            base_url=_GO_BASE, api_key=None, key_status="absent",
+        ))
+
+    delivered_vs_absent = (
+        {"error": {"message": "Provider 'opencode-go' has a key saved in Settings "
+                              "but it was not delivered to the agent runtime."}},
+        {"error": {"message": "Provider 'opencode-go' is not configured (missing API key)"}},
+    )
+    for summary in delivered_vs_absent:
+        assert _is_non_retryable_failure(summary) is True
