@@ -46,7 +46,7 @@ function WidgetHeader({ title, hint, right }: { title: string; hint?: React.Reac
 function EmptyNote({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 items-center justify-center py-8 text-center">
-      <p className="text-xs text-muted-foreground/70 italic">{children}</p>
+      <p className="text-xs text-muted-foreground/70">{children}</p>
     </div>
   );
 }
@@ -56,7 +56,7 @@ function Unavailable({ label }: { label: string }) {
     <div className="flex h-full flex-col p-4">
       <WidgetHeader title={label} />
       <div className="flex flex-1 items-center justify-center text-center">
-        <p className="text-xs text-amber-400/80 italic max-w-[24ch]">UNAVAILABLE — data source not connected yet.</p>
+        <p className="text-xs text-amber-400/80 max-w-[24ch]">UNAVAILABLE — data source not connected yet.</p>
       </div>
     </div>
   );
@@ -140,7 +140,7 @@ export function MarketIndicesWidget({ placement }: { placement?: WidgetPlacement
         <div className="flex flex-1 flex-col gap-1">
           {rows.slice(0, 6).map(i => (
             <div key={i.symbol} className="flex items-center gap-2 text-xs py-0.5">
-              <span className="font-mono font-bold text-foreground w-24 truncate shrink-0">{i.name}</span>
+              <span className="font-mono font-medium text-foreground w-24 truncate shrink-0">{i.name}</span>
               <div className="min-w-0 flex-1">
                 <RealSparkline symbol={i.symbol} market={market} fluid width={160} height={30} />
               </div>
@@ -166,7 +166,7 @@ export function ForexPairsWidget() {
         <div className="flex flex-1 flex-col gap-1">
           {rows.slice(0, 6).map(p => (
             <div key={p.symbol} className="flex items-center justify-between text-xs py-0.5">
-              <span className="font-mono font-bold text-foreground">{p.symbol.replace('=X', '')}</span>
+              <span className="font-mono font-medium text-foreground">{p.symbol.replace('=X', '')}</span>
               <span className="flex items-center gap-2">
                 <span className="font-mono text-foreground">{fmt(p.price, 4)}</span>
                 <span className={cn('font-mono w-14 text-right', tone(p.changePct))}>{p.changePct > 0 ? '+' : ''}{fmt(p.changePct)}%</span>
@@ -189,7 +189,7 @@ export function CryptoMarketsWidget() {
         <div className="flex flex-1 flex-col gap-1">
           {rows.slice(0, 6).map(i => (
             <div key={i.symbol} className="flex items-center gap-2 text-xs py-0.5">
-              <span className="font-mono font-bold text-foreground w-24 truncate shrink-0">{i.name}</span>
+              <span className="font-mono font-medium text-foreground w-24 truncate shrink-0">{i.name}</span>
               <div className="min-w-0 flex-1">
                 <RealSparkline symbol={i.symbol} market="CRYPTO" fluid width={160} height={30} />
               </div>
@@ -215,7 +215,7 @@ export function CommoditiesWidget() {
         <div className="flex flex-1 flex-col gap-1">
           {rows.slice(0, 6).map(c => (
             <div key={c.symbol} className="flex items-center justify-between text-xs py-0.5">
-              <span className="font-mono font-bold text-foreground">{c.name}</span>
+              <span className="font-mono font-medium text-foreground">{c.name}</span>
               <span className="flex items-center gap-2">
                 <span className="font-mono text-foreground">{fmt(c.price)}</span>
                 <span className={cn('font-mono w-14 text-right', tone(c.changePct))}>{c.changePct > 0 ? '+' : ''}{fmt(c.changePct)}%</span>
@@ -238,19 +238,19 @@ export function TopMoversWidget({ placement }: { placement?: WidgetPlacement }) 
       {stocks.length === 0 ? <EmptyNote>Loading movers…</EmptyNote> : (
         <div className="grid flex-1 grid-cols-2 gap-2">
           <div>
-            <p className="text-[10px] font-bold text-emerald-400 mb-1">Gainers</p>
+            <p className="text-[10px] font-medium text-emerald-400 mb-1">Gainers</p>
             {gainers.map(s => (
               <div key={s.symbol} className="flex items-center justify-between text-[10px] py-0.5">
-                <span className="font-mono font-bold text-foreground">{s.symbol}</span>
+                <span className="font-mono font-medium text-foreground">{s.symbol}</span>
                 <span className={cn('font-mono', tone(s.changePct))}>{s.changePct > 0 ? '+' : ''}{fmt(s.changePct)}%</span>
               </div>
             ))}
           </div>
           <div>
-            <p className="text-[10px] font-bold text-rose-400 mb-1">Losers</p>
+            <p className="text-[10px] font-medium text-rose-400 mb-1">Losers</p>
             {losers.map(s => (
               <div key={s.symbol} className="flex items-center justify-between text-[10px] py-0.5">
-                <span className="font-mono font-bold text-foreground">{s.symbol}</span>
+                <span className="font-mono font-medium text-foreground">{s.symbol}</span>
                 <span className={cn('font-mono', tone(s.changePct))}>{s.changePct > 0 ? '+' : ''}{fmt(s.changePct)}%</span>
               </div>
             ))}
@@ -272,7 +272,7 @@ export function SectorHeatmapWidget({ placement }: { placement?: WidgetPlacement
           {sectors.map(s => (
             <div key={s.name} className={cn('rounded-lg px-2 py-1.5 text-[10px] font-mono',
               s.change >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400')}>
-              <span className="block truncate font-bold">{s.name}</span>
+              <span className="block truncate font-medium">{s.name}</span>
               <span>{s.change > 0 ? '+' : ''}{fmt(s.change)}%</span>
             </div>
           ))}
@@ -323,7 +323,7 @@ export function NewsFeedWidget() {
             type="button"
             onClick={() => setSentiment(s.id)}
             className={cn(
-              'cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide transition-colors',
+              'cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-wide transition-colors',
               sentiment === s.id
                 ? s.id === 'bullish'
                   ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400'
@@ -341,7 +341,7 @@ export function NewsFeedWidget() {
             value={category}
             onChange={e => setCategory(e.target.value)}
             title="Filter headlines by topic"
-            className="cursor-pointer appearance-none rounded-full border border-border/20 bg-background/60 py-0.5 pl-2 pr-5 text-[10px] font-bold tracking-wide text-muted-foreground outline-none transition-colors hover:text-foreground focus:ring-1 focus:ring-primary"
+            className="cursor-pointer appearance-none rounded-full border border-border/20 bg-background/60 py-0.5 pl-2 pr-5 text-[10px] font-medium tracking-wide text-muted-foreground outline-none transition-colors hover:text-foreground focus:ring-1 focus:ring-primary"
           >
             <option value="" className="bg-[#121212] text-foreground">All topics</option>
             {NEWS_CATEGORIES.map(c => (
@@ -448,8 +448,8 @@ export function StockQuoteWidget() {
       {!q || !q.found ? <EmptyNote>Loading quote…</EmptyNote> : (
         <div className="flex flex-1 flex-col justify-center gap-1">
           <div className="flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-bold text-foreground">{fmt(q.price)}</span>
-            <span className={cn('font-mono text-sm font-bold', tone(q.changePercent))}>{q.changePercent > 0 ? '+' : ''}{fmt(q.changePercent)}%</span>
+            <span className="font-mono text-2xl font-medium text-foreground">{fmt(q.price)}</span>
+            <span className={cn('font-mono text-sm font-medium', tone(q.changePercent))}>{q.changePercent > 0 ? '+' : ''}{fmt(q.changePercent)}%</span>
           </div>
           <p className="text-xs text-muted-foreground">{q.name}</p>
         </div>
@@ -510,7 +510,7 @@ function AddSymbolInput({ onAdd, existing }: { onAdd: (s: string) => void; exist
               onClick={() => commit(s.symbol)}
               className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-[10px] hover:bg-accent/50 cursor-pointer"
             >
-              <span className="font-mono font-bold text-foreground">{s.symbol}</span>
+              <span className="font-mono font-medium text-foreground">{s.symbol}</span>
               <span className="truncate text-muted-foreground">{s.name}</span>
             </button>
           ))}
@@ -552,7 +552,7 @@ export function WatchlistWidget() {
           type="button"
           onClick={() => setFavOnly(v => !v)}
           className={cn(
-            'inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold tracking-wide transition-colors cursor-pointer',
+            'inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-medium tracking-wide transition-colors cursor-pointer',
             favOnly ? 'border-amber-400/40 bg-amber-400/15 text-amber-400' : 'border-border/20 text-muted-foreground hover:text-foreground',
           )}
           title="Show favourites only"
@@ -578,7 +578,7 @@ export function WatchlistWidget() {
               >
                 <Star size={11} weight={favorite ? 'fill' : 'regular'} />
               </button>
-              <span className="font-mono font-bold text-foreground w-14 truncate shrink-0">{symbol}</span>
+              <span className="font-mono font-medium text-foreground w-14 truncate shrink-0">{symbol}</span>
               <div className="min-w-0 flex-1">
                 <RealSparkline symbol={symbol} market="US" fluid width={160} height={34} />
               </div>
@@ -623,7 +623,7 @@ export function AgentErrorsWidget() {
         <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto scrollbar-hide">
           {failed.slice(0, 8).map(r => (
             <div key={r.id} className="flex items-center justify-between text-[10px] rounded-lg border border-rose-500/15 bg-rose-500/5 px-2 py-1.5">
-              <span className="font-mono font-bold text-foreground capitalize">{r.agent}</span>
+              <span className="font-mono font-medium text-foreground capitalize">{r.agent}</span>
               <span className="font-mono text-rose-400">{r.toolErrors} err · {r.toolCalls} calls</span>
             </div>
           ))}
@@ -705,7 +705,7 @@ export function StockScreenerWidget({ placement }: { placement?: WidgetPlacement
             <tbody className="font-mono">
               {rows.map(s => (
                 <tr key={s.symbol} className="hover:bg-white/[0.05]">
-                  <td className="border-b border-white/5 py-2 px-2.5 font-bold text-foreground whitespace-nowrap">{s.symbol}</td>
+                  <td className="border-b border-white/5 py-2 px-2.5 font-medium text-foreground whitespace-nowrap">{s.symbol}</td>
                   <td className="border-b border-white/5 py-2 px-2.5 text-right text-foreground tabular-nums">{fmt(s.price)}</td>
                   <td className={cn('border-b border-white/5 py-2 px-2.5 text-right tabular-nums', tone(s.changePercent))}>{s.changePercent > 0 ? '+' : ''}{fmt(s.changePercent)}%</td>
                   <td className="border-b border-white/5 py-2 px-2.5 text-right text-muted-foreground tabular-nums">{s.marketCap}</td>
@@ -731,7 +731,7 @@ export function SparklinesWidget() {
         <div className="flex flex-1 flex-col gap-2">
           {rows.slice(0, 5).map(i => (
             <div key={i.symbol} className="flex items-center gap-3 text-[10px]">
-              <span className="w-24 shrink-0 truncate font-mono font-bold text-foreground">{i.name}</span>
+              <span className="w-24 shrink-0 truncate font-mono font-medium text-foreground">{i.name}</span>
               <div className="min-w-0 flex-1">
                 <RealSparkline symbol={i.symbol} market={market} fluid height={34} />
               </div>
@@ -756,8 +756,8 @@ export function CryptoQuoteStripWidget() {
         <div className="flex flex-1 items-center gap-4 overflow-x-auto scrollbar-hide">
           {rows.slice(0, 10).map(i => (
             <div key={i.symbol} className="shrink-0">
-              <p className="font-mono text-[10px] font-bold text-muted-foreground">{i.name}</p>
-              <p className="font-mono text-sm font-bold text-foreground">{fmt(i.price)}</p>
+              <p className="font-mono text-[10px] font-medium text-muted-foreground">{i.name}</p>
+              <p className="font-mono text-sm font-medium text-foreground">{fmt(i.price)}</p>
               <p className={cn('font-mono text-[10px]', tone(i.changePercent))}>{i.changePercent > 0 ? '+' : ''}{fmt(i.changePercent)}%</p>
             </div>
           ))}
@@ -790,7 +790,7 @@ export function TradeTapeWidget() {
             <tbody className="font-mono">
               {rows.slice(0, 12).map(i => (
                 <tr key={i.symbol} className="hover:bg-white/[0.05]">
-                  <td className="border-b border-white/5 py-1.5 px-2.5 font-bold text-foreground whitespace-nowrap">{i.name}</td>
+                  <td className="border-b border-white/5 py-1.5 px-2.5 font-medium text-foreground whitespace-nowrap">{i.name}</td>
                   <td className="border-b border-white/5 py-1.5 px-2.5 text-right text-foreground tabular-nums">{fmt(i.price)}</td>
                   <td className={cn('border-b border-white/5 py-1.5 px-2.5 text-right tabular-nums', tone(i.changePercent))}>{i.changePercent > 0 ? '+' : ''}{fmt(i.changePercent)}%</td>
                 </tr>
@@ -837,7 +837,7 @@ function InvestorEyeLensWidget({ lens, title, hint }: { lens: 'geopolitics' | 'm
             <div key={e.id ?? e.dedupKey} className="border-b border-border/5 pb-1.5 last:border-b-0">
               <div className="flex items-center gap-1.5">
                 <span className="font-mono text-[10px] text-muted-foreground">{formatClock(e.publishedAt, tz)}</span>
-                <span className="rounded-sm bg-primary/10 px-1 text-[10px] font-bold tracking-wide text-primary">{e.eventType.replace(/_/g, ' ')}</span>
+                <span className="rounded-sm bg-primary/10 px-1 text-[10px] font-medium tracking-wide text-primary">{e.eventType.replace(/_/g, ' ')}</span>
               </div>
               <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-foreground">{e.headline ?? formatEventTitle(e.title, e.placeName)}</p>
               <p className="mt-0.5 truncate text-[10px] text-muted-foreground/70">{e.countries.slice(0, 3).join(', ') || 'location unknown'}</p>
@@ -876,7 +876,7 @@ export function NewsCategoryWidget() {
             key={c}
             type="button"
             onClick={() => setCategory(c)}
-            className={cn('cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide transition-colors',
+            className={cn('cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-wide transition-colors',
               category === c ? 'border-primary/40 bg-primary/15 text-primary' : 'border-border/20 text-muted-foreground hover:text-foreground')}
           >{c}</button>
         ))}
@@ -932,8 +932,8 @@ export function PortfolioSummaryWidget() {
           <div>
             <p className="text-[10px] tracking-normal text-muted-foreground">Total value (USD)</p>
             <div className="flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-bold text-foreground">${fmt(stats.totalValue)}</span>
-              <span className={cn('font-mono text-xs font-bold', tone(stats.dailyChangePercent))}>
+              <span className="font-mono text-2xl font-medium text-foreground">${fmt(stats.totalValue)}</span>
+              <span className={cn('font-mono text-xs font-medium', tone(stats.dailyChangePercent))}>
                 {stats.dailyChangePercent > 0 ? '+' : ''}{fmt(stats.dailyChangePercent)}%
               </span>
             </div>
@@ -963,7 +963,7 @@ export function HoldingsWidget() {
         <div className="flex flex-1 flex-col gap-1 overflow-y-auto scrollbar-hide">
           {stats.holdings.slice(0, 12).map(h => (
             <div key={h.symbol} className="flex items-center gap-2 text-[10px] py-0.5">
-              <span className="font-mono font-bold text-foreground w-14 truncate shrink-0">{h.symbol}</span>
+              <span className="font-mono font-medium text-foreground w-14 truncate shrink-0">{h.symbol}</span>
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-accent/40">
                 <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, h.allocation)}%` }} />
               </div>
@@ -1037,7 +1037,7 @@ export function ActiveAlertsWidget() {
         <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto scrollbar-hide">
           {active.slice(0, 8).map(a => (
             <div key={a.id} className="flex items-center justify-between text-[10px] rounded-lg border border-border/10 glass-card-subtle px-2 py-1.5">
-              <span className="font-mono font-bold text-foreground truncate">{a.name}</span>
+              <span className="font-mono font-medium text-foreground truncate">{a.name}</span>
               <span className="font-mono text-muted-foreground">{a.symbols.join(', ')}</span>
             </div>
           ))}
@@ -1057,11 +1057,11 @@ export function AlertCountWidget() {
       <WidgetHeader title="Alert Count" />
       <div className="grid flex-1 grid-cols-2 gap-2 content-center">
         <div className="rounded-xl glass-card-subtle p-3 text-center">
-          <p className="font-mono text-2xl font-bold text-foreground">{active}</p>
+          <p className="font-mono text-2xl font-medium text-foreground">{active}</p>
           <p className="text-[10px] tracking-normal text-muted-foreground">Active</p>
         </div>
         <div className="rounded-xl glass-card-subtle p-3 text-center">
-          <p className="font-mono text-2xl font-bold text-amber-400">{triggered}</p>
+          <p className="font-mono text-2xl font-medium text-amber-400">{triggered}</p>
           <p className="text-[10px] tracking-normal text-muted-foreground">Triggered</p>
         </div>
       </div>
@@ -1106,7 +1106,7 @@ function StatTile({ label, value, tone: t }: { label: string; value: string; ton
   return (
     <div className="rounded-xl glass-card-subtle p-2.5">
       <p className="text-[10px] tracking-normal text-muted-foreground">{label}</p>
-      <p className={cn('font-mono text-sm font-bold', t == null ? 'text-foreground' : t > 0 ? 'text-emerald-400' : t < 0 ? 'text-rose-400' : 'text-foreground')}>{value}</p>
+      <p className={cn('font-mono text-sm font-medium', t == null ? 'text-foreground' : t > 0 ? 'text-emerald-400' : t < 0 ? 'text-rose-400' : 'text-foreground')}>{value}</p>
     </div>
   );
 }
@@ -1125,7 +1125,7 @@ export function GlobalMarketsWidget() {
             const top = g.stocks[0];
             return (
               <div key={g.id} className="flex items-center justify-between text-[10px] py-0.5">
-                <span className="font-mono font-bold text-foreground" title={g.name ?? g.country}>{marketViewName(g.id)}</span>
+                <span className="font-mono font-medium text-foreground" title={g.name ?? g.country}>{marketViewName(g.id)}</span>
                 {top && <span className={cn('font-mono', tone(top.changePct))}>{top.changePct > 0 ? '+' : ''}{fmt(top.changePct)}%</span>}
               </div>
             );
