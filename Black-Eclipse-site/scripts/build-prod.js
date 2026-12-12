@@ -75,7 +75,7 @@ async function main() {
     console.log(`[build] a production build is already running (pid ${pending.pid}) — waiting for it…`);
   }
 
-  const built = build();
+  const built = await build();
   if (built) {
     console.log(`[build] done in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
   } else {

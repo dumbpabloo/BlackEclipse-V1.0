@@ -205,11 +205,11 @@ async function doctor() {
 }
 
 // ─── black build ───────────────────────────────────────────────────────────
-function forceBuild() {
+async function forceBuild() {
   process.env.BE_FORCE_BUILD = "1";
   log("forcing production rebuild...");
   const t0 = Date.now();
-  build();
+  await build();
   log(`build done in ${((Date.now() - t0) / 1000).toFixed(0)}s — run "black refresh" to pin and reopen`);
 }
 
@@ -308,7 +308,7 @@ async function main() {
       break;
     }
     case "build":
-      forceBuild();
+      await forceBuild();
       break;
     case "desktop": {
       const result = spawnSync(
