@@ -117,7 +117,7 @@ from .routers.workspace import router as workspace_router
 from .routers.recovery import router as recovery_router
 from .routers.runtime import require_operator_accepting_runs, router as runtime_router
 from .routers.autonomy import router as autonomy_router
-from .routers.capabilities import router as capabilities_router
+from .routers.capabilities import router as capabilities_router; from .routers.harness_runtime import router as harness_runtime_router
 from .schemas import ModelSettings, RunRequest, RunResult
 from .sdk.middleware import install_sdk
 from .skills.draft import propose_draft
@@ -208,7 +208,7 @@ app.include_router(workspace_router)
 app.include_router(recovery_router)
 app.include_router(runtime_router)
 app.include_router(autonomy_router)
-app.include_router(capabilities_router)
+app.include_router(capabilities_router); app.include_router(harness_runtime_router)
 # Process start time (epoch ms). The TS launcher compares this against the
 # build time of `python/harness/` to detect an orphaned runtime from an earlier
 # `npm run dev` that is still holding the port and serving stale code.

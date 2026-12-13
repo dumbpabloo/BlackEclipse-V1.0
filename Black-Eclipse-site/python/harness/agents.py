@@ -613,7 +613,7 @@ ECLIPSE_AGENT = AgentConfig(
         *SOURCE_TOOLS,
         # Phase 8: the analysis sandbox (compute a derived metric). OFF per run
         # unless the caller enables it (`RunRequest.analysisEnabled`).
-        "analysis_run",
+        "analysis_run", "notebook_cell",
         # The chart engine: draw a chart from a validated spec (data only).
         # The picture is a computed artifact, never a source.
         "python_chart",

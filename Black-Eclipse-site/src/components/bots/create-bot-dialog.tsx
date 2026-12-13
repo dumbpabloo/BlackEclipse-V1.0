@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
-import { ChevronDown, ImagePlus, Sparkles } from '@/lib/icons';
+import { ChevronDown, ImagePlus, Loader2, Sparkles, Upload } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -31,6 +31,7 @@ import {
 } from '@/lib/bots/trading';
 import { useBotAvatarStore } from '@/lib/bots/avatar-store';
 import { fileToAvatarDataUrl } from '@/lib/bots/image';
+import { importBotInput } from '@/lib/bots/transfer';
 import { useAgentChoices } from '@/lib/agent-presets/use-agent-choices';
 import {
   DEFAULT_PIXEL_SPEC, createRng, randomPixelSpec, type PixelSpec,
@@ -92,6 +93,9 @@ export function CreateBotDialog({
   /** The bot this draft was started from, or ''. Never a live link — a copy. */
   const [reuseId, setReuseId] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
 
   // The live agent list: built-ins + the operator's own presets. A saved value
   // the runtime no longer knows is shown (labelled) instead of vanishing, so an
@@ -126,6 +130,8 @@ export function CreateBotDialog({
     setIssues([]);
     setError(null);
     setReuseId('');
+    setImporting(false);
+    setImportError(null);
     void listWorkflows()
       .then(setWorkflows)
       .catch(() => setWorkflows([]));
@@ -218,6 +224,30 @@ export function CreateBotDialog({
       setError(err instanceof Error ? err.message : 'Could not read the image.');
     }
   };
+
+  // Import an exported bot as a DRAFT — the same guarantee the sidebar's import
+  // makes: a file can bring a configuration, never start an autonomous schedule.
+  const importFile = useCallback(async (file: File | undefined) => {
+    if (!file || importing) return;
+    setImporting(true);
+    setImportError(null);
+    try {
+      const parsed = JSON.parse(await file.text()) as unknown;
+      const input = importBotInput(parsed);
+      const created = await createAutomation(input);
+      onCreated(created);
+      onOpenChange(false);
+    } catch (err) {
+      setImportError(
+        err instanceof Error
+          ? `${t('bots.importFailed')} ${err.message}`
+          : t('bots.importFailed'),
+      );
+    } finally {
+      setImporting(false);
+      if (importRef.current) importRef.current.value = '';
+    }
+  }, [importing, onCreated, onOpenChange, t]);
 
   const tradingCheck = useMemo(
     () =>
@@ -382,6 +412,32 @@ export function CreateBotDialog({
             Create action in place, and the slim scrollbar cannot cross the
             rounded top/bottom corners. */}
         <div className="bots-dialog-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
+
+        {/* Import an existing export instead of building a new bot. */}
+        <div className="flex items-center justify-between gap-3 rounded-xl glass-card-subtle px-3 py-2">
+          <div className="min-w-0">
+            <div className="text-xs font-medium text-foreground">{t('bots.import')}</div>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{t('bots.importHint')}</p>
+            {importError && <p className="mt-1 text-[11px] text-rose-300">{importError}</p>}
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={importing || saving}
+            onClick={() => importRef.current?.click()}
+          >
+            {importing ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
+            {importing ? t('bots.importing') : t('bots.import')}
+          </Button>
+          <input
+            ref={importRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(event) => void importFile(event.target.files?.[0])}
+          />
+        </div>
 
         {/* Start from an existing bot (a copy — the original is untouched). */}
         {bots.length > 0 && (

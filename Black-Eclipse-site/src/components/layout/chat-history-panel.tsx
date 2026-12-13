@@ -696,7 +696,7 @@ function IconBtn({ children, title, onClick, active }: { children: React.ReactNo
     <button
       onClick={onClick}
       title={title}
-      className={`p-1 rounded-md flex items-center cursor-pointer transition-[color,background-color,border-color,opacity,transform] border border-border/5 ${
+      className={`p-1 rounded-full flex items-center cursor-pointer transition-[color,background-color,border-color,opacity,transform] border border-border/5 ${
         active ? 'bg-white/[0.08] text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
       }`}
     >

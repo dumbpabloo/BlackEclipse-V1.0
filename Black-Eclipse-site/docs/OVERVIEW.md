@@ -1,7 +1,7 @@
 ---
 title: Overview & Mental Model
 status: Current
-last-verified: 2026-11-26
+last-verified: 2026-12-12
 ---
 
 # Overview & Mental Model
@@ -84,8 +84,14 @@ entry never receives them.
 The sidebar ships with these tabs, split across two top-level modes —
 **Terminal** (market tools) and **Agentic** (the AI runtime). A segmented
 switcher at the top of the menu (Alt+T / Alt+A) flips between them; **ChatBot**
-appears in both. The switcher is hidden while the sidebar is collapsed, but the
-selected mode still applies — use Alt+T / Alt+A to switch.
+appears in both. Hiding the sidebar removes it entirely (there is no icon rail);
+the title-bar sidebar button next to the tabs reveals it again, and the selected
+mode still applies — use Alt+T / Alt+A to switch.
+
+The right side is the **Workbench**, also below the tab header. Open it from the
+title-bar panel button or Ctrl+Alt+B to reach Review, Terminal, Open File,
+Browser, Side Question, Plugins and a live Background Tasks list. It is a
+docked column, never a floating window; see `docs/workbench.md`.
 
 | Terminal tab | What it is |
 |---|---|
