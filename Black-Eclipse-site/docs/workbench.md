@@ -1,7 +1,7 @@
 ---
 title: Workbench (right sidebar)
 status: Current
-last-verified: 2026-12-12
+last-verified: 2026-12-13
 ---
 
 # Workbench (right sidebar)
@@ -9,7 +9,10 @@ last-verified: 2026-12-12
 The Workbench is the shell's **one right-side surface**. It is a real docked
 column inside the main column, **below the tab header**, not a floating window
 and not a second browser window. It opens from the title-bar `PanelRight`
-button, the terminal button, or **Ctrl+Alt+B**.
+button or **Ctrl+Alt+B** — there is no separate terminal button; the launcher's
+Terminal view and the Ctrl/Cmd + ` chord cover it. The panel carries no card
+background: a short half-height hairline on its left edge is what separates it
+from the conversation, so chat behind it is not tinted.
 
 ## Shape
 
@@ -19,7 +22,7 @@ button, the terminal button, or **Ctrl+Alt+B**.
 - The launcher is the default view: Review, Terminal, Open File, Browser, Side
   Question, Plugins, then a live **Background Tasks** group. Selecting a tool
   swaps the same pane; the header's back arrow returns to the launcher.
-- Focus mode and the Investor Eye full-page view hide it without losing state.
+- The Investor Eye full-page view hides it without losing state.
 
 ## Code map
 
