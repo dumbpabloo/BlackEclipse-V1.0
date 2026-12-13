@@ -4,6 +4,44 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-13
+
+- **revert(desktop-splash): back to the black page with the charcoal orb core.**
+  Undid the charcoal-page/black-orb experiment: `--bg` restored to `#08080a` and the orbit core back to `#34363b → #1a1b1e` with the 12% rim. Nothing else moved — 380px aurora band, 0.85/s drift, spinner-only mark all unchanged.
+  no doc change — colour rollback in `desktop/ui/index.html`.
+
+- **style(desktop-splash): charcoal page with a black orb core.**
+  Inverted the contrast pairing: `--bg` `#08080a` → `#121316` (charcoal), and the orbit core back to near-black `#101114 → #000` with a 10% rim, so the eclipse reads as a dark disc on the charcoal page. Requires the aurora mask/fades to still read — verified in both booting and unavailable states.
+  no doc change — `desktop/ui/index.html` colour tuning only.
+
+- **style(desktop-splash): stretch the aurora and lift the orb core off pure black.**
+  Aurora band 300px → 380px and `uNoiseScale` 1.5 → 1.2 so the ribbons read wider; the orbit core moved from near-black `#1c1c20→#050506` to charcoal `#34363b→#1a1b1e` with a brighter rim, since the dark core disappeared against the black page.
+  no doc change — decorative tuning in `desktop/ui/index.html`.
+
+- **style(desktop-splash): calm the aurora to a slow, smooth glide.**
+  Clock 2.4 → 0.85/s (≈0.7× the app's neutral 1.2) and amplitude 1.6 → 1.45, so the 300px band drifts gently instead of sweeping. Still always animating (no reduced-motion freeze), same shader/palette/mask.
+  no doc change — timing/amplitude only in `desktop/ui/index.html`.
+
+- **fix(desktop-splash): aurora was frozen by prefers-reduced-motion; wider band, faster flow.**
+  The splash honoured the OS reduced-motion setting by rendering a single frame, so on machines with Windows animations off the ribbon never moved (two captures 1.2 s apart differed by 0.00/255). It now always animates, the band is 300px instead of 224px, `uNoiseScale` dropped 2.0 → 1.5 for broader ribbons, and the clock is 2.4/s (2× the app's neutral 1.2) so the drift is immediately visible. Verified with a pixel diff of 10.5/255 mean, 73/255 max over the top band.
+  no doc change — decorative timing/geometry in `desktop/ui/index.html`; states, events and the brand-mark contract are unchanged.
+
+- **style(desktop-splash): slower aurora drift (~0.45x the app's neutral clock).**
+  The splash aurora now advances `uTime` at 0.55/s instead of the app's 1.2/s, so the boot glow keeps flowing on its own but settles rather than reading as a live market ribbon. Same shader, palette, band geometry and mask; only the clock changed.
+  no doc change — timing tweak in `desktop/ui/index.html`, no contract or behaviour change.
+
+- **feat(desktop-splash): aurora backdrop behind the boot screen.**
+  Added a `<canvas id="aurora">` running a trimmed WebGL port of `src/components/ui/Aurora.tsx` (ribbon field, neutral palette `#3d9e63`/`#02170f`, amplitude 1.2, blend 0.95, noise 2.0), masked to fade out before the copy with the CSS radial wash kept beneath as the no-WebGL fallback; reduced motion renders one frame. The splash shows the same ambient glow as the app instead of a flat static wash.
+  no doc change — decorative background in `desktop/ui/index.html`; boot states, events and the inlined brand-mark contract are unchanged.
+
+- **style(desktop-splash): borderless boot screen and a single spinner mark (reverses the failure-state logo swap).**
+  `desktop/ui/index.html`: `.card` lost its translucent tint, border, backdrop-blur and drop shadow so the mark/status/bar sit directly on the page, and the offline state now keeps the orbiting spinner instead of swapping in the static inlined logo (the SVG stays in the markup for the Rust contract test). Updated `desktop/README.md` to say the failed-navigation splash renders the spinner mark.
+  docs updated: `desktop/README.md` (splash branding description); no canonical `docs/` change — presentation only, boot behavior and event contract unchanged.
+
+- **chore(preview): standalone `GlobalLoader` boot-screen preview for demoing the loader in a browser tab.**
+  Added an untracked `.preview/eclipse-loading.html` replicating `AsciiProgress`/`DotGrid` (plus↔X 5×5 grid, guaranteed 1→100 count-up over 900 ms) exactly as `src/components/ui/global-loader.tsx` renders it. Throwaway artifact, not shipped.
+  no doc change — presentational preview of an unchanged loader, no contract or behavior touched.
+
 ## 2026-12-12
 
 - **fix(harness): make Eclipse chat intelligence proactively render visual/interactive responses.**
