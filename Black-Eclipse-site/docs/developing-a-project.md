@@ -1,7 +1,7 @@
 ---
 title: Developing a project with Eclipse
 status: Current
-last-verified: 2026-11-06
+last-verified: 2026-12-12
 ---
 
 # Developing a project with Eclipse
@@ -13,8 +13,12 @@ This page is the user-facing guide; `NAVIGATION.md` is the maintainer index.
 
 1. Open **Builds** (`Ctrl/Cmd+K` → "Builds", or `?tab=code`).
 2. In the **This project** bar, choose **Change → Open folder…**.
-3. Pick the folder. It is now an **approved** project: Eclipse may read and write
-   inside it, and nothing outside it.
+3. Pick the folder and give it a **project name** (prefilled with the folder's
+   name). It is now an **approved** project: Eclipse may read and write inside
+   it, and nothing outside it.
+4. Rename it later, remove it from the list, or search by name or path in the
+   same switcher. The chat's project pill (below the composer) opens the same
+   list and binds a folder to **that conversation only**.
 
 The selection is the project new builds belong to. The built-in repo is the
 zero-config default.
