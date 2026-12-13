@@ -187,7 +187,9 @@ RATCHET_PY: dict[str, int] = {
     # Re-pinned 1281->1211 (2026-12-10): the curated compute-library allowlist
     # and the preload/CWD-cache plumbing moved to `harness/code/quant_imports.py`,
     # shared by the one-shot runner and the persistent kernel. May only shrink.
-    "code/execution.py": 1211,
+    # Re-pinned 1211->1214 (2026-12-13): `_bounded_outputs` passes Plotly
+    # figures through at 600k instead of truncating them at 20k. May only shrink.
+    "code/execution.py": 1214,
     # Re-pinned 2238->2241 for the Round 3 / W4 repo map (the map and the
     # seeded relevant slice are built per run and joined to the prompt-cache
     # key). Not the surface work. May only shrink; the repo-map call site is
@@ -539,7 +541,9 @@ RATCHET_PY: dict[str, int] = {
     # hooks + config/secrets/storage + health). PROVISIONAL headroom: that stream
     # is still being written, so this is pinned above its measured size to keep the
     # shared tree green until it lands â€” tighten to the measured size afterwards.
-    "plugins/manager.py": 1611,  # +11 W26 registry preview (manifest read, no install)
+    # +3 (2026-12-13): a live `set_config` also rebuilds the plugin's http /
+    # storage / secrets handles, not just the config view.
+    "plugins/manager.py": 1614,  # +11 W26 registry preview (manifest read, no install)
     # The in-flight Quant route group (the quant SDK routes + the regime /
     # verdict surface). Over the hard ceiling while that stream is being
     # written; split candidate is the SDK routes vs the research/regime routes.

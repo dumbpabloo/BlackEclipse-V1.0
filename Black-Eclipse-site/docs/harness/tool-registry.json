@@ -1,5 +1,5 @@
 {
-  "digest": "37bc9cf6868dda4b",
+  "digest": "8f7182dfbde7ea50",
   "manifestVersion": "1",
   "toolCount": 1175,
   "tools": [
@@ -22353,7 +22353,7 @@
     },
     {
       "deprecated": false,
-      "description": "Build a research notebook INSIDE the chat, like Google Colab. Use this for research, data exploration and building/training ML models. Call it once per cell: start with a markdown cell that states the plan, then small code cells (load data, explore, features, train, evaluate on held-out data, chart, save). Each code cell runs immediately in this conversation's Python kernel; variables persist across cells and later turns. Read each result: on an error, call again with the SAME cell_id and fixed source (at most 3 tries). Libraries: numpy, pandas, matplotlib, scipy, statsmodels, sklearn, lightgbm, xgboost, joblib. Never auto-install ML packages in advance: if a library (e.g. scikit-learn, lightgbm, xgboost, torch) is missing, ask the user in chat first before installing it. There is no internet and no open(): get market data through `eclipse_tools`, or pass project files with input_files (then read them from `inputs['<file stem>']`). Put the cell's answer in `result`; save figures with matplotlib savefig and models with joblib.dump into the working folder, and set save_model_as to keep them in the project. Never invent data; label simulated data as simulated.",
+      "description": "Build a research notebook INSIDE the chat, like Google Colab. Use this for research, data exploration and building/training ML models. Call it once per cell: start with a markdown cell that states the plan, then small code cells (load data, explore, features, train, evaluate on held-out data, chart, save). Each code cell runs immediately in this conversation's Python kernel; variables persist across cells and later turns. Read each result: on an error, call again with the SAME cell_id and fixed source (at most 3 tries). Libraries: numpy, pandas, plotly (plotly.graph_objects, plotly.express), scipy, statsmodels, sklearn, lightgbm, xgboost, joblib. Never auto-install ML packages in advance: if a library (e.g. scikit-learn, lightgbm, xgboost, torch) is missing, ask the user in chat first before installing it. There is no internet and no open(): get market data through `eclipse_tools`, or pass project files with input_files (then read them from `inputs['<file stem>']`). Put the cell's answer in `result`; render interactive charts with Plotly (`fig.show()`) instead of static matplotlib PNGs; save models with joblib.dump into the working folder, and set save_model_as to keep them in the project. Never invent data; label simulated data as simulated.",
       "effect": null,
       "inputSchema": {
         "additionalProperties": false,
