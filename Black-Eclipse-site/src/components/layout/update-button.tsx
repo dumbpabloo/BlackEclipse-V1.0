@@ -122,8 +122,15 @@ export function UpdateButton() {
 
   const percent = job ? PHASE_PERCENT[job.phase] ?? 50 : 0;
 
+  // The title-bar affordance is an UPDATE indicator, not a permanent menu: it
+  // exists only while there is something to act on (a newer release, a running
+  // or finished stage, or a failure to report). Manual checks and the full
+  // update log stay in Settings › Updates, so nothing is lost when it is hidden.
+  const visible = available || running || ready || failed;
+  if (!visible) return null;
+
   return (
-    <div ref={rootRef} data-be-no-drag="" className="relative flex items-stretch">
+    <div ref={rootRef} data-be-no-drag="" className="relative flex items-center">
       <button
         type="button"
         aria-label={available ? 'Update available' : 'Eclipse updates'}
@@ -134,13 +141,13 @@ export function UpdateButton() {
           if (!open) void reload();
         }}
         className={cn(
-          'relative grid w-11 place-items-center transition-colors hover:bg-white/[0.08] hover:text-foreground',
+          'relative grid h-8 w-8 place-items-center rounded-full transition-colors hover:bg-white/[0.08] hover:text-foreground',
           available ? 'text-primary' : 'text-muted-foreground',
         )}
       >
         {running ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
         {available && !running && (
-          <span className="absolute right-3.5 top-2.5 h-1.5 w-1.5 rounded-full bg-primary" />
+          <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-primary" />
         )}
       </button>
 
@@ -148,7 +155,7 @@ export function UpdateButton() {
         <div
           role="dialog"
           aria-label="Eclipse updates"
-          className="glass-card-strong absolute right-1 top-[calc(100%+6px)] z-[80] w-[20rem] rounded-2xl border border-white/10 p-4 text-left shadow-2xl"
+          className="glass-card-strong absolute right-1 top-[calc(100%+0.5rem)] z-[80] w-[20rem] rounded-2xl border border-white/10 p-4 text-left shadow-2xl"
         >
           <div className="flex items-start gap-2.5">
             <span

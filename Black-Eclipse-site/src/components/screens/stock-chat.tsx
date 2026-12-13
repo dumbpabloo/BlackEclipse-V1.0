@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic';
 import { Sidebar, AppTab, Conversation } from '@/components/layout/sidebar';
 import { useTerminalShell } from '@/hooks/use-terminal-shell';
 import { useTerminalStore } from '@/lib/terminal/store';
-import { TerminalDock, BotSchedulerDock, ChatDock, DeferredAurora } from './lazy-chrome';
+import { TerminalDock, BotSchedulerDock, ChatDock, DeferredAurora, WorkbenchSidebar } from './lazy-chrome';
 import { backTarget, recordVisit } from '@/lib/navigation-history';
 import { useAppNavigation } from '@/lib/navigation/use-app-navigation';
 import { TopBar } from '@/components/layout/top-bar';
@@ -179,6 +179,7 @@ import { MarketViewsProvider } from '@/lib/dashboard/market-views';
 import { useCommandStore } from '@/lib/search/store';
 import { useRegimeScopeStore } from '@/lib/regime/store';
 import { useSidebarKeybinds } from '@/hooks/use-sidebar-keybinds';
+import { useSidebarConfigStore } from '@/lib/sidebar/store';
 import { useForwardWheelScroll } from '@/hooks/use-forward-wheel-scroll';
 import { sound } from '@/lib/sounds';
 import { useHydrateI18n, useT } from '@/lib/i18n';
@@ -382,9 +383,6 @@ function StockChatContent() {
   conversationsRef.current = conversations;
   const activeConversationIdRef = useRef<string | null>(null);
   activeConversationIdRef.current = activeConversationId;
-  // Mirrors the active tab for the window-level focus-mode listener below.
-  const activeTabRef = useRef<AppTab>(activeTab);
-  activeTabRef.current = activeTab;
   
   const [mounted, setMounted] = useState(false);
   // True once the boot deep link has been applied, so the URL-sync effect never
@@ -397,10 +395,12 @@ function StockChatContent() {
   // True while the Overview workspace is showing the graph editor (not its
   // gallery). The app header is visible on the gallery and hidden in the editor.
   const [graphEditing, setGraphEditing] = useState(false);
-  // Focus mode: a presentation-only "zen" view of the chat — hides the header
-  // and sidebar and parks the transcript + composer in a centered column.
-  // Scoped to the chat tab and the Ctrl+Alt+X shortcut.
-  const [focusMode, setFocusMode] = useState(false);
+  // Focus mode: a presentation-only "zen" view that hides the header and
+  // sidebar and parks the chat transcript in a centered column. Global across
+  // every page (Ctrl+Alt+X) and shared with the title-bar sidebar toggle.
+  const focusMode = useSidebarConfigStore((s) => s.focusMode);
+  const setFocusMode = useSidebarConfigStore((s) => s.setFocusMode);
+  const toggleFocusMode = useSidebarConfigStore((s) => s.toggleFocusMode);
   const [navHistory, setNavHistory] = useState<AppTab[]>(['chat']);
   const navHistoryRef = useRef(navHistory);
   navHistoryRef.current = navHistory;
@@ -954,7 +954,7 @@ function StockChatContent() {
         research: turn.research, vision: turn.vision, images: turn.images,
         documents: turn.documents, memory: turn.memory, video: turn.video,
         codeVerification: turn.codeVerification, autonomy: turn.autonomy,
-        capability: turn.capability, capabilityBuild: turn.capabilityBuild, analysis: turn.analysis, acquisition: turn.acquisition,
+        capability: turn.capability, capabilityBuild: turn.capabilityBuild, analysis: turn.analysis, notebookCells: turn.notebookCells, acquisition: turn.acquisition,
         responsePlan: turn.responsePlan,
         runId: turn.runId,
         model: turn.model,
@@ -1156,33 +1156,28 @@ function StockChatContent() {
   useTerminalShell(focusMode);
   const terminalOpen = useTerminalStore((s) => s.open);
 
-  // Focus mode is chat-only: leave it the moment another tab is opened, and
-  // never keep it on while the settings modal is up.
-  useEffect(() => {
-    if (focusMode && activeTab !== 'chat') setFocusMode(false);
-  }, [focusMode, activeTab]);
   // Investor Eye's full map hides the shell chrome; leaving the tab must exit it.
   const investorEyeFullPage = useInvestorEyeStore((s) => s.fullPage);
   useEffect(() => {
     const s = useInvestorEyeStore.getState();
     if (s.fullPage && activeTab !== 'investor-eye') s.setFullPage(false);
   }, [activeTab]);
+  // Focus mode is global across every page; the settings modal always exits it.
   useEffect(() => {
     if (focusMode && settingsOpen) setFocusMode(false);
-  }, [focusMode, settingsOpen]);
-  // Ctrl+Alt+X toggles focus mode in the app shell (chat tab only); skip text
-  // fields so AltGr's physical KeyX (`ż`) cannot fire mid-word.
+  }, [focusMode, settingsOpen, setFocusMode]);
+  // Ctrl+Alt+X toggles focus mode anywhere in the app; skip text fields so
+  // AltGr's physical KeyX (`ż`) cannot fire mid-word.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isFocusModeShortcut(event) || !canHandleKeyboardEvent(event)) return;
       if (useKeyboardShortcutsStore.getState().helpOpen) return;
-      if (activeTabRef.current !== 'chat') return;
       event.preventDefault();
-      setFocusMode((v) => !v);
+      toggleFocusMode();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [toggleFocusMode]);
   // Ctrl/Cmd+N (and the Ctrl/Cmd+Alt+N alias) starts a new agent tab. Inside
   // the desktop shell the tab strip owns that chord, because the new session
   // needs its own tab. The browser/dev fallback below still switches to the
@@ -1328,18 +1323,18 @@ function StockChatContent() {
             above the backdrop but below the transcript/composer, landing only. */}
         {activeTab === 'chat' && messages.length === 0 && <ChatWordmark />}
 
-        <TopBar 
+        {/* Phone-only control strip — the desktop header was removed on
+            2026-12-12 (the chat surface runs full-bleed under the title bar). */}
+        <TopBar
           onToggleMenu={() => setMobileMenuOpen(true)}
-          activeTab={activeTab}
-          // Overview keeps the app header; its in-place editor goes full-bleed.
-          // Charts is a terminal: the page owns the whole window (flowsurface).
-          hidden={focusMode || (activeTab === 'overview' && graphEditing) || activeTab === 'charts' || activeTab === 'investor-eye'}
+          hidden={focusMode || activeTab === 'investor-eye'}
         />
 
+        <div className="flex-1 flex min-h-0 w-full">
         <div
           id="main-content"
           className={cn(
-            'flex-1 relative w-full h-full z-10',
+            'flex-1 relative min-w-0 h-full z-10',
             activeTab === 'charts' || activeTab === 'investor-eye'
               ? 'overflow-hidden'
               : 'overflow-y-auto pb-[4.25rem] md:pb-0',
@@ -1727,11 +1722,17 @@ function StockChatContent() {
             <ChatDock visible />
           )}
         </div>
-        {/* Close the main column, then place the right dock as a SIBLING column
-            in the row, so the main panel shrinks instead of being overlapped. */}
+        {/* The Workbench is a REAL docked column INSIDE the main column, below
+            the tab header — never a floating window. Closed by default. */}
+        <WorkbenchSidebar
+          conversations={conversations}
+          onOpenConversation={handleSelectConversation}
+          hidden={focusMode || investorEyeFullPage}
+        />
         </div>
-        {/* Optional right column. The always-on Agent Workspace rail was removed;
-            Bots keeps its scheduler and Canvas/phone docks stay conditional. */}
+        </div>
+        {/* Optional right column for surfaces that are NOT the Workbench. Bots
+            keeps its scheduler; Canvas and the phone dock stay conditional. */}
         {!focusMode && !investorEyeFullPage && (canvasOpen
           ? <CanvasPane />
           : isMobile
@@ -1739,7 +1740,6 @@ function StockChatContent() {
             : activeTab === 'bots'
               ? <BotSchedulerDock />
               : null)}
-        {terminalOpen && !investorEyeFullPage && <TerminalDock slot="right" />}
       </div>
 
       {/* Bottom-docked terminal: a real strip below the row, above the footer. */}

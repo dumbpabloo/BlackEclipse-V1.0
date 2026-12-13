@@ -84,6 +84,8 @@ export const AURORA_PRESETS: AuroraPreset[] = [
     ['#c94f4f', '#320a0a'], ['#a9714b', '#241509'], ['#e8a87c', '#3a2415']),
   preset('crimson', 'Crimson', 'Rose-forward glow for a warmer terminal.',
     ['#ff2d55', '#3f0511'], ['#a35565', '#24070e'], ['#fb7185', '#3f0d1a']),
+  preset('crimson-moon', 'Crimson Moon', 'Blood-red glow on pure black.',
+    ['#ff1f3d', '#3a0209'], ['#8b1f2f', '#1a0307'], ['#ff6b81', '#3a0a12']),
   preset('rose', 'Rose', 'Pink bullish with a deep rose bearish.',
     ['#e11d48', '#3a0512'], ['#b86f96', '#240b17'], ['#f9a8d4', '#3a1226']),
   preset('neon', 'Neon', 'Electric lime bullish with a hot-pink bearish.',

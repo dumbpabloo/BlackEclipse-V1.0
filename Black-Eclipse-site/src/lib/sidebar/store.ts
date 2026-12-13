@@ -29,11 +29,22 @@ import { normalizeAppNav, type AppNavMode, type AppShellState } from '@/lib/sdk/
 export interface SidebarConfigStore {
   config: SidebarConfig;
   hydrated: boolean;
-  /** Desktop icon-rail preference. Shared so the Ctrl/Cmd+B shortcut and the
-   *  in-sidebar chevrons are one control; the mobile drawer ignores it. */
+  /** Desktop sidebar visibility preference. The sidebar is either fully open or
+   *  fully hidden — there is no icon rail. Shared so Ctrl/Cmd+B, the title-bar
+   *  toggle and the in-sidebar chevron are one control; the mobile drawer ignores
+   *  it. */
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
   toggleCollapsed: () => void;
+  /** Focus mode (Ctrl+Alt+X): presentation-only "zen" chrome — hides the
+   *  sidebar/header on EVERY page and centers the chat transcript. */
+  focusMode: boolean;
+  setFocusMode: (focusMode: boolean) => void;
+  /** Toggle focus mode; leaving it always reveals the full sidebar. */
+  toggleFocusMode: () => void;
+  /** The title-bar sidebar button: hide the sidebar, or reveal it fully (from
+   *  either the hidden state or focus mode). */
+  toggleSidebar: () => void;
   /** Active top-level menu mode (Agentic / Bots / Graph / Terminal). Per shell:
    *  other open tabs keep their own mode, and a remote nav update never
    *  overrides it. Keyboard shortcuts and navigation still switch it locally. */
@@ -108,9 +119,8 @@ function firstEnabledMode(modes: Record<NavGroup, boolean>): NavGroup {
 function readStoredCollapsed(): boolean {
   if (typeof window === 'undefined') return false;
   // The desktop shell's frameless window always opens with the FULL sidebar.
-  // The icon rail stays available at runtime (Ctrl/Cmd+B), but a collapsed state
-  // from an earlier session must not shrink the sidebar on launch — that is what
-  // made the desktop app look like it was missing its sidebar.
+  // Runtime hiding (Ctrl/Cmd+B or the title-bar button) stays available, but a
+  // hidden state from an earlier session must not launch to a blank left edge.
   const bridge = window as unknown as { __TAURI__?: unknown; __TAURI_INTERNALS__?: unknown };
   if (bridge.__TAURI__ || bridge.__TAURI_INTERNALS__) return false;
   try {
@@ -219,6 +229,7 @@ export const useSidebarConfigStore = create<SidebarConfigStore>((set, get) => ({
   collapsed: false,
   mode: 'agentic',
   enabledModes: defaultEnabledModes(),
+  focusMode: false,
 
   hydrate: () => {
     const config = loadSidebarConfig();
@@ -259,6 +270,30 @@ export const useSidebarConfigStore = create<SidebarConfigStore>((set, get) => ({
     const collapsed = !get().collapsed;
     writeStoredCollapsed(collapsed);
     set({ collapsed });
+  },
+
+  setFocusMode: (focusMode) => set({ focusMode }),
+
+  toggleFocusMode: () => {
+    if (get().focusMode) {
+      // Leaving focus mode reveals the sidebar FULLY, even if it was hidden
+      // before entering — otherwise the chord would look like a no-op.
+      writeStoredCollapsed(false);
+      set({ focusMode: false, collapsed: false });
+    } else {
+      set({ focusMode: true });
+    }
+  },
+
+  toggleSidebar: () => {
+    const { focusMode, collapsed } = get();
+    if (focusMode || collapsed) {
+      writeStoredCollapsed(false);
+      set({ focusMode: false, collapsed: false });
+    } else {
+      writeStoredCollapsed(true);
+      set({ collapsed: true });
+    }
   },
 
   applyRemoteState: (state) => {
