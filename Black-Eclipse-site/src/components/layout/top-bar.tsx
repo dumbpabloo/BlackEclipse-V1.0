@@ -18,7 +18,7 @@ import { AgentWorkspaceToggle } from '@/components/agent-workspace/workspace';
 
 interface TopBarProps {
   onToggleMenu?: () => void;
-  /** Focus mode / immersive surfaces — unmount the strip entirely. */
+  /** Immersive surfaces — unmount the strip entirely. */
   hidden?: boolean;
 }
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   GLOBAL_SHORTCUTS,
-  isFocusModeShortcut,
   isHelpShortcut,
   isNewChatShortcut,
   isReservedSidebarShortcut,
@@ -65,12 +64,6 @@ describe('chords with an AltGr / layout fallback', () => {
     expect(isNewChatShortcut(key({ key: 'n', code: 'KeyN', ctrlKey: true, altKey: true }))).toBe(true);
     expect(isNewChatShortcut(key({ key: 'ń', code: 'KeyN', ctrlKey: true, altKey: true }))).toBe(true);
     expect(isNewChatShortcut(key({ key: 'n', code: 'KeyN', ctrlKey: true, shiftKey: true }))).toBe(false);
-  });
-
-  it('matches Ctrl + Alt + X with the same fallback', () => {
-    expect(isFocusModeShortcut(key({ key: 'x', code: 'KeyX', ctrlKey: true, altKey: true }))).toBe(true);
-    expect(isFocusModeShortcut(key({ key: 'ż', code: 'KeyX', ctrlKey: true, altKey: true }))).toBe(true);
-    expect(isFocusModeShortcut(key({ key: 'x', code: 'KeyX', ctrlKey: true }))).toBe(false);
   });
 });
 

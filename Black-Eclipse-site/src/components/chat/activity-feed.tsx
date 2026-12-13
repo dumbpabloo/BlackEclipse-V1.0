@@ -12,7 +12,8 @@
 // Both render the same `ActivityItemRow`; only density differs.
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Check, ChevronRight, Loader2 } from '@/lib/icons';
+import { AlertCircle, Check, ChevronRight } from '@/lib/icons';
+import { DotGrid } from '@/components/ui/ascii-loader';
 import { cn } from '@/lib/utils';
 import type { ActivityItem, ResponseStatus, TurnChange } from '@/lib/agent/response-model';
 import { activityCategory, changedFiles, groupActivities, type ActivityCategory } from '@/lib/agent/activity-groups';
@@ -143,7 +144,7 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
         className="flex w-full items-center gap-2 px-0.5 py-1 text-left transition-colors cursor-pointer"
       >
         <span className={cn('shrink-0', working ? 'text-primary' : failures > 0 ? 'text-amber-400' : 'text-muted-foreground/70')}>
-          {working ? <Loader2 size={compact ? 11 : 13} className="animate-spin" />
+          {working ? <DotGrid size={compact ? 11 : 13} className="text-primary" />
             : failures > 0 ? <AlertCircle size={compact ? 11 : 13} />
             : <Check size={compact ? 11 : 13} />}
         </span>

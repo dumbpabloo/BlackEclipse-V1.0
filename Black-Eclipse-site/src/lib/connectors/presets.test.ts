@@ -47,6 +47,14 @@ describe("LSE preset matches the verified contract fixture", () => {
     const names = LSE_PRESET.params.map((p) => p.name);
     for (const name of names) expect(contract.preview.params).toContain(name);
     expect(LSE_PRESET.params.find((p) => p.name === "data")?.value).toBe("candles");
+    // Intraday previews need a date window on the live server.
+    expect(names).toEqual(expect.arrayContaining(["from", "to"]));
+    expect(LSE_PRESET.params.find((p) => p.name === "from")?.required).toBe(false);
+  });
+
+  it("probes the connection with a daily bar that needs no date window", () => {
+    expect(LSE_PRESET.testParams.timeframe).toBe("1d");
+    expect(LSE_PRESET.testParams.symbol).toBe("AAPL");
   });
 
   it("carries the operational limits and licence as operator-facing notes", () => {
@@ -89,5 +97,16 @@ describe("the preset builds the documented request", () => {
     expect(url).not.toContain("placeholder-key");
     // The secret travels in the documented header instead.
     expect(LSE_PRESET.auth.header).toBe(contract.auth.header);
+  });
+
+  it("adds the intraday date window only when values are supplied", async () => {
+    const { buildRequestUrl } = await import("./custom-rest");
+    const input = presetToInput(LSE_PRESET);
+    const url = buildRequestUrl(
+      { baseUrl: input.baseUrl, path: input.path, params: input.params ?? [] },
+      { market: "us_stocks", symbol: "AAPL", timeframe: "5m", from: "2026-12-06", to: "2026-12-13" }
+    );
+    expect(url).toContain("from=2026-12-06");
+    expect(url).toContain("to=2026-12-13");
   });
 });

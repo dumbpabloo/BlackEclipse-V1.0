@@ -226,7 +226,7 @@ export default function VisualEditor({ content, editable = true, onChange, onSel
           </div>
         ) : mode === 'preview' ? (
           preview ? (
-            <ResponseView response={preview} showActions={false} />
+            <ResponseView response={preview} />
           ) : (
             <div className="flex items-start gap-2 p-2 text-xs text-rose-300">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />

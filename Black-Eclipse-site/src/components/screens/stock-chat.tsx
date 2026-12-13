@@ -23,7 +23,7 @@ import { ApprovalCard } from '@/components/chat/approval-card';
 import { ClarificationCard } from '@/components/chat/clarification-card';
 import { SessionBar } from '@/components/chat/session-bar';
 import { ProjectChip } from '@/components/chat/project-chip';
-import { NotebookProvider } from '@/components/chat/notebook-provider';
+import { NotebookButton, NotebookProvider } from '@/components/chat/notebook-provider';
 import { ChatWordmark } from '@/components/chat/chat-wordmark';
 import { useSession, mergeAttachmentChips } from '@/lib/chat/use-session';
 import { useContextPicker } from '@/lib/chat/use-context-picker';
@@ -179,7 +179,6 @@ import { MarketViewsProvider } from '@/lib/dashboard/market-views';
 import { useCommandStore } from '@/lib/search/store';
 import { useRegimeScopeStore } from '@/lib/regime/store';
 import { useSidebarKeybinds } from '@/hooks/use-sidebar-keybinds';
-import { useSidebarConfigStore } from '@/lib/sidebar/store';
 import { useForwardWheelScroll } from '@/hooks/use-forward-wheel-scroll';
 import { sound } from '@/lib/sounds';
 import { useHydrateI18n, useT } from '@/lib/i18n';
@@ -196,7 +195,7 @@ import { goalActivitySink as makeGoalActivitySink, goalVerdictSink as makeGoalVe
 import { destinationToQuery, parseDeepLink } from '@/lib/search/deep-link';
 import { canHandleKeyboardEvent } from '@/lib/keyboard';
 import { hasDesktopShell } from '@/lib/desktop/window-glass';
-import { isFocusModeShortcut, isNewChatShortcut, isSettingsShortcut, isThemeShortcut } from '@/lib/shortcuts';
+import { isNewChatShortcut, isSettingsShortcut, isThemeShortcut } from '@/lib/shortcuts';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { TopLoader } from '@/components/ui/top-loader';
 import { DotGrid } from '@/components/ui/ascii-loader';
@@ -346,6 +345,8 @@ function StockChatContent() {
   });
   // Delegated (@-mentioned) turns remain a shell-level busy flag.
   const runInFlightRef = useRef(false);
+  // Throttle clock for persisting a streaming turn (see `onTurn` in runAgent).
+  const persistClocks = useRef(new Map<string, { key: string; at: number }>());
   const agentBusy = agentRun.active || delegationBusy;
   // A goal turn is a background task: mirror it so the composer shows Pause.
   const goalRun = useGoalRunning(activeConversationId);
@@ -395,12 +396,6 @@ function StockChatContent() {
   // True while the Overview workspace is showing the graph editor (not its
   // gallery). The app header is visible on the gallery and hidden in the editor.
   const [graphEditing, setGraphEditing] = useState(false);
-  // Focus mode: a presentation-only "zen" view that hides the header and
-  // sidebar and parks the chat transcript in a centered column. Global across
-  // every page (Ctrl+Alt+X) and shared with the title-bar sidebar toggle.
-  const focusMode = useSidebarConfigStore((s) => s.focusMode);
-  const setFocusMode = useSidebarConfigStore((s) => s.setFocusMode);
-  const toggleFocusMode = useSidebarConfigStore((s) => s.toggleFocusMode);
   const [navHistory, setNavHistory] = useState<AppTab[]>(['chat']);
   const navHistoryRef = useRef(navHistory);
   navHistoryRef.current = navHistory;
@@ -937,11 +932,24 @@ function StockChatContent() {
     });
 
     // Per-run sink: writes into THIS conversation even if the user switched.
+    // Persistence while a turn streams is throttled but NOT held back to the
+    // end: a status/activity change is flushed at once, tokens at most every
+    // 2s. Without that, switching tabs or reopening a chat re-read a copy that
+    // was still the bare `queued` placeholder and the whole activity feed
+    // vanished behind "Preparing analysis".
     const onTurn = (turn: AssistantTurn) => {
       if (turn.goalId) {
         replaceAssistantReply(chatId, placeholderId,
           goalStartMessage(turn.goalId, goalObjectiveFromPrompt(userMsg.content)), turn.done);
         return;
+      }
+      const persistKey = `${turn.status}:${turn.activities?.length ?? 0}:${turn.changes?.length ?? 0}`;
+      const clock = persistClocks.current.get(placeholderId);
+      const at = Date.now();
+      const persist = turn.done || !clock || clock.key !== persistKey || at - clock.at > 2_000;
+      if (persist) {
+        if (turn.done) persistClocks.current.delete(placeholderId);
+        else persistClocks.current.set(placeholderId, { key: persistKey, at });
       }
       replaceAssistantReply(chatId, placeholderId, {
         id: placeholderId,
@@ -963,7 +971,7 @@ function StockChatContent() {
         pendingClarification: turn.pendingClarification,
         // Elapsed turn time; finalised on the terminal frame.
         durationMs: Math.max(0, Date.now() - startedAt),
-      }, turn.done);
+      }, persist);
     };
 
     sound.tick();
@@ -1152,8 +1160,8 @@ function StockChatContent() {
   // of the transcript) back onto it — otherwise resting the cursor on the
   // composer and scrolling does nothing on the ChatBot page.
   const chatScrollRef = useRef<HTMLDivElement>(null);
-  // Hydrate the terminal's persisted state and tuck it away in focus mode.
-  useTerminalShell(focusMode);
+  // Hydrate the terminal's persisted state (right placement reopens in the Workbench).
+  useTerminalShell();
   const terminalOpen = useTerminalStore((s) => s.open);
 
   // Investor Eye's full map hides the shell chrome; leaving the tab must exit it.
@@ -1162,22 +1170,6 @@ function StockChatContent() {
     const s = useInvestorEyeStore.getState();
     if (s.fullPage && activeTab !== 'investor-eye') s.setFullPage(false);
   }, [activeTab]);
-  // Focus mode is global across every page; the settings modal always exits it.
-  useEffect(() => {
-    if (focusMode && settingsOpen) setFocusMode(false);
-  }, [focusMode, settingsOpen, setFocusMode]);
-  // Ctrl+Alt+X toggles focus mode anywhere in the app; skip text fields so
-  // AltGr's physical KeyX (`ż`) cannot fire mid-word.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isFocusModeShortcut(event) || !canHandleKeyboardEvent(event)) return;
-      if (useKeyboardShortcutsStore.getState().helpOpen) return;
-      event.preventDefault();
-      toggleFocusMode();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [toggleFocusMode]);
   // Ctrl/Cmd+N (and the Ctrl/Cmd+Alt+N alias) starts a new agent tab. Inside
   // the desktop shell the tab strip owns that chord, because the new session
   // needs its own tab. The browser/dev fallback below still switches to the
@@ -1281,7 +1273,7 @@ function StockChatContent() {
           onOpenSettings={() => setSettingsOpen(true)}
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
-          hidden={focusMode || investorEyeFullPage}
+          hidden={investorEyeFullPage}
           runningConversationIds={runningConversationIds}
           queuedCounts={messageQueue.counts}
         />
@@ -1327,7 +1319,7 @@ function StockChatContent() {
             2026-12-12 (the chat surface runs full-bleed under the title bar). */}
         <TopBar
           onToggleMenu={() => setMobileMenuOpen(true)}
-          hidden={focusMode || activeTab === 'investor-eye'}
+          hidden={activeTab === 'investor-eye'}
         />
 
         <div className="flex-1 flex min-h-0 w-full">
@@ -1384,7 +1376,6 @@ function StockChatContent() {
               <NotebookProvider chatId={activeConversationId} onAskAgent={handleFollowup}>
               <div className={cn(
                 'w-full h-full flex flex-col items-center justify-between pt-2 md:pt-4 relative min-w-0 transition-[padding] duration-500 ease-out',
-                focusMode && 'pt-0',
               )}
                 style={{ fontFamily: 'var(--chat-font, var(--font-sans))' }}
               >
@@ -1412,7 +1403,7 @@ function StockChatContent() {
                     {/* Same px + max-w as the composer column, so it can't overflow. */}
                     <div className="w-full px-4 md:px-6">
                       <div className="mx-auto flex w-full min-w-0 max-w-full items-center gap-2 md:max-w-[80%]">
-                        <SessionBar session={sessionController} className="min-w-0 flex-1" /><ProjectChip chatId={activeConversationId ?? undefined} />
+                        <SessionBar session={sessionController} className="min-w-0 flex-1" /><NotebookButton /><ProjectChip chatId={activeConversationId ?? undefined} />
                       </div>
                     </div>
                   </div>
@@ -1420,7 +1411,6 @@ function StockChatContent() {
                   <div
                     className={cn(
                     'flex-1 flex flex-col items-center w-full min-h-0 relative z-10 overflow-hidden justify-between transition-[max-width] duration-500 ease-out',
-                    focusMode && 'max-w-none mx-auto',
                   )}>
 <ChatHistory
   messages={messages}
@@ -1434,7 +1424,7 @@ function StockChatContent() {
   onForkMessage={handleForkMessage}
   onFollowup={handleFollowup}
   onOpenCanvas={openMessageInCanvas}
-  canvasMessageId={focusMode ? null : canvasSource?.messageId ?? null}
+  canvasMessageId={canvasSource?.messageId ?? null}
   scrollRef={chatScrollRef}
   bottomInset={132} />
                     <div className={cn(
@@ -1727,13 +1717,13 @@ function StockChatContent() {
         <WorkbenchSidebar
           conversations={conversations}
           onOpenConversation={handleSelectConversation}
-          hidden={focusMode || investorEyeFullPage}
+          hidden={investorEyeFullPage}
         />
         </div>
         </div>
         {/* Optional right column for surfaces that are NOT the Workbench. Bots
             keeps its scheduler; Canvas and the phone dock stay conditional. */}
-        {!focusMode && !investorEyeFullPage && (canvasOpen
+        {!investorEyeFullPage && (canvasOpen
           ? <CanvasPane />
           : isMobile
             ? <MobileDockHost activeTab={activeTab} />
@@ -1751,7 +1741,7 @@ function StockChatContent() {
       <MobileBottomNav
         activeTab={activeTab}
         onChangeTab={setActiveTab}
-        hidden={focusMode || investorEyeFullPage || settingsOpen}
+        hidden={investorEyeFullPage || settingsOpen}
       />
 
       <Dialog

@@ -243,6 +243,17 @@ export function normalizeConversations(raw: unknown): Conversation[] {
 
 const TERMINAL_MESSAGE_STATUS = new Set(['completed', 'error', 'cancelled']);
 
+/**
+ * Which copy of the same message wins a merge.
+ *
+ * A live turn is persisted only at start and at the end, so the server/local
+ * cache copy can still be the bare `queued` placeholder while the in-memory
+ * copy already carries tool activity. Picking "longer content" alone replaced
+ * that progress with the stale placeholder whenever no token had arrived yet —
+ * the transcript fell back to "Preparing analysis" with every activity gone.
+ * So progress outranks content: a copy with activity history, or a more
+ * advanced lifecycle status, is never replaced by one without it.
+ */
 function messagePreferred(local: Message, incoming: Message): Message {
   const localStatus = String((local as { status?: unknown }).status ?? '');
   const incomingStatus = String((incoming as { status?: unknown }).status ?? '');
@@ -250,6 +261,25 @@ function messagePreferred(local: Message, incoming: Message): Message {
   const incomingTerminal = TERMINAL_MESSAGE_STATUS.has(incomingStatus);
   if (incomingTerminal && !localTerminal) return incoming;
   if (localTerminal && !incomingTerminal) return local;
+
+  const localActivities = local.activities?.length ?? 0;
+  const incomingActivities = incoming.activities?.length ?? 0;
+  if (localActivities !== incomingActivities) {
+    return incomingActivities > localActivities ? incoming : local;
+  }
+
+  if (localStatus !== incomingStatus) {
+    const rank = (status: string) =>
+      status === 'streaming' ? 3
+        : status === 'tool_running' ? 2
+          : status === 'planning' ? 1
+            : status === 'queued' ? 0
+              : 0;
+    const localRank = rank(localStatus);
+    const incomingRank = rank(incomingStatus);
+    if (localRank !== incomingRank) return incomingRank > localRank ? incoming : local;
+  }
+
   return (incoming.content?.length ?? 0) >= (local.content?.length ?? 0) ? incoming : local;
 }
 

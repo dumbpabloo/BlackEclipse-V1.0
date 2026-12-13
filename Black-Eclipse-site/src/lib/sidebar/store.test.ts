@@ -127,34 +127,14 @@ describe('per-tab nav mode', () => {
   });
 });
 
-describe('sidebar visibility and focus mode', () => {
+describe('sidebar visibility', () => {
   it('fully hides and reveals the sidebar through one toggle', () => {
-    useSidebarConfigStore.setState({ collapsed: false, focusMode: false });
+    useSidebarConfigStore.setState({ collapsed: false });
 
     useSidebarConfigStore.getState().toggleSidebar();
     expect(useSidebarConfigStore.getState().collapsed).toBe(true);
 
     useSidebarConfigStore.getState().toggleSidebar();
     expect(useSidebarConfigStore.getState().collapsed).toBe(false);
-  });
-
-  it('leaving focus mode restores the full sidebar', () => {
-    useSidebarConfigStore.setState({ collapsed: true, focusMode: true });
-
-    useSidebarConfigStore.getState().toggleFocusMode();
-
-    const state = useSidebarConfigStore.getState();
-    expect(state.focusMode).toBe(false);
-    expect(state.collapsed).toBe(false);
-  });
-
-  it('the sidebar toggle exits focus mode and reveals the sidebar', () => {
-    useSidebarConfigStore.setState({ collapsed: false, focusMode: true });
-
-    useSidebarConfigStore.getState().toggleSidebar();
-
-    const state = useSidebarConfigStore.getState();
-    expect(state.focusMode).toBe(false);
-    expect(state.collapsed).toBe(false);
   });
 });

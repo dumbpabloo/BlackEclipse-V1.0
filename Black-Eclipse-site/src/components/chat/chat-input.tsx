@@ -1041,7 +1041,7 @@ export function ChatInput({
                   onClick={onCancel}
                   title="Stop generating"
                   aria-label="Stop generating"
-                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-transparent p-1.5 text-foreground transition-colors hover:bg-white/10 focus-visible:ring-0 focus-visible:outline-none"
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-transparent p-1.5 text-rose-400 transition-colors hover:bg-rose-500/15 hover:text-rose-300 focus-visible:ring-0 focus-visible:outline-none"
                 >
                   <Pause size={15} fill="currentColor" />
                 </Button>

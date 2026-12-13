@@ -84,7 +84,7 @@ interface SidebarProps {
   onOpenSettings?: () => void;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
-  /** Focus mode — unmount the sidebar (desktop + mobile) for a clean canvas. */
+  /** Immersive surfaces (Investor Eye full page) unmount the sidebar. */
   hidden?: boolean;
   /** Conversations with a live run (parallel sessions show a spinner). */
   runningConversationIds?: string[];
@@ -393,8 +393,8 @@ export function Sidebar({
                     }}
                     className={`h-8 flex items-center px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer overflow-hidden no-underline outline-none focus-visible:ring-1 focus-visible:ring-primary/50 justify-start w-full gap-2.5 ${
                       isSelected
-                        ? 'rounded-lg bg-white/[0.07] text-foreground'
-                        : 'rounded-lg bg-transparent text-muted-foreground hover:bg-white/[0.04] hover:text-foreground'
+                        ? 'rounded-full bg-white/[0.07] text-foreground'
+                        : 'rounded-full bg-transparent text-muted-foreground hover:bg-white/[0.04] hover:text-foreground'
                     }`}
                   >
                     <span className="relative shrink-0 flex items-center justify-center">
@@ -471,7 +471,7 @@ export function Sidebar({
     </div>
   );
 
-  // Focus mode and the title-bar sidebar button both fully unmount the sidebar;
+  // Immersive surfaces and the title-bar sidebar button both fully unmount the sidebar;
   // there is no partially-collapsed icon rail. The mobile drawer ignores the
   // desktop `collapsed` preference.
   if (hidden || isCollapsed) return null;
