@@ -55,7 +55,6 @@ import {
   RankedListBlock,
   StatHeroBlock,
 } from './visual-blocks';
-import { ResponseActions } from './response-actions';
 
 // A chart block can be drawn by EITHER engine: the interactive ECharts chart
 // (default; ~1MB, fetched only when a chart block actually renders) or the
@@ -291,8 +290,6 @@ export interface ResponseViewProps {
   className?: string;
   /** Called when a controls block submits — re-enters the chat's agent loop. */
   onFollowup?: (prompt: string) => void;
-  /** Hide the export/save action chips (Canvas has its own header actions). */
-  showActions?: boolean;
   /**
    * Retained for compatibility with surfaces that previously opted into the
    * point-of-use AI/risk notice. The notice was removed from the product; the
@@ -301,7 +298,7 @@ export interface ResponseViewProps {
   showNotice?: boolean;
 }
 
-export function ResponseView({ response, compact = false, className, onFollowup, showActions = true }: ResponseViewProps) {
+export function ResponseView({ response, compact = false, className, onFollowup }: ResponseViewProps) {
   // Figure resolution + envelope-state persistence come from the surrounding chat
   // (built from the turn's own data). Without one, a `$ref` figure renders
   // UNAVAILABLE (never the raw reference) and edits are not persisted.
@@ -392,12 +389,11 @@ export function ResponseView({ response, compact = false, className, onFollowup,
   return (
     <InputsStateProvider value={inputsState}>
       <section className={cn('w-full', className)} aria-label="Structured response">
-        {/* Breathing room around the export/action row: it used to sit flush
-            against the content above and below, which read as one crowded
-            block. */}
-        <div className="mb-3 mt-1 flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
+        {/* Header only (title + summary when present). The old export/save
+            action chips were removed: response export and artifact-save live
+            nowhere in the chat now, and the message row keeps Canvas + TTS. */}
+        <div className="mb-3 mt-1">
           <ResponseHeader response={finalizedResolved} />
-          {showActions ? <ResponseActions response={finalizedResolved} /> : null}
         </div>
         <div>{renderBlocks(finalizedResolved.blocks)}</div>
               </section>
