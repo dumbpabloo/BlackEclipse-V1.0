@@ -40,12 +40,12 @@ from .tools import ToolContext, ToolDefinition, ToolRegistry
 
 #: The reviewed import widening for notebook cells (host-named, never the body).
 NOTEBOOK_IMPORTS: tuple[str, ...] = (
-    "io", "matplotlib", "sklearn", "lightgbm", "xgboost", "joblib",
+    "io", "matplotlib", "plotly", "sklearn", "lightgbm", "xgboost", "joblib",
 )
 #: Fed to the kernel lease so its preload set always covers the ML stack. These
 #: names are on `SANDBOX_QUANT_ALLOWLIST`; a missing library is skipped by the
 #: guard's preload loop, never a failure.
-NOTEBOOK_PRELOAD_HINT = "import sklearn, lightgbm, xgboost, statsmodels, joblib\n"
+NOTEBOOK_PRELOAD_HINT = "import sklearn, lightgbm, xgboost, statsmodels, joblib, plotly\n"
 #: Both the agent tool and the user re-run route lease the kernel under this id.
 NOTEBOOK_AGENT_ID = "eclipse-agent"
 
@@ -87,13 +87,14 @@ DESCRIPTION = (
     "train, evaluate on held-out data, chart, save). Each code cell runs immediately in this "
     "conversation's Python kernel; variables persist across cells and later turns. Read each "
     "result: on an error, call again with the SAME cell_id and fixed source (at most 3 tries). "
-    "Libraries: numpy, pandas, matplotlib, scipy, statsmodels, sklearn, lightgbm, xgboost, "
-    "joblib. Never auto-install ML packages in advance: if a library (e.g. scikit-learn, "
-    "lightgbm, xgboost, torch) is missing, ask the user in chat first before installing it. "
-    "There is no internet and no open(): get market data through `eclipse_tools`, or "
-    "pass project files with input_files (then read them from `inputs['<file stem>']`). "
-    "Put the cell's answer in `result`; save figures with matplotlib savefig and models with "
-    "joblib.dump into the working folder, and set save_model_as to keep them in the project. "
+    "Libraries: numpy, pandas, plotly (plotly.graph_objects, plotly.express), scipy, statsmodels, "
+    "sklearn, lightgbm, xgboost, joblib. Never auto-install ML packages in advance: if a library "
+    "(e.g. scikit-learn, lightgbm, xgboost, torch) is missing, ask the user in chat first before "
+    "installing it. There is no internet and no open(): get market data through `eclipse_tools`, "
+    "or pass project files with input_files (then read them from `inputs['<file stem>']`). "
+    "Put the cell's answer in `result`; render interactive charts with Plotly (`fig.show()`) "
+    "instead of static matplotlib PNGs; save models with joblib.dump into the working folder, "
+    "and set save_model_as to keep them in the project. "
     "Never invent data; label simulated data as simulated."
 )
 

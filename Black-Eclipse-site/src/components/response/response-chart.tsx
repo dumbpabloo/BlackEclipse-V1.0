@@ -210,23 +210,11 @@ export function ResponseChart({ block, height = 260, className, focusable = true
     if (state.status === 'ready') {
       return (
         <div className="space-y-2">
-          {chartCell && notebook && (
-            <NotebookCellView
-              cell={chartCell}
-              index={0}
-              total={1}
-              busy={notebook.busy}
-              onChange={notebook.updateSource}
-              onRun={notebook.runCell}
-              onMove={notebook.moveCell}
-              onDelete={notebook.deleteCell}
-            />
-          )}
-          {/* The LIVE chart: vector, zoomable, pannable. The drawn picture is
-              shown immediately and is the fallback (and the export). */}
+          {/* The LIVE chart: vector, zoomable, pannable. */}
           <PlotlyChart
             figure={state.chart}
-            fallbackSrc={state.src}
+            fallbackSrc={state.chart ? null : state.src}
+            preserveColors
             height={
               focused
                 ? typeof window !== 'undefined'

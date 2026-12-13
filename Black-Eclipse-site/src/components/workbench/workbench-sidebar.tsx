@@ -23,6 +23,10 @@ import { ReviewPanel } from './review-panel';
 import { PluginsPanel } from './plugins-panel';
 import { BackgroundTasksPanel } from './background-tasks-panel';
 
+const NotebookPanel = dynamic(
+  () => import('./notebook-panel').then((m) => m.NotebookPanel),
+  { ssr: false },
+);
 const TerminalPanel = dynamic(
   () => import('./terminal-panel').then((m) => m.TerminalPanel),
   { ssr: false },
@@ -41,6 +45,7 @@ const BrowserPanel = dynamic(
 );
 
 const CONTENT: Record<Exclude<WorkbenchContent, 'tasks'>, ComponentType<{ onOpenConversation?: (id: string) => void }>> = {
+  notebook: NotebookPanel,
   review: ReviewPanel,
   terminal: TerminalPanel,
   files: FilesPanel,
@@ -56,7 +61,7 @@ export function WorkbenchSidebar({
 }: {
   conversations?: ReadonlyArray<ConversationTitle>;
   onOpenConversation?: (id: string) => void;
-  /** Focus mode / immersive surfaces hide the panel without losing its state. */
+  /** Immersive surfaces hide the panel without losing its state. */
   hidden?: boolean;
 }) {
   useHydrateWorkbench();
@@ -106,9 +111,16 @@ export function WorkbenchSidebar({
   return (
     <aside
       aria-label="Workbench"
-      className="relative hidden h-full shrink-0 flex-col overflow-hidden border-l border-border/20 glass-card-strong md:flex"
+      className="relative hidden h-full shrink-0 flex-col overflow-hidden bg-transparent md:flex"
       style={{ width }}
     >
+      {/* Hairline separator instead of a full border + panel background: a short
+          line, centred on the panel's left edge, reads as "another surface"
+          without tinting the chat behind it. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute left-0 top-1/2 z-10 h-1/2 w-px -translate-y-1/2 bg-border/50"
+      />
       {/* Resize the dock from its left edge. */}
       <div
         onPointerDown={startResize}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { NotebookCell } from '@/lib/chat/notebook-types';
 import { runNotebookCell } from '@/lib/harness/clients/notebook-client';
 import { NotebookCellView } from './notebook-cell';
@@ -27,6 +27,7 @@ export function InlinePythonCell({
     `nb_inline_${Math.random().toString(36).slice(2, 12)}`,
   );
   const execCountRef = useRef(0);
+  const autoRanRef = useRef(false);
   const [source, setSource] = useState(code);
   const [running, setRunning] = useState(false);
   const [cellState, setCellState] = useState<Partial<NotebookCell>>({
@@ -87,6 +88,12 @@ export function InlinePythonCell({
       setRunning(false);
     }
   }, [chatId, running, source]);
+
+  useEffect(() => {
+    if (!chatId || autoRanRef.current || !code.trim()) return;
+    autoRanRef.current = true;
+    void handleRun();
+  }, [chatId, code, handleRun]);
 
   if (!chatId) return null;
 
