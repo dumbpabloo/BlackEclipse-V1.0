@@ -127,7 +127,30 @@ async def emit_ui_state_delta(
     return await emitter.emit("ui.state.delta", {"patch": patch})
 
 
+def emit_predictive_state(
+    emitter: RunEmitter,
+    *,
+    state_key: str,
+    value: Any,
+) -> None:
+    """Emit a transient predictive state delta while tool arguments stream."""
+    emitter.emit_transient(
+        "ui.state.delta",
+        {"patch": [{"op": "replace", "path": f"/{state_key}", "value": value}]},
+    )
+
+
+async def emit_ui_suggestions(
+    emitter: RunEmitter,
+    *,
+    suggestions: list[str],
+) -> dict[str, Any]:
+    """Emit context-aware follow-up suggestions for Zone 4 of the turn."""
+    return await emitter.emit("ui.suggestions", {"suggestions": suggestions})
+
+
 __all__ = [
+    "emit_predictive_state",
     "emit_tool_call_args",
     "emit_tool_call_end",
     "emit_tool_call_result",
@@ -136,4 +159,5 @@ __all__ = [
     "emit_ui_activity_snapshot",
     "emit_ui_state_delta",
     "emit_ui_state_snapshot",
+    "emit_ui_suggestions",
 ]

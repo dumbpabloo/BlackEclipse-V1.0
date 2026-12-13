@@ -16,6 +16,7 @@ export {
 } from './registry';
 export { ToolCallRenderer, type StreamedToolCall } from './tool-call-renderer';
 export {
+  useComponent,
   useEclipseContext,
   useFrontendTool,
   useHumanInTheLoop,
@@ -37,3 +38,21 @@ export {
   denyDangerousSchemes,
   sanitizeCspDomains,
 } from './mcp-sandbox';
+export { McpAppFrame, type McpAppFrameProps } from './mcp-app-frame';
+export {
+  MAX_FOLLOW_UP_DEPTH,
+  executeFrontendTools,
+  runTool,
+  waitForPendingFrameworkUpdates,
+  type ExecutedFrontendToolResult,
+  type PendingFrontendToolCall,
+} from './executor';
+export { UiRuntimeInspector } from './inspector';
+export { repairToolCallPairs, type WireMessage, type WireToolCall } from './pair-repair';
+export { describeUiError, type EclipseUiErrorCode, type UiErrorDescriptor } from './errors';
+export {
+  getExecutingToolCallIds,
+  reduceUiTurnEvent,
+  type UiTurnActivity,
+  type UiTurnSlice,
+} from './turn-reducer';
