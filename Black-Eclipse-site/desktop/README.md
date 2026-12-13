@@ -443,7 +443,7 @@ Decisions worth keeping:
   which the shell cannot restyle (the app document is already gone). On Windows
   the shell subscribes to `NavigationCompleted` through `webview2-com` and, on an
   unsuccessful navigation, navigates back to the bundled splash with an
-  `#offline=<reason>` fragment; the splash renders the Black Eclipse mark and
+  `#offline=<reason>` fragment; the splash renders the spinner mark and
   copy for "local service stopped", "offline", "timed out" or "unavailable".
   The splash's primary action (`desktop_reopen`) probes the loopback port and
   only restarts the supervisor when the service is actually down.
