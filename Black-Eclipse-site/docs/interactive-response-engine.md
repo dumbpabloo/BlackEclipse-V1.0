@@ -1106,11 +1106,11 @@ mapping + `coerceResponsePlan`).
 | TELEM-001 | Server `finalize` read-back returns block-type + figure-binding counts; client telemetry seam | `response-bridge.ts` + `response_tools.py` + `telemetry.ts` | telemetry.test.ts + test_response_tools.py | Verified |
 | ORCH-004 | Routing-quality benchmark: versioned labelled prompts, accuracy + per-mode recall floors | `python/harness/response_mode_benchmark.py` | test_response_mode_benchmark.py | Verified |
 | INT-003 | Backend-driven interaction controls | `controls-block.tsx` + `onFollowup` in both surfaces | contract-extended.test.ts + tsc | Verified |
-| ART-001 | Artifact persistence (existing Artifact Center) | `response-actions.tsx` → `registerArtifact` | build/tsc | Verified |
-| EXP-001 | JSON / CSV / PNG / PDF export | `lib/response/export.ts`, `response-actions.tsx`, `data-table-block.tsx` | export.test.ts | Verified |
+| ART-001 | Artifact persistence (existing Artifact Center) | `registerArtifact` via Canvas save/edit and other surfaces (the chat response bar's Save chip was retired 2026-12-13) | build/tsc | Verified |
+| EXP-001 | JSON / CSV / PNG / PDF export | `lib/response/export.ts`, `data-table-block.tsx` (the chat response bar's JSON/MD/PDF chips were retired 2026-12-13) | export.test.ts | Verified |
 | DIAG-002 | Mermaid (sequence/ER/class/gantt/…) | `mermaid-block.tsx` (lazy, strict) — via `mermaid` block and chat ```mermaid fence | build | Verified |
 | CHART-003 | Financial (candlestick/OHLCV) chart block | `financial-chart.tsx` (reuses `ChartWidget`) | build/tsc | Verified |
-| REND-005 | Per-response export + save actions | `response-actions.tsx` | build/tsc | Verified |
+| REND-005 | Per-response export + save actions | Retired 2026-12-13 — the chip row was removed from the chat response header | — | Retired |
 | BLOCK-001 | `stepper`, `infographic`, `report`, `action_group`, `artifact` blocks | `contract.ts` + `rich-blocks.tsx` | contract-blocks.test.ts | Verified |
 | BLOCK-002 | `node_graph` selectable graph (reuses layout engine) | `node-graph-block.tsx` | build/tsc | Verified |
 | ANAT-001 | Interactive isometric `anatomy` figure: a declarative scene compiled purely (parts/wires/legend/stages), never model-authored SVG or code | `src/lib/response/blocks/anatomy.ts` + `src/lib/anatomy/scene.ts` + `src/components/response/anatomy-block.tsx` | scene.test.ts + anatomy-render.test.tsx + contract-matrix.test.tsx | Verified |
