@@ -489,6 +489,16 @@ class RunManager {
         this.emit(run, true);
         break;
       }
+      case 'notebook_cell': {
+        const existing = t.notebookCells ?? [];
+        const idx = existing.findIndex((c) => c.id === event.cell.id);
+        t.notebookCells =
+          idx === -1
+            ? [...existing, event.cell]
+            : existing.map((c, i) => (i === idx ? { ...c, ...event.cell } : c));
+        this.emit(run, true);
+        break;
+      }
       case 'capability': {
         t.capabilityBuild = mergeCapabilityBuild(
           t.capabilityBuild as CapabilityBuildView | undefined,

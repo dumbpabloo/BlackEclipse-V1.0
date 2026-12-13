@@ -18,7 +18,6 @@ import {
   runNotebookCell,
   saveNotebook,
 } from '@/lib/harness/clients/notebook-client';
-import { NotebookPanel } from './notebook-panel';
 
 export interface ChartCellSeed {
   source: string;
@@ -34,12 +33,14 @@ export interface NotebookContextValue {
   busy: boolean;
   open: () => void;
   close: () => void;
-  addCell: (cellType?: NotebookCellType, initialSource?: string) => void;
+  addCell: (cellType?: NotebookCellType, initialSource?: string, groupId?: string) => void;
+  syncAgentCells: (incoming: NotebookCell[], groupId?: string) => void;
   openWithCode: (source: string) => void;
   createChartCell: (seed: ChartCellSeed) => void;
   updateSource: (id: string, source: string) => void;
   runCell: (id: string) => void;
   runAllCells: () => void;
+  runGroup: (groupId: string) => void;
   moveCell: (id: string, direction: 'up' | 'down') => void;
   deleteCell: (id: string) => void;
   restart: () => void;
@@ -161,18 +162,56 @@ export function NotebookProvider({
     persist(next, immediate);
   }, [persist]);
 
-  const open = useCallback(() => setIsOpen(true), []);
+  const open = useCallback(() => {
+    if (chatId && cellsRef.current.length === 0) {
+      commit([makeCell(chatId, templateSource(), { cellType: 'code', author: 'user' })]);
+    }
+  }, [chatId, commit]);
   const close = useCallback(() => setIsOpen(false), []);
 
-  const addCell = useCallback((cellType: NotebookCellType = 'code', initialSource?: string) => {
+  const addCell = useCallback((cellType: NotebookCellType = 'code', initialSource?: string, groupId?: string) => {
     if (!chatId) return;
     const defaultSrc =
       initialSource ??
       (cellType === 'markdown'
         ? '### Research Note\nDocument your hypothesis, parameters, or observations here.'
         : templateSource());
-    commit([...cellsRef.current, makeCell(chatId, defaultSrc, { cellType })]);
-    setIsOpen(true);
+    commit([...cellsRef.current, makeCell(chatId, defaultSrc, { cellType, author: 'user', groupId })]);
+  }, [chatId, commit]);
+
+  const syncAgentCells = useCallback((incoming: NotebookCell[], groupId?: string) => {
+    if (!chatId || incoming.length === 0) return;
+    let changed = false;
+    const next = [...cellsRef.current];
+    for (const raw of incoming) {
+      const cell: NotebookCell = {
+        ...raw,
+        chatId,
+        author: raw.author ?? 'agent',
+        groupId: raw.groupId ?? groupId,
+      };
+      const idx = next.findIndex((c) => c.id === cell.id);
+      if (idx === -1) {
+        next.push(cell);
+        changed = true;
+      } else {
+        const prev = next[idx];
+        // Update when the agent is streaming a newer status/output/source.
+        if (
+          prev.status !== cell.status ||
+          prev.source !== cell.source ||
+          prev.error !== cell.error ||
+          prev.executionCount !== cell.executionCount ||
+          prev.savedTo !== cell.savedTo
+        ) {
+          next[idx] = { ...prev, ...cell };
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      commit(next, false);
+    }
   }, [chatId, commit]);
 
   const openWithCode = useCallback((source: string) => {
@@ -289,6 +328,21 @@ export function NotebookProvider({
     })().finally(() => setBusy(false));
   }, [busy, chatId, executeOne]);
 
+  const runGroup = useCallback((groupId: string) => {
+    if (!chatId || busy) return;
+    const codeIds = cellsRef.current
+      .filter((c) => c.groupId === groupId && (c.cellType ?? 'code') === 'code')
+      .map((c) => c.id);
+    if (codeIds.length === 0) return;
+    setBusy(true);
+    setNotice(null);
+    void (async () => {
+      for (const id of codeIds) {
+        await executeOne(id);
+      }
+    })().finally(() => setBusy(false));
+  }, [busy, chatId, executeOne]);
+
   const restart = useCallback(() => {
     if (!chatId || busy) return;
     setBusy(true);
@@ -312,33 +366,19 @@ export function NotebookProvider({
         open,
         close,
         addCell,
+        syncAgentCells,
         openWithCode,
         createChartCell,
         updateSource,
         runCell,
         runAllCells,
+        runGroup,
         moveCell,
         deleteCell,
         restart,
       }}
     >
       {children}
-      {isOpen && (
-        <NotebookPanel
-          cells={cells}
-          busy={busy}
-          notice={notice}
-          onClose={close}
-          onAdd={addCell}
-          onRun={runCell}
-          onRunAll={runAllCells}
-          onMove={moveCell}
-          onChange={updateSource}
-          onDelete={deleteCell}
-          onRestart={restart}
-          onAskAgent={onAskAgent}
-        />
-      )}
     </NotebookContext.Provider>
   );
 }

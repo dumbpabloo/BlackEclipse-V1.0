@@ -33,6 +33,7 @@ from ..artifacts.bootstrap import get_artifact_service
 from ..artifacts.model import ListArtifactsQuery
 from ..code.kernel import reset_kernel_for_context
 from ..deps import require_operator, service
+from ..notebook_tools import NOTEBOOK_AGENT_ID, NOTEBOOK_IMPORTS, NOTEBOOK_PRELOAD_HINT
 from ..tools import ToolContext
 
 router = APIRouter(tags=["notebook"])
@@ -90,6 +91,8 @@ def _context(chat_id: str, cell_id: str) -> ToolContext:
         session_id=chat_id,
         analysis_enabled=True,
         memory_store=getattr(service, "memory_store", None),
+        # Same kernel key as the agent's `notebook_cell` tool.
+        agent_id=NOTEBOOK_AGENT_ID,
     )
     setattr(ctx, "artifact_service", getattr(service, "artifacts", None))
     return ctx
@@ -163,9 +166,10 @@ async def run_notebook_cell(
         ctx,
         # The host — never the body — names the reviewed import widening and the
         # notebook namespace.
-        extra_imports=("io", "matplotlib"),
+        extra_imports=NOTEBOOK_IMPORTS,
         persist_namespace=True,
         input_kinds={str(name): _input_kind(value) for name, value in body.inputs.items()},
+        kernel_source=NOTEBOOK_PRELOAD_HINT + body.source,
     )
 
     status = str(data.get("status") or "failed")

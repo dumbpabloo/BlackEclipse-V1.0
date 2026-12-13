@@ -747,6 +747,15 @@ export async function revokeTrustedRoot(rootId: string): Promise<void> {
   await request(`/workspace/roots/${encodeURIComponent(rootId)}`, { method: "DELETE" });
 }
 
+/** Give an approved project a human display name (path unchanged). */
+export async function renameTrustedRoot(rootId: string, label: string): Promise<TrustedRoot> {
+  const body = await request<{ root: TrustedRoot }>(
+    `/workspace/roots/${encodeURIComponent(rootId)}`,
+    { method: "PATCH", body: JSON.stringify({ label }) },
+  );
+  return body.root;
+}
+
 // ─── Editor: file tree + read + write ───────────────────────────────────────
 
 export interface EditorEntry {

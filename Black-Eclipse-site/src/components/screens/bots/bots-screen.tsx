@@ -202,8 +202,9 @@ export function BotsScreen({ active = true }: { active?: boolean }) {
         </div>
       )}
 
-      {/* The conversation — full page. */}
-      <div className="min-h-0 flex-1 p-2 md:p-3">
+      {/* The conversation — full page. Tight shell padding: the chat room owns
+          its own inner spacing, so a thick frame here just wastes vertical room. */}
+      <div className="min-h-0 flex-1 p-1 md:p-1.5">
         {selectedGroup ? (
           <GroupChatRoom
             key={selectedGroup.id}

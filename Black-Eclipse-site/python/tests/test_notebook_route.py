@@ -49,7 +49,14 @@ def test_route_fixes_imports_and_persistence(monkeypatch, tmp_path):
     body = _RunBody(chatId="chat_1", source="result = {'value': 2}", inputs={"chart": {"kind": "line"}})
     data = _run(run_notebook_cell("cell_1", body, True))
 
-    assert seen["kwargs"]["extra_imports"] == ("io", "matplotlib")
+    assert seen["kwargs"]["extra_imports"] == (
+        "io",
+        "matplotlib",
+        "sklearn",
+        "lightgbm",
+        "xgboost",
+        "joblib",
+    )
     assert seen["kwargs"]["persist_namespace"] is True
     assert seen["args"]["inputs"] == {"chart": {"kind": "line"}}
     assert seen["args"]["purpose"] == "a notebook cell the user ran"

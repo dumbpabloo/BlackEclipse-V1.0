@@ -130,7 +130,7 @@ FOCUS_READ_TOOLS = frozenset({
     "research_search", "research_search_news", "research_retrieve_source",
     "macro_get_series", "web_search", "web_extract", "page_extract",
     "pdf_extract", "structured_extract", "web_scrape", "scraper_run",
-    "analysis_run", "finance_calc", "finance_metrics", "finance_growth",
+    "analysis_run", "notebook_cell", "finance_calc", "finance_metrics", "finance_growth",
     "finance_series", "finance_valuation", "memory", "session_search",
     "skill_list", "skill_view",
     # The native strategy chain must never need a discovery round-trip: a
