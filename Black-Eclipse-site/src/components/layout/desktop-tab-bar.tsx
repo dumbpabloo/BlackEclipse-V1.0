@@ -19,6 +19,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRunningConversationIds } from '@/lib/agent/use-agent-run';
+import { useWorkingGoalSessionIds } from '@/lib/harness/use-working-sessions';
 import {
   ChartLine,
   Code,
@@ -36,7 +37,6 @@ import {
   Plus,
   Settings,
   Square,
-  Terminal,
   X,
   type LucideIcon,
 } from '@/lib/icons';
@@ -73,6 +73,7 @@ import { useSidebarConfigStore } from '@/lib/sidebar/store';
 import { useWorkbenchStore, useHydrateWorkbench } from '@/lib/workbench/store';
 import { UpdateButton } from '@/components/layout/update-button';
 import { NotificationCenter } from '@/components/layout/notification-center';
+import { DotGrid } from '@/components/ui/ascii-loader';
 
 interface TabMeta {
   label: string;
@@ -216,8 +217,11 @@ export function DesktopTabBar({
   useWindowGlass();
   // Per-tab run indicator: the tab strip is the only place that can show which
   // conversation is still working while another tab has focus (the Agent
-  // Workspace is a single projection by design).
+  // Workspace is a single projection by design). Two sources: a live chat run
+  // from the run manager, and a `/goal` turn in the Python harness, which is a
+  // background task with no chat run of its own.
   const runningConversationIds = useRunningConversationIds();
+  const workingGoalSessionIds = useWorkingGoalSessionIds();
   const bootTab = useRef(activeTab);
   const bootId = useRef('boot');
   const [desktop, setDesktop] = useState(false);
@@ -227,12 +231,11 @@ export function DesktopTabBar({
   ]);
   const [activeId, setActiveId] = useState(bootId.current);
   const [dragging, setDragging] = useState<string | null>(null);
-  // Sidebar visibility is one shared control: focus mode and the fully-hidden
-  // state both unmount it, and this title-bar button is the way back in.
+  // Sidebar visibility is one shared control: the fully-hidden state unmounts
+  // it, and this title-bar button is the way back in.
   const collapsed = useSidebarConfigStore((s) => s.collapsed);
-  const focusMode = useSidebarConfigStore((s) => s.focusMode);
   const toggleSidebar = useSidebarConfigStore((s) => s.toggleSidebar);
-  const sidebarVisible = !collapsed && !focusMode;
+  const sidebarVisible = !collapsed;
   // The Workbench launcher is the shell's right column; this button is its
   // title-bar door (Ctrl+Alt+B is the keyboard equivalent).
   useHydrateWorkbench();
@@ -654,22 +657,23 @@ export function DesktopTabBar({
         windowAction('toggle-maximize');
       }}
     >
-      <button
-        type="button"
-        data-be-no-drag=""
-        onClick={toggleSidebar}
-        aria-label={sidebarVisible ? 'Hide sidebar' : 'Show sidebar'}
-        aria-pressed={sidebarVisible}
-        title={sidebarVisible ? 'Hide sidebar (Ctrl+B)' : 'Show sidebar (Ctrl+B)'}
-        className={cn(
-          'my-1 mr-0.5 grid h-8 w-9 shrink-0 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-1 focus-visible:ring-white/20',
-          sidebarVisible
-            ? 'text-foreground bg-white/[0.06]'
-            : 'text-muted-foreground hover:bg-white/[0.06] hover:text-foreground',
-        )}
-      >
-        <PanelLeft size={15} />
-      </button>
+      {/* Offered whenever the menu is NOT visible — hidden (Ctrl+B) or focus
+          mode (Ctrl+Alt+X) — so there is always a way back. An open sidebar
+          hides itself with its own header chevron, so two toggles never sit
+          side by side. */}
+      {!sidebarVisible && (
+        <button
+          type="button"
+          data-be-no-drag=""
+          onClick={toggleSidebar}
+          aria-label="Show sidebar"
+          aria-pressed={!sidebarVisible}
+          title="Show sidebar (Ctrl+B)"
+          className="my-1 mr-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-1 focus-visible:ring-white/20"
+        >
+          <PanelLeft size={15} />
+        </button>
+      )}
       <div
         ref={tabListRef}
         role="tablist"
@@ -690,6 +694,15 @@ export function DesktopTabBar({
               ? conversations?.find((item) => item.id === tab.conversationId)?.title
               : undefined;
           const label = sessionTitle?.trim() || labelFor(tab.page);
+          // Busy = this tab's conversation has a live chat run OR a working
+          // `/goal` turn. Goal work is invisible to the run manager, so without
+          // the second source a `/goal` tab never showed that it was running.
+          const sessionId = tab.page === 'chat' ? tab.conversationId : undefined;
+          const working = Boolean(
+            sessionId &&
+              (runningConversationIds.includes(sessionId) ||
+                workingGoalSessionIds.includes(sessionId)),
+          );
           return (
             <div
               key={tab.id}
@@ -807,25 +820,37 @@ export function DesktopTabBar({
                 suppressClickRef.current = false;
               }}
               className={cn(
-                'group/tab flex h-7 max-w-[220px] shrink items-center gap-1.5 rounded-md text-[11.5px] font-medium outline-none transition-[color,background-color,box-shadow,opacity] duration-150 focus-visible:ring-1 focus-visible:ring-white/20',
-                dense ? 'min-w-[64px] pl-2 pr-0.5' : 'min-w-[88px] pl-2.5 pr-1',
+                // Equal-width tabs: `flex-1 basis-0` makes every tab share the
+                // strip evenly instead of sizing to its label, so a long session
+                // title never produces a fat tab beside a thin one. The cap keeps
+                // a couple of tabs from stretching across the whole window, and
+                // the per-mode min-width makes the row scroll once the tabs can
+                // no longer all fit (each additional tab narrows the rest).
+                'group/tab flex h-7 max-w-[220px] flex-1 basis-0 items-center gap-1.5 rounded-md text-[11.5px] font-medium outline-none transition-[color,background-color,box-shadow,opacity] duration-150 focus-visible:ring-1 focus-visible:ring-white/20',
+                dense ? 'min-w-[64px] pl-2 pr-1.5' : 'min-w-[88px] pl-2.5 pr-1.5',
                 dragging === tab.id &&
                   'z-10 bg-white/[0.10] text-foreground opacity-80 shadow-[0_6px_18px_rgba(0,0,0,0.45)] ring-1 ring-white/15',
                 active
                   ? 'bg-white/[0.08] text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]'
                   : 'text-muted-foreground hover:bg-white/[0.04] hover:text-foreground',
+                working && 'tab-working',
               )}
             >
-              <Icon size={12} className="shrink-0 opacity-80" />
-              {tab.page === 'chat' && tab.conversationId &&
-                runningConversationIds.includes(tab.conversationId) && (
-                  <span
-                    title="Run in progress"
-                    aria-label="Run in progress"
-                    className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-primary"
-                  />
-                )}
-              <span className="min-w-0 truncate">{label}</span>
+              {working ? (
+                <span
+                  className="flex shrink-0 items-center justify-center"
+                  role="status"
+                  title={t('autonomy.working')}
+                  aria-label={t('autonomy.working')}
+                >
+                  {/* The moving plus/X dot grid replaces the page icon while the
+                      tab's run is live — motion is the signal, not a badge. */}
+                  <DotGrid size={11} className="text-foreground/80" />
+                </span>
+              ) : (
+                <Icon size={12} className="shrink-0 opacity-80" />
+              )}
+              <span className="min-w-0 flex-1 truncate">{label}</span>
               <button
                 type="button"
                 aria-label={`Close ${label}`}
@@ -835,7 +860,10 @@ export function DesktopTabBar({
                   close(tab.id);
                 }}
                 className={cn(
-                  'ml-0.5 grid h-4 w-4 shrink-0 place-items-center rounded text-muted-foreground/60 transition-colors hover:bg-white/10 hover:text-foreground',
+                  // Keep the close control clear of the label and anchored to the
+                  // tab's right edge: the label takes the free space, so the X is
+                  // an end-stop instead of trailing the title text.
+                  'grid h-4 w-4 shrink-0 place-items-center rounded text-muted-foreground/60 transition-colors hover:bg-white/10 hover:text-foreground',
                   active ? 'opacity-100' : 'opacity-0 group-hover/tab:opacity-100',
                 )}
               >
@@ -860,12 +888,9 @@ export function DesktopTabBar({
       <div data-be-no-drag="" className="flex shrink-0 items-center gap-1 pr-1">
         <WorkbenchButton />
         <UpdateButton />
-        {/* Terminal shortcut — opens the Workbench Terminal view (the right
-            sidebar), matching the menu. Bottom/full placements remain available
-            from the terminal's own controls and the keyboard chord.
-            Order is fixed so the bell never shifts. Every control shares one
-            circular geometry. */}
-        <TerminalButton />
+        {/* No separate terminal button: the Workbench launcher owns the
+            Terminal view, and Ctrl/Cmd + ` still opens it directly. Order is
+            fixed so the bell never shifts. */}
         <NotificationCenter />
         <button
           type="button"
@@ -901,7 +926,8 @@ export function DesktopTabBar({
 
 /**
  * Workbench launcher toggle, in the title bar. Opens the right sidebar on its
- * menu; Ctrl+Alt+B is the keyboard equivalent.
+ * menu; Ctrl+Alt+B is the keyboard equivalent. The icon points right in both
+ * states — only its colour marks "open".
  */
 function WorkbenchButton() {
   const open = useWorkbenchStore((s) => s.open);
@@ -914,42 +940,12 @@ function WorkbenchButton() {
       aria-pressed={open}
       title="Workbench (Ctrl+Alt+B)"
       className={cn(
-        'grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors',
-        open
-          ? 'bg-white/[0.08] text-primary'
-          : 'text-muted-foreground hover:bg-white/[0.08] hover:text-foreground',
+        'grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground',
+        open && 'text-primary',
       )}
     >
-      <PanelRight size={14} />
+      <PanelRight size={14} className="-scale-x-100" />
     </button>
   );
 }
 
-/**
- * Terminal shortcut in the title bar: opens the Workbench's Terminal view. The
- * old right-docked terminal column is gone — the workbench IS the right dock.
- */
-function TerminalButton() {
-  const open = useWorkbenchStore((s) => s.open);
-  const view = useWorkbenchStore((s) => s.view);
-  const openView = useWorkbenchStore((s) => s.openView);
-  const setOpen = useWorkbenchStore((s) => s.setOpen);
-  const active = open && view === 'terminal';
-  return (
-    <button
-      type="button"
-      onClick={() => (active ? setOpen(false) : openView('terminal'))}
-      aria-label="Toggle terminal"
-      aria-pressed={active}
-      title="Terminal (Ctrl/Cmd + `)"
-      className={cn(
-        'grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors',
-        active
-          ? 'bg-white/[0.08] text-primary'
-          : 'text-muted-foreground hover:bg-white/[0.08] hover:text-foreground',
-      )}
-    >
-      <Terminal size={14} />
-    </button>
-  );
-}

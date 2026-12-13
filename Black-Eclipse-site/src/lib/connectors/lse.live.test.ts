@@ -15,11 +15,11 @@ const API_KEY = process.env.LSE_API_KEY;
 const TIMEFRAMES = new Set(contract.preview.timeframes);
 
 describe.skipIf(!API_KEY)("LSE live contract", () => {
-  it("returns candle rows that normalise to the canonical bar shape", async () => {
+  it("returns daily candle rows that normalise to the canonical bar shape", async () => {
     const url = new URL(contract.calls.preview, contract.baseUrl);
     url.searchParams.set("market", "us_stocks");
     url.searchParams.set("symbol", "AAPL");
-    url.searchParams.set("timeframe", "5m");
+    url.searchParams.set("timeframe", "1d");
     url.searchParams.set("data", "candles");
 
     const res = await safeGet({
@@ -35,7 +35,7 @@ describe.skipIf(!API_KEY)("LSE live contract", () => {
     for (const column of ["time", "open", "high", "low", "close", "volume"]) {
       expect(payload.columns).toContain(column);
     }
-    expect(TIMEFRAMES.has("5m")).toBe(true);
+    expect(TIMEFRAMES.has("1d")).toBe(true);
 
     const { bars } = normaliseOhlcv(payload);
     expect(bars.length).toBeGreaterThan(0);
@@ -49,6 +49,30 @@ describe.skipIf(!API_KEY)("LSE live contract", () => {
       expect(bar.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}/);
       expect(bar.high).toBeGreaterThanOrEqual(bar.low);
     }
+  });
+
+  it("returns intraday bars when a recent date window is supplied", async () => {
+    const url = new URL(contract.calls.preview, contract.baseUrl);
+    const to = new Date();
+    const from = new Date(to.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const day = (d: Date) => d.toISOString().slice(0, 10);
+    url.searchParams.set("market", "us_stocks");
+    url.searchParams.set("symbol", "AAPL");
+    url.searchParams.set("timeframe", "5m");
+    url.searchParams.set("data", "candles");
+    url.searchParams.set("from", day(from));
+    url.searchParams.set("to", day(to));
+
+    const res = await safeGet({
+      url: url.toString(),
+      headers: { "X-API-Key": API_KEY as string },
+      timeoutMs: 10_000,
+    });
+
+    expect(res.status).toBe(200);
+    const payload = JSON.parse(res.text) as { rows: unknown[] };
+    const { bars } = normaliseOhlcv(payload);
+    expect(bars.length).toBeGreaterThan(0);
   });
 
   it("uses the X-API-Key header: the documented host rejects no key", async () => {
