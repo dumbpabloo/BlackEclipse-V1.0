@@ -9,7 +9,13 @@ import {
   applyJsonPatch,
   buildMcpSandboxHTML,
   denyDangerousSchemes,
+  describeUiError,
+  eclipseFrontendTools,
+  getExecutingToolCallIds,
   partialJSONParse,
+  reduceUiTurnEvent,
+  repairToolCallPairs,
+  runTool,
 } from './index';
 
 describe('partialJSONParse', () => {
@@ -114,5 +120,65 @@ describe('MCP double-sandbox utilities', () => {
     expect(html).toContain('https://api.example.com');
     expect(html).not.toContain('javascript:bad');
     expect(html).toContain('ui/notifications/sandbox-proxy-ready');
+  });
+});
+
+describe('pair repair, runTool, and error taxonomy', () => {
+  it('strips orphaned tool messages and closes unanswered tool calls', () => {
+    const repaired = repairToolCallPairs([
+      { role: 'tool', toolCallId: 'orphan', content: 'x' },
+      { role: 'assistant', content: '', toolCalls: [{ id: 'tc_1', name: 'show_chart' }] },
+    ]);
+    expect(repaired).toHaveLength(2);
+    expect(repaired[1].role).toBe('tool');
+    expect(repaired[1].toolCallId).toBe('tc_1');
+  });
+
+  it('executes a frontend tool programmatically via runTool and maps typed errors', async () => {
+    const remove = eclipseFrontendTools.addHookTool({
+      name: 'set_timeframe',
+      description: 'Change timeframe',
+      handler: (args) => ({ applied: args.tf }),
+    });
+    const res = await runTool('set_timeframe', { tf: '1H' });
+    expect(res.outcome.ok).toBe(true);
+    expect(res.outcome.result).toEqual({ applied: '1H' });
+    remove();
+
+    expect(describeUiError('THREAD_LOCKED').retryable).toBe(true);
+    expect(describeUiError('ABORTED').retryable).toBe(false);
+  });
+
+  it('reduces out-of-band UI tool calls, activities, state deltas, and suggestions', () => {
+    let turn = {};
+    turn = reduceUiTurnEvent(turn, { kind: 'ui_tool_call_start', toolCallId: 'tc1', name: 'show_chart' });
+    turn = reduceUiTurnEvent(turn, { kind: 'ui_tool_call_args', toolCallId: 'tc1', delta: '{"title":"ROC"}' });
+    turn = reduceUiTurnEvent(turn, { kind: 'ui_tool_call_end', toolCallId: 'tc1' });
+    expect(getExecutingToolCallIds(turn)).toEqual(['tc1']);
+
+    turn = reduceUiTurnEvent(turn, {
+      kind: 'ui_tool_call_result',
+      toolCallId: 'tc1',
+      name: 'show_chart',
+      status: 'completed',
+      result: { ok: true },
+    });
+    expect(getExecutingToolCallIds(turn)).toEqual([]);
+
+    turn = reduceUiTurnEvent(turn, {
+      kind: 'ui_state_snapshot',
+      snapshot: { symbol: 'AAPL' },
+    });
+    turn = reduceUiTurnEvent(turn, {
+      kind: 'ui_state_delta',
+      patch: [{ op: 'replace', path: '/symbol', value: 'NVDA' }],
+    });
+    turn = reduceUiTurnEvent(turn, {
+      kind: 'ui_suggestions',
+      suggestions: ['Compare vs QQQ'],
+    });
+
+    expect((turn as { uiSharedState?: Record<string, unknown> }).uiSharedState).toEqual({ symbol: 'NVDA' });
+    expect((turn as { uiSuggestions?: string[] }).uiSuggestions).toEqual(['Compare vs QQQ']);
   });
 });
