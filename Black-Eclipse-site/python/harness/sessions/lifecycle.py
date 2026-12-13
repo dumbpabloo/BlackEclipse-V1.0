@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -47,7 +48,7 @@ def _safe_segment(raw: str) -> str:
     cleaned = _SAFE_ID_RE.sub("_", raw.strip()).strip("._")
     if not cleaned:
         raise ValueError("invalid agent_id for workspace")
-    return cleaned[:64]
+    return hashlib.sha256(cleaned.encode("utf-8")).hexdigest()[:24]
 
 
 @dataclass(frozen=True)
