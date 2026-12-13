@@ -10,11 +10,9 @@ import { useWorkbenchStore } from '@/lib/workbench/store';
  *   * hydrate the persisted open state / placement once on the client, so the
  *     docked regions reserve their space on first paint without a mismatch;
  *   * a persisted RIGHT placement reopens in the Workbench (the right dock is
- *     the Workbench now), so a saved terminal never disappears on boot;
- *   * tuck the terminal away in focus mode, where the shell is intentionally bare.
+ *     the Workbench now), so a saved terminal never disappears on boot.
  */
-export function useTerminalShell(focusMode: boolean): void {
-  const open = useTerminalStore((s) => s.open);
+export function useTerminalShell(): void {
   useEffect(() => {
     hydrateTerminalStore();
     const terminal = useTerminalStore.getState();
@@ -22,7 +20,4 @@ export function useTerminalShell(focusMode: boolean): void {
       useWorkbenchStore.getState().openView('terminal');
     }
   }, []);
-  useEffect(() => {
-    if (focusMode && open) useTerminalStore.getState().setOpen(false);
-  }, [focusMode, open]);
 }

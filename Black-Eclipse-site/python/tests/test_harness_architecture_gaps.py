@@ -141,7 +141,7 @@ def test_channel_ownership_single_task_lock(tmp_path: Path) -> None:
     pool.close()
 
 
-def test_acp_client_stdio_roundtrip(tmp_path: Path) -> None:
+async def test_acp_client_stdio_roundtrip(tmp_path: Path) -> None:
     script = tmp_path / "mock_acp.py"
     script.write_text(
         "import json, sys\n"
@@ -153,21 +153,17 @@ def test_acp_client_stdio_roundtrip(tmp_path: Path) -> None:
         "    print(json.dumps({'jsonrpc': '2.0', 'id': req['id'], 'result': {'echo': req['method']}}), flush=True)\n",
         encoding="utf-8",
     )
-    spec = ExternalRuntimeSpec(id="mock-acp", command=sys.executable, args=(str(script),))
+    spec = ExternalRuntimeSpec(id="mock-acp", command=sys.executable, args=("-u", str(script)))
     session = ACPClientSession(spec, workspace=tmp_path / "ws")
-
-    async def _run() -> dict:
-        try:
-            return await session.request("session/prompt", {"text": "hello"}, timeout_s=5.0)
-        finally:
-            await session.stop()
-
-    res = asyncio.run(_run())
+    try:
+        res = await session.request("session/prompt", {"text": "hello"}, timeout_s=5.0)
+    finally:
+        await session.stop()
     assert res == {"echo": "session/prompt"}
     assert isinstance(detect_available_runtimes(), list)
 
 
-def test_agui_adapter_and_client_tools() -> None:
+async def test_agui_adapter_and_client_tools() -> None:
     ev = to_agui_event("model.delta", {"delta": "hi"}, run_id="r1", thread_id="t1")
     assert ev["type"] == "TEXT_MESSAGE_CONTENT" and ev["delta"] == "hi"
     assert format_agui_sse(ev).startswith("data: ")
@@ -176,11 +172,8 @@ def test_agui_adapter_and_client_tools() -> None:
     names = reg.register("r1", [ClientToolSpec(name="ui_confirm", description="Confirm in UI")])
     assert names == ["ui_confirm"]
 
-    async def _roundtrip() -> str:
-        fut = reg.create_pending_call("tc-1")
-        assert reg.resolve_call("tc-1", {"approved": True}) is True
-        return str(await fut)
-
-    assert "approved" in asyncio.run(_roundtrip())
+    fut = reg.create_pending_call("tc-1")
+    assert reg.resolve_call("tc-1", {"approved": True}) is True
+    assert "approved" in str(await fut)
     reg.clear_run("r1")
     assert reg.list_tools("r1") == []
