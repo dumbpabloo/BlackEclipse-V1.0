@@ -617,3 +617,11 @@ export async function restoreFileCheckpoint(
     body: JSON.stringify(input),
   });
 }
+
+export async function launchDesktopPreview(): Promise<{ success: boolean; url?: string; status?: string }> {
+  return api('/api/harness/desktop/preview', { method: 'POST' });
+}
+
+export async function triggerDesktopRefresh(): Promise<{ success: boolean; status?: string }> {
+  return api('/api/harness/desktop/refresh', { method: 'POST' });
+}

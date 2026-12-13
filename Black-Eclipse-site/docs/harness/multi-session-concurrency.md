@@ -208,6 +208,13 @@ back over a fresh session.
 - **Transcript merge** — `mergeConversations()` (client cache) and
   `writeTranscript()` (server copy) union messages by id instead of
   last-writer-wins. A terminal assistant turn beats a streaming placeholder.
+  Among two non-terminal copies, **progress wins over content length**: the copy
+  with more `activities` (then the more advanced `status`: queued → planning →
+  tool_running → streaming) is kept, so a re-hydration can never regress a live
+  turn to the bare `queued` placeholder (which rendered as "Preparing
+  analysis"). The shell also persists a streaming turn whenever its status or
+  activity count changes (tokens at most every 2s), so the stored copy a tab
+  switch re-reads is never far behind.
 
 ## Durable prompt queue
 

@@ -14,7 +14,7 @@ import { Check, X } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n/use-t';
 import type { TranslationKey } from '@/lib/i18n/types';
-import { previewPromotion, applyPromotion, autolandTask, rollbackPromotion, restartHarnessRuntime, postLandingProbe } from '@/lib/harness/clients/code-browser';
+import { previewPromotion, applyPromotion, autolandTask, rollbackPromotion, restartHarnessRuntime, postLandingProbe, launchDesktopPreview, triggerDesktopRefresh } from '@/lib/harness/clients/code-browser';
 import type { PromotionPreview, PromotionLanding } from '@/lib/harness/clients/code-browser';
 
 type Phase = 'idle' | 'loading' | 'preview' | 'applying' | 'done' | 'rolling_back' | 'rolled_back' | 'error';
@@ -57,7 +57,29 @@ export function PromoteChange({ runId, compact = false, disabled = false, disabl
   const [landing, setLanding] = useState<PromotionLanding | null>(null);
   const [restart, setRestart] = useState<'idle' | 'working' | 'done' | 'error'>('idle');
   const [postLanding, setPostLanding] = useState<'idle' | 'checking' | 'healthy' | 'rolled_back' | 'unverified' | 'error'>('idle');
+  const [previewState, setPreviewState] = useState<'idle' | 'working' | 'done' | 'error'>('idle');
+  const [refreshState, setRefreshState] = useState<'idle' | 'working' | 'done' | 'error'>('idle');
   const [messageKey, setMessageKey] = useState<TranslationKey>('code.promote.error.generic');
+
+  async function doDesktopPreview() {
+    setPreviewState('working');
+    try {
+      await launchDesktopPreview();
+      setPreviewState('done');
+    } catch {
+      setPreviewState('error');
+    }
+  }
+
+  async function doDesktopRefresh() {
+    setRefreshState('working');
+    try {
+      await triggerDesktopRefresh();
+      setRefreshState('done');
+    } catch {
+      setRefreshState('error');
+    }
+  }
 
   const hunkToken = (path: string, id: string) => `${path}#${id}`;
 
@@ -288,7 +310,33 @@ export function PromoteChange({ runId, compact = false, disabled = false, disabl
           </div>
         )}
         {landing?.buildRequired && (
-          <div className="mt-1 text-muted-foreground/80">{t('code.promote.buildNote')}</div>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-muted-foreground/80">
+            <span>{t('code.promote.buildNote')}</span>
+            <button
+              type="button"
+              onClick={() => void doDesktopPreview()}
+              disabled={previewState === 'working'}
+              className="rounded-lg border border-border/40 px-2.5 py-0.5 text-foreground hover:bg-accent disabled:opacity-50"
+            >
+              {previewState === 'working'
+                ? 'Launching Dev preview...'
+                : previewState === 'done'
+                  ? 'Dev preview opened'
+                  : 'Preview in Dev Window'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void doDesktopRefresh()}
+              disabled={refreshState === 'working'}
+              className="rounded-lg border border-border/40 px-2.5 py-0.5 text-foreground hover:bg-accent disabled:opacity-50"
+            >
+              {refreshState === 'working'
+                ? 'Rebuilding app...'
+                : refreshState === 'done'
+                  ? 'Rebuild started'
+                  : 'Rebuild & Refresh App'}
+            </button>
+          </div>
         )}
         {rollbackId && (
           <button
