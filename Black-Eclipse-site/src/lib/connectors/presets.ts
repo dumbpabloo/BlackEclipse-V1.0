@@ -56,16 +56,24 @@ export const LSE_PRESET: ConnectorPreset = {
     { name: "symbol", value: "{{symbol}}", required: true },
     { name: "timeframe", value: "{{timeframe}}", required: false },
     { name: "data", value: "candles" },
+    // Optional date window. The live server returns an empty `rows` array for
+    // an intraday time frame when neither `from` nor `to` is supplied, so the
+    // candle route fills a recent window for intraday requests.
+    { name: "from", value: "{{from}}", required: false },
+    { name: "to", value: "{{to}}", required: false },
   ],
   auth: { scheme: "api_key", header: "X-API-Key" },
   docsUrl: "https://github.com/londonstrategicedge/lse-data/blob/main/docs/api.md",
   notes: [
     "60 calls/minute on the free plan, one download at a time.",
     "Serves previews (newest 10 rows) and catalogue lookups — not a chart/backtest history feed.",
+    "Daily bars preview without dates; intraday previews ask for a recent date window automatically.",
     "Bulk history is the databank export (Parquet/CSV); live data is the WebSocket feed (wss://data-ws.londonstrategicedge.com).",
     "Free key is personal-use only; company/fund use requires an LSE licence.",
   ],
-  testParams: { market: "us_stocks", symbol: "AAPL", timeframe: "5m" },
+  // A daily bar is served by `/v3/preview` without a date window, so the
+  // one-click connection probe is deterministic (intraday needs dates).
+  testParams: { market: "us_stocks", symbol: "AAPL", timeframe: "1d" },
 };
 
 export const CONNECTOR_PRESETS: ConnectorPreset[] = [LSE_PRESET];
