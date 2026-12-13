@@ -425,6 +425,7 @@ async def analysis_run(
     extra_imports: tuple[str, ...] = (),
     persist_namespace: bool = False,
     input_kinds: Optional[dict[str, str]] = None,
+    kernel_source: Optional[str] = None,
 ) -> tuple[str, Any]:
     from .code.tools import emit_code_event  # noqa: PLC0415
 
@@ -471,7 +472,9 @@ async def analysis_run(
         # A source program that imports a curated native library must be
         # preloaded before the guard installs. A recipe draws its own source, so
         # it keeps the plain (no-preload) kernel contract.
-        kernel = kernel_for_context(ctx, source=model.source or "")
+        # `kernel_source` is a host-named PRELOAD hint (the notebook keeps its
+        # ML stack loaded so a later import never respawns and wipes state).
+        kernel = kernel_for_context(ctx, source=kernel_source or model.source or "")
         # The run's cancellation becomes the sandbox's: a cancelled run kills
         # its process tree instead of leaving a child behind (W14).
         cancel = _cancel_signal(ctx)

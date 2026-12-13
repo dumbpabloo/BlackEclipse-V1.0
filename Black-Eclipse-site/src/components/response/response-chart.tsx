@@ -33,6 +33,7 @@ import { fetchMlFigure, fetchQuantFigure, hydrateChartBlock } from '@/lib/respon
 import { registerChartArtifact, unregisterChart } from '@/lib/response/chart-registry';
 import { Code, Loader2, Maximize2, Minimize2, X } from '@/lib/icons';
 import { generateChartSource } from '@/lib/harness/clients/notebook-client';
+import { NotebookCellView } from '@/components/chat/notebook-cell';
 import { useNotebook } from '@/components/chat/notebook-provider';
 import type { ChartBlock } from '@/lib/response/contract';
 import { cn } from '@/lib/utils';
@@ -200,10 +201,27 @@ export function ResponseChart({ block, height = 260, className, focusable = true
     }
   }, [block.id, editingCode, notebook, state]);
 
+  const chartCell = useMemo(
+    () => (notebook && block.id ? notebook.cells.find((c) => c.chartBlockId === block.id) ?? null : null),
+    [notebook, block.id],
+  );
+
   const body = (() => {
     if (state.status === 'ready') {
       return (
-        <div className="space-y-1">
+        <div className="space-y-2">
+          {chartCell && notebook && (
+            <NotebookCellView
+              cell={chartCell}
+              index={0}
+              total={1}
+              busy={notebook.busy}
+              onChange={notebook.updateSource}
+              onRun={notebook.runCell}
+              onMove={notebook.moveCell}
+              onDelete={notebook.deleteCell}
+            />
+          )}
           {/* The LIVE chart: vector, zoomable, pannable. The drawn picture is
               shown immediately and is the fallback (and the export). */}
           <PlotlyChart

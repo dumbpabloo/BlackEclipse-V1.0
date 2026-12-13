@@ -364,6 +364,15 @@ export async function revokeTrustedRoot(rootId: string): Promise<void> {
   await api(`${workspaceBase()}/api/workspace/roots/${encodeURIComponent(rootId)}`, { method: 'DELETE' });
 }
 
+/** Give an approved project a human display name (path unchanged). */
+export async function renameTrustedRoot(rootId: string, label: string): Promise<TrustedRoot> {
+  const body = await api<{ root: TrustedRoot }>(
+    `${workspaceBase()}/api/workspace/roots/${encodeURIComponent(rootId)}`,
+    { method: 'PATCH', body: JSON.stringify({ label }) },
+  );
+  return body.root;
+}
+
 export async function listWorkspaceFiles(path = '.', rootId?: string | null): Promise<EditorTreeResult> {
   const root = rootId ? `&rootId=${encodeURIComponent(rootId)}` : '';
   return api<EditorTreeResult>(`/api/workspace/files?path=${encodeURIComponent(path)}${root}`);

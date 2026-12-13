@@ -24,6 +24,7 @@ import { ApplicationRuntimePanel } from '@/components/terminal/runtime-panel';
 import { ProviderReadinessPanel } from '@/components/terminal/provider-panel';
 import { XtermTerminal } from '@/components/terminal/xterm-terminal';
 import { useTerminalStore, terminalOwnerId, type TerminalPlacement } from '@/lib/terminal/store';
+import { useWorkbenchStore } from '@/lib/workbench/store';
 
 type View = 'terminal' | 'processes' | 'ports' | 'applications' | 'providers';
 
@@ -306,6 +307,9 @@ export function TerminalDock({ slot }: { slot: TerminalPlacement }) {
                 type="button"
                 onClick={() => {
                   setDetached(false);
+                  // The right dock IS the Workbench now; send the terminal there
+                  // instead of rendering a second right column.
+                  if (opt.id === 'right') useWorkbenchStore.getState().openView('terminal');
                   setPlacement(opt.id);
                 }}
                 title={opt.label}

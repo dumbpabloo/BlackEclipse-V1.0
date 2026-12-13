@@ -135,9 +135,9 @@ export function SidebarBrokerButton({
         className={cn(
           "relative shrink-0 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/50 cursor-pointer",
           variant === "launcher"
-            ? "flex h-7 w-7 items-center justify-center rounded-md"
-            : "rounded-lg p-1.5 hover:bg-accent",
-          collapsed && "flex h-9 w-9 items-center justify-center rounded-lg",
+            ? "flex h-7 w-7 items-center justify-center rounded-full"
+            : "rounded-full p-1.5 hover:bg-accent",
+          collapsed && "flex h-9 w-9 items-center justify-center rounded-full",
         )}
         title="Broker connection"
         aria-label="Broker connection"
