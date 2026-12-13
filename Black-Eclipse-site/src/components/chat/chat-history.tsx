@@ -30,6 +30,7 @@ import { MemoryActionPanel } from './memory-action-panel';
 import { CanvasInlineNotice } from '@/components/screens/canvas/canvas-banner';
 
 import { AcquisitionPanel } from './acquisition-panel';
+import { InlineNotebook } from './inline-notebook';
 import { CapabilityCard } from './capability-card';
 import { MessageRail } from './message-rail';
 import { MessageAttachments } from './message-attachments';
@@ -607,7 +608,9 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
         style={bottomInset ? { paddingBottom: bottomInset } : undefined}
         className={cn(
           'h-full w-full overflow-y-auto min-h-0 scrollbar-hide selection:bg-primary/30',
-          compact ? 'p-3 pr-1.5' : 'px-4 md:px-6 pr-6 md:pr-5 pb-6',
+          // Full-page mode keeps horizontal padding on the inner column only, so
+          // the transcript runs the full width of the chat area with breathing room.
+          compact ? 'p-3 pr-1.5' : 'pb-6',
         )}
       >
       <div ref={quoteContentRef} className="relative isolate">
@@ -625,7 +628,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
             ))}
           </div>
         ) : null}
-        <div className={compact ? 'space-y-3' : 'space-y-6'}>
+        <div className={compact ? 'space-y-3' : 'mx-auto w-full px-4 md:px-10 lg:px-14 space-y-6'}>
         {messages.map((msg, msgIndex) => {
           const working = msg.role === 'assistant' && msg.status != null && msg.status !== 'completed';
           const inCanvas = msg.role === 'assistant' && canvasMessageId != null && canvasMessageId === msg.id;
@@ -728,6 +731,13 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                   {msg.changes && msg.changes.length > 0 && (
                     <ChangeCards changes={msg.changes} compact={compact} />
                   )}
+                  {msg.notebookCells && msg.notebookCells.length > 0 ? (
+                    <InlineNotebook
+                      groupId={msg.runId ?? msg.id}
+                      turnCells={msg.notebookCells}
+                      onAskAgent={onFollowup}
+                    />
+                  ) : null}
                   {msg.content && !restatesError(msg.content, msg.error) && (
                     <div data-quotable-content className="w-full">
                       <ResponseRuntimeProvider

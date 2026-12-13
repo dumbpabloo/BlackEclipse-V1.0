@@ -181,6 +181,11 @@ export interface Message {
    */
   analysis?: unknown;
   /**
+   * Inline notebook cells authored by the agent during this turn (`notebook.cell`).
+   * Rendered directly inside the assistant message so users can edit and re-run them.
+   */
+  notebookCells?: import('@/lib/chat/notebook-types').NotebookCell[];
+  /**
    * A dataset collection this turn completed (`acquire.completed`): the pull
    * manifest (source, window, rows, completeness, licence, attribution). Absent
    * on user turns, collection-free runs and legacy rows. Narrowed by the chat

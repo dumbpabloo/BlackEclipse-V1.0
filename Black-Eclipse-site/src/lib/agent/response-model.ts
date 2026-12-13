@@ -488,6 +488,11 @@ export interface AssistantTurn {
    */
   analysis?: unknown;
   /**
+   * Inline notebook cells authored by the agent during this turn (`notebook.cell`).
+   * Rendered directly inside the assistant message, Colab-style.
+   */
+  notebookCells?: import('@/lib/chat/notebook-types').NotebookCell[];
+  /**
    * A dataset collection this turn completed (`acquire.completed`): the pull
    * manifest (source, window, rows, completeness, licence, attribution).
    * `undefined` when the turn collected nothing; narrowed by the chat surface

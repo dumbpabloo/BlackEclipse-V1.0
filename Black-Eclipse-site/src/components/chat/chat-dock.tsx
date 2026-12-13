@@ -546,6 +546,7 @@ export function ChatDock({
               images: turn.images,
               video: turn.video,
               analysis: turn.analysis,
+              notebookCells: turn.notebookCells,
               acquisition: turn.acquisition,
               codeVerification: turn.codeVerification,
               autonomy: turn.autonomy,

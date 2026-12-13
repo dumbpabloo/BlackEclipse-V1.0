@@ -48,12 +48,17 @@ export interface NotebookProvenance {
 }
 
 export type NotebookCellType = 'code' | 'markdown';
+export type NotebookCellAuthor = 'agent' | 'user';
 
 export interface NotebookCell {
   id: string;
   chatId: string;
   /** Defaults to 'code' when omitted (backward-compatible with existing notebooks). */
   cellType?: NotebookCellType;
+  /** Who authored this cell: the agent (inline in a turn) or the user. */
+  author?: NotebookCellAuthor;
+  /** The run id / turn group this cell belongs to when rendered inline in chat. */
+  groupId?: string;
   source: string;
   language: 'python';
   status: NotebookCellStatus;
@@ -66,6 +71,8 @@ export interface NotebookCell {
   figure?: NotebookFigure | null;
   provenance: 'computed';
   error?: string | null;
+  /** Optional path where the cell's model artifacts were saved in the project. */
+  savedTo?: string | null;
   chartBlockId?: string;
   /** The chart's resolved spec, passed to the program as `inputs.chart`. */
   inputs?: Record<string, unknown>;
