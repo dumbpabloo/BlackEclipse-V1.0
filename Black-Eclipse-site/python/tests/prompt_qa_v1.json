@@ -52,7 +52,7 @@
       "category": "deep-analysis",
       "prompt": "Build a full DCF valuation of Costco",
       "codeVerdict": "not_code",
-      "mode": "text",
+      "mode": "composite",
       "guides": []
     },
     {
