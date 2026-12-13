@@ -5,14 +5,20 @@ import dynamic from 'next/dynamic';
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   Code,
+  Copy,
   Download,
+  Eye,
+  EyeOff,
   FileText,
   Loader2,
   MessageSquareText,
   Play,
+  Plus,
   Trash2,
 } from '@/lib/icons';
+import { PlotlyChart, type PlotlyFigure } from '@/components/charts/plotly-chart';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n/use-t';
 import type { NotebookCell as NotebookCellModel } from '@/lib/chat/notebook-types';
@@ -150,26 +156,42 @@ export function NotebookCellView({
   index,
   total,
   busy,
+  forceCodeHidden = false,
   onChange,
   onRun,
   onMove,
   onDelete,
+  onDuplicate,
+  onInsertBelow,
   onAskAgent,
 }: {
   cell: NotebookCellModel;
   index: number;
   total: number;
   busy: boolean;
+  forceCodeHidden?: boolean;
   onChange: (id: string, source: string) => void;
   onRun: (id: string) => void;
   onMove: (id: string, direction: 'up' | 'down') => void;
   onDelete: (id: string) => void;
+  onDuplicate?: (id: string) => void;
+  onInsertBelow?: (afterId: string, cellType?: 'code' | 'markdown') => void;
   onAskAgent?: (prompt: string) => void;
 }) {
   const t = useT();
   const isMarkdown = (cell.cellType ?? 'code') === 'markdown';
   const [editingNote, setEditingNote] = useState(true);
+  const [codeHidden, setCodeHidden] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const isCodeHidden = forceCodeHidden || codeHidden;
 
+  const rawPlotly = cell.outputs?.__plotly_figures__;
+  const plotlyFigures: PlotlyFigure[] = Array.isArray(rawPlotly)
+    ? (rawPlotly.filter(
+        (item): item is PlotlyFigure =>
+          Boolean(item) && typeof item === 'object' && Array.isArray((item as PlotlyFigure).data),
+      ) as PlotlyFigure[])
+    : [];
   const rows = Object.entries(cell.outputs ?? {}).filter(([key]) => !key.startsWith('_'));
   const images = cell.artifacts.filter(
     (artifact) => artifact.downloadUrl && artifact.mimeType.toLowerCase().startsWith('image/'),
@@ -192,8 +214,13 @@ export function NotebookCellView({
   };
 
   return (
-    <article className="glass-card-subtle rounded-2xl p-3 transition-colors">
-      <header className="mb-2 flex flex-wrap items-center gap-1.5">
+    <article
+      className={cn(
+        'min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0d1016] transition-colors',
+        running && 'border-l-2 border-l-primary',
+      )}
+    >
+      <header className="flex flex-wrap items-center gap-1.5 border-b border-white/[0.06] bg-[#141820] px-2.5 py-1.5">
         {isMarkdown ? (
           <FileText size={12} className="shrink-0 text-muted-foreground" />
         ) : (
@@ -242,6 +269,51 @@ export function NotebookCellView({
               className="flex h-6 w-6 items-center justify-center rounded-lg border border-white/10 text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground cursor-pointer"
             >
               <ArrowDown size={11} />
+            </button>
+          )}
+          {!isMarkdown && (
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(cell.source);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1200);
+              }}
+              title="Copy code"
+              className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground cursor-pointer"
+            >
+              {copied ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} />}
+            </button>
+          )}
+          {onDuplicate && (
+            <button
+              type="button"
+              onClick={() => onDuplicate(cell.id)}
+              title="Duplicate cell"
+              className="rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground cursor-pointer"
+            >
+              Dup
+            </button>
+          )}
+          {onInsertBelow && (
+            <button
+              type="button"
+              onClick={() => onInsertBelow(cell.id, 'code')}
+              title="Insert code cell below"
+              className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground cursor-pointer"
+            >
+              <Plus size={11} />
+            </button>
+          )}
+          {!isMarkdown && (
+            <button
+              type="button"
+              onClick={() => setCodeHidden((prev) => !prev)}
+              title={isCodeHidden ? 'Show code' : 'Hide code'}
+              className="flex items-center gap-1 rounded-md border border-white/10 px-2 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground cursor-pointer"
+            >
+              {isCodeHidden ? <Eye size={11} /> : <EyeOff size={11} />}
+              {isCodeHidden ? 'Show' : 'Hide'}
             </button>
           )}
           {!isMarkdown && onAskAgent && (
@@ -303,8 +375,8 @@ export function NotebookCellView({
             {cell.source}
           </div>
         )
-      ) : (
-        <div className="glass-card-subtle overflow-hidden rounded-xl border border-white/10">
+      ) : !isCodeHidden ? (
+        <div className="overflow-hidden bg-[#0d1016]">
           <MonacoEditor
             value={cell.source}
             language="python"
@@ -342,10 +414,15 @@ export function NotebookCellView({
               automaticLayout: true,
               wordWrap: 'on',
               tabSize: 4,
+              scrollbar: {
+                alwaysConsumeMouseWheel: false,
+                verticalScrollbarSize: 8,
+                horizontalScrollbarSize: 8,
+              },
             }}
           />
         </div>
-      )}
+      ) : null}
 
       {cell.error ? (
         <p className="mt-2 whitespace-pre-wrap rounded-xl border border-rose-400/25 bg-rose-500/10 p-2.5 font-mono text-[10px] text-rose-200">
@@ -353,7 +430,20 @@ export function NotebookCellView({
         </p>
       ) : null}
 
-      {images.length > 0 && (
+      {plotlyFigures.length > 0 && (
+        <div className="mt-2.5 space-y-2.5">
+          {plotlyFigures.map((fig, figIdx) => (
+            <div
+              key={`${cell.id}-plotly-${figIdx}`}
+              className="overflow-hidden rounded-xl border border-white/10 bg-[#111318] p-2"
+            >
+              <PlotlyChart figure={fig} preserveColors height={380} />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {plotlyFigures.length === 0 && images.length > 0 && (
         <div className="mt-2.5 space-y-2">
           {images.map((artifact) => (
             <figure key={artifact.id ?? artifact.name} className="glass-card-subtle rounded-xl p-2">
