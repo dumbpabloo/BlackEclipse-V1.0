@@ -80,7 +80,9 @@ export function useSidebarKeybinds(onNavigate: (tab: AppTab) => void, activeTab?
     const onKeyDown = (event: KeyboardEvent) => {
       if (!useKeyboardShortcutsStore.getState().helpOpen && canHandleKeyboardEvent(event) && isSidebarToggleShortcut(event)) {
         event.preventDefault();
-        useSidebarConfigStore.getState().toggleCollapsed();
+        // Fully hide/reveal the sidebar (never a half-collapsed rail). From
+        // focus mode this also leaves the zen view.
+        useSidebarConfigStore.getState().toggleSidebar();
         return;
       }
       // Dedicated modes (bots / graph) mirror the switcher click and open their

@@ -1177,13 +1177,13 @@ html:not(.dark) .quote-chip {
 .nav-menu-glass {
   background: rgb(var(--sidebar-rgb, 26 26 30) / var(--sidebar-opacity, 0.55));
   backdrop-filter: blur(var(--sidebar-blur, 34px)) saturate(1.25);
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  /* No outline: the sidebar rail and this menu are deliberately borderless. */
+  border: none;
   border-radius: 14px;
   box-shadow: var(--glass-shadow, 0 24px 70px rgba(0, 0, 0, 0.60)), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 html:not(.dark) .nav-menu-glass {
   background: rgba(255, 255, 255, 0.85);
-  border-color: rgba(0, 0, 0, 0.08);
   box-shadow: var(--glass-shadow, 0 24px 70px rgba(0, 0, 0, 0.60)), inset 0 1px 0 rgba(255, 255, 255, 0.60);
 }
 /* Compact selects in the chat-history controls (sort / tag filter) â€” the shared
@@ -1468,11 +1468,14 @@ html:not(.dark).theme-glass-off .glass-card,html:not(.dark).theme-glass-off .gla
 .sidebar-root {
   background: rgb(var(--sidebar-rgb, 26 26 30) / var(--sidebar-opacity, 0.55));
   backdrop-filter: blur(var(--sidebar-blur, 34px)) saturate(1.25);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35), inset -1px 0 0 rgba(255, 255, 255, 0.06);
+  /* No right-edge hairline: the rail sits on the page with no divider stroke
+   * (`border-r-0` + `border: none` were already set; the inset shadow was the
+   * line still visible on the right side). */
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
 }
 html:not(.dark) .sidebar-root {
   background: rgba(255, 255, 255, 0.85);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.10), inset -1px 0 0 rgba(0, 0, 0, 0.06);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.10);
 }
 /* The generic glass override / glass-off rules target `.glass-card-strong`
  * (which the rail also carries) with `!important`, so mirror them here to keep
