@@ -29,7 +29,7 @@ import { useBotGroupsStore, useHydrateBotGroups } from '@/lib/bots/groups-store'
 import { BOTS_FONT_SCALE_OPTIONS, useBotsAppearanceStore, useHydrateBotsAppearance } from '@/lib/bots/appearance';
 import { useWorkspaceStore } from '@/lib/agent-workspace/store';
 import { duplicateBot } from '@/lib/bots/duplicate';
-import { importBotInput } from '@/lib/bots/transfer';
+import { importBotInput, downloadBot } from '@/lib/bots/transfer';
 import { forgetBotLocally, forgetBotMemory } from '@/lib/bots/purge';
 import { botMatchesSearch, executionLabel, isTerminalExecution } from '@/lib/bots/state';
 import { archiveAutomation, createAutomation, deleteAutomation, updateAutomation } from '@/lib/harness/clients/automation-browser';
@@ -535,6 +535,9 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => void duplicate(bot)}>
                       <Copy size={14} /> {t('bots.duplicate')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => downloadBot(bot)}>
+                      <Download size={14} /> {t('bots.export')}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => void archive(bot)}>
                       <Archive size={14} /> {t('bots.archive')}
