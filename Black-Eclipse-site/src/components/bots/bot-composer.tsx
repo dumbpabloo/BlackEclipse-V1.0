@@ -13,6 +13,8 @@ import { ArrowUp, ChevronDown, FileText, Loader2, Paperclip, Pause, X } from '@/
 import { ApprovalCard } from '@/components/chat/approval-card';
 import { ClarificationCard } from '@/components/chat/clarification-card';
 import { TradeApprovalBanner } from '@/components/chat/trade-approval-banner';
+import { VoiceInputButton } from '@/components/chat/voice-input-button';
+import { insertTranscript, type TextSelection } from '@/lib/voice/insert';
 import type { PendingApproval, PendingClarification } from '@/lib/agent/response-model';
 import type { SessionFile } from '@/lib/chat/session-types';
 import type { QueuedTurn } from '@/lib/bots/queue-store';
@@ -69,6 +71,7 @@ export function BotComposer({
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
   const [shift, setShift] = useState(false);
+  const voiceSelection = useRef<TextSelection | null>(null);
   const rootRef = useCallback((el: HTMLDivElement | null) => {
     setAnchor(el);
   }, []);
@@ -95,6 +98,28 @@ export function BotComposer({
   }, []);
 
   const nextQueued = queued[0];
+
+  // Dictation lands at the caret (or replaces the selection), exactly like the
+  // main chat composer, so a transcript never overwrites what was typed.
+  const captureVoiceSelection = useCallback(() => {
+    const el = textareaRef.current;
+    voiceSelection.current = el
+      ? { start: el.selectionStart ?? el.value.length, end: el.selectionEnd ?? el.value.length }
+      : null;
+  }, []);
+
+  const insertVoiceText = useCallback((text: string) => {
+    const result = insertTranscript(input, text, voiceSelection.current ?? undefined);
+    voiceSelection.current = null;
+    onInput(result.value);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      const caret = Math.min(result.caret, el.value.length);
+      el.setSelectionRange(caret, caret);
+    });
+  }, [input, onInput]);
 
   return (
     <div ref={rootRef} className="border-t border-border/10 p-3">
@@ -227,6 +252,12 @@ export function BotComposer({
             aria-label={t('bots.composer.placeholder', { name: botName })}
             wrap={input.length === 0 ? 'off' : 'soft'}
             className="chat-composer-scroll min-h-9 min-w-0 flex-1 resize-none self-center overflow-y-auto border-0 bg-transparent px-2 py-1.5 text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus:outline-none focus:ring-0"
+          />
+          <VoiceInputButton
+            onTranscript={insertVoiceText}
+            onStart={captureVoiceSelection}
+            className="h-8 w-8"
+            iconSize={15}
           />
           <button
             type="button"
