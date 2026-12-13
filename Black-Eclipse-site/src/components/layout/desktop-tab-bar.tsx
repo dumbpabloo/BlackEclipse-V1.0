@@ -31,9 +31,12 @@ import {
   ListChecks,
   Minus,
   Palette,
+  PanelLeft,
+  PanelRight,
   Plus,
   Settings,
   Square,
+  Terminal,
   X,
   type LucideIcon,
 } from '@/lib/icons';
@@ -67,7 +70,9 @@ import {
   type DesktopTab,
 } from '@/lib/desktop/tabs';
 import { useSidebarConfigStore } from '@/lib/sidebar/store';
+import { useWorkbenchStore, useHydrateWorkbench } from '@/lib/workbench/store';
 import { UpdateButton } from '@/components/layout/update-button';
+import { NotificationCenter } from '@/components/layout/notification-center';
 
 interface TabMeta {
   label: string;
@@ -222,6 +227,17 @@ export function DesktopTabBar({
   ]);
   const [activeId, setActiveId] = useState(bootId.current);
   const [dragging, setDragging] = useState<string | null>(null);
+  // Sidebar visibility is one shared control: focus mode and the fully-hidden
+  // state both unmount it, and this title-bar button is the way back in.
+  const collapsed = useSidebarConfigStore((s) => s.collapsed);
+  const focusMode = useSidebarConfigStore((s) => s.focusMode);
+  const toggleSidebar = useSidebarConfigStore((s) => s.toggleSidebar);
+  const sidebarVisible = !collapsed && !focusMode;
+  // The Workbench launcher is the shell's right column; this button is its
+  // title-bar door (Ctrl+Alt+B is the keyboard equivalent).
+  useHydrateWorkbench();
+  const workbenchOpen = useWorkbenchStore((s) => s.open);
+  const toggleWorkbench = useWorkbenchStore((s) => s.toggle);
   const tabListRef = useRef<HTMLDivElement>(null);
   // Pointer-based reorder. HTML5 drag-and-drop is the fragile path inside the
   // Tauri shell (WebView2 replaces the page's drag handler with Tauri's file-drop
@@ -638,6 +654,22 @@ export function DesktopTabBar({
         windowAction('toggle-maximize');
       }}
     >
+      <button
+        type="button"
+        data-be-no-drag=""
+        onClick={toggleSidebar}
+        aria-label={sidebarVisible ? 'Hide sidebar' : 'Show sidebar'}
+        aria-pressed={sidebarVisible}
+        title={sidebarVisible ? 'Hide sidebar (Ctrl+B)' : 'Show sidebar (Ctrl+B)'}
+        className={cn(
+          'my-1 mr-0.5 grid h-8 w-9 shrink-0 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-1 focus-visible:ring-white/20',
+          sidebarVisible
+            ? 'text-foreground bg-white/[0.06]'
+            : 'text-muted-foreground hover:bg-white/[0.06] hover:text-foreground',
+        )}
+      >
+        <PanelLeft size={15} />
+      </button>
       <div
         ref={tabListRef}
         role="tablist"
@@ -825,14 +857,22 @@ export function DesktopTabBar({
         </button>
       </div>
 
-      <div data-be-no-drag="" className="flex shrink-0 items-stretch">
+      <div data-be-no-drag="" className="flex shrink-0 items-center gap-1 pr-1">
+        <WorkbenchButton />
         <UpdateButton />
+        {/* Terminal shortcut — opens the Workbench Terminal view (the right
+            sidebar), matching the menu. Bottom/full placements remain available
+            from the terminal's own controls and the keyboard chord.
+            Order is fixed so the bell never shifts. Every control shares one
+            circular geometry. */}
+        <TerminalButton />
+        <NotificationCenter />
         <button
           type="button"
           aria-label="Minimize window"
           title="Minimize"
           onClick={() => windowAction('minimize')}
-          className="grid w-11 place-items-center text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground"
+          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground"
         >
           <Minus size={14} />
         </button>
@@ -841,7 +881,7 @@ export function DesktopTabBar({
           aria-label="Maximize or restore window"
           title="Maximize / restore"
           onClick={() => windowAction('toggle-maximize')}
-          className="grid w-11 place-items-center text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground"
+          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground"
         >
           <Square size={10} />
         </button>
@@ -850,11 +890,66 @@ export function DesktopTabBar({
           aria-label="Close window"
           title="Close"
           onClick={() => windowAction('close')}
-          className="grid w-11 place-items-center text-muted-foreground transition-colors hover:bg-[#e81123] hover:text-white"
+          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-[#e81123] hover:text-white"
         >
           <X size={14} />
         </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Workbench launcher toggle, in the title bar. Opens the right sidebar on its
+ * menu; Ctrl+Alt+B is the keyboard equivalent.
+ */
+function WorkbenchButton() {
+  const open = useWorkbenchStore((s) => s.open);
+  const toggle = useWorkbenchStore((s) => s.toggle);
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label="Toggle Workbench"
+      aria-pressed={open}
+      title="Workbench (Ctrl+Alt+B)"
+      className={cn(
+        'grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors',
+        open
+          ? 'bg-white/[0.08] text-primary'
+          : 'text-muted-foreground hover:bg-white/[0.08] hover:text-foreground',
+      )}
+    >
+      <PanelRight size={14} />
+    </button>
+  );
+}
+
+/**
+ * Terminal shortcut in the title bar: opens the Workbench's Terminal view. The
+ * old right-docked terminal column is gone — the workbench IS the right dock.
+ */
+function TerminalButton() {
+  const open = useWorkbenchStore((s) => s.open);
+  const view = useWorkbenchStore((s) => s.view);
+  const openView = useWorkbenchStore((s) => s.openView);
+  const setOpen = useWorkbenchStore((s) => s.setOpen);
+  const active = open && view === 'terminal';
+  return (
+    <button
+      type="button"
+      onClick={() => (active ? setOpen(false) : openView('terminal'))}
+      aria-label="Toggle terminal"
+      aria-pressed={active}
+      title="Terminal (Ctrl/Cmd + `)"
+      className={cn(
+        'grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors',
+        active
+          ? 'bg-white/[0.08] text-primary'
+          : 'text-muted-foreground hover:bg-white/[0.08] hover:text-foreground',
+      )}
+    >
+      <Terminal size={14} />
+    </button>
   );
 }
