@@ -38,6 +38,8 @@ export interface PlotlyChartProps {
   figure?: PlotlyFigure | null;
   /** The drawn picture, shown while the chart loads (or if it cannot). */
   fallbackSrc?: string | null;
+  /** When true, render the Plotly figure's native colors/template verbatim (Jupyter mode). */
+  preserveColors?: boolean;
   height?: number;
   className?: string;
   alt?: string;
@@ -57,6 +59,7 @@ type PlotlyGlobal = {
   relayout?: (element: HTMLElement, update: Record<string, unknown>) => Promise<unknown>;
   toImage?: (element: HTMLElement, opts?: Record<string, unknown>) => Promise<string>;
   purge?: (element: HTMLElement) => void;
+  Plots?: { resize?: (element: HTMLElement) => void };
 };
 
 type Vec3 = { x: number; y: number; z: number };
@@ -98,15 +101,15 @@ export function layoutWithSceneOrbit(
   };
 }
 
-const PLOTLY_CONFIG = {  // The library's own modebar is a dark pill that floats over the chart. Eclipse
-  // draws its own frosted toolbar (zoom / reset / save) instead, so the native
-  // one is off — no black bar on the picture.
-  displayModeBar: false,
+const PLOTLY_CONFIG = {
+  // Native Plotly interactive modebar on hover (Box Zoom, Pan, Zoom In/Out,
+  // Autoscale, Reset Axes, Download PNG) — reliable across every trace type.
+  displayModeBar: 'hover',
   displaylogo: false,
   responsive: true,
-  scrollZoom: true,
+  scrollZoom: false,
   doubleClick: 'reset',
-  modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d'],
+  modeBarButtonsToRemove: ['select2d', 'lasso2d', 'sendDataToCloud'],
   toImageButtonOptions: { format: 'png', scale: 2 },
 };
 
@@ -174,6 +177,7 @@ function onIdle(run: () => void): () => void {
 export function PlotlyChart({
   figure,
   fallbackSrc,
+  preserveColors = false,
   height = 320,
   className,
   alt,
@@ -188,7 +192,10 @@ export function PlotlyChart({
   // The user's chart colours (Settings › General › Charts). Applied HERE so a
   // colour change repaints instantly and never needs a redraw by the runtime.
   const palette = useChartPalette();
-  const styled = useMemo(() => applyChartPalette(figure, palette), [figure, palette]);
+  const styled = useMemo(
+    () => (preserveColors ? figure : applyChartPalette(figure, palette)),
+    [figure, palette, preserveColors],
+  );
 
   useEffect(() => {
     const host = hostRef.current;
@@ -213,9 +220,16 @@ export function PlotlyChart({
     const host = hostRef.current;
     if (!host || !styled || !visible) return;
     let cancelled = false;
-    let cancelIdle: (() => void) | null = null;
+
+    let rafId: number | null = null;
 
     const draw = () => {
+      if (cancelled) return;
+      const measuredWidth = host.clientWidth;
+      if (measuredWidth <= 0) {
+        rafId = window.requestAnimationFrame(draw);
+        return;
+      }
       setState((current) => (current === 'ready' ? current : 'loading'));
       loadPlotly()
         .then(async (Plotly) => {
@@ -224,13 +238,18 @@ export function PlotlyChart({
             setState('unavailable');
             return;
           }
+          const baseLayout = (styled.layout ?? {}) as Record<string, unknown>;
           const layout = layoutWithSceneOrbit(
-            { ...(styled.layout ?? {}), autosize: true, height },
+            {
+              ...baseLayout,
+              autosize: true,
+              width: host.clientWidth || measuredWidth,
+              height,
+              dragmode: baseLayout.dragmode ?? 'zoom',
+            },
             styled.data,
           );
           try {
-            // A colour-only change must not blink: react() reuses the drawn
-            // chart (and keeps the user's zoom); newPlot() is the first draw.
             if (drawnRef.current && Plotly.react) {
               await Plotly.react(host, styled.data ?? [], layout, PLOTLY_CONFIG);
             } else {
@@ -247,11 +266,26 @@ export function PlotlyChart({
         });
     };
 
-    cancelIdle = onIdle(draw);
+    draw();
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            if (drawnRef.current && hostRef.current && hostRef.current.clientWidth > 0) {
+              try {
+                window.Plotly?.Plots?.resize?.(hostRef.current);
+              } catch {
+                // ignore transient resize errors
+              }
+            }
+          })
+        : null;
+    resizeObserver?.observe(host);
 
     return () => {
       cancelled = true;
-      cancelIdle?.();
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
     };
   }, [styled, height, visible]);
 
@@ -320,35 +354,31 @@ export function PlotlyChart({
     [is3d],
   );
 
-  /** Put the chart back exactly as the engine authored it (axes or camera). */
+  /** Put the chart back to full autorange (or initial 3D camera). */
   const resetView = useCallback(() => {
     const host = hostRef.current as PlotlyHost | null;
     const Plotly = window.Plotly;
     if (!host || !Plotly || !styled) return;
     try {
-      if (Plotly.react) {
-        void Plotly.react(
-          host,
-          styled.data ?? [],
-          layoutWithSceneOrbit(
-            { ...(styled.layout ?? {}), autosize: true, height },
-            styled.data,
-          ),
-          PLOTLY_CONFIG,
-        );
-        return;
-      }
       const update: Record<string, unknown> = {};
       for (const [key, raw] of Object.entries(host._fullLayout ?? {})) {
         if (!/^[xy]axis\d*$/.test(key)) continue;
         if (!(raw as PlotlyAxis).fixedrange) update[`${key}.autorange`] = true;
       }
-      if (is3d) update['scene.camera'] = (styled.layout?.scene as { camera?: unknown } | undefined)?.camera;
-      if (Object.keys(update).length > 0) void Plotly.relayout?.(host, update);
+      if (is3d) {
+        update['scene.camera'] =
+          (styled.layout?.scene as { camera?: unknown } | undefined)?.camera ?? {
+            eye: { x: 1.25, y: 1.25, z: 1.25 },
+          };
+      }
+      if (Object.keys(update).length > 0 && Plotly.relayout) {
+        void Plotly.relayout(host, update);
+      }
+      Plotly.Plots?.resize?.(host);
     } catch {
       // A chart that cannot be reset keeps its current view.
     }
-  }, [styled, height, is3d]);
+  }, [styled, is3d]);
 
   /** Save the chart exactly as it looks now (the user's colours included). */
   const downloadPng = useCallback(() => {
@@ -391,7 +421,8 @@ export function PlotlyChart({
     );
   }
 
-  const showPicture = state !== 'ready' && Boolean(fallbackSrc);
+  // Never paint a background PNG behind a live Plotly figure.
+  const showPicture = false;
 
   return (
     <div className={cn('w-full', className)}>
@@ -410,6 +441,11 @@ export function PlotlyChart({
           )}
           data-testid="plotly-chart"
         />
+        {(state === 'loading' || state === 'idle') && !showPicture && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl bg-[#111318]">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/15 border-t-primary" />
+          </div>
+        )}
         {showPicture && (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img

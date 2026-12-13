@@ -44,9 +44,9 @@ def _dash(style: Optional[str]) -> Optional[str]:
     return {"solid": "solid", "dashed": "dash", "dotted": "dot"}.get(style or "solid", "solid")
 
 
-def _heat_scale(theme: ChartTheme) -> list[list[Any]]:
-    """A neutral (low → high) scale, so a heatmap never invents a hue meaning."""
-    return [[0.0, theme.heat_low], [0.5, theme.surface or "rgba(0,0,0,0)"], [1.0, theme.heat_high]]
+def _heat_scale(theme: ChartTheme) -> str:
+    """Use authentic Plotly scientific RdBu colorscale for heatmaps/contours."""
+    return "RdBu"
 
 
 def _x_values(mark: ChartMark, count: int) -> list[Any]:
@@ -58,6 +58,7 @@ def _x_values(mark: ChartMark, count: int) -> list[Any]:
 def _axis_layout(title: Optional[str] = None, **over: Any) -> dict[str, Any]:
     layout: dict[str, Any] = {
         "showgrid": True,
+        "automargin": True,
         "gridcolor": GRID,
         "zerolinecolor": GRID,
         "linecolor": GRID,
@@ -82,17 +83,18 @@ def _axis_layout(title: Optional[str] = None, **over: Any) -> dict[str, Any]:
 
 
 def _base_layout(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
-    """The layout: the app's ink, a TRANSPARENT background, the app's fonts."""
+    """The layout: authentic plotly_dark colorway, transparent background, monospace ticks."""
     return {
         "paper_bgcolor": "rgba(0,0,0,0)",
         "plot_bgcolor": "rgba(0,0,0,0)",
+        "colorway": list(theme.palette),
         "font": {"color": INK, "family": "ui-monospace, SFMono-Regular, Menlo, monospace", "size": 12},
         "title": (
             {"text": spec.title, "font": {"color": INK, "size": 15}, "x": 0, "xanchor": "left"}
             if spec.title
             else None
         ),
-        "margin": {"l": 62, "r": 18, "t": 44 if spec.title else 18, "b": 44},
+        "margin": {"l": 56, "r": 28, "t": 48 if spec.title else 24, "b": 48},
         "hoverlabel": {
             "bgcolor": "rgba(18,18,20,0.92)",
             "bordercolor": "rgba(255,255,255,0.14)",
@@ -105,7 +107,7 @@ def _base_layout(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
         "hovermode": "x unified",
         "hoverdistance": 20,
         "spikedistance": -1,
-        "dragmode": "pan",
+        "dragmode": "zoom",
         "xaxis": _axis_layout(spec.x_label),
         "yaxis": _axis_layout(spec.y_label),
     }

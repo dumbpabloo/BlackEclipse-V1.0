@@ -14,6 +14,7 @@ import { create } from 'zustand';
 
 export type WorkbenchView =
   | 'launcher'
+  | 'notebook'
   | 'review'
   | 'terminal'
   | 'files'
@@ -31,6 +32,7 @@ export const WORKBENCH_DEFAULT_WIDTH = 400;
 
 const ALL_VIEWS: readonly WorkbenchView[] = [
   'launcher',
+  'notebook',
   'review',
   'terminal',
   'files',

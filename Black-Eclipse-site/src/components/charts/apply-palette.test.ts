@@ -13,27 +13,35 @@ function figure(data: Array<Record<string, unknown>>) {
 }
 
 describe('applyChartPalette', () => {
-  it('paints lines with the user palette in order, wrapping the ramp', () => {
+  it('paints uncoloured lines with the user palette in order, wrapping the ramp', () => {
     const styled = applyChartPalette(
       figure([
-        { type: 'scatter', mode: 'lines', line: { color: '#0ea5e9', width: 2 } },
-        { type: 'scatter', mode: 'lines', line: { color: '#a78bfa', width: 2 } },
-        { type: 'scatter', mode: 'lines', line: { color: '#22c55e', width: 2 } },
-        { type: 'scatter', mode: 'lines', line: { color: '#f59e0b', width: 2 } },
+        { type: 'scatter', mode: 'lines' },
+        { type: 'scatter', mode: 'lines' },
+        { type: 'scatter', mode: 'lines' },
+        { type: 'scatter', mode: 'lines' },
       ]),
       palette,
     );
-    expect(styled!.data.map((t) => t.line)).toEqual([
-      { color: '#fafafa', width: 2 },
-      { color: '#a1a1aa', width: 2 },
-      { color: '#52525b', width: 2 },
-      { color: '#fafafa', width: 2 },
+    expect(styled!.data.map((t) => (t.line as { color: string }).color)).toEqual([
+      '#fafafa',
+      '#a1a1aa',
+      '#52525b',
+      '#fafafa',
     ]);
   });
 
-  it('recolours the area fill from the same series colour', () => {
+  it('keeps a colour the figure author chose (e.g. an authentic Plotly palette)', () => {
     const styled = applyChartPalette(
-      figure([{ type: 'scatter', mode: 'lines', fill: 'tozeroy', line: { color: '#0ea5e9' } }]),
+      figure([{ type: 'scatter', mode: 'lines', line: { color: '#0ea5e9', width: 2 } }]),
+      palette,
+    );
+    expect(styled!.data[0].line).toEqual({ color: '#0ea5e9', width: 2 });
+  });
+
+  it('recolours the area fill from the series colour it just painted', () => {
+    const styled = applyChartPalette(
+      figure([{ type: 'scatter', mode: 'lines', fill: 'tozeroy' }]),
       palette,
     );
     expect(styled!.data[0].fillcolor).toBe(withAlpha('#fafafa', 0.22));
@@ -45,13 +53,18 @@ describe('applyChartPalette', () => {
     expect(styled!.data[0].decreasing).toEqual({ line: { color: '#333333' } });
   });
 
-  it('gives a heatmap the neutral scale instead of a hue', () => {
-    const styled = applyChartPalette(figure([{ type: 'heatmap', colorscale: 'RdBu' }]), palette);
+  it('gives an uncoloured heatmap the neutral scale instead of a hue', () => {
+    const styled = applyChartPalette(figure([{ type: 'heatmap' }]), palette);
     expect(styled!.data[0].colorscale).toEqual([
       [0, '#555555'],
       [0.5, '#222222'],
       [1, '#eeeeee'],
     ]);
+  });
+
+  it('preserves an explicit scientific colorscale', () => {
+    const styled = applyChartPalette(figure([{ type: 'heatmap', colorscale: 'RdBu' }]), palette);
+    expect(styled!.data[0].colorscale).toBe('RdBu');
   });
 
   it('cycles pie slices and leaves the layout untouched', () => {
