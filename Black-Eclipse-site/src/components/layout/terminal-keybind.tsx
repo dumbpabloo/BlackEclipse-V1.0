@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useTerminalStore } from '@/lib/terminal/store';
+import { useWorkbenchStore } from '@/lib/workbench/store';
 
 /** Fire once per page: fetch the terminal JS + the runtime so the shell opens
  *  instantly when the user asks for it. Idempotent and best-effort. */
@@ -49,6 +50,7 @@ export function isTerminalShortcut(
 
 export function TerminalKeybind() {
   const toggle = useTerminalStore((s) => s.toggle);
+  const placement = useTerminalStore((s) => s.placement);
 
   // Prewarm once per page load, well after the shell is interactive. This
   // import pulls xterm AND asks the front door to wake the Python runtime, so
@@ -69,12 +71,20 @@ export function TerminalKeybind() {
       // Take the key before the browser or a focused terminal sees it.
       event.preventDefault();
       event.stopPropagation();
+      // The right placement lives in the Workbench now. Toggle that panel
+      // rather than flipping a terminal store that would render no column.
+      if (placement === 'right') {
+        const workbench = useWorkbenchStore.getState();
+        if (workbench.open && workbench.view === 'terminal') workbench.setOpen(false);
+        else workbench.openView('terminal');
+        return;
+      }
       toggle();
     };
     // Capture phase, so nothing else can consume it first.
     window.addEventListener('keydown', onKeyDown, { capture: true });
     return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
-  }, [toggle]);
+  }, [placement, toggle]);
 
   return null;
 }
