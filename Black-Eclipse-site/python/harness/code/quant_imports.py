@@ -46,6 +46,9 @@ SANDBOX_QUANT_ALLOWLIST: tuple[str, ...] = (
     "empyrical", "vectorbt", "backtesting", "backtrader", "QuantLib", "sympy",
     "pandas_ta_classic", "talib", "numba", "bottleneck", "pandera",
     "mlfinpy", "tulipy",
+    # The inline notebook's model-building stack (lightgbm/xgboost load a DLL
+    # through ctypes and sklearn's threadpoolctl does too, so they must preload).
+    "sklearn", "lightgbm", "xgboost", "joblib",
 )
 
 

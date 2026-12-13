@@ -97,6 +97,9 @@ _SIMULATION_TERMS = (
     "walk-forward", "walkforward", "walk forward", "optimize", "optimise",
     "optimization", "optimisation", "stress test", "stress-test", "sensitivity",
     "projection", "if i change", "if we change", "if you change",
+    "what happens if", "calculator", "interactive", "slider", "sliders",
+    "explorer", "dcf", "compound interest", "break-even", "breakeven",
+    "payoff", "risk/reward",
     # Quant research: model construction, validation and prediction are
     # parameter-driven computations, not prose answers.
     "quant", "quantitative", "quant model", "trading model", "alpha model",
@@ -113,6 +116,12 @@ _VISUALIZATION_TERMS = (
     "distribution", "drawdown", "equity curve", "time series", "timeseries",
     "trend", "trends", "visualize", "visualise", "breakdown", "ranking",
     "leaderboard", "allocation", "exposure", "performance",
+    # Natural analytical & visual requests: users shouldn't have to say "chart"
+    # to get a visual answer when asking for analysis, financials or visuals.
+    "analyze", "analyse", "analysis", "fundamentals", "financials",
+    "valuation", "earnings", "dashboard", "metrics", "ratios",
+    "balance sheet", "cash flow", "price history", "candlestick", "ohlcv",
+    "draw", "diagram", "visual", "3d", "model3d", "infographic",
     # Quant research views: factor/quantile/rolling outputs are data to see.
     "alpha decay", "factor exposure", "factor returns", "quantile",
     "rolling volatility", "rolling correlation", "risk contribution",
@@ -125,7 +134,9 @@ _VISUALIZATION_TERMS = (
 _EXPLANATION_TERMS = (
     "explain", "explanation", "teach me", "teach", "tutorial", "walk me through",
     "walk through", "difference between", "help me understand", "how does",
-    "how do", "learn", "learning", "roadmap", "curriculum", "study plan",
+    "how do", "how it works", "break down", "deep dive", "anatomy",
+    "mechanism", "architecture", "learn", "learning", "roadmap", "curriculum",
+    "study plan",
 )
 
 # A learning request is an explanation whose best shape is `learning_map`.
@@ -234,28 +245,30 @@ def _history_before(history: Optional[list[Any]]) -> Optional[list[Any]]:
 def _suggested_blocks(mode: str, learning: bool) -> tuple[str, ...]:
     if mode == "explanation":
         if learning:
-            return ("learning_map", "stepper", "details", "diagram", "comparison_grid")
-        return ("stepper", "details", "comparison_grid", "diagram", "callout")
+            return ("learning_map", "stepper", "details", "diagram", "anatomy", "comparison_grid")
+        return ("stepper", "details", "comparison_grid", "diagram", "anatomy", "mermaid", "callout")
     if mode == "visualization":
-        return ("chart", "financial_chart", "metric_grid", "data_table", "citations")
+        return ("chart", "financial_chart", "metric_grid", "stat_hero", "gauge", "ranked_list", "data_table", "model3d", "citations")
     if mode == "simulation":
         return ("chart", "metric_grid", "controls", "simulation", "key_value")
     if mode == "workflow":
         return ("workflow", "flow", "node_graph", "timeline", "stepper")
     if mode == "composite":
-        return ("markdown", "chart", "data_table", "controls", "citations")
+        return ("markdown", "chart", "metric_grid", "data_table", "controls", "anatomy", "citations")
     return ()
 
 
-def _directive_body(mode: str, learning: bool) -> str:
+def _directive_body(mode: str, learning: bool, confidence: Confidence = "certain") -> str:
     """The mode's one-paragraph guidance (kept in one place, easy to review)."""
     if mode == "explanation":
         base = (
-            "present an INTERACTIVE EXPLANATION. Prefer `stepper` for ordered "
-            "steps, `details` for expandable depth, `comparison_grid` for "
-            "side-by-side options and `diagram`/`node_graph` when a picture "
-            "clarifies; keep connected prose in ONE markdown block. Add a "
-            "`chart` only if it genuinely clarifies."
+            "present an INTERACTIVE EXPLANATION automatically in an "
+            "`eclipse-response` block — do not wait for the user to ask you to "
+            "'show' it. Prefer `stepper` for ordered steps, `details` for "
+            "expandable depth, `comparison_grid` for side-by-side options, "
+            "`anatomy` for interactive mechanisms, and `diagram`/`mermaid`/"
+            "`node_graph` when a picture clarifies; keep connected prose in "
+            "ONE markdown block. Add a `chart` or `simulation` if it clarifies."
         )
         if learning:
             base += (
@@ -266,12 +279,15 @@ def _directive_body(mode: str, learning: bool) -> str:
         return base
     if mode == "visualization":
         return (
-            "present a DATA VISUALIZATION. Retrieve the real values with tools "
-            "FIRST, then DRAW them with a `chart` block (or `financial_chart` for "
-            "a symbol the user named); a `metric_grid` carries the headline "
-            "numbers beside it and `data_table` only the rows that were asked "
-            "for. Every number must come from a tool result you hold or "
-            "be marked `unavailable`. A price/OHLCV chart is a `chart` block with "
+            "present a DATA VISUALIZATION automatically in an `eclipse-response` "
+            "block — do not wait for the user to ask you to 'show' it. Retrieve "
+            "the real values with tools FIRST, then DRAW them with a `chart` "
+            "block (or `financial_chart` for a symbol the user named, or "
+            "`model3d` for a 3D surface/object); pair `metric_grid`, `stat_hero`, "
+            "`gauge` or `ranked_list` for headline numbers beside it and "
+            "`data_table` only for rows that were asked for. Every number must "
+            "come from a tool result you hold or be marked `unavailable`. A "
+            "price/OHLCV chart is a `chart` block with "
             "`chartType: \"candlestick\"` and one [open, high, low, close] point "
             "per bar. "
             "Carry the source and as-of where relevant. "
@@ -280,30 +296,45 @@ def _directive_body(mode: str, learning: bool) -> str:
         )
     if mode == "simulation":
         return (
-            "present an INTERACTIVE SIMULATION. A backtest is shown as its "
-            "equity curve and drawdown in a `chart` block, with the headline "
-            "metrics in `metric_grid` and its parameters in `controls` — never a "
-            "table of trades. For a simple, trusted formula the user should drive "
-            "(e.g. a risk/reward or break-even explorer) use a `simulation` block "
-            "— it computes a result locally and is always labelled illustrative. "
-            "Ground the parameters in the quant/backtest tools; NEVER imply a "
-            "real backtest re-ran when only illustrative values changed — route "
-            "any real run through the backtest tools."
+            "present an INTERACTIVE SIMULATION automatically in an "
+            "`eclipse-response` block — do not wait for the user to ask you to "
+            "'show' it. A backtest is shown as its equity curve and drawdown in "
+            "a `chart` block, with the headline metrics in `metric_grid` and its "
+            "parameters in `controls` — never a table of trades. For a simple, "
+            "trusted formula the user should drive (e.g. a risk/reward, DCF or "
+            "break-even explorer) use a `simulation` block — it computes a "
+            "result locally and is always labelled illustrative. Ground the "
+            "parameters in the quant/backtest tools; NEVER imply a real backtest "
+            "re-ran when only illustrative values changed — route any real run "
+            "through the backtest tools."
         )
     if mode == "workflow":
         return (
-            "present a WORKFLOW / AGENT VISUALIZATION. Show the process with "
-            "`workflow` (linear stages), `flow`/`node_graph` (branching / "
-            "dependencies) and `timeline`/`stepper` for execution state; map each "
-            "node to real tool calls or plan steps you observed, and mark what "
-            "you could not see instead of inventing it."
+            "present a WORKFLOW / AGENT VISUALIZATION automatically in an "
+            "`eclipse-response` block. Show the process with `workflow` (linear "
+            "stages), `flow`/`node_graph` (branching / dependencies) and "
+            "`timeline`/`stepper` for execution state; map each node to real "
+            "tool calls or plan steps you observed, and mark what you could not "
+            "see instead of inventing it."
         )
     if mode == "composite":
         return (
-            "present a COMPOSITE ANSWER. Lead with a short markdown answer, then "
-            "the minimal set of blocks that add value (chart / table / controls / "
-            "evidence); keep all connected prose in ONE markdown block and do not "
-            "restate it. Every number still needs a tool result or `unavailable`."
+            "present a COMPOSITE ANSWER automatically in an `eclipse-response` "
+            "block. Lead with a short markdown answer, then the minimal set of "
+            "blocks that add value (chart / metric_grid / table / controls / "
+            "anatomy / evidence); keep all connected prose in ONE markdown block "
+            "and do not restate it. Every number still needs a tool result or "
+            "`unavailable`."
+        )
+    if confidence == "unsure":
+        return (
+            "choose the clearest presentation automatically. For a simple fact "
+            "or short reply, answer in clear PROSE. Whenever your tool results "
+            "or explanation include real numbers, series, comparisons, steps, "
+            "mechanisms or interactive parameters, PROACTIVELY emit an "
+            "`eclipse-response` block (chart, metric_grid, stat_hero, diagram, "
+            "anatomy, simulation, stepper) without waiting for the user to ask "
+            "you to 'show' it."
         )
     return (
         "answer in clear PROSE. Do NOT emit an eclipse-response fence unless the "
@@ -314,7 +345,7 @@ def _directive_body(mode: str, learning: bool) -> str:
 
 def response_mode_prompt_block(plan: ResponsePlan) -> str:
     """Render a plan as the prompt directive appended to the system head."""
-    body = _directive_body(plan.mode, plan.learning)
+    body = _directive_body(plan.mode, plan.learning, plan.confidence)
     lines = [
         "## Response plan (presentation guidance, chosen by the orchestrator)",
         f"Mode: {plan.mode}. {body}",
@@ -474,7 +505,7 @@ def classify_response_mode(
         return _plan(
             mode, confidence,
             f"The turn matches the {mode} signals.",
-            tuple(f"mode:{mode}"),
+            (f"mode:{mode}",),
             learning=learning if mode == "explanation" else False,
         )
 

@@ -192,9 +192,10 @@ emulated (`fill_work_area`), not native: a borderless native maximize fills the
 whole monitor (taskbar included), so the shell sizes the inner area to the work
 area instead and keeps the windowed bounds to restore.
 
-The desktop shell also always opens with the **full sidebar**. The icon rail is
-a runtime choice (Ctrl/Cmd+B); `readStoredCollapsed` ignores a persisted
-collapsed state when the Tauri bridge is present.
+The desktop shell also always opens with the **full sidebar**. Hiding it
+(Ctrl/Cmd+B or the title-bar sidebar button) removes the sidebar entirely — there
+is no half-collapsed icon rail; `readStoredCollapsed` ignores a persisted hidden
+state when the Tauri bridge is present.
 
 **Glass window.** The shell builds a transparent window and applies Windows
 acrylic blur behind the WebView (`window-vibrancy`; legacy `apply_blur` fallback).

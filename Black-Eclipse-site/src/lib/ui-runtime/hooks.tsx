@@ -62,6 +62,36 @@ export function useFrontendTool<TArgs = Record<string, unknown>, TResult = unkno
   }, [tool.name, ...deps]);
 }
 
+/**
+ * Zero-handler convenience hook (CopilotKit `useComponent` pattern) to expose
+ * any React component directly to the LLM as a generative UI surface.
+ */
+export function useComponent<TProps extends Record<string, unknown>>(
+  config: {
+    name: string;
+    description: string;
+    parameters?: Record<string, unknown>;
+    render: React.ComponentType<Partial<TProps>>;
+  },
+  deps: DependencyList = [],
+): void {
+  const ComponentRef = useRef(config.render);
+  ComponentRef.current = config.render;
+
+  useFrontendTool<TProps>(
+    {
+      name: config.name,
+      description: config.description,
+      parameters: config.parameters,
+      render: ({ args }) => {
+        const Comp = ComponentRef.current;
+        return <Comp {...args} />;
+      },
+    },
+    deps,
+  );
+}
+
 export interface HumanInTheLoopRenderProps<TArgs = Record<string, unknown>> {
   toolCallId: string;
   name: string;

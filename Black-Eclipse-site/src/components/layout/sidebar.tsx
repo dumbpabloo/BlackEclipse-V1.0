@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { X, Check, ChevronDown, ChevronLeft, ChevronRight, Settings, SquareTerminal, BrainCircuit, Ghost, Network, ChatsCircle, GitBranch, type LucideIcon } from '@/lib/icons';
+import { X, Check, ChevronDown, ChevronLeft, Settings, SquareTerminal, BrainCircuit, Ghost, Network, ChatsCircle, GitBranch, type LucideIcon } from '@/lib/icons';
 import { useSidebarConfigStore, useHydrateSidebarConfig } from '@/lib/sidebar/store';
 import { DEFAULT_SIDEBAR_SECTIONS, configMap, modeForTab, type NavGroup } from '@/lib/sidebar/config';
 import { MODE_SHORTCUTS } from '@/hooks/use-sidebar-keybinds';
@@ -12,7 +12,7 @@ import { useNotificationsStore, unreadCountsByTab, totalUnread } from '@/lib/not
 import { useT, navLabelKey } from '@/lib/i18n';
 import { useIsMobile } from '@/hooks/use-media-query';
 import { useSettingsPrefetch } from '@/hooks/use-settings-prefetch';
-import { useThemeStore, BRAND_MARK_SRC, BRAND_WORDMARK_SRC } from '@/lib/theme';
+import { useThemeStore, BRAND_WORDMARK_SRC } from '@/lib/theme';
 import { ChatHistoryPanel } from '@/components/layout/chat-history-panel';
 import { SidebarBrokerButton } from '@/components/layout/sidebar-broker-dialog';
 import { BotsSidebarPanel } from '@/components/bots/bots-sidebar-panel';
@@ -127,15 +127,9 @@ export function Sidebar({
   // Centralized branding (Settings › Customization). Falls back to the shipped
   // Eclipse mark/name when not customized.
   const appName = useThemeStore((s) => s.theme.appName);
-  const logoText = useThemeStore((s) => s.theme.logoText);
   const logoUrl = useThemeStore((s) => s.theme.logoUrl);
-  const logoScale = useThemeStore((s) => s.theme.logoScale);
-  const logoBox = { width: `${2 * logoScale}rem`, height: `${2 * logoScale}rem` };
-  // A user-uploaded logo takes precedence over the shipped Eclipse assets; the
-  // text monogram remains the final fallback at the collapsed width.
-  const markSrc = logoUrl || BRAND_MARK_SRC;
+  // A user-uploaded logo takes precedence over the shipped Eclipse wordmark.
   const wordmarkSrc = logoUrl || BRAND_WORDMARK_SRC;
-  const monogram = (logoText || appName.charAt(0) || 'B').slice(0, 2).toUpperCase();
 
   // User-customized menu: order, visibility, and shortcuts come from the
   // shared store (edited in Settings › Sidebar). Hydrate once on mount.
@@ -237,53 +231,30 @@ export function Sidebar({
 
   const sidebarContent = (
     <div 
-      className={`sidebar-root h-full flex flex-col glass-card-strong border-r-0 shrink-0 justify-between select-none text-foreground font-sans relative transition-[color,background-color,border-color,opacity,transform] duration-300 group/sidebar ${
-        isCollapsed ? 'w-12 px-0 items-center' : 'w-60 px-4'
-      }`}
+      className="sidebar-root h-full flex flex-col glass-card-strong border-r-0 shrink-0 justify-between select-none text-foreground font-sans relative transition-[color,background-color,border-color,opacity,transform] duration-300 group/sidebar w-60 px-4"
     >
       {/* Brand logo header */}
-      <div className={`flex h-12 items-center shrink-0 relative w-full ${
-        isCollapsed ? 'justify-center' : 'justify-between gap-2 px-1'
-      }`}>
+      <div className="flex h-12 items-center shrink-0 relative w-full justify-between gap-2 px-1">
         <div className="flex items-center gap-2.5 overflow-hidden">
-          {isCollapsed ? (
-            /* Collapsed — the brand mark swaps for the expand chevron on
-               hover, so the whole header reads as one "open the sidebar"
-               affordance instead of a tiny corner button. */
-            <div className="relative flex items-center justify-center shrink-0" style={logoBox}>
-              <img
-                src={markSrc}
-                alt={appName}
-                className="h-6 w-6 object-contain transition-[color,background-color,border-color,opacity,transform] duration-200 group-hover/sidebar:opacity-0"
-              />
-              <button
-                onClick={() => setDesktopCollapsed(false)}
-                aria-label="Expand Sidebar"
-                title="Expand Sidebar"
-                className="absolute inset-0 flex items-center justify-center rounded-xl border border-border/40 bg-card text-muted-foreground hover:text-foreground cursor-pointer shadow opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 hover:bg-accent"
-              >
-                <ChevronRight size={15} />
-              </button>
-            </div>
-          ) : (
-            /* Expanded — the proper brand wordmark (mark + name). */
-            <img
-              src={wordmarkSrc}
-              alt={appName}
-              className={`h-7 w-auto max-w-[170px] object-contain select-none${
-                logoUrl ? '' : ' brand-wordmark'
-              }`}
-            />
-          )}
+          {/* The proper brand wordmark (mark + name). */}
+          <img
+            src={wordmarkSrc}
+            alt={appName}
+            className={`h-7 w-auto max-w-[170px] object-contain select-none${
+              logoUrl ? '' : ' brand-wordmark'
+            }`}
+          />
         </div>
 
-        {/* Collapse button on the right of logo when expanded (desktop only — the
-            mobile drawer closes via its own X). */}
-        {!isCollapsed && !isMobile && (
+        {/* Hide the sidebar (desktop only — the mobile drawer closes via its own
+            X). The sidebar is fully hidden, never collapsed into an icon rail;
+            the title-bar sidebar button brings it back. */}
+        {!isMobile && (
           <button
             onClick={() => setDesktopCollapsed(true)}
-            className="rounded-lg p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200"
-            title="Collapse Sidebar"
+            className="rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200"
+            title="Hide Sidebar"
+            aria-label="Hide Sidebar"
           >
             <ChevronLeft size={16} className="transition-transform duration-300" />
           </button>
@@ -291,16 +262,12 @@ export function Sidebar({
       </div>
 
       {/* Sidebar Content (Chat History at Top, followed by Navigation Tabs) */}
-      <div className={`flex-1 flex flex-col gap-5 py-4 overflow-y-auto scrollbar-hide w-full ${
-        isCollapsed ? 'items-center' : ''
-      }`}>
+      <div className="flex-1 flex flex-col gap-5 py-4 overflow-y-auto scrollbar-hide w-full">
 
         {/* Top-level mode switcher: Terminal (market tools), Agentic (chat,
             skills, memory), Graph Studio or Bots. A glass dropdown keeps the
-            top-level menus in one place without crowding the sidebar. Hidden
-            while collapsed — the switcher itself is not shown in the icon rail. */}
-        {!isCollapsed && (
-          <DropdownMenu>
+            top-level menus in one place without crowding the sidebar. */}
+        <DropdownMenu>
             <DropdownMenuTrigger
               render={
                 <button
@@ -362,19 +329,17 @@ export function Sidebar({
               })}
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
 
         {/* Quick launchers — the Channel Gateway (connect Eclipse to Telegram,
             Discord, WhatsApp, …) and the relation/skills graph browser. Shares
             the control-strip tier and the same subtle border as the switcher. */}
-        {!isCollapsed && (
-          <div className="-mt-3 flex items-center justify-start gap-1.5">
+        <div className="-mt-3 flex items-center justify-start gap-1.5">
             <button
               type="button"
               onClick={() => setGatewayOpen(true)}
               title={t('sidebar.gatewayHint')}
               aria-label={t('sidebar.gateway')}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/50 cursor-pointer"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/50 cursor-pointer"
             >
               <ChatsCircle size={15} className="shrink-0" />
             </button>
@@ -383,20 +348,19 @@ export function Sidebar({
               onClick={() => setGraphOpen(true)}
               title={t('sidebar.graphHint')}
               aria-label={t('sidebar.graph')}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/50 cursor-pointer"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/50 cursor-pointer"
             >
               <Network size={15} className="shrink-0" />
             </button>
             <SidebarBrokerButton variant="launcher" />
           </div>
-        )}
 
         {/* Bots is the one DEDICATED mode: the sidebar lists the user's bots
             instead of the generic nav list. Every other mode — including Graph
             Studio — shows the SAME standard navigation on top. */}
         {navMode === 'bots' ? (
           <BotsSidebarPanel
-            collapsed={isCollapsed}
+            collapsed={false}
             onActivate={() => {
               onChangeTab('bots');
               onCloseMobile?.();
@@ -405,9 +369,7 @@ export function Sidebar({
         ) : (
           <nav
             aria-label={t('a11y.mainNavigation')}
-            className={`flex flex-col gap-1.5 pt-4 border-t border-border/10 w-full ${
-              isCollapsed ? 'items-center px-2' : ''
-            }`}
+            className="flex flex-col gap-1.5 border-t border-border/10 w-full"
           >
               {navItems.map((tab) => {
                 const isSelected = activeTab === tab.id;
@@ -429,25 +391,17 @@ export function Sidebar({
                       e.preventDefault();
                       handleTabClick(tab.id);
                     }}
-                    title={isCollapsed
-                      ? `${tab.shortcut ? `${tab.label} (${formatShortcutKeys(tab.shortcut)})` : tab.label}${unreadCount ? ` · ${unreadCount} unread` : ''}`
-                      : undefined}
-                    className={`h-8 flex items-center px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer overflow-hidden no-underline outline-none focus-visible:ring-1 focus-visible:ring-primary/50 ${
+                    className={`h-8 flex items-center px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer overflow-hidden no-underline outline-none focus-visible:ring-1 focus-visible:ring-primary/50 justify-start w-full gap-2.5 ${
                       isSelected
                         ? 'rounded-lg bg-white/[0.07] text-foreground'
                         : 'rounded-lg bg-transparent text-muted-foreground hover:bg-white/[0.04] hover:text-foreground'
-                    } ${isCollapsed ? 'justify-center w-9 px-0 gap-0' : 'justify-start w-full gap-2.5'}`}
+                    }`}
                   >
                     <span className="relative shrink-0 flex items-center justify-center">
                       <Icon size={15} className="transition-colors duration-300" />
-                      {unreadCount > 0 && isCollapsed && (
-                        <span className="absolute -right-1.5 -top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-background" />
-                      )}
                     </span>
-                    <span className={`shrink-0 whitespace-nowrap transition-[color,background-color,border-color,opacity,transform] duration-300 overflow-hidden flex-1 text-left ${
-                      isCollapsed ? 'opacity-0 -translate-x-2 w-0' : 'opacity-100 translate-x-0 w-auto'
-                    }`}>{tab.label}</span>
-                    {unreadCount > 0 && !isCollapsed && (
+                    <span className="shrink-0 whitespace-nowrap transition-[color,background-color,border-color,opacity,transform] duration-300 overflow-hidden flex-1 text-left opacity-100 translate-x-0 w-auto">{tab.label}</span>
+                    {unreadCount > 0 && (
                       <span
                         title={`${unreadCount} unread`}
                         className="shrink-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-medium leading-none text-white"
@@ -455,7 +409,7 @@ export function Sidebar({
                         {unreadCount > 9 ? '9+' : unreadCount}
                       </span>
                     )}
-                    {tab.shortcut && !isCollapsed && (
+                    {tab.shortcut && (
                         <span className={`shrink-0 rounded-md border px-1 py-0.5 text-[10px] font-mono font-medium leading-none transition-colors duration-300 ${
                           isSelected ? 'border-border/40 text-foreground' : 'border-border/40 text-muted-foreground'
                         }`}>{formatShortcutKeys(tab.shortcut)}</span>
@@ -464,7 +418,7 @@ export function Sidebar({
                 );
               })}
               <SavedPagesNav
-                collapsed={isCollapsed}
+                collapsed={false}
                 active={activeTab === 'pages'}
                 onNavigate={onCloseMobile}
               />
@@ -473,7 +427,7 @@ export function Sidebar({
 
         {/* Chat History Panel below the menu list (always shown in Agentic mode, or when on the chat page). */}
         {showChatHistory && (
-          <div className="pt-3 border-t border-border/10">
+          <div className="border-t border-border/10">
             <ChatHistoryPanel
               conversations={conversations}
               organization={organization}
@@ -490,44 +444,26 @@ export function Sidebar({
       </div>
 
       {/* Footer */}
-      <div className={`border-t border-border/10 py-4 shrink-0 flex flex-col gap-2 w-full ${
-        isCollapsed ? 'items-center' : ''
-      }`}>
-        {isCollapsed ? (
-          <div className="flex flex-col items-center gap-2">
-            <SidebarBrokerButton collapsed />
-            <button
-              onClick={onOpenSettings}
-              onPointerEnter={prefetchSettings}
-              onFocus={prefetchSettings}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent border border-border text-foreground text-xs font-medium hover:bg-accent/70 transition-colors cursor-pointer"
-              title={t('sidebar.openSettings')}
-              aria-label={t('sidebar.openSettings')}
-            >
-              {monogram}
-            </button>
+      <div className="border-t border-border/10 py-4 shrink-0 flex flex-col gap-2 w-full">
+        <div className="flex items-center justify-between gap-2 px-1 text-[11px] transition-[color,background-color,border-color,opacity,transform] duration-300">
+          <div className="flex flex-col min-w-0">
+            <span className="font-semibold text-foreground truncate leading-tight">{appName}</span>
+            <span className="text-[10px] text-muted-foreground tracking-wide leading-tight">{t(activeMode.labelKey)}</span>
           </div>
-        ) : (
-          <div className="flex items-center justify-between gap-2 px-1 text-[11px] transition-[color,background-color,border-color,opacity,transform] duration-300">
-            <div className="flex flex-col min-w-0">
-              <span className="font-semibold text-foreground truncate leading-tight">{appName}</span>
-              <span className="text-[10px] text-muted-foreground tracking-wide leading-tight">{t(activeMode.labelKey)}</span>
-            </div>
-            {/* Settings gear button — bottom-right of the Terminal footer */}
-            <button
-              onClick={onOpenSettings}
-              onPointerEnter={prefetchSettings}
-              onFocus={prefetchSettings}
-              className={`shrink-0 rounded-lg p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer ${
-                activeTab === 'settings' ? 'text-foreground bg-white/[0.08]' : ''
-              }`}
-              title={t('sidebar.openSettings')}
-              aria-label={t('sidebar.openSettings')}
-            >
-              <Settings size={16} />
-            </button>
-          </div>
-        )}
+          {/* Settings gear button — bottom-right of the Terminal footer */}
+          <button
+            onClick={onOpenSettings}
+            onPointerEnter={prefetchSettings}
+            onFocus={prefetchSettings}
+            className={`shrink-0 rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer ${
+              activeTab === 'settings' ? 'text-foreground bg-white/[0.08]' : ''
+            }`}
+            title={t('sidebar.openSettings')}
+            aria-label={t('sidebar.openSettings')}
+          >
+            <Settings size={16} />
+          </button>
+        </div>
       </div>
 
       {gatewayOpen && <SidebarGatewayDialog open onOpenChange={setGatewayOpen} />}
@@ -535,14 +471,15 @@ export function Sidebar({
     </div>
   );
 
-  if (hidden) return null;
+  // Focus mode and the title-bar sidebar button both fully unmount the sidebar;
+  // there is no partially-collapsed icon rail. The mobile drawer ignores the
+  // desktop `collapsed` preference.
+  if (hidden || isCollapsed) return null;
 
   return (
     <>
       {/* Desktop sidebar */}
-      <div className={`hidden md:block h-screen select-none z-50 shrink-0 transition-[color,background-color,border-color,opacity,transform] duration-300 ${
-        isCollapsed ? 'w-12' : 'w-60'
-      }`}>
+      <div className="hidden md:block h-screen select-none z-50 shrink-0 transition-[color,background-color,border-color,opacity,transform] duration-300 w-60">
         {sidebarContent}
       </div>
 

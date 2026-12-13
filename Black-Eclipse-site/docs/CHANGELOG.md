@@ -6,6 +6,206 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-12
 
+- **fix(harness): make Eclipse chat intelligence proactively render visual/interactive responses.**
+  Fixed `python/harness/response_mode.py` where `confidence == "unsure"` text
+  plans injected `"Do NOT emit an eclipse-response fence"` into the system
+  prompt, fixed the `tuple(f"mode:{mode}")` character-splitting bug in
+  `classify_response_mode`, expanded natural analytical/visual/interactive
+  signal vocabularies and suggested creative blocks (`anatomy`, `model3d`,
+  `stat_hero`, `gauge`, `ranked_list`, `mermaid`), and updated `# Presentation`
+  in `python/harness/prompts.py` so Eclipse Agent renders structured visual
+  blocks automatically without waiting for the user to ask it to "show" them.
+  no doc change — internal response-mode routing and prompt bug fix; contracts unchanged.
+
+- **fix(notebook): render Python code cells and chart code in-place above outputs (Jupyter-style).**
+  Removed the bottom-of-chat standalone notebook block in `chat-history.tsx` so
+  the notebook never opens down at the bottom; moved turn `InlineNotebook`
+  blocks above assistant prose; added `src/components/chat/inline-python-cell.tsx`
+  so `python`/`py` fenced code blocks in `markdown.tsx` are directly runnable
+  in-place with outputs below the cell; and rendered chart code cells directly
+  above `<PlotlyChart>` in `response-chart.tsx`.
+  no doc change — UI layout and in-place execution refinement.
+
+- **feat(shell): the Workbench right sidebar.** Added one docked right column
+  inside the main column, below the tab header (never a floating window), opened
+  from the title-bar panel button, the terminal button, or Ctrl+Alt+B. Its
+  launcher hosts Review (live run changes), Terminal (same xterm/process/port
+  panels), Open File (project tree/preview), Browser, Side Question (own session
+  on the shared run manager), Plugins (read-only inventory), and a live
+  Background Tasks list aggregated from runs, goals and jobs. The old
+  right-docked terminal column is retired: its `right` placement opens the
+  Workbench Terminal view, while bottom/full placements remain.
+  docs updated: `docs/workbench.md` (new), `docs/ARCHITECTURE.md`,
+  `docs/OVERVIEW.md`, `docs/NAVIGATION.md`.
+
+- **feat(bots): voice dictation in the bot composer, and per-bot export/import.**
+  The bot composer now reuses the shared `VoiceInputButton` so dictation lands at
+  the caret like the main chat composer. The bots sidebar's per-bot “…” menu gains
+  **Export as JSON** (the existing secret-free `downloadBot`), and the New Bot
+  dialog gains **Import bot**, which loads an exported file as a draft (never a
+  running schedule). Copy added to `src/lib/i18n/dictionaries/bots.ts`.
+  no doc change — UI feature; existing bot docs/contracts are unchanged.
+
+- **feat(harness): durable FIFO queue, agent workspaces/session lifecycle, task ownership locks, SQLite write_tx hardening, ACP client adapter, and AG-UI protocol adapter.** Added `python/harness/sqlite_pool.py` (`write_tx` with `BEGIN IMMEDIATE` + retry, WAL/cache pragmas, `wal_checkpoint`), `python/harness/queue/` (`DurableAgentQueue` with pause/resume/cancel/crash recovery), `python/harness/sessions/` (`AgentSessionManager` with per-agent isolated workspaces, `create_or_resume`, `new_chat` context epoch divider, `unload_idle`), `python/harness/a2a/ownership.py` (`ChannelOwnershipManager` TTL-bounded single-task locks), `python/harness/acp/client.py` (`ACPClientSession` stdio JSON-RPC 2.0 adapter for external CLIs), `python/harness/agui/` (`to_agui_event`, `ClientToolRegistry`), wired operator routes in `python/harness/routers/harness_runtime.py` + `main.py`, and added `python/tests/test_harness_architecture_gaps.py`.
+  docs updated: `Black-Eclipse-site/docs/CHANGELOG.md`.
+
+- **feat(desktop): terminal toggle back in the title bar; one circular hover for
+  every top icon.** Added a right-dock terminal button to the title-bar cluster
+  in `desktop-tab-bar.tsx` (left of the bell, sharing `useTerminalStore` with the
+  Ctrl/Cmd + Backtick shortcut). All title-bar controls (update, terminal, bell,
+  minimize, maximize, close) are now `h-8 w-8 rounded-full`, and the sidebar's
+  top icon buttons — collapse, gateway, graph, broker launcher, settings gear and
+  the Chat History header buttons — moved from `rounded-md`/`rounded-lg` to the
+  same circular hover, so no control has its own hover shape.
+  no doc change — style/mount tweak inside the title-bar section already
+  documented in `docs/ARCHITECTURE.md`.
+
+- **style(bots): trim the chat-room shell padding.** The conversation container in
+  `src/components/screens/bots/bots-screen.tsx` went from `p-2 md:p-3` to
+  `p-1 md:p-1.5`; the room keeps its own inner spacing.
+  no doc change — style-only tweak.
+
+- **feat(projects): opencode-style project switcher with names and rename.**
+  The chat project pill and the Builds project bar share one switcher
+  (`src/components/workspace/project-switcher.tsx`) backed by
+  `src/lib/projects/use-workspace-projects.ts`: search by name/path, rename,
+  remove, and Open folder. Opening a folder now asks for a project name
+  (prefilled from the folder) and stores it as `TrustedRoot.label`;
+  `PATCH /api/workspace/roots/<id>` renames it later without touching the path.
+  One display helper (`src/lib/projects/display.ts`) keeps the name and shortened
+  path consistent, so "Eclipse repo" only appears when the default repo is
+  genuinely the active project.
+  docs updated: `docs/NAVIGATION.md`, `docs/developing-a-project.md`.
+
+- **feat(shell): focus mode is global and the sidebar fully hides.** Ctrl+Alt+X
+  now toggles focus mode on every Eclipse page (not just Chat), and the sidebar
+  is either fully open or fully hidden — the half-collapsed `w-12` icon rail is
+  gone. Ctrl/Cmd+B, the in-sidebar hide chevron, and a new `PanelLeft` button
+  left of the desktop tab strip all drive one shared toggle; leaving focus mode
+  always restores the full sidebar.
+  docs updated: `docs/ARCHITECTURE.md`, `docs/OVERVIEW.md`, `desktop/README.md`.
+
+- **style(desktop): one geometry for the title-bar controls.** The bell, the
+  update button and minimize/maximize/close now share the same compact control
+  (`h-8 w-9`, `rounded-lg`, same muted-to-foreground hover), sit in a single
+  `gap-0.5` cluster, and use matching icon sizes; the bell's badge was shrunk to
+  fit the smaller box. Update panel/bell panel offsets follow the new trigger.
+  no doc change — style-only tweak.
+
+- **fix(projects): `shortenPath` no longer overflows its width limit.** Clipped
+  middles were prefixed with a second `…` even though the template already adds
+  one, so a long path rendered 43 chars for `max` 40 (and showed `… …`). The
+  clip now keeps only the tail of the middle segment.
+  no doc change — internal bug fix, contract unchanged.
+
+- **feat(theme): add the Crimson Moon preset (red-on-black).** New shipped look
+  in `THEME_PRESETS` (`src/lib/theme/tokens.ts`): blood-red brand (`#ff2d3d`)
+  with a deep crimson accent (`#b01020`) over pure black, plus a matching
+  `crimson-moon` Aurora palette (`src/lib/aurora/theme.ts`) so the sentiment glow
+  follows the look. It surfaces automatically in Settings › Customization, the
+  setup wizard and the SDK preset list because those read `THEME_PRESETS`.
+  no doc change — shipped presets are listed from `THEME_PRESETS` at runtime and
+  the docs already describe that mechanism generically.
+
+- **feat(layout): retire the desktop app header; notifications move to the title
+  bar.** Removed the desktop header strip (`top-bar.tsx`): the centered `⌘K`
+  search trigger, price ribbon, terminal toggle and notification bell are gone so
+  the chat surface runs full-bleed. `NotificationCenter` now mounts in
+  `desktop-tab-bar.tsx` immediately right of `UpdateButton`, and `UpdateButton`
+  returns `null` unless an update is available/running/finished/failed — so the
+  bell never shifts. `TopBar` survives as a `md:hidden` phone strip (drawer menu
+  + Agent Workspace toggle); Command Center fullscreen drops the repeated header
+  and keeps its top-right Exit; `price-ribbon.tsx` is left dormant. Also removed
+  the sidebar's right-edge hairline (`inset -1px` box-shadow), the top padding
+  above the nav list and the chat-history panel, and the border on the sidebar
+  mode-switcher dropdown (`.nav-menu-glass`).
+  docs updated: `docs/ARCHITECTURE.md` (new "The app header" section, ⌘K trigger
+  and fullscreen/ribbon notes), `docs/NAVIGATION.md` (ribbon + notification panel
+  rows).
+
+- **feat(notebook): inline Colab-style agent notebook in chat, replacing the side panel.**
+  Added the `notebook_cell` agent tool (`python/harness/notebook_tools.py`),
+  wired into the chat agent allowlist and focus tools, running against the
+  shared per-conversation warm Python kernel (`NOTEBOOK_AGENT_ID`, ML stack
+  preloaded: `sklearn`, `lightgbm`, `xgboost`, `joblib`), with host-confined
+  `input_files` reading and `save_model_as` export into
+  `<project>/eclipse-models/<name>/`. Streamed `notebook.cell` events through
+  `events.ts`, `response-model.ts`, `run-manager.ts`, `chat-dock.tsx`, and
+  `stock-chat.tsx`, rendered inline via `src/components/chat/inline-notebook.tsx`
+  in `chat-history.tsx`, and deleted the old side panel
+  (`src/components/chat/notebook-panel.tsx`), and instructed `notebook_cell`
+  to ask the user in chat before installing missing ML libraries rather than
+  auto-installing in advance. Tests: `test_notebook_tools.py`.
+  no doc change — additive inline notebook surface over the existing Phase 21
+  per-conversation kernel.
+
+- **style(chat): full-width transcript column with breathing-room padding.**
+  The full-page message column in `src/components/chat/chat-history.tsx` now runs
+  the full width of the chat area (`mx-auto w-full px-4 md:px-10 lg:px-14`)
+  instead of the fixed `max-w-4xl` / `max-w-[80%]` columns, with horizontal
+  padding moved off the scroll container so prose keeps side breathing room.
+  no doc change — style-only tweak.
+
+- **style(chat): add minimal centered horizontal padding to chat messages.**
+  Constrained the inner message column in `src/components/chat/chat-history.tsx`
+  (`mx-auto w-full max-w-4xl px-2 md:px-6`) in full-page mode so messages have
+  clean side breathing room while keeping the outer scroll container, scrollbar,
+  and nav lines in their exact positions. no doc change — style-only tweak.
+
+- **feat(ml,quant,ui-runtime): Purged K-Fold CV, Triple-Barrier labeling, Cross-Sectional Panel ops, and UI turn reducer.**
+  Added `python/harness/ml/quant_cv.py` (`purged_kfold_splits`,
+  `triple_barrier_labels`), `python/harness/quant/panel_ops.py`
+  (`winsorize_cross_section`, `zscore_cross_section`, `sector_neutralize`,
+  `rank_ic`), and `src/lib/ui-runtime/turn-reducer.ts` (`reduceUiTurnEvent`,
+  `getExecutingToolCallIds` for provider-level HITL tracking). Tests:
+  `test_quant_cv_and_panel_ops.py`, `ui-runtime.test.ts`.
+  no doc change — additive financial ML, quant panel, and UI reducer modules.
+
+- **feat(charts,ui-runtime): complete 30-chart ML/Data-Science/Quant suite & remaining CopilotKit v2 gap closures.**
+  Added 22 institutional ML, data-science, and quant chart types across
+  `src/components/charts/ml-chart-options.ts` (`roc_curve`, `pr_curve`,
+  `confusion_matrix` with raw/row-% normalize, `calibration`, `lift_gain`,
+  `threshold_sweep`, `feature_importance` with diverging +/- SHAP & Top-K
+  slider, `learning_curve`, `residuals`, `distribution`, `box_plot`, `qq_plot`)
+  and `src/components/charts/quant-chart-options.ts` (`equity_drawdown`,
+  `rolling_metric`, `efficient_frontier`, `correlation_matrix` with `|r|`
+  masking, `factor_exposure`, `monte_carlo_fan`, `options_payoff`, `vol_surface`,
+  `orderbook_depth`, `impact_curve`), wired into `eclipse-chart.tsx` and
+  `python/harness/ui_tools.py`. Closed remaining CopilotKit v2 gaps with
+  `repairToolCallPairs` (`pair-repair.ts`), `EclipseUiErrorCode` (`errors.ts`),
+  `useComponent` (`hooks.tsx`), and programmatic 0-LLM-turn `runTool`
+  (`executor.ts`). Tests: `eclipse-chart.test.ts`, `ui-runtime.test.ts`,
+  `test_ui_tools.py`.
+  no doc change — additive ML/quant chart builders and `ui-runtime` utilities.
+
+- **feat(chat-v2,quant): interactive chart sliders, quant explorer tools, and CopilotKit v2 gap closure.**
+  Added `dataZoom` range slider, `heatmap` kind, declarative parameter sliders
+  (`scale`, `shift`, `sma_window`, `threshold`, `log_scale`), Reset, and
+  Apply-to-Agent to `<EclipseChart />` (`src/components/charts/eclipse-chart.tsx`);
+  added `show_options_payoff` and `show_impact_curve` schemas in
+  `python/harness/ui_tools.py` plus `emit_predictive_state` / `emit_ui_suggestions`
+  in `python/harness/ui_events.py`; and closed remaining CopilotKit v2 gaps with
+  `src/lib/ui-runtime/executor.ts` (`executeFrontendTools` + macrotask yield),
+  `src/lib/ui-runtime/mcp-app-frame.tsx` (`<McpAppFrame />` JSON-RPC bridge),
+  `src/lib/ui-runtime/inspector.tsx` (`<UiRuntimeInspector />`), and
+  `ui.suggestions` event normalization in `src/lib/agent/events.ts`.
+  Tests: `eclipse-chart.test.ts`, `ui-runtime.test.ts`, `test_ui_tools.py`.
+  no doc change — additive v2 Intelligent Chat UI & quant chart controls.
+
+- **feat(chat-v2): from-scratch Intelligent Chat UI v2 shell, instant ECharts engine, and 6 native UI tools.**
+  Built the 4-zone `<AssistantTurnView />` + collapsible `<ExecutionDrawer />`
+  (`src/components/chat/v2/assistant-turn-view.tsx`, `execution-drawer.tsx`),
+  instant client-side `<EclipseChart />` (`src/components/charts/eclipse-chart.tsx`,
+  replacing slow Python-PNG round-trips for chat charts), 6 Pydantic native UI
+  tools (`python/harness/ui_tools.py`: `show_chart`, `show_table`,
+  `show_metrics`, `show_diagram`, `show_calculator`, `show_media`) + progressive
+  renderers (`src/components/chat/v2/native-tool-renderers.tsx`), synchronized
+  split-pane `<InteractiveStage />` (`interactive-stage.tsx`), and unified
+  `<HitlCard />` (`hitl-card.tsx`). Tests: `eclipse-chart.test.ts`,
+  `python/tests/test_ui_tools.py`.
+  no doc change — additive v2 Intelligent Chat UI modules; legacy
+  `eclipse-response` fallback remains intact.
+
 - **test(cache): make the discovery-cache invalidation test deterministic on
   Windows.** `test_cache_returns_a_hit_then_invalidates_on_change` rewrote
   `package.json` with same-length content and relied on `time.sleep(0.01)` to

@@ -20,6 +20,10 @@ export const ChatDock = dynamic(
   () => import('@/components/chat/chat-dock').then((m) => m.ChatDock),
   { ssr: false },
 );
+export const WorkbenchSidebar = dynamic(
+  () => import('@/components/workbench/workbench-sidebar').then((m) => m.WorkbenchSidebar),
+  { ssr: false },
+);
 
 const AuroraGlow = dynamic(
   () => import('@/components/layout/aurora-glow').then((m) => m.AuroraGlow),

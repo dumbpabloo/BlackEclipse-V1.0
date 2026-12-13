@@ -1234,6 +1234,8 @@ def register_code_tools(registry: ToolRegistry) -> list[str]:
         handler=analysis_run,
         permission="read", risk="low", timeout_ms=180_000,
     ))
+    from ..notebook_tools import register_notebook_tools  # noqa: PLC0415
+    notebook_names = register_notebook_tools(registry)
     # Phase 9: finance-application scaffold kits. The handler lives in
     # `harness/scaffold_tools.py`; it writes into the task's disposable workspace
     # and runs the kit's own check.
@@ -1263,7 +1265,7 @@ def register_code_tools(registry: ToolRegistry) -> list[str]:
     intel_names = register_intel_tools(registry)
     return (
         list(_CODE_TOOL_NAMES) + list(async_names) + list(checkpoint_names)
-        + list(fs_names) + list(intel_names)
+        + list(fs_names) + list(intel_names) + list(notebook_names)
     )
 
 

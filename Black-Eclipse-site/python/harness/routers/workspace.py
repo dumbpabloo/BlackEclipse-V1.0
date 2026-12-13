@@ -31,6 +31,10 @@ class SelectRootRequest(BaseModel):
     rootId: Optional[str] = Field(default=None, max_length=200)  # noqa: N815
 
 
+class RenameRootRequest(BaseModel):
+    label: str = Field(min_length=1, max_length=200)
+
+
 class ReadFileRequest(BaseModel):
     path: str = Field(min_length=1, max_length=4096)
     rootId: Optional[str] = Field(default=None, max_length=200)  # noqa: N815
@@ -165,6 +169,18 @@ def revoke_root(root_id: str, _: bool = Depends(require_operator)) -> dict[str, 
     if not removed:
         raise HTTPException(status_code=404, detail="That folder is not approved.")
     return {"success": True, "revoked": root_id}
+
+
+@router.patch("/workspace/roots/{root_id}")
+def rename_root(
+    root_id: str, body: RenameRootRequest, _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """Rename an approved project (display name only; the path is unchanged)."""
+    store = service.trusted_root_store()
+    renamed = store.rename(root_id, body.label)
+    if renamed is None:
+        raise HTTPException(status_code=404, detail="That folder is not approved.")
+    return {"success": True, "root": renamed.to_dict()}
 
 
 # ── Editor: file tree + read + write inside the active root ─────────────────

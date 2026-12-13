@@ -1,7 +1,7 @@
 ---
 title: Architecture
 status: Current
-last-verified: 2026-12-09
+last-verified: 2026-12-12
 ---
 
 # Architecture
@@ -47,6 +47,25 @@ whole routing story for the app: **one page**.
 Screen chunks are loaded with `next/dynamic` + `ssr: false` so first paint only
 compiles the chat shell. This is a deliberate memory/perf decision — do not
 convert these to static imports.
+
+### The app header (removed 2026-12-12)
+
+The desktop header strip (`src/components/layout/top-bar.tsx`, `h-12`) was
+**retired**: the centered `⌘K` search trigger, the live price ribbon, the
+terminal toggle and the notification bell were all removed so the chat surface
+runs full-bleed under the desktop title bar. Consequences worth knowing:
+
+- **Search** is still one keybind away (`⌘K`/`Ctrl+K`, owned by
+  `global-search-mount.tsx`); only the clickable trigger is gone.
+- **Notifications** moved into the desktop title bar
+  (`desktop-tab-bar.tsx`), immediately right of the update button.
+- **The update button** is no longer a permanent icon: `update-button.tsx`
+  returns `null` unless there is a newer release, a running/finished stage or a
+  failure to report. Manual checks live in Settings › Updates.
+- **The terminal** is toggled with `Ctrl/Cmd + Backtick` and its store is unchanged.
+- **`TopBar` survives as a phone-only strip** (`md:hidden`) with just the drawer
+  menu button and the Agent Workspace bottom-sheet toggle; above `md` it renders
+  nothing. `price-ribbon.tsx` is dormant but intact.
 
 ### Keyboard ownership
 
@@ -131,16 +150,28 @@ its predicate helpers cannot drift; page groups reflect mounted screens, so
 visiting a screen registers its contextual commands. Handlers reuse existing UI
 actions; creation shortcuts open forms rather than submit financial mutations.
 Global additions alongside the existing help/search/terminal/workspace chords are
-Ctrl/Cmd+B (collapse the sidebar, shared through the sidebar store), Ctrl/Cmd+,
-(Settings) and Ctrl/Cmd+Shift+L (light/dark scheme). Matching for chords whose
+Ctrl/Cmd+B (fully hide/reveal the sidebar, shared through the sidebar store),
+Ctrl/Cmd+, (Settings) and Ctrl/Cmd+Shift+L (light/dark scheme). There is no
+half-collapsed icon rail: the sidebar is either fully open or fully hidden, and
+the title-bar `PanelLeft` button next to the tabs exposes the same toggle.
+Ctrl+Alt+X toggles focus mode on every page (hides the header and sidebar; the
+same title-bar button restores them). Matching for chords whose
 `event.key` differs under AltGr or non-US layouts falls back to the physical key
 `code`. Browser/OS-reserved function keys cannot be guaranteed by a web app and
 remain user-reassignable in Sidebar settings; F1/F5/F11/F12 are labelled as
 browser-owned in the help dialog and Settings rather than failing silently.
 
+The shell's right side is the **Workbench** (`docs/workbench.md`): one docked
+column inside the main column, below the tab header. It opens from the
+title-bar `PanelRight` button or Ctrl+Alt+B and hosts the launcher (Review,
+Terminal, Open File, Browser, Side Question, Plugins, Background Tasks). The
+old right-docked terminal column is retired — the terminal's `right` placement
+opens the Workbench Terminal view; bottom and full-page terminal placements
+remain. See `src/components/workbench/`, `src/lib/workbench/store.ts` and the
+background-task aggregator in `src/lib/workbench/background-tasks.ts`.
+
 Three other keyboard affordances build on the same dispatcher rather than adding
 listeners:
-
 - **Executable palette commands** (`src/lib/search/commands.ts`, rendered by
   `global-search.tsx`). `Ctrl+K` runs real parameterized actions — quick alert,
   watchlist add, chart — reusing existing helpers such as `createQuickAlert`.
@@ -1144,14 +1175,15 @@ to v2 on read (mapping legacy `rail → right`, preserving `minHeight` /
 ### Command Center fullscreen
 
 `DashboardScreen` has an in-app fullscreen mode (`Shift+F`; header button; `Esc`
-exits). It renders the **real app `<TopBar activeTab="dashboard" />`** — the live
-price ribbon and the global ⌘K search — so fullscreen keeps the market chrome
-rather than inventing its own bar. There is no dedicated full-width bar; a
-floating **Exit** button sits bottom-right. The overlay is **portaled to
-`<body>`**: the app shell is wrapped in a glass-card whose `backdrop-filter`
-establishes a containing block, so a plain `position: fixed` overlay would be
-trapped inside it and the global nav would stay on top. Body scroll is locked
-while open; the workspace owns the height and scrolls.
+exits). It portals the **workspace alone** — the app header was retired on
+2026-12-12 (see "The app header" below), so fullscreen no longer repeats the
+price ribbon or the ⌘K trigger; the palette stays reachable from the always-on
+`⌘K` keybind. A single **Exit** button sits on the overlay's top-right edge. The
+overlay is **portaled to `<body>`**: the app shell is wrapped in a glass-card
+whose `backdrop-filter` establishes a containing block, so a plain
+`position: fixed` overlay would be trapped inside it and the global nav would
+stay on top. Body scroll is locked while open; the workspace owns the height and
+scrolls.
 
 Because the overlay sits ABOVE the app shell, the shell's Aurora (`z-0`) is
 covered — so fullscreen mounts its own **`<AuroraGlow>`**
@@ -1551,8 +1583,10 @@ widget (auto, filling the column) or to a per-placement pinned height.
 `src/components/layout/global-search-mount.tsx` (the always-mounted keybinds) owns
 the `⌘K` toggle and the `/` chat-focus shortcut, and lazily loads
 `src/components/layout/global-search.tsx` (`GlobalSearchOverlay`, the palette UI)
-as a separate chunk; `src/components/layout/top-bar.tsx` (header trigger) also
-opens it. Both sit on top of `src/lib/search/`. The flow is two pure steps:
+as a separate chunk. The header trigger that used to open it was removed with the
+app header on 2026-12-12, so the palette is reached by `⌘K` (and by command rows
+that dispatch destinations). Both sit on top of `src/lib/search/`. The flow is
+two pure steps:
 
 1. **Grammar** (`search/grammar.ts`) — `parseQuery(raw)` splits the raw query into a
    *scope* (a leading prefix: `>` commands, `#` symbols, `@` indicators, `/` pages,
@@ -1664,9 +1698,12 @@ The owning screen consumes it with `useSubroute(tab, handler)`; both live in
 result list with `aria-activedescendant`; a polite live region announces result
 counts. Rows are memoized so selection changes don't re-render the whole list.
 
-**Header price ribbon.** `src/components/layout/price-ribbon.tsx` is the live,
-**user-customizable** ticker strip mounted in `top-bar.tsx` beside the search
-trigger. The configured symbols live in `src/lib/ribbon/store.ts` (localStorage,
+**Header price ribbon (dormant since 2026-12-12).**
+`src/components/layout/price-ribbon.tsx` is the live, **user-customizable** ticker
+strip that used to be mounted in `top-bar.tsx` beside the search trigger. The app
+header was retired on 2026-12-12, so nothing mounts it today: the component, its
+store and its marquee styles are kept exactly as they were, so re-mounting it is
+a placement decision rather than a rewrite. The configured symbols live in `src/lib/ribbon/store.ts` (localStorage,
 same storage-event pattern as the guest watchlist) and are **routed by family**:
 
 - catalog instruments (commodities `GC=F`, FX `EURUSD=X`; registered in

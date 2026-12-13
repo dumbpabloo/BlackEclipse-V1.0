@@ -40,6 +40,40 @@ def test_approve_creates_a_root(store, tmp_path):
     assert roots_store.is_trusted(str(target))
 
 
+def test_approve_defaults_a_name_to_the_folder(store, tmp_path):
+    target = tmp_path / "myproj"
+    target.mkdir()
+    roots_store = roots.TrustedRootStore(store)
+    assert roots_store.approve(str(target)).label == "myproj"
+
+
+def test_rename_sets_a_display_name_only(store, tmp_path):
+    target = tmp_path / "myproj"
+    target.mkdir()
+    roots_store = roots.TrustedRootStore(store)
+    root = roots_store.approve(str(target))
+    renamed = roots_store.rename(root.id, "  Trading   desk  ")
+    assert renamed is not None
+    assert renamed.label == "Trading desk"
+    assert renamed.path == root.path
+    assert roots_store.get(root.id).label == "Trading desk"
+
+
+def test_rename_unknown_root_is_none(store):
+    assert roots.TrustedRootStore(store).rename("root_missing", "x") is None
+
+
+def test_labels_are_bounded_and_never_empty(store, tmp_path):
+    target = tmp_path / "myproj"
+    target.mkdir()
+    roots_store = roots.TrustedRootStore(store)
+    root = roots_store.approve(str(target), label="   ")
+    assert root.label == "myproj"
+    long = roots_store.rename(root.id, "x" * 500)
+    assert long is not None
+    assert len(long.label) == roots.MAX_LABEL_LENGTH
+
+
 def test_approve_is_idempotent_by_realpath(store, tmp_path):
     target = tmp_path / "myproj"
     target.mkdir()

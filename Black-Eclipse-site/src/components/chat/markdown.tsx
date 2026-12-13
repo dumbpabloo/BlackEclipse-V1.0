@@ -3,6 +3,7 @@
 import { Fragment, ReactNode, memo, useMemo, useRef } from 'react';
 import { ExternalLink, Globe, Play } from '@/lib/icons';
 import { useNotebook } from './notebook-provider';
+import { InlinePythonCell } from './inline-python-cell';
 import { cn } from '@/lib/utils';
 import {
   BlockNode,
@@ -62,20 +63,18 @@ interface MarkdownProps {
 }
 
 
-function PythonNotebookButton({ code }: { code: string }) {
+function PythonInlineBlock({
+  code,
+  onFollowup,
+  fallback,
+}: {
+  code: string;
+  onFollowup?: (prompt: string) => void;
+  fallback: ReactNode;
+}) {
   const notebook = useNotebook();
-  if (!notebook || !notebook.chatId) return null;
-  return (
-    <button
-      type="button"
-      onClick={() => notebook.openWithCode(code)}
-      title="Open in Quant Notebook to run and iterate"
-      className="hover-reveal flex items-center gap-1 rounded-md border border-white/10 bg-background/80 px-2 py-1 text-[10px] font-medium text-primary opacity-0 backdrop-blur transition-opacity hover:bg-primary/15 group-hover/code:opacity-100 focus:opacity-100"
-    >
-      <Play size={10} />
-      Notebook
-    </button>
-  );
+  if (!notebook || !notebook.chatId) return <>{fallback}</>;
+  return <InlinePythonCell code={code} onAskAgent={onFollowup} />;
 }
 
 export function renderInline(nodes: InlineNode[]): ReactNode[] {
@@ -350,7 +349,7 @@ const Block = memo(function Block({
           return <InteractiveBlock block={parsed.data} />;
         }
       }
-      return (
+      const codePre = (
         <div className="group/code relative">
           <pre className="glass-card-subtle overflow-x-auto rounded-xl border border-white/10 dark:border-white/5 p-3 text-[0.85em] scrollbar-hide">
             {block.language === 'diff' ? (
@@ -374,9 +373,6 @@ const Block = memo(function Block({
             )}
           </pre>
           <div className="absolute right-1.5 top-1.5 flex items-center gap-1">
-            {(block.language === 'python' || block.language === 'py') && !streaming && (
-              <PythonNotebookButton code={block.value} />
-            )}
             <CopyButton
               value={block.value}
               label={block.language ? `${block.language} code` : 'code'}
@@ -385,6 +381,10 @@ const Block = memo(function Block({
           </div>
         </div>
       );
+      if ((block.language === 'python' || block.language === 'py') && !streaming) {
+        return <PythonInlineBlock code={block.value} onFollowup={onFollowup} fallback={codePre} />;
+      }
+      return codePre;
 
     case 'blockquote':
       return (

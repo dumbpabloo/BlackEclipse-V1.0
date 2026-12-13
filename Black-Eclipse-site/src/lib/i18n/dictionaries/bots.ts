@@ -49,6 +49,8 @@ export const bots = {
   'bots.detail.audit': 'Audit trail',
   'bots.export': 'Export as JSON',
   'bots.import': 'Import bot',
+  'bots.importHint': 'Load an exported .bot.json file as a draft.',
+  'bots.importing': 'Importing…',
   'bots.diagnostics': 'Download diagnostics (no conversations or secrets)',
   'bots.chat.react': 'React',
   'bots.threads.label': 'Conversation thread',

@@ -6,7 +6,7 @@
 // this is where you read WHAT happened, across every producer:
 //   price/news alerts · background tasks · approvals · agent runs · bots.
 //
-// It renders a bell with an unread count in the TopBar and a frosted panel that
+// It renders a bell with an unread count in the desktop title bar and a frosted panel that
 // lists the full ledger, filters by kind, and opens what the item points at:
 // the original story link when it carries one (news alerts), otherwise the
 // owning tab. Opening the panel does NOT mark items read — only selecting one
@@ -162,15 +162,15 @@ export function NotificationCenter() {
         aria-expanded={open}
         title={unread > 0 ? `${unread} unread notification${unread === 1 ? '' : 's'}` : 'Notifications'}
         className={cn(
-          'relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors cursor-pointer',
+          'relative grid h-8 w-8 place-items-center rounded-full transition-colors cursor-pointer',
           open
             ? 'bg-white/[0.08] text-primary'
-            : 'text-muted-foreground/70 hover:bg-accent hover:text-foreground',
+            : 'text-muted-foreground hover:bg-white/[0.08] hover:text-foreground',
         )}
       >
-        <Bell size={18} weight="regular" />
+        <Bell size={15} weight="regular" />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-background bg-rose-500 px-1 text-[10px] font-medium leading-none text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-background bg-rose-500 px-0.5 text-[9px] font-medium leading-none text-white">
             {unread > 9 ? '9+' : unread}
           </span>
         )}

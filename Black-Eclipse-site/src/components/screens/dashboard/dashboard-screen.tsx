@@ -33,7 +33,6 @@ import {
 import { loadWorkspace, saveWorkspace } from '@/lib/workspace/persistence';
 import { isSetupOverlayOpen, subscribeSetupOverlay } from '@/lib/setup/overlay';
 import type { WorkspaceLayout } from '@/lib/workspace/types';
-import { TopBar } from '@/components/layout/top-bar';
 import { PageHeader } from '@/components/layout/page-header';
 import { AuroraGlow } from '@/components/layout/aurora-glow';
 import { DashboardOnboarding, type OnboardingResult } from './onboarding';
@@ -454,20 +453,16 @@ export function DashboardScreen({ active = true }: { active?: boolean }) {
       >
         {/* Aurora is mounted in the app shell at z-0, but this overlay portals
             to <body> above it, so fullscreen needs its own copy of the glow.
-            Rendered first (behind the TopBar + workspace). */}
+            Rendered first (behind the workspace). */}
         <AuroraGlow />
-        {/* The REAL app TopBar — price ribbon + global ⌘K search. No custom
-            bar; fullscreen keeps the live market chrome the app already has. */}
+        {/* The app header (price ribbon + ⌘K search) was removed on 2026-12-12.
+            Fullscreen now leads with the workspace; Exit stays on the top-right
+            edge, aligned with the app chrome. */}
         <div className="relative z-10 flex min-h-0 flex-1 flex-col">
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <TopBar activeTab="dashboard" />
-            </div>
-            {/* Exit lives in the top bar row, aligned with the app chrome,
-                instead of floating over the bottom of the board. */}
+          <div className="flex shrink-0 items-center justify-end">
             <button
               onClick={toggleFullscreen}
-              className="glass-button mr-3 inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer md:mr-6"
+              className="glass-button mr-3 mt-2 inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary transition-[color,background-color,border-color,opacity,transform] cursor-pointer md:mr-6"
               title="Exit fullscreen (Esc)"
             >
               <Minimize2 size={13} /> Exit

@@ -294,3 +294,45 @@ def test_refine_with_model_returns_base_on_failure(monkeypatch) -> None:
     base = classify_response_mode("tell me something interesting")
     plan = asyncio.run(refine_with_model("tell me something interesting", base, _settings()))
     assert plan is base
+
+
+# ── proactive / automatic visual presentation ───────────────────────────────
+
+
+def test_single_mode_signals_is_a_one_tuple_not_character_split() -> None:
+    plan = classify_response_mode("Compare BTC and ETH")
+    assert plan.signals == ("mode:visualization",)
+
+
+@pytest.mark.parametrize(
+    ("query", "mode"),
+    [
+        ("Analyze AAPL fundamentals", "visualization"),
+        ("Give me a valuation of NVDA", "visualization"),
+        ("Build a DCF calculator for Apple", "simulation"),
+        ("Break down how options gamma works", "explanation"),
+        ("Show me a 3D yield curve", "visualization"),
+    ],
+)
+def test_natural_analytical_and_creative_queries_route_automatically(
+    query: str, mode: str
+) -> None:
+    plan = classify_response_mode(query)
+    assert plan.mode == mode, (query, plan)
+
+
+def test_unsure_text_plan_does_not_forbid_eclipse_response() -> None:
+    plan = classify_response_mode("tell me something interesting about the market")
+    assert plan.mode == "text"
+    assert plan.confidence == "unsure"
+    block = response_mode_prompt_block(plan)
+    assert "Do NOT emit an eclipse-response fence" not in block
+    assert "PROACTIVELY" in block
+
+
+def test_certain_text_greeting_keeps_prose_directive() -> None:
+    plan = classify_response_mode("hi")
+    assert plan.mode == "text"
+    assert plan.confidence == "certain"
+    block = response_mode_prompt_block(plan)
+    assert "Do NOT emit an eclipse-response fence" in block

@@ -77,9 +77,9 @@ export const GLOBAL_SHORTCUTS: readonly GlobalShortcutDef[] = [
   // ── Navigation & panels ────────────────────────────────────────────────────
   {
     id: 'sidebar-toggle',
-    label: 'Collapse / expand the sidebar',
+    label: 'Hide / show the sidebar',
     keys: 'Ctrl / Cmd + B',
-    context: 'Desktop icon rail; on phones the drawer button is used instead.',
+    context: 'Fully hides the sidebar on desktop; on phones the drawer button is used instead.',
     group: 'navigation',
   },
   {
@@ -182,9 +182,16 @@ export const GLOBAL_SHORTCUTS: readonly GlobalShortcutDef[] = [
   },
   {
     id: 'focus-mode',
-    label: 'Focus mode (Eclipse Agent)',
+    label: 'Focus mode',
     keys: 'Ctrl + Alt + X',
-    context: 'Hides the header and sidebar for a full-width chat view.',
+    context: 'Hides the header and sidebar on every page for a clean canvas. The title-bar sidebar button brings it back.',
+    group: 'navigation',
+  },
+  {
+    id: 'workbench-toggle',
+    label: 'Hide / show the Workbench',
+    keys: 'Ctrl + Alt + B',
+    context: 'The right sidebar: Review, Terminal, Open File, Browser, Side Question, Plugins and Background Tasks.',
     group: 'navigation',
   },
   {
@@ -282,6 +289,11 @@ export function isNewChatShortcut(event: ShortcutEvent): boolean {
 /** Ctrl + Alt + X, with a physical-key fallback for AltGr layouts. */
 export function isFocusModeShortcut(event: ShortcutEvent): boolean {
   return matchesShortcutOrCode(event, 'ctrl+alt+x', 'KeyX');
+}
+
+/** Ctrl + Alt + B toggles the Workbench right sidebar, physical-key fallback. */
+export function isWorkbenchShortcut(event: ShortcutEvent): boolean {
+  return matchesShortcutOrCode(event, 'ctrl+alt+b', 'KeyB');
 }
 
 /** Ctrl/Cmd + , (Settings), with a physical-key fallback. */
