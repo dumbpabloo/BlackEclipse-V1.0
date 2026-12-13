@@ -99,6 +99,12 @@ export type HarnessUiEvent =
    */
   | { kind: 'analysis'; result: unknown }
   /**
+   * An inline notebook cell authored or updated by the agent (`notebook.cell`).
+   * Upserted by `cell.id` on the current turn so live runs and in-place fixes
+   * update smoothly inside the chat message.
+   */
+  | { kind: 'notebook_cell'; cell: import('@/lib/chat/notebook-types').NotebookCell }
+  /**
    * A dataset collection completed (runtime `acquire.completed`): the pull
    * manifest (source, window, rows, completeness, licence, attribution) the
    * chat renders as a readable panel. A partial pull is shown partial — never
@@ -140,6 +146,7 @@ export type HarnessUiEvent =
     }
   | { kind: 'ui_state_snapshot'; snapshot: Record<string, unknown> }
   | { kind: 'ui_state_delta'; patch: import('@/lib/ui-runtime').JsonPatchOp[] }
+  | { kind: 'ui_suggestions'; suggestions: string[] }
   /**
    * A parallel fan-out began (`delegation.started`): one row per part, with the
    * user's own sub-question. The rows then update from `delegation.progress`.
@@ -603,6 +610,16 @@ export function normalizeHarnessEvent(
     return { kind: 'analysis', result };
   }
 
+  // An inline notebook cell (`notebook.cell`): authored or updated by the agent
+  // and rendered directly inside the assistant turn.
+  if (event === 'notebook.cell') {
+    const raw = payload.cell;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const cell = raw as Record<string, unknown>;
+    if (typeof cell.id !== 'string' || !cell.id) return null;
+    return { kind: 'notebook_cell', cell: raw as import('@/lib/chat/notebook-types').NotebookCell };
+  }
+
   // A completed dataset collection (runtime `acquire.completed`). The payload
   // carries the SAME manifest the runtime writes beside the CSV, so the chat
   // shows source/window/rows/completeness/licence without a second contract.
@@ -831,6 +848,14 @@ export function normalizeHarnessEvent(
       kind: 'ui_state_delta',
       patch: payload.patch as import('@/lib/ui-runtime').JsonPatchOp[],
     };
+  }
+
+  if (event === 'ui.suggestions') {
+    if (!Array.isArray(payload.suggestions)) return null;
+    const suggestions = payload.suggestions.filter(
+      (s): s is string => typeof s === 'string' && s.trim().length > 0,
+    );
+    return { kind: 'ui_suggestions', suggestions };
   }
 
   const status = STATUS_BY_EVENT[event];
