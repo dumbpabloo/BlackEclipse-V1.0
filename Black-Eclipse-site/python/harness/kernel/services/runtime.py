@@ -20,6 +20,7 @@ from typing import Any, Optional
 from ..context import Kernel
 from ..supervisor import Supervisor
 from ...schemas import AgentConfig
+from .agent_loop import AgentLoopService
 from .agents import AgentCatalog
 from .extras import ContributionService
 from .policy import CompositionRowStore, ModelRouteService, PolicyService, ToolPolicyService
@@ -71,6 +72,7 @@ class KernelRuntime:
         self.composition_rows: Optional[CompositionRowStore] = None
         self.memory_policy: Any = None
         self.ui_slots: Optional[UISlotService] = None
+        self.agent_loops: Optional[AgentLoopService] = None
         self._provided: dict[str, set[str]] = {}
         self._registry: Any = None
         self.provider_registry: Any = None
@@ -121,6 +123,7 @@ class KernelRuntime:
         self.model_routes = ModelRouteService()
         self.composition_rows = CompositionRowStore(self.supervisor)
         self.ui_slots = UISlotService()
+        self.agent_loops = AgentLoopService()
         self.kernel.root.provide("tools", self.tools)
         self.kernel.root.provide("prompt", self.prompt)
         self.kernel.root.provide("agents", self.agents)
@@ -132,6 +135,7 @@ class KernelRuntime:
         self.kernel.root.provide("model_routes", self.model_routes)
         self.kernel.root.provide("composition_rows", self.composition_rows)
         self.kernel.root.provide("ui_slots", self.ui_slots)
+        self.kernel.root.provide("agent_loop", self.agent_loops)
         return self
 
     def reset(self, *, enabled: Optional[bool] = None, mode: Optional[str] = None, registry: Any = None) -> "KernelRuntime":
@@ -153,6 +157,7 @@ class KernelRuntime:
         self.composition_rows = None
         self.memory_policy = None
         self.ui_slots = None
+        self.agent_loops = None
         self._provided.clear()
         self._registry = registry
         if self.enabled and registry is not None:

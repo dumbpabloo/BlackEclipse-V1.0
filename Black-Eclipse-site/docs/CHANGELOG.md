@@ -42,6 +42,132 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   Added an untracked `.preview/eclipse-loading.html` replicating `AsciiProgress`/`DotGrid` (plus↔X 5×5 grid, guaranteed 1→100 count-up over 900 ms) exactly as `src/components/ui/global-loader.tsx` renders it. Throwaway artifact, not shipped.
   no doc change — presentational preview of an unchanged loader, no contract or behavior touched.
 
+- **feat(self-edit,kernel): add `eclipse_diagnostics`, scoped `verify_loop`, and wire `AgentLoopService` on `KernelRuntime`.**
+  Added secret-redacted `DiagnosticsBuffer` and read-only `eclipse_diagnostics` in `python/harness/code/diagnostics.py`, scoped worktree verification & bounded 3-attempt Red→Green `run_verify_loop` in `python/harness/code/verify_loop.py`, and wired `AgentLoopService` (`agent_loop`) into `KernelRuntime.configure()`/`reset()` in `python/harness/kernel/services/runtime.py` with tests in `python/tests/test_self_hosted_dev.py`.
+  no doc change — additive runtime tooling aligned with `docs/harness/self-editing-harness-plan.md` and `docs/harness/plugin-kernel-plan.md`.
+
+- **feat(self-edit,kernel,studio): Phases 1–4 self-development upgrades (Creator Mode `/create`, Dev preview/refresh, `dynamic_*` tools, declarative UI slots, `AgentLoopService`, `set_config` propagation, and Operator Studio).**
+  Added `/create` (Creator Mode) in `src/lib/harness/commands/command-registry.ts`, approval-gated `dynamic_*` tools in `python/harness/dynamic/tools.py`, `previewChannelAvailable` in `python/harness/code/selfhost.py`, front-door desktop preview/refresh routes (`/api/harness/desktop/preview`, `/api/harness/desktop/refresh`) wired into `PromoteChange`, expanded `UISlotService` (`workbench.panel`, `chat.block`, `dispatch_action`) with `KernelSlotRenderer`, fixed live `set_config` propagation in `PluginManager`, added the replaceable `AgentLoopService` seam (`python/harness/kernel/services/agent_loop.py`), and added the frosted-glass `StudioScreen` (`src/components/screens/studio/studio-screen.tsx`) with tests in `python/tests/test_self_develop_phases.py`.
+  no doc change — additive implementation aligned with `docs/harness/plugin-kernel-plan.md` and `docs/harness/self-editing-harness-plan.md`.
+
+- **feat(workbench,notebook,charts): dock Notebook in right Workbench sidebar, clean Jupyter cell design + quant tools, and fix Plotly congestion/zoom/duplicate chart.**
+  Registered `'notebook'` as a first-class Workbench view (`NotebookPanel`) bridged via `notebook-workbench-bridge.ts` and removed the floating `NotebookDrawer` portal. Stripped inner-cell glass in `NotebookCellView` for crisp dark Jupyter styling and added quant tools (Clear Outputs, Export `.ipynb`, Collapse/Expand All, Duplicate Cell, Insert Below, Copy Code, Kernel status). Removed the duplicate `<NotebookCellView>` inside `ResponseChart`, eliminated background PNG overlays behind live Plotly figures, waited for `host.clientWidth > 0` before `Plotly.newPlot`, enabled `automargin: true` and native Plotly hover modebar (`dragmode: 'zoom'`, `scrollZoom: false`), and fixed `resetView` to use `autorange: true` + `Plots.resize()`.
+  no doc change — UI layout, notebook tooling, and chart interaction fixes keeping existing contracts intact.
+
+- **fix(chat): switching tabs can no longer wipe a live turn's activity.**
+  A streaming turn was persisted only at start and at the end, so the copy a tab
+  switch re-read (local cache / server transcript) was still the bare `queued`
+  placeholder; the merge then preferred it on a content tie and the transcript
+  collapsed back to "Preparing analysis" with every step gone. `messagePreferred`
+  now ranks progress first (more `activities`, then the more advanced status:
+  queued → planning → tool_running → streaming) before content length, and the
+  shell persists a streaming turn on every status/activity change (tokens at
+  most every 2s) so the stored copy never lags far behind.
+  docs updated: `docs/harness/multi-session-concurrency.md`.
+
+- **style(chat): dot-grid working loader, red stop control, rounder sidebar.**
+  The activity-feed header spinner is the moving plus/X `DotGrid`; the composer's
+  stop control paints its bars red (`text-rose-400`); sidebar nav rows and the
+  title-bar sidebar toggle use a pill/circular hover instead of square corners.
+  no doc change — styling only.
+
+- **fix(charts,notebook): authentic `plotly_dark` colorway & `RdBu` scale, `ResizeObserver` on `PlotlyChart`, and smooth `NotebookDrawer` scrolling.**
+  Replaced neon pastel `SERIES_COLORS` and red-green heatmap endpoints in `python/harness/charts/theme.py` & `plotly_figure.py` with the authentic Plotly `plotly_dark` colorway, `#111318` dark plot surface, and scientific `RdBu` colorscale. Hardened `PlotlyChart` with a `ResizeObserver`, immediate draw on visibility, and a dark loading spinner. Fixed `NotebookDrawer` scroll freezing by setting `scrollbar.alwaysConsumeMouseWheel: false` on Monaco Editor, adding `min-h-0 overflow-hidden` / `overscroll-contain` flex scroll constraints, locking body scroll, and closing on `Escape`.
+  no doc change — visual polish and UI bug fixes keeping contracts intact.
+
+- **fix(charts,notebook): drop PNG fallback on live Plotly `ResponseChart` and mount `NotebookButton` in chat.**
+  Updated `ResponseChart` to pass `preserveColors` and omit `fallbackSrc` whenever live Plotly JSON is present (eliminating static PNG flashes), and mounted `NotebookButton` beside `ProjectChip` in `stock-chat.tsx` so users can open the notebook drawer from any conversation.
+  no doc change — UI polish keeping existing contracts intact.
+
+- **fix(notebook): capture `stdout` (`print(...)`) and `result = fig` Plotly figures in the Python kernel.**
+  QA audit found two gaps for quant workflows: printed `stdout` was discarded on successful cell runs, and assigning `result = fig` without calling `fig.show()` serialized the Plotly figure as a string instead of a live chart. Updated `python/harness/code/kernel.py` to capture both and added an end-to-end Plotly (`go.Contour` + `go.Scatter` + `fig.show()` + `print`) kernel test in `python/tests/test_notebook_kernel.py`.
+  no doc change — internal kernel QA fix with no contract change.
+
+- **fix(chat): smooth transcript scrolling (no per-scroll re-render, eased wheel).**
+  The custom scroll thumb was React state, so every wheel tick re-rendered the
+  whole message tree (the main jank source); it is now positioned imperatively
+  one frame at a time (rAF-coalesced) and `atBottom` only re-renders when it
+  actually flips. The wheel forwarder (`use-forward-wheel-scroll.ts`) now
+  accumulates deltas into a target and eases the viewport toward it per frame
+  instead of snapping `scrollTop` by a raw notch (honors
+  `prefers-reduced-motion`), and the transcript disables scroll anchoring so
+  streaming layout changes cannot fight auto-follow.
+  no doc change — perf/UX fix, no contract or architecture change.
+
+- **test(charts): align `apply-palette.test.ts` with the preserve-author-colours contract.**
+  Three assertions still expected the pre-change behaviour (overwriting authored
+  line colours, heatmap colorscales and fill colours), so they failed against
+  today's `applyChartPalette`. They now cover the ramp for uncoloured traces plus
+  explicit-colour/colorscale preservation.
+  no doc change — test-only realignment of stale assertions.
+
+- **fix(notebook,charts): openable NotebookDrawer, Jupyter-style live Plotly cell outputs, and authentic Plotly colorscales.**
+  Added a frosted-glass `NotebookDrawer` inside `NotebookProvider` and fixed `open()` to set `isOpen(true)` so "Open in Notebook" and "Edit in Notebook" actually open the conversation notebook. Added `"plotly"` to `NOTEBOOK_IMPORTS` and `SANDBOX_QUANT_ALLOWLIST`, hooked `fig.show()` in the Python kernel with `plotly_dark` default template to capture live Plotly JSON (`__plotly_figures__`), updated `applyChartPalette` to preserve author-specified Plotly colorscales/colors, added `preserveColors` to `PlotlyChart`, upgraded `NotebookCellView` to render live interactive Plotly charts below the code cell with a Hide/Show Code toggle, and enabled auto-run for `InlinePythonCell`.
+  no doc change — bug fix and UI/UX enhancement keeping existing notebook and chart contracts intact.
+
+- **fix(shell): desktop tabs share one width instead of sizing to their label.**
+  Tabs are now `flex-1 basis-0` with the existing 220px cap and 88/64px floors,
+  so every tab in the strip is the same width — each new tab narrows the rest
+  equally, and the row scrolls once all tabs hit their floor. A long session
+  title no longer produces a wide tab beside a thin one.
+  no doc change — layout-only fix with no contract change.
+
+- **fix(data-sources): make the London Strategic Edge preset connect and live with the other providers.**
+  LSE `/v3/preview` returns `rows: []` for intraday time frames when no date
+  window is supplied, so the install probe (hardcoded `5m`, no dates) reported
+  "No bars returned" even though the key was valid. The probe now reads a daily
+  bar (served without a window), the preset declares optional `from`/`to`
+  params, and `GET /api/data-sources/candles` fills a recent seven-day UTC
+  window for intraday requests. Dataset pulls now list only declared
+  `{{placeholder}}` params (literals such as `data=candles` are no longer
+  requested). In Settings › Market Data › Custom sources, the LSE preset renders
+  inside the same provider card as the custom providers instead of a separate
+  section.
+  docs updated: `docs/ARCHITECTURE.md`.
+
+- **feat(shell): live "working" loader in desktop tabs.** A tab whose chat is
+  still busy now shows a spinner beside its title plus the goal strip's neutral
+  glass shimmer, instead of a barely-visible pulsing dot. The busy state merges
+  two sources: live chat runs from the run manager (as before) and working
+  `/goal` turns, which run as Python background tasks and previously never lit a
+  tab at all. The tab strip polls active goals every 8s (`useWorkingGoalSessionIds`,
+  skipped while the window is hidden) and refreshes on `be:goals-changed`; the
+  shared `isWorkingGoal` predicate lives in `lib/harness/goal-visibility.ts` so
+  the goal row and the tab agree on what "running" means.
+  no doc change — UI state rendering only; data contracts and architecture unchanged.
+
+- **refactor(shell): retire focus mode; one full-width page with padding.**
+  Ctrl+Alt+X / focus mode is removed outright: the store no longer carries
+  `focusMode`/`setFocusMode`/`toggleFocusMode`, the chord and its shortcut entry
+  are gone, and `stock-chat.tsx` no longer branches to a full-bleed "zen" layout —
+  every page keeps its header, sidebar and the full-width chat pane with side
+  padding. `useTerminalShell()` lost its focus-mode tuck. The title-bar
+  `PanelLeft` toggle now simply reflects `collapsed`, and sidebar visibility stays
+  per-session (every launch opens the full menu).
+  docs updated: `docs/ARCHITECTURE.md`, `docs/OVERVIEW.md`, `docs/workbench.md`,
+  `docs/harness/terminal-architecture.md`.
+
+- **style(shell): title-bar + workbench chrome and a measured chat column.**
+  Removed the title-bar terminal button (the Workbench launcher and Ctrl/Cmd + `
+  still open Terminal); the Workbench button keeps its right-pointing icon — the
+  glyph is permanently mirrored so the panel bar reads on the right — in both
+  states and only changes colour when open, with no filled background; the
+  `PanelLeft` sidebar toggle renders whenever the sidebar is hidden, so the menu
+  is always reachable; sidebar visibility is
+  per-session — launch always opens the full menu instead of restoring a saved
+  "hidden" state; the composer and welcome column
+  are capped at 80% of the chat reading column so the input never spans the
+  page; tab labels take the free space so the close cross is anchored to the
+  tab's right edge; the Workbench dropped its
+  `glass-card-strong` fill and full-height `border-l` for a centred half-height
+  hairline; the goal/autonomy strip lost its green accent (Working pill, row
+  wash, shimmer, Pause chip and clock all read as neutral glass); running tabs
+  swap their page icon for the moving plus/X `DotGrid` loader; and the chat
+  transcript runs the full width of the pane with side padding (`px-4 md:px-10
+  lg:px-14`), while the composer, SessionBar and welcome state stay at 80% width
+  centred so the input never spans the page.
+  docs updated: `docs/workbench.md`, `docs/ARCHITECTURE.md`, `docs/OVERVIEW.md`.
+
 ## 2026-12-12
 
 - **fix(harness): make Eclipse chat intelligence proactively render visual/interactive responses.**
@@ -1974,213 +2100,3 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   country click on the 2D map or globe.
   no doc change — UI-only behaviour with no contract, data-shape or setup change.
 
-## 2026-12-06
-
-- **chore(size): pin the ceiling to 596,073 / routers 26,708.** Deliberate
-  measurement after the ML null-default and experiment-id fix. docs updated:
-  `docs/CHANGELOG.md`.
-
-- **fix(ml): explicit nulls are defaults, and an experiment id resolves to its
-  run.** Live QA of the chart prompts exposed the real `ml_build_dataset`
-  `float() … NoneType`: the model writes every optional target field as `null`,
-  and `dict.get(key, default)` returns that null, so `float(None)`/`int(None)`
-  crashed a valid build. `_dataset_spec` now treats an explicit null as the
-  default. `calculate_regression`/`calculate_beta` do the same for `confidence`.
-  `ml_get_run` and `ml_experiment_figures` accept an EXPERIMENT id (resolving to
-  its newest run), and the dataset route body no longer drops the `provider`
-  pin. Figure names a model reaches for are canonicalised (`roc_curve` → `roc`,
-  `calibration_curve` → `calibration`, …), and an unknown figure is returned as
-  UNAVAILABLE with the valid list, never silently dropped. Tests:
-  `test_ml_dataset_resolution.py` (null target, provider field,
-  experiment→run), `test_ml_figures.py` (aliases, unknown name),
-  `test_stats_relationships.py` (null optionals). docs updated:
-  `docs/ml-lab/ARCHITECTURE.md`, `docs/CHANGELOG.md`.
-
-- **test(prompt): re-pin the base-prompt ceiling to 21k after the ML-figure
-  guidance.** The added `ml_experiment_figures` sentence took the brief to
-  20,297 chars / 3,209 words, so both QA gates now allow 21k / 3,300. The
-  docstring says a raise needs a recorded reason; this is it. docs updated:
-  `docs/CHANGELOG.md`.
-
-- **chore(size): pin the ceiling to the measured tree (596,033 / root 46,185).**
-  Deliberate measurement after the chart-regression and ML dataset work landed.
-  docs updated: `docs/CHANGELOG.md`.
-
-- **fix(graph-runtime): wait for a cancelled run's worker before closing the store.**
-  `cancel()` marks the run cancelled immediately so the UI can react, but the
-  worker keeps emitting audit events while it unwinds. A caller that then closed
-  the shared SQLite store from another thread mid-write hit a native
-  use-after-free - `Windows fatal exception: access violation` in
-  `execution_log.append` - which aborted the whole Python suite (not a test
-  failure). New `GraphService.wait_for_run()` joins the live worker; the
-  cancellation test now calls it before `store.close()`. docs updated:
-  `docs/CHANGELOG.md`.
-
-- **fix(ml): a market dataset is date-major, gaps are NaN, and a route refusal
-  names every provider tried.** `stats.datasets.resolve_frame` returns one row
-  per SYMBOL; the ML builder treated that as `(dates, symbols)`, so one symbol
-  became one "date" and years of data failed with "not enough rows for the
-  requested horizon". `_panel_resolve` now transposes to `(T, N)`, converts a
-  `None` reading to NaN instead of crashing with `float() argument must be …
-  not 'NoneType'`, and `resolve_frame` de-duplicates repeated dates keeping the
-  real reading. The old `except MarketError` was invalid (`MarketError` is a
-  data object, not an exception) and is gone; a refusal now appends the WHOLE
-  provider trail, so a missing Polygon key no longer hides why Yahoo was tried
-  first. `ml_build_dataset` accepts an optional `provider` (`yahoo`, `stooq`)
-  to pin the market route. Code-mode `Tools.call` is positional-only, so a tool
-  argument called `name` (a dataset name) no longer collides. `python_chart`
-  gains `kind: "regression"` with `{x, y}` points — the one-call six-point fit.
-  Tests: `test_ml_dataset_resolution.py`, `test_code_mode.py` (name collision),
-  `test_chart_regression_door.py` (regression points). docs updated:
-  `docs/ml-lab/ARCHITECTURE.md`, `docs/chart-engine.md`,
-  `docs/harness/tool-registry.json`, `docs/CHANGELOG.md`.
-
-- **fix(chat): a new app session starts blank instead of reopening the last
-  chat.** Boot hydration used `mostRecentConversation` in two places, so every
-  launch/window showed the previous transcript; the desktop tab strip also let a
-  tab that was on its own fresh chat (`conversationId: null`) adopt that
-  most-recent chat. A launch is now blank unless a session is explicitly selected:
-  the tab strip restores only a bound conversation (`launchSessionFor`), and the
-  persistence hook exposes `startNewConversation`, never auto-picking a chat.
-  Added an epoch guard so a slow server transcript load can no longer overwrite a
-  New Chat click or a tab restore, and a tab restore that lands before the
-  transcript list fetches its own conversation body. `handleNewChat` now clears
-  the PREVIOUS conversation's prompt queue (it cleared the new `null` slot).
-  Tests: `src/lib/desktop/tabs.test.ts` (launch-session rule). docs updated:
-  `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md`.
-
-- **feat(charts): ML figures, a drawable regression, and a scene that the agent
-  tool can name.** Added the ML Figure Kit (`python/harness/ml/figures.py`):
-  `predicted_vs_actual` (the engine's OLS fit + identity line), `residuals`,
-  `residual_distribution`, `fold_metrics`, `feature_importance`,
-  `target_distribution`, `confusion_matrix`, `roc` and `calibration`, all built
-  from a stored run's own out-of-fold result and honest about being unavailable.
-  Exposed as `GET /ml/v1/runs/{id}/figures[/{figure}]`, a gallery in the ML Lab
-  run result, the `ml_experiment_figures` agent tool, and a new computed `ml`
-  chart-block source (`fetchMlFigure` -> the same `ResponseChart` surface).
-  Fixed the door that made "draw a linear regression" fail through
-  `python_chart`: a spec with `panels` is now a scene whatever `kind` says, the
-  tool offers `scene`/`treemap`, marks accept `[x, y]` pairs and named point
-  objects, and the chat fits one mark per series. Plotly hover now follows the
-  figure (`closest` for a point cloud, `x unified` across a category) with a
-  dotted crosshair. Tests added: `test_ml_figures.py`,
-  `test_chart_regression_door.py`, `chart-ml.test.ts`,
-  `chart-regression-multi.test.ts`. docs updated: `docs/chart-engine.md`,
-  `docs/ml-lab/ARCHITECTURE.md`, `skills/ARCHITECT.md` + `docs/DECISIONS.md`
-  (ADR-087), `docs/harness/tool-registry.json`, `docs/CHANGELOG.md`.
-
-- **fix(tables): market screens align a column's cells with its header.** The
-  symbol and change-% cells carried `py-1/2 px-2 border` while every sibling was
-  `py-3 px-4`, so their left/right edges (and row heights) drifted from the
-  header and the other numeric columns, and a stray border box appeared. Removed
-  the overrides in `market-tables.tsx`, `market-stock-tables.tsx` and
-  `market-fund-etf-tables.tsx`; the crypto Market Cap cell is now right-aligned
-  like its header. docs updated: `docs/CHANGELOG.md`.
-
-- **fix(tables): deterministic column alignment across every table surface.**
-  Alignment was decided in four places with different rules, so the same data
-  rendered left, right or centre depending on the surface and the model. One
-  shared rule now lives in `table-presentation.ts` (`resolveColumnAlignFromCells`):
-  an explicit `align` wins, otherwise a column right-aligns when numeric cells
-  are at least half of its **meaningful** cells. Unavailable markers (`—`, `N/A`,
-  `UNAVAILABLE`) are missing data and no longer vote, and the numeric matcher now
-  accepts a leading `+` (so a gains column no longer flips left). The plain
-  Markdown path ignores model-emitted GFM alignment markers and infers from the
-  data. Workspace widgets and tool-card tables now honour `center` (it used to
-  silently render left; their column types were widened accordingly). The market
-  screens' per-cell `py-1/2 px-2 border` overrides were removed so a column's
-  header and values share padding and right edge; the crypto Market Cap cell is
-  right-aligned like its header. Tests updated/added in
-  `markdown-table.test.tsx`, `table-presentation.test.ts`, `markdown.test.ts`.
-  docs updated: `docs/interactive-response-engine.md`.
-
-- **chore(size): re-measure after the bound-chat-model fix.** The prompt-cache
-  unwrap added 55 lines under `python/harness/`, so the total is now 595,075 and
-  `.` is 46,181. Deliberate measurement, not padding. docs updated:
-  `docs/CHANGELOG.md`.
-
-- **fix(model): a rejected prompt-cache hint no longer crashes the run.** Tool
-  binding returns a langchain-core 1.x `_ChatModelBinding` (`RunnableBinding`);
-  attribute reads forward to the underlying chat model, but pydantic refuses the
-  write, so the W25 degrade path raised `"_ChatModelBinding" object has no field
-  "extra_body"` as `PROVIDER_ERROR` instead of retrying without the hint (seen on
-  strict OpenAI-compatible providers such as DeepSeek). `step._drop_prompt_cache_key`
-  now unwraps the binding chain and mutates `extra_body` on the model that owns
-  it; if that write is ever refused too, the hint is treated as "not dropped"
-  and the provider's original rejection is re-raised instead of a Python error.
-  Regression tests: `test_a_tool_bound_model_drops_the_key_on_the_bound_model`,
-  `test_an_unsettable_hint_does_not_mask_the_provider_error`.
-  no doc change — bug fix, contract unchanged.
-
-- **fix(ci): make the two remaining red checks honest, and repair the drift smoke.**
-  The Windows Python suite failed two environment-dependent tests: the
-  computed-output e2e now skips (like the other sandbox tests) when
-  `select_backend()`/`interpreter_path()` find no analysis runner, and the PDF
-  page-number footer test now requires Playwright's Chromium, since the
-  Chromium-CLI fallback has no footer template. `renderer_available()` and
-  `renderer_description()` now check that Playwright's browser **binary** is
-  installed rather than only that the package imports, so a missing download is
-  reported as the CLI engine it will actually use. The Windows CI job installs
-  Playwright Chromium (Python CLI, matching the pinned package) so the real
-  footer path is tested. The drift app smoke broke when the first-run gate moved
-  server-side: a fresh checkout had no setup row, so `/` rendered the
-  placeholder. It now sets the explicit `BE_ONBOARDING=complete` override (a new,
-  opt-in escape hatch in `onboardingGateState`), probes `/api/setup` for
-  readiness probe on `/api/setup`, a production `next build --turbopack` with
-  the release path's 12 GB heap (Node's 4 GB default made the compile thrash for
-  tens of minutes), a bounded build timeout, and the dev server's output in the
-  failure. docs updated: `docs/CHANGELOG.md`, `docs/QUICKSTART.md`.
-
-- **feat(self-improvement): Prompt Lab — OPRO-style prompt optimisation, measured
-  through the existing evaluator and applied only where evidence says it pays.**
-  New `python/harness/self_improvement/prompt_lab/`: bounded `PromptTarget`
-  contracts (`system_block`, `tool_guidance`, `subagent_prompt`,
-  `task_instruction`, `skill_instruction`), the ascending/integer-bucket
-  meta-prompt, N independent optimizer samples, deterministic
-  injection/authority validation, a `PromptScorer` over `EvaluationRunner` +
-  `CandidateAgentInvoker`, a resumable session loop, markdown reports,
-  `PromptLabSession/Opportunity/Binding` tables on `agent-memory.db`, Phase-8
-  opportunity eligibility/tiers/cooldowns, scoped prompt resolution with base
-  fallback, and inert surface-candidate staging. Phase 7 adds the skill-evaluator
-  hook, `run_prompt_matrix` optimizer/scorer arms and `evaluate_transfer`.
-  The operator surface is `PromptLabCard` on the RSL control panel plus the
-  `/api/evolution/prompt-lab/*` Next.js proxies: it inspects sessions, stages the
-  measured winner, queues it for verification, and exposes explicit
-  Activate/Roll back controls for verified `prompt-lab:<target>` states. Normal
-  answers perform no optimizer call. A bounded live session on
-  `opencode-go`/`deepseek-v4.1-flash` improved an intentionally overconfident
-  honesty prompt from **0.667 to 1.000** (+0.333) on three deterministic tasks
-  (5 measured candidates, 17,445 tokens, cost UNKNOWN); two saturated runs were
-  flat and are reported as such. Tests:
-  `python/tests/test_prompt_lab.py`, `test_prompt_lab_selective.py`,
-  `test_prompt_lab_routes.py`, `test_prompt_lab_phase7.py` (33 total) +
-  `prompt-lab/routes.test.ts` (5) + `prompt-lab-card.test.tsx` (1); docs updated: `docs/harness/prompt-lab.md` (new),
-  `docs/harness/decisions.md` (ADR-H383), `docs/NAVIGATION.md`,
-  `docs/CHANGELOG.md`.
-
-- **fix(prompt-lab): close the runtime, budget, skill and operator gaps.** Scoped
-  `PromptVariantBinding` now carries its bounded `target` + `variantText` and
-  `graph` applies the most specific active binding through
-  `apply_runtime_prompt_binding` (opt out with `HARNESS_PROMPT_BINDINGS=off`);
-  skill candidates get a concrete `build_skill_evaluator` adapter over
-  `skills.execution_eval`; failure-ledger triggers create opportunities
-  automatically; optimizer usage is folded into session tokens/cost; and the
-  operator card can start a bounded live session using the server-side stored
-  OpenCode Go key. `scripts/test-evals.js` now imports the evaluation gate
-  before the other gates so the scripted-model seam keeps the real builder.
-  Dependency overrides moved `dompurify` to 3.5.1 and `minimatch` to 11.0.10;
-  `npm audit` now reports **0 vulnerabilities**, and the SBOM/notices were
-  regenerated. Tests: Prompt Lab 33 passed; route/card/size tests 11 passed.
-  docs updated: `docs/harness/prompt-lab.md`, `docs/CHANGELOG.md`.
-
-- **chore(size): re-pin the harness size budget for the landed Prompt Lab tree.**
-  Deliberate measurement of the current tree (595,020 lines), not padding.
-  docs updated: `docs/CHANGELOG.md`.
-
-- **fix(orderflow): use a type alias for `TradePrint`.** The refreshed
-  TypeScript-ESLint rules reject an empty interface extending `StoredTrade`;
-  the alias preserves the public type. docs updated: `docs/CHANGELOG.md`.
-
-- **fix(docs): keep the generated data-source status section.** The generator now
-  emits the W21 live/delayed/unavailable documentation instead of dropping it on
-  regeneration. docs updated: `docs/data-sources.md`, `docs/CHANGELOG.md`.
