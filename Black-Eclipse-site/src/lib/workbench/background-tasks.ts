@@ -48,7 +48,6 @@ export function useBackgroundTasks(
 
   useEffect(() => {
     let stopped = false;
-    let timer: number | undefined;
 
     const refresh = async () => {
       try {
@@ -98,11 +97,11 @@ export function useBackgroundTasks(
       void refreshJobs();
     };
     tick();
-    timer = window.setInterval(tick, REFRESH_MS);
+    const timer = window.setInterval(tick, REFRESH_MS);
     const off = onGoalsChanged(() => void refresh());
     return () => {
       stopped = true;
-      if (timer) window.clearInterval(timer);
+      window.clearInterval(timer);
       off();
     };
   }, []);
