@@ -16,6 +16,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { GoalView, GoalVerdictView } from '@/lib/harness/clients/autonomy-browser';
+import { isQueuedGoal as isQueued, isWorkingGoal as isWorking } from '@/lib/harness/goal-visibility';
+
+// Re-exported from the pure visibility module so the goal strip, the tab strip
+// and the tests all share one definition of "this turn is running".
+export { isQueued, isWorking };
 
 /** `0:42`, `3:12`, `1:04:20` — a clock, never a fabricated progress bar. */
 export function formatElapsed(ms: number): string {
@@ -36,22 +41,6 @@ export function formatLocalTime(iso: string): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function isQueued(goal: GoalView): boolean {
-  return goal.status === 'active' && goal.taskStatus === 'TODO';
-}
-
-/** A turn whose worker is actually executing right now (not merely queued). */
-export function isWorking(goal: GoalView): boolean {
-  if (goal.status !== 'active' || isQueued(goal)) return false;
-  const phase = String(goal.taskStatus ?? '').toUpperCase();
-  return (
-    phase === 'IN_PROGRESS' ||
-    phase === 'VERIFYING' ||
-    phase === 'COMPLETED' ||
-    Boolean(goal.currentRunId)
-  );
-}
-
 function statusTone(status: string): string {
   if (status === 'active') return 'text-emerald-400';
   if (status === 'paused') return 'text-amber-400';
@@ -70,7 +59,9 @@ export function gateLabel(goal: GoalView, t: TranslateFn): string {
 }
 
 function statusPillTone(status: string): string {
-  if (status === 'active') return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400';
+  // Active is a state, not a celebration: it reads as a glass chip like the
+  // turn counter beside it. Only the exceptional states (paused, blocked) tint.
+  if (status === 'active') return 'border-white/10 bg-white/[0.06] text-foreground/85';
   if (status === 'paused') return 'border-amber-500/25 bg-amber-500/10 text-amber-400';
   if (status === 'blocked') return 'border-rose-500/25 bg-rose-500/10 text-rose-400';
   return 'border-white/10 bg-white/[0.04] text-muted-foreground';
@@ -80,9 +71,10 @@ export const goalActionButton =
   'inline-flex items-center gap-1 rounded-full border border-white/10 px-2 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-40';
 
 // Pause is the one control the user reaches for while work is happening, so it
-// is not a ghost pill: it carries the accent, an icon and an attention beat.
+// is present from the first turn — but it is CHROME, not an accent: the goal
+// strip stays part of the glass system instead of glowing green.
 export const goalPauseButton =
-  'inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/15 px-2.5 py-0.5 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/25 disabled:opacity-40 goal-pause-attention';
+  'inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-semibold text-foreground/85 transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-40';
 
 const button = goalActionButton;
 const pauseButton = goalPauseButton;
@@ -131,7 +123,9 @@ export function GoalRowView({
     <div
       className={cn(
         'flex flex-col gap-1.5 rounded-xl px-2 py-1.5 transition-colors',
-        working && 'goal-live bg-primary/[0.05] border border-primary/15',
+        // A live turn gets the same frosted-glass recipe as every other chip in
+        // the strip; `goal-live` keeps only the neutral shimmer, no green wash.
+        working && 'goal-live glass-card-subtle border border-white/10',
         !working && 'border border-transparent',
       )}
       data-goal-phase={working ? 'working' : queued ? 'queued' : goal.status}
@@ -140,11 +134,11 @@ export function GoalRowView({
         <span className="relative flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden>
           {working ? (
             <>
-              <span className="goal-live-ring absolute inset-0.5 rounded-full border border-primary/50" />
-              <Loader2 size={12} className="animate-spin text-primary" />
+              <span className="goal-live-ring absolute inset-0.5 rounded-full border border-white/25" />
+              <Loader2 size={12} className="animate-spin text-foreground/70" />
             </>
           ) : queued ? (
-            <span className="goal-dot h-1.5 w-1.5 rounded-full bg-primary" />
+            <span className="goal-dot h-1.5 w-1.5 rounded-full bg-foreground/50" />
           ) : goal.status === 'paused' ? (
             <Pause size={10} className="text-amber-400" />
           ) : (
@@ -172,7 +166,7 @@ export function GoalRowView({
             title={t('autonomy.elapsedHint')}
             aria-label={t('autonomy.elapsed', { time: formatElapsed(elapsedMs) })}
           >
-            <Clock size={10} className="text-primary/70" />
+            <Clock size={10} className="text-muted-foreground/70" />
             {formatElapsed(elapsedMs)}
           </span>
         ) : null}
