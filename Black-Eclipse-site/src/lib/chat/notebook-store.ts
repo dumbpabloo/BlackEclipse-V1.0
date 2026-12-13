@@ -113,6 +113,9 @@ function normalizeCell(value: unknown, chatId: string): NotebookCell | null {
   };
   if (typeof row.error === 'string' && row.error) cell.error = row.error.slice(0, 4_000);
   else cell.error = null;
+  if (row.author === 'agent' || row.author === 'user') cell.author = row.author;
+  if (typeof row.groupId === 'string' && row.groupId) cell.groupId = row.groupId.slice(0, 120);
+  if (typeof row.savedTo === 'string' && row.savedTo) cell.savedTo = row.savedTo.slice(0, 500);
   if (typeof row.chartBlockId === 'string' && row.chartBlockId) {
     cell.chartBlockId = row.chartBlockId.slice(0, 200);
   }
