@@ -6,6 +6,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-13
 
+- **style(chat): removed the quote chip and the response export/save action row.**
+  Dropped the Quote button from the user-prompt hover row (`Copy · Quote · Fork · Edit`) — selection and artifact quoting still work — and removed the per-response chip row (`JSON · Read aloud · MD · PDF · Save · Open in Canvas`) by deleting `response-actions.tsx`, its `ResponseView` render and the now-meaningless `showActions` prop (call sites in `visual-editor.tsx` / `canvas-viewer.tsx` updated). Canvas still opens from the assistant message's `Open in Canvas` and the Artifact Center; in-chat JSON/MD/PDF export and artifact-save are gone.
+  docs updated: `docs/canvas.md`, `docs/NAVIGATION.md`, `docs/interactive-response-engine.md`.
+
 - **revert(desktop-splash): back to the black page with the charcoal orb core.**
   Undid the charcoal-page/black-orb experiment: `--bg` restored to `#08080a` and the orbit core back to `#34363b → #1a1b1e` with the 12% rim. Nothing else moved — 380px aurora band, 0.85/s drift, spinner-only mark all unchanged.
   no doc change — colour rollback in `desktop/ui/index.html`.
