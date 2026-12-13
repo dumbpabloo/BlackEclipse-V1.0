@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '@/lib/i18n/use-t';
 import { Check, ChevronRight, Folder, FolderOpen, Loader2, Plus, X } from '@/lib/icons';
+import { folderBasename } from '@/lib/projects/display';
 import {
   approveTrustedRoot,
   browseFolders,
@@ -122,8 +123,15 @@ export function FolderPicker({
   const isWindows = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
   const [roots, setRoots] = useState<TrustedRoot[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
+  const [projectName, setProjectName] = useState('');
 
   useEffect(() => { setMounted(true); }, []);
+
+  // The project name follows the folder being shown, so approving a folder never
+  // stores an empty or stale label. It stays editable in the footer.
+  useEffect(() => {
+    setProjectName(folderBasename(path) ?? '');
+  }, [path]);
 
   // Approved roots + recent folders are the picker's "where am I" rail. Both are
   // best-effort: a runtime/storage failure simply leaves the rail empty.
@@ -201,7 +209,7 @@ export function FolderPicker({
     if (!path) return;
     setBusy(true);
     try {
-      const root = await approveTrustedRoot(path);
+      const root = await approveTrustedRoot(path, projectName.trim() || undefined);
       setRecent(rememberRecent(path));
       setRoots((prev) => (prev.some((r) => r.id === root.id) ? prev : [...prev, root]));
       if (selectGlobally) await selectTrustedRoot(root.id);
@@ -210,7 +218,7 @@ export function FolderPicker({
       setError(browseErrorMessage(err, t('editor.listFailed')));
       setBusy(false);
     }
-  }, [path, onApproved, selectGlobally, t]);
+  }, [path, projectName, onApproved, selectGlobally, t]);
 
   const go = useCallback(() => {
     const target = pathInput.trim();
@@ -279,7 +287,7 @@ export function FolderPicker({
               {t('editor.chooseFolder')}
             </h2>
             <p className="mt-0.5 text-[11.5px] text-muted-foreground">
-              Pick a folder on this computer, or create a new one.
+              Pick a folder on this computer, or create a new one. Give it a name you will recognise in the project switcher.
             </p>
           </div>
           <button
@@ -497,25 +505,47 @@ export function FolderPicker({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-border/30 px-4 py-2.5">
-          <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-foreground/70" title={path ?? ''}>
-            {path ?? 'Filesystem roots'}
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-8 items-center rounded-lg px-3 text-[12px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            {t('editor.cancel')}
-          </button>
-          <button
-            type="button"
-            disabled={!path || busy}
-            onClick={() => void approve()}
-            className="inline-flex h-8 items-center rounded-lg bg-primary px-3.5 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
-          >
-            {approveLabel ?? t('editor.approve')}
-          </button>
+        <div className="space-y-2 border-t border-border/30 px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="folder-project-name"
+              className="shrink-0 text-[10.5px] tracking-wide text-muted-foreground/70"
+            >
+              Project name
+            </label>
+            <input
+              id="folder-project-name"
+              value={projectName}
+              onChange={(event) => setProjectName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') { event.preventDefault(); void approve(); }
+              }}
+              disabled={!path}
+              maxLength={120}
+              placeholder="Name this project"
+              className="h-8 min-w-0 flex-1 rounded-lg border border-border/40 bg-black/20 px-2.5 text-[12px] text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 disabled:opacity-40"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-foreground/70" title={path ?? ''}>
+              {path ?? 'Filesystem roots'}
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-8 items-center rounded-lg px-3 text-[12px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              {t('editor.cancel')}
+            </button>
+            <button
+              type="button"
+              disabled={!path || busy}
+              onClick={() => void approve()}
+              className="inline-flex h-8 items-center rounded-lg bg-primary px-3.5 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
+            >
+              {approveLabel ?? t('editor.approve')}
+            </button>
+          </div>
         </div>
       </div>
     </div>

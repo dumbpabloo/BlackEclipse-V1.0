@@ -26,6 +26,9 @@ from ..persistence import now_iso
 
 # Bounds: a folder picker lists directories, bounded; a browse never recurses.
 MAX_BROWSE_ENTRIES = 500
+# A project name is a display label, not a path. Bound it so one bad paste cannot
+# grow the registry row or the switcher UI without limit.
+MAX_LABEL_LENGTH = 120
 
 _TRUSTED_ROOT_DDL = """
 CREATE TABLE IF NOT EXISTS TrustedRoot (
@@ -47,6 +50,18 @@ def _normalized(path: str) -> str:
 
 def root_id(path: str) -> str:
     return "root_" + hashlib.sha256(_normalized(path).encode("utf-8")).hexdigest()[:16]
+
+
+def clean_label(label: Optional[str], path: str) -> str:
+    """A human project name: trimmed, single-spaced, bounded.
+
+    An empty/whitespace label falls back to the folder's own name, so a project
+    is never announced as an empty string.
+    """
+    text = " ".join(str(label or "").split())
+    if not text:
+        return Path(str(path)).name or str(path)
+    return text[:MAX_LABEL_LENGTH].strip() or Path(str(path)).name or str(path)
 
 
 @dataclass(frozen=True)
@@ -112,14 +127,15 @@ class TrustedRootStore:
         ).fetchone()
         if existing is not None:
             if label is not None:
-                self._db.execute("UPDATE TrustedRoot SET label=? WHERE id=?", (label, existing["id"]))
+                cleaned = clean_label(label, str(candidate))
+                self._db.execute("UPDATE TrustedRoot SET label=? WHERE id=?", (cleaned, existing["id"]))
                 self._db.commit()
                 existing = self._db.execute("SELECT * FROM TrustedRoot WHERE id=?", (existing["id"],)).fetchone()
             return _row_to_root(existing)
         record = {
             "id": root_id(str(candidate)),
             "path": str(candidate),
-            "label": label or candidate.name or str(candidate),
+            "label": clean_label(label, str(candidate)),
             "created_at": now_iso(),
             "last_used_at": None,
             "selected": 0,
@@ -154,6 +170,16 @@ class TrustedRootStore:
         cursor = self._db.execute("DELETE FROM TrustedRoot WHERE id=?", (root_id_value,))
         self._db.commit()
         return cursor.rowcount > 0
+
+    def rename(self, root_id_value: str, label: str) -> Optional[TrustedRoot]:
+        """Give an approved project a human name. None when the id is unknown."""
+        row = self._db.execute("SELECT * FROM TrustedRoot WHERE id=?", (root_id_value,)).fetchone()
+        if row is None:
+            return None
+        cleaned = clean_label(label, row["path"])
+        self._db.execute("UPDATE TrustedRoot SET label=? WHERE id=?", (cleaned, root_id_value))
+        self._db.commit()
+        return _row_to_root(self._db.execute("SELECT * FROM TrustedRoot WHERE id=?", (root_id_value,)).fetchone())
 
     # ── Reads ────────────────────────────────────────────────────────────────
     def list(self) -> list[TrustedRoot]:
@@ -277,9 +303,11 @@ def _drive_roots() -> list[dict[str, Any]]:
 
 __all__ = [
     "MAX_BROWSE_ENTRIES",
+    "MAX_LABEL_LENGTH",
     "TrustedRoot",
     "TrustedRootStore",
     "browse",
+    "clean_label",
     "create_folder",
     "root_id",
 ]
