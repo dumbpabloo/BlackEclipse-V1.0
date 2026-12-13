@@ -6,6 +6,18 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-13
 
+- **docs(desktop): splash changes need a shell rebuild, not a payload refresh.**
+  `desktop/ui/index.html` is embedded via `include_str!`, so `desktop:refresh` kept launching the 2026-11-26 shell and showed the old splash. Documented the rebuild-and-replace sequence in `docs/environments.md` and rebuilt/reinstalled the shell here (`npm run desktop:build` → copy over `%LOCALAPPDATA%\Programs\BlackEclipse\Black Eclipse.exe` → `desktop:refresh -- --no-build`).
+  docs updated: `docs/environments.md`.
+
+- **style(chat): removed the generated-capability offer card from the transcript.**
+  `chat-history.tsx` no longer renders `CapabilityCard`, and `capability-card.tsx` + its test were deleted. `Message.capabilityBuild` is still mapped and persisted, so the runtime's one-sentence "no dead ends" ask remains in the answer and offers stay workable in Capability Studio's gaps queue — only the in-chat need/surface/kind block and the `Run with write access · Show plan · Not now` actions are gone.
+  docs updated: `docs/harness/no-dead-ends.md`, `docs/harness/capability-builder.md`, `docs/interactive-response-engine.md`, `docs/NAVIGATION.md`.
+
+- **chore(ci): re-pinned the harness size budget, refreshed the tool registry, and re-synced the branch with `main`.**
+  The self-development phases pushed `python/harness/code` to 24760 (+313) and the total to 615237 (+560), so `scripts/size-budget.json` and the per-file ratchets (`code/execution.py` 1211→1214 for the Plotly figure pass-through, `plugins/manager.py` 1611→1614 for the live `set_config` context rebuild) were re-pinned deliberately, not padded. `docs/harness/tool-registry.json` was regenerated (`npm run eval:registry`) for the notebook tool's Plotly prompt change, and `origin/main` was merged back in with `-X ours` to clear the merge-base guard (ADR-088).
+  no doc change — budget and generated-manifest housekeeping; the ceilings are the measured values.
+
 - **style(chat): removed the quote chip and the response export/save action row.**
   Dropped the Quote button from the user-prompt hover row (`Copy · Quote · Fork · Edit`) — selection and artifact quoting still work — and removed the per-response chip row (`JSON · Read aloud · MD · PDF · Save · Open in Canvas`) by deleting `response-actions.tsx`, its `ResponseView` render and the now-meaningless `showActions` prop (call sites in `visual-editor.tsx` / `canvas-viewer.tsx` updated). Canvas still opens from the assistant message's `Open in Canvas` and the Artifact Center; in-chat JSON/MD/PDF export and artifact-save are gone.
   docs updated: `docs/canvas.md`, `docs/NAVIGATION.md`, `docs/interactive-response-engine.md`.
