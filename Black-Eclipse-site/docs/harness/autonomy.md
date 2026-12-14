@@ -1,7 +1,7 @@
 ---
 title: Autonomy — goals, gates, loops and heartbeats (W4)
 status: Current
-last-verified: 2026-12-12
+last-verified: 2026-12-13
 owner: Agent runtime
 ---
 
@@ -69,6 +69,18 @@ the spend ceiling; exceeding a budget ends the task BLOCKED with the violated
 cap named (the existing scheduler path). Reaching the turn cap ends the goal
 **BLOCKED** with the reason named; `/goal extend <turns>` (bounded, audited) is
 the only way to grant more.
+
+**The cap ends with a report, not a dead end.** OpenCode spends its last step on
+a forced text-only answer; Eclipse spends one **non-counted report turn** before
+the block. When the cap is reached and the turn still says `continue`, the goal
+queues a task whose brief is "FINAL REPORT — do not start new work" with
+`maxSteps=2`; the runtime's existing `finalizing` path unbinds the tools on the
+last step, so the turn produces a handoff instead of another tool loop. That turn
+does not consume the budget (it is the report, not work), can happen only once
+per goal (`contract.wrapUpDone`), and its verdict is forced `blocked` — the goal
+is still honest that the work was not verified done. `HARNESS_GOAL_WRAPUP=off`
+restores the immediate block. The goal's output is stored on the verdict, so the
+card and `/goal show` display the handoff (see "Goal output").
 
 Two invariants keep a turn honest:
 
@@ -293,6 +305,7 @@ from chat (the GoalBar exposes the same actions).
 | `HARNESS_GOAL_LOOP` | `on` | `on` / `shadow` (record goal verdicts; start no autonomous turn or loop) / `off`. The loop is user-initiated (`/goal`) and `HARNESS_AUTONOMY=off` still vetoes it. With `off`, `POST /goals` refuses (`GOAL_ENGINE_OFF`) instead of creating a goal nothing will evaluate. |
 | `HARNESS_AUTONOMY` | unset = on | Pre-existing global kill switch; `off` vetoes W4 |
 | `HARNESS_GOAL_MAX_TURNS` | 20 | Hard turn ceiling |
+| `HARNESS_GOAL_WRAPUP` | `on` | Spend one non-counted report-only turn at the cap so the goal ends with a handoff instead of a bare `blocked` (`off` = block immediately) |
 | `HARNESS_GOAL_GATE_TIMEOUT_S` | 600 | Per-gate ceiling |
 | `HARNESS_GOAL_JUDGE_PROVIDER` / `_MODEL` | empty | Optional judge model |
 | `HARNESS_GOAL_MAX_TOKENS` | 0 | Optional per-turn token cap |
@@ -307,7 +320,8 @@ Operator-gated (transport/token only, same as `/code/*`):
 
 - `POST /goals`, `GET /goals`, `GET /goals/{id}`
 - `POST /goals/{id}/pause|resume|cancel|extend|reevaluate`
-- `GET /goals/{id}/verdicts`
+- `GET /goals/{id}/verdicts` (`?includeOutput=1` adds each turn's answer; the
+  default stays lean because the strip polls it)
 - `POST /loops`, `GET /loops`, `POST /loops/{id}/pause|resume|cancel`
 - `GET /autonomy/health`
 
@@ -316,6 +330,26 @@ The Next.js front door mirrors them under `/api/goals`, `/api/loops` and
 credential is never stored on a goal or loop. `POST /goals` returns **409
 `GOAL_ENGINE_OFF`** when `HARNESS_GOAL_LOOP=off` — it refuses to create a goal
 the engine will never evaluate.
+
+## Goal output
+
+A verdict records the decision; the goal's answer is a separate thing and it is
+the reason the goal exists. Each `GoalVerdict` carries `output` (bounded to
+20 000 chars), `outputRecorded` (an answer existed, even an empty one) and
+`truncated` (the provider cut it off). That copy survives a chat reload; the run
+keeps the full text and, for a long answer, `delivery.write_goal_report` stores a
+Markdown artifact referenced by `lastVerdict.reportArtifact`.
+
+Three surfaces read it:
+
+- **The chat card** (`goal-transcript.ts`) renders the verdict, then the answer
+  beneath a divider (first 12 000 chars), with a `Full report` link when the
+  artifact exists and a cut-off label when the provider truncated it. The card is
+  one message per goal, rewritten each turn; the output is persisted with it.
+- **`/goal show <id>`** prints the latest turn's output (first 2 400 chars).
+- **The watch** (`use-goal-verdict-watch.ts`) reads the answer from the turn's
+  run (`GET /api/harness/runs/{id}`) once per terminal turn, because the verdict
+  list stays output-free by default.
 
 ## Status strip (UI)
 
@@ -364,8 +398,10 @@ own trace is unchanged.
   and a `done` still has to pass `verify_task`, so a weak model can only cause
   `continue`/`blocked`, never a false completion.
 - **No-progress detection.** The digest excludes the judge's free-form reason
-  (verdict + gates + evidence only), so rephrasing the same non-progress three
-  times ends the goal instead of buying another turn.
+  (verdict + gates + evidence + the turn's normalized output) and is
+  **diagnostic only**. It never terminates a goal: the turn cap and the task
+  budget are the only hard stops. (It used to block a gate-less research goal at
+  turn 4/20 while the agent was still producing new analysis.)
 - **`/subgoal`.** Not implemented; the task DAG already expresses sub-work.
   Deferred deliberately.
 

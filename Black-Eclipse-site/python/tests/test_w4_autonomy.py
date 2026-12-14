@@ -276,7 +276,7 @@ def test_judge_never_turns_a_red_gate_green(monkeypatch):
     assert outcome.verdict == "continue"
 
 
-def test_continuation_starts_a_second_turn_then_pauses(service, monkeypatch):
+def test_continuation_starts_a_second_turn_then_spends_a_report_turn(service, monkeypatch):
     monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")
     runtime = GoalRuntime(service)
     goal = runtime.create("improve the app", max_turns=2, start=True)
@@ -295,9 +295,21 @@ def test_continuation_starts_a_second_turn_then_pauses(service, monkeypatch):
     second = asyncio.run(runtime.evaluate(goal.id, "run_2", {"status": "completed"}))
     assert second["verdict"] == "continue"
     final = runtime.get(goal.id)
-    # At the cap the goal is BLOCKED, not paused: a paused goal the operator
-    # cannot resume was a dead end. `/goal extend` is the explicit way out.
-    assert final.status == "blocked"
+    # At the cap the goal spends ONE non-counted report turn instead of dying
+    # with "turn budget exhausted" and no handoff. The honest block comes after
+    # the report.
+    assert final.status == "active"
+    assert final.used_turns == 2
+    assert (final.contract or {}).get("wrapUpDone") is True
+    assert service.tasks.get_task(final.task_id).metadata.get("wrapUp") is True
+
+    report = asyncio.run(runtime.evaluate(
+        goal.id, "run_3",
+        {"status": "completed", "output": "handoff: 2 of 3 done", "outputRecorded": True},
+    ))
+    assert report["verdict"] == "blocked"
+    assert "final report is attached" in report["reason"]
+    assert runtime.get(goal.id).status == "blocked"
 
 
 def test_task_event_bridge_evaluates_the_goal(service, monkeypatch):
@@ -907,5 +919,93 @@ def test_a_cooling_failure_without_a_time_uses_the_configured_ceiling(
     assert runtime.get(goal.id).status == "paused"
 
 
+# ── The cap ends with a REPORT, not a dead end (OpenCode parity) ─────────────
+
+def _cap_runtime(service, monkeypatch, *, max_turns=1):
+    monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")
+    runtime = GoalRuntime(service)
+    goal = runtime.create("improve the app", max_turns=max_turns, start=True)
+    monkeypatch.setattr(runtime_module, "run_gates", lambda *a, **k: [])
+
+    async def fake_judge(*args, **kwargs):
+        return JudgeOutcome("continue", "more work")
+
+    monkeypatch.setattr(runtime_module, "judge_goal", fake_judge)
+    return runtime, goal
 
 
+def test_the_cap_starts_a_non_counted_report_turn(service, monkeypatch):
+    runtime, goal = _cap_runtime(service, monkeypatch, max_turns=1)
+
+    first = asyncio.run(runtime.evaluate(
+        goal.id, "run_1",
+        {"status": "completed", "output": "did half the work", "outputRecorded": True},
+    ))
+    assert first["verdict"] == "continue"
+    after = runtime.get(goal.id)
+    # The goal is NOT blocked yet: one report turn was queued instead.
+    assert after.status == "active"
+    assert after.used_turns == 1  # the report turn does not consume the budget
+    task = service.tasks.get_task(after.task_id)
+    assert task.metadata.get("wrapUp") is True
+    assert task.metadata.get("maxSteps") == 2
+    assert "FINAL REPORT" in task.objective
+
+    second = asyncio.run(runtime.evaluate(
+        goal.id, "run_2",
+        {"status": "completed", "output": "handoff: done X, missing Y",
+         "outputRecorded": True},
+    ))
+    assert second["verdict"] == "blocked"
+    assert "final report is attached" in second["reason"]
+    final = runtime.get(goal.id)
+    assert final.status == "blocked"
+    assert final.task_id == after.task_id  # no turn after the report
+    assert (final.contract or {}).get("wrapUpDone") is True
+
+
+def test_a_failed_report_turn_blocks_with_the_real_reason(service, monkeypatch):
+    runtime, goal = _cap_runtime(service, monkeypatch, max_turns=1)
+    asyncio.run(runtime.evaluate(
+        goal.id, "run_1",
+        {"status": "completed", "output": "did half", "outputRecorded": True},
+    ))
+    payload = asyncio.run(runtime.evaluate(
+        goal.id, "run_2",
+        {"status": "failed", "error": {"message": "model down"}},
+    ))
+    assert payload["verdict"] == "blocked"
+    assert "could not be produced" in payload["reason"]
+    assert "model down" in payload["reason"]
+    assert runtime.get(goal.id).status == "blocked"
+
+
+def test_the_report_turn_can_be_disabled(service, monkeypatch):
+    monkeypatch.setenv("HARNESS_GOAL_WRAPUP", "off")
+    runtime, goal = _cap_runtime(service, monkeypatch, max_turns=1)
+    payload = asyncio.run(runtime.evaluate(
+        goal.id, "run_1",
+        {"status": "completed", "output": "did half", "outputRecorded": True},
+    ))
+    assert payload["verdict"] == "continue"
+    final = runtime.get(goal.id)
+    assert final.status == "blocked"  # the pre-report behaviour
+    assert (final.contract or {}).get("wrapUpDone") is None
+
+
+def test_a_verdict_keeps_the_turn_output_but_only_on_request(service, monkeypatch):
+    monkeypatch.setenv("HARNESS_GOAL_LOOP", "on")
+    runtime = GoalRuntime(service)
+    goal = runtime.create("improve the app", max_turns=2, start=False)
+    store = GoalStore(service.store)
+    store.record_verdict(
+        goal.id, verdict="continue", reason="more", turn=1,
+        output="the actual answer", output_recorded=True, truncated=True,
+    )
+    lean = runtime.verdicts(goal.id)
+    assert "output" not in lean[0]
+    assert "outputRecorded" not in lean[0]
+    full = runtime.verdicts(goal.id, include_output=True)
+    assert full[0]["output"] == "the actual answer"
+    assert full[0]["outputRecorded"] is True
+    assert full[0]["truncated"] is True

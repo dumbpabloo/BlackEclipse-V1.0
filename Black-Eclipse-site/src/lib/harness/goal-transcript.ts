@@ -96,7 +96,9 @@ export function goalVerdictMessage(line: GoalVerdictLine, existing?: Message): M
   return {
     id: goalMessageId(line.goalId),
     role: 'assistant',
-    content: `**Goal · turn ${line.turn}** — **${line.verdict}**\n\n${line.reason}`,
+    content:
+      `**Goal · turn ${line.turn}** — **${line.verdict}**\n\n${line.reason}` +
+      goalOutputSection(line),
     // `continue` keeps the loop alive and the next turn's activity updates the
     // card. `wait` parks the goal, so it shows as waiting (not spinning). Only
     // `done` is terminal; only `blocked` is an error.
@@ -110,4 +112,34 @@ export function goalVerdictMessage(line: GoalVerdictLine, existing?: Message): M
             : 'tool_running',
     ...(existing?.activities ? { activities: existing.activities } : {}),
   };
+}
+
+/**
+ * How much of a turn's answer the card shows inline. The full answer stays on
+ * the run (and in the report artifact when one was written); a chat message
+ * must never become an unbounded blob.
+ */
+export const GOAL_CARD_OUTPUT_CHARS = 12_000;
+
+/**
+ * The goal's actual output under the verdict line.
+ *
+ * A verdict alone ("continue: gate failed") tells the user nothing about the
+ * work. The answer is the product, so it is rendered here — bounded, with the
+ * durable report linked when the runtime wrote one.
+ */
+export function goalOutputSection(line: GoalVerdictLine): string {
+  const text = (line.output ?? '').trim();
+  const artifact = line.reportArtifact ?? null;
+  const link = artifact?.artifactId
+    ? `\n\n[Full report](/api/artifacts/${encodeURIComponent(artifact.artifactId)}/download)` +
+      (artifact.truncated ? ' (partial — the answer was cut off)' : '')
+    : '';
+  if (!text) return link;
+  const clipped = text.length > GOAL_CARD_OUTPUT_CHARS;
+  const body = clipped
+    ? `${text.slice(0, GOAL_CARD_OUTPUT_CHARS).trimEnd()}\n\n… (showing the first ${GOAL_CARD_OUTPUT_CHARS.toLocaleString()} characters)`
+    : text;
+  const cut = line.truncated ? '\n\n_The answer was cut off by the provider._' : '';
+  return `\n\n---\n\n${body}${cut}${link}`;
 }
