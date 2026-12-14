@@ -102,6 +102,13 @@ export interface ChatOptions {
    */
   planMode?: import('./plan-mode').PlanMode;
   /**
+   * The composer's YOLO-mode preference for THIS turn. "on" tells the runtime to
+   * auto-approve routine single-use approval requests instead of pausing for the
+   * operator. Hard denials, the security floor, deny-class commands and money
+   * typed confirmations are never auto-approved. Per-chat, never a grant.
+   */
+  yoloMode?: import('./yolo-mode').YoloMode;
+  /**
    * The UI page the user is currently focused on (Pages / UI Builder), forwarded
    * into the run's context so `ui_get_current_page` can resolve "my widgets".
    */

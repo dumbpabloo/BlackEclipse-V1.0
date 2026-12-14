@@ -51,6 +51,7 @@ import { useReasoningEffort } from '@/lib/agent/use-reasoning-effort';
 import { getPlanMode } from '@/lib/agent/plan-mode';
 import { getQuantMode } from '@/lib/agent/quant-mode';
 import { getChoicesMode } from '@/lib/agent/choices-mode';
+import { getYoloMode } from '@/lib/agent/yolo-mode';
 import type { AssistantTurn } from '@/lib/agent/response-model';
 import { turnText } from '@/lib/agent/response-model';
 import { uploadSessionFile } from '@/lib/chat/session-client';
@@ -580,6 +581,7 @@ export function ChatDock({
         planMode: getPlanMode(sessionIdRef.current),
         quantMode: getQuantMode(sessionIdRef.current),
         choicesMode: getChoicesMode(sessionIdRef.current),
+        yoloMode: getYoloMode(sessionIdRef.current),
         resumeRunId: opts?.resumeRunId,
         onTurn,
       });
