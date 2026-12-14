@@ -22,9 +22,10 @@ import {
   listGoals,
 } from '@/lib/harness/clients/autonomy-browser';
 import { getTask } from '@/lib/harness/clients/tasks-browser';
-import type { ActivityItem } from '@/lib/agent/response-model';
+import type { ActivityItem, DelegationView } from '@/lib/agent/response-model';
 import {
   goalActivitiesFromRunTrace,
+  goalDelegationsFromEvents,
   goalRunFailure,
   goalRunTerminalStatus,
   goalTurnRunIds,
@@ -66,6 +67,12 @@ export interface GoalTurnActivity {
   /** `running` until the turn's task reaches a terminal phase. */
   status: 'running' | 'completed' | 'failed';
   activities: ActivityItem[];
+  /**
+   * The turn's parallel fan-outs, rebuilt from its persisted `delegation.*`
+   * events. A goal turn is a background run, so its swarm never reaches the
+   * chat stream; reading the trace is what makes the goal card show the parts.
+   */
+  delegations?: DelegationView[];
   /** The honest reason the turn failed, when the runtime reported one. */
   error?: string;
 }
@@ -232,6 +239,7 @@ export function useGoalWatch(
             continue;
           }
           const activities = goalActivitiesFromRunTrace(trace);
+          const delegations = goalDelegationsFromEvents(trace?.events);
           const error = goalRunFailure(trace?.events, taskError);
           const snapshot: GoalTurnActivity = {
             goalId: goal.id,
@@ -239,13 +247,23 @@ export function useGoalWatch(
             runId,
             status: goalRunTerminalStatus(trace?.events) ?? turnStatus(task?.status),
             activities,
+            ...(delegations.length ? { delegations } : {}),
             ...(error ? { error } : {}),
           };
           // Emit only when something actually changed; the transcript already
-          // holds the last snapshot.
+          // holds the last snapshot. A fan-out is part of the change: a child
+          // finishing must repaint the card even when no tool row moved.
           const signature = `${snapshot.turn}|${snapshot.status}|${error ?? ''}|${activities
             .map((item) => `${item.id}:${item.status}`)
-            .join(',')}`;
+            .join(',')}|${delegations
+            .map(
+              (delegation) =>
+                `${delegation.delegationId}:${delegation.done ? 'done' : 'live'}:` +
+                delegation.children
+                  .map((child) => `${child.childIndex}-${child.status}-${child.tokens ?? ''}`)
+                  .join(','),
+            )
+            .join('|')}`;
           if (emitted.current.get(goal.id) === signature) continue;
           emitted.current.set(goal.id, signature);
           handlers.onActivity.current?.(snapshot);
