@@ -245,6 +245,8 @@ class ConversationService:
         else:
             raise ConversationError("CONVERSATION_INVALID", "members must be a list or 'all'")
 
+        if len(member_ids) > 50:
+            raise ConversationError("CONVERSATION_INVALID", "a room may have at most 50 members")
         if conversation_id:
             cid = str(conversation_id).strip()
             if not _ID_RE.match(cid):
