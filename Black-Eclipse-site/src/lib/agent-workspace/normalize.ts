@@ -177,13 +177,14 @@ export function normalizeWorkspaceEvent(
       out.push({ type: 'finished', status: 'cancelled', at });
       break;
     case 'run.failed': {
+      // The runtime nests its own failures under `error`, but the closing
+      // frames it synthesizes (`INCOMPLETE_STREAM`, `RUN_STALLED`,
+      // `RUN_ORPHANED`) are flat `{ code, message }`. Accept both so the real
+      // reason survives instead of collapsing to "The run failed.".
       const error = p.error;
-      const message =
-        error && typeof error === 'object'
-          ? str((error as Payload).message) ?? 'The run failed.'
-          : str(error) ?? 'The run failed.';
-      const code =
-        error && typeof error === 'object' ? str((error as Payload).code) : undefined;
+      const nested = error && typeof error === 'object' ? (error as Payload) : null;
+      const message = str(nested?.message) ?? str(p.message) ?? str(error) ?? 'The run failed.';
+      const code = str(nested?.code) ?? str(p.code);
       out.push({ type: 'error', message, code, at });
       out.push({ type: 'finished', status: 'failed', at });
       break;
