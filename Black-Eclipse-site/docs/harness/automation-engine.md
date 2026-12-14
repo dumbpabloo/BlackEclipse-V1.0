@@ -1,7 +1,7 @@
 ---
 title: Native Automation Engine
 status: Current
-last-verified: 2026-11-26
+last-verified: 2026-12-14
 ---
 
 # Native Automation Engine
@@ -254,10 +254,28 @@ problem it fixes.
 - **Concurrency** — `maxConcurrentRuns` with `skip_if_running` (default),
   `queue_if_running` (a durable queue drained as capacity frees) or
   `cancel_previous`.
-- **Resource limits** — runtime is enforced as a hard timeout; tool-call/token/cost
-  limits are enforced by the run where the runtime supports it and otherwise
-  detected at run end (providers bill per call), failing the execution honestly
-  with `RESOURCE_LIMIT_EXCEEDED`. This is documented, not hidden.
+- **Resource limits** — runtime is enforced as a hard per-attempt timeout: the tightest of
+  `execution.timeoutS`, `execution.maxRuntimeS` and `limits.maxRuntimeS` wins.
+  `limits.maxToolCalls` is passed into the agent run as a hard per-run cap (min
+  with the preset's ceiling; preset-only deep-quant widening does not apply to an
+  explicit bot cap) while bots keep a 24-step floor so the call cap — not the
+  8-step interactive tool-selection default — ends the run; tool calls, tokens
+  and cost are also checked at run end.
+  Exceeding any cap fails the execution honestly with `RESOURCE_LIMIT_EXCEEDED`
+  (or `timed_out` for wall clock). This is documented, not hidden.
+- **Automation runs are not chat intents.** The dispatcher marks every bot run
+  with `input.context.automationRun=true` and the definition's effective wall
+  clock. The graph skips chat-only trade/quant intent surface narrowing, the chat
+  quant protocol/completeness nudge, research auto-routing and response-mode
+  classification for these runs, so a bot objective keeps its full declared
+  surface (broker tools, `conversation_post`, etc.) and is not drafted into an
+  unrelated backtest by lexical keywords in its brief or prior-run digest. A
+  self-contained bot can also set `action.config.handoffDigest: false` so the
+  prior-run digest is not prepended (the GX signal/audit bots use this to avoid
+  replaying an off-topic prior report into the next tick), and
+  `action.config.stopAfterTools: ["<tool>"]` (matched on direct calls and on the
+  inner target of `tool_invoke`) forces the next model step to finalize without
+  tools, so a bot that has posted its result cannot drift into unrelated work.
 - **Misfire** — a fire that came due within `MISFIRE_GRACE_S` (60s) of startup is
   treated as ON TIME (run once) — a restart near the fire time is not an outage, so
   it never records a spurious `skipped`. Beyond that window the policy applies:
