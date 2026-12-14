@@ -48,6 +48,7 @@ const ALL_TABS: Record<AppTab, true> = {
   overview: true,
   bots: true,
   code: true,
+  browser: true,
 };
 
 export const APP_TABS = Object.keys(ALL_TABS) as readonly AppTab[];

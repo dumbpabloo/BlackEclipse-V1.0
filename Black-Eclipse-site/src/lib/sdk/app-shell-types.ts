@@ -50,6 +50,7 @@ export const APP_NAV_SECTIONS: readonly AppNavManifestSection[] = [
   { id: 'order-flow', label: 'Order Flow', group: 'terminal' },
   { id: 'overview', label: 'Overview', group: 'graph' },
   { id: 'tables', label: 'Tables', group: 'graph' },
+  { id: 'browser', label: 'Browser', group: 'terminal' },
   { id: 'skills', label: 'Skills', group: 'agentic' },
   { id: 'memory', label: 'Eclipse Memory', group: 'agentic' },
   { id: 'artifacts', label: 'Artifacts', group: 'agentic' },

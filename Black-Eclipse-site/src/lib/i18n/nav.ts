@@ -9,7 +9,7 @@ export type NavTabId =
   | 'chat' | 'charts' | 'home' | 'dashboard' | 'investor-eye' | 'discovery'
   | 'portfolio' | 'journal' | 'news' | 'heatmap' | 'economics' | 'alerts'
   | 'skills' | 'memory' | 'artifacts' | 'tasks' | 'pages' | 'ui-builder' | 'backtest' | 'strategy-studio' | 'order-flow' | 'research-data' | 'graph-studio' | 'tables' | 'overview'
-  | 'bots';
+  | 'bots' | 'browser';
 
 const NAV_KEY_BY_TAB: Record<NavTabId, TranslationKey> = {
   chat: 'nav.chat',
@@ -38,6 +38,7 @@ const NAV_KEY_BY_TAB: Record<NavTabId, TranslationKey> = {
   tables: 'nav.tables',
   overview: 'nav.overview',
   bots: 'nav.bots',
+  browser: 'nav.browser',
 };
 
 /** Translation key for a navigation tab, or null if it is not a nav item. */

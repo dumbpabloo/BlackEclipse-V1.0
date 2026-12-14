@@ -39,6 +39,16 @@ identical compile; promote refuses while any build is running.
 budget, not the diagnostic `/health` document — under load the latter measured
 20+ s and made a healthy runtime look dead.
 
+## In-app browser
+
+Eclipse Browser (`docs/native-browser.md`) adds a `browser` app tab backed by a
+Tauri child webview (`src-tauri/src/browser.rs`; requires the `unstable` Tauri
+feature). Remote pages are not in `capabilities/default.json`, get no init
+script, allow only http(s) without credentials and deny permissions/popups.
+The React toolbar sends bounds/navigation over `be-browser` core events and
+mirrors `be-browser-state`; the view hides behind dialogs and inactive tabs.
+Changing `browser.rs` or `Cargo.toml` needs a shell rebuild.
+
 ## Layout
 
 | Path | What it is |

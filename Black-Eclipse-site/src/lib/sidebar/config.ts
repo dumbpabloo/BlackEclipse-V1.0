@@ -61,6 +61,7 @@ export const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionDef[] = [
   { id: 'order-flow', label: 'Order Blocks', icon: Activity, group: 'terminal' },
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, group: 'graph' },
   { id: 'tables', label: 'Tables', icon: Database, group: 'graph' },
+  { id: 'browser', label: 'Browser', icon: Globe, group: 'terminal' },
   { id: 'skills', label: 'Skills', icon: Blocks, group: 'agentic' },
   { id: 'memory', label: 'Eclipse Memory', icon: Brain, group: 'agentic' },
   { id: 'artifacts', label: 'Artifacts', icon: FolderOpen, group: 'agentic' },
