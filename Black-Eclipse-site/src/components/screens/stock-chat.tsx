@@ -117,6 +117,10 @@ const BotsScreen = dynamic(
   () => import('@/components/screens/bots/bots-screen').then((m) => m.BotsScreen),
   { ssr: false, loading: () => <ScreenSkeleton /> }
 );
+const BrowserScreen = dynamic(
+  () => import('@/components/screens/browser/browser-screen').then((m) => m.BrowserScreen),
+  { ssr: false, loading: () => <ScreenSkeleton /> }
+);
 const UiBuilderScreen = dynamic(
   () => import('@/components/screens/capability-studio/capability-studio-screen').then((m) => m.CapabilityStudioScreen),
   { ssr: false, loading: () => <ScreenSkeleton /> }
@@ -1072,6 +1076,15 @@ function StockChatContent() {
         .filter((tab): tab is DesktopTab => Boolean(tab && tab.page === 'chat'))
     : [];
   const showSplit = !isMobile && split.kind !== 'single' && splitPanes.length >= 2;
+  const browserTab = desktopTabList.find((tab) => tab.id === desktopActiveTabId);
+  const handleBrowserMeta = useCallback(
+    (tabId: string, patch: { url?: string; title?: string }) => desktopTabs.setBrowserMeta(tabId, patch),
+    [],
+  );
+  const handleBrowserOpenTab = useCallback((url: string) => {
+    desktopTabs.openBrowserTab(url);
+    setActiveTab('browser');
+  }, []);
 
   const renderChatPane = (tab: DesktopTab, focused: boolean, chrome: boolean) => {
     const paneConversation = split.kind === 'single'
@@ -1204,7 +1217,7 @@ function StockChatContent() {
           id="main-content"
           className={cn(
             'flex-1 relative min-w-0 h-full z-10',
-            activeTab === 'charts' || activeTab === 'investor-eye'
+            activeTab === 'charts' || activeTab === 'investor-eye' || activeTab === 'browser'
               ? 'overflow-hidden'
               : 'overflow-y-auto pb-[4.25rem] md:pb-0',
           )}
@@ -1374,6 +1387,20 @@ function StockChatContent() {
 
           {visited.has('code') && <CodeTab active={activeTab === 'code'} />}
 
+          {visited.has('browser') && (
+            <div className={cn('w-full h-full', activeTab === 'browser' ? '' : 'hidden')}>
+              <BrowserScreen
+                tabId={desktopActiveTabId}
+                active={activeTab === 'browser'}
+                initialUrl={browserTab?.page === 'browser' ? browserTab.browserUrl : undefined}
+                initialTitle={browserTab?.page === 'browser' ? browserTab.browserTitle : undefined}
+                occluded={settingsOpen || mobileMenuOpen || themePreviewMode || investorEyeFullPage}
+                onMeta={handleBrowserMeta}
+                onOpenTab={handleBrowserOpenTab}
+              />
+            </div>
+          )}
+
           {visited.has('bots') && (
             <div className={cn('w-full h-full', activeTab === 'bots' ? '' : 'hidden')}>
               <BotsScreen active={activeTab === 'bots'} />
@@ -1491,7 +1518,7 @@ function StockChatContent() {
               is open. Mounted once here rather than per-screen; the dock gates
               on this panel's own display so it never floats over an inactive
               keep-alive tab. */}
-          {activeTab !== 'chat' && activeTab !== 'bots' && activeTab !== 'tables' && activeTab !== 'overview' && activeTab !== 'charts' && !settingsOpen && !investorEyeFullPage && (
+          {activeTab !== 'chat' && activeTab !== 'bots' && activeTab !== 'tables' && activeTab !== 'overview' && activeTab !== 'charts' && activeTab !== 'browser' && !settingsOpen && !investorEyeFullPage && (
             <ChatDock visible />
           )}
         </div>
