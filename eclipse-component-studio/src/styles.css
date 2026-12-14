@@ -1,0 +1,226 @@
+@import "tailwindcss";
+
+@theme {
+  --color-studio-bg: #07080a;
+  --color-studio-canvas: #0a0c0f;
+  --color-studio-panel: #0f1114;
+  --color-studio-raised: #15181d;
+  --color-studio-hover: #1b1f26;
+  --color-studio-border: #242931;
+  --color-studio-border-soft: #1a1e24;
+  --color-studio-text: #e9ecf1;
+  --color-studio-muted: #8b929d;
+  --color-studio-dim: #5f6671;
+  --color-studio-accent: #a3ff4a;
+  --color-studio-accent-ink: #0a1300;
+  --color-studio-blue: #72b9ff;
+  --color-studio-amber: #ffc857;
+  --color-studio-red: #ff6b6b;
+  --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, "SF Mono", monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --studio-bg: #07080a;
+  --studio-panel: #0f1114;
+  --studio-raised: #15181d;
+  --studio-border: #242931;
+  --studio-text: #e9ecf1;
+  --studio-muted: #8b929d;
+  --studio-accent: #a3ff4a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+::selection {
+  background: rgba(163, 255, 74, 0.25);
+}
+
+.font-mono-ui {
+  font-family: var(--font-mono);
+}
+
+/* Frosted panels in the Studio's own chrome. Glass stays translucent; the hint
+   of colour comes from the app's canvas backdrop, not from heavy fills. */
+.studio-glass {
+  background: linear-gradient(180deg, rgba(20, 23, 28, 0.82), rgba(12, 14, 17, 0.86));
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(22px) saturate(1.25);
+}
+
+.studio-popover {
+  background: rgba(15, 17, 21, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(24px) saturate(1.3);
+}
+
+.studio-canvas {
+  background-color: #080a0d;
+  background-image:
+    radial-gradient(ellipse 60% 50% at 18% 8%, rgba(120, 160, 255, 0.085), transparent 62%),
+    radial-gradient(ellipse 52% 55% at 88% 92%, rgba(163, 255, 74, 0.055), transparent 64%),
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: auto, auto, 28px 28px, 28px 28px;
+}
+
+.ecs-iframe {
+  border: 0;
+  display: block;
+  background: #050506;
+  color-scheme: normal;
+}
+
+/* thin scrollbars for dense panels */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #303641 transparent;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: #2a3038;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.scroll-thin::-webkit-scrollbar-thumb:hover {
+  background: #3a424d;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Native select reset for the dark studio UI */
+.studio-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b929d' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  padding-right: 24px;
+}
+
+/* remove number input spinners — ECS uses scrub-style fields */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* colour swatch input reset */
+input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type="color"]::-webkit-color-swatch {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 5px;
+}
+
+.code-scroll {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.65;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+}
+
+.handoff-pre {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+  tab-size: 2;
+}
+
+@keyframes ecs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ecs-spin {
+  animation: ecs-spin 0.9s linear infinite;
+}
+
+@keyframes ecs-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.ecs-fade-up {
+  animation: ecs-fade-up 0.18s ease-out backwards;
+}
+
+@keyframes ecs-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.ecs-slide-in {
+  animation: ecs-slide-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
