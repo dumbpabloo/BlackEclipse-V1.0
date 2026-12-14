@@ -121,7 +121,7 @@ export function ChatBubble({
           className={cn(
             'rounded-2xl px-3.5 py-2 text-sm',
             isUser
-              ? 'chat-bubble text-foreground'
+              ? 'chat-bubble chat-bubble-graphite text-foreground'
               : 'border border-rose-500/30 bg-rose-500/5 text-rose-200',
           )}
         >
