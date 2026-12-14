@@ -146,8 +146,12 @@ class _SimulatedModel:
         if self.variant == "single":
             if self._steps < len(self.task.goals):
                 self._steps += 1
+                # Unique step args: repeated identical successful calls are the
+                # exact pattern the W3.2 tool-loop guardrail halts by default;
+                # the benchmark is simulating N distinct work items, not a loop.
                 return AIMessage(content="", tool_calls=[{
-                    "id": f"bench_{self._steps}", "name": "bench_step", "args": {},
+                    "id": f"bench_{self._steps}", "name": "bench_step",
+                    "args": {"step": self._steps},
                 }])
             return AIMessage(content=final)
 
@@ -187,7 +191,7 @@ def _bench_registry(recorder: list[dict[str, Any]]) -> ToolRegistry:
     registry.register(ToolDefinition(
         name="bench_step",
         description="A deterministic no-op step used only by the benchmark.",
-        input_schema={"type": "object", "properties": {}, "additionalProperties": False},
+        input_schema={"type": "object", "properties": {"step": {"type": "integer"}}, "additionalProperties": False},
         handler=_step, permission="read", risk="low", timeout_ms=5_000,
     ))
     from ..code.tools import register_code_tools  # noqa: PLC0415
