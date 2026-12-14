@@ -9,7 +9,7 @@ import {
   type Handler,
   type HandlerOutput,
 } from "./command-handler-kit";
-import { callout, heading, keyValue } from "./command-render";
+import { callout, heading, keyValue, markdown } from "./command-render";
 import type { CommandDeps } from "./command-router";
 import { notifyGoalsChanged } from "../goals-events";
 
@@ -59,12 +59,17 @@ export const autonomyHandlers: Record<string, Handler> = {
       if (verb === "show") {
         const [detail, verdicts] = await Promise.all([
           deps.frontDoor.request(`/api/goals/${encodeURIComponent(String(target.id))}`, { method: "GET" }),
-          deps.frontDoor.request(`/api/goals/${encodeURIComponent(String(target.id))}/verdicts`, { method: "GET" }),
+          deps.frontDoor.request(
+            `/api/goals/${encodeURIComponent(String(target.id))}/verdicts?includeOutput=1`,
+            { method: "GET" },
+          ),
         ]);
         if (!detail.ok) return fail("GOAL_READ_FAILED", frontDoorError(detail.data, detail.status));
         const goal = ((detail.data as { goal?: Record<string, unknown> }).goal ?? target);
         const history = ((verdicts.ok ? (verdicts.data as { verdicts?: Array<Record<string, unknown>> }).verdicts : []) ?? []);
         const gates = Array.isArray(goal.gates) ? (goal.gates as Array<Record<string, unknown>>) : [];
+        const lastWithOutput = [...history].reverse().find((item) => typeof item.output === "string" && String(item.output).trim());
+        const output = lastWithOutput ? String(lastWithOutput.output).trim() : "";
         return {
           status: "completed",
           blocks: [
@@ -81,6 +86,16 @@ export const autonomyHandlers: Record<string, Handler> = {
               label: `turn ${String(item.turn ?? "-")}`,
               value: `${String(item.verdict ?? "-")}: ${String(item.reason ?? "").slice(0, 120)}`,
             }))),
+            ...(output
+              ? [
+                  heading("Last output", 3),
+                  markdown(
+                    output.length > 2_400
+                      ? `${output.slice(0, 2_400).trimEnd()}\n\n… (${output.length.toLocaleString()} chars)`
+                      : output,
+                  ),
+                ]
+              : []),
           ],
         };
       }

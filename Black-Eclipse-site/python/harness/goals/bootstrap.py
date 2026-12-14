@@ -63,8 +63,8 @@ class AutonomyService:
     def cancel_goal(self, goal_id: str) -> Any:
         return self.goals.cancel(goal_id)
 
-    def verdicts(self, goal_id: str) -> list[dict[str, Any]]:
-        return self.goals.verdicts(goal_id)
+    def verdicts(self, goal_id: str, *, include_output: bool = False) -> list[dict[str, Any]]:
+        return self.goals.verdicts(goal_id, include_output=include_output)
 
     def view(self, goal: Any) -> dict[str, Any]:
         """The goal DTO plus its current task phase (queued/running/...).
