@@ -586,6 +586,26 @@ class MarketDataGateway:
         instrument, err = await self.resolve_instrument(symbol, market)
         if err:
             return err
+        # Yahoo has no 4h interval: fetch 1h and aggregate, labelled Eclipse-aggregated.
+        if interval == "4h":
+            base = await self.get_historical_prices(
+                symbol, market, start=start, end=end, interval="1h",
+                adjusted=adjusted, currency=currency, freshness=freshness,
+                provider=provider,
+            )
+            if isinstance(base, MarketError):
+                return base
+            try:
+                from .history_aggregate import aggregate_history  # noqa: PLC0415
+
+                aggregated = aggregate_history(base, target="4h", source="1h")
+            except Exception as exc:  # noqa: BLE001 - a transform failure is data
+                return MarketError(DATA_NOT_AVAILABLE, f"could not aggregate 4h bars: {exc}",
+                                   capability="historical")
+            if aggregated is None:
+                return MarketError(DATA_NOT_AVAILABLE, "provider returned no 1h bars to aggregate",
+                                   capability="historical")
+            return aggregated
         params = {"start": start, "end": end, "interval": interval,
                   "adjusted": adjusted, "currency": currency}
         return await self._dispatch(
