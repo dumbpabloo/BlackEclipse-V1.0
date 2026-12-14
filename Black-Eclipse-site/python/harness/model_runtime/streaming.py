@@ -16,7 +16,7 @@ import time
 from typing import Any, AsyncIterator
 
 from ..async_timeout import await_bounded
-from ..model_stream import merge_chunks
+from ..model_stream import close_iterator_bounded, merge_chunks, preserve_chunk_metadata
 from .errors import classify_exception
 from .types import StreamEvent, ToolCall
 from .usage import extract_usage
@@ -79,6 +79,8 @@ async def _stream_normalized(
 ) -> AsyncIterator[StreamEvent]:
     """Normalize a provider stream into the runtime's event vocabulary."""
     aggregated: Any = None
+    last_with_tools: Any = None
+    last_with_usage: Any = None
     deadline = time.monotonic() + float(timeout_s)
     iterator = model.astream(messages).__aiter__()
     try:
@@ -90,9 +92,14 @@ async def _stream_normalized(
             if chunk is _STREAM_END:
                 break
             aggregated = chunk if aggregated is None else merge_chunks(aggregated, chunk)
+            if getattr(chunk, "tool_calls", None):
+                last_with_tools = chunk
+            if getattr(chunk, "usage_metadata", None):
+                last_with_usage = chunk
             text = _text(chunk) if getattr(chunk, "content", "") else ""
             if text:
                 yield StreamEvent(type="text_delta", text=text)
+        aggregated = preserve_chunk_metadata(aggregated, last_with_tools, last_with_usage)
         for event in _tool_call_events(aggregated):
             yield event
         usage = extract_usage(aggregated)
@@ -101,14 +108,9 @@ async def _stream_normalized(
     except Exception as exc:  # noqa: BLE001
         yield StreamEvent(type="error", error=classify_exception(exc).to_dict())
     finally:
-        # Release a provider stream abandoned at the deadline; a failure to
-        # close must never mask the timeout that caused it.
-        close = getattr(iterator, "aclose", None)
-        if close is not None:
-            try:
-                await close()
-            except Exception:  # noqa: BLE001
-                pass
+        # Release a provider stream abandoned at the deadline; bound `aclose()`
+        # so a hung provider stream cannot hang cleanup after a timeout.
+        await close_iterator_bounded(iterator)
         yield StreamEvent(type="done")
 
 

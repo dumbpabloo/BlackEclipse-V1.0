@@ -111,7 +111,7 @@ def _allow() -> GuardrailDecision:
 class ToolGuardrail:
     """Per-run (per-attempt) controller. Cheap, bounded and deterministic."""
 
-    mode: str = "warn"
+    mode: str = "halt"
     max_identical: int = 3
     #: Halt after this many calls with the same name+args even when the result
     #: text changes. Live quotes/scrapes legitimately vary between calls, so the

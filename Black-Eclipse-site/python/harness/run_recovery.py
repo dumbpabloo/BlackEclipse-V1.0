@@ -18,6 +18,7 @@ connection, exactly like the other per-subsystem stores under `harness/`.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import socket
 import time
@@ -25,11 +26,17 @@ from typing import Any, Optional
 
 from .persistence import new_id, now_iso
 
+log = logging.getLogger("harness.run_recovery")
+
 # A run whose LAST event is one of these was blocked on the OPERATOR, not on
 # model progress — it was paused on an approval card. A restart still cannot
 # resume it (the in-process task is gone), so it is failed, but honestly labeled
 # as an interruption-while-waiting so the operator knows nothing was applied.
-APPROVAL_WAIT_EVENTS = frozenset({"approval.requested", "user.approval.required"})
+APPROVAL_WAIT_EVENTS = frozenset({
+    "approval.requested",
+    "user.approval.required",
+    "clarification.requested",
+})
 INTERRUPTED_CODE = "RUN_INTERRUPTED"
 INTERRUPTED_MESSAGE = (
     "the runtime restarted while this run was waiting for your approval; "

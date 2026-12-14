@@ -183,7 +183,7 @@ FLAG_SPECS: dict[str, FlagSpec] = {
         description="Wall-clock ceiling for one read-only tool batch",
     ),
     "HARNESS_TOOL_GUARDRAILS": _spec(
-        "HARNESS_TOOL_GUARDRAILS", "enum", "warn",
+        "HARNESS_TOOL_GUARDRAILS", "enum", "halt",
         values=("warn", "halt", "off"), owner="W3",
         description="Identical-call/cycle/stall guardrails",
     ),

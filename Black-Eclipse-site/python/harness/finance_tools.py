@@ -721,6 +721,7 @@ def register_finance_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=25_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -745,6 +746,7 @@ def register_finance_tools(registry: ToolRegistry) -> None:
             handler=get_fundamentals,
             permission="read",
             risk="low",
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -758,6 +760,7 @@ def register_finance_tools(registry: ToolRegistry) -> None:
             handler=get_news,
             permission="read",
             risk="low",
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -781,6 +784,7 @@ def register_finance_tools(registry: ToolRegistry) -> None:
             handler=get_source_health,
             permission="read",
             risk="low",
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -797,6 +801,7 @@ def register_finance_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=30_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -816,6 +821,7 @@ def register_finance_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=30_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -832,6 +838,7 @@ def register_finance_tools(registry: ToolRegistry) -> None:
             handler=get_coverage,
             permission="read",
             risk="low",
+            parallel_safe=True,
         )
     )
     try:

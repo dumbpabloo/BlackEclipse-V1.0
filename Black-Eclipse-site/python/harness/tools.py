@@ -94,20 +94,26 @@ MAX_TOOL_RESULT_CHARS = 24_000
 def bound_tool_text(text: str, limit: int = MAX_TOOL_RESULT_CHARS) -> tuple[str, bool, int, int]:
     """Bound a tool's text result. Returns (text, truncated, shown_chars, total_chars).
 
-    Under `limit` the text is returned byte-identical. Over it, the cut text is
-    followed by an unmistakable, clearly NON-JSON marker naming the shown and
-    total sizes, so a partial JSON document can never be mistaken for a complete
-    one (the trailer cannot parse as JSON, and the structured `truncated` flag is
-    set on the `ToolResult`). Only the text is bounded; `ToolResult.data` — the
-    structured payload the front door reads — is never touched here.
+    Under `limit` the text is returned byte-identical. Over it, head + tail
+    slices (75% / 25%) are preserved around an unmistakable, clearly NON-JSON
+    marker naming the shown and total sizes, so errors/tracebacks/totals at the
+    tail survive and a partial JSON document can never be mistaken for a
+    complete one (the marker cannot parse as JSON, and the structured
+    `truncated` flag is set on the `ToolResult`). Only the text is bounded;
+    `ToolResult.data` — the structured payload the front door reads — is never
+    touched here.
     """
     total = len(text)
     if total <= limit:
         return text, False, total, total
+    head_len = (limit * 3) // 4
+    tail_len = limit - head_len
     marker = (
-        f"\n\n[TRUNCATED: tool output was {total} characters; only the first "
-        f"{limit} are shown. The result is incomplete.]"
+        f"\n\n[TRUNCATED: {total} chars total; showing {limit} chars "
+        f"(head + tail). Output is incomplete.]\n\n"
     )
+    if tail_len > 0:
+        return text[:head_len] + marker + text[-tail_len:], True, limit, total
     return text[:limit] + marker, True, limit, total
 
 

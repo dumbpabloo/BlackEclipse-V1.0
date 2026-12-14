@@ -1119,6 +1119,7 @@ def register_memory_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=10_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -1140,6 +1141,7 @@ def register_memory_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=10_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -1162,6 +1164,7 @@ def register_memory_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="none",
             timeout_ms=10_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -1182,6 +1185,7 @@ def register_memory_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=10_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -1202,6 +1206,7 @@ def register_memory_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=10_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -1263,6 +1268,7 @@ def register_memory_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=10_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -1288,6 +1294,7 @@ def register_memory_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=10_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -1311,6 +1318,7 @@ def register_memory_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=10_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -1334,6 +1342,7 @@ def register_memory_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=15_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -1348,6 +1357,7 @@ def register_memory_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=10_000,
+            parallel_safe=True,
         )
     )
 
