@@ -270,6 +270,12 @@ class ToolContext:
     # instead of being refused outright. The decision is still the single-use,
     # digest-bound approval — this only changes whether the run waits for it.
     pause_for_approval: bool = False
+    # YOLO mode (run.approvalMode == "yolo"): in the pause path, auto-approve
+    # routine single-use approval requests in place (decidedBy="yolo") instead
+    # of waiting for an operator click. Never bypasses hard denials, the
+    # security floor, deny-class commands, money guardrail confirmations or
+    # critical-risk requests.
+    yolo_mode: bool = False
     # How long a paused run waits for a decision before refusing the call. Kept
     # below the run deadline by the caller; the default matches the approval TTL.
     approval_timeout_s: float = 900.0
