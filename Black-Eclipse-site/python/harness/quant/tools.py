@@ -28,7 +28,7 @@ from .bundle import bundle_to_bytes, export_bundle, import_bundle, write_bundle
 from .compiler import compile_graph
 from .copilot_tools import COPILOT_TOOLS, register_copilot_tools
 from .custom_source import normalize_data_source, stamp_provenance
-from .datasets import dataset_from_strategy, resolve_dataset
+from .datasets import dataset_from_strategy, dataset_with_broker_fallback, mark_broker_source, resolve_dataset
 from .desk_tools import DESK_TOOLS, register_desk_tools
 from .discovery_tools import DISCOVERY_TOOLS, register_discovery_tools
 from .nodes import REGISTRY
@@ -294,13 +294,15 @@ async def _run_one(
     *,
     data_source: Optional[dict[str, Any]] = None,
     bridge: Any = None,
+    dataset: Any = None,
 ) -> BacktestResult:
-    dataset = await dataset_from_strategy(
-        gateway, strategy, start=args.get("start"), end=args.get("end"),
-        symbols=args.get("symbols"), data_source=data_source, bridge=bridge,
-        allow_stale=bool(args.get("allowStaleData") or args.get("allow_stale_data") or False),
-        max_data_age_days=args.get("maxDataAgeDays") or args.get("max_data_age_days"),
-    )
+    if dataset is None:
+        dataset = await dataset_from_strategy(
+            gateway, strategy, start=args.get("start"), end=args.get("end"),
+            symbols=args.get("symbols"), data_source=data_source, bridge=bridge,
+            allow_stale=bool(args.get("allowStaleData") or args.get("allow_stale_data") or False),
+            max_data_age_days=args.get("maxDataAgeDays") or args.get("max_data_age_days"),
+        )
     cfg = BacktestConfig(
         initial_capital=float(args.get("initialCapital") or 100_000.0),
         start=args.get("start"), end=args.get("end"),
@@ -1029,10 +1031,17 @@ async def run_backtest_tool(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         spec = store.get_strategy(str(args.get("strategyId")), args.get("version"))["spec"]
         strategy = StrategySpec.model_validate(spec)
         source = _data_source(strategy, args)
-        result = await _run_one(
-            strategy, _gateway(ctx), args,
-            data_source=source, bridge=getattr(ctx, "data_bridge", None),
+        gateway = _gateway(ctx)
+        bridge = getattr(ctx, "data_bridge", None)
+        dataset, used_broker = await dataset_with_broker_fallback(
+            ctx, gateway, store, strategy, args, source, bridge,
         )
+        result = await _run_one(
+            strategy, gateway, args, data_source=source, bridge=bridge,
+            dataset=dataset,
+        )
+        if used_broker:
+            mark_broker_source(result)
         _stamp_source(result, source)
         exp_id = await _persist(result, strategy, store, "backtest") if _flag(args, "save", True) else None
         return (_render_result(result, exp_id), _result_data(result, exp_id))

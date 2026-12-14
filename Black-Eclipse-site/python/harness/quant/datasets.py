@@ -16,6 +16,7 @@ absent (the engine then warns and disables the indicators that needed them).
 
 from __future__ import annotations
 
+import asyncio
 import os
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -244,6 +245,62 @@ async def resolve_dataset(
     return MarketDataset(series=series, higher=higher)
 
 
+def broker_dataset_for_ctx(
+    ctx: Any,
+    store: Any,
+    strategy: StrategySpec,
+    *,
+    symbols: Optional[list[str]] = None,
+    connection_id: str = "",
+    start: Optional[str] = None,
+    end: Optional[str] = None,
+    count: int = 500,
+) -> MarketDataset:
+    """Build a backtest dataset from the connected broker's own bars.
+
+    Explicit broker fallback when the market-data providers carry no history
+    for a broker-traded symbol (e.g. spot `XAUUSD`). Real broker history only,
+    never a proxy or synthetic series.
+    """
+    brokers = getattr(ctx, "brokers", None)
+    if brokers is None:
+        try:
+            from ..trade.bootstrap import get_service  # noqa: PLC0415
+
+            brokers = get_service()
+        except Exception:  # noqa: BLE001
+            brokers = None
+    if brokers is None:
+        raise MissingData("no broker layer is available for broker-history fallback")
+    try:
+        connections = brokers.list_connections()
+    except Exception as exc:  # noqa: BLE001
+        raise MissingData(f"could not list broker connections: {exc}") from exc
+    chosen = None
+    requested = str(connection_id or "").strip()
+    if requested:
+        chosen = next((c for c in connections if str(c.get("id")) == requested), None)
+    if chosen is None:
+        chosen = next((c for c in connections if c.get("status") == "connected"), None)
+    if chosen is None and connections:
+        chosen = connections[0]
+    if chosen is None:
+        raise MissingData("no broker connection is available for broker-history fallback")
+    from .live import LiveStrategyService  # noqa: PLC0415
+
+    live = LiveStrategyService(store, broker=brokers)
+    wanted = symbols if symbols is not None else list(strategy.universe.symbols or [])
+    if isinstance(wanted, str):
+        wanted = [wanted]
+    cleaned = [str(s).strip().upper() for s in wanted if str(s).strip()]
+    if not cleaned:
+        raise MissingData("no symbols to load from the broker")
+    return live.broker_dataset(
+        connection_id=str(chosen.get("id")), spec=strategy, symbols=cleaned,
+        start=start, end=end, count=count,
+    )
+
+
 async def dataset_from_strategy(
     gateway,
     strategy: StrategySpec,
@@ -269,4 +326,58 @@ async def dataset_from_strategy(
     )
 
 
-__all__ = ["dataset_from_strategy", "fetch_series", "resolve_dataset"]
+def mark_broker_source(result: Any) -> None:
+    """Label a result whose bars came from the connected broker's own history."""
+    metadata = getattr(result, "metadata", None)
+    if isinstance(metadata, dict):
+        metadata["dataSource"] = {
+            "kind": "broker", "label": "connected broker history",
+            "provenance": "broker", "verified": True,
+        }
+    warnings = getattr(result, "warnings", None)
+    if isinstance(warnings, list):
+        warnings.append({
+            "code": "BROKER_DATA_SOURCE", "severity": "warning",
+            "message": "Bars came from the connected broker's own MT5 history, "
+                       "not the market-data providers.",
+        })
+
+
+async def dataset_with_broker_fallback(
+    ctx: Any,
+    gateway: Any,
+    store: Any,
+    strategy: StrategySpec,
+    args: dict[str, Any],
+    source: Optional[dict[str, Any]],
+    bridge: Any = None,
+) -> tuple[MarketDataset, bool]:
+    """Gateway dataset first; fall back to connected broker bars when absent."""
+    try:
+        dataset = await dataset_from_strategy(
+            gateway, strategy, start=args.get("start"), end=args.get("end"),
+            symbols=args.get("symbols"), data_source=source, bridge=bridge,
+            allow_stale=bool(args.get("allowStaleData") or args.get("allow_stale_data") or False),
+            max_data_age_days=args.get("maxDataAgeDays") or args.get("max_data_age_days"),
+        )
+        return dataset, False
+    except (MissingData, InvalidSymbol) as market_error:
+        if source is not None:
+            raise
+        try:
+            dataset = await asyncio.to_thread(
+                broker_dataset_for_ctx, ctx, store, strategy,
+                symbols=args.get("symbols"),
+                connection_id=str(args.get("connectionId") or ""),
+                start=args.get("start"), end=args.get("end"),
+            )
+        except (MissingData, InvalidSymbol):
+            raise market_error
+        return dataset, True
+
+
+__all__ = [
+    "broker_dataset_for_ctx", "dataset_from_strategy",
+    "dataset_with_broker_fallback", "fetch_series", "mark_broker_source",
+    "resolve_dataset",
+]

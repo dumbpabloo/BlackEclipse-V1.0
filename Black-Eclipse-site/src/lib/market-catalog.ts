@@ -44,6 +44,7 @@ export const COMMODITY_CATALOG: CommodityDef[] = [
 
 /** Major forex pairs (Yahoo tickers; the bridge passes `=` symbols through). */
 export const FOREX_CATALOG: ForexDef[] = [
+  { symbol: "XAUUSD=X", name: "Gold / US Dollar (spot)", base: "XAU", quote: "USD" },
   { symbol: "EURUSD=X", name: "Euro / US Dollar", base: "EUR", quote: "USD" },
   { symbol: "GBPUSD=X", name: "British Pound / US Dollar", base: "GBP", quote: "USD" },
   { symbol: "USDJPY=X", name: "US Dollar / Japanese Yen", base: "USD", quote: "JPY" },
