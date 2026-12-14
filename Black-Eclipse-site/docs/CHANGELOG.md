@@ -4,7 +4,50 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-14
+
+- **fix(harness): a long tool no longer freezes the answer, and a live tool is no longer killed as stalled.** Two compounding defects produced "stuck on 3 activity steps" with no output. (1) The five quant studies (`OptimizationEngine`, `WalkForwardEngine`, `MonteCarloEngine`, `SensitivityEngine`, `RobustnessEngine`) and `run_regime_monte_carlo` / `run_prop_firm_monte_carlo` ran **synchronously inside `async def` handlers**, so a parameter-perturbation Monte-Carlo (observed: 55s, and >6 min on larger grids) blocked the runtime event loop — SSE keep-alives stopped, the browser's 45s idle watchdog dropped the stream, and the UI froze on the last activity rows. They now run through the same `asyncio.to_thread` + wall-clock seam `_run_one` already used for a backtest (`HARNESS_QUANT_ANALYSIS_TIMEOUT_S`, default 600s). (2) A tool executing for longer than one model call emits no durable event, so `run_watchdog` failed the healthy run as `RUN_STALLED` mid-tool. `ToolTurn` now runs a 15s `tool.progress` heartbeat (`RunEmitter.keepalive`) while any tool is in flight: it touches `run_activity` and publishes a **transient** frame (no `id`/`seq`, never persisted) that keeps both the stall watchdog and the SSE idle watchdog satisfied. Tests: `test_run_watchdog.py` (keepalive keeps a tool run alive and writes nothing), `test_quant_tools.py`, `test_tool_turn_resume.py`.
+  docs updated: `docs/harness/architecture.md` (watchdog + emitter rows).
+
+- **fix(chat): every action stays visible while the agent works.** The live activity feed folded all but the newest three rows behind an "N earlier actions" line, so a run that was slow on a tool looked frozen on exactly "3 activity steps" even though the backend was still working. The fold is gone: while a run is live the feed shows the full action log (the header still names the current step and keeps the spinner). Tests: `activity-feed.test.tsx` (six live actions all render, no "earlier action" control).
+  no doc change — live-feed presentation fix; the event and activity contracts are unchanged.
+
+- **chore: repaired stray replacement characters and a crushed line in comments.** Four em dashes in comments (`src/app/globals.css` scrollbar notes, `src/lib/agent/events.ts` `response_plan` doc) had been saved as U+FFFD by an encoding round-trip, and an edit had joined the `capability_external`/`capability_adapter` `TOOL_LABELS` entries onto one line. Restored the intended text and formatting; no behaviour change.
+  no doc change — comments and formatting only.
+
 ## 2026-12-13
+
+- **fix(chat): the transcript fills the pane again — no reading-measure cap.**
+  The readability pass capped chat surfaces at `max-w-[74ch]`. Left-aligned that pinned the answer to the left edge of a maximized window; centred it turned the answer, its chart and the activity log into a narrow strip with dead space beside it. Both were wrong for this app: **the pane is the column.** Prose, structured answers (charts/tables), the activity log and the message list now render `w-full`; inline anatomy/flow figures and the inline chart lost their `mx-auto max-w-*` caps too (focus/dialog views keep theirs). The widths now live in ONE place — `src/components/chat/chat-layout.ts` (`TRANSCRIPT_COLUMN`, `PROSE_MEASURE`, `STRUCTURED_MEASURE`, `TRANSCRIPT_ROW`, all full-width by construction) — and `chat-layout.test.ts` fails the build when a wide cap is added to a chat surface or a measure literal is re-typed instead of imported (centred dialog cards are an explicit, named exemption). `npx tsc --noEmit` + the chat suite (18 files / 81 tests) pass.
+  no doc change — layout/CSS fix and a code-level invariant guard; no contract, data shape or architecture change (the chat layout is described in code, not in a doc).
+
+- **fix(chat): the floating composer no longer covers the last chart, and reads as a panel, not a black box.**
+  The transcript keeps a `bottomInset` under the composer, but `chat-pane.tsx` hardcoded it to `132px`. The composer grows (goal bar, queued prompts, attachments, session row, voice mode), so a taller one sat **on top of** the end of the answer: with three or more chart blocks the last chart could not be scrolled clear of it, and the near-transparent `.glass-composer` fill plus its `0 24px 70px rgba(0,0,0,0.6)` drop shadow read as an opaque black rectangle over the chart. The pane now measures the composer with a `ResizeObserver` and feeds `height + 16` to `ChatHistory`'s `bottomInset`; `.glass-composer` uses a tighter shadow and a slightly stronger fill so it stays frosted without becoming a black slab. tsc + 181 chat/response tests pass.
+  no doc change — chat layout bug fix; the composer and chart contracts are unchanged.
+
+- **fix(charts): unreadable multi-unit charts, invisible rules, ignored stacking and legends.**
+  A chart that put a Sharpe ratio (~1.3) beside a max drawdown (~-70%) drew both on one linear axis, so the smaller series collapsed to a hairline at zero; two series whose magnitudes differ by 25x+ now split onto an overlaying right-hand axis in BOTH the live Plotly figure and the matplotlib PNG. The block's `unit`/`currency` now reach the value axis (a `%` drawdown is labelled, not bare numbers), `legend: false` is honoured, and `stacked`/`stackedBar` now set `barmode: "stack"` instead of silently rendering grouped bars. `smooth` lines ask Plotly for a spline, `rule` marks became real horizontal `layout.shapes` (they were emitted as an invisible `x=[None]` trace), and multip-series legends moved to the bottom of the figure below the rotated tick labels instead of on top of them. The ECharts bar widgets that still forced `scale: true` on a bar axis (the workspace `bar-chart`, the journal's daily-performance chart, the stock-intelligence bar) now include zero, so a bar is measured from its baseline again. Tests: `test_chart_figure.py` (stacked barmode, dual scale, rule shape, spline), `chart-spec.test.ts` (unit/currency/legend). 
+  docs updated: `docs/chart-engine.md` (spec fields + the two-scales rule).
+
+- **fix(chat): a run that outlives the one-shot endpoint is followed, not echoed as the answer.**
+  When the streaming path is unavailable the client falls back to `POST /api/harness/chat`, which stops waiting at its soft deadline (~150 s) and answers **202 `running`** with a notice plus a run id while the runtime keeps working. `chatOnce` (`src/lib/agent/registry.ts`) treated any 2xx body as the reply, so that notice was persisted and rendered as the assistant's answer ("This run is still working and has outlived the one-shot chat endpoint…"). It now detects `status: "running"` and polls the durable run via the existing `recoverRun` (remembering the run id, emitting a notice event), returning the real output. Tests: `registry.test.ts` (202 → polled answer).
+  no doc change — client fallback bug fix; the route contract (202 + run handle) is unchanged and already documented in code.
+
+- **fix(chat): a live run's narration reads as paragraphs, and activity rows name the real tool.**
+  Three defects made the working transcript look sloppy. (1) `RunManager.applyEvent` appended every `delta` to the turn text with no step boundary, so consecutive model steps welded together (`…in one pass.Now I'll create…`). A `planning` status or a tool boundary now arms `stepBreak`, and the next non-empty delta starts a `\n\n` paragraph; one continuous step is untouched. (2) Progressive disclosure routes calls through the lazy `tool_invoke` dispatcher, and `normalizeHarnessEvent` labeled from `payload.name`, so every row read **"Using tool invoke"**. `resolvedToolName` now prefers the already-emitted `invokedTool` (on both `tool.requested` and `tool.completed`/`tool.failed`) and `TOOL_LABELS` gained honest fallbacks for `tool_search`/`tool_invoke`. (3) Interim narration rendered as full-width answer prose. It now renders in `PlanningNote` — a bounded (`max-h`, 74ch), secondary-tone, collapsible surface — and assistant prose is capped at a 74ch measure in `AssistantContent`. In the feed, older rows fold behind an "N earlier actions" line while a run is live, completed rows are dimmed, and durations sit in a fixed right-aligned column. Tests: `events.test.ts` (dispatcher resolution on start and end), `run-manager.test.ts` (paragraph boundary, continuous step).
+  no doc change — presentation and label-resolution fixes; architecture, data shapes and the documented event contract are unchanged.
+
+- **fix(chat): a finished run no longer shows "Something went wrong — The run failed." over its answer.**
+  Two defects compounded. (1) The runtime's closing frames (`INCOMPLETE_STREAM`, `RUN_STALLED`, `RUN_ORPHANED`) carry a **flat** `{ code, message }` payload, but `normalizeHarnessEvent` (`src/lib/agent/events.ts`) and the workspace normalizer (`src/lib/agent-workspace/normalize.ts`) read only `payload.error.{code,message}`, so every one of those collapsed to a bare "The run failed." with no code. Both now accept the nested and flat shapes and keep the real reason. (2) `iter_run_events` (`python/harness/run_stream.py`) synthesized that closing `run.failed` whenever the stream ended without having seen a terminal frame — including when the bus sentinel or the `is_active` flip won the race with the replay **after the run had already completed**. It now forwards the durable terminal frame from the trace instead of a synthetic failure. `RunManager`'s `final` case also clears a stale `error`/`status: 'error'` when the authoritative `client.final` reports the run did not fail. Tests: `events.test.ts`, `agent-workspace.test.ts`, `run-manager.test.ts`, `test_run_stream_close.py`.
+  no doc change — bug fixes to event parsing and stream closing; the documented event contract is unchanged.
+
+- **feat(goals): a capped goal ends with a report, and the goal's answer is visible.**
+  OpenCode spends its last step on a forced text-only answer; Eclipse now spends one **non-counted report turn** before the block. When `usedTurns >= maxTurns` and the turn still says `continue`, `GoalRuntime._apply` queues a `wrapUp` task whose brief is "FINAL REPORT — do not start new work" with `maxSteps=2`, so the runtime's existing `finalizing` path (tools unbound on the last step) produces a handoff; the report turn cannot consume the budget, runs at most once (`contract.wrapUpDone`), skips gates and the judge, and its verdict is forced `blocked`. `HARNESS_GOAL_WRAPUP=off` restores the immediate block. The turn's answer is now persisted on `GoalVerdict` (`output`, `outputRecorded`, `truncated`; migration `2026-12-13-008-goal-verdict-output`, bounded to 20 000 chars) and returned by `GET /goals/{id}/verdicts?includeOutput=1`; the default list stays lean for the 5 s strip poll. The chat card renders the answer beneath the verdict (first 12 000 chars) with the durable `reportArtifact` link and a cut-off label; `/goal show` prints the latest output. The per-turn brief moved to `python/harness/goals/briefing.py` to keep `goal_runtime.py` under its size ratchet, and `tasks/bootstrap.py` honours `metadata.maxSteps`. Tests: `test_w4_autonomy.py` (report turn, failed report, flag off, verdict output), `goal-transcript.test.ts`, `command-handlers-autonomy.test.ts`.
+  docs updated: `docs/harness/autonomy.md`, `.env.example`.
+
+- **fix(chat): split view panes now fill their slots; the splitter is grabbable.**
+  Each pane `<section>` in `chat-split-host.tsx` was missing `flex-1 h-full w-full`, so it sized to its content: a `ChatPane` (itself `w-full h-full`) either overflowed its half or collapsed, and the 1px divider was nearly impossible to grab. Panes now stretch inside their row/column wrappers (also `h-full`/`w-full` in columns/rows/grid) and the divider is a 7px hit strip with a centred 1px line. Added `src/components/chat/chat-split-host.test.tsx` to pin one section per pane, the stretch classes, the splitter count and the grid's 3-pane span.
+  docs updated: `docs/split-view.md` (testing list).
 
 - **fix(commands): `/goal` (and every free-text command) no longer fails on an apostrophe.**
   The command audit showed 10 `/goal` attempts today rejected as `invalid` with `UNTERMINATED_QUOTE` in 0–1 ms — before the handler ran. `tokenizeArgs` (`src/lib/harness/commands/command-parser.ts`) treated every `'` as the opener of a quoted segment, so a natural objective like `/goal don't break the user's session` opened a quote that was never closed and the whole command was refused. A single quote now delimits only when it OPENS a token and a closing `'` actually follows; otherwise it is a literal apostrophe (`'em` stays literal too). Double-quote behaviour is unchanged. Tests: `command-parser.test.ts` (apostrophes in words, a closed `'a b'` segment, and `/goal don't …` binding).
@@ -1954,197 +1997,4 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   to."); restored the wording. The type-floor rule now states the fractional
   8.5/9.5px holdouts instead of claiming every text is ≥10px.
   docs updated: `.opencode/skills/black-eclipse-ui/SKILL.md`.
-
-## 2026-12-07
-
-- **chore(git): `main` takes merge commits only, enforced by a required
-  `merge-base guard`.** The squash merge behind the invisible-work incident can
-  no longer happen: the `protect-main` ruleset allows `merge` only, the
-  repository's squash/rebase merge buttons are off, and a required CI job runs
-  `scripts/check-branch-sync.js`, which fails a reused branch that carries the
-  squash signature (the base tip's tree already exists in its history) or the
-  rebase signature (`git cherry` all patch-equivalent) and prints the
-  `git merge origin/main -X ours` repair. The same check is
-  `npm run check:branch-sync` and a `check:all` step.
-  docs updated: `docs/repository-guards.md`, `docs/DECISIONS.md` (ADR-088),
-  `skills/ARCHITECT.md`, `Black-Eclipse-site/CONTRIBUTING.md`, `AGENTS.md`.
-
-- **fix(git): reconcile `main` with this branch after the squash merge.** PR #34
-  was squash-merged (`c0c81de6` → `b41932e8`) while the branch kept the original
-  commits, so `origin/main` was not an ancestor and PR #37 reported
-  `CONFLICTING` — the branch's work was invisible on `main`. `origin/main` is
-  merged back (its tree is identical to the already-contained `c0c81de6`, so the
-  branch's content is kept verbatim and the tree is unchanged) and `main` moves
-  forward to this commit. no doc change — repository history only.
-
-- **feat(chat): Plan / Quant / Choices are now `/plan`, `/quant`, `/choices`.**
-  The three per-chat mode preferences moved out of the composer's "+" menu and
-  became slash commands (`/plan on|off|auto`, `/quant …`, `/choices …`; a bare
-  command turns the mode on). A new `client` handler type keeps them out of the
-  server router — the composer applies them through
-  `src/lib/agent/mode-commands.ts` and shows a transient confirmation. Specs live
-  in `command-specs-modes.ts`; the three `*-mode-control.tsx` components were
-  deleted. docs updated: `docs/harness/architecture.md`.
-
-- **fix(test): the trading-session test used an import-time clock.** The
-  dispatcher evaluates the session against `datetime.now(timezone.utc)`, but the
-  test computed its "closed day" from the module's `NOW` timestamp. A suite that
-  ran across midnight therefore saw an open session. The test now derives the
-  closed day from the real UTC clock; the file is 18/18. Full Python run before
-  this one-line fix: **14,717 passed, 38 skipped, 1 failed** (this test).
-  docs updated: `docs/CHANGELOG.md` only (test-only).
-
-- **fix(tests): isolate the API/skill tests from the real stores and close the
-  remaining ratchets.** The full Python suite exposed three real defects: (1)
-  `iter_run_events` now asks for `since`, but several test doubles only accepted
-  `run_id` — the doubles were updated to the real signature; (2)
-  `persistence.py` grew past its 1604-line ratchet, so the run-event reader
-  moved to `persistence_events.py` (SQL `seq > ?` filter unchanged); (3) the
-  skills API tests read the real `agent-memory.db`/`eclipse-memory.db` because a
-  test module imported `harness.main` before the per-module `setdefault` ran, so
-  project-skill drift from the user's store leaked into `loadErrors`.
-  `tests/conftest.py` now pins both DB paths before any harness import. Also
-  return the prior `evaluationId` when an unchanged passed skill evaluation is
-  reused (`skills/evaluation.py`), so the evaluate endpoint is consistent.
-  Targeted: skills/size/openbb/run-stream **36 passed**. docs updated:
-  `docs/CHANGELOG.md` only (test isolation + internal extraction, no contract
-  change beyond the additive skipped-evaluation id).
-
-- **perf+fix: bound tool schema, fix verify-loop bytecode, green the gates.**
-  Added a hard bound-schema budget (`tool_disclosure.py`,
-  `HARNESS_BOUND_SCHEMA_BUDGET_TOKENS`, default 20k): discretionary read-only
-  tools are removed until the bound schema fits; effectful/interactive/CORE
-  tools are never removed. Live probe after a runtime restart:
-  `boundSchemaTokens` **29,319 → 19,987**, advertised tools **202 → 111**,
-  `budgetRemoved: 41` (the run also recorded `modelMs`/`setupMs`). Fixed the
-  execution verify loop reusing stale `.pyc` after a same-size/same-second edit
-  by disabling bytecode writes in build/test and forcing `compileall -f`
-  (`execution/runtimes/python_rt.py`); this was the real cause of
-  `test_verify_loop_fixes_a_broken_test` never passing. Installed the
-  `-I`-visible runtime deps (pytest, PyYAML, pydantic, jsonschema, httpx) into
-  the vendored interpreter's own site-packages for the sandboxed strategy
-  worker. Regenerated `docs/harness/benchmarks.md` and the SBOM/third-party
-  notices. Verified: full Vitest **5,719 passed, 1 skipped, 0 failed**;
-  `test_execution_e2e` + `test_quant_sdk_runtime` + `test_published_benchmarks`
-  **15 passed**; `tsc` clean. docs updated:
-  `docs/harness/architecture.md`, `docs/harness/connection-latency-plan.md`,
-  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **perf(latency): shared HTTP pool, bounded retrieval, SQL replay, resilient
-  recovery.** Implemented the measured wins from the latency audit. The data
-  bridge and `post_json` now reuse one process-owned `httpx.AsyncClient`
-  (loop-aware, closed from the lifespan) instead of constructing one per fetch
-  — measured 114 ms construction / 255 ms per-request vs 4.9 ms shared on this
-  host, with up to 55 fetches in a run. Retrieval now has a 10 s per-source
-  ceiling, a 20 s per-plan budget, one retry (was up to two), and a 30 s
-  per-run negative memo that skips a source that just timed out
-  (`HARNESS_RETRIEVAL_{SOURCE_TIMEOUT,PLAN_BUDGET,NEGATIVE_TTL}_S` overrides).
-  `list_events(run_id, since=…)` filters in SQL (`seq > ?`) instead of loading
-  and JSON-parsing the whole trace (17–21 ms → 0.1 ms on a 1 293-event run).
-  The chat client arms recovery from the run id it already minted, so a stream
-  that dies before the first frame recovers instead of throwing, retries a
-  transient recovery GET once, and the terminal run fetch is bounded to 5 s
-  instead of the 180 s default.
-  `run.timings` now records `modelMs`, `retrievalMs`, `retrievalAttempts`.
-  Tests: targeted pytest (bridge/retrieval/events/timings/graph) + the agent
-  Vitest suite pass; `npx tsc --noEmit` clean. The hedged fallback and the
-  prompt/tool-surface diet remain open. docs updated:
-  `docs/harness/connection-latency-plan.md`, `docs/harness/architecture.md`,
-  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **docs(harness): measure the latency path and re-plan around the data.**
-  Read-only audit of the live app (40 `run.timings` records + full trace
-  decomposition of the 8 longest recent runs) found the transport is already
-  fast (delta gap p50 31 ms, Python SSE TTFB 9.7 ms, no gzip) while 65 % of run
-  time is sequential model calls, 34 % is between-step tool/retrieval wait, and
-  a simple chat sends ~35 k input tokens with 96–151 advertised tools
-  (`system_policy` 53–56 k chars, tool schemas 49 k–116 k tokens). Also
-  measured: sequential retrieval fallback burns 15–20 s per dead source (132 s
-  in one run), a per-request `httpx.AsyncClient` costs ~258 ms on this host
-  (up to 55 fetches/run), and replay loads every event (17–21 ms) instead of
-  `seq > ?` (0.1 ms). Rewrote `docs/harness/connection-latency-plan.md` with
-  the measurements, a re-ranked plan (prompt/surface diet → tool wait → call
-  count → setup → transport), projections, gates, and 15 citations. No code
-  changed. docs updated: `docs/harness/connection-latency-plan.md`,
-  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **docs(harness): plan the connection/latency work.** Added
-  `docs/harness/connection-latency-plan.md`: a measured SLO table, a hop-by-hop
-  picture of one chat turn, a failure taxonomy for "broken connection", and
-  six phases (measure → end-of-run/reconnect bugs → per-token transport tax →
-  socket-budget/event spine → cold start/setup → provider TTFT → honest state +
-  chaos tests). No code changed. docs updated:
-  `docs/harness/connection-latency-plan.md`, `docs/NAVIGATION.md`,
-  `docs/CHANGELOG.md`.
-
-- **chore(updates): publish v0.4.36 and prove the fixed update path.** Signed
-  `stable.json` for commit `212d9228` (build `55HyvGo3Wu-UCzd1NkzCB`, installer
-  `211a9612…`) and published it; `--running-version 0.4.35` offers it and
-  `--running-version 0.4.34` still offers the newest release. The tag push for
-  this tag produced **no workflow run** even though the tag was on the remote at
-  the right commit and the workflow was `active`, so the release was built with a
-  `workflow_dispatch` (Windows only) — recorded here because a silently dropped
-  tag event is indistinguishable from a broken workflow. Then updated the local
-  desktop through `update.js --yes --running-version 0.4.35` (download →
-  checksum → promote → reopen) to confirm the real path, not just the unit test.
-  docs updated: `docs/UPDATES.md`, `docs/CHANGELOG.md`.
-
-- **fix(updates): a stale build lock can no longer wedge every update.**
-  `.next-build.lock` was honoured on liveness alone, so a build killed on
-  2026-12-06 left a lock whose pid Windows later gave to the app's own
-  `next start` server; every in-app update downloaded and verified 0.4.35 and
-  then refused to promote ("a production build is already running (pid 384)"). By
-  the time this was found, 0.4.35 had already shipped with the old check. The
-  lock now records the owner's process start time and is honoured only when the
-  live process started then (6h cap for legacy locks); `pid 0` is no longer
-  "alive"; and promotion of an already-verified build (`--from`) never consults
-  the lock, because it cannot race a compile. Tests:
-  `src/lib/updates/build-lock.test.ts`. Released as v0.4.36 so checkout installs
-  get the fix; documented recovery for 0.4.34/0.4.35 in `docs/UPDATES.md`.
-  docs updated: `docs/UPDATES.md`, `docs/releases/v0.4.36.md`, `docs/CHANGELOG.md`.
-
-- **chore(size): re-pin the harness total to 596,112 and regenerate the SBOM.**
-  The ML figure-name commit (`e763296a`) grew `python/harness/ml/figures.py` by
-  39 lines after the 2026-12-06 pin, so `check:size` failed on a clean HEAD; no
-  per-directory ceiling moved. `sbom.cdx.json` / `THIRD-PARTY-NOTICES.md`
-  regenerated for 0.4.36. docs updated: `docs/CHANGELOG.md`.
-
-- **chore(updates): publish v0.4.35 and record the macOS runner gap.** The signed
-  manifest now describes v0.4.35 (commit `2c833cab`, build
-  `0nErBF4yjXPCelEiIB2oF`, `win32-x64` installer `1b20ef94…`), so a 0.4.34
-  install is offered the release; `update.js --check --running-version 0.4.34`
-  confirms it. **No macOS asset exists for this release:** the tag's
-  `build (macos-latest)` job and two backfill dispatches each sat queued with
-  zero steps and were cancelled at 15 minutes, so `desktop-release.yml` published
-  the Windows platforms only and the release page marks macOS as pending. The
-  doc says to retry the backfill rather than re-tag. docs updated:
-  `docs/UPDATES.md`, `docs/CHANGELOG.md`.
-
-- **release: v0.4.35.** Version metadata had drifted (package.json 0.4.34,
-  pyproject/harness 0.4.33), which fails `npm run release:check`; all three now
-  say 0.4.35 and the tag builds from them. Release notes record the self-
-  improvement (RSL), Prompt Lab, computed ML figure, chart, deliverable, privacy
-  and trading-team work that landed since v0.4.34. docs updated:
-  `docs/releases/v0.4.35.md`, `docs/CHANGELOG.md`.
-
-- **fix(chat): a server refresh no longer drops the transcript's message bodies.**
-  `use-conversation-persistence` merged the server's metadata-only conversation
-  list with the local one by writing a `Map` that kept whichever copy had the
-  newer `timestamp` — and on a tie the server row won, replacing a conversation
-  that already held its turns with a summary row (`messageCount`, no `messages`).
-  The active transcript then looked empty until a hydration round-trip. The merge
-  now uses `mergeConversations`, the same body-preserving rule the cross-tab
-  path already used: the newer copy wins metadata while message bodies merge by
-  id and the larger `messageCount` survives. docs updated: `docs/CHANGELOG.md`.
-
-- **fix(investor-eye): true full-page map, one loader, and drag-release selection.**
-  The "Full map" view only hid Investor Eye's own rails; the shell stayed on top
-  (desktop tab strip, sidebar, mobile bottom nav, assistant dock, terminal and
-  the glass-card frame). Full map now hides all of those shell surfaces and
-  exits automatically when the tab changes, so the map owns the whole window.
-  Also: keep-alive screens no longer stack a second full-window `TopLoader`
-  portal (loaders take an `active` flag and the dynamic-chunk skeleton is scoped
-  instead of portalled), and a pan/orbit drag release no longer counts as a
-  country click on the 2D map or globe.
-  no doc change — UI-only behaviour with no contract, data-shape or setup change.
 
