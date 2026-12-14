@@ -1,9 +1,9 @@
 'use client';
 
 // ── Group settings ────────────────────────────────────────────────────────────
-// The group room's "Settings": rename it, change its photo, and manage members
-// (2–6). Each member row also surfaces its real schedule + lifecycle state so the
-// room's automation is visible here, not buried in the bot's own page.
+// The room's "Settings": rename it, change its photo, choose the explicit turn
+// policy (broadcast | routed | round_robin), and manage members. Bots that are
+// not members are marked "Not in room"; joining is always explicit.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -18,12 +18,12 @@ import { BotAvatar } from '@/components/bots/bot-avatar';
 import { avatarFor, useBotAvatarStore, useHydrateBotAvatars } from '@/lib/bots/avatar-store';
 import { fileToAvatarDataUrl } from '@/lib/bots/image';
 import { useBotGroupsStore } from '@/lib/bots/groups-store';
-import type { BotGroup, GroupMode } from '@/lib/bots/groups-store';
+import type { BotGroup, TurnPolicy } from '@/lib/bots/groups-store';
 import { scheduleSummary } from '@/lib/bots/state';
 import type { AutomationView } from '@/lib/harness/clients/automation-browser';
 
 const MIN_MEMBERS = 2;
-const MAX_MEMBERS = 6;
+const MAX_MEMBERS = 50;
 
 export interface GroupSettingsDialogProps {
   open: boolean;
@@ -32,22 +32,36 @@ export interface GroupSettingsDialogProps {
   bots: AutomationView[];
 }
 
+const POLICY_OPTIONS: { value: TurnPolicy; label: string; hint: string }[] = [
+  {
+    value: 'broadcast',
+    label: 'Broadcast',
+    hint: 'One operator message reaches every member; each reply is shown once, attributed to its bot.',
+  },
+  {
+    value: 'routed',
+    label: 'Routed',
+    hint: 'One message goes to the single best-matching member (or the explicitly named bot).',
+  },
+  {
+    value: 'round_robin',
+    label: 'Round robin',
+    hint: 'One member answers per message, rotating through the room in order.',
+  },
+];
+
 export function GroupSettingsDialog({ open, onOpenChange, group, bots }: GroupSettingsDialogProps) {
   const t = useT();
   useHydrateBotAvatars();
   const avatars = useBotAvatarStore((s) => s.avatars);
   const renameGroup = useBotGroupsStore((s) => s.renameGroup);
   const setGroupImage = useBotGroupsStore((s) => s.setGroupImage);
-  const setGroupMode = useBotGroupsStore((s) => s.setGroupMode);
-  const setGroupLead = useBotGroupsStore((s) => s.setGroupLead);
-  const setGroupRouting = useBotGroupsStore((s) => s.setGroupRouting);
+  const setTurnPolicy = useBotGroupsStore((s) => s.setTurnPolicy);
   const setMembers = useBotGroupsStore((s) => s.setMembers);
 
   const [name, setName] = useState(group.name);
   const [image, setImage] = useState<string | null>(group.image ?? null);
-  const [mode, setMode] = useState<GroupMode>(group.mode === 'roundtable' ? 'roundtable' : 'parallel');
-  const [leadId, setLeadId] = useState<string | null>(group.leadId ?? null);
-  const [routingMode, setRoutingMode] = useState<'all' | 'lead'>(group.routingMode === 'lead' ? 'lead' : 'all');
+  const [policy, setPolicy] = useState<TurnPolicy>(group.turnPolicy ?? 'broadcast');
   const [selected, setSelected] = useState<string[]>(group.memberIds);
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -59,9 +73,7 @@ export function GroupSettingsDialog({ open, onOpenChange, group, bots }: GroupSe
     if (!open) return;
     setName(group.name);
     setImage(group.image ?? null);
-    setMode(group.mode === 'roundtable' ? 'roundtable' : 'parallel');
-    setLeadId(group.leadId ?? null);
-    setRoutingMode(group.routingMode === 'lead' ? 'lead' : 'all');
+    setPolicy(group.turnPolicy ?? 'broadcast');
     setSelected(
       botsRef.current.length > 0
         ? group.memberIds.filter((id) => botsRef.current.some((b) => b.id === id))
@@ -69,11 +81,8 @@ export function GroupSettingsDialog({ open, onOpenChange, group, bots }: GroupSe
     );
     setQuery('');
     setError(null);
-  }, [open, group.name, group.image, group.memberIds]);
+  }, [open, group.name, group.image, group.memberIds, group.turnPolicy]);
 
-  // Once the live bot list arrives, drop any stale member id without resetting
-  // the operator's valid selections (this runs on every hydrate, so it must be
-  // a narrowing filter only).
   useEffect(() => {
     if (!open || bots.length === 0) return;
     setSelected((prev) => {
@@ -112,10 +121,8 @@ export function GroupSettingsDialog({ open, onOpenChange, group, bots }: GroupSe
     if (valid.length < MIN_MEMBERS) { setError(t('bots.groups.minMembers')); return; }
     renameGroup(group.id, name.trim());
     setGroupImage(group.id, image);
-    setGroupMode(group.id, mode);
+    setTurnPolicy(group.id, policy);
     setMembers(group.id, valid);
-    setGroupLead(group.id, leadId && valid.includes(leadId) ? leadId : null);
-    setGroupRouting(group.id, routingMode);
     onOpenChange(false);
   };
 
@@ -168,79 +175,31 @@ export function GroupSettingsDialog({ open, onOpenChange, group, bots }: GroupSe
 
           <div className="space-y-1.5">
             <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">
-              {t('bots.groups.modeLabel')}
+              Turn policy
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {([
-                ['parallel', t('bots.groups.modeParallel'), t('bots.groups.modeParallelHint')],
-                ['roundtable', t('bots.groups.modeRoundtable'), t('bots.groups.modeRoundtableHint')],
-              ] as const).map(([value, label, hint]) => (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {POLICY_OPTIONS.map((option) => (
                 <button
-                  key={value}
+                  key={option.value}
                   type="button"
-                  onClick={() => setMode(value)}
-                  aria-pressed={mode === value}
+                  onClick={() => setPolicy(option.value)}
+                  aria-pressed={policy === option.value}
                   className={cn(
                     'rounded-xl border px-3 py-2 text-left transition-colors',
-                    mode === value
+                    policy === option.value
                       ? 'border-primary/50 bg-primary/10'
                       : 'border-border/30 hover:bg-white/[0.04]',
                   )}
                 >
-                  <span className="block text-xs font-semibold text-foreground">{label}</span>
-                  <span className="mt-0.5 block text-[10px] leading-snug text-muted-foreground">{hint}</span>
+                  <span className="block text-xs font-semibold text-foreground">{option.label}</span>
+                  <span className="mt-0.5 block text-[10px] leading-snug text-muted-foreground">
+                    {option.hint}
+                  </span>
                 </button>
               ))}
             </div>
           </div>
         </div>
-
-        {mode === 'roundtable' && selected.length > 0 && (
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-semibold tracking-wide text-muted-foreground">
-              {t('bots.groups.leadLabel')}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => setLeadId(null)}
-                className={cn(
-                  'rounded-lg border px-2.5 py-1 text-[11px]',
-                  !leadId ? 'border-primary/50 bg-primary/10 text-foreground' : 'border-border/30 text-muted-foreground',
-                )}
-              >
-                {t('bots.groups.leadNone')}
-              </button>
-              {selected.map((id) => {
-                const bot = bots.find((b) => b.id === id);
-                if (!bot) return null;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setLeadId(id)}
-                    className={cn(
-                      'rounded-lg border px-2.5 py-1 text-[11px]',
-                      leadId === id ? 'border-primary/50 bg-primary/10 text-foreground' : 'border-border/30 text-muted-foreground',
-                    )}
-                  >
-                    {bot.name}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="text-[10px] text-muted-foreground">{t('bots.groups.leadHint')}</p>
-            <label className="flex items-center gap-2 text-[10px] text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={routingMode === 'lead'}
-                onChange={(e) => setRoutingMode(e.target.checked ? 'lead' : 'all')}
-                className="h-3.5 w-3.5 accent-[var(--primary)]"
-              />
-              {t('bots.groups.leadRoutes')}
-            </label>
-          </div>
-        )}
 
         <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
           <Users size={12} /> {t('bots.groups.membersTitle')} · {selected.length}/{MAX_MEMBERS}
@@ -284,6 +243,11 @@ export function GroupSettingsDialog({ open, onOpenChange, group, bots }: GroupSe
                         {bot.state} · {scheduleSummary(bot.trigger)}
                       </span>
                     </span>
+                    {!isSelected && (
+                      <span className="shrink-0 rounded-full border border-border/40 px-1.5 py-px text-[9px] text-muted-foreground">
+                        Not in room
+                      </span>
+                    )}
                     <span
                       className={cn(
                         'flex h-4 w-4 shrink-0 items-center justify-center rounded border',

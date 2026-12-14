@@ -305,6 +305,15 @@ async def _boot() -> None:
     from .team.bootstrap import install_team_layer
 
     install_team_layer(service)
+    # Persistent group conversations: named rooms over the team/A2A runtime.
+    from .conversations.bootstrap import install_conversation_layer
+
+    install_conversation_layer(service)
+    if getattr(service, "conversations", None) is not None:
+        try:
+            await service.conversations.resume_pending()
+        except Exception:  # noqa: BLE001 - recovery never blocks boot
+            pass
     # Institution multi-agent preset: registers the committee's role presets, its
     # A2A definitions and the `read_run_output` handoff tool on the SAME registry.
     # A composition over the team layer above, never a second runtime.
