@@ -843,10 +843,10 @@ export interface ChatBubbleCss {
 
 /** The neutral bubble tint used when the user has not picked a color. */
 export const DEFAULT_CHAT_BUBBLE_BG = 'color-mix(in srgb, var(--foreground) 10%, transparent)';
-/** Dark-mode prompt bubble: a dedicated dark charcoal (#2e2e2e) so the user's
+/** Dark-mode prompt bubble: the "Graphite Bubble" fill (#262626) so the user's
  *  own prompts sit just clear of the near-black conversation surface without
  *  the lighter grey of the old 24% foreground tint. */
-export const DEFAULT_CHAT_BUBBLE_BG_DARK = '#2e2e2e';
+export const DEFAULT_CHAT_BUBBLE_BG_DARK = '#262626';
 
 /**
  * Resolve the prompt-bubble fill for light and dark mode. Empty picks fall back

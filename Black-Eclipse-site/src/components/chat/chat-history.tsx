@@ -1014,17 +1014,16 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
               ) : (
                 <div className={cn('group flex flex-col', 'items-end', 'w-full')}>
                   <div className={cn(
-                    // `.chat-bubble` paints a scheme-aware fill from
-                    // `--chat-bubble-bg-light/-dark` (Settings › ChatBot Page ›
-                    // Chat background › Prompt bubble), defaulting to a neutral
-                    // tint that reads on both the light and dark chat surfaces.
-                    'chat-bubble leading-relaxed break-words whitespace-pre-wrap text-foreground',
+                    // "Graphite Bubble" preset: `.chat-bubble` paints the
+                    // scheme-aware fill from `--chat-bubble-bg-light/-dark`
+                    // (Settings › ChatBot Page › Chat background › Prompt bubble);
+                    // `.chat-bubble-graphite` adds the hairline border, radius and
+                    // warm-white text. Width is capped below the full transcript
+                    // column so long prompts still read as chat bubbles.
+                    'chat-bubble chat-bubble-graphite leading-relaxed break-words whitespace-pre-wrap text-foreground',
                     compact
-                      ? 'px-2.5 py-1.5 max-w-[90%] text-[12px] rounded-2xl'
-                      // Grow with the text up to the full column width: short
-                      // prompts stay a compact pill, long ones use every pixel
-                      // instead of wrapping early inside a fixed-size bubble.
-                      : 'w-fit max-w-full px-3.5 py-2 md:px-4 md:py-2.5 text-[13px] md:text-[14px] rounded-2xl',
+                      ? 'px-3 py-1.5 max-w-[88%] text-[12px] rounded-2xl'
+                      : 'w-fit max-w-[88%] md:max-w-[78%] px-4 py-2.5 md:px-5 md:py-3 text-[14px] md:text-[15px] rounded-2xl',
                   )}>
                     {msg.quote && (
                       <QuoteCard quote={msg.quote} onJump={jumpToMessage} compact={compact} />

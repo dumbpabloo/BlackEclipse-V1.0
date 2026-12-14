@@ -125,7 +125,7 @@ export function StatHeroBlock({ block }: { block: StatHeroBlockType }) {
             const unavailable = stat.unavailable || (typeof stat.value === 'string' && isUnavailableText(stat.value));
             const Icon: LucideIcon = resolveResponseIcon(stat.icon);
             return (
-              <div key={i} className="glass-card rounded-xl px-3.5 py-3">
+              <div key={i} className="graphite-tile rounded-xl px-3.5 py-3">
                 <div className="flex items-center gap-1.5 text-muted-foreground/70">
                   {stat.icon && <Icon size={13} />}
                   <p className="truncate text-[11px] tracking-wide" title={stat.hint}>
@@ -199,7 +199,7 @@ export function GaugeBlock({ block }: { block: GaugeBlockType }) {
           {block.gauges.map((gauge, i) => {
             const pct = Math.max(0, Math.min(100, (gauge.value / gauge.max) * 100));
             return (
-              <div key={i} className="glass-card-subtle rounded-xl px-3 py-2.5">
+              <div key={i} className="graphite-tile rounded-xl px-3 py-2.5">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="truncate text-[12px] font-medium text-foreground" title={gauge.hint ?? gauge.label}>
                     {gauge.label}
