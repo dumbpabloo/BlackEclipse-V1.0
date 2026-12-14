@@ -435,6 +435,11 @@ def build_task_executor(service: Any, manager: TaskManager):
                     or ""
                 ) or None,
                 agentId=agent_id,
+                conversationId=(
+                    str((task.metadata or {}).get("conversationId") or "")
+                    or str(_plan_metadata(manager, task).get("conversationId") or "")
+                    or None
+                ),
                 modelSettings=settings,
                 autonomy=_task_autonomy(manager, task),
                 # Task-dispatched work (a goal turn, a UI build, an automation)
