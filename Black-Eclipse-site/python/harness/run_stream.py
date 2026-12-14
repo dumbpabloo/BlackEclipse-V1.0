@@ -80,8 +80,30 @@ async def iter_run_events(
                 finished = True
                 break
         if emitted_any and not finished:
-            for closing in finalizer.finalize():
-                yield closing
+            closing = list(finalizer.finalize())
+            # A stream can close AFTER the run's real terminal frame was written
+            # (the bus sentinel or `is_active` flip can win the race with the
+            # replay). Synthesizing a failure here then reports a run that
+            # actually finished as failed — the chat showed an error card over a
+            # complete answer. Trust the durable trace: when a terminal frame
+            # exists, forward it instead of the synthetic one.
+            durable = None
+            has_terminal = False
+            for trace_event in service.list_events(run_id):
+                if not _is_terminal(trace_event):
+                    continue
+                has_terminal = True
+                # Only forward a terminal this stream has not already delivered
+                # (`since` marks the last frame a reconnecting consumer saw).
+                if int(trace_event.get("seq") or 0) > since:
+                    durable = trace_event
+                break
+            if has_terminal:
+                closing = [e for e in closing if e.get("type") not in TERMINAL_EVENT_TYPES]
+            for event in closing:
+                yield event
+            if durable is not None:
+                yield durable
     finally:
         service.bus.close_stream(run_id, queue)
 

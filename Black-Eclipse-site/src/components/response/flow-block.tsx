@@ -203,7 +203,7 @@ export function FlowBlock({ block }: { block: FlowBlockType }) {
 
   return (
     <>
-      <div className="glass-card mx-auto w-full max-w-3xl rounded-xl p-5">
+      <div className="glass-card w-full rounded-xl p-5">
         {hasHeading ? (
           // Three equal-ish columns keep the heading truly centred while the
           // "Full page" button sits in its own column (no overlap, no offset).

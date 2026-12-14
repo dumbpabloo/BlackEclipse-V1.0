@@ -127,6 +127,12 @@ export function ChatPane({
   const [query, setQuery] = useState('');
   const [sessionRefresh, setSessionRefresh] = useState(0);
   const [composerEl, setComposerEl] = useState<HTMLDivElement | null>(null);
+  // The composer FLOATS over the transcript. Its height is not a constant
+  // (goal bar, queued messages, attachments, session row and voice mode all
+  // grow it), so the scroll padding is MEASURED. A hardcoded 132px let a taller
+  // composer sit on top of the last chart: the bottom of the answer could never
+  // be scrolled clear of it.
+  const [composerHeight, setComposerHeight] = useState(132);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const conversationIdRef = useRef<string | null>(conversationId);
@@ -157,6 +163,21 @@ export function ChatPane({
   const sessionController = useSession(conversationId, sessionRefresh);
   const projectBinding = useProjectBinding(conversationId);
   const contextPicker = useContextPicker({ controller: sessionController, chatId: conversationId });
+
+  // Keep the transcript's bottom padding equal to the composer's real height,
+  // so the final chart/table can always scroll clear of the floating panel.
+  useEffect(() => {
+    if (!composerEl) return;
+    const measure = () => {
+      const next = Math.ceil(composerEl.getBoundingClientRect().height);
+      if (next > 0) setComposerHeight((prev) => (prev === next ? prev : next));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(composerEl);
+    return () => observer.disconnect();
+  }, [composerEl]);
   const agentRun = useAgentRun({ chatId: conversationId ?? undefined, focus: focused });
   const goalRun = useGoalRunning(conversationId);
   const goalActive = goalRun.running;
@@ -458,7 +479,7 @@ export function ChatPane({
                 onOpenCanvas={onOpenCanvas}
                 canvasMessageId={canvasMessageId ?? null}
                 scrollRef={scrollRef}
-                bottomInset={132}
+                bottomInset={composerHeight + 16}
               />
               <div
                 className="absolute inset-x-0 bottom-0 z-30 w-full mx-auto px-4 md:px-6 group pb-2 max-w-full md:max-w-[80%]"

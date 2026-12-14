@@ -354,7 +354,7 @@ export function ResponseChart({ block, height = 260, className, focusable = true
           )}
         </div>
       )}
-      <div className={cn('relative mx-auto w-full', focused ? 'max-w-[1400px]' : 'max-w-[1100px]')}>
+      <div className={cn('relative w-full', focused ? 'mx-auto max-w-[1400px]' : '')}>
         {body}
         {editError && <p className="mt-1 text-[10px] text-amber-400/80">{editError}</p>}
       </div>
