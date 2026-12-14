@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  GOAL_CARD_OUTPUT_CHARS,
   goalActivityMessage,
   goalMessageId,
   goalMessageTurn,
@@ -102,5 +103,39 @@ describe('goal transcript messages', () => {
     expect(goalObjectiveFromPrompt('/goal --parallel analyze AAPL')).toBe('analyze AAPL');
     expect(goalObjectiveFromPrompt('/goal --accept "must pass tests" fix parser --turns 6')).toBe('fix parser');
     expect(goalObjectiveFromPrompt('/goal --gate=typecheck ship widget')).toBe('ship widget');
+  });
+
+  it("shows the goal's actual output under the verdict", () => {
+    const message = goalVerdictMessage({
+      goalId: 'goal_1', turn: 3, verdict: 'done', reason: 'verified',
+      output: 'Sharpe 1.21 over 2015-2026 after costs',
+    });
+    // The answer is the product: a verdict line alone hides it.
+    expect(message.content).toContain('Sharpe 1.21');
+    expect(message.content.indexOf('verified')).toBeLessThan(
+      message.content.indexOf('Sharpe 1.21'),
+    );
+    expect(message.status).toBe('completed');
+  });
+
+  it('links the durable report and labels a cut-off answer', () => {
+    const message = goalVerdictMessage({
+      goalId: 'goal_1', turn: 3, verdict: 'blocked',
+      reason: 'the turn budget is exhausted; a final report is attached',
+      output: 'partial handoff',
+      truncated: true,
+      reportArtifact: { artifactId: 'art_9', name: 'Goal report.md', truncated: true },
+    });
+    expect(message.content).toContain('/api/artifacts/art_9/download');
+    expect(message.content).toContain('cut off');
+  });
+
+  it('clips a very long answer and says how much it showed', () => {
+    const message = goalVerdictMessage({
+      goalId: 'goal_1', turn: 3, verdict: 'continue', reason: 'more',
+      output: 'x'.repeat(GOAL_CARD_OUTPUT_CHARS + 10),
+    });
+    expect(message.content).toContain('showing the first');
+    expect(message.content.length).toBeLessThan(GOAL_CARD_OUTPUT_CHARS + 500);
   });
 });

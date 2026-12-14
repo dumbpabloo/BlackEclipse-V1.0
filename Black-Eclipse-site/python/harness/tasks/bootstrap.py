@@ -403,6 +403,16 @@ def build_task_executor(service: Any, manager: TaskManager):
             )
 
         def build_request(attempt: int, attempt_run_id: str) -> RunRequest:
+            # A goal's report-only turn declares a tiny step budget so the
+            # runtime's existing `finalizing` path (tools unbound + "answer with
+            # text only") produces the handoff instead of another tool loop.
+            raw_steps = (task.metadata or {}).get("maxSteps")
+            max_steps = (
+                int(raw_steps)
+                if isinstance(raw_steps, int) and not isinstance(raw_steps, bool)
+                and 1 <= raw_steps <= 240
+                else None
+            )
             return RunRequest(
                 runId=attempt_run_id or run_id,
                 input=RunInput(
@@ -434,6 +444,7 @@ def build_task_executor(service: Any, manager: TaskManager):
                 # goal that asks for a real backtest could only narrate without
                 # this. The sandbox is bounded and read-only.
                 analysisEnabled=True,
+                maxSteps=max_steps,
                 callbackBaseUrl=os.environ.get("HARNESS_CALLBACK_URL", "http://127.0.0.1"),
                 callbackToken=os.environ.get("HARNESS_CALLBACK_TOKEN") or None,
             )
