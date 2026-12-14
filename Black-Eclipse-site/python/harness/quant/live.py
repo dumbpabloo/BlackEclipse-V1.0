@@ -501,6 +501,60 @@ class LiveStrategyService:
                 continue
         return MarketDataset(series=series, higher=higher)
 
+    def broker_dataset(self, *, connection_id: str, spec: Any,
+                       symbols: list[str], start: str | None = None,
+                       end: str | None = None, count: int = 500) -> MarketDataset:
+        """Public broker-history dataset for a strategy backtest/signal.
+
+        Uses the connected broker's OWN bars (real MT5 history), never a proxy
+        or synthetic series. `start`/`end` filter the retained bars; if they
+        leave fewer than two bars the window is honestly unavailable.
+        """
+        from .data import _parse_ts, series_from_rows  # noqa: PLC0415
+
+        trial = {"connectionId": connection_id}
+
+        def windowed(symbol: str, interval: str) -> Any:
+            series = self._broker_series(trial, symbol, interval, count=count)
+            if not start and not end:
+                return series
+            lo = _parse_ts(start) if start else None
+            hi = _parse_ts(end) if end else None
+            rows = []
+            for index, ts in enumerate(series.timestamps):
+                try:
+                    moment = _parse_ts(ts)
+                except Exception:  # noqa: BLE001
+                    continue
+                if lo is not None and moment < lo:
+                    continue
+                if hi is not None and moment > hi:
+                    continue
+                rows.append({
+                    "timestamp": ts, "open": float(series.open[index]),
+                    "high": float(series.high[index]), "low": float(series.low[index]),
+                    "close": float(series.close[index]),
+                    "volume": float(series.volume[index]),
+                })
+            if len(rows) < 2:
+                raise MissingData(
+                    f"the broker has fewer than 2 {interval} bars for {symbol} in "
+                    "the requested window",
+                    detail={"symbol": symbol, "interval": interval,
+                            "start": start, "end": end},
+                )
+            return series_from_rows(symbol, interval, rows, source=series.source)
+
+        series = {s: windowed(s, spec.timeframes.primary) for s in symbols}
+        higher: dict[tuple[str, str], Any] = {}
+        for tf in spec.timeframes.confirmation:
+            for symbol in symbols:
+                try:
+                    higher[(symbol, tf)] = windowed(symbol, tf)
+                except (MissingData, InvalidSymbol):
+                    continue
+        return MarketDataset(series=series, higher=higher)
+
     async def _resolve_dataset(self, trial: dict, target: str, spec: Any,
                                gateway: Any) -> MarketDataset:
         """Gateway first, then the broker's OWN bars.
