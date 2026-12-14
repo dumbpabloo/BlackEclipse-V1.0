@@ -63,7 +63,9 @@ async function request<T>(url: string, init?: RequestInit, timeout = TIMEOUT_MS)
     const message = typeof detail === 'object' && detail && 'message' in detail
       ? String((detail as { message?: unknown }).message)
       : body?.error || `request failed (${res.status})`;
-    throw new Error(message);
+    const error = new Error(message) as Error & { status?: number };
+    error.status = res.status;
+    throw error;
   }
   return body;
 }

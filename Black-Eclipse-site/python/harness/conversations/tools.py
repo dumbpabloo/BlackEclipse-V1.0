@@ -72,7 +72,19 @@ async def conversation_create_handler(args: dict[str, Any], ctx: ToolContext) ->
 async def conversation_list_handler(_args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
     service = conversation_for(ctx)
     rooms = service.list_conversations()
-    return _ok(f"{len(rooms)} room(s).", {"conversations": rooms})
+    if not rooms:
+        return _ok("0 room(s).", {"conversations": rooms})
+    lines = [f"{len(rooms)} room(s). Use the id with conversation_get/post/history:"]
+    for room in rooms[:20]:
+        members = len(room.get("memberIds") or [])
+        lines.append(
+            f"- id={room.get('id')} name={room.get('name')!r} "
+            f"({members} member(s), policy {room.get('turnPolicy')}, "
+            f"{room.get('messageCount', 0)} message(s))"
+        )
+    if len(rooms) > 20:
+        lines.append(f"... and {len(rooms) - 20} more room(s).")
+    return _ok("\n".join(lines), {"conversations": rooms})
 
 
 async def conversation_get_handler(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
@@ -83,7 +95,7 @@ async def conversation_get_handler(args: dict[str, Any], ctx: ToolContext) -> tu
         return _refused(exc)
     pending = view.get("pendingBots") or []
     return _ok(
-        f"Room {view['name']!r}: {len(view['memberIds'])} member(s), "
+        f"Room {view['name']!r} (id={view['id']}): {len(view['memberIds'])} member(s), "
         f"{len(pending)} joinable bot(s), {view['messageCount']} message(s).",
         {"conversation": view},
     )
