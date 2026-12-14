@@ -4,6 +4,7 @@ import { getTask } from './clients/tasks-browser';
 import {
   goalActivitiesFromRunTrace,
   goalActivitiesFromToolRows,
+  goalDelegationsFromEvents,
   goalRunFailure,
   goalRunTerminalStatus,
   goalTurnRunIds,
@@ -82,6 +83,107 @@ describe('goalActivitiesFromRunTrace', () => {
 
   it('falls back to the task error when no run event carries one', () => {
     expect(goalRunFailure([], 'dispatch refused')).toBe('dispatch refused');
+  });
+});
+
+describe('goalDelegationsFromEvents', () => {
+  const events = [
+    {
+      type: 'delegation.started',
+      data: {
+        delegationId: 'dlg_1',
+        strategy: 'split',
+        aggregate: 'list',
+        title: 'Review NVDA',
+        agents: [
+          {
+            childIndex: 0,
+            goal: 'read the filings',
+            agentId: 'research-agent',
+            model: 'gpt-x',
+            approach: 'filings first',
+          },
+          { childIndex: 1, goal: 'value the business' },
+        ],
+      },
+    },
+    {
+      type: 'delegation.progress',
+      data: {
+        delegationId: 'dlg_1',
+        childIndex: 0,
+        goal: 'read the filings',
+        status: 'running',
+        activity: 'Using get_historical_prices',
+        step: 2,
+        maxSteps: 6,
+        tokens: 900,
+      },
+    },
+    {
+      type: 'delegation.child.completed',
+      data: { delegationId: 'dlg_1', childIndex: 0, status: 'completed', tokens: 1200 },
+    },
+    {
+      type: 'delegation.child.failed',
+      data: {
+        delegationId: 'dlg_1',
+        childIndex: 1,
+        status: 'failed',
+        tokens: 300,
+        reason: 'the provider stopped',
+      },
+    },
+    {
+      type: 'delegation.aggregated',
+      data: { delegationId: 'dlg_1', droppedClaims: 2, tokens: 1500, winner: 0 },
+    },
+  ];
+
+  it('rebuilds the fan-out with each agent, its live step and its terminal status', () => {
+    const delegations = goalDelegationsFromEvents(events);
+
+    expect(delegations).toHaveLength(1);
+    const delegation = delegations[0];
+    expect(delegation.delegationId).toBe('dlg_1');
+    expect(delegation.title).toBe('Review NVDA');
+    expect(delegation.children.map((child) => child.agentId)).toEqual([
+      'research-agent',
+      undefined,
+    ]);
+    expect(delegation.children[0]).toMatchObject({
+      status: 'completed',
+      activity: 'Using get_historical_prices',
+      step: 2,
+      maxSteps: 6,
+      tokens: 1200,
+    });
+    expect(delegation.children[1]).toMatchObject({
+      status: 'failed',
+      reason: 'the provider stopped',
+      tokens: 300,
+    });
+    expect(delegation.done).toBe(true);
+    expect(delegation.droppedClaims).toBe(2);
+    expect(delegation.tokens).toBe(1500);
+    expect(delegation.winner).toBe(0);
+  });
+
+  it('ignores other events and malformed fan-outs instead of inventing one', () => {
+    expect(goalDelegationsFromEvents([
+      { type: 'tool.requested', data: { name: 'delegate' } },
+      { type: 'delegation.started', data: { agents: [] } },
+    ])).toEqual([]);
+    expect(goalDelegationsFromEvents(null)).toEqual([]);
+  });
+
+  it('keeps a fan-out whose start frame was missed when progress arrives', () => {
+    const delegations = goalDelegationsFromEvents([{
+      type: 'delegation.progress',
+      data: { delegationId: 'dlg_2', childIndex: 0, goal: 'check risk', status: 'running' },
+    }]);
+    expect(delegations).toHaveLength(1);
+    expect(delegations[0].children[0]).toMatchObject({ goal: 'check risk', status: 'running' });
   });
 });
 
