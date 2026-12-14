@@ -140,7 +140,10 @@ export function BarChartWidget({ placement }: { placement: WidgetPlacement }) {
       ...baseChartOption(),
       grid: { left: 8, right: 8, top: 10, bottom: 0, containLabel: true },
       xAxis: { type: 'category', data: chart.labels, axisLabel: { color: '#94a3b8', fontSize: 9, rotate: chart.labels.length > 8 ? 45 : 0 }, axisLine: { lineStyle: { color: 'rgba(148,163,184,0.04)' } } },
-      yAxis: { type: 'value', scale: true, splitLine: { lineStyle: { color: 'rgba(148,163,184,0.03)' } }, axisLabel: { color: '#94a3b8', fontSize: 9 } },
+      // A bar's length is measured FROM ZERO: `scale: true` crops the baseline
+      // off an all-negative series and the bars look like they hang from the
+      // top of the panel with no zero line.
+      yAxis: { type: 'value', scale: false, splitLine: { lineStyle: { color: 'rgba(148,163,184,0.03)' } }, axisLabel: { color: '#94a3b8', fontSize: 9 } },
       series: [{ name: chart.series[0]?.name ?? 'Value', type: 'bar', data: chart.series[0]?.points ?? [], itemStyle: { color: palette.lines.primary, borderRadius: [4, 4, 0, 0] } }],
     } as EChartsOption;
   }, [chart, palette]);
