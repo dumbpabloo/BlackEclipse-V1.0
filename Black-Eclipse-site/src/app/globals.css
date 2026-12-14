@@ -1625,10 +1625,46 @@ html.dark .chat-surface-layer {
 .chat-bubble {
   background: var(--chat-bubble-bg-light, color-mix(in srgb, var(--foreground) 10%, transparent));
 }
-/* Default dark bubble is #2e2e2e — a charcoal that separates the prompt from the
+/* Default dark bubble is #262626 — a charcoal that separates the prompt from the
  * near-black conversation surface while staying comfortably dark for contrast. */
 html.dark .chat-bubble {
-  background: var(--chat-bubble-bg-dark, #2e2e2e);
+  background: var(--chat-bubble-bg-dark, #262626);
+}
+/* ── "Graphite Bubble" ────────────────────────────────────────────────────────
+ * The named user-prompt bubble preset (design reference: matte charcoal card on
+ * a near-black transcript). Composition: graphite fill #262626 in dark mode (or
+ * the user's Prompt-bubble color from Settings), a hairline light border, 16px
+ * radius, soft warm-white text, and a capped width on the component so a long
+ * prompt never spans the full conversation column. Apply together with
+ * `.chat-bubble` for the scheme/settings-aware fill. */
+.chat-bubble-graphite {
+  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.14);
+  color: var(--foreground);
+}
+html.dark .chat-bubble-graphite {
+  background: var(--chat-bubble-bg-dark, #262626);
+  border-color: rgb(255 255 255 / 0.06);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  color: #ecebe8;
+}
+/* ── "Graphite Tile" ──────────────────────────────────────────────────────────
+ * The Graphite Bubble's sibling for response metric/stat/gauge tiles. It keeps
+ * the same matte graphite family and hairline border but is deliberately NOT
+ * `.chat-bubble`/settings-bound (those fill is for prompt bubbles only). Dark
+ * fill is slightly deeper than the bubble (#1f1f1f) so small muted labels and
+ * figures read cleanly over the chat surface instead of washing out at the
+ * old 40%-alpha glass tint. */
+.graphite-tile {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+html.dark .graphite-tile {
+  background: #1f1f1f;
+  border-color: rgb(255 255 255 / 0.07);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.30), inset 0 1px 0 rgb(255 255 255 / 0.04);
 }
 /* Giant ChatBot wordmark. A display-type wordmark (e.g. "ECLIPSE AGENT") painted
  * behind the ChatBot landing, above the wallpaper art but below the transcript
