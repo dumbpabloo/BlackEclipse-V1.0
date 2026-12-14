@@ -116,6 +116,7 @@ def _base_layout(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
             else None
         ),
         "margin": {"l": 62, "r": 32, "t": top_margin, "b": 68, "autoexpand": True},
+        "showlegend": bool(spec.legend),
         "legend": {
             "orientation": "h",
             "x": 0,
@@ -269,14 +270,9 @@ def _mark_traces(
         return traces
 
     if mark.type == "rule":
-        value = (mark.y or [None])[0]
-        if value is not None:
-            traces.append({
-                "type": "scatter", "x": [None], "y": [None], "mode": "lines",
-                "name": mark.label or name, "showlegend": False,
-                "line": {"color": color, "width": 1, "dash": _dash(mark.style)},
-                "visible": "legendonly" if False else True,
-            })
+        # A rule is a LINE ACROSS THE PANEL, not a data trace. Plotly draws it
+        # as a shape; `build_figure` collects it (a trace with `x=[None]` is
+        # invisible, which is what this used to return).
         return traces
 
     if mark.type == "label":
@@ -455,7 +451,11 @@ def _simple_traces(spec: ChartSpec, theme: ChartTheme) -> list[dict[str, Any]]:
             else:
                 traces.append({
                     "type": "scatter", "x": x, "y": series.data, "name": series.name,
-                    "mode": "lines", "line": {"color": color, "width": 2},
+                    "mode": "lines",
+                    "line": {
+                        "color": color, "width": 2,
+                        "shape": "spline" if spec.smooth else "linear",
+                    },
                 })
             if series.band and series.band.lower and series.band.upper:
                 count = min(len(series.band.lower), len(series.band.upper))
@@ -703,6 +703,47 @@ def _hover_mode(traces: list[dict[str, Any]]) -> str:
     return "closest" if marker_only else "x unified"
 
 
+def _magnitude(values: list[Optional[float]]) -> float:
+    """The largest absolute value a series reaches (0 for an empty/all-gap one)."""
+    numeric = [abs(float(v)) for v in values if isinstance(v, (int, float))]
+    return max(numeric, default=0.0)
+
+
+def _split_index(value_lists: list[list[Optional[float]]]) -> Optional[int]:
+    """The index of the series that must ride a RIGHT axis, or None.
+
+    Two series in different units (a Sharpe ratio of ~1.3 beside a drawdown of
+    ~-70%) share one value axis by default. The larger-magnitude series then
+    flattens the other to a hairline at zero - the chart is technically correct
+    and completely unreadable. When the magnitudes differ by an order of
+    magnitude or more, the smaller series moves to its own scale so both are
+    legible. 25x is conservative: a 2x/5x difference is a real comparison on one
+    scale; two orders of magnitude is two different units.
+    """
+    if len(value_lists) < 2:
+        return None
+    magnitudes = [_magnitude(values) for values in value_lists]
+    positive = [value for value in magnitudes if value > 0]
+    if len(positive) < 2:
+        return None
+    biggest = max(positive)
+    smallest = min(positive)
+    if biggest < smallest * 25:
+        return None
+    if smallest > biggest * 0.08:
+        return None
+    return magnitudes.index(smallest)
+
+
+def _right_axis_series(spec: ChartSpec) -> Optional[int]:
+    """The simple-form series that needs its own scale (see `_split_index`)."""
+    if spec.stacked or spec.kind in ("stackedBar", "area", "pie", "donut"):
+        return None
+    if len(spec.series) < 2 or any(entry.band for entry in spec.series):
+        return None
+    return _split_index([entry.data for entry in spec.series])
+
+
 def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
     """The spec → a Plotly figure (JSON-serialisable)."""
     try:
@@ -714,9 +755,47 @@ def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
         panels = spec.panels
         right_axes = _right_axes(panels)
         traces: list[dict[str, Any]] = []
+        shapes: list[dict[str, Any]] = []
+        rule_annotations: list[dict[str, Any]] = []
+        # `(thumbprint, trace indices)` for the single-panel scale check below.
+        mark_traces: list[tuple[dict[str, Any], list[int]]] = []
         for panel_index, panel in enumerate(panels):
+            # The value axis this panel's marks ride (its own left axis, or the
+            # overlaying scale a mark asked for).
+            panel_y = "y" if panel_index == 0 else f"y{panel_index + 1}"
             for mark_index, mark in enumerate(panel.marks):
+                if mark.type == "rule":
+                    value = (mark.y or [None])[0]
+                    if value is None:
+                        continue
+                    right = right_axes.get(panel_index)
+                    yref = (
+                        right.replace("axis", "")
+                        if right and getattr(mark, "y_axis", "left") == "right"
+                        else panel_y
+                    )
+                    color = mark.color or theme.series_color(mark_index)
+                    shapes.append({
+                        "type": "line", "xref": "paper", "x0": 0, "x1": 1,
+                        "yref": yref, "y0": value, "y1": value,
+                        "line": {
+                            "color": color, "width": 1.2,
+                            "dash": _dash(mark.style) if mark.style else "dash",
+                        },
+                        "layer": "below",
+                    })
+                    label = mark.label or mark.name
+                    if label:
+                        rule_annotations.append({
+                            "text": label, "xref": "paper", "x": 1,
+                            "xanchor": "right", "yref": yref, "y": value,
+                            "yanchor": "bottom", "yshift": 3,
+                            "showarrow": False,
+                            "font": {"color": MUTED, "size": 10},
+                        })
+                    continue
                 built = _mark_traces(mark, theme, mark_index, panel)
+                start = len(traces)
                 for trace in built:
                     trace = dict(trace)
                     if panel_index > 0:
@@ -731,7 +810,40 @@ def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
                         # A dual-axis mark rides the panel's right-hand scale.
                         trace["yaxis"] = right_axes[panel_index].replace("axis", "")
                     traces.append(trace)
+                if len(built) == 1 and panel_index == 0:
+                    mark_traces.append((mark, [start]))
         layout = _scene_layout(spec, theme, panels, right_axes)
+        # A one-panel scene can hit the same unit collision as the simple form
+        # (a line of prices beside a bar of percents). Split it the same way,
+        # unless a mark already asked for the right axis explicitly.
+        if len(panels) == 1 and not right_axes:
+            eligible = [
+                (mark, indices)
+                for mark, indices in mark_traces
+                if mark.type in ("bar", "line")
+                and getattr(mark, "y_axis", "left") != "right"
+            ]
+            split = _split_index([
+                list(mark.the_values or []) for mark, _ in eligible
+            ]) if len(eligible) >= 2 else None
+            if split is not None:
+                for index in eligible[split][1]:
+                    traces[index]["yaxis"] = "y2"
+                layout["yaxis2"] = _axis_layout(None, showgrid=False)
+                layout["yaxis2"].update({
+                    "overlaying": "y", "side": "right",
+                    "position": 1.0, "anchor": "x",
+                })
+                layout["margin"]["r"] = max(layout["margin"]["r"], 72)
+        if any(
+            mark.type == "bar" and getattr(mark, "stack", None)
+            for panel in panels for mark in panel.marks
+        ):
+            layout["barmode"] = "stack"
+        if shapes:
+            layout["shapes"] = list(layout.get("shapes") or []) + shapes
+        if rule_annotations:
+            layout["annotations"] = list(layout.get("annotations") or []) + rule_annotations
         layout["hovermode"] = _hover_mode(traces)
         if any(trace.get("type") in ("heatmap", "contour", "surface") for trace in traces):
             layout["margin"]["r"] = max(layout["margin"]["r"], 72)
@@ -745,6 +857,20 @@ def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
 
     traces = _simple_traces(spec, theme)
     layout = _base_layout(spec, theme)
+    if spec.kind in ("bar", "stackedBar"):
+        # Grouped is the default, but say it explicitly so a stacked spec and a
+        # grouped spec can never render the same bars by accident.
+        layout["barmode"] = "stack" if (spec.stacked or spec.kind == "stackedBar") else "group"
+    right_index = _right_axis_series(spec)
+    if right_index is not None and right_index < len(traces):
+        # Two units, two scales: the small series gets its own right-hand axis
+        # instead of collapsing to zero against the large one.
+        traces[right_index]["yaxis"] = "y2"
+        layout["yaxis2"] = _axis_layout(None, showgrid=False)
+        layout["yaxis2"].update({
+            "overlaying": "y", "side": "right", "position": 1.0, "anchor": "x",
+        })
+        layout["margin"]["r"] = max(layout["margin"]["r"], 72)
     layout["hovermode"] = _hover_mode(traces)
     if any(trace.get("type") in ("heatmap", "contour", "surface") for trace in traces):
         layout["margin"]["r"] = max(layout["margin"]["r"], 72)

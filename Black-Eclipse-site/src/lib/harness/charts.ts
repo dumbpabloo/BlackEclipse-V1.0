@@ -184,6 +184,8 @@ export interface ChartSpec {
   valueFormat?: "percent" | "currency" | "compact" | "r" | "number";
   /** The currency symbol used by the `currency` value format. */
   currencySymbol?: string;
+  /** Draw the legend for a multi-series chart (true unless the block says no). */
+  legend?: boolean;
   /** Named horizontal lines drawn across the chart (an entry, a stop). */
   referenceLines?: ChartReferenceLine[];
   /** Shaded spans of the category axis (a recession, a regime). */

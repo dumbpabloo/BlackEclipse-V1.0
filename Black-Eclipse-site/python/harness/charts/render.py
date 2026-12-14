@@ -251,24 +251,64 @@ def _theme_of(ax: Any) -> ChartTheme:
     return getattr(ax, "_eclipse_theme", None) or get_theme(None)
 
 
+def _split_axes(ax: Any, spec: ChartSpec) -> tuple[Optional[int], Any]:
+    """A second value axis when two series are in incompatible units.
+
+    The rule lives in ONE place (`plotly_figure._right_axis_series`) so the PNG
+    and the live figure split the axes identically.
+    """
+    from .plotly_figure import _right_axis_series  # noqa: PLC0415 - shared rule
+
+    index = _right_axis_series(spec)
+    if index is None:
+        return None, None
+    ax2 = ax.twinx()
+    ax2.grid(False)
+    ax2.tick_params(length=0)
+    return index, ax2
+
+
+def _draw_legend(ax: Any, ax2: Any, count: int, enabled: bool = True) -> None:
+    """One legend at the BOTTOM OF THE FIGURE, below the tick labels.
+
+    Anchoring it to the axes (`bbox_to_anchor=(0, -0.12)`) put it on top of the
+    rotated category labels - the overlap made every multi-series picture
+    unreadable along the x-axis. A figure-level legend sits below them, and the
+    reserved bottom band in `_render_figure` keeps it out of the plot.
+    """
+    if not enabled or (count <= 1 and ax2 is None):
+        return
+    handles, labels = ax.get_legend_handles_labels()
+    if ax2 is not None:
+        handles2, labels2 = ax2.get_legend_handles_labels()
+        handles, labels = handles + handles2, labels + labels2
+    if handles:
+        ax.figure.legend(
+            handles, labels, loc="lower left", bbox_to_anchor=(0.012, 0.008),
+            ncol=min(4, len(handles)), frameon=False, fontsize=8,
+        )
+
+
 def _draw_line_family(ax: Any, spec: ChartSpec, theme: ChartTheme, plt: Any) -> None:
     np = _numpy()
     series = spec.series
     longest = max((len(s.data) for s in series), default=0)
     positions, labels = _axis_categories(spec, longest)
+    right, ax2 = _split_axes(ax, spec)
     plotted = False
     for index, entry in enumerate(series):
         values = entry.data
         if not values:
             continue
+        target = ax2 if (ax2 is not None and index == right) else ax
         color = entry.color or theme.series_color(index)
         xs = list(range(len(values)))
         ys = [float(v) if v is not None else float("nan") for v in values]
         style = entry.style or ("area" if spec.kind == "area" else "line")
         if style == "bar":
-            ax.bar(xs, ys, color=color, width=0.7, label=entry.name, alpha=0.9)
+            target.bar(xs, ys, color=color, width=0.7, label=entry.name, alpha=0.9)
         elif style == "scatter":
-            ax.scatter(xs, ys, color=color, s=18, label=entry.name)
+            target.scatter(xs, ys, color=color, s=18, label=entry.name)
         else:
             if spec.smooth and len(ys) > 2:
                 finite = [(i, v) for i, v in enumerate(ys) if not math.isnan(v)]
@@ -279,17 +319,17 @@ def _draw_line_family(ax: Any, spec: ChartSpec, theme: ChartTheme, plt: Any) -> 
                     ys = list(np.interp(dense, fx, fy))
                     xs = list(dense)
             if style == "area":
-                ax.fill_between(xs, ys, color=color, alpha=0.22, label=entry.name)
-                ax.plot(xs, ys, color=color, linewidth=1.6, label=entry.name)
+                target.fill_between(xs, ys, color=color, alpha=0.22, label=entry.name)
+                target.plot(xs, ys, color=color, linewidth=1.6, label=entry.name)
             elif style == "step":
-                ax.step(xs, ys, where="post", color=color, linewidth=1.6, label=entry.name)
+                target.step(xs, ys, where="post", color=color, linewidth=1.6, label=entry.name)
             else:
-                ax.plot(
+                target.plot(
                     xs, ys, color=color, linewidth=1.6, label=entry.name,
                     linestyle="--" if entry.dashed else "-",
                 )
             if spec.show_points:
-                ax.scatter(xs, ys, color=color, s=14)
+                target.scatter(xs, ys, color=color, s=14)
         band = entry.band
         if band and band.lower and band.upper:
             # A forecast band: the range the series lives in, drawn as a
@@ -321,13 +361,14 @@ def _draw_line_family(ax: Any, spec: ChartSpec, theme: ChartTheme, plt: Any) -> 
     if len(labels) <= 24:
         _set_category_labels(ax, positions, labels)
     if len(series) > 1 or spec.kind == "area":
-        ax.legend(loc="upper left", bbox_to_anchor=(0, -0.12), ncol=min(4, len(series)))
+        _draw_legend(ax, ax2, len(series), spec.legend)
 
 
 def _draw_bar_family(ax: Any, spec: ChartSpec, theme: ChartTheme, plt: Any) -> None:
     series = spec.series
     longest = max((len(s.data) for s in series), default=0)
     positions, labels = _axis_categories(spec, longest)
+    right, ax2 = _split_axes(ax, spec)
     if spec.stacked:
         bottom = [0.0] * longest
         for index, entry in enumerate(series):
@@ -356,7 +397,8 @@ def _draw_bar_family(ax: Any, spec: ChartSpec, theme: ChartTheme, plt: Any) -> N
                 for c in (list(entry.colors) + [None] * longest)[:longest]
             ]
             offset = (index - (len(series) - 1) / 2) * width
-            ax.bar(
+            target = ax2 if (ax2 is not None and index == right) else ax
+            target.bar(
                 [p + offset for p in positions], ys, width=width, color=point_colors,
                 label=entry.name, alpha=0.92,
             )
@@ -365,7 +407,7 @@ def _draw_bar_family(ax: Any, spec: ChartSpec, theme: ChartTheme, plt: Any) -> N
     else:
         ax.set_xticks(positions[:: max(1, len(positions) // 12)])
     if len(series) > 1:
-        ax.legend(loc="upper left", bbox_to_anchor=(0, -0.12), ncol=min(4, len(series)))
+        _draw_legend(ax, ax2, len(series), spec.legend)
 
 
 def _draw_pie(ax: Any, spec: ChartSpec, theme: ChartTheme, plt: Any) -> None:
@@ -661,6 +703,8 @@ def _render_scene(spec: ChartSpec, theme: ChartTheme, plt: Any) -> bytes:
             else figure.add_subplot(grid[index])
         )
 
+    scene_handles: list[Any] = []
+    scene_names: list[str] = []
     for panel, ax in zip(panels, axes):
         setattr(ax, "_eclipse_theme", theme)
         for index, mark in enumerate(panel.marks):
@@ -715,11 +759,26 @@ def _render_scene(spec: ChartSpec, theme: ChartTheme, plt: Any) -> bytes:
                 continue
         labelled = [m for m in panel.marks if m.name]
         if len(labelled) > 1:
-            ax.legend(loc="upper left", bbox_to_anchor=(0, -0.12), ncol=min(4, len(labelled)), fontsize=8)
+            # Collected here and drawn once at the figure's bottom, below the
+            # tick labels (a per-axes legend landed on top of them).
+            handles, names = ax.get_legend_handles_labels()
+            scene_handles.extend(handles)
+            scene_names.extend(names)
 
+    if scene_handles and spec.legend:
+        figure.legend(
+            scene_handles, scene_names, loc="lower left",
+            bbox_to_anchor=(0.012, 0.02), ncol=min(4, len(scene_handles)),
+            frameon=False, fontsize=8,
+        )
+    # A legend under the axes needs a reserved band, or it is drawn on top of
+    # the rotated category labels.
+    has_legend = bool(figure.legends)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
-        figure.tight_layout(rect=(0, 0.05 if (spec.footnote or spec.source) else 0, 1, 1))
+        figure.tight_layout(
+            rect=(0, 0.18 if has_legend else (0.05 if (spec.footnote or spec.source) else 0), 1, 1)
+        )
     if spec.footnote:
         figure.text(0.01, 0.015, spec.footnote, ha="left", va="bottom", color=theme.muted, fontsize=8.5)
     if spec.source:
@@ -799,11 +858,16 @@ def _render_figure(spec: ChartSpec, theme: ChartTheme, plt: Any) -> tuple[bytes,
                     0.99, 0.015, spec.source, ha="right", va="bottom",
                     color=theme.muted, fontsize=8.5,
                 )
+            # A legend below the axes needs reserved space, or it is drawn on
+            # top of the rotated category labels.
+            has_legend = bool(figure.legends)
             # A gauge/radar/treemap has axes that `tight_layout` cannot fit; the
             # warning is expected there and the layout is already exact.
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", UserWarning)
-                figure.tight_layout(rect=(0, 0.05 if (spec.footnote or spec.source) else 0, 1, 1))
+                figure.tight_layout(
+                    rect=(0, 0.18 if has_legend else (0.05 if (spec.footnote or spec.source) else 0), 1, 1)
+                )
             buffer = io.BytesIO()
             figure.savefig(buffer, format="png", transparent=True)
             return buffer.getvalue(), ax
@@ -892,11 +956,16 @@ def render_chart(spec: ChartSpec) -> bytes:
                     0.99, 0.015, spec.source, ha="right", va="bottom",
                     color=theme.muted, fontsize=8.5,
                 )
+            # A legend below the axes needs reserved space, or it is drawn on
+            # top of the rotated category labels.
+            has_legend = bool(figure.legends)
             # A gauge/radar/treemap has axes that `tight_layout` cannot fit; the
             # warning is expected there and the layout is already exact.
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", UserWarning)
-                figure.tight_layout(rect=(0, 0.05 if (spec.footnote or spec.source) else 0, 1, 1))
+                figure.tight_layout(
+                    rect=(0, 0.18 if has_legend else (0.05 if (spec.footnote or spec.source) else 0), 1, 1)
+                )
             buffer = io.BytesIO()
             figure.savefig(buffer, format="png", transparent=True)
             return buffer.getvalue(), ax

@@ -1,6 +1,6 @@
 # The chart engine — Eclipse draws its charts with Python
 
-**Status:** Active. **Last verified:** 2026-12-06.
+**Status:** Active. **Last verified:** 2026-12-13.
 
 Eclipse renders every chart with the Python runtime's chart engine: a validated
 **chart spec** goes in, `matplotlib` draws a transparent PNG, and the picture is
@@ -184,7 +184,21 @@ A panel may set: `title`, `xLabel`, `yLabel`, `valueFormat`, `logScale` and
 | `referenceLines[]` / `highlights[]` | Named horizontal lines; shaded category spans |
 | `volumeData[]` | An optional volume pane under the chart |
 | `valueFormat` | How the value axis is written (`percent`, `currency`, `compact`, `r`, `number`) |
+| `currencySymbol` | The symbol the `currency` format uses |
+| `legend` | Draw the legend for a multi-series chart (default `true`) |
+| `stacked` / `smooth` | Stack the series; draw a line as a spline |
 | `theme` | `eclipse-dark` (default) or `eclipse-light` |
+
+**Two units means two scales.** Two series in different units (a Sharpe ratio of
+~1.3 beside a max drawdown of ~-70%) cannot share one linear axis: the
+larger-magnitude series flattens the other to a hairline at zero. When the
+series magnitudes differ by 25× or more (and the smaller is under 8% of the
+larger), the smaller series is drawn on an **overlaying right-hand axis** so
+both are legible. Stacked and area series share a unit by definition and are
+never split. The spec still has no field that chooses the split — it is a
+rendering rule applied to the simple form in both the PNG and the live figure.
+A scene opts in explicitly with `yAxis: "right"` on a mark (the live figure also
+auto-splits a one-panel scene when no mark asked for an axis).
 
 A per-kind validator states what each kind needs: a pie needs one label per
 value, a heatmap needs rectangular rows, a line needs a series, a scene needs

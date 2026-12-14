@@ -185,6 +185,86 @@ def test_multi_panel_scene_assigns_non_overlapping_domains_and_titles():
     assert "Underwater / drawdown (%)" in ann_texts
 
 
+def test_a_stacked_bar_uses_barmode_stack():
+    """`stackedBar` / `stacked` must actually stack, not render as grouped bars."""
+    spec = ChartSpec(
+        kind="stackedBar",
+        categories=["a", "b"],
+        series=[{"name": "x", "data": [1, 2]}, {"name": "y", "data": [3, 4]}],
+    )
+    assert _figure(spec)["layout"]["barmode"] == "stack"
+
+
+def test_a_simple_bar_is_grouped_not_stacked():
+    spec = ChartSpec(
+        kind="bar",
+        categories=["a", "b"],
+        series=[{"name": "x", "data": [1, 2]}, {"name": "y", "data": [3, 4]}],
+    )
+    assert _figure(spec)["layout"]["barmode"] == "group"
+
+
+def test_incompatible_scales_do_not_flatten_one_series():
+    """Sharpe (~1.3) next to a drawdown (~-70%) needs its own scale."""
+    spec = ChartSpec(
+        kind="bar",
+        categories=["Keltner", "MACD", "SMA200", "ROC90"],
+        series=[
+            {"name": "Sharpe", "data": [1.31, 1.25, 1.08, 1.04]},
+            {"name": "Max drawdown %", "data": [-35.7, -50.3, -72.1, -64.6]},
+        ],
+    )
+    figure = _figure(spec)
+    assert figure["data"][0]["yaxis"] == "y2"
+    assert figure["layout"]["yaxis2"]["side"] == "right"
+    assert figure["layout"]["yaxis2"]["overlaying"] == "y"
+
+
+def test_same_scale_series_keep_one_axis():
+    spec = ChartSpec(
+        kind="bar",
+        categories=["a", "b"],
+        series=[{"name": "x", "data": [10, 20]}, {"name": "y", "data": [12, 18]}],
+    )
+    figure = _figure(spec)
+    assert all(trace.get("yaxis", "y") == "y" for trace in figure["data"])
+    assert "yaxis2" not in figure["layout"]
+
+
+def test_a_one_panel_scene_splits_incompatible_units_too():
+    spec = ChartSpec(
+        kind="scene",
+        categories=["a", "b"],
+        panels=[{"marks": [
+            {"type": "bar", "name": "drawdown", "y": [-35.7, -50.3]},
+            {"type": "line", "name": "sharpe", "y": [1.31, 1.25]},
+        ]}],
+    )
+    figure = _figure(spec)
+    assert figure["data"][1]["yaxis"] == "y2"
+    assert figure["layout"]["yaxis2"]["overlaying"] == "y"
+
+
+def test_a_rule_is_a_real_line_not_an_invisible_trace():
+    spec = ChartSpec(
+        kind="scene",
+        panels=[{"marks": [
+            {"type": "line", "y": [1, 2]},
+            {"type": "rule", "y": [1.5], "label": "stop"},
+        ]}],
+    )
+    layout = _figure(spec)["layout"]
+    shape = layout["shapes"][0]
+    assert shape["type"] == "line"
+    assert shape["y0"] == shape["y1"] == 1.5
+    assert layout["annotations"][0]["text"] == "stop"
+
+
+def test_smooth_line_asks_plotly_for_a_spline():
+    spec = ChartSpec(kind="line", series=[{"name": "x", "data": [1, 2, 3]}], smooth=True)
+    assert _figure(spec)["data"][0]["line"]["shape"] == "spline"
+
+
 def test_heatmap_with_scatter_overlay_separates_legend_from_colorbar():
     spec = ChartSpec(
         kind="scene",
