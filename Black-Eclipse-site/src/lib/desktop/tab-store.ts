@@ -12,9 +12,11 @@ import { useSyncExternalStore } from 'react';
 import type { AppTab } from '@/lib/app-tabs';
 import type { NavGroup } from '@/lib/sidebar/config';
 import {
+  appendBrowserTab,
   appendTab,
   createTab,
   removeTab as removeTabRule,
+  setTabBrowser,
   setTabConversation,
   setTabPage,
   type DesktopTab,
@@ -118,6 +120,20 @@ export const desktopTabs = {
     const next = setTabConversation(state.tabs, tabId, conversationId);
     if (next === state.tabs) return;
     commit(withTabs(next, state.activeId));
+  },
+
+  /** Open a new Browser tab in front, optionally at a URL. Returns its id. */
+  openBrowserTab(url?: string, mode?: NavGroup): string {
+    const { tabs, tab } = appendBrowserTab(state.tabs, url, mode);
+    commit({ ...state, tabs, activeId: tab.id, split: singleLayout(tab.id) });
+    return tab.id;
+  },
+
+  /** Persist the address/title of a Browser tab (no-op for other tabs). */
+  setBrowserMeta(tabId: string, patch: { url?: string; title?: string }): void {
+    const next = setTabBrowser(state.tabs, tabId, patch);
+    if (next === state.tabs) return;
+    commit({ ...state, tabs: next });
   },
 
   /** Restore a stored layout (already parsed against the tab list). */

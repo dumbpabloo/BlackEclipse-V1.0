@@ -110,6 +110,7 @@ export const LAUNCHER_ORDER = [
   'page-tables',
   'page-code',
   'page-bots',
+  'page-browser',
 ] as const;
 
 /** Launcher rows for the palette, in LAUNCHER_ORDER. */
@@ -239,6 +240,7 @@ registerPage({ id: 'page-tasks', kind: 'page', title: 'Tasks', aliases: ['tasks'
 registerPage({ id: 'page-code', kind: 'page', title: 'Builds', aliases: ['builds', 'code tasks', 'eclipse builds', 'builder', 'changes eclipse made', 'self-build'], keywords: ['builds', 'code', 'self-build', 'builder', 'diff', 'land', 'checks', 'rollback', 'approval', 'scorecard'], icon: 'code', tab: 'code', rankBoost: 1.05 });
 registerPage({ id: 'page-pages', kind: 'page', title: 'Saved Pages', aliases: ['saved pages', 'pages', 'my pages', 'blueprints', 'custom pages'], keywords: ['pages', 'blueprint', 'saved', 'custom', 'page'], icon: 'pages', tab: 'pages' });
 registerPage({ id: 'page-ui-builder', kind: 'page', title: 'UI Builder', aliases: ['ui builder', 'capability studio', 'component builder'], keywords: ['ui', 'builder', 'capability', 'components', 'studio'], icon: 'ui-builder', tab: 'ui-builder' });
+registerPage({ id: 'page-browser', kind: 'page', title: 'Browser', aliases: ['browser', 'web browser', 'eclipse browser', 'open url', 'web page', 'internet'], keywords: ['browser', 'web', 'url', 'page', 'browse', 'internet', 'site'], icon: 'globe', tab: 'browser' });
 
 // Market Regime — not a tab. Selecting it opens the top-bar Market Regime panel
 // (the shell handles the `action: 'open-regime'` param and returns before any tab
