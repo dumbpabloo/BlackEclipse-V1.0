@@ -422,9 +422,13 @@ class RunRequest(BaseModel):
     command: Optional[str] = None
     # Approval cards (additive, optional): "ask" makes a non-read tool with no
     # matching approval PAUSE the run and wait for the operator's decision via the
-    # approvals decide route, then resume in place. Absent/None keeps the default
-    # deny-and-retry behavior. The decision itself is still the single-use,
-    # digest-bound approval — this only changes whether the run waits for it.
+    # approvals decide route, then resume in place. "yolo" pauses the same way
+    # but auto-approves routine single-use requests in place (decidedBy="yolo");
+    # hard denials, the security floor, money guardrail confirmations and
+    # critical-risk requests are never auto-approved. Absent/None keeps the
+    # default deny-and-retry behavior. The decision itself is still the
+    # single-use, digest-bound approval — this only changes whether the run
+    # waits for a human click.
     approvalMode: Optional[str] = None  # noqa: N815
     # Folder-selection (additive, optional): when True, the task edits the
     # SELECTED trusted root DIRECTLY instead of a disposable copy. None = resolve

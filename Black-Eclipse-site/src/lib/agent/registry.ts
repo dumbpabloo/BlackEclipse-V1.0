@@ -3,6 +3,7 @@ import { normalizeHarnessEvent, unwrapEventPayload } from './events';
 import { getQuantMode } from './quant-mode';
 import { getChoicesMode } from './choices-mode';
 import { getPlanMode } from './plan-mode';
+import { getYoloMode } from './yolo-mode';
 import { ingestHarnessFrame } from '@/lib/agent-workspace/ingest';
 import { getActiveProjectId } from '@/lib/projects/project-client';
 import { isTransientFetchError, fetchWithRetry } from '@/lib/fetch-retry';
@@ -262,6 +263,7 @@ function buildPayload(messages: ChatMessage[], options?: ChatOptions) {
     quantMode: options?.quantMode ?? getQuantMode(),
     choicesMode: options?.choicesMode ?? getChoicesMode(),
     planMode: options?.planMode ?? getPlanMode(),
+    yoloMode: options?.yoloMode ?? getYoloMode(),
     uiContext: options?.uiContext,
     memoryScope: options?.memoryScope,
     projectId,

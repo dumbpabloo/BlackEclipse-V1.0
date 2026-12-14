@@ -1,7 +1,7 @@
 ---
 title: Slash Commands
 status: Current
-last-verified: 2026-12-10
+last-verified: 2026-12-14
 ---
 
 # Slash Commands
@@ -36,6 +36,18 @@ Profile commands exist because the alternative â€” asking a classifier to i
 this a coding request?" from prose â€” is fuzzy. The set of profile commands is
 deliberately tiny. Agent-turn commands run under the **default** profile (no
 classifier narrowing) so the write-capable `skill_create` tool stays bound.
+
+**Composer mode commands** (`/plan`, `/quant`, `/choices`, `/yolo`) are a fourth
+kind: a per-chat localStorage preference (handler type `client`, never routed to
+the server). The composer intercepts the line in `mode-commands.ts` and shows a
+transient confirmation; the value is attached to later chat requests so the
+runtime can act on it. `/yolo [on|off]` (alias `/yolo-mode`) turns on **YOLO
+mode** for that chat: the runtime still creates every single-use, digest-bound
+approval, but auto-approves routine approval requests (`decidedBy="yolo"`)
+instead of pausing for a card. It never bypasses hard denials, the
+security/hardline floor, deny-class commands, money-guardrail typed
+confirmations or critical-risk approvals (see `docs/harness/security.md`), and
+it does not skip the `/terminal` or `/code` two-step confirmation.
 
 ## `/subagents` — bounded swarm orchestration
 
@@ -336,6 +348,10 @@ Backed by real handlers/endpoints:
   `/skill-enable`, `/skill-disable`, `/skill-create` (learning-engine draft).
 - Profile: `/app` (control the Eclipse app through the typed SDK; alias
   `/eclipse`) and `/eclipsesdk` (edit Eclipse's own source code; alias `/esdk`).
+- Composer modes: `/plan`, `/quant`, `/choices` (on / off / auto) and `/yolo`
+  (on / off â€” auto-approve routine single-use approval requests in this chat;
+  hard denials, the security floor, money confirmations and critical-risk
+  approvals still prompt).
 - Agent-turn: `/skill` (authors a skill for Eclipse; see Skill integration).
 
 Every registered command has a real handler (the palette `soon` badge is gone).
@@ -458,6 +474,8 @@ explicit command surfaces.
   omitted prompt template, stable ETag/304.
 - `src/lib/harness/commands/command-parser.test.ts` â€” quoting, escapes, Unicode, enum and
   required-arg validation, pass-through flags.
+- `src/lib/agent/mode-commands.test.ts` / `yolo-mode.test.ts` â€” `/plan`, `/quant`,
+  `/choices`, `/yolo` parse + apply per chat, and YOLO defaults to off.
 - `src/lib/harness/commands/command-agent.test.ts` â€” `/skill` rewrites into a skill-authoring
   directive, `/anatomy` into a 3D-model (`model3d`) directive, and `/visual` into a
   `chart` directive; non-agent commands and prose return null.

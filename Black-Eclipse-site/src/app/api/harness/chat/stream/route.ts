@@ -180,6 +180,10 @@ export async function POST(request: Request) {
   // forwarded; "auto"/absent leaves the base guidance in charge.
   const rawPlanMode = body.planMode;
   const planMode = rawPlanMode === "on" || rawPlanMode === "off" ? rawPlanMode : undefined;
+  // The composer's YOLO-mode preference: "on" makes the runtime auto-approve
+  // routine single-use approval requests instead of pausing for a card.
+  const rawYoloMode = body.yoloMode;
+  const yoloMode = rawYoloMode === "on" || rawYoloMode === "off" ? rawYoloMode : undefined;
   const rawRunId = body.runId;
   const runId =
     typeof rawRunId === "string" && /^run_[A-Za-z0-9-]{1,64}$/.test(rawRunId) ? rawRunId : undefined;
@@ -238,7 +242,7 @@ export async function POST(request: Request) {
       history,
       chatId ? await readStoredCompaction(chatId) : null,
     );
-    id = await startChatRun(query, effectiveHistory, documents, resumeRunId ?? runId, chatId || undefined, model || undefined, reasoningEffort, identityHeaders, uiContext, memoryScope, projectId, workspaceRootId, quantMode, choicesMode, planMode, agentId, modelProvider, Boolean(resumeRunId), images);
+    id = await startChatRun(query, effectiveHistory, documents, resumeRunId ?? runId, chatId || undefined, model || undefined, reasoningEffort, identityHeaders, uiContext, memoryScope, projectId, workspaceRootId, quantMode, choicesMode, planMode, agentId, modelProvider, Boolean(resumeRunId), images, yoloMode);
   } catch (err) {
     const error = toHarnessErrorJson(err);
     const status =
