@@ -83,6 +83,7 @@ class DispatchResult:
     error_class: Optional[str] = None
     cost: Optional[float] = None
     tokens: Optional[int] = None
+    tool_calls: Optional[int] = None
     approval_id: Optional[str] = None
     detail: dict[str, Any] = field(default_factory=dict)
 
@@ -288,6 +289,40 @@ class Dispatcher:
             api_key=base.api_key,
         )
 
+    def _runtime_findings(self, definition: AutomationDefinition) -> list[dict[str, Any]]:
+        """Explicit blockers from live runtime state (never raises)."""
+        try:
+            from .preflight import collect_bot_findings  # noqa: PLC0415
+
+            return collect_bot_findings(self._service, definition)
+        except Exception:  # noqa: BLE001 - preflight must never fail a bot run
+            return []
+
+    @staticmethod
+    def _with_findings(output: Optional[str], findings: list[dict[str, Any]]) -> Optional[str]:
+        from .preflight import format_findings  # noqa: PLC0415
+
+        block = format_findings(findings)
+        if not block:
+            return output
+        body = (output or "").strip()
+        if block in body:
+            return output
+        return f"{body}\n\n{block}".strip() if body else block
+
+    def _attach_findings(self, definition: AutomationDefinition, result: Any) -> Any:
+        """Attach runtime findings to a DispatchResult (strategy path)."""
+        findings = self._runtime_findings(definition)
+        if not findings or result is None:
+            return result
+        result.output = self._with_findings(getattr(result, "output", None), findings)
+        detail = getattr(result, "detail", None)
+        if isinstance(detail, dict):
+            detail.setdefault("findings", findings)
+            if detail.get("quiet"):
+                detail.pop("quiet", None)
+        return result
+
     def _run_request(
         self,
         definition: AutomationDefinition,
@@ -298,12 +333,18 @@ class Dispatcher:
     ) -> RunRequest:
         action = definition.action
         query = (objective or definition.name)[:4000]
-        # A scheduled run is a continuation, not a cold start. Give the model the
-        # last honest reports and an explicit way to say "nothing to report".
+        findings = self._runtime_findings(definition)
+        if findings:
+            from .preflight import format_findings  # noqa: PLC0415
+
+            query = f"{query}\n\n{format_findings(findings)}"
+        # A scheduled run is a continuation unless a self-contained bot opts out
+        # (`handoffDigest: false`): replaying off-topic prior output drifts it.
         if definition.trigger.type != "manual":
-            digest = self._prior_run_digest(definition)
-            if digest:
-                query = f"{digest}\n\n{query}"
+            if (action.config if isinstance(action.config, dict) else {}).get("handoffDigest", True):
+                digest = self._prior_run_digest(definition)
+                if digest:
+                    query = f"{digest}\n\n{query}"
             query = f"{query}\n\n{_AUTONOMOUS_RUN_RULES}"
         # Visual teaching: reference images reach a scheduled agent run as
         # guidance, exactly as they do in the bot's chat.
@@ -334,9 +375,17 @@ class Dispatcher:
         workspace_root = action.workspace_root
         if not workspace_root and "bot" in (getattr(definition, "tags", None) or []):
             workspace_root = self._default_bot_workspace(definition.id)
-        return RunRequest(
+        execution, limits = getattr(definition, "execution", None), getattr(definition, "limits", None)
+        caps = [int(getattr(execution, "max_runtime_s", None) or 1200)] + [
+            int(x) for x in (getattr(execution, "timeout_s", None), getattr(limits, "max_runtime_s", None)) if x
+        ]
+        run_context = {"automationRun": True, "automationId": getattr(definition, "id", None),
+                       "automationVersion": getattr(definition, "version", None),
+                       "automationMaxRuntimeS": max(1, min(caps)),
+                       "stopAfterTools": (action.config if isinstance(action.config, dict) else {}).get("stopAfterTools") or []}
+        request = RunRequest(
             runId=run_id,
-            input=RunInput(query=query[:8000], images=images or None),
+            input=RunInput(query=query[:8000], images=images or None, context=run_context),
             agentId=action.agent_id or "eclipse-agent",
             # A bot is one long-lived conversation: its scheduled runs share the
             # SAME private memory bucket as its interactive chat (`bot-<id>`), so
@@ -354,6 +403,29 @@ class Dispatcher:
             callbackBaseUrl=_callback_url(),
             callbackToken=os.environ.get("CRON_SECRET"),
         )
+        # `limits.maxToolCalls` is a hard per-run budget for a bot, not merely a
+        # stored setting. Resolve the agent and cap its tool-call budget before
+        # dispatch so runaway scheduled loops stop with a final answer instead of
+        # burning the whole wall-clock timeout (and every skipped interval).
+        tool_cap = getattr(limits, "max_tool_calls", None)
+        if tool_cap is not None:
+            from ..graph import resolve_agent  # noqa: PLC0415
+
+            base_agent = resolve_agent(request)
+            current = getattr(base_agent, "maxToolCalls", None)
+            effective = int(tool_cap) if current is None else min(int(current), int(tool_cap))
+            # Setting `agent` marks the budget explicit, which would otherwise
+            # fall back to the preset's 8-step tool-selection default and cut a
+            # scheduled operational brief off mid-work. Keep the chat step floor;
+            # `limits.maxToolCalls` remains the binding call budget.
+            steps = max(int(getattr(base_agent, "maxSteps", 8) or 8), 24)
+            request = request.model_copy(update={
+                "agent": base_agent.model_copy(update={
+                    "maxToolCalls": effective,
+                    "maxSteps": min(steps, 32),
+                }),
+            })
+        return request
 
     async def check_approval(self, definition: AutomationDefinition) -> tuple[bool, Optional[str]]:
         """Whether the automation may proceed, or a pending approval id.
@@ -416,10 +488,11 @@ class Dispatcher:
                 # in this module. A module-level import would be circular.
                 from .trading_runner import run_strategy  # noqa: PLC0415
 
-                return await run_strategy(
+                result = await run_strategy(
                     self._service, definition, run_id=run_id,
                     execution_id=execution_id,
                 )
+                return self._attach_findings(definition, result)
             if action.type in ("call_tool", "run_code", "browser_action", "custom_action"):
                 return await self._call_tool(definition, run_id)
             if action.type == "send_notification":
@@ -626,6 +699,7 @@ class Dispatcher:
     async def _run_agent(self, definition: AutomationDefinition, run_id: str, execution_id: str) -> DispatchResult:
         action = definition.action
         task = self._task_start(definition, execution_id, run_id)
+        findings = self._runtime_findings(definition)
         request = self._run_request(definition, run_id, action.objective or definition.name)
         result = await self._service.run(request)
         dumped = result.model_dump() if hasattr(result, "model_dump") else dict(result)
@@ -667,13 +741,17 @@ class Dispatcher:
         # engine has to be able to report THAT order (and its window) instead of
         # a generic success, so collect the rows this run asked for.
         pending = self._pending_trade_approvals(agent_run_id)
-        output = dumped.get("output")
+        raw_output = dumped.get("output")
+        output = self._with_findings(raw_output, findings) if findings else raw_output
         # A pending order is a decision the operator must see, so it is never
-        # quiet even if the model also wrote the marker.
-        quiet = is_quiet_answer(output) and not pending
+        # quiet even if the model also wrote the marker. Explicit runtime
+        # blockers are also never hidden behind a quiet marker.
+        quiet = is_quiet_answer(raw_output) and not pending and not findings
         detail: dict[str, Any] = {}
         if pending:
             detail["pendingApprovals"] = pending
+        if findings:
+            detail["findings"] = findings
         if quiet:
             detail["quiet"] = True
         if backup_used:
@@ -686,6 +764,7 @@ class Dispatcher:
             error=error.get("message") if isinstance(error, dict) else None,
             error_class=error.get("code") if isinstance(error, dict) else None,
             tokens=int(dumped.get("totalTokens") or 0) or None,
+            tool_calls=int(dumped.get("toolCalls") or 0) or None,
             detail=detail,
         )
 

@@ -554,9 +554,9 @@ class AutomationEngine:
                     return
                 result = await asyncio.wait_for(
                     self._dispatcher.dispatch(definition, execution_id=execution_id, run_id=run_id),
-                    # `timeoutS`, when set, is a tighter per-attempt cap than the
-                    # run's max runtime; otherwise the max runtime is the bound.
-                    timeout=definition.execution.timeout_s or definition.execution.max_runtime_s,
+                    # The tightest configured cap wins: per-attempt `timeoutS`,
+                    # the run's max runtime, and the resource `limits.maxRuntimeS`.
+                    timeout=self._effective_timeout(definition),
                 )
                 if result.state in ("completed", "skipped", "blocked"):
                     # A decision that did not trade is still a FINISHED run. Treating
@@ -664,12 +664,25 @@ class AutomationEngine:
             delay = delay * (0.5 + random.random() * 0.5)
         return max(0.0, delay)
 
+    @staticmethod
+    def _effective_timeout(definition: AutomationDefinition) -> int:
+        caps = [int(definition.execution.max_runtime_s)]
+        if definition.execution.timeout_s:
+            caps.append(int(definition.execution.timeout_s))
+        if definition.limits.max_runtime_s:
+            caps.append(int(definition.limits.max_runtime_s))
+        return max(1, min(caps))
+
     def _limit_exceeded(self, definition: AutomationDefinition, result: DispatchResult) -> Optional[str]:
         limits = definition.limits
         if limits.max_tokens is not None and result.tokens is not None and result.tokens > limits.max_tokens:
             return f"the run used {result.tokens} tokens, above the limit of {limits.max_tokens}"
         if limits.max_cost is not None and result.cost is not None and result.cost > limits.max_cost:
             return f"the run cost {result.cost}, above the limit of {limits.max_cost}"
+        if (limits.max_tool_calls is not None and result.tool_calls is not None
+                and result.tool_calls > limits.max_tool_calls):
+            return (f"the run used {result.tool_calls} tool calls, above the limit "
+                    f"of {limits.max_tool_calls}")
         return None
 
     def _bounded_output(self, output: Optional[str]) -> Optional[str]:

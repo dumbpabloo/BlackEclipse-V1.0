@@ -80,7 +80,12 @@ class AutomationService:
             known_agents=self._known_agents(),
             tool_names=self._tool_names(),
             strategy_lookup=self._strategy_lookup(),
+            conversation_store=self._conversation_store(),
         )
+
+    def _conversation_store(self) -> Any:
+        conversations = getattr(self._service, "conversations", None)
+        return getattr(conversations, "store", None)
 
     def _strategy_lookup(self):
         """`(id, version) -> record|None` from the quant store, when installed.

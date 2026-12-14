@@ -140,6 +140,37 @@ def test_coact_action_cues_survive_pruning():
     assert "exit code: 1" in pruned[0].content
 
 
+def test_tool_code_computed_values_are_not_masked_by_pruning():
+    """GX-1 computed EMA/RSI/ATR inside tool_code; masking that short result
+    left the bot unable to report the numbers it had just computed."""
+    computed = (
+        '{"side":"BUY","cross":"2026-12-14T22:25:00","ema9":3664.762,'
+        '"ema21":3664.675,"rsi":54.45,"atr":3.2681,"entry":3666.89,'
+        '"stop":3660.35,"target":3676.69}'
+    )
+    messages = [
+        ToolMessage(content=computed, tool_call_id="c1", name="tool_code", id="lc_1"),
+        ToolMessage(content="old terminal output " * 40, tool_call_id="c2", name="terminal", id="lc_2"),
+        ToolMessage(content="recent", tool_call_id="c3", name="terminal", id="lc_3"),
+    ]
+    pruned, count = prune_tool_messages(messages, protect_last=1)
+    assert count == 1  # only the old terminal output is masked
+    assert pruned[0].content == computed
+    assert "pruned tool result: terminal" in pruned[1].content
+
+
+def test_large_bridged_evidence_is_compressed_not_blanked():
+    payload = "bar data " * 700 + "\nLAST BAR close=3664.87\n"
+    messages = [
+        ToolMessage(content=payload, tool_call_id="c1", name="tool_invoke", id="lc_1"),
+        ToolMessage(content="recent", tool_call_id="c2", name="terminal", id="lc_2"),
+    ]
+    pruned, count = prune_tool_messages(messages, protect_last=1)
+    assert count == 1
+    assert pruned[0].content.startswith("[compressed tool result: tool_invoke")
+    assert "LAST BAR close=3664.87" in pruned[0].content
+
+
 def test_large_protected_finance_output_is_structurally_compressed_keeping_evidence():
     """Large protected finance/research outputs (>2.4k) are compressed while keeping provenance."""
     head = "SEC 10-K Filing Summary for ACME Corp\n" + ("H" * 380) + "\n"
