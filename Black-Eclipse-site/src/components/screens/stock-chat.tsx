@@ -14,27 +14,13 @@ import { DesktopTabBar } from '@/components/layout/desktop-tab-bar';
 import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav';
 import { MobileDockHost } from '@/components/layout/mobile-dock-host';
 import { useIsMobile } from '@/hooks/use-media-query';
-import { EmptyState } from '@/components/chat/empty-state';
 import { PageHeader } from '@/components/layout/page-header';
-import { ChatHistory } from '@/components/chat/chat-history';
 import { contentFromMessage } from '@/lib/canvas/content';
-import { ChatInput, type AttachmentChip } from '@/components/chat/chat-input';
-import { ApprovalCard } from '@/components/chat/approval-card';
-import { ClarificationCard } from '@/components/chat/clarification-card';
-import { SessionBar } from '@/components/chat/session-bar';
-import { ProjectChip } from '@/components/chat/project-chip';
-import { NotebookButton, NotebookProvider } from '@/components/chat/notebook-provider';
+import { ChatPane, CHAT_DRAFT_EVENT, CHAT_QUOTE_EVENT } from '@/components/chat/chat-pane';
+import { ChatSplitHost } from '@/components/chat/chat-split-host';
 import { ChatWordmark } from '@/components/chat/chat-wordmark';
-import { useSession, mergeAttachmentChips } from '@/lib/chat/use-session';
-import { useContextPicker } from '@/lib/chat/use-context-picker';
-import { useProjectBinding } from '@/lib/chat/use-project-binding';
-import { searchWorkspaceFiles } from '@/lib/harness/clients/code-browser';
-import type { FileRef } from '@/lib/chat/file-sources';
-import { buildUserTurn } from '@/lib/chat/paste';
-import { DEFAULT_QUOTE_PROMPT, turnTextForHarness } from '@/lib/chat/quote';
-import { draftTextForQueue } from '@/lib/chat/message-queue';
+import { turnTextForHarness } from '@/lib/chat/quote';
 import { useChatConversationActions } from '@/lib/chat/use-chat-conversation-actions';
-import { useChatMessageActions } from '@/lib/chat/use-chat-message-actions';
 import { mostRecentConversation, saveConversationsCache } from '@/lib/chat/chat-organization';
 import { useChatOrganization } from '@/lib/chat/use-chat-organization';
 import { useConversationPersistence } from '@/lib/chat/use-conversation-persistence';
@@ -162,14 +148,11 @@ const TablesScreen = dynamic(
 );
 import { Newspaper, ArrowLeft } from '@/lib/icons';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { AttachmentPreview } from '@/components/chat/attachment-preview';
 import { MarketRegimeControl } from '@/components/layout/market-regime-control';
-import { useAgentRun, useRunningConversationIds, ChatRequestError } from '@/lib/agent/use-agent-run';
+import { useRunningConversationIds, ChatRequestError } from '@/lib/agent/use-agent-run';
 import { runManager } from '@/lib/agent/run-manager';
-import { useSessionQueueDrain } from '@/lib/chat/use-session-queue-drain';
 import { useChatModel } from '@/lib/agent/use-chat-model';
 import { useReasoningEffort } from '@/lib/agent/use-reasoning-effort';
-import { NEW_CHAT_SCOPE } from '@/lib/agent/scoped-mode';
 import { adoptPlanMode, getPlanMode } from '@/lib/agent/plan-mode';
 import { adoptQuantMode, getQuantMode } from '@/lib/agent/quant-mode';
 import { adoptChoicesMode, getChoicesMode } from '@/lib/agent/choices-mode';
@@ -179,22 +162,18 @@ import { MarketViewsProvider } from '@/lib/dashboard/market-views';
 import { useCommandStore } from '@/lib/search/store';
 import { useRegimeScopeStore } from '@/lib/regime/store';
 import { useSidebarKeybinds } from '@/hooks/use-sidebar-keybinds';
-import { useForwardWheelScroll } from '@/hooks/use-forward-wheel-scroll';
 import { sound } from '@/lib/sounds';
 import { useHydrateI18n, useT } from '@/lib/i18n';
 import { useThemeStore } from '@/lib/theme';
 import type { Destination } from '@/lib/search/types';
 import type { CommandUiAction } from '@/lib/harness/commands/command-ui';
-import { useGoalWatch, type GoalTurnActivity, type GoalVerdictLine } from '@/lib/harness/use-goal-verdict-watch';
-import { useGoalRunning } from '@/lib/harness/use-goal-running';
-import { pauseGoal } from '@/lib/harness/clients/autonomy-browser';
-import { notifyGoalsChanged } from '@/lib/harness/goals-events';
-import { GoalBar } from '@/components/chat/goal-bar';
 import { goalObjectiveFromPrompt, goalStartMessage } from '@/lib/harness/goal-transcript';
-import { goalActivitySink as makeGoalActivitySink, goalVerdictSink as makeGoalVerdictSink } from '@/lib/harness/goal-transcript-io';
 import { destinationToQuery, parseDeepLink } from '@/lib/search/deep-link';
 import { canHandleKeyboardEvent } from '@/lib/keyboard';
 import { hasDesktopShell } from '@/lib/desktop/window-glass';
+import { desktopTabs, useDesktopTabs } from '@/lib/desktop/tab-store';
+import { resizeSplit } from '@/lib/desktop/split-layout';
+import type { DesktopTab } from '@/lib/desktop/tabs';
 import { isNewChatShortcut, isSettingsShortcut, isThemeShortcut } from '@/lib/shortcuts';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { TopLoader } from '@/components/ui/top-loader';
@@ -261,7 +240,6 @@ function StockChatContent() {
       title: content.title || 'Canvas',
     });
   }, []);
-  const [query, setQuery] = useState('');
   const [selectedChartSymbol, setSelectedChartSymbol] = useState('AAPL');
   const [discoveryMarket, setDiscoveryMarket] = useState<string | undefined>(undefined);
   // Symbol pinned into the news tab by global search ("SYMBOL news").
@@ -269,110 +247,34 @@ function StockChatContent() {
   // Symbol pre-filling the screener search ("SYMBOL screener").
   const [discoverySymbol, setDiscoverySymbol] = useState<string | undefined>(undefined);
   
-  // Conversations states
+  // Conversations states. The transcript list is the ONE store; panes derive
+  // their messages from it, so two chats can stream side by side.
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
-  // Bumped when a run finishes so the session bar re-lists output files.
-  const [sessionRefreshKey, setSessionRefreshKey] = useState(0);
   // A delegated (@-mentioned) turn is still one-at-a-time; ordinary chat runs
-  // are per conversation (see `agentBusy` below).
+  // are per conversation (see the per-pane run hook).
   const [delegationBusy, setDelegationBusy] = useState(false);
-  // Prompts the user submits while a run is in flight. They drain in order as
-  // soon as the conversation's current reply stops; each can be edited,
-  // reordered or promoted. The queue is keyed by chat so prompts never migrate.
-  const messageQueue = useMessageQueue(activeConversationId);
-  // Shared session controller: the composer's "+" uploads and the bar displays.
-  const sessionController = useSession(activeConversationId, sessionRefreshKey);
-  const projectBinding = useProjectBinding(activeConversationId);
-  const contextPicker = useContextPicker({ controller: sessionController, chatId: activeConversationId });
-  // The composer container the approval card floats above (portaled to <body>).
-  // Held in state (not a ref) so the card re-measures once the node mounts.
-  const [composerEl, setComposerEl] = useState<HTMLDivElement | null>(null);
+  // Which conversation the single delegated turn belongs to, so only that pane
+  // shows a Stop control.
+  const delegationChatRef = useRef<string | null>(null);
+  // Whole queue (all conversations) for sidebar badges and new-chat cleanup.
+  const messageQueue = useMessageQueue(null);
+  // The desktop tab list and split layout (the strip and the pane host share it).
+  const { tabs: desktopTabList, activeId: desktopActiveTabId, split } = useDesktopTabs();
 
-  // Visible attachment chips at the composer: pending + the session's saved
-  // context files, de-duplicated, each carrying where it came from.
-  const attachmentChips = useMemo<AttachmentChip[]>(() => {
-    const pending = sessionController.pending.map((p) => ({
-      name: p.name,
-      origin: p.meta?.origin ?? ('upload' as const),
-      sourcePath: p.meta?.sourcePath ?? null,
-      rootLabel: p.meta?.rootLabel ?? null,
-    }));
-    const saved = (sessionController.session?.files ?? [])
-      .filter((f) => f.kind === 'context')
-      .map((f) => ({
-        name: f.name,
-        origin: f.origin ?? ('upload' as const),
-        sourcePath: f.sourcePath ?? null,
-        rootLabel: f.rootLabel ?? null,
-      }));
-    return mergeAttachmentChips(pending, saved);
-  }, [sessionController.pending, sessionController.session]);
-
-  // Project-file search for the composer's `@` palette, scoped to this chat's
-  // bound folder. Errors yield an empty list (the palette still shows bots).
-  const searchProjectFiles = useCallback(async (text: string): Promise<FileRef[]> => {
-    const result = await searchWorkspaceFiles(text, projectBinding.rootId, 8);
-    return result.files.map((file) => ({
-      ...file,
-      bytes: file.bytes ?? undefined,
-      rootId: projectBinding.rootId,
-      rootLabel: projectBinding.label,
-    }));
-  }, [projectBinding.rootId, projectBinding.label]);
-  const reservedAttachmentNames = messages.flatMap((m) => m.attachments?.map((a) => a.name) ?? []);
-
-  const handleRemoveAttachment = (name: string) => {
-    if (sessionController.pending.some((p) => p.name === name)) {
-      sessionController.removePending(name);
-      return;
-    }
-    const file = sessionController.session?.files.find((f) => f.kind === 'context' && f.name === name);
-    if (file) void sessionController.removeFile(file);
-  };
-
-  // Selects the ACTIVE conversation; background runs keep their own stream.
-  const agentRun = useAgentRun({ chatId: activeConversationId ?? undefined });
-  // Goal turns run as background tasks, so their live steps and verdicts are
-  // streamed into the transcript by a front-door poll (the hook emits only what
-  // is NEW, and only when it changed).
-  const goalVerdictSink = useRef<((line: GoalVerdictLine) => void) | null>(null);
-  const goalActivitySink = useRef<((snapshot: GoalTurnActivity) => void) | null>(null);
-  useGoalWatch(activeConversationId, {
-    onVerdict: goalVerdictSink,
-    onActivity: goalActivitySink,
-  });
-  // Delegated (@-mentioned) turns remain a shell-level busy flag.
+  // Delegated (@-mentioned) turns remain a shell-level guard.
   const runInFlightRef = useRef(false);
   // Throttle clock for persisting a streaming turn (see `onTurn` in runAgent).
   const persistClocks = useRef(new Map<string, { key: string; at: number }>());
-  const agentBusy = agentRun.active || delegationBusy;
-  // A goal turn is a background task: mirror it so the composer shows Pause.
-  const goalRun = useGoalRunning(activeConversationId);
-  const goalActive = goalRun.running;
   // Which conversations are streaming, for the sidebar's live badges.
   const runningConversationIds = useRunningConversationIds();
-  const dispatchTurnRef = useRef<
-    (chatId: string, userText: string, message: Message) => Promise<void>
-  >(async () => undefined);
   const chatModel = useChatModel(); // the composer's real, persisted model choice
   const reasoningEffort = useReasoningEffort(); // per-question "model intelligence"
 
-  // The action the agent is blocked on, if any. Sourced from the live turn and
-  // falling back to the last persisted assistant message, so the card survives a
-  // transcript re-render mid-run (the turn sink writes it onto the message).
-  const pendingApproval = useMemo(
-    () => agentRun.turn.pendingApproval
-      ?? [...messages].reverse().find((m) => m.role === 'assistant' && m.pendingApproval)?.pendingApproval,
-    [agentRun.turn.pendingApproval, messages],
-  );
-  // A paused `clarify` question (not a permission decision). Same live-then-
-  // persisted sourcing as the approval card.
-  const pendingClarification = useMemo(
-    () => agentRun.turn.pendingClarification
-      ?? [...messages].reverse().find((m) => m.role === 'assistant' && m.pendingClarification)?.pendingClarification,
-    [agentRun.turn.pendingClarification, messages],
+  // The focused conversation's messages (landing decorations, shell dialogs).
+  const messages = useMemo(
+    () => conversations.find((conversation) => conversation.id === activeConversationId)?.messages ?? [],
+    [conversations, activeConversationId],
   );
 
   // Refs mirror the two pieces of state an async send handler reads AFTER an
@@ -458,7 +360,7 @@ function StockChatContent() {
       }
       if (dest.params?.prompt) {
         handleNewChat();
-        setQuery(dest.params.prompt);
+        window.dispatchEvent(new CustomEvent(CHAT_DRAFT_EVENT, { detail: { text: dest.params.prompt } }));
       }
       if (dest.params?.market) {
         useCommandStore.setState({ pendingMarket: dest.params.market });
@@ -645,41 +547,64 @@ function StockChatContent() {
   const loadChatOrganization = chatOrganization.load;
   // Local cache + server-transcript durability (hydration, merge, mirror) is
   // owned by the persistence hook; the shell only supplies its store + refs.
-  const { activateConversation, startNewConversation } = useConversationPersistence({
+  const { activateConversation, startNewConversation, hydrateConversation } = useConversationPersistence({
     mounted,
     conversations,
     conversationsRef,
     activeConversationIdRef,
     setConversations: (updated) => setConversations(updated),
     setActiveConversationId: (id) => setActiveConversationId(id),
-    setMessages: (msgs) => setMessages(msgs),
+    // Panes derive their transcript from `conversations`; there is no single
+    // active `messages` array to mirror any more.
+    setMessages: () => undefined,
     loadOrganization: loadChatOrganization,
   });
 
-  // Fork + quoted-passage actions live in a hook so this at-ratchet shell does
-  // not grow with the feature's orchestration.
+  // Fork + quoted-passage actions for the SIDEBAR's history. The in-pane
+  // versions (quote a passage, fork a message) live in each ChatPane.
   const conversationActions = useChatConversationActions({
     conversationsRef,
     activeConversationIdRef,
     save: saveConversations,
-    setActiveConversationId: (id) => setActiveConversationId(id),
-    setMessages: (messages) => setMessages(messages),
-    isBusy: () => agentBusy || runInFlightRef.current,
+    setActiveConversationId: (id) => {
+      setActiveConversationId(id);
+      const tabId = desktopTabs.getSnapshot().activeId;
+      if (tabId) desktopTabs.bindConversation(tabId, id);
+    },
+    setMessages: () => undefined,
+    isBusy: () => delegationBusy || runInFlightRef.current,
     queueSize: () => messageQueue.sizeFor(activeConversationIdRef.current),
-    onSessionCloned: () => setSessionRefreshKey((k) => k + 1),
+    onSessionCloned: () => undefined,
   });
-  const { pendingQuote, clearQuote, acceptQuote, forkConversation: handleForkConversation, forkFromMessage: handleForkMessage } = conversationActions;
+  const { forkConversation: handleForkConversation } = conversationActions;
+
+  /** Bind the tab that owns the focused pane to a conversation. */
+  const bindFocusedTab = (id: string | null) => {
+    const tabId = desktopTabs.getSnapshot().activeId;
+    if (tabId) desktopTabs.bindConversation(tabId, id);
+  };
 
   const handleSelectConversation = (id: string) => {
-    clearQuote();
+    // Never show the same conversation in two panes: focus the pane that has it.
+    const live = desktopTabs.getSnapshot();
+    if (live.split.kind !== 'single') {
+      const existing = live.tabs.find((tab) => tab.conversationId === id && live.split.panes.includes(tab.id));
+      if (existing) {
+        desktopTabs.focusPane(existing.id);
+        activateConversation(id);
+        return;
+      }
+    }
     activateConversation(id);
+    if (desktopTabs.getSnapshot().split.kind !== 'single') bindFocusedTab(id);
   };
+
   const handleNewChat = () => {
     // Clear the PREVIOUS conversation's queue; a fresh session must not keep
     // (and later drain) the old chat's waiting prompts.
     const previous = activeConversationIdRef.current;
     startNewConversation();
-    clearQuote();
+    if (desktopTabs.getSnapshot().split.kind !== 'single') bindFocusedTab(null);
     if (previous) messageQueue.clear(previous);
   };
 
@@ -687,24 +612,34 @@ function StockChatContent() {
     // A live run or queued prompt would recreate a deleted conversation.
     runManager.reset(id);
     messageQueue.clear(id);
-    clearQuote();
     const updated = conversationsRef.current.filter(c => c.id !== id);
     saveConversations(updated);
+    // Any pane/tab still bound to this conversation becomes a fresh chat.
+    for (const tab of desktopTabs.getSnapshot().tabs) {
+      if (tab.conversationId === id) desktopTabs.bindConversation(tab.id, null);
+    }
     if (activeConversationIdRef.current === id) {
       const next = mostRecentConversation(updated);
       if (next) {
         activateConversation(next.id);
+        bindFocusedTab(next.id);
       } else {
         activeConversationIdRef.current = null;
         setActiveConversationId(null);
-        setMessages([]);
+        bindFocusedTab(null);
         useWorkspaceStore.getState().clear();
       }
     }
   };
 
   // Append to a specific conversation, or create one when the target is gone.
-  const addMessageToChat = (targetId: string | null, userMsg: Message): string => {
+  // `makeActive=false` is the pane path: a background pane must not steal the
+  // shell's focused conversation just because it sent a message.
+  const addMessageToChat = (
+    targetId: string | null,
+    userMsg: Message,
+    makeActive = true,
+  ): string => {
     // Read through the refs, not the closure: two sends in the same tick (or a
     // send followed by an injected prompt) must see each other's writes.
     let currentId = targetId;
@@ -712,7 +647,7 @@ function StockChatContent() {
     let becameActive = false;
 
     if (!currentId) {
-      currentId = 'chat_' + Date.now();
+      currentId = `chat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       adoptPlanMode(currentId);
       adoptQuantMode(currentId);
       adoptChoicesMode(currentId);
@@ -743,7 +678,7 @@ function StockChatContent() {
         // The target conversation vanished (deleted, or a stale queued prompt).
         // Keep the prompt, but give it its own chat instead of dropping it.
         const wasActive = activeConversationIdRef.current === currentId;
-        currentId = 'chat_' + Date.now();
+        currentId = `chat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         adoptPlanMode(currentId);
         adoptQuantMode(currentId);
         adoptChoicesMode(currentId);
@@ -761,28 +696,17 @@ function StockChatContent() {
 
     // Keep the ref in lockstep so an immediately-following append sees this.
     conversationsRef.current = updatedConvs;
-    if (becameActive) {
+    if (becameActive && makeActive) {
       activeConversationIdRef.current = currentId;
       setActiveConversationId(currentId);
+      bindFocusedTab(currentId);
     }
-    if (activeConversationIdRef.current === currentId) setMessages([...updatedConvs.find(c => c.id === currentId)?.messages ?? []]);
     saveConversations(updatedConvs);
     return currentId;
   };
 
   const addMessageToActiveChat = (userMsg: Message): string =>
-    addMessageToChat(activeConversationIdRef.current, userMsg);
-
-  const drainQueueRef = useSessionQueueDrain({
-    messageQueue,
-    addMessageToChat,
-    dispatchTurn: (chatId, userText, userMsg) =>
-      dispatchTurnRef.current(chatId, userText, userMsg),
-    sessionController,
-    blocked: () => runInFlightRef.current || goalActive,
-    conversationExists: (id) => conversationsRef.current.some((c) => c.id === id),
-    revision: `${agentBusy}:${goalActive}:${conversations.length}`,
-  });
+    addMessageToChat(activeConversationIdRef.current, userMsg, true);
 
   const appendAssistantReply = (chatId: string, replyMsg: Message, persist = true) => {
     // IMPORTANT: use the ref, not `conversations`. This runs after `await`, so
@@ -802,7 +726,7 @@ function StockChatContent() {
       const next = [recovered, ...updatedConvs];
       conversationsRef.current = next;
       if (persist) saveConversations(next);
-      setMessages([replyMsg]);
+      else setConversations(next);
       return;
     }
     const chat = updatedConvs[idx];
@@ -814,27 +738,19 @@ function StockChatContent() {
     };
     conversationsRef.current = updatedConvs;
     if (persist) saveConversations(updatedConvs);
-    if (activeConversationIdRef.current === chatId) {
-      setMessages(newMsgList);
-    }
+    else setConversations(updatedConvs);
   };
 
   // A goal turn owns ONE transcript card (`goal-<goalId>`). The writers live in
-  // `goal-transcript-io` so this shell stays under its size ratchet.
+  // `goal-transcript-io`; panes instantiate the sinks for their own conversation.
   const goalTurnMessage = (chatId: string, id: string) =>
     conversationsRef.current
       .find((conversation) => conversation.id === chatId)
       ?.messages.find((message) => message.id === id);
-  const goalTarget = {
-    chatId: () => activeConversationIdRef.current,
-    find: goalTurnMessage,
-    write: (chatId: string, next: Message, persist: boolean) => {
-      if (goalTurnMessage(chatId, next.id)) replaceAssistantReply(chatId, next.id, next, persist);
-      else appendAssistantReply(chatId, next, persist);
-    },
+  const writeGoalMessage = (chatId: string, next: Message, persist: boolean) => {
+    if (goalTurnMessage(chatId, next.id)) replaceAssistantReply(chatId, next.id, next, persist);
+    else appendAssistantReply(chatId, next, persist);
   };
-  goalActivitySink.current = makeGoalActivitySink(goalTarget);
-  goalVerdictSink.current = makeGoalVerdictSink(goalTarget);
 
   /**
    * Swap an in-flight placeholder for its final message (same position).
@@ -842,7 +758,8 @@ function StockChatContent() {
    * `persist=false` updates React state only. Streaming calls this on every
    * frame, and serializing the whole transcript to localStorage ~60×/s is the
    * single hottest write in the chat; persistence is deferred to the terminal
-   * frame where it actually matters.
+   * frame where it actually matters. The state write still runs so a BACKGROUND
+   * pane's transcript streams while the user reads another pane.
    */
   const replaceAssistantReply = (chatId: string, placeholderId: string, replyMsg: Message, persist = true) => {
     const updatedConvs = [...conversationsRef.current];
@@ -856,56 +773,7 @@ function StockChatContent() {
     updatedConvs[idx] = { ...chat, messages: newMsgList, timestamp: Date.now() };
     conversationsRef.current = updatedConvs;
     if (persist) saveConversations(updatedConvs);
-    if (activeConversationIdRef.current === chatId) {
-      setMessages(newMsgList);
-    }
-  };
-
-  const handleSend = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const typed = query.trim();
-
-    // Only THIS conversation's run/queue turns a submit into a queued prompt;
-    // another conversation running is irrelevant. A quote rides with it.
-    if (
-      agentBusy ||
-      goalActive ||
-      runInFlightRef.current ||
-      messageQueue.sizeFor(activeConversationIdRef.current) > 0
-    ) {
-      const quote = pendingQuote;
-      const queuedText = draftTextForQueue(typed, { quote, attachmentCount: attachmentChips.length });
-      if (!queuedText) return;
-      if (messageQueue.enqueue(queuedText, quote ?? undefined, undefined, attachmentChips.length)) {
-        setQuery('');
-        clearQuote();
-        sound.tick();
-      }
-      return;
-    }
-
-    // A quote-only send gets a neutral prompt; the quoted passage itself is
-    // assembled into the harness turn below (and shown as a card in the bubble).
-    const quote = pendingQuote;
-    const prompt = typed || (quote ? DEFAULT_QUOTE_PROMPT : '');
-    const userMsg = buildUserTurn(prompt, sessionController.claimPastedAttachments(), attachmentChips.length > 0);
-    if (!userMsg) return;
-    if (quote) userMsg.quote = quote;
-    sessionController.closePreview();
-    setQuery('');
-    clearQuote();
-
-    const chatId = addMessageToActiveChat(userMsg);
-    // Attachments made on the empty state must land in the session folder BEFORE
-    // the run starts, or the run's context documents miss them. This awaits the
-    // upload, so the first turn sees the attached file.
-    try {
-      await sessionController.flushPending(chatId);
-    } catch {
-      // A failed flush must not block the send; the error is surfaced on the bar.
-    }
-    await sessionController.flushAttachments();
-    await dispatchTurn(chatId, turnTextForHarness(userMsg), userMsg);
+    else setConversations(updatedConvs);
   };
 
   // One harness turn per conversation; history is read from the ref post-await.
@@ -977,7 +845,7 @@ function StockChatContent() {
     sound.tick();
 
     try {
-      const finalTurn = await agentRun.start({
+      const finalTurn = await runManager.start({
         history,
         userText,
         chatId,
@@ -987,10 +855,8 @@ function StockChatContent() {
         quantMode: getQuantMode(chatId),
         choicesMode: getChoicesMode(chatId),
         onTurn,
-        onDone: () => drainQueueRef.current(),
       });
       applyCommandUi(finalTurn.ui);
-      setSessionRefreshKey((k) => k + 1);
       // A finished reply is an incoming message, not a generic success.
       if (finalTurn.status === 'completed' && (finalTurn.finalText || finalTurn.text)) sound.message();
       else sound.tick();
@@ -1036,53 +902,13 @@ function StockChatContent() {
    */
   const dispatchTurn = async (chatId: string, userText: string, userMsg: Message) => {
     const targets = mentionedTargets(userText, mentionTargets);
-    if (targets.length > 0) await runDelegation(chatId, userText, targets);
-    else await runAgent(chatId, userText, userMsg);
-  };
-
-  // The queue-drain hook holds a ref to the latest dispatcher; keep it current.
-  dispatchTurnRef.current = dispatchTurn;
-
-  /** Stop the in-flight run (cooperative cancel in the Python runtime). */
-  const handleCancel = async () => {
-    sound.tick();
-    // Abort a delegated (@-mentioned) turn if one is in flight; otherwise the
-    // single main-agent run. Aborting stops the client reading the stream and
-    // keeps whatever already streamed (same contract as the Bots workspace Stop).
-    if (abortDelegation()) return;
-    agentRun.cancel();
-  };
-
-  // Cancel the chat run, or pause the goal (its turn is a background task).
-  const handleComposerStop = () => {
-    if (!agentBusy && !runInFlightRef.current && goalRun.goal) {
-      void pauseGoal(goalRun.goal.id, 'chat composer').finally(notifyGoalsChanged);
-      return;
+    if (targets.length > 0) {
+      delegationChatRef.current = chatId;
+      await runDelegation(chatId, userText, targets);
+    } else {
+      await runAgent(chatId, userText, userMsg);
     }
-    void handleCancel();
   };
-
-  /**
-   * Promote a queued prompt to the front and stop the current run, so it is the
-   * very next thing the agent does. This is the "override/re-steer" action: the
-   * queue keeps everything else, and the drain effect starts the promoted item.
-   */
-  const handleQueueRunNow = (id: string) => {
-    messageQueue.promote(id);
-    if (agentBusy || runInFlightRef.current) void handleCancel();
-  };
-
-  // Feedback / retry / edit-branch / redirect are transcript mutations; they
-  // live in a hook so this at-ratchet shell does not carry the boilerplate.
-  const messageActions = useChatMessageActions({
-    conversationsRef,
-    activeConversationIdRef,
-    save: saveConversations,
-    setMessages: (messages) => setMessages(messages),
-    addUserMessage: addMessageToActiveChat,
-    dispatch: dispatchTurn,
-  });
-  const { feedback: handleFeedback, retry: handleRetryMessage, edit: handleEditMessage, resend: handleResendMessage } = messageActions;
 
   /** Inject a prompt and run it through the Eclipse Agent (the harness) so the
    *  answer is grounded in JDdS tools — never a canned fabricated reply. */
@@ -1092,13 +918,6 @@ function StockChatContent() {
   };
 
   /** Run a follow-up turn from a response `controls` block (same path as send). */
-  const handleFollowup = (prompt: string) => {
-    const text = prompt.trim();
-    if (!text || agentBusy) return;
-    const userMsg: Message = { id: Date.now().toString(), role: 'user', content: text };
-    const chatId = addMessageToActiveChat(userMsg);
-    void dispatchTurn(chatId, text, userMsg);
-  };
 
   const handleInjectPrompt = (ticker: string, promptType: 'research' | 'discuss', customContext?: string) => {
     setActiveTab('chat');
@@ -1155,11 +974,6 @@ function StockChatContent() {
   }, []);
   const chatRootRef = useRef<HTMLDivElement>(null);
   const appRootRef = useRef<HTMLDivElement>(null);
-  // The transcript's scroll element, supplied to ChatHistory so the wrapper can
-  // forward wheel/trackpad scrolling from the composer/toolbar area (DOM siblings
-  // of the transcript) back onto it — otherwise resting the cursor on the
-  // composer and scrolling does nothing on the ChatBot page.
-  const chatScrollRef = useRef<HTMLDivElement>(null);
   // Hydrate the terminal's persisted state (right placement reopens in the Workbench).
   useTerminalShell();
   const terminalOpen = useTerminalStore((s) => s.open);
@@ -1232,16 +1046,75 @@ function StockChatContent() {
     setActiveTab('chart');
   };
 
-  // Forward wheel/trackpad scrolling from anywhere on the ChatBot page (header,
-  // composer, padding) onto the transcript — they are DOM siblings of the
-  // transcript, so the browser cannot chain their wheel events to it. Only the
-  // active chat tab with a transcript needs it.
-  useForwardWheelScroll(chatScrollRef, activeTab === 'chat' && messages.length > 0);
-
   // ── Aurora glow ─────────────────────────────────────────────────────────
   // The app-wide market-state indicator is mounted via <AuroraGlow>, which owns
   // the sentiment subscription + user palette and renders the masked top glow.
   // Fullscreen mounts its own copy (it portals to <body>, above the shell).
+
+  // Focus a pane by activating the conversation bound to its tab. Only runs
+  // when the FOCUSED pane changes, never when a pane streams or binds a new id.
+  useEffect(() => {
+    if (split.kind === 'single' || !mounted) return;
+    const tab = desktopTabList.find((item) => item.id === split.focused);
+    if (!tab || tab.page !== 'chat') return;
+    if (tab.conversationId) activateConversation(tab.conversationId);
+    else startNewConversation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [split.kind, split.focused, mounted]);
+
+  const splitPanes = split.kind !== 'single'
+    ? split.panes
+        .map((id) => desktopTabList.find((tab) => tab.id === id))
+        .filter((tab): tab is DesktopTab => Boolean(tab && tab.page === 'chat'))
+    : [];
+  const showSplit = !isMobile && split.kind !== 'single' && splitPanes.length >= 2;
+
+  const renderChatPane = (tab: DesktopTab, focused: boolean, chrome: boolean) => {
+    const paneConversation = split.kind === 'single'
+      ? activeConversationId
+      : (tab.conversationId ?? null);
+    return (
+      <ChatPane
+        key={tab.id}
+        paneId={tab.id}
+        conversationId={paneConversation}
+        focused={focused}
+        title={conversations.find((conversation) => conversation.id === paneConversation)?.title}
+        chrome={chrome}
+        conversations={conversations}
+        conversationsRef={conversationsRef}
+        mentionTargets={mentionTargets}
+        delegationBusy={delegationBusy && delegationChatRef.current === paneConversation}
+        onFocus={() => {
+          if (split.kind !== 'single') desktopTabs.focusPane(tab.id);
+        }}
+        onConversationChange={(id) => {
+          desktopTabs.bindConversation(tab.id, id);
+          if (split.kind === 'single' || focused) {
+            activeConversationIdRef.current = id;
+            setActiveConversationId(id);
+          }
+        }}
+        onAddMessage={(chatId, message) => addMessageToChat(chatId, message, false)}
+        onDispatchTurn={dispatchTurn}
+        onSaveConversations={saveConversations}
+        onHydrateConversation={hydrateConversation}
+        onAbortDelegation={() => delegationChatRef.current === paneConversation ? abortDelegation() : false}
+        onDecideDelegation={decideDelegation}
+        onGoalFind={goalTurnMessage}
+        onGoalWrite={writeGoalMessage}
+        onOpenCanvas={openMessageInCanvas}
+        onViewMarketOverview={() => setActiveTab('discovery')}
+        canvasMessageId={canvasSource?.messageId ?? null}
+        onMaximize={chrome ? () => {
+          desktopTabs.unsplit(tab.id);
+          if (paneConversation) activateConversation(paneConversation);
+          else startNewConversation();
+        } : undefined}
+        onRemove={chrome ? () => desktopTabs.removePane(tab.id) : undefined}
+      />
+    );
+  };
 
   return (
     <TooltipProvider delay={0}>
@@ -1292,7 +1165,7 @@ function StockChatContent() {
             the sidebar opens/closes. Rendered only on the chat landing (empty
             transcript); the vars come from the background store and paint
             `none` unless an image is set. */}
-        {activeTab === 'chat' && messages.length === 0 && (
+        {activeTab === 'chat' && !showSplit && messages.length === 0 && (
           <div aria-hidden className="app-bg-layer" />
         )}
 
@@ -1301,7 +1174,7 @@ function StockChatContent() {
             behind the transcript + composer, over the wallpaper, so messages stay
             readable. Rendered only once a conversation exists, so the landing
             wallpaper/wordmark still show. No-op (opacity 0) if disabled. */}
-        {activeTab === 'chat' && messages.length > 0 && <div aria-hidden className="chat-surface-layer" />}
+        {activeTab === 'chat' && !showSplit && messages.length > 0 && <div aria-hidden className="chat-surface-layer" />}
 
         {/* Aurora on the ChatBot landing. The shell's AuroraGlow (z-0) is covered
             by the chat panel's opaque wallpaper, so mount a local copy above it,
@@ -1309,11 +1182,11 @@ function StockChatContent() {
             VIEWPORT (`fixed`) so it stays full-width/centered as the sidebar or
             dock resizes the panel — panel z-10 keeps it behind both. Mirrors the
             fullscreen Command Center overlay. */}
-        {activeTab === 'chat' && messages.length === 0 && <DeferredAurora className="fixed" />}
+        {activeTab === 'chat' && !showSplit && messages.length === 0 && <DeferredAurora className="fixed" />}
 
         {/* Giant ChatBot wordmark (Settings › General › Background). Painted
             above the backdrop but below the transcript/composer, landing only. */}
-        {activeTab === 'chat' && messages.length === 0 && <ChatWordmark />}
+        {activeTab === 'chat' && !showSplit && messages.length === 0 && <ChatWordmark />}
 
         {/* Phone-only control strip — the desktop header was removed on
             2026-12-12 (the chat surface runs full-bleed under the title bar). */}
@@ -1370,129 +1243,32 @@ function StockChatContent() {
           {visited.has('chat') && (
             <div
               ref={chatRootRef}
-              data-keyboard-scope="Chat"
               className={activeTab === 'chat' ? 'w-full h-full' : 'hidden'}
             >
-              <NotebookProvider chatId={activeConversationId} onAskAgent={handleFollowup}>
-              <div className={cn(
-                'w-full h-full flex flex-col items-center justify-between pt-2 md:pt-4 relative min-w-0 transition-[padding] duration-500 ease-out',
+              {showSplit ? (
+                <ChatSplitHost
+                  split={split}
+                  panes={splitPanes.map((tab) => ({
+                    tabId: tab.id,
+                    title: conversations.find((conversation) => conversation.id === tab.conversationId)?.title || 'New chat',
+                  }))}
+                  onResize={(axis, first) => desktopTabs.setSplit(resizeSplit(split, axis, first))}
+                  renderPane={(pane) => {
+                    const tab = splitPanes.find((item) => item.id === pane.tabId);
+                    return tab ? renderChatPane(tab, tab.id === desktopActiveTabId, true) : null;
+                  }}
+                />
+              ) : (
+                renderChatPane(
+                  desktopTabList.find((tab) => tab.id === desktopActiveTabId) ?? {
+                    id: desktopActiveTabId || 'single',
+                    page: 'chat',
+                    conversationId: activeConversationId,
+                  },
+                  true,
+                  false,
+                )
               )}
-                style={{ fontFamily: 'var(--chat-font, var(--font-sans))' }}
-              >
-                {messages.length === 0 ? (
-                  <div className="flex-1 flex w-full flex-col items-center min-h-0">
-                    <EmptyState
-                      query={query}
-                      setQuery={setQuery}
-                      onSend={handleSend}
-                      onRunShell={messageActions.runShell}
-                      onViewMarketOverview={() => setActiveTab('discovery')}
-                      onAttach={contextPicker.open}
-                      onAttachImage={contextPicker.openImages}
-                      attachments={attachmentChips} onRemoveAttachment={handleRemoveAttachment} onOpenAttachment={sessionController.openAttachment}
-                      onPasteText={(text) => void sessionController.attachText(text, reservedAttachmentNames)}
-                      busy={agentBusy || goalActive}
-                      onCancel={handleComposerStop}
-                      scopeKey={activeConversationId ?? NEW_CHAT_SCOPE}
-                      modelState={chatModel}
-                      effortState={reasoningEffort}
-                      mentionTargets={mentionTargets}
-                      searchProjectFiles={searchProjectFiles}
-                      onReferenceFile={sessionController.attachProjectFile}
-                    />
-                    {/* Same px + max-w as the composer column, so it can't overflow. */}
-                    <div className="w-full px-4 md:px-6">
-                      <div className="mx-auto flex w-full min-w-0 max-w-full items-center gap-2 md:max-w-[80%]">
-                        <SessionBar session={sessionController} className="min-w-0 flex-1" /><NotebookButton /><ProjectChip chatId={activeConversationId ?? undefined} />
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className={cn(
-                    'flex-1 flex flex-col items-center w-full min-h-0 relative z-10 overflow-hidden justify-between transition-[max-width] duration-500 ease-out',
-                  )}>
-<ChatHistory
-  messages={messages}
-  sourceThreadId={activeConversationId ?? undefined}
-  onEditMessage={handleEditMessage}
-  onResendMessage={handleResendMessage}
-  onRetryMessage={handleRetryMessage}
-  onOpenAttachment={sessionController.openAttachment}
-  onFeedback={handleFeedback}
-  onQuote={acceptQuote}
-  onForkMessage={handleForkMessage}
-  onFollowup={handleFollowup}
-  onOpenCanvas={openMessageInCanvas}
-  canvasMessageId={canvasSource?.messageId ?? null}
-  scrollRef={chatScrollRef}
-  bottomInset={132} />
-                    <div className={cn(
-                      'absolute inset-x-0 bottom-0 z-30 w-full mx-auto px-4 md:px-6 group pb-2 max-w-full md:max-w-[80%]',
-                    )} ref={setComposerEl}>
-                      {activeConversationId ? <GoalBar sessionId={activeConversationId} /> : null}
-                      <ChatInput
-                        query={query}
-                        setQuery={setQuery}
-                        onSend={handleSend}
-                        onRunShell={messageActions.runShell}
-                        placeholder="Ask a follow-up..."
-                        showProvider={false}
-                        modelState={chatModel}
-                        effortState={reasoningEffort}
-                        busy={agentBusy || goalActive}
-                        onCancel={handleComposerStop}
-                        scopeKey={activeConversationId ?? NEW_CHAT_SCOPE}
-                        onAttach={contextPicker.open}
-                        onAttachImage={contextPicker.openImages}
-                        attaching={sessionController.busy}
-                        attachments={attachmentChips} onRemoveAttachment={handleRemoveAttachment} onOpenAttachment={sessionController.openAttachment}
-                        quote={pendingQuote}
-                        onClearQuote={clearQuote}
-                        onPasteText={(text) => void sessionController.attachText(text, reservedAttachmentNames)}
-                        mentionTargets={mentionTargets}
-                        searchProjectFiles={searchProjectFiles}
-                        onReferenceFile={sessionController.attachProjectFile}
-                        queued={messageQueue.items.filter((item) => (item.chatId ?? null) === activeConversationId)}
-                        onQueueEdit={messageQueue.update}
-                        onQueueRemove={messageQueue.remove}
-                        onQueueMove={messageQueue.move}
-                        onQueueRunNow={handleQueueRunNow}
-                        onQueueClear={() => messageQueue.clear(activeConversationId)}
-                        contextLabel={sessionController.session && sessionController.session.contextChars > 0 ? `${(sessionController.session.contextChars / 1000).toFixed(1)}k / ${(sessionController.session.contextLimitChars / 1000).toFixed(0)}k chars` : undefined}
-                        contextFraction={sessionController.session ? sessionController.session.contextChars / sessionController.session.contextLimitChars : 0}
-                      />
-                      {pendingApproval && (
-                        <ApprovalCard
-                          approval={pendingApproval}
-                          anchor={composerEl}
-                          // A card from the main run decides via `agentRun`; one from a
-                          // delegated (@-mentioned) run decides via the delegation hook.
-                          onDecide={(approve, remember) => {
-                            void (agentRun.turn.pendingApproval
-                              ? agentRun.decide(approve, remember)
-                              : decideDelegation(approve, remember, pendingApproval.id));
-                          }}
-                        />
-                      )}
-                      {pendingClarification && (
-                        <ClarificationCard
-                          clarification={pendingClarification}
-                          anchor={composerEl}
-                          onAnswer={(value) => agentRun.answer(value)}
-                        />
-                      )}
-                      <AttachmentPreview preview={sessionController.preview} onClose={sessionController.closePreview} />
-                      <div className="mt-1.5 flex min-w-0 items-center gap-2">
-                        <SessionBar session={sessionController} className="min-w-0 flex-1" />
-                        <ProjectChip chatId={activeConversationId ?? undefined} compact />
-                      </div>
-                    </div>
-                  </div>
-                )}
-                {contextPicker.host}
-              </div>
-              </NotebookProvider>
             </div>
           )}
 
@@ -1576,7 +1352,10 @@ function StockChatContent() {
           {visited.has('artifacts') && (
             <div className={cn('w-full h-full', activeTab === 'artifacts' ? '' : 'hidden')}>
               <div className="flex-1 w-full px-4 md:px-8 py-8 overflow-y-auto">
-                <ArtifactsScreen onQuote={(quote) => { acceptQuote(quote); setActiveTab('chat'); }} />
+                <ArtifactsScreen onQuote={(quote) => {
+                  setActiveTab('chat');
+                  window.dispatchEvent(new CustomEvent(CHAT_QUOTE_EVENT, { detail: quote }));
+                }} />
               </div>
             </div>
           )}

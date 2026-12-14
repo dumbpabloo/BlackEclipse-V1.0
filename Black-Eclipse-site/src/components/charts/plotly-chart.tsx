@@ -67,6 +67,7 @@ type Vec3 = { x: number; y: number; z: number };
 type PlotlyAxis = {
   range?: [unknown, unknown];
   fixedrange?: boolean;
+  matches?: string;
   r2l?: (value: unknown) => number;
   l2r?: (value: number) => unknown;
 };
@@ -239,13 +240,15 @@ export function PlotlyChart({
             return;
           }
           const baseLayout = (styled.layout ?? {}) as Record<string, unknown>;
+          // Never set a fixed `layout.width` — let Plotly `autosize: true` +
+          // `responsive: true` own the width so the chart never locks or clips.
+          const { width: _ignoredWidth, ...restLayout } = baseLayout;
           const layout = layoutWithSceneOrbit(
             {
-              ...baseLayout,
+              ...restLayout,
               autosize: true,
-              width: host.clientWidth || measuredWidth,
               height,
-              dragmode: baseLayout.dragmode ?? 'zoom',
+              dragmode: restLayout.dragmode ?? 'zoom',
             },
             styled.data,
           );
@@ -256,6 +259,16 @@ export function PlotlyChart({
               await Plotly.newPlot(host, styled.data ?? [], layout, PLOTLY_CONFIG);
             }
             drawnRef.current = true;
+            // Force a clean post-paint resize pass so axes/legends align to the settled container.
+            window.requestAnimationFrame(() => {
+              if (!cancelled && hostRef.current && hostRef.current.clientWidth > 0) {
+                try {
+                  window.Plotly?.Plots?.resize?.(hostRef.current);
+                } catch {
+                  // ignore
+                }
+              }
+            });
             if (!cancelled) setState('ready');
           } catch {
             if (!cancelled) setState('unavailable');
@@ -334,16 +347,18 @@ export function PlotlyChart({
         for (const [key, raw] of Object.entries(host._fullLayout ?? {})) {
           if (!/^[xy]axis\d*$/.test(key)) continue;
           const axis = raw as PlotlyAxis;
-          if (axis.fixedrange || !axis.range || !axis.r2l || !axis.l2r) continue;
+          if (axis.fixedrange || axis.matches || !axis.range || !axis.r2l || !axis.l2r) continue;
           const [from, to] = axis.range;
           const low = axis.r2l(from);
           const high = axis.r2l(to);
           if (!Number.isFinite(low) || !Number.isFinite(high) || low === high) continue;
           const middle = (low + high) / 2;
+          const sign = high >= low ? 1 : -1;
           const half = (Math.abs(high - low) / 2) * factor;
+          update[`${key}.autorange`] = false;
           update[`${key}.range`] = [
-            axis.l2r(middle - half),
-            axis.l2r(middle + half),
+            axis.l2r(middle - sign * half),
+            axis.l2r(middle + sign * half),
           ];
         }
         if (Object.keys(update).length > 0) void Plotly.relayout(host, update);
@@ -442,8 +457,8 @@ export function PlotlyChart({
           data-testid="plotly-chart"
         />
         {(state === 'loading' || state === 'idle') && !showPicture && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl bg-[#111318]">
-            <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/15 border-t-primary" />
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl bg-[#111113]">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/15 border-t-zinc-200" />
           </div>
         )}
         {showPicture && (

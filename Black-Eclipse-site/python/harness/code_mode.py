@@ -628,6 +628,7 @@ def register_code_mode_tool(registry: Any) -> None:
         permission="read",
         risk="low",
         timeout_ms=MAX_TIMEOUT_S * 1000 + 10_000,
+        long_running=True,
     ))
 
 
