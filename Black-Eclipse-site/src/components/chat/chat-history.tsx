@@ -18,6 +18,8 @@ import { buildFigureResolver } from '@/lib/response/refs';
 import { hasResponseFence } from '@/lib/response/fence-check';
 import { ResponseStatusLine } from './response-status';
 import { ActivityFeed } from './activity-feed';
+import { PlanningNote } from './planning-note';
+import { TRANSCRIPT_COLUMN } from './chat-layout';
 import { ToolCards } from './tool-cards';
 import { ParallelAgentsPanel } from './parallel-agents-panel';
 import { ChangeCards } from './change-cards';
@@ -670,7 +672,13 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
             ))}
           </div>
         ) : null}
-        <div className={compact ? 'space-y-3' : 'mx-auto w-full px-4 md:px-10 lg:px-14 space-y-6'}>
+        {/* One transcript column that fills the pane. A width cap here (or on
+            the prose inside it) stranded the whole answer in a narrow strip. */}
+        <div
+          className={cn(
+            compact ? 'space-y-3' : cn(TRANSCRIPT_COLUMN, 'px-4 md:px-10 lg:px-14 space-y-6'),
+          )}
+        >
         {messages.map((msg, msgIndex) => {
           const working = msg.role === 'assistant' && msg.status != null && msg.status !== 'completed';
           const inCanvas = msg.role === 'assistant' && canvasMessageId != null && canvasMessageId === msg.id;
@@ -785,7 +793,14 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                       <ResponseRuntimeProvider
                         value={{ figureResolver: buildFigureResolver({ analysis: msg.analysis }), stateKey: msg.id }}
                       >
-                        <AssistantContent content={msg.content} compact={compact} streaming={working} onFollowup={onFollowup} />
+                        {working && !hasResponseFence(msg.content) ? (
+                          // A live run narrates its steps. Keep that in a bounded,
+                          // secondary surface instead of answer prose at full
+                          // prominence; the settled answer replaces it.
+                          <PlanningNote content={msg.content} compact={compact} />
+                        ) : (
+                          <AssistantContent content={msg.content} compact={compact} streaming={working} onFollowup={onFollowup} />
+                        )}
                       </ResponseRuntimeProvider>
                     </div>
                   )}
