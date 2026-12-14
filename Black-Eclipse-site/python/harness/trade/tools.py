@@ -530,12 +530,11 @@ async def order_submit(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     if not mandate_id:
         active = service.list_mandates(connection_id, active_only=True)
         return (
-            "No single active mandate covers this symbol"
+            f"Order refused (MANDATE_REQUIRED): no active {mode or 'demo'} mandate "
+            "covers this symbol"
             + (" for this bot." if mode == "live" else ".")
             + f" Active mandates: {', '.join(m['id'] for m in active) or 'none'}. "
-            "For a one-off manual trade call `order_preview` instead: the "
-            "operator's approval card submits that exact order and needs no "
-            "mandate. A mandate (Settings → Broker connection) is only for "
+            "An operator must create a demo mandate in Settings → Broker connection) is only for "
             "unattended orders.",
             {"status": "MANDATE_REQUIRED", "mandates": active},
         )

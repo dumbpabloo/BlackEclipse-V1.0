@@ -191,6 +191,7 @@ function SidebarBrokerDialog({
   const [label, setLabel] = useState("");
   const [mode, setMode] = useState<"demo" | "live">("demo");
   const [terminalPath, setTerminalPath] = useState(DEFAULT_TERMINAL);
+  const [autoLaunch, setAutoLaunch] = useState(false);
   const [bridgeUrl, setBridgeUrl] = useState("http://127.0.0.1:8090");
   const [bridgeSecretRef, setBridgeSecretRef] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
@@ -327,6 +328,7 @@ function SidebarBrokerDialog({
     setKind(connection.kind);
     setMode(connection.mode === "live" ? "live" : "demo");
     setTerminalPath(String(connection.config?.terminalPath ?? DEFAULT_TERMINAL));
+    setAutoLaunch(configFlag(connection.config?.autoLaunchTerminal));
     setBridgeUrl(String(connection.config?.bridgeUrl ?? "http://127.0.0.1:8090"));
     setBridgeSecretRef(String(connection.config?.bridgeSecretRef ?? ""));
     setBaseUrl(String(connection.config?.baseUrl ?? ""));
@@ -370,6 +372,7 @@ function SidebarBrokerDialog({
       if (bridgeSecretRef.trim()) config.bridgeSecretRef = bridgeSecretRef.trim();
     } else if (forKind === "mt5") {
       if (terminalPath.trim()) config.terminalPath = terminalPath.trim();
+      config.autoLaunchTerminal = autoLaunch;
     } else {
       if (baseUrl.trim()) config.baseUrl = baseUrl.trim();
       if (forKind === "alpaca" && dataUrl.trim()) config.dataUrl = dataUrl.trim();
@@ -716,6 +719,9 @@ function SidebarBrokerDialog({
                   onSubmit={add}
                   submitLabel="Add & test connection"
                 />
+                {kind === "mt5" && (
+                  <AutoLaunchCheckbox checked={autoLaunch} onChange={setAutoLaunch} />
+                )}
               </div>
             ) : (
               <>
@@ -838,6 +844,9 @@ function SidebarBrokerDialog({
                             submitLabel="Save changes"
                             compact
                           />
+                          {selected.kind === "mt5" && (
+                            <AutoLaunchCheckbox checked={autoLaunch} onChange={setAutoLaunch} />
+                          )}
                         </div>
                       )}
                     </PanelBox>
@@ -938,10 +947,11 @@ function SidebarBrokerDialog({
                       }
                     >
                       {showForm ? (
+                        <>
                         <ConnectionForm
                           kind={kind}
                           setKind={setKind}
-                  kinds={kinds}
+                          kinds={kinds}
                           allowKindChange
                           label={label}
                           setLabel={setLabel}
@@ -972,6 +982,10 @@ function SidebarBrokerDialog({
                           submitLabel="Add & test connection"
                           compact
                         />
+                        {kind === "mt5" && (
+                          <AutoLaunchCheckbox checked={autoLaunch} onChange={setAutoLaunch} />
+                        )}
+                        </>
                       ) : (
                         <p className="text-[10px] text-muted-foreground">
                           Use Add to attach another broker, terminal, bridge, or account.
@@ -1025,5 +1039,37 @@ function CountBadge({ value }: { value: number }) {
     <span className="ml-0.5 rounded-full border border-border/40 px-1 text-[10px] leading-4 text-muted-foreground">
       {value}
     </span>
+  );
+}
+
+/** Old configs stored flags as strings, so treat any truthy spelling as true. */
+function configFlag(value: unknown): boolean {
+  return value === true || value === 1 || ["true", "1", "yes", "on"].includes(String(value ?? "").trim().toLowerCase());
+}
+
+function AutoLaunchCheckbox({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-border/20 p-3 text-[11px] text-muted-foreground">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="mt-0.5 accent-primary"
+      />
+      <span>
+        Start MetaTrader 5 automatically when it is closed.
+        <span className="mt-0.5 block text-[10px] text-muted-foreground/70">
+          Off by default. Eclipse only attaches to a terminal that is already running and logged in,
+          so it never pops MT5 open in the background. Turning this on lets any broker read launch
+          terminal64.exe.
+        </span>
+      </span>
+    </label>
   );
 }
