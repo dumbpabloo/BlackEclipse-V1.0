@@ -40,6 +40,7 @@ export const APP_TABS = [
   'overview',
   'bots',
   'code',
+  'browser',
 ] as const;
 
 export type AppTab = (typeof APP_TABS)[number];

@@ -46,6 +46,8 @@ import {
 } from '@/lib/icons';
 import type { AppTab } from '@/lib/app-tabs';
 import { desktopTabs, useDesktopTabs } from '@/lib/desktop/tab-store';
+import { emitBrowser } from '@/lib/browser/bridge';
+import { browserViewId } from '@/lib/browser/url';
 import {
   parseStoredSplit,
   readStoredSplit,
@@ -545,8 +547,12 @@ export function DesktopTabBar({
     (id: string) => {
       const wasSplit = desktopTabs.getSnapshot().split.kind !== 'single';
       const base = captureSession();
+      const closing = base.find((tab) => tab.id === id);
       const result = removeTab(base, id, activeIdRef.current);
       if (result.tabs === base) return;
+      if (closing?.page === 'browser') {
+        emitBrowser({ action: 'close', id: browserViewId(id) });
+      }
       setTabs(result.tabs);
       const nextSplit = desktopTabs.getSnapshot().split;
       if (wasSplit && nextSplit.kind !== 'single') {
@@ -807,7 +813,8 @@ export function DesktopTabBar({
             tab.page === 'chat' && tab.conversationId
               ? conversations?.find((item) => item.id === tab.conversationId)?.title
               : undefined;
-          const label = sessionTitle?.trim() || labelFor(tab.page);
+          const browserTitle = tab.page === 'browser' ? tab.browserTitle?.trim() : undefined;
+          const label = sessionTitle?.trim() || browserTitle || labelFor(tab.page);
           // Busy = this tab's conversation has a live chat run OR a working
           // `/goal` turn. Goal work is invisible to the run manager, so without
           // the second source a `/goal` tab never showed that it was running.
