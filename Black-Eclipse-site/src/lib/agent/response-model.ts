@@ -449,7 +449,8 @@ export interface AssistantTurn {
   /**
    * The generated-capability lifecycle this turn requested/built (`capability.*`
    * events): request, surface, tests, verification and activation state.
-   * Typed loosely; the card narrows it via `coerceCapabilityBuild`.
+   * Typed loosely; `coerceCapabilityBuild` still validates it, but no chat card
+   * renders it (removed 2026-12-13).
    */
   capabilityBuild?: unknown;
   /**
