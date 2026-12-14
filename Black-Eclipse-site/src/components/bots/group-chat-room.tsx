@@ -22,14 +22,7 @@ import { ApprovalCard } from '@/components/chat/approval-card';
 import { ClarificationCard } from '@/components/chat/clarification-card';
 import { TradeApprovalBanner } from '@/components/chat/trade-approval-banner';
 import { GroupBubble } from '@/components/bots/group-bubble';
-import type { HarnessUiEvent } from '@/lib/agent/events';
-import type { DelegationView } from '@/lib/agent/response-model';
-import {
-  applyDelegationEvent,
-  dropProvisionalDelegation,
-  startProvisionalDelegation,
-} from '@/lib/agent/delegation-reducer';
-import { groupMemberChatId, runGroupMemberTurn } from '@/lib/bots/invoke';
+import { groupMemberChatId } from '@/lib/bots/invoke';
 import {
   deleteSessionFile, fetchSession, uploadSessionFile,
 } from '@/lib/chat/session-client';
@@ -37,7 +30,7 @@ import type { SessionFile } from '@/lib/chat/session-types';
 import { useWorkspaceStore } from '@/lib/agent-workspace/store';
 import { listAutomationHistory, type ExecutionView } from '@/lib/harness/clients/automation-browser';
 import { mentionedTargets } from '@/lib/bots/mentions';
-import { buildContextPacket, replyOwner, routeGroupRequest } from '@/lib/bots/group-orchestration';
+import { replyOwner } from '@/lib/bots/group-orchestration';
 import { isDesk } from '@/lib/bots/desk';
 import { forgetGroupMemory } from '@/lib/bots/purge';
 import { BotAvatar } from '@/components/bots/bot-avatar';
@@ -83,6 +76,9 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
   const clearMessages = useBotGroupsStore((s) => s.clearMessages);
   const setGroupReaction = useBotGroupsStore((s) => s.react);
   const deleteGroup = useBotGroupsStore((s) => s.deleteGroup);
+  const refreshConversation = useBotGroupsStore((s) => s.refreshConversation);
+  const postTurn = useBotGroupsStore((s) => s.postTurn);
+  const setMembers = useBotGroupsStore((s) => s.setMembers);
   // The right-docked scheduled-jobs rail is the shared Agent Workspace dock.
   const schedulerOpen = useWorkspaceStore((s) => s.open);
   const toggleScheduler = useWorkspaceStore((s) => s.toggle);
@@ -154,6 +150,20 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
         .filter((b): b is AutomationView => b !== undefined && !isDesk(b)),
     [group.memberIds, bots],
   );
+
+  // Keep the server-owned room transcript fresh while member tasks are running.
+  const hasPendingMessages = messages.some(
+    (m) => m.status === 'pending' || m.status === 'running',
+  );
+  useEffect(() => {
+    if (!active) return;
+    void refreshConversation(group.id);
+  }, [active, group.id, refreshConversation]);
+  useEffect(() => {
+    if (!active || !hasPendingMessages) return;
+    const timer = setInterval(() => void refreshConversation(group.id), 1200);
+    return () => clearInterval(timer);
+  }, [active, hasPendingMessages, group.id, refreshConversation]);
 
   // The latest member turn blocked on a decision, if any.
   const pendingMessage = useMemo(() => {
@@ -367,297 +377,60 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
   }, []);
   useEffect(() => { resizeComposer(); }, [input, resizeComposer]);
 
-  /**
-   * One member bot answers in its OWN voice: a separate agent turn with that
-   * bot's identity + instructions, streamed into its own message. Members never
-   * share or merge a reply.
-   */
-  const runMember = useCallback(
-    async (
-      bot: AutomationView,
-      text: string,
-      prior: GroupMessage[],
-      controllers: AbortController[],
-      meta?: {
-        replyToId?: string;
-        threadId?: string;
-        taskId?: string;
-        kind?: GroupMessage['kind'];
-        contextPacket?: string;
-      },
-    ): Promise<string> => {
-      const replyId = newId();
-      append(group.id, {
-        id: replyId, role: 'assistant', content: '', at: new Date().toISOString(),
-        authorId: bot.id, authorName: bot.name,
-        ...(meta?.replyToId ? { replyToId: meta.replyToId } : {}),
-        ...(meta?.threadId ? { threadId: meta.threadId } : {}),
-        ...(meta?.taskId ? { taskId: meta.taskId, taskOwnerId: bot.id } : {}),
-        kind: meta?.kind ?? 'result',
-      });
-      const controller = new AbortController();
-      controllers.push(controller);
-      // A fresh run supersedes any pending "rest" beat for this member.
-      if (restTimers.current[bot.id]) {
-        clearTimeout(restTimers.current[bot.id]);
-        delete restTimers.current[bot.id];
-      }
-      setMemberMood(bot.id, 'thinking');
-      let streamed = '';
-      let delegations: DelegationView[] = [];
-      const applyDelegation = (event: HarnessUiEvent) => {
-        if (event.kind === 'activity_start' && event.item.name === 'delegate') {
-          delegations = startProvisionalDelegation(delegations, event.item.id);
-        } else if (event.kind === 'activity_end' && event.name === 'delegate') {
-          delegations = dropProvisionalDelegation(delegations);
-        } else if (
-          event.kind === 'delegation_start' ||
-          event.kind === 'delegation_progress' ||
-          event.kind === 'delegation_child' ||
-          event.kind === 'delegation_done'
-        ) {
-          delegations = applyDelegationEvent(delegations, event);
-        } else if (event.kind === 'final' || event.kind === 'error') {
-          delegations = dropProvisionalDelegation(delegations);
-        } else {
-          return;
-        }
-        updateMessage(group.id, replyId, { delegations }, false);
-      };
-      try {
-        const reply = await runGroupMemberTurn({
-          group,
-          bot,
-          text,
-          prior,
-          contextPacket: meta?.contextPacket,
-          signal: controller.signal,
-          onEvent: (event) => {
-            applyDelegation(event);
-            // A blocked member turn is actionable in the room, just like main chat.
-            if (event.kind === 'approval_request') {
-              updateMessage(group.id, replyId, { pendingApproval: event.approval }, false);
-            } else if (event.kind === 'approval_resolved') {
-              updateMessage(group.id, replyId, { pendingApproval: undefined }, false);
-            } else if (event.kind === 'clarification_request') {
-              updateMessage(group.id, replyId, { pendingClarification: event.clarification }, false);
-            } else if (event.kind === 'clarification_answered') {
-              updateMessage(group.id, replyId, { pendingClarification: undefined }, false);
-            }
-            const next = moodFromEvent(event);
-            if (next) setMemberMood(bot.id, next);
-          },
-          onDelta: (chunk) => {
-            streamed += chunk;
-            setMemberMood(bot.id, 'speaking');
-            updateMessage(group.id, replyId, { content: streamed }, false);
-          },
-        });
-        const final = reply || streamed;
-        updateMessage(
-          group.id,
-          replyId,
-          final
-            ? { content: final, pendingApproval: undefined, pendingClarification: undefined }
-            : { content: `${bot.name} did not return a reply.`, error: true, pendingApproval: undefined, pendingClarification: undefined },
-        );
-        setMemberMood(bot.id, final ? 'happy' : 'sad');
-        restMember(bot.id);
-        return final;
-      } catch (err) {
-        if (controller.signal.aborted) {
-          updateMessage(group.id, replyId, {
-            ...(streamed ? { content: streamed } : { content: '(stopped)', error: true }),
-            pendingApproval: undefined,
-            pendingClarification: undefined,
-          });
-        } else {
-          updateMessage(group.id, replyId, {
-            content: err instanceof Error ? err.message : 'network error',
-            error: true,
-            pendingApproval: undefined,
-            pendingClarification: undefined,
-          });
-        }
-        setMemberMood(bot.id, 'sad');
-        restMember(bot.id);
-        return streamed;
-      }
-    },
-    [append, updateMessage, group, setMemberMood, restMember],
-  );
-
   const send = useCallback(async () => {
     const text = input.trim();
     if (!text || sending || attachBusy || members.length === 0) return;
     const prior = useBotGroupsStore.getState().byGroup[group.id] ?? [];
-    const requestId = newId();
-    const replyTarget = replyToId ? prior.find((message) => message.id === replyToId) : undefined;
     const threadReplyAuthor = replyOwner(prior, replyToId);
-    // @mentions win over the audience selector: naming bots routes the turn to
-    // exactly those members. Uses the SAME parser as the main composer.
+    // @mentions win over the audience selector: naming a bot routes to it.
     const memberTargets = members.map((b) => ({
       kind: 'bot' as const, id: b.id, name: b.name, description: '', memberIds: [],
     }));
-    const mentionedIds = new Set(mentionedTargets(text, memberTargets).map((m) => m.id));
-    let routedOwnerId: string | undefined;
-    let targets: AutomationView[];
+    const mentioned = mentionedTargets(text, memberTargets);
+    let policy = group.turnPolicy ?? 'broadcast';
+    let targetBotId: string | null = null;
     if (threadReplyAuthor) {
-      // A threaded reply goes back to the member who wrote the quoted message.
-      targets = members.filter((member) => member.id === threadReplyAuthor);
-    } else if (mentionedIds.size) {
-      targets = members.filter((member) => mentionedIds.has(member.id));
-    } else if (group.routingMode === 'lead' && group.leadId) {
-      // Deterministic lead routing: the best-matching member owns the request;
-      // a tie or no signal goes to the chair, who can reassign.
-      const decision = routeGroupRequest(text, members.map((member) => ({
-        id: member.id,
-        name: member.name,
-        description: member.description ?? undefined,
-        objective: member.action.objective ?? undefined,
-      })), group.leadId);
-      routedOwnerId = decision.ownerId;
-      targets = decision.ownerId
-        ? members.filter((member) => member.id === decision.ownerId)
-        : members;
-    } else {
-      targets = audience === 'all' ? members : members.filter((b) => b.id === audience);
+      policy = 'routed';
+      targetBotId = threadReplyAuthor;
+    } else if (mentioned.length > 0) {
+      policy = 'routed';
+      targetBotId = mentioned[0].id;
+    } else if (audience !== 'all') {
+      policy = 'routed';
+      targetBotId = audience;
     }
-    const taskOwnerId = threadReplyAuthor
-      ?? routedOwnerId
-      ?? (group.routingMode === 'lead' ? undefined : targets[0]?.id);
-    append(group.id, {
-      id: requestId,
-      role: 'user',
-      content: text,
-      at: new Date().toISOString(),
-      kind: 'request',
-      taskId: requestId,
-      taskOwnerId,
-      taskStatus: 'open',
-      threadId: requestId,
-      ...(replyToId ? { replyToId } : {}),
-    });
-    setInput('');
-    setMentionQuery(null);
-    setReplyToId(null);
+    setGroupNote(null);
     setSending(true);
-    const controllers: AbortController[] = [];
-    controllersRef.current = controllers;
-    const packetFor = (roundPrior: GroupMessage[]) => buildContextPacket({
-      groupName: group.name,
-      members: members.map((member) => member.name),
-      request: text,
-      prior: roundPrior,
-      replyTo: replyTarget
-        ? { author: replyTarget.authorName, text: replyTarget.content }
-        : null,
-    });
     try {
-      if (group.mode === 'roundtable') {
-        // Roundtable: members answer in order, and each later member receives
-        // the replies already produced in THIS round. That is the difference
-        // between three independent opinions and an actual discussion.
-        let roundPrior: GroupMessage[] = prior;
-        for (const bot of targets) {
-          const reply = await runMember(bot, text, roundPrior, controllers, {
-            replyToId: requestId,
-            threadId: requestId,
-            taskId: requestId,
-            kind: 'reply',
-            contextPacket: packetFor(roundPrior),
-          });
-          if (!reply.trim()) continue;
-          roundPrior = [
-            ...roundPrior,
-            {
-              id: `round-${bot.id}-${Date.now()}`,
-              role: 'assistant',
-              content: reply,
-              at: new Date().toISOString(),
-              authorId: bot.id,
-              authorName: bot.name,
-            },
-          ];
-        }
-        // An optional chair turns independent replies into one decision.
-        const lead = members.find((member) => member.id === group.leadId);
-        const replies = roundPrior.slice(prior.length).filter((m) => m.role === 'assistant');
-        if (lead && replies.length >= 2) {
-          const digest = replies
-            .map((m) => `${m.authorName ?? 'Member'}: ${m.content}`)
-            .join('\n\n');
-          const synthesis = [
-            `Chair the roundtable. The user asked: "${text}".`,
-            'Members replied:',
-            digest,
-            'Write one decision-oriented synthesis: the recommendation, the strongest disagreement or risk, and what still needs the operator. Do not invent facts and do not hide a disagreement.',
-          ].join('\n\n');
-          await runMember(lead, synthesis, roundPrior, controllers, {
-            replyToId: requestId,
-            threadId: requestId,
-            taskId: requestId,
-            kind: 'result',
-            contextPacket: packetFor(roundPrior),
-          });
-        }
-      } else {
-        // Independent takes: all targeted bots answer in parallel.
-        await Promise.all(targets.map((bot) => runMember(bot, text, prior, controllers, {
-          replyToId: requestId,
-          threadId: requestId,
-          taskId: requestId,
-          kind: 'reply',
-          contextPacket: packetFor(prior),
-        })));
-      }
-      updateMessage(group.id, requestId, { taskStatus: 'done' });
+      await postTurn(group.id, text, { policy, targetBotId });
+      setInput('');
+      setMentionQuery(null);
+      setReplyToId(null);
+    } catch (err) {
+      setGroupNote(err instanceof Error ? err.message : 'room message failed');
     } finally {
-      controllersRef.current = [];
       setSending(false);
     }
-  }, [input, sending, attachBusy, members, audience, append, updateMessage, group.id, group.name, group.mode, group.routingMode, group.leadId, replyToId, runMember]);
+  }, [
+    input, sending, attachBusy, members, audience, group.id, group.turnPolicy,
+    replyToId, postTurn,
+  ]);
 
-  /** Reassign an open task to another member and run that member on the request. */
+  /** Reassign an open task to another member through the server room turn. */
   const reassign = useCallback(async (message: GroupMessage, ownerId: string) => {
     const owner = members.find((member) => member.id === ownerId);
     if (!owner || sending) return;
-    const prior = useBotGroupsStore.getState().byGroup[group.id] ?? [];
-    const taskId = message.taskId ?? message.id;
     updateMessage(group.id, message.id, { taskOwnerId: owner.id, taskStatus: 'running' });
-    append(group.id, {
-      id: newId(),
-      role: 'assistant',
-      content: `Reassigned to ${owner.name}.`,
-      at: new Date().toISOString(),
-      authorName: 'Room',
-      kind: 'note',
-      threadId: taskId,
-      replyToId: message.id,
-      taskId,
-    });
     setSending(true);
-    const controllers: AbortController[] = [];
-    controllersRef.current = controllers;
     try {
-      await runMember(owner, message.content, prior, controllers, {
-        replyToId: message.id,
-        threadId: taskId,
-        taskId,
-        kind: 'result',
-        contextPacket: buildContextPacket({
-          groupName: group.name,
-          members: members.map((member) => member.name),
-          request: message.content,
-          prior,
-        }),
-      });
+      await postTurn(group.id, message.content, { policy: 'routed', targetBotId: owner.id });
       updateMessage(group.id, message.id, { taskStatus: 'done' });
+    } catch (err) {
+      setGroupNote(err instanceof Error ? err.message : 'reassign failed');
     } finally {
-      controllersRef.current = [];
       setSending(false);
     }
-  }, [append, group.id, group.name, members, runMember, sending, updateMessage]);
+  }, [group.id, members, postTurn, sending, updateMessage]);
 
   /** Stop every in-flight member reply, keeping whatever streamed so far. */
   const stop = useCallback(() => {
@@ -736,7 +509,7 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
     requestAnimationFrame(() => textareaRef.current?.focus());
   }, [group.id, setMessages]);
 
-  /** Re-run a reply: drop just that assistant message and re-run its author. */
+  /** Re-run a reply for its author through the server room turn. */
   const regenerateGroup = useCallback((id: string) => {
     const msgs = useBotGroupsStore.getState().byGroup[group.id] ?? [];
     const ai = msgs.findIndex((m) => m.id === id);
@@ -745,16 +518,15 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
     while (ui >= 0 && msgs[ui].role !== 'user') ui -= 1;
     if (ui < 0) return;
     const text = msgs[ui].content;
-    const author = members.find((b) => b.id === msgs[ai].authorId);
-    const targets = author ? [author] : members;
-    const prior = msgs.slice(0, ui); // everything before the prompt
-    setMessages(group.id, msgs.slice(0, ai)); // keep the prompt, drop the reply
-    const controllers: AbortController[] = [];
-    controllersRef.current = controllers;
+    const authorId = msgs[ai].authorId ?? null;
     setSending(true);
-    void Promise.all(targets.map((b) => runMember(b, text, prior, controllers)))
-      .finally(() => { controllersRef.current = []; setSending(false); });
-  }, [group.id, members, runMember, setMessages]);
+    void postTurn(group.id, text, {
+      policy: authorId ? 'routed' : (group.turnPolicy ?? 'broadcast'),
+      targetBotId: authorId,
+    }).catch((err) => {
+      setGroupNote(err instanceof Error ? err.message : 'regenerate failed');
+    }).finally(() => setSending(false));
+  }, [group.id, group.turnPolicy, postTurn]);
 
   /** Thumbs feedback on a member reply; toggling the same rating clears it. */
   const setGroupFeedback = useCallback((id: string, fb: 'up' | 'down') => {
@@ -795,6 +567,25 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
               <Users size={12} /> {t('bots.groups.members', { count: group.memberIds.length })}
             </span>
           </div>
+          {(group.pendingBots?.length ?? 0) > 0 && (
+            <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
+              <span>Not in room:</span>
+              {(group.pendingBots ?? []).slice(0, 8).map((bot) => (
+                <button
+                  key={bot.id}
+                  type="button"
+                  title={`Add ${bot.name} to this room`}
+                  onClick={() => setMembers(group.id, [...group.memberIds, bot.id])}
+                  className="inline-flex items-center gap-0.5 rounded-full border border-border/50 px-1.5 py-px hover:border-primary/50 hover:text-foreground"
+                >
+                  <Plus size={9} /> {bot.name}
+                </button>
+              ))}
+              {(group.pendingBots?.length ?? 0) > 8 && (
+                <span>+{(group.pendingBots?.length ?? 0) - 8}</span>
+              )}
+            </div>
+          )}
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
           <Button size="sm" disabled={busyAll || members.length === 0} onClick={() => void runAll()}>
@@ -902,6 +693,27 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
 
         {/* Oldest first: the question is on top, its answer below it. */}
         {messages.map((m, i) => {
+          if (m.status === 'pending' || m.status === 'running') {
+            return (
+              <div key={m.id} className="flex items-start gap-2">
+                {m.authorId && (
+                  <BotAvatar
+                    botId={m.authorId}
+                    spec={avatarFor(avatars, m.authorId)}
+                    size={30}
+                    className="mt-0.5 shrink-0"
+                    title={m.authorName}
+                  />
+                )}
+                <div className="glass-card-subtle inline-flex items-center gap-2 rounded-2xl border border-border/30 px-3 py-2 text-xs text-muted-foreground">
+                  <Loader2 size={12} className="animate-spin" />
+                  <span>
+                    {m.authorName ?? 'Member'} · {m.status === 'running' ? t('bots.groups.answering') : '…'}
+                  </span>
+                </div>
+              </div>
+            );
+          }
           return !m.error && m.role === 'assistant' && !m.content ? null : (
             <GroupBubble
               key={m.id}
@@ -1108,7 +920,10 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
           </div>
         </div>
         <div className="mt-1.5 flex items-center justify-between gap-2 px-1 text-[10px] text-muted-foreground">
-          <span className="truncate">{t('bots.groups.membersTitle')}: {members.map((m) => m.name).join(', ') || '—'}</span>
+          <span className="truncate">
+            {t('bots.groups.membersTitle')}: {members.map((m) => m.name).join(', ') || '—'}
+            {' · '}Policy: {(group.turnPolicy ?? 'broadcast').replace('_', ' ')}
+          </span>
           {messages.length > 0 && (
             <button type="button" onClick={() => clearMessages(group.id)} className="shrink-0 hover:text-foreground">
               {t('bots.groups.clear')}
