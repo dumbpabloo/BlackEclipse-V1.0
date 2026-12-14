@@ -146,6 +146,43 @@ def test_sweep_skips_a_run_that_is_still_emitting_transient_deltas(store):
         run_activity.forget("run_live")
 
 
+def test_sweep_keeps_a_run_with_an_in_flight_tool_alive(store):
+    """A long tool reports liveness without writing a durable event.
+
+    `run_monte_carlo` can grind for minutes; before the heartbeat, the run was
+    silent to the watchdog and got killed as RUN_STALLED mid-tool. The
+    keepalive tick must (a) satisfy the watchdog and (b) publish a transient
+    frame the SSE stream can forward, without polluting the event log.
+    """
+    from harness import run_activity
+    from harness.events import RunEmitter
+
+    published: list[dict] = []
+
+    class _Bus:
+        def publish(self, event):  # noqa: ANN001
+            published.append(event)
+
+    store.create_run("run_tool_live", "eclipse-agent", {"query": "x"})
+    store.update_run("run_tool_live", status="running")
+    store.append_event("run_tool_live", "tool.requested", 1, {"name": "run_monte_carlo"})
+    _age_run(store, "run_tool_live", 600)
+    before = len(store.list_events("run_tool_live"))
+
+    emitter = RunEmitter("run_tool_live", store, _Bus())
+    emitter.keepalive("tool.progress", {"name": "run_monte_carlo"})
+    try:
+        assert sweep_stalled_runs(_StubService(store)) == []
+        assert store.get_run("run_tool_live")["status"] == "running"
+        # Transient: the frame is published but never persisted.
+        assert len(store.list_events("run_tool_live")) == before
+        assert published[-1]["type"] == "tool.progress"
+        assert "seq" not in published[-1]
+        assert run_activity.is_fresh("run_tool_live")
+    finally:
+        run_activity.forget("run_tool_live")
+
+
 def test_sweep_preserves_the_last_assistant_text_as_a_partial_answer(store):
     from langchain_core.messages import AIMessage
 
