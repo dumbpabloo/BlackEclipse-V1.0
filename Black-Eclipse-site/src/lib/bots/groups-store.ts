@@ -546,7 +546,25 @@ export const useBotGroupsStore = create<BotGroupsStore>((set, get) => {
     refreshConversation,
 
     postTurn: async (groupId, content, input) => {
-      await postConversationMessage(groupId, content, input);
+      try {
+        await postConversationMessage(groupId, content, input);
+      } catch (err) {
+        const status = (err as Error & { status?: number })?.status;
+        const group = get().groups.find((g) => g.id === groupId);
+        if (status === 404 && group) {
+          // The optimistic local room had not reached the server yet.
+          await createConversation({
+            id: group.id,
+            name: group.name,
+            memberIds: group.memberIds,
+            turnPolicy: group.turnPolicy ?? 'broadcast',
+            image: group.image ?? null,
+          });
+          await postConversationMessage(groupId, content, input);
+        } else {
+          throw err;
+        }
+      }
       await refreshConversation(groupId);
     },
   };

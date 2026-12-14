@@ -161,6 +161,12 @@ async def test_conversation_tools_create_members_and_post_end_to_end(tmp_path):
     assert created.ok
     room = created.data["conversation"]
     assert room["memberIds"] == ["auto_alpha", "auto_beta"]
+    listed = await registry.execute("conversation_list", "ct1b", {}, ctx)
+    assert listed.ok
+    # The model sees the tool TEXT, so the room id must be in it (the bot
+    # cannot post to a room whose id was only in the structured payload).
+    assert room["id"] in listed.text
+    assert "eclipse-gold-rush" in listed.text
 
     automation.add(_bot("auto_delta", "Delta", "later bot"))
     got = await registry.execute("conversation_get", "ct2", {"conversationId": room["id"]}, ctx)
