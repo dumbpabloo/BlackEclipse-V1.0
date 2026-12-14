@@ -39,6 +39,17 @@ escaping, never the name.
 - A bot deleted from Automation remains in historical attribution only; reads
   fall back to the stored id, and no live turn can run against it.
 
+## Room references in bots
+
+Automation validation checks referenced rooms when the conversation store is
+available: an explicit `action.config.roomId` / `conversationId` / `roomName`, a
+`room:<id-or-name>` delivery target, or text like "post to Eclipse-Gold-Room"
+must resolve to an existing room. Structured references fail with
+`ROOM_NOT_FOUND`; text references warn with the same code. Create the room (and
+add the bots) through `conversation_create` / `conversation_set_members` before
+relying on a bot posting to it. The shared `Eclipse-Gold-Room` room carries the
+five GX/RS team bots.
+
 ## Turn policy
 
 The policy is stored per room and can be overridden per post:
