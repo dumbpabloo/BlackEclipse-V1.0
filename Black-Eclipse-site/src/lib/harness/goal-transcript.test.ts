@@ -11,6 +11,8 @@ import {
   goalVerdictMessage,
   isGoalVerdictMessage,
 } from './goal-transcript';
+import type { DelegationView } from '@/lib/agent/response-model';
+
 import type { GoalTurnActivity } from './use-goal-verdict-watch';
 
 const snapshot: GoalTurnActivity = {
@@ -47,6 +49,39 @@ describe('goal transcript messages', () => {
     expect(message.status).toBe('tool_running');
     expect(message.content).toContain('turn 2');
     expect(message.activities?.map((item) => item.name)).toEqual(['analysis_run']);
+  });
+
+  it('shows the turn\'s fan-out and keeps it under the verdict', () => {
+    const delegation: DelegationView = {
+      delegationId: 'dlg_1',
+      aggregate: 'list',
+      strategy: 'split',
+      title: 'Review NVDA',
+      done: false,
+      children: [{ childIndex: 0, goal: 'read the filings', status: 'running' }],
+    };
+    const live = goalActivityMessage({ ...snapshot, delegations: [delegation] });
+    expect(live.delegations).toEqual([delegation]);
+
+    const closed = goalVerdictMessage(
+      { goalId: 'goal_1', turn: 2, verdict: 'continue', reason: 'more work' },
+      live,
+    );
+    // The verdict closes the turn, not the agents the user is watching.
+    expect(closed.delegations).toEqual([delegation]);
+  });
+
+  it('keeps a previously drawn fan-out when a poll omits it', () => {
+    const delegation: DelegationView = {
+      delegationId: 'dlg_1',
+      aggregate: 'list',
+      strategy: 'split',
+      done: false,
+      children: [],
+    };
+    const existing = goalActivityMessage({ ...snapshot, delegations: [delegation] });
+    const next = goalActivityMessage({ ...snapshot, turn: 2 }, existing);
+    expect(next.delegations).toEqual([delegation]);
   });
 
   it('maps a finished or failed turn to a terminal chat status', () => {
