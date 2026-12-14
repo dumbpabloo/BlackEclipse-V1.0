@@ -34,7 +34,8 @@ export interface AppNavManifestSection {
 }
 
 export const APP_NAV_SECTIONS: readonly AppNavManifestSection[] = [
-  // Dashboard leads the Terminal menu; Charts and Eclipse Agent trail it.
+  // Eclipse Agent leads every menu; Dashboard follows and Charts trails.
+  { id: 'chat', label: 'Eclipse Agent', group: 'both' },
   { id: 'home', label: 'Dashboard', group: 'terminal' },
   { id: 'dashboard', label: 'Command Center', group: 'terminal' },
   { id: 'investor-eye', label: 'Investor Eye', group: 'terminal' },
@@ -53,7 +54,6 @@ export const APP_NAV_SECTIONS: readonly AppNavManifestSection[] = [
   { id: 'memory', label: 'Eclipse Memory', group: 'agentic' },
   { id: 'artifacts', label: 'Artifacts', group: 'agentic' },
   { id: 'charts', label: 'Charts', group: 'terminal' },
-  { id: 'chat', label: 'Eclipse Agent', group: 'both' },
 ];
 
 export const APP_NAV_IDS: readonly AppTab[] = APP_NAV_SECTIONS.map((section) => section.id);

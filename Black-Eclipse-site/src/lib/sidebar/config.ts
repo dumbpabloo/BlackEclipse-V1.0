@@ -35,9 +35,9 @@ export interface SidebarSectionDef {
   group: NavGroup | 'both';
 }
 
-/** The primary navigation menu, in the shipped default order. Dashboard leads
- *  the Terminal menu, market tools follow, and Charts + Eclipse Agent sit at the
- *  bottom so the workspace reads first. The order is fully user-customizable.
+/** The primary navigation menu, in the shipped default order. Eclipse Agent
+ *  leads every menu (it is `both`, so it is first in Terminal and Agentic),
+ *  Dashboard follows, and Charts trails. The order is fully user-customizable.
  *
  *  The Agentic mode lists ChatBot, Skills, Eclipse Memory and Artifacts. Bots is
  *  its own mode (a switcher tab) that lists the user's actual bots in the panel,
@@ -46,8 +46,7 @@ export interface SidebarSectionDef {
  *  Search, Research, Backtest) are deliberately NOT sidebar tabs â€” ChatBot
  *  reaches them through its tools. */
 export const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionDef[] = [
-  // Dashboard leads the Terminal menu; the agent surfaces (Charts, Eclipse Agent)
-  // trail it so the analytics workspace reads first.
+  { id: 'chat', label: 'Eclipse Agent', icon: Bot, group: 'both' },
   { id: 'home', label: 'Dashboard', icon: Home, group: 'terminal' },
   { id: 'dashboard', label: 'Command Center', icon: LayoutDashboard, group: 'terminal' },
   { id: 'investor-eye', label: 'Investor Eye', icon: ScanEye, group: 'terminal' },
@@ -66,7 +65,6 @@ export const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionDef[] = [
   { id: 'memory', label: 'Eclipse Memory', icon: Brain, group: 'agentic' },
   { id: 'artifacts', label: 'Artifacts', icon: FolderOpen, group: 'agentic' },
   { id: 'charts', label: 'Charts', icon: ChartCandlestick, group: 'terminal' },
-  { id: 'chat', label: 'Eclipse Agent', icon: Bot, group: 'both' },
 ];
 
 /** The modes a section is listed under. */
@@ -185,6 +183,16 @@ const PREVIOUS_DEFAULT_ORDER: string[] = [
   'order-flow', 'overview', 'skills', 'memory', 'artifacts', 'tables',
 ];
 
+/** The order shipped before Eclipse Agent moved back to the top (Dashboard →
+ *  … → Charts → Eclipse Agent). An untouched save from that release adopts the
+ *  new ChatBot-first order. */
+const DASHBOARD_FIRST_DEFAULT_ORDER: string[] = [
+  'home', 'dashboard', 'investor-eye', 'discovery', 'portfolio',
+  'journal', 'news', 'heatmap', 'economics', 'alerts',
+  'strategy-studio', 'order-flow', 'overview', 'tables', 'skills',
+  'memory', 'artifacts', 'charts', 'chat',
+];
+
 const CURRENT_DEFAULT_ORDER = DEFAULT_SIDEBAR_SECTIONS.map((s) => s.id);
 
 /** Every order a never-customized install could have persisted. Comparing the
@@ -200,8 +208,10 @@ function isShippedDefaultOrder(ids: readonly string[]): boolean {
   return [
     LEGACY_DEFAULT_ORDER,
     PREVIOUS_DEFAULT_ORDER,
+    DASHBOARD_FIRST_DEFAULT_ORDER,
     CURRENT_DEFAULT_ORDER,
     withoutInvestorEye(PREVIOUS_DEFAULT_ORDER),
+    withoutInvestorEye(DASHBOARD_FIRST_DEFAULT_ORDER),
     withoutInvestorEye(CURRENT_DEFAULT_ORDER),
   ].some((order) => {
     const baseline = keepKnown(order);
@@ -244,7 +254,9 @@ export function loadSidebarConfig(): SidebarConfig {
     const incomingIds = incoming.map((s) => s.id);
     const untouched = incoming.every((s) => s.enabled === true && s.shortcut === '');
     const defaultOrder = isShippedDefaultOrder(incomingIds);
-    if (parsed.shortcutVersion !== 4 && parsed.shortcutsCustomized !== true && untouched && defaultOrder) return base;
+    // An untouched shipped default (old v1/v2 save, or a v4 save with default
+    // keys) follows the current canonical order — e.g. the ChatBot-first move.
+    if (defaultOrder && parsed.shortcutsCustomized !== true && (parsed.shortcutVersion === 4 ? incoming.every((s) => typeof s.shortcut === 'string' && /^(F([1-9]|1[0-2]))?$/.test(s.shortcut)) : untouched)) return base;
 
     const known = new Set<string>(DEFAULT_SIDEBAR_SECTIONS.map((d) => d.id));
 
