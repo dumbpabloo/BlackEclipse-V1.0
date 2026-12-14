@@ -26,6 +26,14 @@ whole routing story for the app: **one page**.
 
 - the `activeTab` state machine,
 - keep-alive tabs (mount on first visit, then `display:none`),
+- the **desktop tab + split store** (`src/lib/desktop/tab-store.ts`, pure rules
+  in `tabs.ts` / `split-layout.ts`): the strip and the pane host read one tab
+  list, one active id and one layout. A **tab is a document, a pane is a
+  viewport**: 1, 2 (columns/rows) or up to 4 (grid) Chat tabs can be visible at
+  once, each rendering the reusable `components/chat/chat-pane.tsx` with its own
+  conversation, run, queue, session files and composer. Split v1 is chat-only;
+  other pages stay single-instance. See [`split-view.md`](./split-view.md) and
+  ADR-089.
 - conversation persistence: `localStorage` (`chats_guest`) is only the instant
   cache; a **durable per-conversation transcript** is written server-side to
   `.black-eclipse/sessions/<chatId>/transcript.json` and hydrated on boot (see

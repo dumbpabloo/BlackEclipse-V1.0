@@ -610,6 +610,10 @@ async def _repo_map_context(
     return "\n\n".join(parts), map_digest
 
 
+_REPO_MAP_RUNTIME_CACHE_TTL_S = 60.0
+_REPO_MAP_RUNTIME_CACHE: dict[str, tuple[float, Any]] = {}
+
+
 def _build_repo_context_sync(
     *,
     root: Any,
@@ -629,7 +633,16 @@ def _build_repo_context_sync(
 
     started = time.monotonic()
     deadline = started + budget_s
-    repo_map = build_repo_map(root, deadline=started + budget_s / 2)
+    cache_key = str(root) if root is not None else ""
+    cached = _REPO_MAP_RUNTIME_CACHE.get(cache_key) if cache_key else None
+    if cached is not None and (started - cached[0]) < _REPO_MAP_RUNTIME_CACHE_TTL_S:
+        repo_map = cached[1]
+    else:
+        repo_map = build_repo_map(root, deadline=started + budget_s / 2)
+        if cache_key and repo_map.total_files > 100:
+            if len(_REPO_MAP_RUNTIME_CACHE) >= 8:
+                _REPO_MAP_RUNTIME_CACHE.clear()
+            _REPO_MAP_RUNTIME_CACHE[cache_key] = (time.monotonic(), repo_map)
     block = render_repo_map(repo_map)
     seeded = ""
     seed_truncated = False

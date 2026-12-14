@@ -82,7 +82,18 @@ export function tokenizeArgs(input: string): TokenizeResult {
       i += 1;
       continue;
     }
-    if (ch === '"' || ch === "'") {
+    if (ch === '"') {
+      quote = ch;
+      started = true;
+      i += 1;
+      continue;
+    }
+    // A lone `'` inside prose is an apostrophe ("don't", "the user's"), not a
+    // quoted segment. Single quotes only delimit when they OPEN a token and a
+    // closing `'` actually follows; otherwise the character is literal. Without
+    // this, `/goal don't break the build` was rejected as UNTERMINATED_QUOTE
+    // before its handler ever ran.
+    if (ch === "'" && !started && input.indexOf("'", i + 1) > i) {
       quote = ch;
       started = true;
       i += 1;

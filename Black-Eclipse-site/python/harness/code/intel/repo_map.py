@@ -70,10 +70,13 @@ MAX_PATH_CHARS = 120
 MAX_OUTLINE_FILE_BYTES = 1_000_000
 
 
-#: The files that are never worth outlining.
+#: The files that are never worth outlining (also skipped before opening for
+#: binary detection during the directory walk).
 SKIP_SUFFIXES = (
     ".min.js", ".map", ".lock", ".png", ".jpg", ".jpeg", ".gif", ".svg",
     ".ico", ".woff", ".woff2", ".ttf", ".eot", ".pdf", ".zip", ".gz", ".pyc",
+    ".db", ".db-wal", ".db-shm", ".sqlite", ".sqlite3", ".parquet", ".pkl",
+    ".npy", ".npz", ".bin", ".exe", ".dll", ".pyd", ".so", ".whl", ".tar", ".7z",
 )
 
 
@@ -217,6 +220,8 @@ def build_repo_map(
                 except ValueError:  # pragma: no cover - a path outside the root
                     continue
                 if policy.is_ignored(rel):
+                    continue
+                if rel.endswith(SKIP_SUFFIXES):
                     continue
                 if is_binary(full):
                     continue

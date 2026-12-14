@@ -106,8 +106,9 @@ describe('composer effort control wiring', () => {
 
   it('passes the per-question effort from the chat surface to the run hook', () => {
     const chat = source('../screens/stock-chat.tsx');
-    expect(chat).toContain('useReasoningEffort');
-    expect(chat).toContain('effortState={reasoningEffort}');
+    const pane = source('./chat-pane.tsx');
+    expect(pane).toContain('useReasoningEffort');
+    expect(pane).toContain('effortState={reasoningEffort}');
     // The chosen effort is sent with the turn (only meaningful value; Auto sends undefined).
     expect(chat).toMatch(/reasoningEffort:\s*reasoningEffort\.effort/);
   });

@@ -22,6 +22,13 @@ from .async_timeout import await_bounded
 #: chars and the run was only settled by the stall watchdog at 6.5 minutes).
 DEFAULT_CHUNK_IDLE_TIMEOUT_S = 90.0
 
+#: Interval for durable `model.heartbeat` events while a stream is actively
+#: receiving chunks. `model.delta` is transient (never persisted to
+#: `HarnessEvent`), so without a periodic durable heartbeat the stall watchdog
+#: sees `MAX(e.at)` frozen at `model.first_token` and kills long live streams
+#: as `RUN_STALLED`.
+STREAM_HEARTBEAT_INTERVAL_S = 60.0
+
 
 def _chunk_idle_timeout_s(override: float | None = None) -> float:
     if override is not None and override > 0:
@@ -96,6 +103,8 @@ async def ainvoke_streaming(
         last_with_usage: Any = None
         first = True
         started = time.monotonic()
+        last_heartbeat = started
+        chunks_seen = 0
         iterator = model.astream(messages).__aiter__()
         while True:
             try:
@@ -144,13 +153,27 @@ async def ainvoke_streaming(
                 break
             if first:
                 first = False
+                last_heartbeat = time.monotonic()
                 try:
                     await emitter.emit("model.first_token", {
-                        "ttftMs": int((time.monotonic() - started) * 1000.0),
+                        "ttftMs": int((last_heartbeat - started) * 1000.0),
                         "finalizing": finalizing,
                     })
                 except Exception:  # noqa: BLE001 - telemetry must not break the stream
                     pass
+            else:
+                chunks_seen += 1
+                now = time.monotonic()
+                if (now - last_heartbeat) >= STREAM_HEARTBEAT_INTERVAL_S:
+                    last_heartbeat = now
+                    try:
+                        await emitter.emit("model.heartbeat", {
+                            "elapsedMs": int((now - started) * 1000.0),
+                            "chunks": chunks_seen,
+                            "finalizing": finalizing,
+                        })
+                    except Exception:  # noqa: BLE001 - telemetry must not break the stream
+                        pass
             aggregated = chunk if aggregated is None else merge_chunks(aggregated, chunk)
             if getattr(chunk, "tool_calls", None):
                 last_with_tools = chunk

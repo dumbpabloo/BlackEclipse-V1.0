@@ -6,6 +6,38 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-13
 
+- **fix(commands): `/goal` (and every free-text command) no longer fails on an apostrophe.**
+  The command audit showed 10 `/goal` attempts today rejected as `invalid` with `UNTERMINATED_QUOTE` in 0–1 ms — before the handler ran. `tokenizeArgs` (`src/lib/harness/commands/command-parser.ts`) treated every `'` as the opener of a quoted segment, so a natural objective like `/goal don't break the user's session` opened a quote that was never closed and the whole command was refused. A single quote now delimits only when it OPENS a token and a closing `'` actually follows; otherwise it is a literal apostrophe (`'em` stays literal too). Double-quote behaviour is unchanged. Tests: `command-parser.test.ts` (apostrophes in words, a closed `'a b'` segment, and `/goal don't …` binding).
+  no doc change — parser bug fix; the documented command/flag contract is unchanged.
+
+- **fix(desktop): tab bar no longer crashes the shell with React error #310.**
+  Splitting the chat added an Escape-key `useEffect` for the tab context menu **after** `if (!desktop) return null;` in `src/components/layout/desktop-tab-bar.tsx`. The first render returned before that hook and the first desktop render called it, so React saw a larger hook list than the previous render ("Minified React error #310" / "Rendered more hooks than during the previous render") and the error boundary showed "Something went wrong". The effect is now declared above the early return. Verified `eslint` (`react-hooks/rules-of-hooks`) is clean across every source file changed by the split-view work.
+  no doc change — hook-order bug fix; no contract change.
+
+- **feat(chat): split view — 1, 2 (columns/rows) or up to 4 (grid) chat panes in the desktop shell.**
+  The tab strip is now store-backed (`src/lib/desktop/tab-store.ts`) and supports Ctrl/Cmd-click and Shift-click multi-select plus a **right-click tab menu** for split actions; the pure layout rules (`src/lib/desktop/split-layout.ts`) handle split/focus/assign/remove/reconcile/restore and persist under `be_desktop_split_v1`. The chat surface was extracted into `src/components/chat/chat-pane.tsx` (per-conversation run, session, queue, project binding, quote/fork, goal watch and composer) and laid out by `src/components/chat/chat-split-host.tsx`; `stock-chat.tsx` now derives messages per conversation and starts turns through `runManager.start`, so a background pane streams without stealing the focused pane's workspace. Split is chat-only; non-chat panes are demoted and navigating away from Chat exits it.
+  docs updated: `docs/split-view.md` (new), `docs/ARCHITECTURE.md`, `docs/NAVIGATION.md`, `docs/DECISIONS.md` + `skills/ARCHITECT.md` (ADR-089). Tests: `src/lib/desktop/split-layout.test.ts`; updated `src/components/chat/effort-control.test.ts`.
+
+- **fix(chat): paint the interactive app's canvas from the host theme, and turn the `</>` source view into a real editor.**
+  Sandboxed `srcdoc` frames do not inherit the parent's paint, so an `interactive` block that paints only an inner panel (as the risk-calculator emit does — `.rc{background:var(--bg)}` with a transparent `body`) showed a 12px **white gutter** around the app. The host now reads the page's `--background` into `InteractiveContext.surface` (`src/lib/interactive/host-context.ts`, shared with the streaming preview), and the composer sets it on `<html>` as `--eclipse-surface` (app rules still override). The `</>` button no longer dumps the composed document into a `<pre>`: it opens HTML/CSS/JS tabs in a lazy-loaded Monaco editor (`components/response/interactive-source-editor.tsx`) with **Apply** (Ctrl/Cmd+Enter) re-running the app through the same composer/sandbox, Reset to the model's version, and a debounced per-card `localStorage` draft flagged "Edited locally".
+  docs updated: `docs/interactive-response-engine.md`.
+
+- **fix(charts,sessions): prevent multi-panel/legend overlap, fix chart zoom, and stop truncating interactive/chart responses at 8k chars.**
+  `python/harness/charts/plotly_figure.py` now assigns non-overlapping vertical `domain` slices per panel in `_scene_layout`, anchors each panel's axes, hides interior x-tick labels, renders `panel.title` as paper-referenced annotations, places legends horizontally below the plot so they never collide with right-side heatmap colorbars, enables `title.automargin`, and reserves right margin for colorbars. `src/components/charts/plotly-chart.tsx` restores `overflow-hidden` on the chart container and fixes `zoomBy` (preserving reversed-axis direction, skipping matched axes, and setting `autorange: false`). `src/components/response/response-chart.tsx` scales inline height for multi-panel scenes. `python/harness/persistence.py` and `python/harness/session_index.py` raise the `SessionMessage` content cap from 8,000/16,000 to 65,536 chars so long `eclipse-response` chart/interactive blocks are no longer truncated mid-JSON.
+  no doc change — bug fixes to chart layout, zoom controls, and session message truncation; contracts unchanged.
+
+- **fix(harness): mark `tool_code` as `long_running=True` so its 120–300s budget is not clamped to 30s.**
+  `code_mode.py` declared `timeout_ms=310_000` and managed its own internal deadline, but omitted `long_running=True`, causing `effective_timeout_ms()` in `tools.py` to clamp every `tool_code` call to `DEFAULT_TOOL_CEILING_MS` (30s) and trigger 36 `TOOL_TIMEOUT` failures today (191 total).
+  no doc change — one-flag bug fix aligning runtime enforcement with the tool's declared budget.
+
+- **fix(harness): prevent watchdog false-positive `RUN_STALLED` on live streams and bound `code_get_project_structure`.**
+  `model_stream.py` now emits a durable `model.heartbeat` event every 60s (`STREAM_HEARTBEAT_INTERVAL_S`) while chunks are actively arriving, keeping `HarnessEvent` fresh so `run_watchdog.py` does not kill live reasoning/streaming turns at 360s while `model.delta` remains transient. `code/intel/project.py` (`ProjectAnalyzer._walk_top` / `structure`) now skips dot-directories and relative `IGNORED_DIRS` paths (e.g., `scripts/vendor`), hoists the language-detector import out of the per-file loop, and enforces a 5s wall-clock budget.
+  no doc change — internal reliability and performance fix; wire contracts unchanged.
+
+- **perf(harness): eliminate repo-map setup timeouts and tool-disclosure step explosion.**
+  `repo_map.py` now skips binary/database/asset suffixes before opening files during the directory walk, and `graph_context.py` caches large-repo maps (>100 files) for 60s so consecutive runs do not burn ~7.5s hitting `code.repo_map_timeout`. `models.py` declares 128k context windows for `opencode-go` models (`deepseek-v4`, `kimi-k3`, `qwen3`, `glm-5`, `nemotron-3`) and `tool_disclosure.py` raises `TIER2_TOKENS` (2k→4k), `TIER1_TOKENS` (4k→6k), and `BOUND_SCHEMA_BUDGET_TOKENS` / `ABSOLUTE_SCHEMA_BUDGET_TOKENS` (20k→24k) so hidden tools stay named in Tier 2 instead of collapsing to Tier 3 domain counts and triggering 10+ blind `tool_search`/`load_tool_schema` round-trips.
+  no doc change — internal performance tuning; contracts and flags unchanged.
+
 - **docs(desktop): splash changes need a shell rebuild, not a payload refresh.**
   `desktop/ui/index.html` is embedded via `include_str!`, so `desktop:refresh` kept launching the 2026-11-26 shell and showed the old splash. Documented the rebuild-and-replace sequence in `docs/environments.md` and rebuilt/reinstalled the shell here (`npm run desktop:build` → copy over `%LOCALAPPDATA%\Programs\BlackEclipse\Black Eclipse.exe` → `desktop:refresh -- --no-build`).
   docs updated: `docs/environments.md`.

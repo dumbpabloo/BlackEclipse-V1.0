@@ -220,7 +220,9 @@ export function ResponseChart({ block, height = 260, className, focusable = true
                 ? typeof window !== 'undefined'
                   ? Math.round(window.innerHeight * 0.78)
                   : 640
-                : Math.max(420, height)
+                : (block.panels?.length ?? 0) > 1
+                  ? Math.max(420, height, (block.panels?.length ?? 1) * 280)
+                  : Math.max(420, height)
             }
             alt={block.title ?? 'Chart'}
             className="w-full"

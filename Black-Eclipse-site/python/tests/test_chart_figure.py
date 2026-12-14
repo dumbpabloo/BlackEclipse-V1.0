@@ -152,3 +152,63 @@ def test_the_figure_is_json_serialisable():
     )
     payload = json.dumps(_figure(spec))
     assert '"data"' in payload and '"layout"' in payload
+
+
+def test_multi_panel_scene_assigns_non_overlapping_domains_and_titles():
+    spec = ChartSpec(
+        kind="scene",
+        title="Equity and drawdown",
+        x_label="Date",
+        panels=[
+            {
+                "title": "Cumulative return (%)",
+                "marks": [{"type": "line", "name": "Overlay", "x": ["2025-01", "2025-02"], "y": [0.0, 2.5]}],
+            },
+            {
+                "title": "Underwater / drawdown (%)",
+                "marks": [{"type": "area", "name": "Drawdown", "x": ["2025-01", "2025-02"], "y": [0.0, -1.2]}],
+            },
+        ],
+    )
+    layout = _figure(spec)["layout"]
+    y1 = layout["yaxis"]["domain"]
+    y2 = layout["yaxis2"]["domain"]
+    # Panel 1 sits strictly above panel 2 with a gap between them.
+    assert y1[0] > y2[1]
+    assert layout["xaxis"]["anchor"] == "y"
+    assert layout["xaxis2"]["anchor"] == "y2"
+    assert layout["xaxis"]["showticklabels"] is False
+    assert layout["xaxis2"]["showticklabels"] is True
+    assert layout["xaxis2"]["title"]["text"] == "Date"
+    ann_texts = [a["text"] for a in layout.get("annotations", [])]
+    assert "Cumulative return (%)" in ann_texts
+    assert "Underwater / drawdown (%)" in ann_texts
+
+
+def test_heatmap_with_scatter_overlay_separates_legend_from_colorbar():
+    spec = ChartSpec(
+        kind="scene",
+        title="Decision boundary",
+        x_label="abs_1",
+        y_label="rv_ratio",
+        panels=[{
+            "marks": [
+                {
+                    "type": "heatmap",
+                    "name": "P(stress)",
+                    "matrix": [[0.1, 0.9], [0.2, 0.8]],
+                    "col_labels": ["0.001", "0.010"],
+                    "row_labels": ["0.5", "1.5"],
+                },
+                {"type": "scatter", "name": "Calm", "x": [0.002], "y": [0.8]},
+                {"type": "scatter", "name": "Stress", "x": [0.009], "y": [1.2]},
+            ],
+        }],
+    )
+    layout = _figure(spec)["layout"]
+    assert layout["legend"]["orientation"] == "h"
+    assert layout["legend"]["y"] < 0
+    assert layout["margin"]["r"] >= 72
+    assert layout["title"]["automargin"] is True
+    assert layout["xaxis"]["title"]["text"] == "abs_1"
+    assert layout["yaxis"]["title"]["text"] == "rv_ratio"

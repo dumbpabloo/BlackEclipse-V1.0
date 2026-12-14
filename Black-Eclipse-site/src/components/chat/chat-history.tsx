@@ -31,7 +31,6 @@ import { CanvasInlineNotice } from '@/components/screens/canvas/canvas-banner';
 
 import { AcquisitionPanel } from './acquisition-panel';
 import { InlineNotebook } from './inline-notebook';
-import { CapabilityCard } from './capability-card';
 import { MessageRail } from './message-rail';
 import { MessageAttachments } from './message-attachments';
 import { TtsButton } from './tts-button';
@@ -812,13 +811,6 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                   ) : null}
                   {msg.acquisition ? (
                     <AcquisitionPanel manifest={msg.acquisition} compact={compact} />
-                  ) : null}
-                  {msg.capabilityBuild ? (
-                    <CapabilityCard
-                      view={msg.capabilityBuild}
-                      compact={compact}
-                      onFollowup={onFollowup}
-                    />
                   ) : null}
                   {msg.images ? (
                     <ImageGalleryPanel images={msg.images} compact={compact} />

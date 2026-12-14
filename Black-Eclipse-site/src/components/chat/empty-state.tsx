@@ -39,13 +39,15 @@ interface EmptyStateProps {
   onReferenceFile?: (ref: import('@/lib/chat/file-sources').FileRef) => void;
   /** A paste too big for the composer becomes an attached document. */
   onPasteText?: (text: string) => void;
+  /** Only the focused split pane answers the global `/` focus broadcast. */
+  focusActive?: boolean;
 }
 
 /**
  * The chat landing surface: nothing but the composer, full width. The eclipse
  * background is painted by the chat tab container, so this stays transparent.
  */
-export function EmptyState({ query, setQuery, onSend, onRunShell, onAttach, onAttachImage, attachments, onRemoveAttachment, onOpenAttachment, scopeKey, busy, onCancel, modelState, effortState, mentionTargets, searchProjectFiles, onReferenceFile, onPasteText }: EmptyStateProps) {
+export function EmptyState({ query, setQuery, onSend, onRunShell, onAttach, onAttachImage, attachments, onRemoveAttachment, onOpenAttachment, scopeKey, busy, onCancel, modelState, effortState, mentionTargets, searchProjectFiles, onReferenceFile, onPasteText, focusActive }: EmptyStateProps) {
   return (
     <div className="flex-1 flex flex-col items-center justify-end w-full px-4 md:px-6 pb-2 z-10 relative">
       <div
@@ -71,6 +73,7 @@ export function EmptyState({ query, setQuery, onSend, onRunShell, onAttach, onAt
           searchProjectFiles={searchProjectFiles}
           onReferenceFile={onReferenceFile}
           onPasteText={onPasteText}
+          focusActive={focusActive}
         />
       </div>
     </div>

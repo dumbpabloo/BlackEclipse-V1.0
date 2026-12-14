@@ -216,15 +216,15 @@ export function NotebookCellView({
   return (
     <article
       className={cn(
-        'min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0d1016] transition-colors',
-        running && 'border-l-2 border-l-primary',
+        'min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#111113] transition-colors',
+        running && 'border-l-2 border-l-zinc-200',
       )}
     >
-      <header className="flex flex-wrap items-center gap-1.5 border-b border-white/[0.06] bg-[#141820] px-2.5 py-1.5">
+      <header className="flex flex-wrap items-center gap-1.5 border-b border-white/[0.06] bg-[#161618] px-2.5 py-1.5">
         {isMarkdown ? (
-          <FileText size={12} className="shrink-0 text-muted-foreground" />
+          <FileText size={12} className="shrink-0 text-zinc-400" />
         ) : (
-          <Code size={12} className="shrink-0 text-primary" />
+          <Code size={12} className="shrink-0 text-zinc-300" />
         )}
         <span className="font-mono text-[11px] font-medium text-foreground">
           {isMarkdown ? `Note ${index + 1}` : `In [${cell.executionCount ?? ' '}]`}
@@ -376,7 +376,7 @@ export function NotebookCellView({
           </div>
         )
       ) : !isCodeHidden ? (
-        <div className="overflow-hidden bg-[#0d1016]">
+        <div className="overflow-hidden bg-[#0e0e10]">
           <MonacoEditor
             value={cell.source}
             language="python"
@@ -435,7 +435,7 @@ export function NotebookCellView({
           {plotlyFigures.map((fig, figIdx) => (
             <div
               key={`${cell.id}-plotly-${figIdx}`}
-              className="overflow-hidden rounded-xl border border-white/10 bg-[#111318] p-2"
+              className="overflow-hidden rounded-xl border border-white/10 bg-[#111113] p-2"
             >
               <PlotlyChart figure={fig} preserveColors height={380} />
             </div>
