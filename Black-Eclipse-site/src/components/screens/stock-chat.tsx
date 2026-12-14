@@ -156,6 +156,7 @@ import { useReasoningEffort } from '@/lib/agent/use-reasoning-effort';
 import { adoptPlanMode, getPlanMode } from '@/lib/agent/plan-mode';
 import { adoptQuantMode, getQuantMode } from '@/lib/agent/quant-mode';
 import { adoptChoicesMode, getChoicesMode } from '@/lib/agent/choices-mode';
+import { adoptYoloMode, getYoloMode } from '@/lib/agent/yolo-mode';
 import { clientIsOperator } from '@/lib/harness/clients/skills-browser';
 import { turnText, type AssistantTurn } from '@/lib/agent/response-model';
 import { MarketViewsProvider } from '@/lib/dashboard/market-views';
@@ -651,6 +652,7 @@ function StockChatContent() {
       adoptPlanMode(currentId);
       adoptQuantMode(currentId);
       adoptChoicesMode(currentId);
+      adoptYoloMode(currentId);
       const firstLine = userMsg.content;
       const title = firstLine.slice(0, 24) + (firstLine.length > 24 ? '...' : '');
       const newChat: Conversation = {
@@ -682,6 +684,7 @@ function StockChatContent() {
         adoptPlanMode(currentId);
         adoptQuantMode(currentId);
         adoptChoicesMode(currentId);
+        adoptYoloMode(currentId);
         const newChat: Conversation = {
           id: currentId,
           title: userMsg.content.slice(0, 24),
@@ -854,6 +857,7 @@ function StockChatContent() {
         planMode: getPlanMode(chatId),
         quantMode: getQuantMode(chatId),
         choicesMode: getChoicesMode(chatId),
+        yoloMode: getYoloMode(chatId),
         onTurn,
       });
       applyCommandUi(finalTurn.ui);

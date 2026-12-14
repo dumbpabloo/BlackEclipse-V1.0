@@ -49,7 +49,7 @@ RATCHET_PY: dict[str, int] = {
     # include_router, paid for by joining the four stdlib imports. May only shrink.
     # +2 (2026-11-25): the presentations router import + include (the deck
     # subsystem's only main.py seam). Split candidate remains the setup routes.
-    "main.py": 1298,  # +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers
+    "main.py": 1300,  # +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers; +2 conversations router
     # +11 (2026-12-12): the credential-reset route, so a fixed key is usable
     # immediately instead of after the pool's parked hour. Split candidate
     # remains the setup routes. May only shrink from here.
@@ -167,7 +167,9 @@ RATCHET_PY: dict[str, int] = {
     # backtest handler remains the split candidate; may only shrink.
     # 1771->1775 (2026-12-12): in-flight shared-tree quant seams measured on the
     # branch. Deliberate re-pin; the recovery/QA handlers remain the split target.
-    "quant/tools.py": 1775,  # re-pinned 1367->1767->1771->1775 (2026-12-12): the
+    # 1775->1818 (2026-12-14): measured shared-tree growth from 5e7498db (the
+    # long-tool liveness/quant-to_thread change on HEAD); unrelated to YOLO mode.
+    "quant/tools.py": 1818,  # re-pinned 1367->1767->1771->1775->1818 (2026-12-14): the
     # committed strategy-recovery / edge-grading / optimizer-floor surface plus
     # this task's ql bridge seams. SPLIT CANDIDATE: the recovery/QA handlers
     # belong beside the research-intel tools.
@@ -572,7 +574,7 @@ RATCHET_PY: dict[str, int] = {
     # 1228->1233 (2026-12-12): measured shared-tree tool registration. May only shrink.
     # 1233->1238 (2026-12-12): the read-only `run_inspect` capability joins the
     # shared surface. SPLIT CANDIDATE remains the preset/profile block.
-    "agents.py": 1238,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree
+    "agents.py": 1244,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree; +6 conversation tools allowlist
     # The goal runtime crossed the hard ceiling with the truncation/delivery gate
     # (answer continuation, verdict artifact, completion refusal) landed
     # 2026-12-12. SPLIT CANDIDATE: the delivery/continuation block. Pinned to the
