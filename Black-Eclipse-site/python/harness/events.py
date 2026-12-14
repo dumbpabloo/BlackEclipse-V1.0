@@ -136,6 +136,32 @@ class RunEmitter:
                 pass
         return event
 
+    def keepalive(self, event_type: str = "tool.progress",
+                  data: Optional[dict[str, Any]] = None) -> None:
+        """Transient liveness tick for an in-flight tool. NEVER persisted.
+
+        Two consumers need this signal while a tool runs:
+
+          * the stall watchdog reads `run_activity`, which only saw durable or
+            transient *events*; a tool executing for longer than one model call
+            produced neither, so a healthy run could be killed as RUN_STALLED;
+          * the browser's SSE idle watchdog (45 s) drops a stream that goes
+            silent, which froze the UI on the last few activity rows while the
+            run kept going server-side.
+
+        The tick touches the activity registry and publishes a frame on the bus
+        with no `id`/`seq`, so it is not written to the event log and cannot
+        reorder the durable trace. Unknown event types are ignored by the UI.
+        """
+        touch_activity(self.run_id)
+        if self._bus:
+            self._bus.publish({
+                "runId": self.run_id,
+                "type": event_type,
+                "at": now_iso(),
+                "data": data or {},
+            })
+
     def emit_sync(self, event_type: str, data: Optional[dict[str, Any]] = None) -> dict[str, Any]:
         """Persist + publish an event from a SYNC seam (no await).
 
