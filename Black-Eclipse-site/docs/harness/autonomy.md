@@ -1,7 +1,7 @@
 ---
 title: Autonomy — goals, gates, loops and heartbeats (W4)
 status: Current
-last-verified: 2026-12-13
+last-verified: 2026-12-14
 owner: Agent runtime
 ---
 
@@ -34,7 +34,7 @@ adding a second agent loop or scheduler.
 | Wiring | `python/harness/goals/bootstrap.py`, `python/harness/tasks/bootstrap.py` | Install on the service, subscribe terminal task events, register the heartbeat on the automation tick |
 | API | `python/harness/routers/autonomy.py`, `src/app/api/{goals,loops}` | Operator-gated create/read/control/verdicts/health |
 | Commands | `src/lib/harness/commands/*` | `/goal`, `/goal status|pause|resume|cancel`, `/loop`, `/heartbeat` |
-| UI | `src/components/chat/goal-bar.tsx`, `src/components/chat/goal-row.tsx`, `src/lib/harness/goal-transcript.ts`, `src/lib/harness/use-goal-running.ts`, `src/lib/harness/clients/autonomy-browser.ts` | ONE goal strip in the chat screen (session-scoped, one goal, Pause + `⋯` menu) and ONE transcript card per goal (`goal-<goalId>`, rewritten each turn); the composer's submit button becomes Pause while the goal runs. The browser calls the Next `/api/goals` + `/api/loops` front door (never the server-only `autonomy-client`, which imports the Python launcher) |
+| UI | `src/components/chat/goal-bar.tsx`, `src/components/chat/goal-row.tsx`, `src/lib/harness/goal-transcript.ts`, `src/lib/harness/goal-activity.ts`, `src/lib/harness/use-goal-running.ts`, `src/lib/harness/clients/autonomy-browser.ts` | ONE goal strip in the chat screen (session-scoped, one goal, Pause + `⋯` menu) and ONE transcript card per goal (`goal-<goalId>`, rewritten each turn); the composer's submit button becomes Pause while the goal runs. The card also renders the turn's parallel fan-out through the shared `ParallelAgentsPanel`. The browser calls the Next `/api/goals` + `/api/loops` front door (never the server-only `autonomy-client`, which imports the Python launcher) |
 
 ## The turn loop
 
@@ -350,6 +350,26 @@ Three surfaces read it:
 - **The watch** (`use-goal-verdict-watch.ts`) reads the answer from the turn's
   run (`GET /api/harness/runs/{id}`) once per terminal turn, because the verdict
   list stays output-free by default.
+
+## Subagents inside a goal turn
+
+A goal turn is a background task run, so its `delegate` fan-out never reaches the
+chat's SSE stream. The runtime still persists `delegation.started`,
+`delegation.child.started/completed/failed/refused` and `delegation.aggregated`
+on the turn's run, and the goal watcher already polls that trace. `goal-activity.ts`
+feeds those events through the **same** `normalizeHarnessEvent` →
+`applyDelegationEvent` reducer the live chat uses, so the goal card renders the
+existing `ParallelAgentsPanel`: one row per part with its agent id, model,
+approach, status and real tokens, the `best_of` winner, and the dropped-claims
+count. The card is one message per goal; a verdict closes the text but preserves
+the fan-out rows.
+
+**What a poll can see.** `delegation.progress` is live-only (never written to
+SQLite), so the polling card shows each part's started state and its terminal
+state, not per-second activity ticks. Per-tick progress is available only on the
+turn run's SSE stream (`GET /api/harness/runs/{id}/stream`), which the chat does
+not subscribe to for goal turns. That is the next increment, not a fabricated
+percentage: the card shows what the durable trace proves.
 
 ## Status strip (UI)
 

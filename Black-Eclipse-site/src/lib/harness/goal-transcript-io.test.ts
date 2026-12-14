@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { DelegationView } from '@/lib/agent/response-model';
 import type { Message } from '@/types/chat';
 
 import { goalActivitySink, type GoalTranscriptTarget } from './goal-transcript-io';
@@ -52,6 +53,26 @@ describe('goal activity sink', () => {
     const { target, writes } = targetWith(verdict);
     goalActivitySink(target)({ ...snapshot, status: 'failed', error: 'missing API key' });
     expect(writes).toHaveLength(0);
+  });
+
+  it('attaches a fan-out the verdict beat to the poll, without reopening the card', () => {
+    const existing = goalVerdictMessage({
+      goalId: 'goal_1', turn: 1, verdict: 'done', reason: 'finished',
+    });
+    const delegation: DelegationView = {
+      delegationId: 'dlg_1',
+      aggregate: 'list',
+      strategy: 'split',
+      done: true,
+      children: [{ childIndex: 0, goal: 'read the filings', status: 'completed' }],
+    };
+    const { target, writes } = targetWith(existing);
+    goalActivitySink(target)({ ...snapshot, status: 'completed', delegations: [delegation] });
+    expect(writes).toHaveLength(1);
+    // The verdict text and terminal status survive; only the agents are added.
+    expect(writes[0].content).toBe(existing.content);
+    expect(writes[0].status).toBe('completed');
+    expect(writes[0].delegations).toEqual([delegation]);
   });
 
   it('allows the next turn to replace the previous verdict card', () => {

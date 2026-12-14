@@ -56,6 +56,13 @@ export function goalActivityMessage(
 ): Message {
   const failed = snapshot.status === 'failed';
   const error = failed && snapshot.error ? snapshot.error : undefined;
+  // A goal turn's fan-out is part of what the card shows. Keep a previously
+  // rendered one when this poll's trace has none (a transient read miss must
+  // not erase the agents the user is watching).
+  const delegations =
+    snapshot.delegations && snapshot.delegations.length
+      ? snapshot.delegations
+      : existing?.delegations;
   return {
     id: goalMessageId(snapshot.goalId),
     role: 'assistant',
@@ -70,6 +77,7 @@ export function goalActivityMessage(
           ? 'error'
           : 'completed',
     activities: snapshot.activities,
+    ...(delegations && delegations.length ? { delegations } : {}),
     // A real failure stays a first-class error card: the reason is visible even
     // when the run stopped before its first tool call.
     ...(error ? { error: { code: 'GOAL_TURN_FAILED', message: error } } : {}),
@@ -111,6 +119,9 @@ export function goalVerdictMessage(line: GoalVerdictLine, existing?: Message): M
             ? 'queued'
             : 'tool_running',
     ...(existing?.activities ? { activities: existing.activities } : {}),
+    // The verdict closes the turn, not the fan-out: the rows (and their honest
+    // dropped-claim count) stay visible beside it.
+    ...(existing?.delegations ? { delegations: existing.delegations } : {}),
   };
 }
 
