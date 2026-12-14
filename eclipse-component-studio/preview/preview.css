@@ -1,0 +1,122 @@
+/* Preview-only presentation and Studio selection overlay. Never imported by Eclipse. */
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: #050506;
+}
+
+html:not(.dark) body {
+  background: #eef0f3;
+}
+
+/* High-contrast ambient backdrop so frosted glass has something real to blur.
+   No transform/filter on any ancestor of the scenario content: that would create
+   a backdrop root and silently flatten the frost. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 55% at 12% 18%, rgba(180, 255, 66, 0.22), transparent 62%),
+    radial-gradient(48% 48% at 88% 12%, rgba(78, 161, 255, 0.24), transparent 64%),
+    radial-gradient(52% 60% at 72% 88%, rgba(255, 104, 160, 0.20), transparent 64%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.055) 0 2px, transparent 2px 18px);
+}
+
+html:not(.dark) body::before {
+  background:
+    radial-gradient(60% 55% at 12% 18%, rgba(4, 120, 87, 0.20), transparent 62%),
+    radial-gradient(48% 48% at 88% 12%, rgba(37, 99, 235, 0.18), transparent 64%),
+    radial-gradient(52% 60% at 72% 88%, rgba(219, 39, 119, 0.14), transparent 64%),
+    repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 18px);
+}
+
+body.ecs-checker::before {
+  background-image:
+    linear-gradient(45deg, #d7d7d7 25%, transparent 25%, transparent 75%, #d7d7d7 75%),
+    linear-gradient(45deg, #d7d7d7 25%, #7b7b7b 25%, #7b7b7b 75%, #d7d7d7 75%);
+  background-size: 32px 32px;
+  background-position: 0 0, 16px 16px;
+  background-color: #7b7b7b;
+  background-repeat: repeat;
+}
+
+.ecs-scenario {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 28px;
+}
+
+@media (max-width: 640px) {
+  .ecs-scenario {
+    padding: 16px;
+  }
+}
+
+#ecs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  pointer-events: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.ecs-hover-box,
+.ecs-selected-box {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: none;
+  box-sizing: border-box;
+  pointer-events: none;
+  transform-origin: top left;
+}
+
+.ecs-hover-box {
+  border: 1px dashed rgba(125, 211, 252, 0.95);
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.ecs-selected-box {
+  border: 2px solid #9cff4a;
+  background: rgba(156, 255, 74, 0.06);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(156, 255, 74, 0.18);
+}
+
+.ecs-selected-label {
+  position: absolute;
+  left: -2px;
+  bottom: 100%;
+  margin-bottom: 4px;
+  max-width: 520px;
+  overflow: hidden;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #9cff4a;
+  color: #0a0f04;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* The preview must never theme the overlay through Eclipse glass classes. */
+::selection {
+  background: rgba(156, 255, 74, 0.28);
+}
