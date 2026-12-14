@@ -381,9 +381,6 @@ const Block = memo(function Block({
           </div>
         </div>
       );
-      if ((block.language === 'python' || block.language === 'py') && !streaming) {
-        return <PythonInlineBlock code={block.value} onFollowup={onFollowup} fallback={codePre} />;
-      }
       return codePre;
 
     case 'blockquote':

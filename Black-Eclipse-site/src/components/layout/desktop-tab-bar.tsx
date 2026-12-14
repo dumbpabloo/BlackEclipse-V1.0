@@ -18,29 +18,40 @@
 // while the core API is the one Tauri guarantees for remote origins.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRunningConversationIds } from '@/lib/agent/use-agent-run';
 import { useWorkingGoalSessionIds } from '@/lib/harness/use-working-sessions';
 import {
   ChartLine,
   Code,
+  Columns3,
   Cpu,
   Database,
   FileText,
   FlaskConical,
   Ghost,
   GitBranch,
+  Grid2x2,
   ListChecks,
   Minus,
   Palette,
   PanelLeft,
   PanelRight,
   Plus,
+  Rows3,
   Settings,
   Square,
   X,
   type LucideIcon,
 } from '@/lib/icons';
 import type { AppTab } from '@/lib/app-tabs';
+import { desktopTabs, useDesktopTabs } from '@/lib/desktop/tab-store';
+import {
+  parseStoredSplit,
+  readStoredSplit,
+  resizeSplit,
+  saveStoredSplit,
+} from '@/lib/desktop/split-layout';
 import { DEFAULT_SIDEBAR_SECTIONS } from '@/lib/sidebar/config';
 import { navLabelKey } from '@/lib/i18n/nav';
 import { useT } from '@/lib/i18n';
@@ -50,7 +61,6 @@ import { useKeyboardShortcutsStore } from '@/hooks/use-page-shortcuts';
 import { useWindowGlass } from '@/lib/desktop/window-glass';
 import {
   appendTab,
-  createTab,
   cycleTab,
   desktopTabCommand,
   launchSessionFor,
@@ -226,10 +236,15 @@ export function DesktopTabBar({
   const bootId = useRef('boot');
   const [desktop, setDesktop] = useState(false);
   const [restored, setRestored] = useState(false);
-  const [tabs, setTabs] = useState<DesktopTab[]>(() => [
-    createTab(bootTab.current, bootId.current),
-  ]);
-  const [activeId, setActiveId] = useState(bootId.current);
+  const { tabs, activeId, split } = useDesktopTabs();
+  const setTabs = desktopTabs.setTabs;
+  const setActiveId = desktopTabs.setActiveId;
+  // Multi-select for the split action. Ctrl/Cmd-click toggles a tab into the
+  // selection without switching page; Shift-click selects a range.
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const selectionAnchorRef = useRef<string | null>(null);
+  // Right-click context menu for a tab (split actions live here, not in chrome).
+  const [contextMenu, setContextMenu] = useState<{ tabId: string; x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   // Sidebar visibility is one shared control: the fully-hidden state unmounts
   // it, and this title-bar button is the way back in.
@@ -293,6 +308,8 @@ export function DesktopTabBar({
     if (!hasDesktopShell()) return;
     setDesktop(true);
     const stored = readStoredTabs();
+    let nextTabs: DesktopTab[] = desktopTabs.getSnapshot().tabs;
+    let nextActive = desktopTabs.getSnapshot().activeId;
     if (stored.length > 0) {
       const lastActive = readStoredActiveId();
       const preferred = lastActive
@@ -304,15 +321,19 @@ export function DesktopTabBar({
         // with the mode this shell is already showing, then restore the mode
         // that tab had last time.
         const mode = useSidebarConfigStore.getState().mode;
-        setTabs(setTabMode(stored, boot.id, mode));
-        setActiveId(boot.id);
+        nextTabs = setTabMode(stored, boot.id, mode);
+        nextActive = boot.id;
         if (boot.mode) useSidebarConfigStore.getState().applyTabMode(boot.mode);
       } else {
         const added = appendTab(stored, bootTab.current, useSidebarConfigStore.getState().mode);
-        setTabs(added.tabs);
-        setActiveId(added.tab.id);
+        nextTabs = added.tabs;
+        nextActive = added.tab.id;
       }
     }
+    setTabs(nextTabs);
+    setActiveId(nextActive);
+    desktopTabs.setSplit(parseStoredSplit(readStoredSplit(), nextTabs, nextActive));
+    desktopTabs.markRestored();
     setRestored(true);
   }, []);
 
@@ -359,10 +380,10 @@ export function DesktopTabBar({
     setTabs((prev) => {
       const next = setTabPage(prev, activeId, activeTab);
       const live = conversationIdRef.current;
-      if (activeTab !== 'chat' || !bootSessionRef.current || live === undefined) return next;
+      if (activeTab !== 'chat' || split.kind !== 'single' || !bootSessionRef.current || live === undefined) return next;
       return setTabConversation(next, activeId, live);
     });
-  }, [activeTab, activeId, desktop]);
+  }, [activeTab, activeId, desktop, split.kind]);
 
   useEffect(() => {
     if (!desktop || !restored) return;
@@ -375,6 +396,28 @@ export function DesktopTabBar({
     if (!desktop || !restored) return;
     saveStoredActiveId(activeId);
   }, [desktop, restored, activeId]);
+
+  // Persist the pane layout alongside the tab list, so a relaunch restores the
+  // same split without re-opening conversations that are no longer bound.
+  useEffect(() => {
+    if (!desktop || !restored) return;
+    saveStoredSplit(split);
+  }, [desktop, restored, split]);
+
+  // Drop selections whose tab was closed (or moved out of the list).
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      const live = new Set(tabs.map((tab) => tab.id));
+      let changed = false;
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (live.has(id)) next.add(id);
+        else changed = true;
+      });
+      return changed ? next : prev;
+    });
+  }, [tabs]);
 
   const onSelectConversationRef = useRef(onSelectConversation);
   onSelectConversationRef.current = onSelectConversation;
@@ -399,6 +442,10 @@ export function DesktopTabBar({
   useEffect(() => {
     if (!desktop || !bootSessionRef.current || bootRestorePendingRef.current || conversationId === undefined) return;
     if (activeTab !== 'chat') return;
+    // In split view every pane's binding is maintained by the pane itself. The
+    // shell's active conversation can briefly belong to another pane, so writing
+    // it into the active tab here would corrupt that pane's transcript.
+    if (split.kind !== 'single' && split.panes.includes(activeId)) return;
     // Starting a NEW session while this tab's conversation is still running
     // must not erase the tab that is showing that run. Give the new session its
     // own tab and leave the busy tab bound to its conversation, so switching
@@ -418,7 +465,7 @@ export function DesktopTabBar({
       }
     }
     setTabs((prev) => setTabConversation(prev, activeId, conversationId));
-  }, [desktop, activeId, activeTab, conversationId, runningConversationIds]);
+  }, [desktop, activeId, activeTab, conversationId, runningConversationIds, split.kind, split.panes]);
 
   // Restore the launch tab's chat session, once. Deferred one tick so the
   // shell's own mount effects have hydrated the transcript cache first. A launch
@@ -454,6 +501,9 @@ export function DesktopTabBar({
   const captureSession = useCallback((): DesktopTab[] => {
     const live = conversationIdRef.current;
     const tabs = tabsRef.current;
+    // Split panes keep their own bindings; the single shell conversation must
+    // never be written over them.
+    if (desktopTabs.getSnapshot().split.kind !== 'single') return tabs;
     if (live === undefined) return tabs;
     const current = tabs.find((tab) => tab.id === activeIdRef.current);
     if (!current || current.page !== 'chat') return tabs;
@@ -468,21 +518,43 @@ export function DesktopTabBar({
 
   const select = useCallback(
     (tab: DesktopTab) => {
+      const liveSplit = desktopTabs.getSnapshot().split;
+      // A non-chat page cannot live in a chat pane: leave split and show it.
+      if (liveSplit.kind !== 'single' && tab.page !== 'chat') {
+        desktopTabs.unsplit(tab.id);
+        setActiveId(tab.id);
+        onSelectTab(tab.page);
+        return;
+      }
+      // A chat tab that is not already a pane opens in the focused pane.
+      if (liveSplit.kind !== 'single' && tab.page === 'chat' && !liveSplit.panes.includes(tab.id)) {
+        desktopTabs.assignFocusedPane(tab.id);
+        onSelectTab('chat');
+        return;
+      }
       const same = tab.id === activeIdRef.current;
-      if (!same) setTabs(captureSession());
+      if (liveSplit.kind === 'single' && !same) setTabs(captureSession());
       setActiveId(tab.id);
       onSelectTab(tab.page);
-      if (!same) restoreSession(tab);
+      if (liveSplit.kind === 'single' && !same) restoreSession(tab);
     },
     [captureSession, onSelectTab, restoreSession],
   );
 
   const close = useCallback(
     (id: string) => {
+      const wasSplit = desktopTabs.getSnapshot().split.kind !== 'single';
       const base = captureSession();
       const result = removeTab(base, id, activeIdRef.current);
       if (result.tabs === base) return;
       setTabs(result.tabs);
+      const nextSplit = desktopTabs.getSnapshot().split;
+      if (wasSplit && nextSplit.kind !== 'single') {
+        // The store repaired the layout and picked the pane to focus.
+        setActiveId(nextSplit.focused);
+        onSelectTab('chat');
+        return;
+      }
       if (result.activeId !== activeIdRef.current) {
         const next = result.tabs.find((tab) => tab.id === result.activeId);
         setActiveId(result.activeId);
@@ -508,9 +580,32 @@ export function DesktopTabBar({
     );
     setTabs(next);
     setActiveId(tab.id);
-    onNewChatRef.current?.();
     onSelectTab('chat');
+    if (desktopTabs.getSnapshot().split.kind !== 'single') {
+      // In split view `+` is "a fresh chat in the focused pane". The previous
+      // pane's tab stays open with its own conversation and queue untouched.
+      desktopTabs.assignFocusedPane(tab.id);
+      return;
+    }
+    onNewChatRef.current?.();
   }, [captureSession, onSelectTab]);
+
+  /** Start split view from the current multi-select (or the tab you right-clicked). */
+  const startSplit = useCallback((kind: 'columns' | 'rows' | 'grid', primaryId?: string) => {
+    // Bind the live chat to the active tab BEFORE splitting. Without this the
+    // active tab can still carry an unbound/legacy conversation id, so the
+    // first pane opened blank instead of showing the chat on screen.
+    setTabs(captureSession());
+    const primary = primaryId ?? activeIdRef.current;
+    const seeds = selectedIds.size > 0
+      ? [...selectedIds]
+      : [primary, activeIdRef.current].filter((id): id is string => Boolean(id));
+    desktopTabs.split(seeds, kind, useSidebarConfigStore.getState().mode, primary);
+    setSelectedIds(new Set());
+    selectionAnchorRef.current = null;
+    setContextMenu(null);
+    onSelectTab('chat');
+  }, [captureSession, onSelectTab, selectedIds]);
 
   const labelFor = useCallback(
     (tab: AppTab) => {
@@ -636,6 +731,18 @@ export function DesktopTabBar({
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [desktop, activeId, tabs.length]);
 
+  // Escape closes the tab context menu. Declared BEFORE the `!desktop` early
+  // return: a hook after a conditional return makes React see a different hook
+  // count once the desktop shell mounts (minified React error #310).
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setContextMenu(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [contextMenu]);
+
   if (!desktop) return null;
 
   // Past ten open tabs the strip is full on any normal window, so switch to a
@@ -643,6 +750,13 @@ export function DesktopTabBar({
   // the row falls back to horizontal scrolling. Without this every tab stayed
   // at its full 220px and the last ones were pushed out of view.
   const dense = tabs.length > 10;
+  const contextTab = contextMenu ? tabs.find((tab) => tab.id === contextMenu.tabId) : undefined;
+  const contextTitle = contextTab
+    ? conversations?.find((item) => item.id === contextTab.conversationId)?.title?.trim()
+      || labelFor(contextTab.page)
+    : '';
+  const contextIsChat = contextTab?.page === 'chat';
+  const contextInSplit = Boolean(contextTab && split.kind !== 'single' && split.panes.includes(contextTab.id));
 
   return (
     <div
@@ -703,6 +817,8 @@ export function DesktopTabBar({
               (runningConversationIds.includes(sessionId) ||
                 workingGoalSessionIds.includes(sessionId)),
           );
+          const inSplitPane = split.kind !== 'single' && split.panes.includes(tab.id);
+          const selectedForSplit = selectedIds.has(tab.id);
           return (
             <div
               key={tab.id}
@@ -711,14 +827,42 @@ export function DesktopTabBar({
               tabIndex={0}
               data-be-no-drag=""
               data-tab-id={tab.id}
-              title={`${label} — drag to reorder`}
-              onClick={() => {
+              title={`${label}${inSplitPane ? ' — in split view' : ''} — Ctrl/Cmd-click to select for split, drag to reorder`}
+              onClick={(event) => {
                 // A completed drag already moved the tab; do not also activate it.
                 if (suppressClickRef.current) {
                   suppressClickRef.current = false;
                   return;
                 }
+                if (event.ctrlKey || event.metaKey) {
+                  event.preventDefault();
+                  setSelectedIds((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(tab.id)) next.delete(tab.id);
+                    else next.add(tab.id);
+                    return next;
+                  });
+                  selectionAnchorRef.current = tab.id;
+                  return;
+                }
+                if (event.shiftKey && selectionAnchorRef.current) {
+                  event.preventDefault();
+                  const ids = tabs.map((item) => item.id);
+                  const from = ids.indexOf(selectionAnchorRef.current);
+                  const to = ids.indexOf(tab.id);
+                  if (from !== -1 && to !== -1) {
+                    const [lo, hi] = from < to ? [from, to] : [to, from];
+                    setSelectedIds(new Set(ids.slice(lo, hi + 1)));
+                  }
+                  return;
+                }
+                if (selectedIds.size > 0) setSelectedIds(new Set());
                 select(tab);
+              }}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setContextMenu({ tabId: tab.id, x: event.clientX, y: event.clientY });
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
@@ -833,6 +977,7 @@ export function DesktopTabBar({
                 active
                   ? 'bg-white/[0.08] text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]'
                   : 'text-muted-foreground hover:bg-white/[0.04] hover:text-foreground',
+                selectedForSplit && 'bg-primary/10 text-foreground ring-1 ring-inset ring-primary/55',
                 working && 'tab-working',
               )}
             >
@@ -851,6 +996,13 @@ export function DesktopTabBar({
                 <Icon size={12} className="shrink-0 opacity-80" />
               )}
               <span className="min-w-0 flex-1 truncate">{label}</span>
+              {inSplitPane && (
+                <span
+                  aria-hidden
+                  title="Shown in split view"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary/75"
+                />
+              )}
               <button
                 type="button"
                 aria-label={`Close ${label}`}
@@ -920,6 +1072,76 @@ export function DesktopTabBar({
           <X size={14} />
         </button>
       </div>
+
+      {contextMenu && contextTab && createPortal(
+        <div
+          className="fixed inset-0 z-[200]"
+          onMouseDown={() => setContextMenu(null)}
+          onContextMenu={(event) => { event.preventDefault(); setContextMenu(null); }}
+        >
+          <div
+            className="glass-card-strong fixed min-w-[200px] overflow-hidden rounded-lg border border-white/10 p-1 shadow-2xl"
+            style={{
+              left: Math.max(8, Math.min(contextMenu.x, window.innerWidth - 216)),
+              top: Math.max(8, Math.min(contextMenu.y, window.innerHeight - 250)),
+            }}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="px-2.5 pb-1.5 pt-1 text-[10.5px] uppercase tracking-wide text-muted-foreground/80">
+              {contextTitle}
+            </div>
+            {contextIsChat ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => startSplit('columns', contextTab.id)}
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-white/[0.07]"
+                >
+                  <Columns3 size={13} /> Split right
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startSplit('rows', contextTab.id)}
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-white/[0.07]"
+                >
+                  <Rows3 size={13} /> Split down
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startSplit('grid', contextTab.id)}
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-white/[0.07]"
+                >
+                  <Grid2x2 size={13} /> Grid (up to 4)
+                </button>
+                {(contextInSplit || split.kind !== 'single') && <div className="my-1 h-px bg-white/10" />}
+                {contextInSplit && (
+                  <button
+                    type="button"
+                    onClick={() => { desktopTabs.removePane(contextTab.id); setContextMenu(null); }}
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-white/[0.07]"
+                  >
+                    <X size={12} /> Remove from split
+                  </button>
+                )}
+                {split.kind !== 'single' && (
+                  <button
+                    type="button"
+                    onClick={() => { desktopTabs.unsplit(contextTab.id); setContextMenu(null); }}
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-white/[0.07]"
+                  >
+                    <Square size={11} /> Single view
+                  </button>
+                )}
+              </>
+            ) : (
+              <div className="px-2.5 pb-2 pt-1 text-[11px] text-muted-foreground">
+                Split view is available for Chat tabs.
+              </div>
+            )}
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ all fall out of the same detector).
 from __future__ import annotations
 
 import hashlib
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -72,22 +73,23 @@ class ProjectAnalyzer:
                 pass
         return info
 
-    def structure(self, index: Optional[CodeIndex] = None, *, max_entries: int = 400) -> dict[str, Any]:
+    def structure(self, index: Optional[CodeIndex] = None, *, max_entries: int = 400, budget_s: float = 5.0) -> dict[str, Any]:
         """The `getProjectStructure` payload: top-level shape + per-folder summary."""
+        from .language.detect import SOURCE_LANGUAGES, detect_language
+
+        deadline = time.monotonic() + max(0.5, float(budget_s))
         info = self.analyze(index)
         folders: dict[str, dict[str, Any]] = {}
         scanned = 0
         for dirpath, dirnames, filenames in self._walk_top():
             scanned += 1
-            if scanned > max_entries:
+            if scanned > max_entries or time.monotonic() >= deadline:
                 break
             rel = Path(dirpath).relative_to(self.root).as_posix()
             if rel == ".":
                 rel = ""
             bucket = folders.setdefault(rel or ".", {"path": rel or ".", "files": 0, "languages": {}})
             for name in filenames:
-                from .language.detect import SOURCE_LANGUAGES, detect_language
-
                 language = detect_language(name)
                 if language in SOURCE_LANGUAGES:
                     bucket["files"] += 1
@@ -104,8 +106,20 @@ class ProjectAnalyzer:
         import os
 
         for dirpath, dirnames, filenames in os.walk(self.root, followlinks=False):
-            dirnames[:] = [d for d in dirnames if d not in policy.IGNORED_DIRS]
-            depth = len(Path(dirpath).relative_to(self.root).parts)
+            current = Path(dirpath)
+            keep: list[str] = []
+            for d in dirnames:
+                if d.startswith(".") or d in policy.IGNORED_DIRS:
+                    continue
+                try:
+                    rel_dir = (current / d).relative_to(self.root).as_posix()
+                except ValueError:
+                    continue
+                if rel_dir in policy.IGNORED_DIRS:
+                    continue
+                keep.append(d)
+            dirnames[:] = keep
+            depth = len(current.relative_to(self.root).parts)
             if depth >= 3:
                 dirnames[:] = []
             yield dirpath, dirnames, filenames

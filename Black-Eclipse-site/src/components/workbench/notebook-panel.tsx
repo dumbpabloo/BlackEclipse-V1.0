@@ -81,7 +81,7 @@ export function NotebookPanel() {
   if (!active || !active.chatId) {
     return (
       <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-        <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#0d1016] text-primary">
+        <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#121214] text-zinc-200">
           <Code size={16} />
         </div>
         <p className="text-xs font-medium text-foreground">No active conversation</p>
@@ -97,10 +97,10 @@ export function NotebookPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      {/* Compact Jupyter-style toolbar */}
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-white/10 bg-[#0d1016]/80 px-3 py-2">
+      {/* Compact Jupyter-style toolbar — neutral black/zinc, no blue */}
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-white/10 bg-[#0c0c0e] px-3 py-2">
         <span
-          className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#141820] px-2 py-1 text-[10px] font-mono text-muted-foreground"
+          className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#161618] px-2 py-1 text-[10px] font-mono text-zinc-400"
           title={busy ? 'Python kernel busy' : 'Python kernel idle'}
         >
           <span
@@ -118,7 +118,7 @@ export function NotebookPanel() {
           onClick={active.runAllCells}
           disabled={busy || codeCount === 0}
           title="Run all code cells in order"
-          className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/15 px-2 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/25 disabled:opacity-40 cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2 py-1 text-[11px] font-medium text-zinc-100 transition-colors hover:bg-white/15 disabled:opacity-40 cursor-pointer"
         >
           {busy ? <Loader2 size={11} className="animate-spin" /> : <Play size={11} />}
           Run All
@@ -129,7 +129,7 @@ export function NotebookPanel() {
           onClick={active.clearOutputs}
           disabled={busy || cells.length === 0}
           title="Clear all cell outputs"
-          className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#141820] px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#161618] px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:text-zinc-100 disabled:opacity-40 cursor-pointer"
         >
           <Trash2 size={11} />
           Clear
@@ -140,7 +140,7 @@ export function NotebookPanel() {
           onClick={() => setCollapseAll((prev) => !prev)}
           disabled={codeCount === 0}
           title={collapseAll ? 'Expand all code cells' : 'Collapse all code cells'}
-          className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#141820] px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#161618] px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:text-zinc-100 disabled:opacity-40 cursor-pointer"
         >
           {collapseAll ? <Eye size={11} /> : <EyeOff size={11} />}
           {collapseAll ? 'Show Code' : 'Hide Code'}
@@ -151,7 +151,7 @@ export function NotebookPanel() {
           onClick={() => exportIpynb(cells, chatId)}
           disabled={cells.length === 0}
           title="Export as Jupyter .ipynb"
-          className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#141820] px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#161618] px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:text-zinc-100 disabled:opacity-40 cursor-pointer"
         >
           <Download size={11} />
           .ipynb
@@ -162,7 +162,7 @@ export function NotebookPanel() {
           onClick={active.restart}
           disabled={busy}
           title="Restart Python kernel"
-          className="ml-auto inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#141820] px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 cursor-pointer"
+          className="ml-auto inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#161618] px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:text-zinc-100 disabled:opacity-40 cursor-pointer"
         >
           <RefreshCw size={11} />
           Restart
@@ -170,15 +170,15 @@ export function NotebookPanel() {
       </div>
 
       {notice && (
-        <div className="shrink-0 border-b border-white/10 bg-primary/10 px-3 py-1.5 text-[11px] text-primary">
+        <div className="shrink-0 border-b border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-zinc-300">
           {notice}
         </div>
       )}
 
-      {/* Scrollable cells list — clean solid Jupyter cells, no glass-on-glass */}
+      {/* Scrollable cells list — neutral obsidian/zinc Jupyter cells */}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3">
         {cells.length === 0 ? (
-          <div className="rounded-xl border border-white/10 bg-[#0d1016] p-6 text-center text-xs text-muted-foreground">
+          <div className="rounded-xl border border-white/10 bg-[#111113] p-6 text-center text-xs text-zinc-400">
             No cells yet. Add a Python or Markdown cell below.
           </div>
         ) : (
@@ -203,12 +203,12 @@ export function NotebookPanel() {
       </div>
 
       {/* Footer add-cell bar */}
-      <div className="flex shrink-0 items-center gap-2 border-t border-white/10 bg-[#0d1016]/80 px-3 py-2">
+      <div className="flex shrink-0 items-center gap-2 border-t border-white/10 bg-[#0c0c0e] px-3 py-2">
         <button
           type="button"
           onClick={() => active.addCell('code')}
           disabled={busy}
-          className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#141820] px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 disabled:opacity-40 cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#161618] px-2.5 py-1 text-[11px] font-medium text-zinc-100 transition-colors hover:border-white/25 disabled:opacity-40 cursor-pointer"
         >
           <Plus size={11} />
           + Code
@@ -217,7 +217,7 @@ export function NotebookPanel() {
           type="button"
           onClick={() => active.addCell('markdown')}
           disabled={busy}
-          className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#141820] px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#161618] px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:text-zinc-100 disabled:opacity-40 cursor-pointer"
         >
           <FileText size={11} />
           + Markdown
