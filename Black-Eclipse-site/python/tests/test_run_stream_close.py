@@ -103,6 +103,40 @@ async def test_stream_replays_terminal_without_waiting(monkeypatch):
     assert "event: stream.end" in body
 
 
+class _RacedService:
+    """Replay carries a non-terminal event, the run then looks inactive, and the
+    DURABLE trace already holds the real terminal frame."""
+
+    def __init__(self, terminal: dict[str, Any]) -> None:
+        self.bus = _Bus()
+        self.terminal = terminal
+        self.calls = 0
+
+    def list_events(self, _run_id: str, since: int = 0) -> list[dict[str, Any]]:
+        self.calls += 1
+        if self.calls == 1:
+            return [{"type": "model.delta", "seq": 1, "data": {"text": "hi"}}]
+        return [self.terminal]
+
+    def get_run(self, _run_id: str) -> dict[str, Any] | None:
+        return {"runId": _RUN, "status": "completed"}
+
+    def is_active(self, _run_id: str) -> bool:
+        return False
+
+
+async def test_stream_reports_the_durable_terminal_instead_of_a_synthetic_failure(monkeypatch):
+    # The bus sentinel / `is_active` flip can win the race with the replay. The
+    # finalizer then used to synthesize `run.failed` (INCOMPLETE_STREAM) and the
+    # chat showed an error card over a run that actually COMPLETED. The durable
+    # terminal frame must win.
+    service = _RacedService({"type": "run.completed", "seq": 2, "data": {"steps": 3}})
+    body = await _drain_response(monkeypatch, service)
+    assert "event: run.completed" in body
+    assert "event: run.failed" not in body
+    assert "event: stream.end" in body
+
+
 def test_end_stream_delivers_sentinel_into_a_full_queue():
     bus = EventBus()
     queue = bus.open_stream(_RUN)

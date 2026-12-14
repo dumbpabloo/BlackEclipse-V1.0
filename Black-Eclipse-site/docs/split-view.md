@@ -75,6 +75,7 @@ callbacks, so a split chat runs the same code path as a single chat.
 ## Testing
 
 - Pure layout rules: `src/lib/desktop/split-layout.test.ts`.
+- Pane host structure/sizing: `src/components/chat/chat-split-host.test.tsx`.
 - Tab rules: `src/lib/desktop/tabs.test.ts`.
 - Manual desktop pass: split columns/rows/grid, stream in A while sending in B,
   independent queues/attachments/approvals, focus switching, close pane,

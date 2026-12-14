@@ -606,12 +606,12 @@ html:not(.dark) .be-pixel {
   scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
 /* Large dialogs (New bot): only the body scrolls, so the bar must
-   sit fully inside the glass card � a full-height bar on the dialog itself
+   sit fully inside the glass card — a full-height bar on the dialog itself
    painted over the rounded corners and read as a stray line. Track stays
    invisible; the thumb is inset so it never touches the card edge. */
 .bots-dialog-scroll {
-  /* `auto` (not `thin`) is deliberate: Chromium switches to the OS scrollbar �
-     with its up/down arrow buttons � as soon as scrollbar-width/-color are set,
+  /* `auto` (not `thin`) is deliberate: Chromium switches to the OS scrollbar —
+     with its up/down arrow buttons — as soon as scrollbar-width/-color are set,
      ignoring the ::-webkit-scrollbar rules below. Overriding the global `*`
      thin/colored declaration is what keeps the custom, button-less bar. */
   scrollbar-width: auto;
@@ -1303,13 +1303,16 @@ html:not(.dark) .glass-command-popover {
  * real glass instead of a flat grey panel. Alpha stays ≤ ~0.55 so the frost
  * remains visible (see hard rule #2). */
 .glass-composer {
-  background: rgb(var(--card-rgb, 18 18 20) / 0.16);
+  background: rgb(var(--card-rgb, 18 18 20) / 0.22);
   backdrop-filter: blur(28px) saturate(1.5);
-  box-shadow:    var(--glass-shadow, 0 24px 70px rgba(0, 0, 0, 0.60)),    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  /* A composer floats over live content, not over a page margin: the 70px
+     black drop shadow read as an opaque box sitting on the chart beneath it.
+     A tight, low shadow keeps it a panel and lets the transcript read. */
+  box-shadow:    0 8px 24px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
 }
 html:not(.dark) .glass-composer {
-  background: rgba(255, 255, 255, 0.22);
-  box-shadow:    var(--glass-shadow, 0 24px 70px rgba(0, 0, 0, 0.60)),    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.32);
+  box-shadow:    0 8px 24px rgba(0, 0, 0, 0.14), 0 1px 0 rgba(255, 255, 255, 0.55) inset;
 }
 /* Voice field — while dictating, the composer is an ember bed. Only the rim
  * warms; the fill stays the same near-transparent glass so the flame reads

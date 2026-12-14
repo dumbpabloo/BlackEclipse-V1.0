@@ -98,24 +98,24 @@ export function ActivityItemRow({ item, change, showDiffs = true, compact = fals
   };
 
   return (
-    <div className={cn('group/act transition-colors', latest && 'bg-primary/[0.05]', compact ? 'text-[11px]' : 'text-[12px]')}>
+    <div className={cn('group/act transition-opacity', latest && 'bg-primary/[0.05]', !latest && !running && 'opacity-85 hover:opacity-100', compact ? 'text-[11px]' : 'text-[12px]')}>
       <button
         type="button"
         onClick={toggle}
         aria-expanded={hasDetails ? open : undefined}
         disabled={!hasDetails}
         className={cn(
-          'flex w-full items-center gap-2 px-1.5 py-1 text-left transition-colors',
+          'flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors',
           hasDetails && 'cursor-pointer hover:bg-accent/50',
         )}
       >
-        <span className={cn('shrink-0', failed ? 'text-rose-400' : refused ? 'text-amber-500' : running ? 'text-primary' : 'text-muted-foreground/70')}>
+        <span className={cn('grid w-4 shrink-0 place-items-center', failed ? 'text-rose-400' : refused ? 'text-amber-500' : running ? 'text-primary' : 'text-muted-foreground/50')}>
           {running ? <Loader2 size={12} className="animate-spin" />
             : failed ? <AlertCircle size={12} />
             : refused ? <ShieldAlert size={12} />
             : <CategoryIcon item={item} />}
         </span>
-        <span className={cn('min-w-0 flex-1 truncate', failed ? 'text-rose-300' : refused ? 'text-amber-300/90' : 'text-muted-foreground')}>
+        <span className={cn('min-w-0 flex-1 truncate', failed ? 'text-rose-300' : refused ? 'text-amber-300/90' : running ? 'text-foreground/85' : 'text-muted-foreground/80')}>
           {refused && item.reasonKey ? t(item.reasonKey) : (
             hasDetail ? (
               <>
@@ -144,11 +144,11 @@ export function ActivityItemRow({ item, change, showDiffs = true, compact = fals
           <span className="shrink-0 text-muted-foreground/60">{item.summary}</span>
         )}
         {item.durationMs != null && !running && (
-          <span className="shrink-0 font-mono text-[10px] text-muted-foreground/50 tabular-nums">
+          <span className="w-14 shrink-0 text-right font-mono text-[10px] text-muted-foreground/45 tabular-nums">
             {formatDuration(item.durationMs)}
           </span>
         )}
-        {!running && !failed && <Check size={11} className="shrink-0 text-primary/60" />}
+        {!running && !failed && <Check size={11} className="shrink-0 text-primary/50" />}
         {hasDetails && (
           <ChevronRight
             size={11}

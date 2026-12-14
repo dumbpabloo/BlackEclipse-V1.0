@@ -151,6 +151,43 @@ describe("eclipseAgent chat — a refused request", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("follows a run that outlives the one-shot endpoint instead of returning its notice", async () => {
+    // The one-shot route stops WAITING at its soft deadline and answers 202
+    // `running` with a notice + run id while the runtime keeps working. That
+    // notice is not the agent's reply: the caller must follow the run.
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/stream")) {
+        return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
+      }
+      if (url.includes("/api/harness/runs/run_long")) {
+        return new Response(JSON.stringify({ run: { status: "completed", output: "the real answer" } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          success: true,
+          status: "running",
+          runId: "run_long",
+          content: "This run is still working and has outlived the one-shot chat endpoint.",
+        }),
+        { status: 202, headers: { "content-type": "application/json" } },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const reply = await getAgentProvider().chat([{ role: "user", content: "hello" }], undefined, {
+      onEvent: () => {},
+    });
+
+    expect(reply).toBe("the real answer");
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).includes("/api/harness/runs/run_long")),
+    ).toBe(true);
+  });
+
   it("forwards a bot's own brain, private memory, model pin and images", async () => {
     // A bot turn is not a second, narrower chat: the same request carries the
     // bot's preset, its private conversation bucket, its pinned model and the

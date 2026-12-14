@@ -103,6 +103,13 @@ interface LiveRun {
   /** An owner starts the run; a follower only watches the shared run. */
   owner: boolean;
   lastBroadcastAt?: number;
+  /**
+   * The next non-empty delta begins a NEW model step, so it needs a paragraph
+   * break before it. Every step streams its own narration; without this the
+   * last sentence of one step welds onto the first of the next
+   * ("…in one pass.Now I'll create…").
+   */
+  stepBreak?: boolean;
   resolve?: (turn: AssistantTurn) => void;
   followerTimer?: ReturnType<typeof setInterval> | null;
 }
@@ -308,12 +315,21 @@ class RunManager {
     switch (event.kind) {
       case 'status': {
         t.status = event.status;
+        // A new model step (planning) or a tool boundary ends the current text
+        // run. The next delta then starts a fresh paragraph.
+        if (event.status === 'planning' && t.text.trim()) run.stepBreak = true;
         this.emit(run, true);
         break;
       }
       case 'delta': {
         if (t.status !== 'streaming') t.status = 'streaming';
         t.statusNote = undefined;
+        if (run.stepBreak) {
+          run.stepBreak = false;
+          if (event.text.trim() && t.text.trim() && !t.text.endsWith('\n')) {
+            t.text += '\n\n';
+          }
+        }
         t.text += event.text;
         this.emit(run, false);
         break;
@@ -326,6 +342,7 @@ class RunManager {
       case 'activity_start': {
         startActivity(run.activityState, event.item);
         t.activities = [...run.activityState.activities];
+        if (t.text.trim()) run.stepBreak = true;
         if (event.item.name === 'delegate') {
           t.delegations = startProvisionalDelegation(t.delegations ?? [], event.item.id);
         }
@@ -346,6 +363,7 @@ class RunManager {
           card: event.card,
         });
         t.activities = [...run.activityState.activities];
+        if (t.text.trim()) run.stepBreak = true;
         this.emit(run, true);
         break;
       }
@@ -390,6 +408,11 @@ class RunManager {
           t.error = { code: event.errorCode, message: event.error };
           t.status = 'error';
         } else {
+          // The authoritative terminal frame says this run did NOT fail. Drop a
+          // stale error left by a transient frame (e.g. the stream's synthetic
+          // `INCOMPLETE_STREAM` closing frame arriving just before this final
+          // one) — otherwise a finished answer keeps an error card over it.
+          t.error = undefined;
           t.status = 'completed';
         }
         t.done = true;
