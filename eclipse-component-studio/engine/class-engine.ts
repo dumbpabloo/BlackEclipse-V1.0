@@ -70,6 +70,7 @@ function isTextColorCandidate(base: string): boolean {
   if (!base.startsWith('text-')) return false;
   const rest = base.slice(5);
   if (!rest) return false;
+  if (/^shadow($|-)/.test(rest)) return false;
   if (TEXT_NON_COLOR.has(rest)) return false;
   if (/^\[.*\]$/.test(rest)) {
     const inner = rest.slice(1, -1);
@@ -104,6 +105,22 @@ const TEXT_TRANSFORM_CLASSES = new Set(['uppercase', 'lowercase', 'capitalize', 
 const LETTER_SPACING_CLASSES = new Set(['tracking-tighter', 'tracking-tight', 'tracking-normal', 'tracking-wide', 'tracking-wider', 'tracking-widest']);
 const LINE_HEIGHT_KEYWORDS = new Set(['leading-none', 'leading-tight', 'leading-snug', 'leading-normal', 'leading-relaxed', 'leading-loose']);
 const OVERFLOW_SET = new Set(['overflow-visible', 'overflow-hidden', 'overflow-clip', 'overflow-auto', 'overflow-scroll']);
+const POSITION_SET = new Set(['static', 'fixed', 'absolute', 'relative', 'sticky']);
+const FONT_STYLE_SET = new Set(['italic', 'not-italic']);
+const TEXT_DECORATION_SET = new Set(['underline', 'overline', 'line-through', 'no-underline']);
+
+function isBackgroundImageUtility(base: string): boolean {
+  if (!base.startsWith('bg-')) return false;
+  const rest = base.slice(3);
+  if (rest === 'none') return true;
+  if (/^(linear|radial|conic|gradient)/.test(rest)) return true;
+  if (/^\[.*\]$/.test(rest)) {
+    const inner = rest.slice(1, -1);
+    if (/^(image|url|linear-gradient|radial-gradient|conic-gradient|repeating-|cross-fade|image-set)/i.test(inner)) return true;
+    if (/gradient\(|url\(/i.test(inner)) return true;
+  }
+  return false;
+}
 
 /** Exact conflict groups: setting one property removes only utilities in the same group at the same variant context. */
 function conflictGroups(rule: UtilityRule): string[][] {
@@ -154,6 +171,14 @@ function conflictGroups(rule: UtilityRule): string[][] {
       return [['max-w']];
     case 'maxHeight':
       return [['max-h']];
+    case 'top':
+      return [['top']];
+    case 'right':
+      return [['right']];
+    case 'bottom':
+      return [['bottom']];
+    case 'left':
+      return [['left']];
     default:
       return [];
   }
@@ -189,8 +214,11 @@ function shouldRemove(rule: UtilityRule, base: string): boolean {
       return base.startsWith('whitespace-');
     case 'backgroundColor':
       if (!base.startsWith('bg-')) return false;
+      if (isBackgroundImageUtility(base)) return false;
       const rest = base.slice(3);
       return !BG_NON_COLOR_PREFIXES.some((p) => rest === p || rest.startsWith(p));
+    case 'backgroundImage':
+      return isBackgroundImageUtility(base);
     case 'borderWidth':
       if (base === 'border') return true;
       return /^border-(0|2|4|8|\[.*(px|rem|em)\])(\/.*)?$/.test(base);
@@ -216,8 +244,24 @@ function shouldRemove(rule: UtilityRule, base: string): boolean {
       return base === 'rounded-l' || base.startsWith('rounded-l-');
     case 'boxShadow':
       return base === 'shadow' || base.startsWith('shadow-');
+    case 'textShadow':
+      return base === 'text-shadow' || base.startsWith('text-shadow-');
+    case 'blur':
+      return base === 'blur' || base.startsWith('blur-');
+    case 'backdropBlur':
+      return base === 'backdrop-blur' || base.startsWith('backdrop-blur-');
     case 'opacity':
       return base === 'opacity' || base.startsWith('opacity-');
+    case 'position':
+      return POSITION_SET.has(base);
+    case 'zIndex':
+      return base === 'z' || base.startsWith('z-');
+    case 'fontStyle':
+      return FONT_STYLE_SET.has(base);
+    case 'textDecoration':
+      return TEXT_DECORATION_SET.has(base);
+    case 'objectFit':
+      return base.startsWith('object-');
     case 'overflow':
       return OVERFLOW_SET.has(base);
     case 'display':
@@ -406,14 +450,70 @@ export function generateUtility(property: PropertyKey, rawValue: string, config:
     case 'shadow': {
       const keyword = value.toLowerCase();
       if (rule.keywords?.includes(keyword)) {
-        generated = keyword === 'none' ? 'shadow-none' : `shadow-${keyword}`;
+        generated = keyword === 'none' ? `${rule.prefix}-none` : `${rule.prefix}-${keyword}`;
         break;
       }
-      if (/^\[.*\]$/.test(value)) {
-        generated = `shadow-[${value.slice(1, -1).replace(/\s+/g, '_')}]`;
+      const rawShadow = /^\[.*\]$/.test(value) ? value.slice(1, -1) : value;
+      const shadowWithoutFunctions = rawShadow.replace(/[a-z-]+\([^)]*\)/gi, ' ');
+      const shadowNumbers = shadowWithoutFunctions.match(/-?\d*\.?\d+(?:px|rem|em)?/gi) ?? [];
+      if (!rawShadow.trim() || /[;{}]/.test(rawShadow) || (shadowNumbers.length < 2 && !/(var|calc)\(/i.test(rawShadow))) {
+        throw new Error('Shadow must be one of: none, sm, md, lg, xl, 2xl (or 2xs/xs) — or a CSS shadow value with at least two lengths');
+      }
+      generated = `${rule.prefix}-[${rawShadow.trim().replace(/\s+/g, '_')}]`;
+      break;
+    }
+    case 'image': {
+      const keyword = value.toLowerCase();
+      if (keyword === 'none') {
+        generated = `${rule.prefix}-none`;
         break;
       }
-      throw new Error('Shadow must be one of: none, sm, md, lg, xl, 2xl');
+      if (!/(gradient|url|image-set|element)\(/i.test(value)) {
+        throw new Error('Background image must be a CSS gradient/url(...) value or "none"');
+      }
+      const raw = value.replace(/^\[|\]$/g, '').trim().replace(/\s+/g, '_');
+      generated = `${rule.prefix}-[image:${raw}]`;
+      break;
+    }
+    case 'blur': {
+      const keyword = value.toLowerCase();
+      if (rule.keywords?.includes(keyword)) {
+        generated = `${rule.prefix}-${keyword}`;
+        break;
+      }
+      const raw = value.replace(/^\[|\]$/g, '').trim();
+      if (/^\d*\.?\d+(px|rem|em)$/i.test(raw)) {
+        generated = `${rule.prefix}-[${raw}]`;
+        break;
+      }
+      const px = parsePx(raw);
+      if (px == null || px < 0) throw new Error('Blur must be a preset (none, xs, sm, md, lg, xl, 2xl, 3xl) or a non-negative length');
+      generated = `${rule.prefix}-[${formatNumber(px)}px]`;
+      break;
+    }
+    case 'offset': {
+      const keyword = value.toLowerCase();
+      if (keyword === 'auto' || keyword === 'full') {
+        generated = `${rule.prefix}-${keyword}`;
+        break;
+      }
+      if (/^-?\d+(\.\d+)?%$/.test(value)) {
+        generated = `${rule.prefix}-[${value}]`;
+        break;
+      }
+      generated = spacingUtility(rule.prefix, value, `-${rule.prefix}`, config);
+      break;
+    }
+    case 'zIndex': {
+      const keyword = value.toLowerCase();
+      if (keyword === 'auto') {
+        generated = 'z-auto';
+        break;
+      }
+      if (!/^-?\d+$/.test(value)) throw new Error('Z index must be an integer or "auto"');
+      const n = Number(value);
+      generated = n >= 0 && n <= 50 && n % 10 === 0 ? `z-${n}` : `z-[${n}]`;
+      break;
     }
     case 'opacity': {
       const n = Number(value);

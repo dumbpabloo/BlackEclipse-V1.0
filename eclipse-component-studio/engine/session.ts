@@ -151,6 +151,43 @@ export class SessionManager {
     return this.state(session);
   }
 
+  /** Apply several semantic edits as one history step (used by Inspector paste CSS). */
+  async applyEdits(sessionId: string, edits: EditSpec[]): Promise<SessionState> {
+    const index = this.requireIndex();
+    const session = this.getSession(sessionId);
+    const activeKey = session.activeKey;
+    if (!activeKey) throw new Error('Select an element in the preview before editing.');
+    const target = session.targets.get(activeKey);
+    if (!target) throw new Error('The selected element is no longer in this session.');
+    if (!target.info.editable) throw new Error(target.info.reason ?? 'This element is not editable.');
+    if (!Array.isArray(edits) || edits.length === 0) throw new Error('Paste at least one CSS declaration.');
+    if (edits.length > 200) throw new Error('Too many style declarations to paste at once (max 200).');
+
+    const previous = target.edits;
+    let nextEdits = [...previous];
+    for (const edit of edits) {
+      nextEdits = nextEdits.filter((e) => !(e.property === edit.property && (e.variant ?? '') === (edit.variant ?? '')));
+      nextEdits.push({ property: edit.property, value: edit.value, variant: edit.variant || undefined });
+    }
+    target.edits = nextEdits;
+    const candidate = compileTarget(target.info, target.edits, target.sourceText, this.config(index));
+    const invalid = candidate.issues.find((issue) => issue.rule === 'edit/invalid-value');
+    if (invalid) {
+      target.edits = previous;
+      throw new Error(invalid.message);
+    }
+    const label = edits.length === 1 ? editSummary(edits[0]) : `apply ${edits.length} styles`;
+    session.history.push({
+      label,
+      activeKey,
+      edits: Object.fromEntries([...session.targets].map(([key, t]) => [key, (key === activeKey ? previous : t.edits).map((e) => ({ ...e }))])),
+    });
+    if (session.history.length > 100) session.history.shift();
+    session.future = [];
+    session.lastLabel = label;
+    return this.state(session);
+  }
+
   async resetActive(sessionId: string): Promise<SessionState> {
     const session = this.getSession(sessionId);
     const activeKey = session.activeKey;

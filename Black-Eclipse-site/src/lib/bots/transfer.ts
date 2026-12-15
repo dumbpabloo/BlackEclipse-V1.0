@@ -36,6 +36,37 @@ function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+/**
+ * Strip per-bot market authority from a portable/copied bot. A file or a copy
+ * may carry the strategy, symbols and risk preferences, but never another bot's
+ * trial, standing consent, broker connection, execution tier or auto-mode grant:
+ * those are granted per bot by the operator (and a copied/imported bot must not
+ * arrive at L1/L2 with a live-looking consent attached).
+ */
+export function sanitizeTradingAction(action: Record<string, unknown>): void {
+  const config = action.config;
+  if (!config || typeof config !== 'object' || Array.isArray(config)) return;
+  const cfg = config as Record<string, unknown>;
+  delete cfg.trialId;
+  delete cfg.consent;
+  delete cfg.connectionId;
+  delete cfg.consentPhrase;
+  const mode = typeof cfg.mode === 'string' ? cfg.mode.toLowerCase() : '';
+  if (action.type === 'run_strategy' || ['shadow', 'demo', 'live'].includes(mode)) {
+    cfg.mode = 'shadow';
+    cfg.dryRun = true;
+  }
+}
+
+export function sanitizeExecutionAuthority(
+  authority: Record<string, unknown>,
+): Record<string, unknown> {
+  const clean = { ...authority };
+  clean.tier = 'l0';
+  clean.autoMode = false;
+  return clean;
+}
+
 /** Build the portable document, stripping the webhook bearer token. */
 export function exportBot(bot: AutomationView): BotTransfer {
   const trigger = clone(bot.trigger as unknown as Record<string, unknown>);
@@ -44,6 +75,10 @@ export function exportBot(bot: AutomationView): BotTransfer {
   // A credential reference is a name, not a secret, but importing it would point
   // at a vault entry the new machine may not have. Leave it out.
   delete action.credentialRef;
+  sanitizeTradingAction(action);
+  const authority = sanitizeExecutionAuthority(
+    clone(bot.executionAuthority as unknown as Record<string, unknown>),
+  );
   return {
     format: BOT_TRANSFER_FORMAT,
     version: BOT_TRANSFER_VERSION,
@@ -59,7 +94,7 @@ export function exportBot(bot: AutomationView): BotTransfer {
       limits: clone(bot.limits as unknown as Record<string, unknown>),
       permissions: clone(bot.permissions as unknown as Record<string, unknown>),
       delivery: clone(bot.delivery as unknown as Record<string, unknown>),
-      executionAuthority: clone(bot.executionAuthority as unknown as Record<string, unknown>),
+      executionAuthority: authority,
       tags: [...(bot.tags ?? [])],
     },
   };
@@ -98,6 +133,13 @@ export function importBotInput(raw: unknown): CreateAutomationInput {
   delete cleanTrigger.webhookSecret;
   const cleanAction = clone(action as Record<string, unknown>);
   delete cleanAction.credentialRef;
+  sanitizeTradingAction(cleanAction);
+  const rawAuthority = source.executionAuthority;
+  const authority = sanitizeExecutionAuthority(
+    rawAuthority && typeof rawAuthority === 'object' && !Array.isArray(rawAuthority)
+      ? clone(rawAuthority as Record<string, unknown>)
+      : {},
+  );
 
   return {
     name,
@@ -112,7 +154,7 @@ export function importBotInput(raw: unknown): CreateAutomationInput {
     limits: source.limits as CreateAutomationInput['limits'],
     permissions: source.permissions as CreateAutomationInput['permissions'],
     delivery: source.delivery as CreateAutomationInput['delivery'],
-    executionAuthority: source.executionAuthority as CreateAutomationInput['executionAuthority'],
+    executionAuthority: authority as CreateAutomationInput['executionAuthority'],
     tags: Array.isArray(source.tags)
       ? source.tags.filter((tag): tag is string => typeof tag === 'string')
       : ['bot'],

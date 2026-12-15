@@ -177,14 +177,23 @@ The Design tab writes Tailwind v4 utilities at **Base**, **hover**, **md**,
   (px or keyword).
 - **Typography:** size, weight, family (UI sans, heading, mono, serif),
   line-height (ratio, px or keyword), letter-spacing (px/em or keyword), case,
-  wrap, alignment, text color.
-- **Fill & glass:** background token or custom color, with glass recipe hints.
+  wrap, alignment, text color, italic/not-italic, text decoration
+  (underline/line-through/overline/none).
+- **Fill & glass:** background token or custom color, background image/gradient
+  field, and quick gradient presets (Lime wash, Blue wash, Graphite, None), plus
+  glass recipe hints. Gradients compile as real `bg-[image:…]` utilities.
 - **Border & radius:** width, style (solid, dashed, dotted, double, none,
   hidden), border color, radius all + top/right/bottom/left corners. Radius
   tokens are derived from Eclipse's `--radius`, not generic defaults.
-- **Effects:** shadow, opacity.
-- **Layout & alignment:** display, flex direction, align items, justify, wrap,
-  grid columns, overflow.
+- **Effects:** full box-shadow editor — presets (`none`, `2xs`–`2xl`) plus a
+  custom builder for X, Y, blur, spread, color, alpha % and inset (emits
+  `shadow-[…]`); text-shadow presets (`none`, `xs`–`lg`) or any custom CSS
+  value; `filter: blur()` (`blur-*`), backdrop blur (`backdrop-blur-*`), and
+  opacity.
+- **Layout & alignment:** position (static/relative/absolute/fixed/sticky),
+  top/right/bottom/left offsets (`auto`, px, %, negative), z-index (`auto`,
+  steps or arbitrary), object-fit, display, flex direction, align items,
+  justify, wrap, grid columns, overflow.
 
 Values map against **Eclipse's actual scales** (`--spacing: 0.27rem` → 4.32 px,
 `--radius: 0.6rem` → 9.6 px). Editing is axis-aware: `md:p-5` + padding-X 24 px
@@ -197,6 +206,28 @@ class list is compiled with `@tailwindcss/node` against Eclipse's real
 `globals.css`, and the iframe swaps its real classes. Returning to a kept session
 resends the generated CSS and re-applies pending classes by source anchor once the
 dynamic component resolves.
+
+### Copy/paste styles
+
+The Inspector header has **Copy CSS** and **Paste CSS** buttons:
+
+- **Copy CSS** writes the selected element's computed design CSS (padding,
+  margin, gaps, typography, colors, background image/color, border, radius,
+  box-shadow, text-shadow, opacity, blur/backdrop blur, flex/grid/position/z-index,
+  object-fit) to the clipboard. It is plain CSS, usable in any stylesheet or
+  copied onto another element in Studio.
+- **Paste CSS** reads the clipboard and maps declarations back to semantic
+  Tailwind edits on the current element at the selected variant chip
+  (Base/hover/md/dark/md:hover). If clipboard read is blocked it opens a paste
+  box instead. Handles box shorthands, colors, gradients, shadows, filters,
+  opacity decimals, flex/grid values, positioning and more; unsupported
+  declarations are reported in the toast instead of silently dropped. Pasted
+  styles apply as **one undo step** via `POST /api/session/:id/edits`
+  (`SessionManager.applyEdits`), and the toast reports how many declarations
+  applied and which were skipped (e.g. `cursor`, per-side border widths).
+- Shared pure helpers live in `src/styles-css.ts` (`computedStyleToCss`,
+  `cssToEdits`, `parseBoxShadow`, `buildBoxShadow`), covered by
+  `tests/styles-css.test.ts`.
 
 ### Guardrails and deterministic handoff
 
@@ -230,11 +261,14 @@ eclipse-component-studio/
   src/
     App.tsx                 Sidebar + LibraryPage / ScenariosPage / DesignSystemPage / EditorView
     library.ts              groups, filters, search ranking, import/cva/prop helpers
+    styles-css.ts           computed CSS copy, paste-CSS mapping, shadow builders
     store.ts                view state, library filters, sessions, preview messaging
     components/
       Sidebar.tsx           persistent navigation, search, categories, editing block
-      LibraryPage.tsx       page toolbar, 3-column card grid, load more, empty state
+      LibraryPage.tsx       page toolbar, full 3-column card grid, empty state
       GalleryCard.tsx       card anatomy, thumbnail loading/fallback, copy import, ScenarioCard
+      ShadowEditor.tsx      box-shadow presets + custom X/Y/blur/spread/color/alpha/inset builder
+      StyleTransfer.tsx     Copy CSS / Paste CSS buttons + paste dialog
       ScenariosPage.tsx     curated scenario cards
       DesignSystemPage.tsx  tokens, scale and glass recipes
       EditorView.tsx        editor layout, Layers popover
@@ -254,7 +288,7 @@ eclipse-component-studio/
     server.ts               API + thumbnail endpoints + warm queue + static dist
     source.ts / class-engine.ts / guardrails.ts / codegen.ts / session.ts / tailwind-compile.ts
   shared/                   contracts + scenario manifest
-  tests/                    6 Vitest files (43 tests)
+  tests/                    7 Vitest files (50 tests)
   scripts/                  dev / start / Playwright verify
   src-tauri/                Tauri 2 desktop shell + flat icons
   docs/                     research, profile, plan, gallery plan, implementation, screenshots
@@ -291,9 +325,12 @@ pnpm dev            # terminal 1
 pnpm verify         # terminal 2
 ```
 
-Latest verified run (2026-12-14, Windows, Node 22.23.2, real checkout):
+Latest verified run (2026-12-14/15, Windows, Node 22.23.2, real checkout):
 
-- **`pnpm test`:** 6 files, **43 tests passed** — library grouping/filter/search
+- **`pnpm test`:** 7 files, **50 tests passed** — plus new `styles-css.test.ts`
+  covering extended utilities (custom shadows/gradients/blur/position/z-index/
+  decoration/object-fit), conflict removal, box-shadow parse/build and CSS
+  copy/paste round-trips; library grouping/filter/search
   helpers, prop inference, class engine (incl. per-side spacing, corners,
   line-height, tracking, grid columns), guardrails, source/codegen, and real
   Eclipse integration (index, HomeCard `cn()` edit, Button cva scope, read-only
@@ -322,8 +359,14 @@ Latest verified run (2026-12-14, Windows, Node 22.23.2, real checkout):
     9px text blocks copy with a clear guardrail message;
   - four Eclipse files byte-identical before/after; zero page errors (expected
     thumbnail 409 fallbacks excluded).
-- **`pnpm build`:** passed — 4,587 modules; production UI **361.92 kB JS /
-  51.65 kB CSS** (100.64 kB / 9.63 kB gzip).
+- **Design features / copy-paste E2E (manual Playwright, 2026-12-15):** custom
+  box shadow fields emit `shadow-[…]` and change computed `box-shadow`; gradient
+  preset emits `bg-[image:linear-gradient(…)]`; blur/position/top/decoration
+  apply live; Copy CSS writes computed declarations; Paste CSS with 9
+  declarations applies 8 semantic edits in one step, reports skipped `cursor`,
+  and one Undo (`Undo apply 8 styles`) reverts them all.
+- **`pnpm build`:** passed — 4,590 modules; production UI **391.93 kB JS /
+  55.48 kB CSS** (108.93 kB / 10.19 kB gzip).
 - **Production path / Tauri:** see `docs/IMPLEMENTATION.md` §8 for the latest
   engine-served UI run and desktop-window result.
 
