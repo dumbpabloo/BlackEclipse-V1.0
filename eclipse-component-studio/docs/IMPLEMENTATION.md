@@ -879,5 +879,43 @@ first edit reinserted the legacy rule.
 
 - `pnpm typecheck` passed; `pnpm test` **7 files / 51 tests passed**;
   `pnpm verify` **39/39**.
-- `pnpm build` passed — 4,590 modules, **412.24 kB JS / 56.91 kB CSS**
-  (113.79 / 10.53 kB gzip); release Tauri exe rebuilt.
+- `pnpm build` passed — 4,590 modules, **414.89 kB JS / 57.46 kB CSS**
+  (114.59 / 10.59 kB gzip); release Tauri exe rebuilt.
+
+### 15.4 EmptyState screenshot case, edit feedback, reload-safe matching
+
+- The reported EmptyState case was real UX confusion, not a dropped API call:
+  the selected `Empty State Container` `div` has no direct text, all visible text
+  lives in child elements with their own `text-*` classes, and its border width
+  is `0px`; changing the container `Color` to near-white `#f4f4f4` and
+  `Border color` to `#3d3d3d` therefore had no visible pixels to change while
+  `Changes` showed 2. Fixes:
+  - DesignPanel computes descendants from `layers` (next entries with greater
+    depth until depth returns) and renders a hint under Typography → Color:
+    "Color applies to this element's own text. N nested elements keep their own
+    colors — select one to recolor it:" with up to 4 clickable layer chips
+    (`selectLayer`). Verified on EmptyState: hint present, selecting via Layers
+    and background edit `#223344` → computed `rgb(34, 51, 68)`.
+  - Border color: when a borderColor edit exists but effective border width is
+    0 (or style none), an amber notice appears with **Add 1px border** (or **Use
+    solid**) quick action. Verified `#ff00aa` + click → computed `1px solid
+    rgb(255, 0, 170)`.
+  - `store.editActive` emits a success toast `Applied <property> → <value>` (with
+    variant prefix if non-base), giving immediate confirmation even when a subtle
+    color change is visually masked.
+- Reload-safe preview matching (intermittent changes after HMR/Back-reopen):
+  - `store.syncPreview` now includes `classes: target.info.sourceClasses` on
+    `ecs:apply-classes` instructions and matches edited targets by instanceId
+    with anchor fallback.
+  - `preview/runtime.ts` validates a reused instanceId against the instruction
+    anchor (never applies to a stale/colliding id), then resolves elements by
+    source anchor + matching original class set (`elementsForAnchor`) and applies
+    to all matching identical instances; when not rendered yet it stores
+    `{className, style, classes}` in `pendingClassByAnchor` and applies to the
+    class-matched elements when they mount (`applyPendingClasses`). This fixes
+    repeated-anchor elements (e.g. 12 Button story instances) being missed or
+    updated on the wrong instance after a preview document reload.
+- Verification: `pnpm typecheck` passed; `pnpm test` **7 files / 51 passed**;
+  `pnpm verify` **39/39**; `pnpm build` passed — 4,590 modules,
+  **414.89 kB JS / 57.46 kB CSS** (114.59 / 10.59 kB gzip); release Tauri exe
+  rebuilt after stopping the running copy.
