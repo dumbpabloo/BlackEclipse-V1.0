@@ -77,3 +77,15 @@ describe('replyOwner', () => {
     expect(replyOwner(messages, null)).toBeUndefined();
   });
 });
+
+
+describe('buildContextPacket truncation honesty', () => {
+  it('marks a long member reply when its body is clipped', () => {
+    const packet = buildContextPacket({
+      groupName: 'Desk', members: ['Ana'], request: 'q', budgetChars: 8_000,
+      prior: [{ role: 'assistant', content: 'claim '.repeat(600), authorName: 'Ana' }],
+    });
+    expect(packet).toContain('… [truncated]');
+    expect(packet.length).toBeLessThan(3_000);
+  });
+});

@@ -34,15 +34,22 @@ pnpm desktop:shortcut
 ```
 
 This creates **Eclipse Component Studio** on your Desktop and in the Start menu.
-Double-click it: the launcher starts only the local services that are not already
-running (engine 4317, preview 4319, UI 4318 when using the debug shell), waits for
-them to answer, then opens the Studio window. Nothing needs to be typed.
+Double-click it: the hidden VBS launcher starts only the local services that are
+not already running (engine 4317, preview 4319, UI 4318 when using the debug
+shell) through `scripts/run-hidden.vbs` with hidden windows, and opens the Studio
+window immediately. **No terminal/console window appears** — the release shell
+gets `ECS_SERVICES_MANAGED=1`, so it does not spawn duplicate services. Nothing
+needs to be typed.
 
 While Studio is open, its Eclipse mark **spins** in the system tray and on the
-window/taskbar button (16-frame rotation at ~10 fps). Windows does not allow a
-taskbar button icon to run an arbitrary animation by itself, so the app updates
-the window icon and the tray icon from the desktop shell. Right-click the tray
-icon for **Open** / **Quit**; closing the window keeps the tray icon active.
+window/taskbar button: 24 pre-rendered frames rotating at ~22 fps (45 ms/frame),
+using the same dark rounded-square tile, inner ring, lime arc and dot as the
+static app icon (`scripts/make-spin-icons.mjs` → `src-tauri/icons/spin/`). The
+loading/boot screen shows **one** spinning `BrandMark` (no second spinner logo).
+Windows does not allow a taskbar button icon to run an arbitrary animation by
+itself, so the app updates the window icon and the tray icon from the desktop
+shell. Right-click the tray icon for **Open** / **Quit**; closing the window
+keeps the tray icon active.
 
 `pnpm dev` starts three local processes:
 
@@ -165,6 +172,70 @@ Clicking a card opens the **editor view** (not an inline expansion):
   card shows `N edits`, reopening the same card restores the edited component and
   preview without reloading the module, and opening a different target with
   pending edits asks before discarding them.
+- **Reload preview** reloads the current component (new cache-busted iframe and
+  session) or scenario and shows the latest Eclipse source; it no longer falls
+  into a missing-scenario route for component sessions.
+
+### Proper element names
+
+Layers, the selection tag in the preview, the Inspector header and the Changes
+target list use human-readable element names instead of raw utility-class
+strings:
+
+- Priority: `data-slot` (`select-trigger` → **Select Trigger**, `card-header` →
+  **Card Header**) → custom JSX component name (`Button`, `CardHeader`,
+  `StatTile`) → semantic class (`glass-card` → **Glass Card**, `glass-card-subtle`
+  → **Glass Card Subtle**, `tab-bar-*` → **Tab Bar**) → `aria-label`/`title` →
+  ARIA role (`menuitem` → **Menu Item**) → semantic HTML tag mapping (`button` →
+  **Button**, `h4` → **Heading 4**, `table` → **Table**, `td` → **Cell**) →
+  enclosing component prefix for generic hosts (`Markdown Container`,
+  `StatTile Text`).
+- The Babel preview anchor plugin stamps `data-ecs-component` plus
+  `data-ecs-owner` on Eclipse JSX (preview-only attributes, never written to
+  source). The Inspector badge uses the real rendered DOM tag (`button`, `td`,
+  `div`) and shows the owning component as a separate badge when it differs from
+  the element name.
+- Example Layers from the real Button showcase: `Button | Run analysis`,
+  `Button | Review`, `Button | Save draft`; DataTableBlock: `Container`,
+  `Heading 4`, `Glass Card Subtle`, `Table`, `Cell`; Markdown: `Markdown
+  Container`, `Text` — never `div.flex.items-center` or `label[label]`.
+
+### Loading performance (2026-12-15 QA)
+
+- **Desktop shortcut opens the window immediately without a terminal.**
+  `scripts/launch-window.mjs` starts preview/engine services through the hidden
+  `scripts/run-hidden.vbs` helper (SW_HIDE, waits only for the tiny helper to
+  launch each service, then exits), marks the release shell with
+  `ECS_SERVICES_MANAGED=1` so it does not spawn duplicates, and opens the Tauri
+  window right away. The embedded UI shows its BootScreen (single spinning
+  `BrandMark`) and `bootstrap()` retries the engine/catalog every 300 ms (~18 s
+  budget) while indexing completes. Measured cold shortcut launch: window
+  appeared in **~0.23 s** (previously ~5.1 s waiting for engine health); only the
+  Tauri window is visible on the desktop — no `cmd`/`node`/`wscript` console
+  window. Library was interactive once indexing finished.
+- **Preview module-graph prefetch:** `engine/module-prefetch.ts` walks emitted
+  Vite import graphs over loopback HTTP and warms the preview transform cache
+  without spawning a browser. `POST /api/prefetch` queues hovered/focused cards
+  and components clicked from Library (high priority); engine startup also warms
+  the top 16 popular component files in the background (low priority). Complex
+  components that previously took ~1.8 s on first open now mount in ~0.2–0.9 s
+  (`DataTableBlock` ~222 ms after hover; `Markdown` ~764–937 ms cold; `Label`
+  ~285 ms).
+- **Preview boot trimmed:** the preview harness no longer wraps routes in
+  `React.StrictMode` (halves dev effect/dynamic-import work), and `initRuntime`
+  announces `ecs:ready` only after the component's first painted stage (or
+  explicit error) instead of racing the module import. Release launcher starts
+  preview Vite without `--force`, reusing the optimized dependency cache.
+- **Reindex + live catalog refresh:** engine watches `Black-Eclipse-site/src`
+  (debounced 900 ms, `ECS_WATCH_SOURCE=0` disables) and quietly re-indexes on
+  source changes. Studio polls `/api/project` every 2.5 s (and on focus) and
+  refreshes catalog/components/index when the fingerprint changes; card image
+  URLs carry the new fingerprint so changed thumbnails refetch. Vite HMR already
+  reloads the open preview when its source module changes.
+- **Edits always stay in order:** session mutations (`selectTarget`, `editActive`,
+  `applyStyleEdits`, undo/redo/reset) are serialized through one promise chain
+  and stale responses are ignored if the session id changed, so rapid inspector
+  edits cannot overwrite each other with out-of-order responses.
 
 ### Inspector — the design controls
 
@@ -285,10 +356,11 @@ eclipse-component-studio/
     indexer.ts              one-pass TSX scan, cva groups, props, descriptions
     library-meta.ts         curated descriptions + truthful fallback
     thumbnails.ts           persistent Playwright batch pages, source-hash cache, negative cache
-    server.ts               API + thumbnail endpoints + warm queue + static dist
+    module-prefetch.ts      loopback Vite module-graph transform prefetch queue
+    server.ts               API + thumbnail/prefetch endpoints + source watcher + warm queue + static dist
     source.ts / class-engine.ts / guardrails.ts / codegen.ts / session.ts / tailwind-compile.ts
   shared/                   contracts + scenario manifest
-  tests/                    7 Vitest files (50 tests)
+  tests/                    7 Vitest files (51 tests)
   scripts/                  dev / start / Playwright verify
   src-tauri/                Tauri 2 desktop shell + flat icons
   docs/                     research, profile, plan, gallery plan, implementation, screenshots
@@ -304,6 +376,7 @@ All endpoints are on `http://127.0.0.1:4317`:
 | GET | `/api/catalog` | Index summary, components (with description, props, cvaGroups), scenarios |
 | POST | `/api/project/open` | Re-open / switch checkout (read-only) |
 | GET | `/api/thumbnail?file=&name=` or `?scenario=` | Cached real PNG or `409 {status:"unavailable"}` |
+| POST | `/api/prefetch` | Queue preview transform-cache warm for `{file}` (high priority) |
 | POST | `/api/session` | Start a scenario or `component:<file>#<Name>` session |
 | POST | `/api/session/:id/select` | Resolve a preview target via its source anchor |
 | POST | `/api/session/:id/edit` | Apply a semantic property edit |
@@ -327,7 +400,7 @@ pnpm verify         # terminal 2
 
 Latest verified run (2026-12-14/15, Windows, Node 22.23.2, real checkout):
 
-- **`pnpm test`:** 7 files, **50 tests passed** — plus new `styles-css.test.ts`
+- **`pnpm test`:** 7 files, **51 tests passed** — plus new `styles-css.test.ts`
   covering extended utilities (custom shadows/gradients/blur/position/z-index/
   decoration/object-fit), conflict removal, box-shadow parse/build and CSS
   copy/paste round-trips; library grouping/filter/search
@@ -365,8 +438,64 @@ Latest verified run (2026-12-14/15, Windows, Node 22.23.2, real checkout):
   apply live; Copy CSS writes computed declarations; Paste CSS with 9
   declarations applies 8 semantic edits in one step, reports skipped `cursor`,
   and one Undo (`Undo apply 8 styles`) reverts them all.
-- **`pnpm build`:** passed — 4,590 modules; production UI **391.93 kB JS /
-  55.48 kB CSS** (108.93 kB / 10.19 kB gzip).
+- **QA + fixes (2026-12-15):** release cold shortcut launch window **228 ms**
+  (previously ~5.1 s); preview Vite without `--force`; `Markdown` cold open
+  **764–937 ms** (was ~1805 ms), `DataTableBlock` **222 ms** after hover, `Label`
+  open **285 ms**, `Button` open **202 ms**; production UI served by the release
+  engine (`:4317`) opened `DataTableBlock` in 1.4 s cold (no hover), edit
+  reflected `0px → 22px`, and reported `Container | div | DataTableBlock`;
+  friendly Layers names (`Button | Run analysis`, `Glass Card Subtle`,
+  `Markdown Container`, `Heading 4`, `Cell`); rapid sequential edits
+  (padding 18 px + font size 17 px) both reflected and `Changes 2`; Reload
+  preview on a component returned in **381 ms** without a missing-scenario page.
+  `pnpm verify` re-run **39/39** after updating its Layers selector to
+  `Glass Card`.
+- **Polish QA (2026-12-15, later):** hidden-service launch verified on Windows
+  via EnumWindows — only the Tauri window is visible after opening the Desktop
+  shortcut; preview/engine ports 4317 + 4319 came up hidden. BootScreen DOM has
+  exactly **1 SVG** (`brand-mark-spin`, one logo) and no second spinner.
+  Spin-frame generator now emits **24 frames** on the dark rounded-square icon
+  tile (was 16 transparent arc frames at ~10 fps), played at 45 ms/frame.
+- **Live edit override, button text fix, Random + Reset all (2026-12-15):**
+  Eclipse's legacy `globals.css` pill rule (`button.bg-primary:not(...)` with
+  `!important` background/color/border-radius/box-shadow) was overriding the
+  Button component's `bg-primary text-primary-foreground` classes, making default
+  buttons render dark with **white text** and swallowing Inspector background /
+  text-color edits. The preview runtime now strips the generic
+  `button.bg-primary` / `a.bg-primary` parts of that legacy rule from both the
+  boot stylesheet and every regenerated preview CSS sheet (preview-only; source
+  untouched), and base Inspector edits are mirrored as inline `!important`
+  styles via `editsToInlineStyle` so legacy global rules can never hide a change.
+  Verified default Button now computes lime bg (`rgb(180, 255, 66)`) + black text
+  (`oklch(0 0 0)`); text-color edit → `rgb(255, 0, 0)` with inline
+  `color: rgb(255, 0, 0) !important`; after Reset all returns to black-on-lime.
+  Added **Random** mode (Sidebar item, Library toolbar button, TopBar shuffle
+  icon) that opens a random component respecting pending-edit confirmation, and
+  **Reset all edits** (TopBar trash icon + `POST /api/session/:id/resetall`).
+  `pnpm test` **7 files / 51 passed**; `pnpm verify` **39/39** (dynamic component
+  count + longer Glass Card wait so external checkout edits don't break it).
+- **Color editing clarity + layout overlap fixes (2026-12-15):** Inspector
+  `ColorField` now has two clear rows — token `<select>` (e.g. `Primary ·
+  primary`, `Muted text · muted-foreground`) and a second row with a native
+  swatch (commits on both `onInput` and `onChange`) plus an editable **hex/CSS
+  color text input** (`#rrggbb`, `rgb(...)`, `hsl(...)`, `oklch(...)`; Enter/blur
+  validates with `CSS.supports` and applies). Token computed colors like
+  `oklch(…)` resolve to the right swatch hex via canvas. QA verified: typing
+  `#ff8800` → computed `rgb(255, 136, 0)` with inline override; typing
+  `rgb(10, 20, 30)` background → computed `rgb(10, 20, 30)`; then selecting
+  token `primary` → `rgb(180, 255, 66)` (`var(--primary)` inline). Note an
+  Inspector edit applies to the selected element; if a nested child defines its
+  own `text-*` utility, select that child (preview or Layers) to change its
+  color. Layout overlaps fixed: TopBar converted to a 3-column grid with
+  responsive compaction (Back label/paths/width/fit hide at narrow widths) and
+  0 overlapping header controls measured at both **1480 px and 1180 px**
+  viewports; Inspector header badges now wrap instead of overflowing; Layers
+  popover always requests fresh layers from runtime plus a debounced
+  MutationObserver refresh so dynamic scenario layers stay current (fixes
+  intermittent `Glass Card` row misses). `pnpm test` **7 files / 51 passed**;
+  `pnpm verify` **39/39**.
+- **`pnpm build`:** passed — 4,590 modules; production UI **412.24 kB JS /
+  56.91 kB CSS** (113.79 kB / 10.53 kB gzip); release Tauri exe rebuilt.
 - **Production path / Tauri:** see `docs/IMPLEMENTATION.md` §8 for the latest
   engine-served UI run and desktop-window result.
 

@@ -418,24 +418,48 @@ def _from_result(definition: Any, strategy_id: str, version: str,
             outcome = "filled"
             action = "close"
     elif order:
-        if status in ("filled",):
+        # BrokerService returns lowercase normalized statuses ("filled",
+        # "placed", "rejected", "unknown"); preview/guardrail refusals keep
+        # uppercase ones. Normalize before mapping, and NEVER turn an uncertain
+        # or refused send into "working" (the old fallback did exactly that).
+        normalized = status.strip().lower()
+        if normalized == "filled":
             outcome = "filled"
-        elif status in ("placed", "working", "PLACED"):
+        elif normalized in ("placed", "working", "open", "accepted", "new", "pending"):
             outcome = "placed"
-        elif status in ("REFUSED", "REJECTED", "REJECTED_BY_BROKER"):
+        elif normalized in ("refused", "rejected", "rejected_by_broker"):
             outcome = "refused"
             code = "ORDER_REFUSED"
+            state = BLOCKED
+        elif normalized == "confirmation_required":
+            outcome = "refused"
+            code = "CONFIRMATION_REQUIRED"
+            state = BLOCKED
+        elif normalized == "cooling_off":
+            outcome = "refused"
+            code = "COOLING_OFF"
             state = BLOCKED
         elif result.get("dryRun"):
             outcome = "preview"
         else:
-            outcome = "placed"
+            # "unknown" (adapter failed after send) or any unrecognised status:
+            # report it as an unresolved failure, not a working order. BLOCKED
+            # means the engine does not auto-retry a possibly-sent order.
+            outcome = "failed"
+            code = "ORDER_STATUS_UNKNOWN"
+            state = BLOCKED
     elif risk and risk.get("allowed") is False:
         outcome = "refused"
         code = "RISK_REFUSED"
         state = BLOCKED
     elif action == "none":
         outcome = "none"
+    elif action == "close" and not closed and not order:
+        # An exit condition can be true while the bot is flat: there is nothing
+        # to close. That is a normal no-op, not "a position already exists".
+        outcome = "skipped"
+        code = "NO_OPEN_POSITION"
+        state = SKIPPED
     else:
         outcome = "skipped"
         code = "POSITION_ALREADY_OPEN"

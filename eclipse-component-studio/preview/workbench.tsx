@@ -9,6 +9,7 @@ interface WorkbenchProps {
   hints: ComponentPropHint[];
   propsInferred: boolean;
   thumbMode?: boolean;
+  onStageReady?: () => void;
 }
 
 type BoundaryState = { error: Error | null };
@@ -433,7 +434,7 @@ function renderBaseUiStory(file: string, exports?: Record<string, unknown>): Rea
   return null;
 }
 
-export function ComponentWorkbench({ componentName, file, moduleUrl, hints, propsInferred, thumbMode = false }: WorkbenchProps) {
+export function ComponentWorkbench({ componentName, file, moduleUrl, hints, propsInferred, thumbMode = false, onStageReady }: WorkbenchProps) {
   const [state, setState] = React.useState<{ Component: React.ComponentType<Record<string, unknown>> | null; exports: Record<string, unknown> | null; error: string | null; loading: boolean }>({ Component: null, exports: null, error: null, loading: true });
   const stageRef = React.useRef<HTMLDivElement>(null);
   const [emptyNote, setEmptyNote] = React.useState(false);
@@ -503,6 +504,14 @@ export function ComponentWorkbench({ componentName, file, moduleUrl, hints, prop
   const Component = state.Component;
   const fileTitle = file.split('/').pop() ?? file;
   const readyState = state.loading ? 'loading' : state.error || boundaryError ? 'error' : !stageChecked ? 'loading' : emptyNote ? 'empty' : 'ready';
+  const readyCallback = React.useRef(onStageReady);
+  readyCallback.current = onStageReady;
+  const announced = React.useRef(false);
+  React.useEffect(() => {
+    if (thumbMode || readyState === 'loading' || announced.current) return;
+    announced.current = true;
+    readyCallback.current?.();
+  }, [readyState, thumbMode]);
 
   if (thumbMode) {
     return (

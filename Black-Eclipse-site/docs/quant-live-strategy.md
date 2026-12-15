@@ -84,8 +84,10 @@ quality gate, the broker's own bars (`copy_rates`, forming bar dropped) are next
 Broker bars win whenever the gateway is missing or dirty; if neither source is
 clean the signal refuses with `DATA_QUALITY_BLOCKED` naming both reports. The
 quality gate treats intraday gaps spanning a Saturday/Sunday as the weekend
-market closure (not missing data) and rejects a series whose bar cadence is
-coarser than the requested interval.
+market closure (not missing data), treats short daily maintenance breaks around
+the UTC date boundary as `session_break` for non-crypto instruments (e.g. MT5
+XAUUSD 22:55?01:00 UTC), keeps crypto and active-hour gaps critical, and rejects
+a series whose bar cadence is coarser than the requested interval.
 
 ## Execution
 

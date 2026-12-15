@@ -65,6 +65,128 @@ def test_auto_launch_is_opt_in(sim, monkeypatch):
     assert sim.initialize_calls == 1
 
 
+def test_explicit_login_credentials_are_passed_to_initialize(sim, monkeypatch):
+    monkeypatch.setattr(mt5_module, "terminal_running", lambda path=None: True)
+    monkeypatch.setenv("MT5_TEST_PASSWORD", "s3cret-pw")
+    account = _adapter(
+        login="114826727", server="Demo-Server", credentialRef="MT5_TEST_PASSWORD"
+    ).account()
+    assert account["login"] == 114826727
+    kwargs = sim.initialize_kwargs[-1]
+    assert kwargs["path"] == "C:/MT5/terminal64.exe"
+    assert kwargs["login"] == 114826727
+    assert kwargs["password"] == "s3cret-pw"
+    assert kwargs["server"] == "Demo-Server"
+
+
+def test_vault_credential_and_json_secret_are_resolved(sim, monkeypatch):
+    import harness.trade.adapters.credentials as credentials_module
+
+    monkeypatch.setattr(mt5_module, "terminal_running", lambda path=None: True)
+    monkeypatch.setattr(
+        credentials_module, "_resolve_vault_secret", lambda name: "vault-pw"
+    )
+    _adapter(login="12345", credentialRef="secret://vault/mt5_brk_1").account()
+    assert sim.initialize_kwargs[-1]["password"] == "vault-pw"
+
+    monkeypatch.setenv(
+        "MT5_JSON_CRED",
+        '{"login": "555", "password": "json-pw", "server": "JSON-Server"}',
+    )
+    _adapter(credentialRef="MT5_JSON_CRED").account()
+    kwargs = sim.initialize_kwargs[-1]
+    assert kwargs["login"] == 555
+    assert kwargs["password"] == "json-pw"
+    assert kwargs["server"] == "JSON-Server"
+
+
+def test_bridge_secret_resolves_from_the_vault(monkeypatch):
+    import harness.trade.adapters.credentials as credentials_module
+    import harness.trade.adapters.mt4_bridge as bridge_module
+
+    monkeypatch.setattr(
+        credentials_module, "_resolve_vault_secret", lambda name: "vault-bridge-token"
+    )
+    # _resolve_secret now delegates to the shared resolver (vault + env refs).
+    assert bridge_module._resolve_secret(
+        {"bridgeSecretRef": "secret://vault/broker_brk_1"}
+    ) == "vault-bridge-token"
+
+
+def test_vault_ref_http_resolution_shape(monkeypatch):
+    import json
+    import urllib.request
+
+    import harness.trade.adapters.credentials as credentials_module
+
+    captured = {}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({"status": "OK", "value": "vault-pw"}).encode()
+
+    def fake_urlopen(request, timeout=None):
+        captured["url"] = request.full_url
+        captured["capability"] = json.loads(request.data.decode())["capability"]
+        captured["name"] = json.loads(request.data.decode())["params"]["name"]
+        captured["auth"] = request.get_header("Authorization")
+        return FakeResponse()
+
+    monkeypatch.setenv("HARNESS_CALLBACK_URL", "http://127.0.0.1:3999")
+    monkeypatch.setenv("CRON_SECRET", "op-token")
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    assert credentials_module.resolve_secret_value(
+        "secret://vault/broker_brk_1"
+    ) == "vault-pw"
+    assert captured["url"] == "http://127.0.0.1:3999/api/harness/data"
+    assert captured["capability"] == "broker_secret_resolve"
+    assert captured["name"] == "broker_brk_1"
+    assert captured["auth"] == "Bearer op-token"
+
+
+def test_terminal_path_is_optional_and_auto_discovered(tmp_path, monkeypatch):
+    import harness.trade.adapters.mt5_launch as launch_module
+
+    broker_dir = tmp_path / "MyBroker MT5"
+    broker_dir.mkdir()
+    exe = broker_dir / "terminal64.exe"
+    exe.write_text("stub", encoding="utf-8")
+    monkeypatch.setattr(launch_module, "_TERMINAL_CANDIDATES", ())
+    monkeypatch.setattr(launch_module.shutil, "which", lambda name: None)
+    monkeypatch.setenv("MT5_TERMINAL_PATH", "")
+    monkeypatch.setenv("BE_MT5_PATH", "")
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    monkeypatch.setenv("ProgramFiles(x86)", str(tmp_path / "missing"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "missing"))
+    # Blank path and a stale configured path both fall back to discovery.
+    assert launch_module.discover_terminal_path({}) == str(exe)
+    assert launch_module.discover_terminal_path({"terminalPath": "C:/nope/terminal64.exe"}) == str(exe)
+
+
+def test_login_without_server_reports_clear_server_hint(sim, monkeypatch):
+    monkeypatch.setattr(mt5_module, "terminal_running", lambda path=None: True)
+    monkeypatch.setenv("MT5_TEST_PASSWORD", "pw")
+    sim.disconnect = True  # initialize fails
+    with pytest.raises(AdapterUnavailable) as excinfo:
+        _adapter(login="114826727", credentialRef="MT5_TEST_PASSWORD").account()
+    assert excinfo.value.code == "MT5_SERVER_REQUIRED"
+    assert "server name" in excinfo.value.reason
+
+
+def test_login_without_password_is_a_named_refusal(sim, monkeypatch):
+    monkeypatch.setattr(mt5_module, "terminal_running", lambda path=None: True)
+    with pytest.raises(AdapterUnavailable) as excinfo:
+        _adapter(login="114826727").account()
+    assert excinfo.value.code == "MT5_PASSWORD_REQUIRED"
+    assert sim.initialize_calls == 0
+
+
 def test_launch_policy_is_a_persistable_boolean():
     config = validate_config({"autoLaunchTerminal": "false", "portable": "0"})
     assert config["autoLaunchTerminal"] is False

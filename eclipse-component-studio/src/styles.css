@@ -104,6 +104,19 @@ button:disabled {
   contain-intrinsic-size: auto 292px;
 }
 
+/* Boot screen uses one BrandMark spinner instead of a second loading ring. */
+.brand-mark-spin {
+  animation: brand-spin 1.35s linear infinite;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+@keyframes brand-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .ecs-iframe {
   border: 0;
   display: block;

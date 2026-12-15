@@ -155,20 +155,49 @@ function SelectField({
   );
 }
 
-function cssColorToHex(color: string): string {
-  if (!color) return '#000000';
-  const hex = /^#([0-9a-f]{6})$/i.exec(color.trim());
-  if (hex) return color.trim();
-  const short = /^#([0-9a-f]{3})$/i.exec(color.trim());
+function parseToHex(color: string): string | null {
+  const trimmed = color.trim();
+  const hex = /^#([0-9a-f]{6})$/i.exec(trimmed);
+  if (hex) return trimmed;
+  const short = /^#([0-9a-f]{3})$/i.exec(trimmed);
   if (short) return `#${short[1].split('').map((c) => c + c).join('')}`;
-  const rgb = /^rgba?\(([^)]+)\)$/i.exec(color.trim());
+  const rgb = /^rgba?\(([^)]+)\)$/i.exec(trimmed);
   if (rgb) {
     const parts = rgb[1].split(/[,\s/]+/).filter(Boolean).map(Number);
     if (parts.length >= 3 && parts.slice(0, 3).every((n) => Number.isFinite(n))) {
       return `#${parts.slice(0, 3).map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')).join('')}`;
     }
   }
+  return null;
+}
+
+function cssColorToHex(color: string): string {
+  if (!color) return '#000000';
+  const direct = parseToHex(color);
+  if (direct) return direct;
+  // Resolve oklch()/hsl()/named colors to a hex value for the native color swatch.
+  try {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#000000';
+      ctx.fillStyle = color;
+      const normalized = ctx.fillStyle;
+      const fromCanvas = parseToHex(String(normalized));
+      if (fromCanvas) return fromCanvas;
+    }
+  } catch {
+    // fall through
+  }
   return '#000000';
+}
+
+function isCssColor(value: string): boolean {
+  try {
+    if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') return CSS.supports('color', value);
+  } catch {
+    // fall through
+  }
+  return /^#|^(rgb|hsl|oklch|oklab|lab|lch|color)\(/i.test(value) || /^[a-z]+$/i.test(value);
 }
 
 function ColorField({
@@ -190,10 +219,38 @@ function ColorField({
 }) {
   const activeToken = tokenValue.startsWith('token:') ? tokenValue.slice(6).split('/')[0] : '';
   const hex = tokenValue && !tokenValue.startsWith('token:') ? cssColorToHex(tokenValue) : cssColorToHex(computedColor);
+  const [draft, setDraft] = React.useState(hex);
+  const lastSent = React.useRef(hex);
+  React.useEffect(() => {
+    setDraft(hex);
+    lastSent.current = hex;
+  }, [hex, activeToken]);
+  const commitPicker = (value: string) => {
+    if (value === lastSent.current) return;
+    lastSent.current = value;
+    onCustom(value);
+  };
+  const commitDraft = () => {
+    const raw = draft.trim();
+    if (!raw) {
+      setDraft(hex);
+      return;
+    }
+    const candidate = /^[0-9a-f]{3}$|^[0-9a-f]{6}$/i.test(raw) ? `#${raw}` : raw;
+    if (!isCssColor(candidate)) {
+      setDraft(hex);
+      return;
+    }
+    setDraft(candidate);
+    if (candidate.toLowerCase() !== hex.toLowerCase()) {
+      lastSent.current = candidate;
+      onCustom(candidate);
+    }
+  };
   return (
-    <div className="flex items-center gap-2">
-      <FieldLabel>{label}</FieldLabel>
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <FieldLabel>{label}</FieldLabel>
         <select
           disabled={disabled}
           aria-label={`${label} token`}
@@ -210,16 +267,37 @@ function ColorField({
             </option>
           ))}
         </select>
-        <label className="relative h-8 w-8 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-studio-border bg-studio-panel" title={`Custom color (${hex})`}>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <label className="relative h-7 w-7 shrink-0 cursor-pointer overflow-hidden rounded-md border border-studio-border bg-studio-panel" title={`Pick a custom ${label.toLowerCase()} (${hex})`}>
           <input
             type="color"
             disabled={disabled}
             value={hex}
-            onChange={(event) => onCustom(event.target.value)}
+            onInput={(event) => commitPicker(event.currentTarget.value)}
+            onChange={(event) => commitPicker(event.currentTarget.value)}
             className="h-full w-full cursor-pointer"
             aria-label={`${label} custom color`}
           />
         </label>
+        <input
+          type="text"
+          aria-label={`${label} hex value`}
+          disabled={disabled}
+          value={draft}
+          placeholder="#rrggbb / rgb(...) / oklch(...)"
+          title="Type any CSS color (hex, rgb, hsl, oklch) and press Enter or click away to apply"
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commitDraft}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+          }}
+          className={cx(
+            'h-7 min-w-0 flex-1 rounded-md border bg-studio-panel px-2 font-mono-ui text-[10.5px] text-studio-text outline-none transition-colors placeholder:text-studio-dim/70 focus:border-studio-accent/55',
+            disabled ? 'border-studio-border-soft opacity-50' : 'border-studio-border hover:border-[#323946]',
+          )}
+        />
+        <span className="shrink-0 text-[9.5px] text-studio-dim">custom</span>
       </div>
     </div>
   );
@@ -295,7 +373,30 @@ function DesignPanel({ target, computed, tokens, disabled }: { target: TargetSta
   const variant = useStudio((s) => s.variant);
   const setVariant = useStudio((s) => s.setVariant);
   const editActive = useStudio((s) => s.editActive);
+  const layers = useStudio((s) => s.layers);
+  const selectLayer = useStudio((s) => s.selectLayer);
   const info = target.info;
+  const selectedLayerIndex = layers.findIndex((layer) => layer.instanceId === info.instanceId && layer.anchor === info.anchor);
+  const descendants = React.useMemo(() => {
+    if (selectedLayerIndex < 0) return [];
+    const baseDepth = layers[selectedLayerIndex].depth;
+    const list = [];
+    for (let index = selectedLayerIndex + 1; index < layers.length; index += 1) {
+      if (layers[index].depth <= baseDepth) break;
+      list.push(layers[index]);
+    }
+    return list;
+  }, [layers, selectedLayerIndex]);
+  const baseDepth = selectedLayerIndex >= 0 ? layers[selectedLayerIndex].depth : 0;
+  const childSuggestions = descendants.length > 0 ? [...descendants].sort((a, b) => a.depth - b.depth).slice(0, 4) : [];
+  const borderColorEdit = (() => {
+    const edit = target.edits.find((item) => item.property === 'borderColor' && (item.variant ?? '') === variant);
+    return Boolean(edit);
+  })();
+  const widthEdit = target.edits.find((item) => item.property === 'borderWidth' && (item.variant ?? '') === variant);
+  const borderVisible = widthEdit ? Number.parseFloat(widthEdit.value) > 0 : variant !== '' ? true : (computed?.borderTopWidth ?? 0) > 0;
+  const styleEdit = target.edits.find((item) => item.property === 'borderStyle' && (item.variant ?? '') === variant);
+  const borderStyleVisible = styleEdit ? styleEdit.value !== 'none' && styleEdit.value !== 'hidden' : (computed?.borderStyle ?? 'solid') !== 'none';
 
   const editFor = (property: PropertyKey): EditSpec | undefined => target.edits.find((edit) => edit.property === property && (edit.variant ?? '') === variant);
   const commit = (property: PropertyKey) => (value: string) => {
@@ -517,6 +618,26 @@ function DesignPanel({ target, computed, tokens, disabled }: { target: TargetSta
           </div>
         </div>
         <ColorField label="Color" tokenValue={editFor('textColor')?.value ?? ''} computedColor={computed?.color ?? '#ffffff'} tokens={tokens} disabled={disabled} onToken={(name) => void editActive('textColor', `token:${name}`, variant || undefined)} onCustom={(hex) => void editActive('textColor', hex, variant || undefined)} />
+        {descendants.length > 0 ? (
+          <div className="rounded-lg border border-studio-border-soft bg-[#0c0e11] px-2.5 py-2 text-[10px] leading-relaxed text-studio-dim">
+            <span className="text-studio-muted">Color applies to this element's own text.</span> {descendants.length} nested element{descendants.length === 1 ? '' : 's'} keep their own colors — select one to recolor it:
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {childSuggestions.map((layer) => (
+                <button
+                  key={layer.instanceId}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => selectLayer(layer.instanceId)}
+                  title={layer.text ? `${layer.label} · ${layer.text}` : layer.label}
+                  className="h-5 max-w-[118px] truncate rounded border border-studio-border bg-studio-panel px-1.5 text-[9.5px] text-studio-muted transition-colors hover:border-studio-accent/35 hover:text-studio-text disabled:opacity-50"
+                >
+                  {layer.label}
+                </button>
+              ))}
+              {descendants.length > childSuggestions.length ? <span className="px-1 text-[9.5px] text-studio-dim">+{descendants.length - childSuggestions.length} more in Layers</span> : null}
+            </div>
+          </div>
+        ) : null}
         <div className="grid grid-cols-2 gap-2">
           <SelectField
             label="Style"
@@ -601,6 +722,21 @@ function DesignPanel({ target, computed, tokens, disabled }: { target: TargetSta
           />
         </div>
         <ColorField label="Border color" tokenValue={editFor('borderColor')?.value ?? ''} computedColor={computed?.borderColor ?? '#2a2a2e'} tokens={tokens} disabled={disabled} onToken={(name) => void editActive('borderColor', `token:${name}`, variant || undefined)} onCustom={(hex) => void editActive('borderColor', hex, variant || undefined)} />
+        {borderColorEdit && (!borderVisible || !borderStyleVisible) ? (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-[rgba(255,200,87,0.22)] bg-[rgba(255,200,87,0.06)] px-2.5 py-2 text-[10px] leading-relaxed text-[#ffe1a6]">
+            <span>{!borderStyleVisible ? 'Border style is none, so the color is not visible yet.' : 'Border width is 0px, so the color is not visible yet.'}</span>
+            <button
+              type="button"
+              onClick={() => {
+                if (!borderStyleVisible) void editActive('borderStyle', 'solid', variant || undefined);
+                if (!borderVisible) void editActive('borderWidth', '1px', variant || undefined);
+              }}
+              className="h-6 shrink-0 rounded-md border border-[rgba(255,200,87,0.3)] px-2 text-[10px] font-medium text-[#ffe1a6] transition-colors hover:bg-white/5"
+            >
+              {!borderStyleVisible ? 'Use solid' : 'Add 1px border'}
+            </button>
+          </div>
+        ) : null}
         <div className="mb-1 pt-1.5 text-[10px] font-medium text-studio-dim">Radius</div>
         <NumField label="All" value={num('borderRadius', computed?.borderRadius)} placeholder={placeholder('borderRadius', computed?.borderRadius)} disabled={disabled} onCommit={commit('borderRadius')} title="rounded-*; derived from Eclipse --radius" />
         <div className="grid grid-cols-2 gap-2">
@@ -870,7 +1006,7 @@ function InspectorEmpty() {
       </div>
       <p className="text-[13px] font-medium text-studio-text">Select a component</p>
       <p className="mt-1.5 max-w-[240px] text-[11px] leading-relaxed text-studio-muted">
-        Open Components on the left to mount any exported Eclipse component live, then click any element in the preview or Layers tree.
+        Open any card from the Library to mount an exported Eclipse component live, then click an element in the preview or Layers tree.
       </p>
       <div className="mt-5 w-full space-y-2 text-left">
         {[
@@ -926,13 +1062,14 @@ export function Inspector() {
       {/* Target header */}
       <div className="shrink-0 border-b border-studio-border-soft px-4 pb-3 pt-3">
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-studio-border bg-studio-raised text-studio-accent">
                 <Cube size={11} />
               </span>
-              <span className="truncate text-[13px] font-semibold text-studio-text">{info.componentName ?? info.tag}</span>
+              <span className="min-w-0 truncate text-[13px] font-semibold text-studio-text">{info.displayName ?? info.componentName ?? info.tag.charAt(0).toUpperCase() + info.tag.slice(1)}</span>
               <Badge tone="neutral">{info.tag}</Badge>
+              {info.componentName && info.componentName !== info.displayName ? <Badge tone="blue">{info.componentName}</Badge> : null}
               {info.context ? <Badge tone="blue">{info.context.variant} / {info.context.size}</Badge> : null}
             </div>
             <p className="mt-1.5 truncate font-mono-ui text-[10px] text-studio-muted" title={`${info.file}:${info.line}:${info.column}`}>

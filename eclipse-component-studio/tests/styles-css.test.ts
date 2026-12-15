@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyEditsToClasses, generateUtility, type ClassConfig } from '../engine/class-engine';
-import { buildBoxShadow, computedStyleToCss, cssToEdits, parseBoxShadow } from '../src/styles-css';
+import { buildBoxShadow, computedStyleToCss, cssToEdits, editsToInlineStyle, parseBoxShadow } from '../src/styles-css';
 import type { ComputedStyle } from '../src/types';
 
 const config: ClassConfig = { spacingPx: 4.32, radiusPx: 9.6 };
@@ -196,6 +196,42 @@ describe('styles-css copy/paste helpers', () => {
     expect(byProp.zIndex).toBe('10');
     expect(byProp.opacity).toBe('85');
     expect(parsed.skipped).toHaveLength(0);
+  });
+
+  it('maps base edits to inline !important overrides and skips variant edits', () => {
+    const style = editsToInlineStyle([
+      { property: 'paddingTop', value: '20' },
+      { property: 'paddingX', value: '12px' },
+      { property: 'backgroundColor', value: '#0000ff' },
+      { property: 'textColor', value: 'token:primary' },
+      { property: 'boxShadow', value: '0 8px 24px rgba(0, 0, 0, 0.35)' },
+      { property: 'borderRadius', value: 'full' },
+      { property: 'backgroundImage', value: 'linear-gradient(90deg, #f00, #00f)' },
+      { property: 'opacity', value: '50' },
+      { property: 'top', value: '-10px' },
+      { property: 'fontSize', value: '17' },
+      { property: 'borderStyle', value: 'dashed' },
+      { property: 'textColor', value: '#ff0000', variant: 'hover' },
+      { property: 'width', value: '' },
+    ]);
+    expect(style).toMatchObject({
+      'padding-top': '20px',
+      'padding-left': '12px',
+      'padding-right': '12px',
+      'background-color': '#0000ff',
+      color: 'var(--primary)',
+      'box-shadow': '0 8px 24px rgba(0, 0, 0, 0.35)',
+      'border-radius': '9999px',
+      'background-image': 'linear-gradient(90deg, #f00, #00f)',
+      opacity: '0.5',
+      top: '-10px',
+      'font-size': '17px',
+      'border-style': 'dashed',
+    });
+    expect(style).not.toHaveProperty('width');
+    expect(style).not.toHaveProperty('color-mix');
+    expect(editsToInlineStyle([{ property: 'boxShadow', value: 'lg' }])['box-shadow']).toBe('var(--shadow-lg)');
+    expect(editsToInlineStyle([{ property: 'backgroundColor', value: 'token:primary/50' }])['background-color']).toBe('color-mix(in oklab, var(--primary) 50%, transparent)');
   });
 
   it('ignores unsupported filter values and reverts to clearable keywords', () => {
