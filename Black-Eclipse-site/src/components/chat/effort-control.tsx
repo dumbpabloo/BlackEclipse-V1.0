@@ -82,7 +82,7 @@ export function EffortControl({ value, index, onIndexChange, disabled = false }:
         title={`Effort: ${selected.label}${isOverride ? "" : " (Auto)"} — set thinking for this question`}
         aria-label="Reasoning effort for this question"
         className={cn(
-          "relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 h-7 rounded-full border text-xs font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default",
+          "composer-effort-trigger relative inline-flex shrink-0 items-center gap-1.5 px-2.5 sm:px-3 py-1 h-7 rounded-full border text-xs font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default",
           // Ultra gets a live energy skin on the PILL itself, so the effect is
           // visible at rest (the popover that carries it closes on pick).
           ultra
@@ -107,8 +107,8 @@ export function EffortControl({ value, index, onIndexChange, disabled = false }:
         <span className="relative">
           <EnergyBrain size={13} />
         </span>
-        <span className="relative hidden max-w-[76px] truncate sm:inline">{selected.label}</span>
-        <ChevronDown size={13} className="relative hidden shrink-0 opacity-70 sm:block" />
+        <span className="composer-effort-label relative hidden max-w-[76px] truncate sm:inline">{selected.label}</span>
+        <ChevronDown size={13} className="composer-effort-chevron relative hidden shrink-0 opacity-70 sm:block" />
       </PopoverPrimitive.Trigger>
 
       <PopoverPrimitive.Portal>

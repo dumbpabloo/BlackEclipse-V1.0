@@ -62,10 +62,10 @@ export function ModelSelector({ state }: { state: ChatModelState }) {
     <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
       <DropdownMenuTrigger
         title={`Model: ${state.displayModel || "default"} · provider ${state.providerLabel}`}
-        className="inline-flex min-w-0 items-center gap-1.5 px-2.5 py-1 h-7 max-w-none sm:max-w-[180px] sm:px-3 rounded-full bg-accent/25 border border-border/25 text-muted-foreground hover:text-foreground hover:border-border/40 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer"
+        className="composer-model-trigger inline-flex min-w-0 shrink items-center gap-1.5 px-2.5 py-1 h-7 max-w-none sm:max-w-[180px] sm:px-3 rounded-full bg-accent/25 border border-border/25 text-muted-foreground hover:text-foreground hover:border-border/40 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer"
       >
-        <ProviderLogo provider={logoProvider} size={13} className="text-primary" />
-        <span className="hidden min-w-0 truncate font-mono sm:inline">{label}</span>
+        <ProviderLogo provider={logoProvider} size={13} className="shrink-0 text-primary" />
+        <span className="composer-model-label hidden min-w-0 truncate font-mono sm:inline">{label}</span>
         <ChevronDown size={13} className="shrink-0 opacity-70" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1.5rem)]">
