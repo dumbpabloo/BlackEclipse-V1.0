@@ -892,7 +892,7 @@ export function ChatInput({
           avatars={mentionAvatars}
         />
       )}
-      <form ref={formRef} onSubmit={handleSubmit} aria-busy={busy} data-voice={voiceActive ? 'active' : undefined} data-shell={shellMode ? 'active' : undefined} className={cn('relative flex flex-col w-full glass-composer border rounded-3xl px-1.5 sm:px-3 py-1.5 shadow-lg shadow-black/20 transition-colors overflow-visible', shellMode ? 'border-primary/45' : 'border-white/10 dark:border-white/5 focus-within:border-primary')}>
+      <form ref={formRef} onSubmit={handleSubmit} aria-busy={busy} data-voice={voiceActive ? 'active' : undefined} data-shell={shellMode ? 'active' : undefined} className={cn('chat-composer relative flex flex-col w-full min-w-0 glass-composer border rounded-3xl px-1.5 sm:px-3 py-1.5 shadow-lg shadow-black/20 transition-colors overflow-visible', shellMode ? 'border-primary/45' : 'border-white/10 dark:border-white/5 focus-within:border-primary')}>
         <div className={cn('relative', voiceActive && 'h-[84px]')}>
           {shellMode && (
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0 px-2 pt-1.5 font-mono text-[10px] tracking-wide text-primary/80">
@@ -997,7 +997,7 @@ export function ChatInput({
             </DropdownMenuContent>
           </DropdownMenu>
           )}
-          <div className="flex min-w-0 shrink-0 items-center justify-end gap-1 sm:gap-2">
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
             {!voiceActive && (
               <>
                 {modelState ? (
@@ -1025,7 +1025,7 @@ export function ChatInput({
             <VoiceInputButtonView
               voice={voice}
               onStart={captureVoiceSelection}
-              className="h-8 w-8"
+              className="h-8 w-8 shrink-0"
             />
             {!voiceActive && (busy ? (
               <div className="flex items-center gap-1.5">
