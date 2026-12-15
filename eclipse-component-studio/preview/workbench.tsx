@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ComponentPropHint } from '../shared/types';
 import { refreshRuntimeLayers } from './runtime';
+import { renderChartStory } from './chart-stories';
 
 interface WorkbenchProps {
   componentName: string;
@@ -234,6 +235,8 @@ export function renderStory(
   const B = Component as React.ComponentType<Record<string, unknown> & { children?: React.ReactNode }>;
   const baseUiStory = renderBaseUiStory(file, exports);
   if (baseUiStory) return baseUiStory;
+  const chartStory = renderChartStory(componentName, file, Component as AnyComponent);
+  if (chartStory) return chartStory;
   if (file === 'src/components/ui/button.tsx') {
     return (
       <div className="flex w-full max-w-[470px] flex-col gap-4">

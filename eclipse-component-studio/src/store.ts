@@ -329,6 +329,20 @@ export const useStudio = create<StudioState>((set, get) => ({
 
   openComponent(component) {
     const state = get();
+    if (component.mlFigure) {
+      const scenarioId = component.mlScenarioId ?? `ml/charts/${component.mlFigure}`;
+      const same = state.session && state.scenarioId === scenarioId && !state.componentName;
+      if (same) {
+        set({ view: 'editor', editorReturnView: 'library', layersOpen: false, inspectorTab: 'design' });
+        return;
+      }
+      if (state.session && state.session.totalEdits > 0) {
+        set({ pendingScenario: scenarioId, pendingComponent: null });
+        return;
+      }
+      void state.loadScenario(scenarioId);
+      return;
+    }
     const same = state.session && state.componentName === component.name && state.componentFile === component.file;
     if (same) {
       set({ view: 'editor', editorReturnView: 'library', layersOpen: false, inspectorTab: 'design' });

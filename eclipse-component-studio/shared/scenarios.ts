@@ -1,4 +1,6 @@
 import type { ScenarioSummary } from './types';
+import { ML_CHART_DEFINITIONS } from './ml-charts';
+import { PYTHON_CHART_GROUPS, PYTHON_CHART_KIND_DEFINITIONS, QUANT_CHART_DEFINITIONS } from './python-charts';
 
 export const SCENARIOS: ScenarioSummary[] = [
   {
@@ -36,6 +38,27 @@ export const SCENARIOS: ScenarioSummary[] = [
     description: 'Real Input and Button controls in a compact form panel, including muted/disabled states.',
     components: ['Input', 'Button', 'Card'],
   },
+  ...ML_CHART_DEFINITIONS.map((definition) => ({
+    id: definition.scenarioId,
+    title: definition.title,
+    group: 'Machine Learning Charts',
+    description: definition.description,
+    components: ['ResponseChart', 'PythonChart'],
+  })),
+  ...QUANT_CHART_DEFINITIONS.map((definition) => ({
+    id: definition.scenarioId,
+    title: definition.title,
+    group: PYTHON_CHART_GROUPS.quant,
+    description: definition.description,
+    components: ['ResponseChart', 'PythonChart'],
+  })),
+  ...PYTHON_CHART_KIND_DEFINITIONS.map((definition) => ({
+    id: definition.scenarioId,
+    title: definition.title,
+    group: PYTHON_CHART_GROUPS.kinds,
+    description: definition.description,
+    components: ['ResponseChart', 'PythonChart'],
+  })),
 ];
 
 export const SCENARIO_IDS = SCENARIOS.map((s) => s.id);

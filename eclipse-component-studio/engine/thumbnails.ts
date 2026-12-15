@@ -5,7 +5,7 @@ import path from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import type { ProjectIndex } from './indexer';
 
-const THUMB_VERSION = '7';
+const THUMB_VERSION = '18';
 const VIEWPORT = { width: 560, height: 350 };
 const MAX_CONCURRENT = Math.min(8, Math.max(1, Number(process.env.ECS_THUMB_CONCURRENCY || 4)));
 
@@ -128,7 +128,7 @@ export class ThumbnailService {
       page.waitForFunction(
         () => typeof (window as unknown as { __ecsThumbBatch?: unknown }).__ecsThumbBatch === 'function',
         undefined,
-        { timeout: 7_000 },
+        { timeout: 12_000 },
       );
     try {
       await page.goto(`${this.previewBase}/?batch=1`, { waitUntil: 'domcontentloaded', timeout: 20_000 });
@@ -254,9 +254,52 @@ export class ThumbnailService {
     const browser = await this.ensureBrowser();
     const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 2 });
     try {
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25_000 });
-      await page.locator('[data-ecs-thumb-stage], [data-ecs-source]').first().waitFor({ timeout: 15_000 });
-      await page.waitForTimeout(350);
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+      const readySelector = '[data-ecs-thumb-stage], [data-ecs-source]';
+      try {
+        await page.locator(readySelector).first().waitFor({ timeout: 30_000 });
+      } catch {
+        // Vite's first cold compile can exceed one wait window; reload once on the
+        // warmed server instead of caching a false negative for the scenario.
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 45_000 });
+        await page.locator(readySelector).first().waitFor({ timeout: 30_000 });
+      }
+      const chartKind = await page
+        .locator('[data-ecs-chart-preview]')
+        .first()
+        .getAttribute('data-ecs-chart-preview', { timeout: 1_000 })
+        .catch(() => null);
+      if (chartKind) {
+        await page
+          .waitForFunction(
+            (kind) => {
+              const host = document.querySelector('[data-ecs-chart-preview]');
+              if (!host) return true;
+              if (kind === 'plotly') {
+                return (
+                  Boolean(host.querySelector('[data-testid="chart-view-controls"]')) ||
+                  Boolean(host.querySelector('.js-plotly-plot')) ||
+                  /chart library is unavailable/i.test(host.textContent ?? '')
+                );
+              }
+              if (kind === 'python' || kind === 'echarts' || kind === 'canvas') {
+                const img = host.querySelector('img[data-testid="python-chart-image"]') as HTMLImageElement | null;
+                const canvas = host.querySelector('canvas') as HTMLCanvasElement | null;
+                return Boolean(
+                  (img && img.complete && img.naturalWidth > 0) ||
+                    (canvas && canvas.width > 0 && canvas.height > 0),
+                );
+              }
+              return true;
+            },
+            chartKind,
+            { timeout: 20_000 },
+          )
+          .catch(() => undefined);
+        await page.waitForTimeout(chartKind === 'plotly' ? 320 : 220);
+      } else {
+        await page.waitForTimeout(350);
+      }
       const buffer = await page.screenshot({ type: 'png', animations: 'disabled' });
       return { status: 'ok', buffer, contentType: 'image/png', cached: false };
     } finally {

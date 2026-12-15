@@ -74,27 +74,33 @@ export function GalleryCard({ entry, editedCount, active }: { entry: LibraryEntr
   const [copied, setCopied] = React.useState(false);
   const copyTimer = React.useRef<number | null>(null);
   const prefetched = React.useRef(false);
+  const isMlChart = Boolean(entry.mlFigure);
   const warmPreview = () => {
-    if (prefetched.current) return;
+    if (prefetched.current || isMlChart) return;
     prefetched.current = true;
     prefetchComponentFile(entry.file);
   };
   React.useEffect(() => () => {
     if (copyTimer.current) window.clearTimeout(copyTimer.current);
   }, []);
-  const badge = cvaBadge(entry) ?? propBadge(entry);
-  const thumbUrl = apiUrl(`/thumbnail?file=${encodeURIComponent(entry.file)}&name=${encodeURIComponent(entry.name)}&v=${encodeURIComponent(fingerprint)}`);
+  const badge = isMlChart ? 'Python chart' : cvaBadge(entry) ?? propBadge(entry);
+  const mlScenarioId = entry.mlScenarioId ?? (entry.mlFigure ? `ml/charts/${entry.mlFigure}` : null);
+  const thumbUrl = isMlChart && mlScenarioId
+    ? apiUrl(`/thumbnail?scenario=${encodeURIComponent(mlScenarioId)}&v=${encodeURIComponent(fingerprint)}`)
+    : apiUrl(`/thumbnail?file=${encodeURIComponent(entry.file)}&name=${encodeURIComponent(entry.name)}&v=${encodeURIComponent(fingerprint)}`);
   const importLine = buildImportStatement(entry);
+  const copyPayload = isMlChart ? entry.mlFigure ?? entry.name : importLine;
+  const copyHint = isMlChart ? `Copy Python figure name: ${copyPayload}` : `Copy import: ${importLine}`;
 
   const copy = async (event: React.MouseEvent) => {
     event.stopPropagation();
-    const ok = await copyText(importLine);
+    const ok = await copyText(copyPayload);
     if (!ok) {
       notify('Clipboard access was blocked by the browser.', 'error');
       return;
     }
     setCopied(true);
-    notify(`Copied import for ${entry.name}`, 'success');
+    notify(isMlChart ? `Copied Python figure "${copyPayload}"` : `Copied import for ${entry.name}`, 'success');
     if (copyTimer.current) window.clearTimeout(copyTimer.current);
     copyTimer.current = window.setTimeout(() => setCopied(false), 1800);
   };
@@ -122,8 +128,8 @@ export function GalleryCard({ entry, editedCount, active }: { entry: LibraryEntr
         <Thumb src={thumbUrl} alt={`${entry.name} preview`} label={`${entry.name} · ${entry.file.replace('src/components/', '')}`} />
         <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-md bg-[rgba(10,11,13,0.72)] px-1.5 py-1 text-[10px] font-medium text-studio-muted backdrop-blur-sm">
-            <span className={cx('h-1.5 w-1.5 rounded-full', entry.kind === 'primitive' ? 'bg-studio-accent' : entry.kind === 'screen' ? 'bg-studio-blue' : 'bg-studio-dim')} />
-            {kindLabel(entry.kind)}
+            <span className={cx('h-1.5 w-1.5 rounded-full', isMlChart ? 'bg-studio-blue' : entry.kind === 'primitive' ? 'bg-studio-accent' : entry.kind === 'screen' ? 'bg-studio-blue' : 'bg-studio-dim')} />
+            {isMlChart ? 'Python chart' : kindLabel(entry.kind)}
           </span>
           <span className="flex items-center gap-1">
             {editedCount > 0 && active ? <span className="rounded-md bg-[rgba(163,255,74,0.14)] px-1.5 py-1 text-[10px] font-medium text-studio-accent">{editedCount} edit{editedCount === 1 ? '' : 's'}</span> : null}
@@ -143,8 +149,8 @@ export function GalleryCard({ entry, editedCount, active }: { entry: LibraryEntr
         <button
           type="button"
           onClick={(event) => void copy(event)}
-          title={`Copy import: ${importLine}`}
-          aria-label={`Copy import for ${entry.name}`}
+          title={copyHint}
+          aria-label={isMlChart ? `Copy Python figure name for ${entry.name}` : `Copy import for ${entry.name}`}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-studio-border-soft text-studio-dim transition-colors hover:border-studio-border hover:bg-studio-raised hover:text-studio-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-studio-accent/50"
         >
           {copied ? <Check size={14} className="text-studio-accent" /> : <Copy size={14} />}
@@ -152,8 +158,12 @@ export function GalleryCard({ entry, editedCount, active }: { entry: LibraryEntr
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-2 px-0.5">
-        <span className="truncate font-mono-ui text-[10px] text-studio-dim" title={`${entry.file}:${entry.line}`}>{entry.file.replace('src/components/', '')}</span>
-        <span className="shrink-0 font-mono-ui text-[10px] tabular-nums text-studio-dim" title="JSX usages counted across src/">{entry.usageCount}× used</span>
+        <span className="truncate font-mono-ui text-[10px] text-studio-dim" title={isMlChart ? `${entry.file} · ${entry.mlFigure}` : `${entry.file}:${entry.line}`}>
+          {isMlChart ? `${entry.file} · ${entry.mlFigure}` : entry.file.replace('src/components/', '')}
+        </span>
+        <span className="shrink-0 font-mono-ui text-[10px] tabular-nums text-studio-dim" title={isMlChart ? 'Computed by the Python ML Figure Kit' : 'JSX usages counted across src/'}>
+          {isMlChart ? 'Python computed' : `${entry.usageCount}× used`}
+        </span>
       </div>
     </article>
   );

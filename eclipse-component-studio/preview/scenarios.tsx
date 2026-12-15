@@ -19,6 +19,9 @@ import {
   Pill,
   StatTile,
 } from '@/components/screens/dashboard/home-primitives';
+import { ML_CHART_DEFINITIONS } from '../shared/ml-charts';
+import { PYTHON_CHART_KIND_DEFINITIONS, QUANT_CHART_DEFINITIONS } from '../shared/python-charts';
+import { MlChartScenario } from './ml-chart-scenarios';
 
 function ScenarioHeader({ title, note }: { title: string; note: string }) {
   return (
@@ -288,4 +291,12 @@ export const SCENARIO_COMPONENTS: Record<string, React.ComponentType> = {
   'primitives/buttons': ButtonShowcase,
   'primitives/cards-tabs': CardsAndTabs,
   'primitives/inputs': InputsAndActions,
+  ...Object.fromEntries(
+    [...ML_CHART_DEFINITIONS, ...QUANT_CHART_DEFINITIONS, ...PYTHON_CHART_KIND_DEFINITIONS].map((definition) => [
+      definition.scenarioId,
+      function MlChartScenarioRoute() {
+        return <MlChartScenario definition={definition} />;
+      },
+    ]),
+  ),
 };
