@@ -253,6 +253,20 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
         json(res, 200, await sessions.edit(id, edit));
         return true;
       }
+      if (method === 'POST' && action === 'edits') {
+        const body = await readJson(req);
+        if (!Array.isArray(body.edits)) throw new Error('edits must be an array');
+        const edits: EditSpec[] = body.edits.map((raw) => {
+          const item = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+          return {
+            property: item.property as EditSpec['property'],
+            value: typeof item.value === 'string' ? item.value : String(item.value ?? ''),
+            variant: typeof item.variant === 'string' && item.variant ? item.variant : undefined,
+          };
+        });
+        json(res, 200, await sessions.applyEdits(id, edits));
+        return true;
+      }
       if (method === 'POST' && action === 'reset') {
         json(res, 200, await sessions.resetActive(id));
         return true;

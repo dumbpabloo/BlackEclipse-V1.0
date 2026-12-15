@@ -154,8 +154,13 @@ def next_interval_fire(
         nxt = anchor_utc + step * steps
     start = parse_iso(start_at)
     end = parse_iso(end_at)
-    if start is not None:
-        while nxt < start:
+    if start is not None and nxt < start:
+        # Jump directly to the first grid slot at/after start. A step-by-step
+        # loop can run tens of millions of iterations for a far-future startAt
+        # and would freeze the scheduler's event loop.
+        k = (start - nxt) // step
+        nxt = nxt + step * k
+        if nxt < start:
             nxt = nxt + step
     if end is not None and nxt > end:
         return None

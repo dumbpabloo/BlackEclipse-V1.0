@@ -83,7 +83,9 @@ export const useBotQueueStore = create<BotQueueStore>((set, get) => {
       } catch {
         /* malformed mirror — keep local */
       }
-    } else if (local && remote) {
+    } else if (local) {
+      // No server copy yet (or the local copy is at least as new): mirror it,
+      // including a queue created while the runtime was offline.
       queueBotStatePush('queue', local);
     }
   };

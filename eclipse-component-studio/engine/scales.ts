@@ -4,7 +4,7 @@ export interface UtilityRule {
   property: PropertyKey;
   label: string;
   group: string;
-  kind: 'spacing' | 'size' | 'fontSize' | 'fontWeight' | 'lineHeight' | 'letterSpacing' | 'color' | 'borderWidth' | 'radius' | 'shadow' | 'opacity' | 'keyword' | 'none';
+  kind: 'spacing' | 'size' | 'fontSize' | 'fontWeight' | 'lineHeight' | 'letterSpacing' | 'color' | 'borderWidth' | 'radius' | 'shadow' | 'opacity' | 'keyword' | 'image' | 'blur' | 'offset' | 'zIndex' | 'none';
   prefix: string;
   keywords?: string[];
   colorType?: 'text' | 'bg' | 'border';
@@ -43,8 +43,11 @@ export const UTILITY_RULES: UtilityRule[] = [
   { property: 'textColor', label: 'Text color', group: 'Typography', kind: 'color', prefix: 'text', colorType: 'text' },
   { property: 'textAlign', label: 'Text align', group: 'Typography', kind: 'keyword', prefix: 'text', keywords: ['left', 'center', 'right', 'justify', 'start', 'end'] },
   { property: 'textTransform', label: 'Text transform', group: 'Typography', kind: 'keyword', prefix: '', keywords: ['uppercase', 'lowercase', 'capitalize', 'normal-case'] },
+  { property: 'textDecoration', label: 'Text decoration', group: 'Typography', kind: 'keyword', prefix: '', keywords: ['underline', 'overline', 'line-through', 'no-underline'] },
+  { property: 'fontStyle', label: 'Font style', group: 'Typography', kind: 'keyword', prefix: '', keywords: ['italic', 'not-italic'] },
   { property: 'whiteSpace', label: 'White space', group: 'Typography', kind: 'keyword', prefix: 'whitespace', keywords: ['normal', 'nowrap', 'pre', 'pre-wrap', 'pre-line', 'break-spaces'] },
   { property: 'backgroundColor', label: 'Background', group: 'Fill', kind: 'color', prefix: 'bg', colorType: 'bg' },
+  { property: 'backgroundImage', label: 'Background image', group: 'Fill', kind: 'image', prefix: 'bg', placeholder: 'linear-gradient(…)' },
   { property: 'borderWidth', label: 'Border width', group: 'Border', kind: 'borderWidth', prefix: 'border', placeholder: '1px' },
   { property: 'borderColor', label: 'Border color', group: 'Border', kind: 'color', prefix: 'border', colorType: 'border' },
   { property: 'borderStyle', label: 'Border style', group: 'Border', kind: 'keyword', prefix: 'border', keywords: ['solid', 'dashed', 'dotted', 'double', 'none', 'hidden'] },
@@ -53,8 +56,17 @@ export const UTILITY_RULES: UtilityRule[] = [
   { property: 'borderRadiusRight', label: 'Radius right', group: 'Border', kind: 'radius', prefix: 'rounded-r', placeholder: '16px' },
   { property: 'borderRadiusBottom', label: 'Radius bottom', group: 'Border', kind: 'radius', prefix: 'rounded-b', placeholder: '16px' },
   { property: 'borderRadiusLeft', label: 'Radius left', group: 'Border', kind: 'radius', prefix: 'rounded-l', placeholder: '16px' },
-  { property: 'boxShadow', label: 'Shadow', group: 'Effects', kind: 'shadow', prefix: 'shadow', keywords: ['none', 'sm', 'md', 'lg', 'xl', '2xl'] },
+  { property: 'boxShadow', label: 'Shadow', group: 'Effects', kind: 'shadow', prefix: 'shadow', keywords: ['none', '2xs', 'xs', 'sm', 'md', 'lg', 'xl', '2xl'] },
+  { property: 'textShadow', label: 'Text shadow', group: 'Effects', kind: 'shadow', prefix: 'text-shadow', keywords: ['none', 'xs', 'sm', 'md', 'lg'] },
+  { property: 'blur', label: 'Blur', group: 'Effects', kind: 'blur', prefix: 'blur', keywords: ['none', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl'], placeholder: 'none or 4px' },
+  { property: 'backdropBlur', label: 'Backdrop blur', group: 'Effects', kind: 'blur', prefix: 'backdrop-blur', keywords: ['none', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl'], placeholder: 'none or 8px' },
   { property: 'opacity', label: 'Opacity', group: 'Effects', kind: 'opacity', prefix: 'opacity', placeholder: '0-100' },
+  { property: 'position', label: 'Position', group: 'Layout', kind: 'keyword', prefix: '', keywords: ['static', 'relative', 'absolute', 'fixed', 'sticky'] },
+  { property: 'top', label: 'Top', group: 'Layout', kind: 'offset', prefix: 'top', placeholder: 'auto or 12px' },
+  { property: 'right', label: 'Right', group: 'Layout', kind: 'offset', prefix: 'right', placeholder: 'auto or 12px' },
+  { property: 'bottom', label: 'Bottom', group: 'Layout', kind: 'offset', prefix: 'bottom', placeholder: 'auto or 12px' },
+  { property: 'left', label: 'Left', group: 'Layout', kind: 'offset', prefix: 'left', placeholder: 'auto or 12px' },
+  { property: 'zIndex', label: 'Z index', group: 'Layout', kind: 'zIndex', prefix: 'z', placeholder: 'auto or 10' },
   { property: 'overflow', label: 'Overflow', group: 'Layout', kind: 'keyword', prefix: 'overflow', keywords: ['visible', 'hidden', 'clip', 'auto', 'scroll'] },
   { property: 'display', label: 'Display', group: 'Layout', kind: 'keyword', prefix: '', keywords: ['block', 'inline-block', 'inline', 'flex', 'inline-flex', 'grid', 'inline-grid', 'hidden', 'contents'] },
   { property: 'flexDirection', label: 'Direction', group: 'Layout', kind: 'keyword', prefix: 'flex', keywords: ['row', 'row-reverse', 'col', 'col-reverse'] },
@@ -62,6 +74,7 @@ export const UTILITY_RULES: UtilityRule[] = [
   { property: 'justifyContent', label: 'Justify', group: 'Layout', kind: 'keyword', prefix: 'justify', keywords: ['start', 'center', 'end', 'between', 'around', 'evenly', 'stretch'] },
   { property: 'flexWrap', label: 'Wrap', group: 'Layout', kind: 'keyword', prefix: 'flex', keywords: ['wrap', 'nowrap', 'wrap-reverse'] },
   { property: 'gridTemplateColumns', label: 'Grid columns', group: 'Layout', kind: 'keyword', prefix: 'grid-cols', keywords: ['1', '2', '3', '4', '5', '6', 'none'] },
+  { property: 'objectFit', label: 'Object fit', group: 'Layout', kind: 'keyword', prefix: 'object', keywords: ['contain', 'cover', 'fill', 'none', 'scale-down'] },
 ];
 
 export const RULE_BY_PROPERTY = new Map(UTILITY_RULES.map((rule) => [rule.property, rule]));

@@ -191,7 +191,7 @@ function SidebarBrokerDialog({
   const [label, setLabel] = useState("");
   const [mode, setMode] = useState<"demo" | "live">("demo");
   const [terminalPath, setTerminalPath] = useState(DEFAULT_TERMINAL);
-  const [autoLaunch, setAutoLaunch] = useState(false);
+  const [autoLaunch, setAutoLaunch] = useState(true);
   const [bridgeUrl, setBridgeUrl] = useState("http://127.0.0.1:8090");
   const [bridgeSecretRef, setBridgeSecretRef] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
@@ -1065,9 +1065,10 @@ function AutoLaunchCheckbox({
       <span>
         Start MetaTrader 5 automatically when it is closed.
         <span className="mt-0.5 block text-[10px] text-muted-foreground/70">
-          Off by default. Eclipse only attaches to a terminal that is already running and logged in,
-          so it never pops MT5 open in the background. Turning this on lets any broker read launch
-          terminal64.exe.
+          On by default for new connections. Eclipse opens terminal64.exe when it is closed, waits
+          for the saved login and Algo Trading to be ready, and then places the order. Turn this off
+          for attach-only mode: Eclipse never starts MT5 and background reads fail while it is
+          closed.
         </span>
       </span>
     </label>

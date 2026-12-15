@@ -116,7 +116,7 @@ describe("line-ending normalization", () => {
     // diffs. Any tracked text file containing BOTH a CRLF and a bare LF is a
     // regression. Binaries are skipped by extension (declared in .gitattributes)
     // rather than per-file `git check-attr`, which would be too slow at this scale.
-    const BINARY_EXT = /\.(wav|ico|bmp|db|db-shm|db-wal|png|jpg|jpeg|gif|webp|woff2?|ttf|otf|pdf|zip|wasm|mp3|mp4)$/i;
+    const BINARY_EXT = /\.(wav|ico|icns|bmp|db|db-shm|db-wal|png|jpg|jpeg|gif|webp|woff2?|ttf|otf|pdf|zip|wasm|mp3|mp4)$/i;
     const tracked = git(["ls-files"]).split("\n").filter(Boolean);
     const mixed: string[] = [];
     for (const rel of tracked) {

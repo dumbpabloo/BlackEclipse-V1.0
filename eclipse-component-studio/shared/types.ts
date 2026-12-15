@@ -48,7 +48,20 @@ export type PropertyKey =
   | 'alignItems'
   | 'justifyContent'
   | 'flexWrap'
-  | 'gridTemplateColumns';
+  | 'gridTemplateColumns'
+  | 'textShadow'
+  | 'backgroundImage'
+  | 'blur'
+  | 'backdropBlur'
+  | 'position'
+  | 'top'
+  | 'right'
+  | 'bottom'
+  | 'left'
+  | 'zIndex'
+  | 'fontStyle'
+  | 'textDecoration'
+  | 'objectFit';
 
 export interface EditSpec {
   property: PropertyKey;

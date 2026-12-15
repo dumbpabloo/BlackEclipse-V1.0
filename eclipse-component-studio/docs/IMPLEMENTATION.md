@@ -8,7 +8,7 @@
 > Where earlier sections below describe the old sidebar "Components tab" or the
 > old test/verify counts, **§8 and §10 are authoritative**: Library is the default
 > page, the sidebar is navigation only, all 854 cards render on the page with
-> batch-rendered real previews, tests are 6 files / 43 tests, and `pnpm verify`
+> batch-rendered real previews, tests are 7 files / 50 tests, and `pnpm verify`
 > is 39/39.
 
 ## 1. What shipped
@@ -31,6 +31,7 @@
 | Prop inference from TypeScript interfaces/literal types/intersections for seeded preview props | Done | `engine/component-props.ts`, `engine/indexer.ts` |
 | Studio UI: top bar, screens/components/layers/tokens rail, canvas, inspector, changes drawer, onboarding, discard confirmation | Done | `src/` |
 | Expanded inspector: per-side padding/margin, max dimensions, font family/line-height/letter-spacing/case/wrap, border style + per-corner radius, grid columns | Done | `src/components/Inspector.tsx`, `engine/scales.ts`, `engine/class-engine.ts` |
+| Style tools: shadow builder (preset + custom parts), text shadow/blur/backdrop blur, background image presets, position/offsets/z-index/object fit, italic/decoration, and CSS copy/paste style transfer (batch edits API) | Done | `src/components/{Inspector,ShadowEditor,StyleTransfer}.tsx`, `src/styles-css.ts`, `src/store.ts`, `engine/{scales,class-engine,session,server}.ts`, `preview/runtime.ts`, `shared/types.ts` |
 | Unslop/UI pass: neutral monochrome backdrop and canvas (no color glows/gradients/spectrum wash), crisp 2px selection outline, flat brand/icon, sentence-case labels, quieter chrome | Done | `preview/preview.css`, `preview/runtime.ts`, `src/styles.css`, `src/App.tsx`, `src/components/TopBar.tsx`, `src-tauri/icons/` |
 | OpenCode handoff copy to clipboard + unified diff tab | Done | `src/components/ChangesDrawer.tsx` |
 | Unit/integration tests + browser E2E verification | Done | `tests/`, `scripts/verify.mjs` |
@@ -507,3 +508,85 @@ enables the `tray-icon` and `image-png` features.
 - First cold run after a fresh install still spends ~1 minute in the background
   filling 854 previews; on-demand visible cards render first (~0.5–3 s depending
   on Vite transform warmth).
+
+## 11. Complete design controls + copy/paste CSS — 2026-12-15
+
+### 11.1 New properties and engine support
+
+Added 14 semantic design properties to `PropertyKey` / `UTILITY_RULES` /
+`class-engine.ts`: `textShadow`, `backgroundImage`, `blur`, `backdropBlur`,
+`position`, `top`, `right`, `bottom`, `left`, `zIndex`, `fontStyle`,
+`textDecoration`, `objectFit`, and extended `boxShadow` to accept arbitrary CSS
+shadow values (`shadow-[…]`). New generator kinds cover gradients
+(`bg-[image:…]`), blur presets/lengths (`blur-*`, `backdrop-blur-*`), offsets
+(spacing scale, `auto`/`full`/%, negatives), z-index (`auto`, 10-step presets,
+arbitrary integers), and exact conflict groups for every new property. Existing
+conflicts were hardened: `text-shadow-*` is no longer swallowed by text-color
+edits, `bg-[image:…]`/gradient utilities are separated from background colors,
+and blur vs backdrop-blur remove independently. Shadow validation rejects text
+without two lengths or CSS functions while still allowing presets, CSS shadows
+and `var()`/`calc()`.
+
+Preview runtime `computedStyleOf` + `src/types.ts` now compute `textShadow`,
+`backgroundImage`, `filter`, `backdropFilter`, `position`, `top/right/bottom/
+left`, `zIndex`, `fontStyle`, `textDecoration`, `objectFit` so the inspector and
+Copy CSS can reflect the real rendered style.
+
+### 11.2 Inspector UI
+
+- **Effects:** `ShadowEditor.tsx` adds presets (`none`, `2xs`–`2xl`) and a
+  custom builder (X, Y, blur, spread, color, alpha %, inset) that emits
+  `boxShadow` CSS values live; text-shadow preset select + custom CSS field;
+  `Blur` and `Backdrop` fields (filter/backdrop-filter blur); opacity retained.
+- **Typography:** font style (italic/not-italic) and text decoration.
+- **Fill & glass:** background image/gradient field + Lime/Blue/Graphite/None
+  preset chips.
+- **Layout:** position, top/right/bottom/left offset fields, z-index,
+  object-fit alongside existing display/flex/grid/overflow controls.
+- **Target header:** `StyleTransfer.tsx` adds `Copy CSS` and `Paste CSS` buttons
+  and a small variant indicator.
+
+### 11.3 Copy/paste mechanism
+
+- `src/styles-css.ts`:
+  - `computedStyleToCss` serializes the selected element's computed design style
+    to human-readable CSS declarations (skips transparent colors/none effects;
+    only emits simple `blur()` backdrop filters so copying a glass recipe's
+    internal blur does not create a duplicate-blur guardrail error on paste).
+  - `cssToEdits` parses CSS declarations (comments/semicolons/newlines, paren
+    and quote aware) into `EditSpec[]` mapped to semantic properties, including
+    box shorthands (1–4 values), gradients, shadows, filters, opacity decimal to
+    percent, flex/grid value normalization, display none→hidden, etc. Unsupported
+    properties return structured `skipped` reasons; empty/inherited values are
+    skipped; per-side border widths and non-single filters are reported.
+  - `parseBoxShadow`/`buildBoxShadow` handle color/alpha/inset/4 lengths for the
+    builder and pasted shadows.
+- **Paste button:** reads the clipboard directly; if the browser blocks the
+  read it opens a flat modal paste box with a textarea and Apply button.
+- **One undo step:** new `POST /api/session/:id/edits` → `SessionManager.applyEdits`
+  applies all declarations to the active target, validates once via
+  `compileTarget`, snapshots history once with label `apply N styles`, and
+  returns one session state. Store method `applyStyleEdits` sends the batch and
+  syncs preview. Inspector toast reports applied/skipped counts.
+- **Clipboard/modal:** paste styles target the current variant chip
+  (Base/hover/md/dark/md:hover), shown next to the buttons.
+
+### 11.4 Verification
+
+- `pnpm typecheck` passed.
+- `pnpm test` **7 files / 50 tests passed** — new `tests/styles-css.test.ts`
+  (16 tests) covers new utilities, conflict isolation, invalid values, box-shadow
+  parse/build, CSS paste mapping/skip behavior, and computed CSS round-trip.
+- Manual Playwright against the real dev app (Label target): custom shadow fields
+  produced class `shadow-[4px_10px_24px_0px_rgba(0,_0,_0,_0.35)]` with computed
+  shadow applied; `Lime wash` produced
+  `bg-[image:linear-gradient(135deg,_rgba(163,_255,_74,_0.16),_transparent_62%)]`
+  and computed `linear-gradient(...)`; blur `2px`, `relative` + `top: 12px`,
+  underline all applied live and computed; Copy CSS returned 23 declaration lines
+  including gradient/filter/position/top/decoration; Paste CSS with 9
+  declarations (including unsupported `cursor`) applied 8 styles, toast
+  `Applied 8 styles · skipped 1 (cursor)`, header `Changes 8`, Undo title
+  `Undo apply 8 styles`, and one undo reverted the whole paste. Zero page errors.
+- `pnpm verify` still **39/39**.
+- `pnpm build` passed — **391.93 kB JS / 55.48 kB CSS** (108.93 / 10.19 kB
+  gzip); release Tauri exe rebuilt with the embedded UI.
