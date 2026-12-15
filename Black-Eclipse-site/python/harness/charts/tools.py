@@ -26,20 +26,8 @@ from .render import (
     ChartRenderError,
 )
 from .service import register_chart_artifact, render_spec
+from .catalog import CHART_KINDS, MARK_ORDER
 from .spec import ChartSpec
-
-CHART_KINDS = (
-    "line", "area", "bar", "stackedBar", "pie", "donut", "scatter",
-    "histogram", "heatmap", "candlestick", "waterfall", "radar", "treemap",
-    # The compositional form. ANY chart (a regression, a violin, a box plot, a
-    # ridgeline, a dual-axis chart) is a scene of marks. Without this value the
-    # tool could not draw the charts its own `panels` field accepts.
-    "scene",
-    # A convenience DOOR for the one composition asked for most often: a
-    # regression from `points` (or `[x, y]` series). It is translated to a scene
-    # with one `regression` mark, so the contract itself is unchanged.
-    "regression",
-)
 
 #: A mark value: a scalar, a missing reading, or an `[x, y]` pair. A pair is the
 #: way a person writes a point, so the tool accepts it instead of refusing the
@@ -59,12 +47,11 @@ def chart_schema() -> dict[str, Any]:
                 "type": "string",
                 "enum": list(CHART_KINDS),
                 "description": (
-                    "What to draw: a line/area/bar/stackedBar trend, a pie/donut split, a scatter, "
-                    "a histogram, a heatmap, a candlestick chart, a waterfall, a radar profile or a "
-                    "treemap. Use `regression` with `points` (`[{x, y}, …]`) for a least-squares "
-                    "fit — the engine draws the points and the line and prints R². Use `scene` with "
-                    "`panels` for anything else composed: a box/violin plot, a ridgeline, an "
-                    "error-bar chart or a dual-axis chart."
+                    "What to draw: line, area, bar, stackedBar, pie, donut, scatter, histogram, "
+                    "heatmap, candlestick, waterfall, radar, gauge or treemap. Use `regression` "
+                    "with `points` (`[{x, y}, …]`) for a least-squares fit — the engine draws the "
+                    "points and the line and prints R². Use `scene` with `panels` for anything "
+                    "composed of marks: " + ", ".join(MARK_ORDER) + "."
                 ),
             },
             "title": {"type": "string", "description": "A short title."},
@@ -146,6 +133,31 @@ def chart_schema() -> dict[str, Any]:
             "normalized": {"type": "boolean", "description": "Show each slice as a percentage of the whole."},
             "smooth": {"type": "boolean", "description": "Draw a smooth curve instead of straight segments."},
             "show_points": {"type": "boolean", "description": "Mark each point of a line chart."},
+            "value_format": {
+                "type": "string", "enum": ["percent", "currency", "compact", "r", "number"],
+                "description": "How the value axis is written.",
+            },
+            "currency_symbol": {"type": "string", "description": "The currency symbol for value_format=currency."},
+            "legend": {"type": "boolean", "description": "Draw the legend for a multi-series chart."},
+            "log_scale": {"type": "boolean", "description": "Draw the value axis on a log scale."},
+            "gauge_max": {"type": "number", "description": "A gauge's maximum scale (100 by default)."},
+            "value": {"type": "number", "description": "A gauge's reading."},
+            "tiles": {
+                "type": "array",
+                "description": "A treemap's tiles: name, value, optional color/label and nested children.",
+                "items": {"type": "object"},
+            },
+            "reference_lines": {
+                "type": "array",
+                "description": "Named horizontal lines: {label, value, color?, dashed?}.",
+                "items": {"type": "object"},
+            },
+            "highlights": {
+                "type": "array",
+                "description": "Shaded category spans: {start, end, color?, label?}.",
+                "items": {"type": "object"},
+            },
+            "volume_data": {"type": "array", "items": {"type": ["number", "null"]}},
             "theme": {
                 "type": "string", "enum": ["eclipse-dark", "eclipse-light"],
                 "description": "The palette family. The dark one matches the app's default surface.",
@@ -178,14 +190,7 @@ def chart_schema() -> dict[str, Any]:
                                 "properties": {
                                     "type": {
                                         "type": "string",
-                                        "enum": [
-                                            "line", "area", "bar", "scatter", "band", "rule", "label",
-                                            "box", "violin", "histogram", "errorbar", "heatmap", "pie",
-                                            "donut", "candlestick", "waterfall", "ridge", "stem",
-                                            "treemap", "sunburst", "funnel", "sankey",
-                                            "scatter3d", "surface",
-                                            "regression",
-                                        ],
+                                        "enum": list(MARK_ORDER),
                                         "description": "The primitive to draw.",
                                     },
                                     "name": {"type": "string", "description": "The series name (the legend)."},
@@ -208,8 +213,14 @@ def chart_schema() -> dict[str, Any]:
                                     "lower": {"type": "array", "items": {"type": ["number", "null"]}, "description": "The band's lower edge."},
                                     "upper": {"type": "array", "items": {"type": ["number", "null"]}, "description": "The band's upper edge."},
                                     "sizes": {"type": "array", "items": {"type": ["number", "null"]}, "description": "The scatter's point sizes."},
-                                    "matrix": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}, "description": "The cells (a heatmap) or the OHLC rows (a candlestick)."},
-                                    "labels": {"type": "array", "items": {"type": "string"}, "description": "The slice labels (a pie/donut)."},
+                                    "z": {"type": "array", "items": {"type": ["number", "null"]}, "description": "The third dimension (a scatter3d/surface mark)."},
+                                    "matrix": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}, "description": "The cells (a heatmap), OHLC rows (candlestick) or surface z grid."},
+                                    "labels": {"type": "array", "items": {"type": "string"}, "description": "Slice/node labels (pie/donut/treemap/sunburst/funnel/sankey)."},
+                                    "parents": {"type": "array", "items": {"type": "string"}, "description": "Hierarchy parents (treemap/sunburst; \"\" is root)."},
+                                    "colors": {"type": "array", "items": {"type": ["string", "null"]}, "description": "Per-item #rrggbb colours."},
+                                    "sources": {"type": "array", "items": {"type": "integer"}, "description": "Sankey link source node indices."},
+                                    "targets": {"type": "array", "items": {"type": "integer"}, "description": "Sankey link target node indices."},
+                                    "weights": {"type": "array", "items": {"type": "number"}, "description": "Sankey link weights."},
                                     "rowLabels": {"type": "array", "items": {"type": "string"}},
                                     "colLabels": {"type": "array", "items": {"type": "string"}},
                                     "color": {"type": "string", "description": "#rrggbb."},
@@ -457,11 +468,12 @@ def register_chart_tools(registry: ToolRegistry) -> list[str]:
         name="python_chart",
         description=(
             "Draw a chart from the numbers you have. Give the chart's kind and its data — "
-            "the engine does the rest. For a linear regression use `kind: \"regression\"` with "
-            "`points: [{x, y}, …]`: the engine draws the points, fits the least-squares line and "
-            "prints its R-squared. Use `kind: \"scene\"` with `panels` for anything composed "
-            "(a violin/box plot, a ridgeline, an error-bar chart, a dual-axis chart). A chart is "
-            "always labelled as worked out by Eclipse, never as a source. If the data is missing, "
+            "the engine does the rest (Plotly live figure + matplotlib PNG fallback). Simple "
+            "kinds: " + ", ".join(CHART_KINDS) + ". For a linear regression use "
+            "`kind: \"regression\"` with `points: [{x, y}, …]`: the engine draws the points, "
+            "fits the least-squares line and prints its R-squared. Use `kind: \"scene\"` with "
+            "`panels` for composed marks: " + ", ".join(MARK_ORDER) + ". A chart is always "
+            "labelled as worked out by Eclipse, never as a source. If the data is missing, "
             "ask for it — never invent a point."
         ),
         input_schema=chart_schema(),
