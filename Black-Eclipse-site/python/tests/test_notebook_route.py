@@ -52,6 +52,7 @@ def test_route_fixes_imports_and_persistence(monkeypatch, tmp_path):
     assert seen["kwargs"]["extra_imports"] == (
         "io",
         "matplotlib",
+        "plotly",
         "sklearn",
         "lightgbm",
         "xgboost",

@@ -28,6 +28,27 @@ export function isLiveGoal(goal: GoalView): boolean {
   );
 }
 
+/** A goal turn queued for its worker (created, not started yet). */
+export function isQueuedGoal(goal: GoalView): boolean {
+  return goal.status === "active" && goal.taskStatus === "TODO";
+}
+
+/**
+ * A turn whose worker is executing right now (not merely queued). This is the
+ * one predicate the goal strip and the tab-strip busy signal share, so a tab
+ * spins exactly when a goal's row would show its spinner.
+ */
+export function isWorkingGoal(goal: GoalView): boolean {
+  if (goal.status !== "active" || isQueuedGoal(goal)) return false;
+  const phase = String(goal.taskStatus ?? "").toUpperCase();
+  return (
+    phase === "IN_PROGRESS" ||
+    phase === "VERIFYING" ||
+    phase === "COMPLETED" ||
+    Boolean(goal.currentRunId)
+  );
+}
+
 /** The goals the chat strip may show, newest-first order preserved, capped. */
 export function visibleGoalBarGoals(goals: GoalView[], limit = 1): GoalView[] {
   return goals.filter(isLiveGoal).slice(0, limit);

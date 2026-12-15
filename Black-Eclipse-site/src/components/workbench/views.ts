@@ -8,6 +8,7 @@
 import {
   Boxes,
   ChatsCircle,
+  Code,
   FileText,
   FolderOpen,
   Globe,
@@ -27,6 +28,13 @@ export interface WorkbenchViewMeta {
 }
 
 export const WORKBENCH_VIEWS: readonly WorkbenchViewMeta[] = [
+  {
+    id: 'notebook',
+    label: 'Notebook',
+    hint: 'Interactive Python & Plotly quant notebook',
+    icon: Code,
+    group: 'tools',
+  },
   {
     id: 'review',
     label: 'Review',

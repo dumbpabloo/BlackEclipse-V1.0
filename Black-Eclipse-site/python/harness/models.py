@@ -247,6 +247,14 @@ MODEL_CONTEXT_WINDOWS: dict[str, dict[str, int]] = {
     "deepseek": {
         "deepseek-chat": 64_000,
         "deepseek-reasoner": 64_000,
+        "deepseek-v4": 128_000,
+    },
+    "opencode-go": {
+        "deepseek-v4": 128_000,
+        "kimi-k3": 128_000,
+        "qwen3": 128_000,
+        "glm-5": 128_000,
+        "nemotron-3": 128_000,
     },
     "xai": {
         "grok-2": 131_072,

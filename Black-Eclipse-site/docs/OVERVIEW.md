@@ -85,8 +85,10 @@ The sidebar ships with these tabs, split across two top-level modes —
 **Terminal** (market tools) and **Agentic** (the AI runtime). A segmented
 switcher at the top of the menu (Alt+T / Alt+A) flips between them; **ChatBot**
 appears in both. Hiding the sidebar removes it entirely (there is no icon rail);
-the title-bar sidebar button next to the tabs reveals it again, and the selected
-mode still applies — use Alt+T / Alt+A to switch.
+the title-bar sidebar button — shown whenever the sidebar is hidden — reveals it
+again, and the selected
+mode still applies — use Alt+T / Alt+A to switch. There is no focus mode: every
+page keeps its header and sidebar chrome.
 
 The right side is the **Workbench**, also below the tab header. Open it from the
 title-bar panel button or Ctrl+Alt+B to reach Review, Terminal, Open File,

@@ -32,6 +32,26 @@ describe("tokenizeArgs", () => {
     const { errors } = tokenizeArgs(`"open`);
     expect(errors[0].code).toBe("UNTERMINATED_QUOTE");
   });
+
+  it("treats apostrophes inside words as literal characters", () => {
+    // Natural-language objectives use apostrophes; they must not open a quoted
+    // segment (which used to fail the whole command as UNTERMINATED_QUOTE).
+    const { tokens, errors } = tokenizeArgs(`don't break the user's session`);
+    expect(errors).toEqual([]);
+    expect(tokens).toEqual(["don't", "break", "the", "user's", "session"]);
+  });
+
+  it("still honours a single-quoted segment that is closed", () => {
+    const { tokens, errors } = tokenizeArgs(`'keep this together' now`);
+    expect(errors).toEqual([]);
+    expect(tokens).toEqual(["keep this together", "now"]);
+  });
+
+  it("keeps an unclosed leading apostrophe literal instead of failing", () => {
+    const { tokens, errors } = tokenizeArgs(`'em all`);
+    expect(errors).toEqual([]);
+    expect(tokens).toEqual(["'em", "all"]);
+  });
 });
 
 describe("parseCommandInvocation", () => {
@@ -136,5 +156,18 @@ describe("parseAndBind", () => {
     const parsed = parseAndBind("/status")!;
     expect(parsed.invocation.spec?.name).toBe("status");
     expect(parsed.args.errors).toEqual([]);
+  });
+
+  it("binds a /goal objective that contains an apostrophe", () => {
+    const parsed = parseAndBind("/goal don't break the user's session")!;
+    expect(parsed.invocation.spec?.name).toBe("goal");
+    expect(parsed.args.errors).toEqual([]);
+    expect(parsed.args.positionals.objective).toEqual([
+      "don't",
+      "break",
+      "the",
+      "user's",
+      "session",
+    ]);
   });
 });

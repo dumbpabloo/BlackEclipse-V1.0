@@ -12,6 +12,8 @@ import {
 import { Code } from '@/lib/icons';
 import { useT } from '@/lib/i18n/use-t';
 import type { NotebookCell, NotebookCellType } from '@/lib/chat/notebook-types';
+import { useNotebookBridge } from '@/lib/chat/notebook-workbench-bridge';
+import { useWorkbenchStore } from '@/lib/workbench/store';
 import {
   readNotebook,
   restartNotebookKernel,
@@ -166,8 +168,56 @@ export function NotebookProvider({
     if (chatId && cellsRef.current.length === 0) {
       commit([makeCell(chatId, templateSource(), { cellType: 'code', author: 'user' })]);
     }
+    setIsOpen(true);
+    useWorkbenchStore.getState().openView('notebook');
   }, [chatId, commit]);
-  const close = useCallback(() => setIsOpen(false), []);
+  const close = useCallback(() => {
+    setIsOpen(false);
+    useWorkbenchStore.getState().setOpen(false);
+  }, []);
+
+  const insertCellAfter = useCallback((afterId: string, cellType: NotebookCellType = 'code') => {
+    if (!chatId) return;
+    const list = [...cellsRef.current];
+    const idx = list.findIndex((c) => c.id === afterId);
+    const defaultSrc =
+      cellType === 'markdown'
+        ? '### Research Note\nDocument your hypothesis, parameters, or observations here.'
+        : templateSource();
+    const fresh = makeCell(chatId, defaultSrc, { cellType, author: 'user' });
+    if (idx === -1) list.push(fresh);
+    else list.splice(idx + 1, 0, fresh);
+    commit(list);
+  }, [chatId, commit]);
+
+  const duplicateCell = useCallback((id: string) => {
+    if (!chatId) return;
+    const list = [...cellsRef.current];
+    const idx = list.findIndex((c) => c.id === id);
+    if (idx === -1) return;
+    const src = list[idx];
+    const copy = makeCell(chatId, src.source, {
+      cellType: src.cellType,
+      author: 'user',
+      inputs: src.inputs,
+    });
+    list.splice(idx + 1, 0, copy);
+    commit(list);
+  }, [chatId, commit]);
+
+  const clearOutputs = useCallback(() => {
+    const cleared = cellsRef.current.map((cell) => ({
+      ...cell,
+      status: 'idle' as const,
+      executionCount: null,
+      durationMs: null,
+      outputs: {},
+      artifacts: [],
+      figure: null,
+      error: null,
+    }));
+    commit(cleared);
+  }, [commit]);
 
   const addCell = useCallback((cellType: NotebookCellType = 'code', initialSource?: string, groupId?: string) => {
     if (!chatId) return;
@@ -219,6 +269,7 @@ export function NotebookProvider({
     const trimmed = source.trim();
     if (!trimmed) {
       setIsOpen(true);
+      useWorkbenchStore.getState().openView('notebook');
       return;
     }
     const existing = cellsRef.current.find(
@@ -228,6 +279,7 @@ export function NotebookProvider({
       commit([...cellsRef.current, makeCell(chatId, trimmed, { cellType: 'code' })]);
     }
     setIsOpen(true);
+    useWorkbenchStore.getState().openView('notebook');
   }, [chatId, commit]);
 
   const moveCell = useCallback((id: string, direction: 'up' | 'down') => {
@@ -249,6 +301,7 @@ export function NotebookProvider({
     });
     commit([...cellsRef.current, cell]);
     setIsOpen(true);
+    useWorkbenchStore.getState().openView('notebook');
     setNotice(
       seed.unsupported?.length
         ? t('notebook.unsupported', { what: seed.unsupported.join(', ') })
@@ -355,6 +408,45 @@ export function NotebookProvider({
       .catch(() => setNotice(t('notebook.restartFailed')))
       .finally(() => setBusy(false));
   }, [busy, chatId, t]);
+
+  useEffect(() => {
+    useNotebookBridge.getState().setActive({
+      chatId,
+      cells,
+      busy,
+      notice,
+      addCell,
+      insertCellAfter,
+      duplicateCell,
+      updateSource,
+      runCell,
+      runAllCells,
+      clearOutputs,
+      moveCell,
+      deleteCell,
+      restart,
+      onAskAgent,
+    });
+    return () => {
+      useNotebookBridge.getState().setActive(null);
+    };
+  }, [
+    chatId,
+    cells,
+    busy,
+    notice,
+    addCell,
+    insertCellAfter,
+    duplicateCell,
+    updateSource,
+    runCell,
+    runAllCells,
+    clearOutputs,
+    moveCell,
+    deleteCell,
+    restart,
+    onAskAgent,
+  ]);
 
   return (
     <NotebookContext.Provider

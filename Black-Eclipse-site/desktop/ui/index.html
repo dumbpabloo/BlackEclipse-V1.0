@@ -7,7 +7,7 @@
     <title>Black Eclipse</title>
     <style>
       :root {
-        --bg: #08080a;
+        --bg: #0A0B0B;
         --line: rgba(255, 255, 255, 0.08);
         --text: #fafafa;
         --muted: rgba(250, 250, 250, 0.55);
@@ -26,8 +26,9 @@
         overflow: hidden;
         user-select: none;
       }
-      /* A single, calm radial wash — no gradients that flash on repaint. */
-      body::before {
+      /* A calm radial wash beneath the aurora canvas — also the fallback if the
+         WebGL context cannot be created, so the boot screen is never flat. */
+      body.no-aurora::before {
         content: "";
         position: fixed;
         inset: 0;
@@ -36,28 +37,38 @@
           radial-gradient(48rem 32rem at 82% 92%, rgba(52, 211, 153, 0.06), transparent 60%);
         pointer-events: none;
       }
+      /* Aurora: the in-app `AuroraGlow` exactly — a top band of the same shader
+         on the neutral palette, with the shell's own fade mask. */
+      #aurora {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: 380px;
+        z-index: 0;
+        pointer-events: none;
+        -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.4) 70%, rgba(0, 0, 0, 0) 100%);
+        mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.4) 70%, rgba(0, 0, 0, 0) 100%);
+      }
       .stage {
         position: relative;
+        z-index: 1;
         height: 100%;
         display: grid;
         place-items: center;
         /* Extra top room for the frameless window's custom title strip. */
         padding: 64px 32px 32px;
       }
-      /* Same recipe as `.glass-card` in src/app/globals.css: translucent tint
-         (<= 0.55), 18px blur with a saturation boost, inset top highlight and a
-         soft drop shadow. A higher alpha here would read as a flat panel. */
+      /* Borderless splash: the mark, status line and bar sit directly on the
+         page. No tinted panel, border or drop shadow — a card edge here read as
+         a dialog box floating over the boot screen. */
       .card {
         width: min(440px, 100%);
         padding: 34px 34px 28px;
         border-radius: 16px;
-        border: 1px solid var(--line);
-        background: rgba(18, 18, 20, 0.55);
-        backdrop-filter: blur(18px) saturate(1.35);
-        box-shadow:
-          0 1px 0 rgba(255, 255, 255, 0.06) inset,
-          -1px 0 0 rgba(255, 255, 255, 0.06) inset,
-          0 8px 30px rgba(0, 0, 0, 0.3);
+        background: none;
+        box-shadow: none;
         text-align: center;
         animation: rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
       }
@@ -92,14 +103,14 @@
         position: absolute;
         inset: 18px;
         border-radius: 50%;
-        background: radial-gradient(circle at 34% 30%, #1c1c20, #050506 70%);
-        border: 1px solid rgba(255, 255, 255, 0.07);
+        background: radial-gradient(circle at 34% 30%, #34363b, #1a1b1e 72%);
+        border: 1px solid rgba(255, 255, 255, 0.12);
         box-shadow: 0 0 22px rgba(180, 255, 66, 0.14);
       }
       @keyframes spin { to { transform: rotate(360deg); } }
-      /* The real Black Eclipse mark (public/branding/FAVICON.svg), inlined so
-         the offline screen never depends on a network fetch or a second asset
-         being packaged. Only shown when booting has failed. */
+      /* The real Black Eclipse mark (public/branding/FAVICON.svg) stays inline
+         so a packaged build still carries it, but the splash never shows it:
+         the spinner is the single mark on both booting and failed states. */
       .mark .logo {
         display: none;
         width: 64px;
@@ -107,8 +118,8 @@
         border-radius: 14px;
         filter: grayscale(0.30) drop-shadow(0 8px 26px rgba(255, 138, 122, 0.12));
       }
-      body[data-state="offline"] .mark .orb { display: none; }
-      body[data-state="offline"] .mark .logo { display: block; }
+      /* The spinner is the only mark — no static-logo swap on failure. */
+      body[data-state="offline"] .mark .orb { display: block; }
       .kicker {
         display: none;
         margin: 0 0 10px;
@@ -246,6 +257,7 @@
     </style>
   </head>
   <body data-state="booting">
+    <canvas id="aurora" aria-hidden="true"></canvas>
     <div class="titlebar">
       <div class="titlebar-drag" id="titlebar-drag"></div>
       <div class="titlebar-actions">
@@ -480,6 +492,138 @@
             flash(copyBtn, "Copy unavailable");
           }
         });
+      })();
+    </script>
+    <script>
+      // Aurora backdrop — a trimmed port of src/components/ui/Aurora.tsx
+      // (ribbon style, neutral palette). Purely decorative: no context simply
+      // leaves the CSS wash above visible, and the ribbon animates even when the
+      // OS asks for reduced motion (the boot screen needs the signal).
+      (function () {
+        var canvas = document.getElementById("aurora");
+        if (!canvas) return;
+        function noAurora() {
+          canvas.style.display = "none";
+          document.body.classList.add("no-aurora");
+        }
+        var gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true });
+        if (!gl) { noAurora(); return; }
+
+        var VERT = [
+          "attribute vec2 a;",
+          "void main(){ gl_Position = vec4(a, 0.0, 1.0); }"
+        ].join("\n");
+
+        var FRAG = [
+          "precision highp float;",
+          "uniform float uTime;",
+          "uniform float uAmplitude;",
+          "uniform vec3 uStops[3];",
+          "uniform vec2 uResolution;",
+          "uniform float uBlend;",
+          "uniform float uNoiseScale;",
+          "vec3 permute(vec3 x){ return mod(((x * 34.0) + 1.0) * x, 289.0); }",
+          "float snoise(vec2 v){",
+          "  const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);",
+          "  vec2 i = floor(v + dot(v, C.yy));",
+          "  vec2 x0 = v - i + dot(i, C.xx);",
+          "  vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);",
+          "  vec4 x12 = x0.xyxy + C.xxzz; x12.xy -= i1; i = mod(i, 289.0);",
+          "  vec3 p = permute(permute(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));",
+          "  vec3 m = max(0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)), 0.0);",
+          "  m = m * m; m = m * m;",
+          "  vec3 x = 2.0 * fract(p * C.www) - 1.0;",
+          "  vec3 h = abs(x) - 0.5;",
+          "  vec3 ox = floor(x + 0.5);",
+          "  vec3 a0 = x - ox;",
+          "  m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);",
+          "  vec3 g;",
+          "  g.x = a0.x * x0.x + h.x * x0.y;",
+          "  g.yz = a0.yz * x12.xz + h.yz * x12.yw;",
+          "  return 130.0 * dot(m, g);",
+          "}",
+          "vec3 ramp(float t, vec3 a, vec3 b, vec3 c){",
+          "  float f = clamp(t, 0.0, 1.0);",
+          "  return f < 0.5 ? mix(a, b, f * 2.0) : mix(b, c, (f - 0.5) * 2.0);",
+          "}",
+          "void main(){",
+          "  vec2 uv = gl_FragCoord.xy / uResolution;",
+          "  float h = snoise(vec2(uv.x * uNoiseScale + uTime * 0.1, uTime * 0.25)) * 0.5 * uAmplitude;",
+          "  h = exp(h);",
+          "  float field = 0.6 * (uv.y * 2.0 - h + 0.2);",
+          "  float alpha = smoothstep(0.20 - uBlend * 0.5, 0.20 + uBlend * 0.5, field);",
+          "  vec3 auroraColor = field * ramp(uv.x, uStops[0], uStops[1], uStops[2]);",
+          "  gl_FragColor = vec4(auroraColor * alpha, alpha);",
+          "}"
+        ].join("\n");
+
+        function compile(type, src) {
+          var s = gl.createShader(type);
+          gl.shaderSource(s, src);
+          gl.compileShader(s);
+          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+            gl.deleteShader(s);
+            return null;
+          }
+          return s;
+        }
+        var vs = compile(gl.VERTEX_SHADER, VERT);
+        var fs = compile(gl.FRAGMENT_SHADER, FRAG);
+        if (!vs || !fs) { noAurora(); return; }
+
+        var program = gl.createProgram();
+        gl.attachShader(program, vs);
+        gl.attachShader(program, fs);
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { noAurora(); return; }
+        gl.useProgram(program);
+
+        var buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        var aLoc = gl.getAttribLocation(program, "a");
+        gl.enableVertexAttribArray(aLoc);
+        gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+
+        var uTime = gl.getUniformLocation(program, "uTime");
+        var uAmp = gl.getUniformLocation(program, "uAmplitude");
+        var uRes = gl.getUniformLocation(program, "uResolution");
+        var uBlend = gl.getUniformLocation(program, "uBlend");
+        var uNoise = gl.getUniformLocation(program, "uNoiseScale");
+        var uStops = gl.getUniformLocation(program, "uStops");
+
+        // Neutral palette (DEFAULT_AURORA_PALETTE.neutral + its dark edge).
+        gl.uniform3fv(uStops, new Float32Array([0.008, 0.09, 0.059, 0.239, 0.62, 0.388, 0.008, 0.09, 0.059]));
+        gl.uniform1f(uAmp, 1.45);
+        gl.uniform1f(uBlend, 0.95);
+        gl.uniform1f(uNoise, 1.2);
+
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+        var dpr = 1;
+        function resize() {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          var w = canvas.clientWidth || window.innerWidth;
+          var h = canvas.clientHeight || 380;
+          canvas.width = Math.max(1, Math.floor(w * dpr));
+          canvas.height = Math.max(1, Math.floor(h * dpr));
+          gl.viewport(0, 0, canvas.width, canvas.height);
+          gl.uniform2f(uRes, canvas.width, canvas.height);
+        }
+        resize();
+        window.addEventListener("resize", resize);
+
+        // Smooth, slow drift: about 0.7x the app's neutral clock, with a softer
+        // amplitude so the ribbon glides instead of snapping.
+        var SPEED = 0.85;
+        var start = performance.now();
+        function frame(now) {
+          gl.uniform1f(uTime, ((now - start) / 1000) * SPEED);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
       })();
     </script>
   </body>

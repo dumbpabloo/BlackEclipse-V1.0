@@ -47,12 +47,12 @@ beforeEach(() => {
 describe('shortcut slots follow the default menu order', () => {
   it('re-numbers F1..F12 after a move when the user has not customized keys', () => {
     const store = useSidebarConfigStore.getState();
-    expect(store.config.sections.map((s) => s.id).slice(0, 3)).toEqual(['home', 'dashboard', 'investor-eye']);
+    expect(store.config.sections.map((s) => s.id).slice(0, 3)).toEqual(['chat', 'home', 'dashboard']);
 
-    store.move(1, 0); // move Command Center above Dashboard
+    store.move(2, 0); // move Command Center to the top
 
     const moved = useSidebarConfigStore.getState().config.sections;
-    expect(moved.slice(0, 3).map((s) => s.id)).toEqual(['dashboard', 'home', 'investor-eye']);
+    expect(moved.slice(0, 3).map((s) => s.id)).toEqual(['dashboard', 'chat', 'home']);
     expect(moved.slice(0, 3).map((s) => s.shortcut)).toEqual(['F1', 'F2', 'F3']);
   });
 
@@ -127,34 +127,14 @@ describe('per-tab nav mode', () => {
   });
 });
 
-describe('sidebar visibility and focus mode', () => {
+describe('sidebar visibility', () => {
   it('fully hides and reveals the sidebar through one toggle', () => {
-    useSidebarConfigStore.setState({ collapsed: false, focusMode: false });
+    useSidebarConfigStore.setState({ collapsed: false });
 
     useSidebarConfigStore.getState().toggleSidebar();
     expect(useSidebarConfigStore.getState().collapsed).toBe(true);
 
     useSidebarConfigStore.getState().toggleSidebar();
     expect(useSidebarConfigStore.getState().collapsed).toBe(false);
-  });
-
-  it('leaving focus mode restores the full sidebar', () => {
-    useSidebarConfigStore.setState({ collapsed: true, focusMode: true });
-
-    useSidebarConfigStore.getState().toggleFocusMode();
-
-    const state = useSidebarConfigStore.getState();
-    expect(state.focusMode).toBe(false);
-    expect(state.collapsed).toBe(false);
-  });
-
-  it('the sidebar toggle exits focus mode and reveals the sidebar', () => {
-    useSidebarConfigStore.setState({ collapsed: false, focusMode: true });
-
-    useSidebarConfigStore.getState().toggleSidebar();
-
-    const state = useSidebarConfigStore.getState();
-    expect(state.focusMode).toBe(false);
-    expect(state.collapsed).toBe(false);
   });
 });

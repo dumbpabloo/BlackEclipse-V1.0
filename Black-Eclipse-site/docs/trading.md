@@ -153,8 +153,9 @@ venue-specific parts are named, never hidden:
 ## MetaTrader 5 setup (demo first)
 
 1. Install **MetaTrader 5** (Windows x64) and log the terminal into a **demo**
-   account. Leave the terminal running: Eclipse **attaches** to it and never
-   starts it on its own (see *Launch policy* below).
+   account with **auto-login** saved. New Eclipse connections start the terminal
+   automatically when it is closed (see *Launch policy* below); set
+   `autoLaunchTerminal: false` if you prefer attach-only mode and keep it running.
 2. Enable **Algo Trading** in the terminal toolbar. Reads work without it; the
    probe warns when it is off because execution will need it.
 3. Install the Python package in the Eclipse runtime:
@@ -170,8 +171,10 @@ venue-specific parts are named, never hidden:
    ```json
    { "kind": "mt5", "label": "MT5 demo", "mode": "demo",
      "config": { "terminalPath": "C:\\Program Files\\MetaTrader 5\\terminal64.exe",
-                 "autoLaunchTerminal": false } }
+                 "autoLaunchTerminal": true } }
    ```
+   New MT5 connections default `autoLaunchTerminal` to `true`; pass `false` for
+   attach-only mode. Existing rows without the key stay attach-only.
    `terminalPath` is optional; common install paths and `MT5_TERMINAL_PATH` are
    probed. `portable: true` is supported.
 5. The panel probes automatically (`POST /trading/connections/{id}/test`) and
@@ -180,21 +183,33 @@ venue-specific parts are named, never hidden:
 6. Optionally map broker-specific symbol suffixes:
    `"symbolMap": { "EURUSD": "EURUSD.a" }`.
 
-### Launch policy (attach-only by default)
+### Launch policy (new connections launch; legacy rows attach-only)
 
 `mt5.initialize(path=...)` does not merely connect: if `terminal64.exe` is closed,
 the MetaTrader5 package **starts it**. Because the dashboard trading widgets and
 the journal auto-sync read the broker in the background (every 15 s / 300 s), an
-unguarded call reopened MT5 every time the operator closed it.
+unguarded call reopened MT5 every time the operator closed it. The explicit
+`autoLaunchTerminal` flag controls this.
 
-So the adapter checks first. If no `terminal64.exe` (or `terminal.exe`) process is
-running and the connection has not opted in, it refuses **before** `initialize`
-with `TERMINAL_NOT_RUNNING` and a message telling the operator to start and log
-in. It never launches the terminal as a side effect of a read or a probe.
+`BrokerService.create_connection` sets `autoLaunchTerminal: true` for **new** MT5
+connections (and both Settings › Broker connection and the sidebar broker dialog
+default the checkbox to on) so an unattended bot does not miss a trade when the
+terminal is closed. A stored row without the key stays attach-only: if no
+`terminal64.exe` (or `terminal.exe`) process is running and the connection has
+not opted in, the adapter refuses **before** `initialize` with
+`TERMINAL_NOT_RUNNING` and a message telling the operator to start and log in.
+An attach-only connection never launches the terminal as a side effect of a read
+or a probe; an auto-launch connection launches on the next broker read.
 
-- `config.autoLaunchTerminal: true` restores launching for that connection
-  (Settings › Broker connection › **Start MetaTrader 5 automatically when it is
-  closed**, off by default).
+- Launch mode waits for a cold-started terminal to finish starting, logging in
+  and connecting (up to a 60 s launch budget + 20 s readiness wait) and reports
+  `NOT_LOGGED_IN`, `TERMINAL_NOT_CONNECTED` or `ALGO_TRADING_DISABLED` when the
+  terminal is not ready. `order_preview` retries once on a transient
+  launch/IPC error before refusing with 503. Set `config.autoLaunchTerminal: false`
+  to restore attach-only mode for a connection. On a Windows host with an
+  interactive desktop session launching attaches to the logged-in terminal; a
+  headless service still needs a running logged-in terminal (or a session that
+  can launch it).
 - The one intentional launch left is the post-order reveal: focusing the running
   terminal, or starting `terminalPath` when an order was just filled. Disable it
   with `config.openTerminalOnTrade: false`.
@@ -452,6 +467,42 @@ didn't it trade?" is answerable.
 
 A live mandate is created through the existing trading surface with `botId` +
 `botVersion` (or a workflow pin, for Graph Studio). Exactly one pin is required.
+
+### Operator flow for unattended (scheduled) orders
+
+A scheduled bot runs on time with `consecutiveFailures 0` / breaker `closed`
+even when nothing can trade; those are scheduler health, not execution
+permission. The complete unattended path is:
+
+1. **Broker connection live.** The saved connection must probe `connected`
+   (`broker_connections`). A closed MT5 terminal reports
+   `TERMINAL_NOT_RUNNING`; start and log the terminal in, or enable
+   `autoLaunchTerminal` on that connection. Unavailable reads never report a
+   flat book or a price.
+2. **Operator-created demo mandate.** In Settings › Broker connection create a
+   demo mandate covering the symbol (for example `XAUUSD`), with a positive
+   `maxMargin`, `maxOrders` and TTL, and type the confirmation phrase. Without
+   one `order_submit` refuses with `MANDATE_REQUIRED` and names the missing
+   mandate in the run output. Neither the agent nor a bot can create or widen a
+   mandate.
+3. **Authorized trading bot.** Either bind a `run_strategy` bot
+   (`actionType run_strategy` / `strategyId`) to an existing registered XAUUSD
+   strategy with a prepared trial + standing consent, **or** raise an
+   `run_agent` bot past `l0` through the operator-approved tier flow with a
+   positive `maxMarginPerOrder` (and `autoMode`/consent per the operator's
+   policy). A tier-`l0` bot only proposes/reports.
+4. **Signal/audit agents stay signal-only.** `run_agent` bots such as GX-1..GX-4
+   have no order path and are not expected to produce fills; their objectives
+   say so explicitly.
+
+Every bot run now gets deterministic **runtime preflight findings** (from
+`python/harness/automation/preflight.py`) in its prompt, stored output and
+delivery detail. The closed codes include `SIGNAL_ONLY_AGENT`,
+`EXECUTION_TIER_L0`, `NO_ACTIVE_MANDATE`, `TERMINAL_NOT_RUNNING`,
+`BROKER_UNAVAILABLE` and `NO_BROKER_CONNECTION`; a quiet marker cannot hide a
+blocker. Automation validation also warns/fails with `ROOM_NOT_FOUND` when a
+bot references a conversation room (structured `roomId`/`conversationId` fails;
+text such as "post to Eclipse-Gold-Room" warns) that does not exist.
 
 ### Standing consent: auto mode (P7)
 
@@ -984,15 +1035,26 @@ Settings → Broker connection exposes these as a **Risk limits** editor. Verifi
 live: with `riskPerTradePct=0.02` a 0.01 XAUUSD order with a 100-point stop was
 refused (`risk 121.76 > 20.00 cap`); at `0.5` and a 120-point spread cap the same
 shape previews as allowed.
-instrument universe, so `get_historical_prices` / `market_get_ohlcv` return
-`UNAVAILABLE` for it. `broker_bars` reads the **broker's own** OHLCV series
-(`copy_rates_from_pos`, server time) and returns a deterministic ATR(14) and
-20-bar range computed from it, plus the contract size. Timeframes are
-`M1/M5/M15/M30/H1/H4/D1/W1`, count clamped to 1–500. The agent uses it for gold
-and is told never to substitute a proxy ETF for the instrument being traded.
-Verified live: XAUUSD H1, 120 bars, contract 100, ATR(14) 14.82, 20-bar range
-4005.20–4068.74 — the trade run placed ticket **11166047327** (BUY 0.01 @
-4025.10, SL 4003.50 ≈ 1.46 ATR, TP 4055.00 ≈ 2.02 ATR).
+**Spot-gold identity.** `XAUUSD` resolves deterministically to canonical
+`FX:XAUUSD` (`assetType: fx`, spot gold in USD — never the GLD ETF or the
+`GC=F` future), with `providerSymbols` `yahoo: XAUUSD=X`, `fx: XAUUSD` and
+`stooq: xauusd`, and `mappingConfidence: 0.6` because it is a deterministic
+local FX classification rather than a vault row (`resolve_instrument("XAU/USD")`
+returns the same identity). History requests for `1h` / `4h` / `1d` reach the
+configured provider (`4h` is deterministically aggregated from `1h` and labelled
+Eclipse-aggregated). If the provider returns no bars, history reports
+`DATA_NOT_AVAILABLE`, distinct from `SYMBOL_NOT_FOUND` for an unknown
+identifier; no proxy symbol is silently substituted. When the providers have no
+history for a broker-traded symbol, quant backtests/signals fall back to the
+connected broker's own bars (source `broker:<kind>`, warning
+`BROKER_DATA_SOURCE`), never to a proxy or synthetic series. `broker_bars` reads the
+**broker's own** OHLCV series (`copy_rates_from_pos`, server time) and returns a
+deterministic ATR(14) and 20-bar range computed from it, plus the contract size.
+Timeframes are `M1/M5/M15/M30/H1/H4/D1/W1`, count clamped to 1–500. The agent
+uses it for gold and is told never to substitute a proxy ETF for the instrument
+being traded. Verified live: XAUUSD H1, 120 bars, contract 100, ATR(14) 14.82,
+20-bar range 4005.20–4068.74 — the trade run placed ticket **11166047327**
+(BUY 0.01 @ 4025.10, SL 4003.50 ≈ 1.46 ATR, TP 4055.00 ≈ 2.02 ATR).
 
 **Stepping out (close, partial close, modify).** `position_close` closes one
 position by `ticket`, every position in a `symbol`, or everything with `all: true`;

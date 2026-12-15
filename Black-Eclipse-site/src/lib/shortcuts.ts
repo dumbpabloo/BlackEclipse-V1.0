@@ -181,13 +181,6 @@ export const GLOBAL_SHORTCUTS: readonly GlobalShortcutDef[] = [
     group: 'navigation',
   },
   {
-    id: 'focus-mode',
-    label: 'Focus mode',
-    keys: 'Ctrl + Alt + X',
-    context: 'Hides the header and sidebar on every page for a clean canvas. The title-bar sidebar button brings it back.',
-    group: 'navigation',
-  },
-  {
     id: 'workbench-toggle',
     label: 'Hide / show the Workbench',
     keys: 'Ctrl + Alt + B',
@@ -284,11 +277,6 @@ export function isHelpShortcut(event: ShortcutEvent): boolean {
 export function isNewChatShortcut(event: ShortcutEvent): boolean {
   return matchesShortcutOrCode(event, 'mod+n', 'KeyN')
     || matchesShortcutOrCode(event, 'mod+alt+n', 'KeyN');
-}
-
-/** Ctrl + Alt + X, with a physical-key fallback for AltGr layouts. */
-export function isFocusModeShortcut(event: ShortcutEvent): boolean {
-  return matchesShortcutOrCode(event, 'ctrl+alt+x', 'KeyX');
 }
 
 /** Ctrl + Alt + B toggles the Workbench right sidebar, physical-key fallback. */

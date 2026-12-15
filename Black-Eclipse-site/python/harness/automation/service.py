@@ -80,7 +80,12 @@ class AutomationService:
             known_agents=self._known_agents(),
             tool_names=self._tool_names(),
             strategy_lookup=self._strategy_lookup(),
+            conversation_store=self._conversation_store(),
         )
+
+    def _conversation_store(self) -> Any:
+        conversations = getattr(self._service, "conversations", None)
+        return getattr(conversations, "store", None)
 
     def _strategy_lookup(self):
         """`(id, version) -> record|None` from the quant store, when installed.
@@ -224,27 +229,47 @@ class AutomationService:
                 fields[key] = value
         if not fields:
             return current
+        target_state = fields.pop("state", None)
+        if target_state is not None and target_state != current.state:
+            # A PATCH that includes `state` must enforce the SAME lifecycle rules
+            # and stop-trading side effects as the dedicated lifecycle verbs.
+            try:
+                assert_lifecycle_transition(current.state, target_state)
+            except TransitionError as exc:
+                raise AutomationError(exc.code, exc.message) from exc
+        else:
+            target_state = None
         # Activating / pausing a prepared bot is NOT a semantic edit: a version
         # bump would immediately invalidate the mandate pinned in `prepare`,
         # leaving every freshly activated bot stale before its first run.
-        semantic = any(key != "state" for key in fields)
+        semantic = bool(fields)
         version = current.version + 1 if semantic else current.version
-        candidate = current.model_copy(update={**fields, "version": version, "updated_at": now_iso()})
+        updates = {**fields, "version": version, "updated_at": now_iso()}
+        if target_state is not None:
+            updates["state"] = target_state
+        candidate = current.model_copy(update=updates)
         # Re-validate the typed sub-models (a malformed dict must be refused).
         candidate = self._retype(candidate, fields)
         candidate = self._with_webhook_secret(candidate)
         self._assert_valid(candidate)
         saved = self._store.save_automation(candidate, created_by=updated_by)
+        detail = {"version": saved.version, "fields": sorted(fields.keys())}
+        if target_state is not None:
+            detail["state"] = target_state
         self._store.record_audit(
-            saved.id, "updated", actor=updated_by,
-            detail={"version": saved.version, "fields": sorted(fields.keys())},
+            saved.id, "updated", actor=updated_by, detail=detail,
         )
+        if target_state in ("paused", "disabled", "archived"):
+            # Pausing/disable/archive through PATCH is still an operator decision
+            # to stop trading now: revoke mandates and stop the trial.
+            self._stop_trading(automation_id, f"bot {target_state}")
         self._engine.refresh_schedule(saved.id)
         return self._store.get_automation(saved.id) or saved
 
     def attach_trading(
         self, automation_id: str, *, trial_id: str, consent: Optional[dict[str, Any]],
         config_patch: Optional[dict[str, Any]] = None,
+        updated_by: Optional[str] = "operator",
     ) -> AutomationDefinition:
         """Record a prepared trial + the operator's standing consent.
 
@@ -274,6 +299,15 @@ class AutomationService:
         candidate = self._retype(candidate, {"action": action})
         self._assert_valid(candidate)
         saved = self._store.save_automation(candidate, snapshot=False)
+        self._store.record_audit(
+            saved.id, "trading", actor=updated_by,
+            detail={
+                "trialId": trial_id,
+                "mode": config.get("mode"),
+                "consent": bool(consent),
+                "consentModes": list((consent or {}).get("modes") or []),
+            },
+        )
         return self._store.get_automation(saved.id) or saved
 
     def _retype(self, candidate: AutomationDefinition, fields: dict[str, Any]) -> AutomationDefinition:
@@ -304,10 +338,7 @@ class AutomationService:
             definition = None
         if definition is None:
             return result
-        if getattr(definition.action, "type", "") != "run_strategy" and not (
-            isinstance(definition.action.config, dict)
-            and definition.action.config.get("consent")
-        ):
+        if not definition.is_trading():
             return result
         brokers = getattr(self._service, "brokers", None)
         if brokers is not None:

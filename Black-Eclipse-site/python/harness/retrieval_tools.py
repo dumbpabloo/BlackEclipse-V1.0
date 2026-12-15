@@ -801,6 +801,7 @@ def register_retrieval_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=15_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -832,6 +833,7 @@ def register_retrieval_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=30_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -850,6 +852,7 @@ def register_retrieval_tools(registry: ToolRegistry) -> None:
             handler=fundamentals_get_company_profile,
             permission="read",
             risk="low",
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -868,6 +871,7 @@ def register_retrieval_tools(registry: ToolRegistry) -> None:
             handler=fundamentals_get_financials,
             permission="read",
             risk="low",
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -890,6 +894,7 @@ def register_retrieval_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=30_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -908,6 +913,7 @@ def register_retrieval_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=20_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -929,6 +935,7 @@ def register_retrieval_tools(registry: ToolRegistry) -> None:
             # cancel financial-statement retrieval / partial-answer rendering
             # (WS2). It is deliberately shorter than a statement fetch.
             timeout_ms=12_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -970,6 +977,7 @@ def register_retrieval_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=30_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -992,6 +1000,7 @@ def register_retrieval_tools(registry: ToolRegistry) -> None:
             handler=financial_providers,
             permission="read",
             risk="low",
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -1014,6 +1023,7 @@ def register_retrieval_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=15_000,
+            parallel_safe=True,
         )
     )
     registry.register(
@@ -1037,6 +1047,7 @@ def register_retrieval_tools(registry: ToolRegistry) -> None:
             permission="read",
             risk="low",
             timeout_ms=15_000,
+            parallel_safe=True,
         )
     )
 

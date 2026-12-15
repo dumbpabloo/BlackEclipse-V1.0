@@ -315,6 +315,22 @@ async def run_strategy(service: Any, definition: Any, *, run_id: str,
             run_once_kwargs["max_open_positions"] = int(getattr(authority, "max_open_positions", 2) or 2)
         if "require_stop" in sig.parameters:
             run_once_kwargs["require_stop"] = bool(getattr(authority, "require_stop", True))
+        if "cooldown_s" in sig.parameters:
+            run_once_kwargs["cooldown_s"] = int(getattr(authority, "cooldown_s", 0) or 0)
+        if "max_daily_loss_pct" in sig.parameters:
+            run_once_kwargs["max_daily_loss_pct"] = float(
+                getattr(authority, "max_daily_loss_pct", 0) or 0
+            ) or None
+        if "sizing_mode" in sig.parameters:
+            run_once_kwargs["sizing_mode"] = str(
+                getattr(authority, "sizing_mode", "risk_based") or "risk_based"
+            ).lower()
+        if "risk_pct" in sig.parameters:
+            from ..trade.authority import APPETITE_BANDS  # noqa: PLC0415
+
+            appetite = str(getattr(authority, "appetite", "normal") or "normal").lower()
+            band = APPETITE_BANDS.get(appetite, APPETITE_BANDS["normal"])
+            run_once_kwargs["risk_pct"] = float(band["riskPerTradePct"])
         if "precomputed_signal" in sig.parameters:
             # `chosen` is the ranked scan row (no `action`); run_once needs the
             # full signal payload, so hand it the raw reading kept on the row.
@@ -378,9 +394,29 @@ def _from_result(definition: Any, strategy_id: str, version: str,
     outcome = "none"
     code = None
     state = COMPLETED
-    if closed:
-        outcome = "filled"
+    closed_failed = [
+        row for row in closed
+        if str(row.get("status") or "").upper() in ("ERROR", "FAILED")
+        or row.get("error")
+    ]
+    if closed and closed_failed:
+        outcome = "failed"
         action = "close"
+        code = "CLOSE_REFUSED"
+        state = BLOCKED
+    elif closed:
+        partial = [
+            row for row in closed
+            if row.get("partial")
+            and float(row.get("remainingVolume") or 0) > 0
+        ]
+        if partial:
+            outcome = "placed"
+            action = "close"
+            code = "PARTIAL_CLOSE"
+        else:
+            outcome = "filled"
+            action = "close"
     elif order:
         if status in ("filled",):
             outcome = "filled"
@@ -405,7 +441,7 @@ def _from_result(definition: Any, strategy_id: str, version: str,
         code = "POSITION_ALREADY_OPEN"
 
     # The trial reports WHY it did not send; keep that code instead of guessing.
-    if reported and not order and not closed:
+    if reported and not order and (not closed or closed_failed):
         if reported in ("BAR_ALREADY_PROCESSED", "POSITION_ALREADY_OPEN"):
             outcome, code, state = "skipped", reported, SKIPPED
         else:
@@ -429,7 +465,10 @@ def _from_result(definition: Any, strategy_id: str, version: str,
         code=code,
         order_id=str(order.get("orderId") or order.get("ticket") or "") or None,
         order_status=status or None,
-        warnings=list(result.get("warnings") or []),
+        warnings=list(result.get("warnings") or []) + (
+            ["PARTIAL_CLOSE: remaining position volume stays open"]
+            if code == "PARTIAL_CLOSE" else []
+        ),
     )
     return _finish(state, decision)
 

@@ -100,6 +100,50 @@ describe('conversation-scoped run manager', () => {
     expect(runManager.getActiveKey()).toBe('');
   });
 
+  it('separates narration from consecutive model steps instead of welding sentences', async () => {
+    chatMock.mockImplementation(async (
+      _messages: unknown,
+      _tools: unknown,
+      options: { onEvent?: (event: unknown) => void },
+    ) => {
+      options.onEvent?.({ kind: 'delta', text: 'First I check the registry.' });
+      options.onEvent?.({
+        kind: 'activity_start',
+        item: {
+          id: 'call_1',
+          kind: 'tool',
+          name: 'workspace_search',
+          label: 'Searching the project',
+          status: 'running',
+        },
+      });
+      options.onEvent?.({ kind: 'status', status: 'planning' });
+      options.onEvent?.({ kind: 'delta', text: 'Next I build the benchmark.' });
+      return 'first I check the registry.\n\nNext I build the benchmark.';
+    });
+
+    const turn = await runManager.start(args('chat_step_break'));
+    // Asserted against the streamed text, not `finalText`: the bug was in the
+    // live transcript, which is what a user stares at during a long run.
+    expect(turn.text).toContain('registry.\n\nNext I build');
+    expect(turn.text).not.toContain('registry.Next');
+  });
+
+  it('does not insert a paragraph break inside one continuous model step', async () => {
+    chatMock.mockImplementation(async (
+      _messages: unknown,
+      _tools: unknown,
+      options: { onEvent?: (event: unknown) => void },
+    ) => {
+      options.onEvent?.({ kind: 'delta', text: 'Prices ' });
+      options.onEvent?.({ kind: 'delta', text: 'rose.' });
+      return 'Prices rose.';
+    });
+
+    const turn = await runManager.start(args('chat_step_continuous'));
+    expect(turn.text).toBe('Prices rose.');
+  });
+
   it('shows a waiting notice until the next content frame arrives', async () => {
     let finish: (() => void) | undefined;
     chatMock.mockImplementation(async (_messages, _tools, options: {
@@ -120,5 +164,22 @@ describe('conversation-scoped run manager', () => {
     // New content clears the wait note; the terminal frame clears any leftover.
     expect(runManager.get('chat_notice').turn.statusNote).toBeUndefined();
     expect(runManager.get('chat_notice').turn.status).toBe('completed');
+  });
+
+  it('drops a transient error once the authoritative final says the run completed', async () => {
+    chatMock.mockImplementation(async (_messages, _tools, options: {
+      onEvent?: (event: unknown) => void;
+    }) => {
+      // The stream's synthetic closing frame can race the authoritative final.
+      options.onEvent?.({ kind: 'error', message: 'Run stream ended without a terminal event.', code: 'INCOMPLETE_STREAM' });
+      options.onEvent?.({ kind: 'final', status: 'completed', output: 'the answer', runId: 'run_1' });
+      return 'the answer';
+    });
+
+    const turn = await runManager.start(args('chat_stale_error'));
+
+    expect(turn.status).toBe('completed');
+    expect(turn.error).toBeUndefined();
+    expect(turn.finalText).toBe('the answer');
   });
 });

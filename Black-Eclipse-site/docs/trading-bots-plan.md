@@ -1,7 +1,7 @@
 ---
 title: Trading Bots — implementation plan
 status: Implemented (demo proven end to end; live path open, unproven)
-last-verified: 2026-11-17
+last-verified: 2026-12-14
 ---
 
 # Trading Bots — implementation plan
@@ -34,6 +34,51 @@ that remain are listed at the end.
 | Agent trading | an agent bot can be granted a bot-pinned demo/live mandate (no trial) and the same standing consent; L0 proposes, L1/L2 fill |
 | EUR/USD 1m starter | one-click seed (`eur-1m-seed.ts`): strategy `eurusd_m1_ema_rsi`, a 90-day 1m backtest, a shadow approval, a 60s automation, a shadow trial, then activation; the Trading panel grants demo/live consent once |
 | Tests | 121 TS domain tests, 37 plain-Python policy checks, 62 pytest cases (policy + runner + validation + visuals + agent prepare + scan + broker fence + the 1m starter) |
+
+QA (2026-12-14): `python/tests/test_bot_modes_qa.py` defines five real bot
+styles (1m HFT EMA+RSI scalper, 1h multi-symbol quant momentum, 15m mean
+reversion, 4h volatility trend, 1d dual momentum) and drives the real runner →
+trial → broker chain through shadow, demo and live (L1 refusal, L2 fill,
+disarmed refusal), plus two-bot same-strategy isolation, account-wide position
+caps, fail-closed position reads, daily caps across mandate renewal, demo
+cooldown, scoped risk kill, stopped-trial codes and failed-close reporting.
+
+Live MT5 demo execution QA (2026-12-15): a temporary D1 EURUSD bot was prepared
+with a bounded demo mandate, enabled, and run against the connected MT5 demo
+(`brk_c45c08fda345`). The run persisted `outcome=filled` / `orderStatus=filled`,
+ledger order `ord_618c26330658`, and MT5 position ticket `11884742168` (EURUSD
+BUY 0.01 @ 1.07389, SL 1.06389, TP 1.08889, magic 741879); a second run on the
+same bar skipped `POSITION_ALREADY_OPEN`, closing the position verified
+`retcode=10009`, and a re-run on the claimed bar skipped `BAR_ALREADY_PROCESSED`.
+The same pass fixed two data-quality gaps: intraday weekend gaps were flagged as
+missing bars (blocking every M5 signal after a weekend) and a coarser-cadence
+series (daily cache stamped 5m) could pass the gate; the live resolver now also
+fails with combined gateway/broker quality detail instead of returning dirty
+gateway bars, and `POST /quant/backtest` uses the broker-history fallback with
+`BROKER_DATA_SOURCE` provenance.
+
+Agentic trading + ML QA (2026-12-15): agent bot `order_submit` now enforces the
+same bot leash for DEMO as LIVE (`check_bot_order`: tier, active standing
+consent/mode coverage, required stop, account-wide position cap, cooldown,
+orders/day cap), selects only the bot's own pinned mandate, and auto-renews an
+exhausted/expiring agent mandate under active consent without widening caps
+(`ensure_agent_mandate`). ML Lab QA fixed two gaps: a dataset version with
+critical quality findings (e.g. LOW_COVERAGE) was still trainable — it now
+refuses with `DATA_QUALITY_BLOCKED` before creating a run; and inference with the
+wrong feature count could broadcast into a bogus prediction — it now validates
+width/finite values with `INVALID_INPUT`. New tests:
+`python/tests/test_ml_bot_qa.py` plus agent-trading cases in
+`python/tests/test_bot_modes_qa.py`.
+
+Follow-up QA (2026-12-15): scenario tests now cover risk-based vs user-fixed
+sizing (risk-based computes 0.05 lots from $500 risk / $10k per-lot stop on the
+same 0.10-lot bot; user-fixed sends 0.10 unchanged), the risk-based stop
+requirement in validation/authority, successful and partial close decisions
+(`filled` vs `placed`/`PARTIAL_CLOSE`; broker close envelopes normalized so a
+rejected or partial close cannot read as filled), multi-timeframe confirmation
+signals (15m indicator aligned into the 5m primary, and `MISSING_CONFIRMATION_DATA`
++ no fabricated signal when the higher series is absent), and session-closed
+refusal for an interactive chat turn (`SESSION_CLOSED`, zero adapter calls).
 
 Known limits (deliberate, see phases): no per-bar portfolio netting across bots;
 external screener integration is not wired — the bot's own last-bar scan is the

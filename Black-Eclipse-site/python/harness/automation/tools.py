@@ -213,22 +213,61 @@ def _runtime_block_schema() -> dict[str, Any]:
     }
 
 
-def _build_trigger(args: dict[str, Any]) -> dict[str, Any]:
-    kind = str(args.get("triggerType") or "manual")
-    timezone = str(args.get("timezone") or "UTC")
+def _build_trigger(args: dict[str, Any], existing: Any = None) -> dict[str, Any]:
+    """Build a trigger patch, preserving omitted fields when updating.
+
+    An update that changes only the cron expression must not silently reset the
+    bot's timezone/event filter (or blank a field the model did not repeat).
+    """
+    same_kind = existing is not None and str(getattr(existing, "type", "")) == str(
+        args.get("triggerType") or getattr(existing, "type", "") or "manual"
+    )
+    kind = str(
+        args.get("triggerType")
+        or (getattr(existing, "type", "") if existing is not None else "")
+        or "manual"
+    )
+    timezone = str(
+        args.get("timezone")
+        or (getattr(existing, "timezone", "") if existing is not None else "")
+        or "UTC"
+    )
     trigger: dict[str, Any] = {"type": kind, "timezone": timezone}
     if kind == "cron":
-        trigger["cron"] = str(args.get("cron") or "")
+        raw_cron = args.get("cron")
+        if raw_cron is None and same_kind:
+            raw_cron = getattr(existing, "cron", None)
+        trigger["cron"] = str(raw_cron or "")
     elif kind == "interval":
-        trigger["intervalSeconds"] = int(args.get("intervalSeconds") or 0)
+        raw_interval = args.get("intervalSeconds")
+        if raw_interval is None and same_kind:
+            raw_interval = getattr(existing, "interval_seconds", None)
+        trigger["intervalSeconds"] = int(raw_interval or 0)
     elif kind == "one_time":
-        trigger["runAt"] = args.get("runAt")
+        raw_run_at = args.get("runAt")
+        if raw_run_at is None and same_kind:
+            raw_run_at = getattr(existing, "run_at", None)
+        trigger["runAt"] = raw_run_at
     elif kind == "event":
-        trigger["eventType"] = str(args.get("eventType") or "")
+        raw_event = args.get("eventType")
+        if raw_event is None and same_kind:
+            raw_event = getattr(existing, "event_type", None)
+        trigger["eventType"] = str(raw_event or "")
         raw_filter = args.get("eventFilter")
+        if raw_filter is None and same_kind:
+            raw_filter = getattr(existing, "event_filter", None)
         trigger["eventFilter"] = dict(raw_filter) if isinstance(raw_filter, dict) else {}
     elif kind == "condition":
-        trigger["condition"] = {"expression": str(args.get("conditionExpression") or "")}
+        raw_expression = args.get("conditionExpression")
+        if raw_expression is None and same_kind:
+            existing_condition = getattr(existing, "condition", None)
+            raw_expression = getattr(existing_condition, "expression", None)
+        trigger["condition"] = {"expression": str(raw_expression or "")}
+    # Preserve the optional active window for event/condition edits too.
+    if kind in ("event", "condition") and existing is not None:
+        if same_kind:
+            trigger["startAt"] = getattr(existing, "start_at", None)
+            trigger["endAt"] = getattr(existing, "end_at", None)
     return trigger
 
 
@@ -464,46 +503,26 @@ async def _create(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
             "An interval bot needs a positive interval in seconds. Nothing was created.",
             {"created": False, "reason": "intervalSeconds required"},
         )
+    if trigger.get("type") == "one_time":
+        from .timeutil import now_utc, parse_iso  # noqa: PLC0415
+
+        run_at = parse_iso(trigger.get("runAt"))
+        if run_at is None:
+            return (
+                "A one-time bot needs a valid ISO-8601 runAt timestamp. Nothing was created.",
+                {"created": False, "reason": "runAt required"},
+            )
+        if run_at <= now_utc():
+            return (
+                "That one-time runAt is in the past, so the bot would never fire. "
+                "Choose a future timestamp. Nothing was created.",
+                {"created": False, "reason": "runAt_in_past"},
+            )
     if trigger.get("type") in _AUTONOMOUS_TRIGGERS:
         summary = f"Create a scheduled task ({trigger.get('type')}): {objective[:120]}"
         if not await _approve_autonomous_schedule(ctx, summary):
             return _SCHEDULE_NEEDS_APPROVAL, {"created": False, "approved": False}
     action_type = str(args.get("actionType") or ("run_strategy" if args.get("strategyId") else "run_agent")).strip()
-    if action_type == "run_strategy":
-        strategy_id = str(args.get("strategyId") or "").strip()
-        if not strategy_id:
-            return (
-                "A strategy trading bot needs a strategyId. Nothing was created.",
-                {"created": False, "reason": "strategyId required"},
-            )
-        raw_symbols = args.get("symbols") or []
-        symbols = [str(s).strip() for s in raw_symbols if str(s).strip()] if isinstance(raw_symbols, list) else []
-        if not symbols:
-            return (
-                "A strategy trading bot needs at least one symbol (e.g. ['EURUSD']). Nothing was created.",
-                {"created": False, "reason": "symbols required"},
-            )
-        action = {
-            "type": "run_strategy",
-            "config": {
-                "strategyId": strategy_id,
-                "strategyVersion": int(args.get("strategyVersion") or 1),
-                "symbols": symbols,
-                "timeframe": str(args.get("timeframe") or "H1"),
-                "mode": "shadow",
-                "dryRun": True,
-                "volume": float(args.get("volume") or 0.01),
-                "stopLossPoints": float(args.get("stopLossPoints") or 0.0),
-                "takeProfitPoints": float(args.get("takeProfitPoints") or 0.0),
-                "dynamicSymbols": bool(args.get("dynamicSymbols") or False),
-            },
-        }
-    else:
-        action = {
-            "type": "run_agent",
-            "objective": objective,
-            "agentId": agent_id,
-        }
     authority = args.get("executionAuthority")
     if isinstance(authority, dict) and str(authority.get("tier") or "l0").lower() != "l0":
         return (
@@ -512,6 +531,45 @@ async def _create(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
             "approves that grant explicitly. Nothing was created.",
             {"created": False, "reason": "tier_requires_existing_bot"},
         )
+    trading_setup: Optional[dict[str, Any]] = None
+    authority_payload: dict[str, Any] = {}
+    if action_type == "run_strategy":
+        from . import trading_setup as setup  # noqa: PLC0415 - avoids a cycle
+
+        try:
+            trading_setup = setup.build_strategy_creation(
+                service, args=args, name=name, authority=authority,
+            )
+        except setup.TradingSetupError as exc:
+            return (
+                f"{exc.message} Nothing was created.",
+                {"created": False, "reason": exc.code, "error": exc.to_dict()},
+            )
+        if trading_setup["mode"] == "demo":
+            approval_id, approved = await setup.approve_trading_setup(
+                ctx, trading_setup["summary"],
+            )
+            if not approved:
+                return (
+                    "This trading bot needs your permission first: I've asked to "
+                    "approve its strategy and prepare DEMO trading under an L1 mandate. "
+                    "Nothing was created until you approve the card.",
+                    {"created": False, "approved": False, "reason": "permission_required"},
+                )
+            trading_setup["approval_id"] = approval_id or ""
+        authority_payload = trading_setup["authority_payload"]
+        action = {
+            "type": "run_strategy",
+            "objective": objective,
+            "agentId": agent_id,
+            "config": trading_setup["action_config"],
+        }
+    else:
+        action = {
+            "type": "run_agent",
+            "objective": objective,
+            "agentId": agent_id,
+        }
     # Parity with the Bots UI: a bot may be bound to a workspace (which is what
     # grants code verbs) and carry an autonomy profile. Without a workspace the
     # runtime's default-actor rule still grants no code permission.
@@ -519,27 +577,48 @@ async def _create(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
         action["workspaceRoot"] = str(args["workspaceRoot"])
     if args.get("autonomy"):
         action["autonomy"] = str(args["autonomy"])
-    default_state = "draft" if action_type == "run_strategy" else "active"
+    desired_state = str(args.get("state") or "").strip().lower()
     runtime_blocks = _runtime_blocks(args)
+    payload: dict[str, Any] = {
+        "name": name,
+        "description": args.get("description") or objective,
+        "state": "draft" if action_type == "run_strategy" else (desired_state or "active"),
+        "trigger": trigger,
+        "action": action,
+        "tags": ["bot"] + (["trading"] if action_type == "run_strategy" else []),
+        **runtime_blocks,
+    }
+    if authority_payload:
+        payload["executionAuthority"] = authority_payload
     if action_type == "run_strategy":
         exec_block = dict(runtime_blocks.get("execution") or {})
         exec_block.setdefault("misfire", "skip")
         runtime_blocks["execution"] = exec_block
-    payload: dict[str, Any] = {
-        "name": name,
-        "description": args.get("description") or objective,
-        "state": str(args.get("state") or default_state),
-        "trigger": trigger,
-        "action": action,
-        "tags": ["bot"],
-        **runtime_blocks,
-    }
+        payload["execution"] = exec_block
     try:
         definition = service.create(payload, created_by="agent")
     except Exception as exc:  # noqa: BLE001 - a domain error is reported, not raised
         return f"Could not create the bot: {exc}", {"created": False, "error": str(exc)}
+    if action_type == "run_strategy" and trading_setup is not None:
+        from . import trading_setup as setup  # noqa: PLC0415 - avoids a cycle
+
+        try:
+            definition = setup.apply_created_bot(
+                service, definition, trading_setup, desired_state=desired_state,
+            )
+        except Exception as exc:  # noqa: BLE001 - report honestly, never claim prepared
+            code = str(getattr(exc, "code", "") or "TRADING_SETUP_FAILED")
+            if trading_setup["mode"] == "demo":
+                return (
+                    f"Could not prepare the demo trading bot: {exc} Nothing was left behind.",
+                    {"created": False, "reason": code, "error": str(exc)},
+                )
+            view = definition.public()
+            data = {"created": True, "prepared": False, "warning": str(exc), "bot": view}
+            return _dumps(data), data
     view = definition.public()
-    return _dumps({"created": True, "bot": view}), {"created": True, "bot": view}
+    data = {"created": True, "prepared": action_type == "run_strategy", "bot": view}
+    return _dumps(data), data
 
 
 async def _list(args: dict[str, Any], _ctx: ToolContext) -> tuple[str, Any]:
@@ -569,9 +648,14 @@ async def _update(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
     definition = service.get(bot_id)
     if definition is None:
         return f"No bot {bot_id!r}.", {"updated": False, "botId": bot_id}
-    trigger_change = str(args.get("triggerType") or "")
-    if trigger_change in _AUTONOMOUS_TRIGGERS:
-        summary = f"Put an existing task on a schedule ({trigger_change}): {bot_id}"
+    trigger_keys = (
+        "triggerType", "cron", "intervalSeconds", "runAt", "timezone",
+        "eventType", "eventFilter", "conditionExpression",
+    )
+    has_trigger_update = any(args.get(key) is not None for key in trigger_keys)
+    effective_trigger = str(args.get("triggerType") or definition.trigger.type)
+    if has_trigger_update and effective_trigger in _AUTONOMOUS_TRIGGERS:
+        summary = f"Put an existing task on a schedule ({effective_trigger}): {bot_id}"
         if not await _approve_autonomous_schedule(ctx, summary):
             return _SCHEDULE_NEEDS_APPROVAL, {"updated": False, "approved": False, "botId": bot_id}
     patch: dict[str, Any] = {}
@@ -623,8 +707,21 @@ async def _update(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
                 )
         patch["executionAuthority"] = authority
     patch.update(_runtime_blocks(args))
-    if args.get("triggerType") is not None:
-        patch["trigger"] = _build_trigger(args)
+    if has_trigger_update:
+        rebuilt_trigger = _build_trigger(args, existing=definition.trigger)
+        if rebuilt_trigger.get("type") == "one_time" and (
+            args.get("runAt") is not None or args.get("triggerType") == "one_time"
+        ):
+            from .timeutil import now_utc, parse_iso  # noqa: PLC0415
+
+            run_at = parse_iso(rebuilt_trigger.get("runAt"))
+            if run_at is not None and run_at <= now_utc():
+                return (
+                    "That one-time runAt is in the past, so the bot would never fire. "
+                    "Choose a future timestamp. Nothing was changed.",
+                    {"updated": False, "reason": "runAt_in_past"},
+                )
+        patch["trigger"] = rebuilt_trigger
     if not patch:
         return "Nothing to update.", {"updated": False, "reason": "no fields"}
     try:
@@ -749,6 +846,12 @@ def register_automation_tools(registry: ToolRegistry) -> list[str]:
             "interval, cron, event, condition or webhook; provide objective; optionally name, agentId (any installed "
             "preset), description, state, workspaceRoot, autonomy, and the execution, retry, "
             "concurrency, limits, delivery and permissions blocks the Bots UI also exposes. "
+            "For a strategy trading bot (actionType='run_strategy'): pass mode='demo' with "
+            "connectionId, symbols, timeframe, stopLossPoints and a positive maxMarginPerOrder "
+            "to create a WORKING demo bot — the tool asks the operator, in this chat, to approve "
+            "the strategy version and the demo trading mandate (single-use bot_authority card), "
+            "then prepares the trial/mandate/consent and activates it. mode='shadow' prepares a "
+            "shadow trial; mode='live' is refused for a new bot (raise tier after a scored record). "
             "A bot gets the SAME tool surface as an interactive turn of its agent.",
             input_schema=_obj({
                 "name": {"type": "string"},
@@ -777,7 +880,17 @@ def register_automation_tools(registry: ToolRegistry) -> list[str]:
                     "description": "Set to 'run_strategy' (or pass strategyId) to create a quant strategy trading bot (starts in shadow mode at L0).",
                 },
                 "strategyId": {"type": "string", "description": "Saved quant strategy id for a run_strategy trading bot."},
-                "strategyVersion": {"type": "integer", "description": "Strategy version number (default 1)."},
+                "strategyVersion": {"type": ["string", "integer"], "description": "Strategy version (e.g. '1.0.0' or 1; default 1)."},
+                "mode": {
+                    "type": "string",
+                    "enum": ["shadow", "demo", "live"],
+                    "description": "Trading mode for a run_strategy bot. 'demo' asks the operator "
+                    "for the strategy+trading permission in-chat and prepares a working L1 demo "
+                    "bot; 'shadow' prepares only evaluation; 'live' is refused for a new bot.",
+                },
+                "connectionId": {"type": "string", "description": "Broker connection id for a demo strategy bot (optional when exactly one demo connection exists)."},
+                "maxOrdersPerDay": {"type": "integer", "minimum": 1, "maximum": 20, "description": "Daily order cap for a strategy trading bot (clamped to the authority band)."},
+                "maxMarginPerOrder": {"type": "number", "minimum": 0, "description": "Positive margin cap per order for a demo mandate (required for mode='demo')."},
                 "symbols": {"type": "array", "items": {"type": "string"}, "description": "Symbols for a run_strategy trading bot (e.g. ['EURUSD'])."},
                 "timeframe": {"type": "string", "description": "Bar timeframe for a run_strategy trading bot (e.g. 'M15', 'H1', 'H4', 'D1')."},
                 "volume": {"type": "number", "description": "Default order volume/lots for a run_strategy trading bot (default 0.01)."},

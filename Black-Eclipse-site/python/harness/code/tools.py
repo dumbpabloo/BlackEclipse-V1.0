@@ -34,6 +34,7 @@ from .commands import OPERATOR_GATED_CLASSES, CommandUnavailable, build_argv, re
 from .patch import MAX_OPERATIONS, MAX_REASON_CHARS, PatchError, parse_patch
 from .sandbox import SandboxUnavailable
 from .worktree import CodeWorkspace, WorkspaceError
+from .write_approvals import CODE_WRITE_GRANT_PATTERN, authorize_code_write  # noqa: F401
 from .workspace import (
     MAX_LIST_ENTRIES,
     MAX_MATCHES,
@@ -624,66 +625,15 @@ def make_code_authorizer(mcp_authorizer: Any = None):
         if name.startswith("workspace_") and getattr(tool, "effect", None) == "write":
             # Per-call approval, opencode-style: a patch apply needs a single-use
             # approval keyed to the exact changed paths, OR a workspace-wide
-            # "allow session" approval. Without an approvals backend (tests,
-            # zero-config local runs) the write stays admitted and the handler
-            # still enforces binding + autonomy profile.
+            # "always allow" grant. The decision lives in `write_approvals.py`;
+            # without an approvals backend (tests, zero-config local runs) the
+            # write stays admitted and the handler still enforces binding +
+            # autonomy profile.
             if name == "workspace_patch_apply":
                 approvals = getattr(ctx, "approvals", None) if ctx is not None else None
                 workspace = getattr(ctx, "workspace", None) if ctx is not None else None
                 if approvals is not None and workspace is not None:
-                    import hashlib as _hashlib  # noqa: PLC0415
-
-                    ws_id = str(getattr(workspace, "id", ""))
-                    try:
-                        ops = (args or {}).get("operations") or []
-                        paths = sorted(str(op.get("path", "")) for op in ops if isinstance(op, dict))
-                    except Exception:  # noqa: BLE001
-                        paths = []
-                    digest = _hashlib.sha256(("\x00".join(paths)).encode("utf-8")).hexdigest()
-                    if approvals.consume_kind(kind="code_write", request_key=ws_id, digest=digest, workspace_id=ws_id) is not None:
-                        return True
-                    if approvals.find_active_kind(kind="code_write_session", request_key=ws_id, digest=ws_id) is not None:
-                        return True
-                    pending = None
-                    try:
-                        pending = approvals.request_kind(
-                            kind="code_write", request_key=ws_id, digest=digest,
-                            effect="write",
-                            run_id=str(getattr(ctx, "run_id", "")),
-                            workspace_id=ws_id,
-                            action_summary=f"Apply code changes to: {', '.join(paths)[:180]}",
-                            risk="medium",
-                        )
-                    except Exception:  # noqa: BLE001
-                        pass
-                    try:
-                        await emit_code_event(ctx, "approval.requested", {
-                            "approvalId": (pending or {}).get("id"),
-                            "kind": "code_write",
-                            "title": "Approve writing code",
-                            "summary": f"Apply code changes to: {', '.join(paths)[:180]}",
-                            "effect": "write",
-                            "risk": "medium",
-                            "paths": paths,
-                            "workspaceId": ws_id,
-                        })
-                    except Exception:  # noqa: BLE001
-                        pass
-                    # Pause mode: block for the operator's decision, then re-claim.
-                    if pending is not None:
-                        from ..mcp.approvals import pause_for_decision  # noqa: PLC0415
-
-                        if await pause_for_decision(
-                            approvals, ctx, pending.get("id"),
-                            lambda: approvals.consume_kind(
-                                kind="code_write", request_key=ws_id, digest=digest, workspace_id=ws_id,
-                            ),
-                            emitter=getattr(ctx, "emitter", None), digest=digest,
-                            event_type="code.write.approved",
-                            approved_payload={"kind": "code_write", "paths": paths},
-                        ):
-                            return True
-                    return False
+                    return await authorize_code_write(approvals, ctx, args, workspace)
             return True
         # A command execution is admitted at this seam; the handler enforces the
         # binding, the autonomy profile (`command.execute`) and the class table,

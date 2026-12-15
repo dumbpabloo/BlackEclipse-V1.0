@@ -18,7 +18,12 @@ from ..quant import StrategySpec, parse_strategy, validate_strategy
 from ..quant.bundle import bundle_to_bytes, export_bundle, import_bundle
 from ..quant.data_quality import inspect_dataset
 from ..quant.compiler import compile_graph
-from ..quant.datasets import dataset_from_strategy, resolve_dataset
+from ..quant.datasets import (
+    dataset_from_strategy,
+    dataset_with_broker_fallback,
+    mark_broker_source,
+    resolve_dataset,
+)
 from ..quant.custom_source import stamp_provenance
 from ..quant.sdk_runtime import run_strategy_source
 from ..quant.nodes import REGISTRY
@@ -622,9 +627,10 @@ async def run_backtest_route(body: BacktestBody, _: bool = Depends(require_opera
                 body.dataSource.model_dump(exclude_none=True)
                 if body.dataSource is not None else None
             )
-            dataset = await dataset_from_strategy(
-                _market_gateway(), strategy, start=body.start, end=body.end,
-                symbols=body.symbols, data_source=source, bridge=_data_bridge(),
+            dataset, used_broker = await dataset_with_broker_fallback(
+                service, _market_gateway(), store, strategy,
+                {"symbols": body.symbols, "start": body.start, "end": body.end},
+                source, _data_bridge(),
             )
             quality = inspect_dataset(
                 dataset, symbols=body.symbols or strategy.universe.symbols,
@@ -640,6 +646,8 @@ async def run_backtest_route(body: BacktestBody, _: bool = Depends(require_opera
                 initial_capital=body.initialCapital, start=body.start, end=body.end,
                 risk_free_rate=body.riskFreeRate, random_seed=body.randomSeed,
             ))
+            if used_broker:
+                mark_broker_source(result)
             stamp_provenance(result, source)
             exp_id = None
             if body.save:

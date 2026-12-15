@@ -92,22 +92,23 @@ def bind_registry_tools(allowed: Optional[set[str]], registry: Any) -> Optional[
     return set(allowed) | extra if extra else allowed
 
 #: Catalogue tier budgets (estimated tokens). Tier 1 is the useful default;
-#: tier 2 drops descriptions; tier 3 names only domain counts.
-TIER1_TOKENS = 4_000
-TIER2_TOKENS = 2_000
+#: tier 2 drops descriptions (keeping tool names so the model can call them
+#: without blind `tool_search` round-trips); tier 3 names only domain counts.
+TIER1_TOKENS = 6_000
+TIER2_TOKENS = 4_000
 TIER3_TOKENS = 500
 
 #: The absolute schema ceiling for `auto` when the context window is UNKNOWN.
 #: A window we cannot name is not a reason to ship 100k tokens of tool schemas:
 #: above this budget the read-only long tail is hidden (and stays reachable).
-ABSOLUTE_SCHEMA_BUDGET_TOKENS = 20_000
+ABSOLUTE_SCHEMA_BUDGET_TOKENS = 24_000
 
 #: Hard ceiling for the BOUND schema after disclosure. `ABSOLUTE` decides
 #: WHETHER to narrow; this decides HOW FAR. Only discretionary READ-ONLY tools
 #: are removed (effectful, interactive and CORE tools stay bound by invariant),
 #: so the floor is their collective schema cost. Override with
 #: HARNESS_BOUND_SCHEMA_BUDGET_TOKENS.
-BOUND_SCHEMA_BUDGET_TOKENS = 20_000
+BOUND_SCHEMA_BUDGET_TOKENS = 24_000
 
 
 def _bound_budget_tokens(environ: Optional[Mapping[str, str]] = None) -> int:

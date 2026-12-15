@@ -11,17 +11,13 @@
 // live preview must never imply data it does not have.
 
 import { useEffect, useMemo, useState } from 'react';
-import { composeInteractiveDocument, type InteractiveContext } from '@/lib/interactive/document';
+import { composeInteractiveDocument } from '@/lib/interactive/document';
+import { readHostInteractiveContext } from '@/lib/interactive/host-context';
 import { staticDatasetEnvelope } from '@/lib/interactive/dataset';
 import { InteractiveFrame } from '@/components/response/interactive-frame';
 import { cn } from '@/lib/utils';
 
 const PREVIEW_NONCE = 'streaming-preview';
-
-function hostTheme(): InteractiveContext {
-  if (typeof document === 'undefined') return { theme: 'dark' };
-  return { theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light' };
-}
 
 export function StreamingAppPreview({
   source,
@@ -52,11 +48,11 @@ export function StreamingAppPreview({
   );
 
   const doc = useMemo(
-    () => composeInteractiveDocument({ html, nonce: PREVIEW_NONCE, context: hostTheme() }),
+    () => composeInteractiveDocument({ html, nonce: PREVIEW_NONCE, context: readHostInteractiveContext() }),
     [html],
   );
   const envelope = useMemo(() => staticDatasetEnvelope(), []);
-  const context = useMemo(() => hostTheme(), []);
+  const context = useMemo(() => readHostInteractiveContext(), []);
 
   return (
     <section className={cn('glass-card-subtle w-full overflow-hidden rounded-xl border border-border/40', compact ? 'my-1' : 'my-2')}>

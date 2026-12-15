@@ -64,6 +64,12 @@ _PROTECTED_EVIDENCE_NAMES = frozenset({
     "get_experiment_status",
     "model_catalog",
     "analysis_run",
+    # Bridge tools carry computed values and bridged tool evidence (e.g. a
+    # GX-1 `tool_code` EMA/RSI/ATR calculation or a `tool_invoke(broker_bars)`).
+    # Masking them to a placeholder left the model unable to state its own
+    # computed result without re-running the work.
+    "tool_code",
+    "tool_invoke",
 })
 _EVIDENCE_HINTS = re.compile(
     r'"(handles|sourceUrl|citation|artifact|computation|recordId|evidence)"',

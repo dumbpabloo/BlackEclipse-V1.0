@@ -197,8 +197,14 @@ describe("/goal", () => {
           }),
       },
       {
-        match: (path) => path === "/api/goals/goal_1/verdicts",
-        reply: () => ok({ verdicts: [{ turn: 2, verdict: "continue", reason: "typecheck failed" }] }),
+        match: (path) => path.startsWith("/api/goals/goal_1/verdicts"),
+        reply: () =>
+          ok({
+            verdicts: [{
+              turn: 2, verdict: "continue", reason: "typecheck failed",
+              output: "fixed two of three files",
+            }],
+          }),
       },
     ]);
     const out = await runGoal("/goal show goal_1", deps);
@@ -206,7 +212,9 @@ describe("/goal", () => {
     const rendered = JSON.stringify(out.blocks);
     expect(rendered).toContain("typecheck");
     expect(rendered).toContain("continue");
-    expect(calls.some((call) => call.path === "/api/goals/goal_1/verdicts")).toBe(true);
+    // The command shows the work, not just the verdict.
+    expect(rendered).toContain("fixed two of three files");
+    expect(calls.some((call) => call.path.startsWith("/api/goals/goal_1/verdicts"))).toBe(true);
   });
 });
 

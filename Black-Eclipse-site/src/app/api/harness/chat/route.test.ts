@@ -114,6 +114,18 @@ describe("POST /api/harness/chat — honest failure", () => {
     expect(chatWithAgent.mock.calls[1][14]).toBeUndefined();
   });
 
+  it("forwards YOLO mode on/off and rejects unknown values", async () => {
+    chatWithAgent.mockResolvedValue({ status: "completed", output: "ok", runId: "run_y" });
+    await POST(post({ query: "run the tests", yoloMode: "on" }));
+    expect(chatWithAgent.mock.calls[0][18]).toBe("on");
+
+    await POST(post({ query: "run the tests", yoloMode: "off" }));
+    expect(chatWithAgent.mock.calls[1][18]).toBe("off");
+
+    await POST(post({ query: "run the tests", yoloMode: "maybe" }));
+    expect(chatWithAgent.mock.calls[2][18]).toBeUndefined();
+  });
+
   it("forwards a bot brain and model pin, and rejects malformed ids", async () => {
     chatWithAgent.mockResolvedValue({ status: "completed", output: "ok", runId: "run_b" });
     await POST(post({ query: "hi", agentId: "agt_specialist", modelProvider: "openai" }));

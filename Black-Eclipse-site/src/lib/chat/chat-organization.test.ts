@@ -426,6 +426,42 @@ describe('cross-tab conversation merge', () => {
     expect(merged[0].messages[0].status).toBe('completed');
   });
 
+  it('never replaces a live turn that has activities with a bare placeholder', () => {
+    // Regression: switching tabs re-merged the server/local copy, which was
+    // still the `queued` placeholder (a live turn persists only at start/end).
+    // The transcript fell back to "Preparing analysis" with every step gone.
+    const activity = { id: 'tc1', kind: 'tool', name: 'search', label: 'Using tool search', status: 'running' } as never;
+    const local = conv({
+      id: 'chat',
+      timestamp: 20,
+      messages: [
+        { id: 'a1', role: 'assistant', content: '', status: 'tool_running', activities: [activity] },
+      ],
+    });
+    const stale = conv({
+      id: 'chat',
+      timestamp: 10,
+      messages: [{ id: 'a1', role: 'assistant', content: '', status: 'queued', activities: [] }],
+    });
+
+    const merged = mergeConversations([local], [stale]);
+    expect(merged[0].messages[0].status).toBe('tool_running');
+    expect(merged[0].messages[0].activities).toHaveLength(1);
+  });
+
+  it('prefers the more advanced lifecycle status when neither copy has activity', () => {
+    const local = conv({
+      id: 'chat',
+      messages: [{ id: 'a1', role: 'assistant', content: '', status: 'planning' }],
+    });
+    const incoming = conv({
+      id: 'chat',
+      messages: [{ id: 'a1', role: 'assistant', content: '', status: 'queued' }],
+    });
+    const merged = mergeConversations([local], [incoming]);
+    expect(merged[0].messages[0].status).toBe('planning');
+  });
+
   it('keeps the server message count when a summary merges over the local cache', () => {
     const local = conv({ id: 'chat', messages: [], timestamp: 10 });
     const summary = conv({ id: 'chat', messages: [], timestamp: 20, messageCount: 7 });

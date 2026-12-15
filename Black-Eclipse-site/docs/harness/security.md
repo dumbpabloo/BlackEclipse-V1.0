@@ -1,7 +1,7 @@
 ---
 title: Security — one decision path for every privileged operation
 status: Current
-last-verified: 2026-11-15
+last-verified: 2026-12-14
 ---
 
 # Security
@@ -141,6 +141,33 @@ The approval engine is a typed broker over the **existing single-use store**
 (`grants.py`). An approval is bound to the exact action, resource, session and
 task, and single-use: a successful claim consumes it and a repeat needs a fresh
 decision. A timeout, a missing store, or any communication failure fails closed.
+
+### YOLO approval mode (`approvalMode="yolo"`, `/yolo`)
+
+YOLO is an **auto-approval** mode, not "security off". The chat `/yolo` command
+sets a per-chat preference; the chat routes translate it to
+`approvalMode: "yolo"` on the run. The run still enters the pause path
+(`pause_for_approval`), and every effectful call still creates a fresh
+single-use, digest-bound `McpApproval` row. The only difference is in
+`mcp/approvals.py::_await_then_reclaim`: when `ctx.yolo_mode` is true and the
+pending row is eligible, it calls `approvals.decide(..., decided_by="yolo")`
+and then goes through the SAME single-use reclaim (`consume`/`consume_kind`).
+
+Eligibility is fail-closed and excludes:
+
+- any hard denial or deny-class command (shell/git/terminal denials are refused
+  before an approval request exists);
+- the security floor and hardline floor (unchanged, evaluated before approvals);
+- `money_guardrail` requests (typed confirmation + cooling-off) and any request
+  whose `risk` is `critical` (e.g. `computer_finance`);
+- clarifications (`kind="clarification"` is a question, never an approval).
+
+Trade approvals (`order_preview` / live-order banners), `/terminal` and `/code`
+two-step confirmations, and operator-gated slash commands are separate flows and
+are not auto-approved by YOLO. The client hides the approval card for a routine
+request on a YOLO-started run because the runtime resolves it in place; money
+and critical-risk cards still render. Tests: `python/tests/test_yolo_mode.py`,
+`src/lib/agent/yolo-mode.test.ts`, `src/lib/agent/mode-commands.test.ts`.
 
 ### Money-movement guardrails (ADR-055)
 

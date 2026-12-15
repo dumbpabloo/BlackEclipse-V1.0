@@ -25,6 +25,7 @@ import json
 import logging
 import sqlite3
 import threading
+import weakref
 from typing import Any, Optional
 
 from .persistence import now_iso
@@ -48,13 +49,24 @@ class EventSequence:
     """Per-store event allocator over the ONE agent-memory connection."""
 
     def __init__(self, store: Any) -> None:
-        self._store = store
+        try:
+            self._store_ref: Optional[weakref.ref[Any]] = weakref.ref(store)
+            self._store_strong: Any = None
+        except TypeError:
+            self._store_ref = None
+            self._store_strong = store
         self._ready = False
         # The store exposes ONE sqlite connection per THREAD. Two threads cannot
         # both run BEGIN IMMEDIATE on the same connection; an in-process lock
         # serializes allocation, while the transaction serializes across
         # processes. The connection is resolved per call, never cached.
         self._lock = threading.RLock()
+
+    @property
+    def _store(self) -> Any:
+        if self._store_ref is not None:
+            return self._store_ref()
+        return self._store_strong
 
     @property
     def _db(self) -> Any:
@@ -153,19 +165,22 @@ class EventSequence:
         raise RuntimeError(f"could not allocate an event sequence for {run_id!r}") from last_error
 
 
-_CACHE: dict[int, EventSequence] = {}
+_CACHE: "weakref.WeakKeyDictionary[Any, EventSequence]" = weakref.WeakKeyDictionary()
 
 
 def get_event_sequence(store: Any) -> Optional[EventSequence]:
     """The allocator for a store, or None when it is not sqlite-backed."""
     if not hasattr(store, "_db"):
         return None
-    key = id(store)
-    sequence = _CACHE.get(key)
-    if sequence is None or sequence._store is not store:  # noqa: SLF001 - cache identity
-        sequence = EventSequence(store)
-        _CACHE[key] = sequence
-    return sequence
+    try:
+        sequence = _CACHE.get(store)
+        if sequence is None:
+            sequence = EventSequence(store)
+            _CACHE[store] = sequence
+        return sequence
+    except TypeError:
+        # Non-weakrefable test stub: return a fresh allocator without leaking.
+        return EventSequence(store)
 
 
 def append_durable(

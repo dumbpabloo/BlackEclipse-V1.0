@@ -119,7 +119,7 @@ export type HarnessUiEvent =
   | { kind: 'capability'; phase: CapabilityEventPhase; view: unknown }
   /**
    * The Intelligent Response Orchestrator chose this turn's presentation mode
-   * (runtime `response.plan`). Display-only �?" it never changes the answer.
+   * (runtime `response.plan`). Display-only — it never changes the answer.
    */
   | { kind: 'response_plan'; plan: ResponsePlan }
   /** Out-of-band Intelligent UI events (AG-UI-aligned). */
@@ -342,6 +342,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Resolve the tool a row should name.
+ *
+ * Progressive disclosure routes a real call through the lazy `tool_invoke`
+ * dispatcher (and discovery through `tool_search`). The runtime reports the
+ * inner tool beside it as `invokedTool`. Without this every row in the feed read
+ * "Using tool invoke" and told the user nothing, so prefer the inner name.
+ */
+function resolvedToolName(rawName: string, invoked: unknown): string {
+  const inner = str(invoked);
+  if (inner && (rawName === 'tool_invoke' || rawName === 'tool_search')) return inner;
+  return rawName;
+}
+
+/**
  * One change record from a runtime payload (an fs `previews[]` entry, a
  * `code.patch.applied` event, or a single-file write). Returns null when the
  * record carries no path. The diff body and counts are the runtime's own —
@@ -402,7 +416,7 @@ export function normalizeHarnessEvent(
   }
 
   if (event === 'tool.requested') {
-    const name = str(payload.name) ?? 'tool';
+    const name = resolvedToolName(str(payload.name) ?? 'tool', payload.invokedTool);
     const id = str(payload.toolCallId) ?? `tool:${name}`;
     const detail = str(payload.detail);
     const preview = codePreview(payload.codePreview);
@@ -466,7 +480,7 @@ export function normalizeHarnessEvent(
   }
 
   if (event === 'tool.completed' || event === 'tool.failed') {
-    const name = str(payload.name) ?? 'tool';
+    const name = resolvedToolName(str(payload.name) ?? 'tool', payload.invokedTool);
     const failed = event === 'tool.failed';
     const summary = str(payload.summary);
     const card = coerceToolCard(payload.card);
@@ -698,13 +712,16 @@ export function normalizeHarnessEvent(
   }
 
   if (event === 'run.failed') {
+    // The runtime's own failures nest the reason under `error`, but the frames
+    // the runtime synthesizes at the end of a stream (`INCOMPLETE_STREAM`,
+    // `RUN_STALLED`, `RUN_ORPHANED`) carry a FLAT `{ code, message }`. Reading
+    // only `error` turned every one of those into a bare "The run failed." and
+    // threw away the reason — so accept both shapes.
     const error = payload.error;
+    const nested = error && typeof error === 'object' ? (error as Record<string, unknown>) : null;
     const message =
-      error && typeof error === 'object'
-        ? str((error as Record<string, unknown>).message)
-        : undefined;
-    const code =
-      error && typeof error === 'object' ? str((error as Record<string, unknown>).code) : undefined;
+      str(nested?.message) ?? str(payload.message) ?? str(error) ?? undefined;
+    const code = str(nested?.code) ?? str(payload.code);
     return { kind: 'error', message: message ?? 'The run failed.', code };
   }
 

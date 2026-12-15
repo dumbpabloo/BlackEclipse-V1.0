@@ -305,8 +305,11 @@ def _bounded_outputs(outputs: dict[str, Any]) -> dict[str, Any]:
         except (TypeError, ValueError):
             out[key] = str(value)[:2_000]
             continue
-        if len(text) > 20_000:
-            out[key] = text[:20_000]
+        limit = 600_000 if key == "__plotly_figures__" else 20_000
+        if len(text) > limit:
+            if key == "__plotly_figures__":
+                continue
+            out[key] = text[:limit]
         else:
             out[key] = value
     return out

@@ -221,3 +221,56 @@ def test_code_write_pauses_then_deny_refuses(approvals):
         return await call
 
     assert asyncio.run(scenario()) is False
+
+
+def test_code_write_remember_creates_a_workspace_grant(approvals):
+    """'Always allow' must stop the per-patch card for THIS workspace only.
+
+    Regression: the "allow session" branch existed in the authorizer but nothing
+    ever created the grant, so every patch asked forever. A remembered decision
+    now creates a revocable standing grant; a different workspace is unaffected.
+    """
+    from harness.code.tools import CODE_WRITE_GRANT_PATTERN, make_code_authorizer
+
+    emitter = _Emitter()
+    authorize = make_code_authorizer(mcp_authorizer=None)
+    ctx = _code_ctx(pause=True)
+    ctx.approvals = approvals
+    ctx.emitter = emitter
+    args = {"operations": [{"op": "create", "path": "a.txt"}]}
+
+    async def scenario():
+        call = asyncio.create_task(authorize(_PatchTool(), args, ctx))
+        await asyncio.sleep(0.05)
+        pending = approvals.list_kind("code_write", PENDING)[-1]
+        # The card is grantable: the runtime names the exact grant it would make.
+        assert pending.get("grantKind") == "code_write_session"
+        assert pending.get("grantPattern") == CODE_WRITE_GRANT_PATTERN
+        assert pending.get("grantScope") == "ws_x"
+        approvals.decide(pending["id"], approve=True)
+        assert approvals.remember_grant(pending["id"]) is not None
+        return await call
+
+    assert asyncio.run(scenario()) is True
+    card = [e for e in emitter.events if e[0] == "approval.requested"]
+    assert card and card[0][1].get("grantPattern") == CODE_WRITE_GRANT_PATTERN
+
+    # A DIFFERENT patch in the same workspace is admitted by the grant, no card.
+    allowed = _code_ctx(pause=False)
+    allowed.approvals = approvals
+    allowed.emitter = _Emitter()
+    assert asyncio.run(authorize(
+        _PatchTool(), {"operations": [{"op": "create", "path": "b.txt"}]}, allowed,
+    )) is True
+    assert not [e for e in allowed.emitter.events if e[0] == "approval.requested"]
+
+    # A patch in ANOTHER workspace is NOT covered by this workspace's grant.
+    class _OtherWs:
+        id = "ws_other"
+
+    other = _code_ctx(pause=False)
+    other.approvals = approvals
+    other.workspace = _OtherWs()
+    assert asyncio.run(authorize(
+        _PatchTool(), {"operations": [{"op": "create", "path": "b.txt"}]}, other,
+    )) is False

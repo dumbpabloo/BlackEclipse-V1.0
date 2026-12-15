@@ -59,6 +59,9 @@ class SimTerminal:
         self.ignore_modify_order = False
         self.fill_fraction = 1.0
         self.connected = True
+        self.initialize_failures = 0
+        self.logged_in = True
+        self.trade_allowed = True
         self.symbols = {
             "XAUUSD": self._symbol("XAUUSD", point=0.01, digits=2, contract=100.0),
             "EURUSD": self._symbol("EURUSD", point=0.0001, digits=5, contract=100_000.0),
@@ -97,6 +100,9 @@ class SimTerminal:
     # ── terminal / account ───────────────────────────────────────────────────
     def initialize(self, **kwargs: Any) -> bool:
         self.initialize_calls += 1
+        if self.initialize_failures > 0:
+            self.initialize_failures -= 1
+            return False
         return not self.disconnect
 
     def shutdown(self) -> None:
@@ -108,10 +114,13 @@ class SimTerminal:
         return 0, "ok"
 
     def terminal_info(self) -> Any:
-        return SimpleNamespace(connected=not self.disconnect, trade_allowed=True)
+        return SimpleNamespace(
+            connected=self.connected and not self.disconnect,
+            trade_allowed=self.trade_allowed,
+        )
 
     def account_info(self) -> Any:
-        if self.disconnect:
+        if self.disconnect or not self.logged_in:
             return None
         free = self.equity - self._used_margin()
         return SimpleNamespace(
@@ -119,7 +128,7 @@ class SimTerminal:
             balance=self.balance, equity=self.equity, margin=self._used_margin(),
             margin_free=free, margin_level=0.0, profit=self._open_profit(),
             leverage=100, currency="USD", server="Sim", company="Sim",
-            trade_allowed=True, trade_expert=True,
+            trade_allowed=self.trade_allowed, trade_expert=True,
         )
 
     def _used_margin(self) -> float:

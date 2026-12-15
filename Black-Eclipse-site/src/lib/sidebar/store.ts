@@ -36,14 +36,7 @@ export interface SidebarConfigStore {
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
   toggleCollapsed: () => void;
-  /** Focus mode (Ctrl+Alt+X): presentation-only "zen" chrome — hides the
-   *  sidebar/header on EVERY page and centers the chat transcript. */
-  focusMode: boolean;
-  setFocusMode: (focusMode: boolean) => void;
-  /** Toggle focus mode; leaving it always reveals the full sidebar. */
-  toggleFocusMode: () => void;
-  /** The title-bar sidebar button: hide the sidebar, or reveal it fully (from
-   *  either the hidden state or focus mode). */
+  /** The title-bar sidebar button: hide the sidebar, or reveal it fully. */
   toggleSidebar: () => void;
   /** Active top-level menu mode (Agentic / Bots / Graph / Terminal). Per shell:
    *  other open tabs keep their own mode, and a remote nav update never
@@ -114,20 +107,6 @@ function writeEnabledModes(modes: Record<NavGroup, boolean>): void {
 
 function firstEnabledMode(modes: Record<NavGroup, boolean>): NavGroup {
   return MODE_ORDER.find((m) => modes[m]) ?? 'agentic';
-}
-
-function readStoredCollapsed(): boolean {
-  if (typeof window === 'undefined') return false;
-  // The desktop shell's frameless window always opens with the FULL sidebar.
-  // Runtime hiding (Ctrl/Cmd+B or the title-bar button) stays available, but a
-  // hidden state from an earlier session must not launch to a blank left edge.
-  const bridge = window as unknown as { __TAURI__?: unknown; __TAURI_INTERNALS__?: unknown };
-  if (bridge.__TAURI__ || bridge.__TAURI_INTERNALS__) return false;
-  try {
-    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
-  } catch {
-    return false;
-  }
 }
 
 function writeStoredCollapsed(collapsed: boolean): void {
@@ -229,7 +208,6 @@ export const useSidebarConfigStore = create<SidebarConfigStore>((set, get) => ({
   collapsed: false,
   mode: 'agentic',
   enabledModes: defaultEnabledModes(),
-  focusMode: false,
 
   hydrate: () => {
     const config = loadSidebarConfig();
@@ -239,7 +217,15 @@ export const useSidebarConfigStore = create<SidebarConfigStore>((set, get) => ({
     const stored = readStoredMode('session');
     const mode = stored && enabledModes[stored] ? stored : firstEnabledMode(enabledModes);
     writeStoredMode('session', mode);
-    set({ config, hydrated: true, mode, enabledModes, collapsed: readStoredCollapsed() });
+    // A fresh launch always shows the full menu: the collapsed state is
+    // per-session, never restored from disk (a saved "hidden" made the app open
+    // with an empty left edge and no obvious way back).
+    try {
+      window.localStorage.removeItem(SIDEBAR_COLLAPSED_KEY);
+    } catch {
+      /* storage unavailable — nothing to clear */
+    }
+    set({ config, hydrated: true, mode, enabledModes, collapsed: false });
     void loadRemoteNav(config, mode);
   },
 
@@ -272,24 +258,11 @@ export const useSidebarConfigStore = create<SidebarConfigStore>((set, get) => ({
     set({ collapsed });
   },
 
-  setFocusMode: (focusMode) => set({ focusMode }),
-
-  toggleFocusMode: () => {
-    if (get().focusMode) {
-      // Leaving focus mode reveals the sidebar FULLY, even if it was hidden
-      // before entering — otherwise the chord would look like a no-op.
-      writeStoredCollapsed(false);
-      set({ focusMode: false, collapsed: false });
-    } else {
-      set({ focusMode: true });
-    }
-  },
-
   toggleSidebar: () => {
-    const { focusMode, collapsed } = get();
-    if (focusMode || collapsed) {
+    const { collapsed } = get();
+    if (collapsed) {
       writeStoredCollapsed(false);
-      set({ focusMode: false, collapsed: false });
+      set({ collapsed: false });
     } else {
       writeStoredCollapsed(true);
       set({ collapsed: true });

@@ -54,6 +54,14 @@ describe('normalizeWorkspaceEvent — lifecycle', () => {
       { type: 'finished', status: 'failed' },
     ]);
   });
+
+  it('keeps the reason from a flat run.failed closing frame', () => {
+    const out = norm('run.failed', { code: 'RUN_STALLED', message: 'no progress' });
+    expect(out).toMatchObject([
+      { type: 'error', message: 'no progress', code: 'RUN_STALLED' },
+      { type: 'finished', status: 'failed' },
+    ]);
+  });
 });
 
 describe('normalizeWorkspaceEvent — tools', () => {

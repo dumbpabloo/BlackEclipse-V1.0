@@ -10,8 +10,9 @@
 // theme/locale/motion travel as `Eclipse.context`, and visibility (off-screen or
 // hidden tab) as `Eclipse.visible` so animations can stop.
 //
-// Surface controls: reload, download the composed HTML, source/copy, full page
-// (focus-trapped, Escape to exit), and a drag/keyboard resize handle whose
+// Surface controls: reload, download the composed HTML, an editable source
+// panel (html/css/js, applied through the same sandbox), and a full page view
+// (focus-trapped, Escape to exit) plus a drag/keyboard resize handle whose
 // height is remembered per app.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -26,11 +27,14 @@ import {
   Link2,
   Maximize2,
   Minimize2,
+  Play,
   RefreshCw,
+  RotateCcw,
   Sparkles,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { composeInteractiveDocument, type InteractiveContext } from '@/lib/interactive/document';
+import { readHostInteractiveContext } from '@/lib/interactive/host-context';
 import {
   loadInteractiveDataset,
   staticDatasetEnvelope,
@@ -40,9 +44,72 @@ import type { InteractiveBlock as InteractiveBlockData } from '@/lib/response/bl
 import { appUrl } from '@/lib/response/share';
 import { saveDownloadViaShell } from '@/lib/desktop/download';
 import { InteractiveFrame } from './interactive-frame';
+import {
+  INTERACTIVE_SOURCE_PARTS,
+  InteractiveSourceEditor,
+  type InteractiveSourcePart,
+} from './interactive-source-editor';
 
 const MIN_HEIGHT = 240;
 const MAX_HEIGHT = 900;
+
+// ── Local source editing ────────────────────────────────────────────────────
+// The card shows the app's OWN parts (html/css/js), not the composed document
+// with the injected CSP + runtime, so the panel is the code the model wrote.
+// Applying re-runs it through the same composer and the same sandbox, so an
+// edit has no more reach than the generated code did. Edits are a local
+// authoring scratchpad: they are kept per card on this device and never rewrite
+// the tool file the agent saved.
+interface InteractiveSource {
+  html: string;
+  css: string;
+  js: string;
+}
+
+interface StoredSource {
+  draft: InteractiveSource;
+  applied: InteractiveSource;
+}
+
+function sameSource(a: InteractiveSource, b: InteractiveSource): boolean {
+  return a.html === b.html && a.css === b.css && a.js === b.js;
+}
+
+function sourceStorageKey(key: string): string {
+  return `be:interactive-source:${key}`;
+}
+
+function asSource(value: unknown): InteractiveSource | null {
+  if (!value || typeof value !== 'object') return null;
+  const next = value as Partial<InteractiveSource>;
+  if (typeof next.html !== 'string') return null;
+  return {
+    html: next.html,
+    css: typeof next.css === 'string' ? next.css : '',
+    js: typeof next.js === 'string' ? next.js : '',
+  };
+}
+
+function readStoredSource(key: string): StoredSource | null {
+  try {
+    const raw = globalThis.localStorage?.getItem(sourceStorageKey(key));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { draft?: unknown; applied?: unknown };
+    const draft = asSource(parsed?.draft);
+    if (!draft) return null;
+    return { draft, applied: asSource(parsed?.applied) ?? draft };
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSource(key: string, value: StoredSource): void {
+  try {
+    globalThis.localStorage?.setItem(sourceStorageKey(key), JSON.stringify(value));
+  } catch {
+    /* storage is optional */
+  }
+}
 
 function clampHeight(value: number | undefined): number {
   if (!Number.isFinite(value)) return 420;
@@ -53,19 +120,6 @@ function makeNonce(): string {
   const cryptoApi = globalThis.crypto as Crypto | undefined;
   if (cryptoApi?.randomUUID) return cryptoApi.randomUUID().replace(/-/g, '');
   return `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
-}
-
-function readHostContext(): InteractiveContext {
-  if (typeof document === 'undefined') return { theme: 'dark' };
-  const root = document.documentElement;
-  return {
-    theme: root.classList.contains('dark') ? 'dark' : 'light',
-    reducedMotion:
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    locale: typeof navigator !== 'undefined' ? navigator.language : undefined,
-  };
 }
 
 function readStoredHeight(key: string): number | null {
@@ -100,10 +154,11 @@ export function InteractiveBlock({
   block: InteractiveBlockData;
   onFollowup?: (prompt: string) => void;
 }) {
-  const storageKey = useMemo(() => {
-    const seed = block.id || `${block.title ?? ''}:${block.html.length}`;
-    return `be:interactive-height:${seed}`;
-  }, [block.id, block.title, block.html.length]);
+  const seed = useMemo(
+    () => block.id || `${block.title ?? ''}:${block.html.length}`,
+    [block.id, block.title, block.html.length],
+  );
+  const storageKey = `be:interactive-height:${seed}`;
 
   const [nonce, setNonce] = useState(makeNonce);
   const [reloadKey, setReloadKey] = useState(0);
@@ -114,12 +169,26 @@ export function InteractiveBlock({
   const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(false);
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
-  const [context, setContext] = useState<InteractiveContext>(readHostContext);
+  const [context, setContext] = useState<InteractiveContext>(readHostInteractiveContext);
   const [intersecting, setIntersecting] = useState(true);
   const [tabVisible, setTabVisible] = useState(true);
   const [envelope, setEnvelope] = useState<InteractiveDatasetEnvelope>(() =>
     block.dataset ? { status: 'loading' } : staticDatasetEnvelope(),
   );
+
+  // The model's version is the baseline for "Reset"; `source` is the editable
+  // draft and `applied` is what the frame is actually running.
+  const original = useMemo(
+    () => ({ html: block.html, css: block.css ?? '', js: block.js ?? '' }),
+    [block.html, block.css, block.js],
+  );
+  const [source, setSource] = useState<InteractiveSource>(
+    () => readStoredSource(seed)?.draft ?? original,
+  );
+  const [applied, setApplied] = useState<InteractiveSource>(
+    () => readStoredSource(seed)?.applied ?? original,
+  );
+  const [part, setPart] = useState<InteractiveSourcePart>('html');
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -135,7 +204,7 @@ export function InteractiveBlock({
   // Follow the host theme + reduced-motion preference.
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const update = () => setContext(readHostContext());
+    const update = () => setContext(readHostInteractiveContext());
     const observer = new MutationObserver(update);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     const motion =
@@ -195,9 +264,9 @@ export function InteractiveBlock({
   const doc = useMemo(
     () =>
       composeInteractiveDocument({
-        html: block.html,
-        css: block.css,
-        js: block.js,
+        html: applied.html,
+        css: applied.css,
+        js: applied.js,
         data: block.data,
         context: initialContext,
         nonce,
@@ -205,8 +274,49 @@ export function InteractiveBlock({
     // `dataKey` is the stable serialization of `block.data`; `initialContext`
     // is captured once on purpose (live updates use postMessage).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [block.html, block.css, block.js, dataKey, nonce],
+    [applied, dataKey, nonce],
   );
+
+  // A different card must not inherit the previous card's edits.
+  useEffect(() => {
+    const next = readStoredSource(seed);
+    const base = { html: block.html, css: block.css ?? '', js: block.js ?? '' };
+    setSource(next?.draft ?? base);
+    setApplied(next?.applied ?? base);
+    // `block` is the model's source for this seed, so only the seed matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed]);
+
+  // Keep the draft on this device (debounced, so typing does not hammer
+  // localStorage) — reopening the conversation restores work in progress.
+  useEffect(() => {
+    const timer = setTimeout(() => writeStoredSource(seed, { draft: source, applied }), 400);
+    return () => clearTimeout(timer);
+  }, [source, applied, seed]);
+
+  const applySource = useCallback(() => {
+    setApplied(source);
+    writeStoredSource(seed, { draft: source, applied: source });
+    setNonce(makeNonce());
+    setReady(false);
+    setRuntimeError(null);
+  }, [source, seed]);
+
+  const resetSource = useCallback(() => {
+    setSource(original);
+    setApplied(original);
+    try {
+      globalThis.localStorage?.removeItem(sourceStorageKey(seed));
+    } catch {
+      /* storage is optional */
+    }
+    setNonce(makeNonce());
+    setReady(false);
+    setRuntimeError(null);
+  }, [original, seed]);
+
+  const dirty = !sameSource(applied, source);
+  const edited = !sameSource(applied, original);
 
   const onResize = useCallback((next: number) => {
     setHeight((current) => (Math.abs(current - next) > 2 ? next : current));
@@ -333,13 +443,13 @@ export function InteractiveBlock({
 
   const copySource = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(doc);
+      await navigator.clipboard.writeText(source[part]);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
       /* clipboard may be unavailable */
     }
-  }, [doc]);
+  }, [part, source]);
 
   const title = block.title?.trim() || 'Interactive app';
   const provenance = datasetLabel(envelope);
@@ -506,8 +616,8 @@ export function InteractiveBlock({
         <button
           type="button"
           onClick={() => setShowSource((value) => !value)}
-          title={showSource ? 'Hide source' : 'View source'}
-          aria-label={showSource ? 'Hide source' : 'View source'}
+          title={showSource ? 'Hide editor' : 'Edit source'}
+          aria-label={showSource ? 'Hide editor' : 'Edit source'}
           aria-pressed={showSource}
           className={iconButton}
         >
@@ -578,16 +688,68 @@ export function InteractiveBlock({
 
       {showSource && (
         <div className="border-t border-border/40">
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-            <span className="font-mono text-[10px] tracking-normal text-muted-foreground/60">Source</span>
-            <button type="button" onClick={copySource} className={iconButton} aria-label="Copy source">
-              {copied ? <Check size={12} /> : <Copy size={12} />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5">
+            <div className="flex items-center rounded-lg bg-white/[0.04] p-0.5">
+              {INTERACTIVE_SOURCE_PARTS.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => setPart(name)}
+                  aria-pressed={part === name}
+                  className={cn(
+                    'rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide transition-colors',
+                    part === name ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            {edited && (
+              <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] text-primary/90">
+                Edited locally
+              </span>
+            )}
+            <div className="ml-auto flex items-center gap-1">
+              <button
+                type="button"
+                onClick={applySource}
+                disabled={!dirty}
+                title="Apply and run (Ctrl/Cmd+Enter)"
+                aria-label="Apply and run"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/40 bg-primary/15 px-2 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/25 disabled:opacity-40"
+              >
+                <Play size={12} />
+                <span>Apply</span>
+              </button>
+              <button
+                type="button"
+                onClick={resetSource}
+                disabled={!edited && sameSource(source, original)}
+                title="Restore the model's version"
+                aria-label="Restore the model's version"
+                className={cn(iconButton, 'disabled:opacity-40')}
+              >
+                <RotateCcw size={12} />
+              </button>
+              <button type="button" onClick={copySource} className={iconButton} aria-label={`Copy ${part}`}>
+                {copied ? <Check size={12} /> : <Copy size={12} />}
+                <span>{copied ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
           </div>
-          <pre className="max-h-72 overflow-auto border-t border-border/30 bg-black/20 p-3 font-mono text-[11px] leading-relaxed text-foreground/80">
-            <code>{doc}</code>
-          </pre>
+          <div className="px-2 pb-2">
+            <InteractiveSourceEditor
+              part={part}
+              value={source[part]}
+              onChange={(next) => setSource((current) => ({ ...current, [part]: next }))}
+              onRun={applySource}
+            />
+          </div>
+          <p className="border-t border-border/20 px-3 py-1.5 text-[10px] text-muted-foreground/60">
+            Applied code runs in the same sandbox (offline, opaque origin). Edits stay on this device and never
+            rewrite the saved file.
+          </p>
         </div>
       )}
 

@@ -89,10 +89,17 @@ export function applyChartPalette(
     }
 
     if (type === 'heatmap' || type === 'surface' || type === 'contour' || type === 'scatter3d') {
+      // Preserve explicit scientific colorscales (e.g. 'RdBu', 'Viridis', custom arrays).
+      if (trace.colorscale !== undefined && trace.colorscale !== null) {
+        return trace;
+      }
       return { ...trace, colorscale: heatScale(palette) };
     }
 
     if (type === 'histogram' || type === 'histogram2d') {
+      if (isColorString(trace.marker?.color) || Array.isArray(trace.marker?.color)) {
+        return trace;
+      }
       const color = next();
       return { ...trace, marker: { ...(trace.marker ?? {}), color } };
     }
@@ -102,13 +109,20 @@ export function applyChartPalette(
       return trace;
     }
 
-    const color = next();
+    const hasExplicitMarker =
+      isColorString(trace.marker?.color) || Array.isArray(trace.marker?.color);
+    const hasExplicitLine = isColorString(trace.line?.color);
 
     if (type === 'bar' || type === 'box' || type === 'violin' || type === 'funnel') {
+      if (hasExplicitMarker || hasExplicitLine) return trace;
+      const color = next();
       return { ...trace, marker: { ...(trace.marker ?? {}), color }, line: { ...(trace.line ?? {}), color } };
     }
 
     if (type === 'pie' || type === 'donut' || type === 'treemap' || type === 'sunburst') {
+      if (Array.isArray(trace.marker?.colors) && trace.marker.colors.length > 0) {
+        return trace;
+      }
       // Slice colours cycle the palette, so a pie is not one flat block again.
       const count = Array.isArray(trace.values)
         ? trace.values.length
@@ -120,9 +134,16 @@ export function applyChartPalette(
     }
 
     if (type === 'scatter' && trace.mode === 'text') {
+      if (isColorString(trace.textfont?.color)) return trace;
+      const color = next();
       return { ...trace, textfont: { ...(trace.textfont ?? {}), color } };
     }
 
+    if (hasExplicitMarker || hasExplicitLine) {
+      return trace;
+    }
+
+    const color = next();
     const filled = trace.fill === 'tozeroy' || trace.fill === 'tonexty' || trace.fill === 'toself';
     return {
       ...trace,

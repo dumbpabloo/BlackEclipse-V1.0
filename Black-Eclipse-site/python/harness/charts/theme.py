@@ -32,22 +32,21 @@ from typing import Any, Optional
 #: Charts ("Black & white"); the browser recolours the live figure from that
 #: saved palette, and this default is what a fresh install draws with.
 SERIES_COLORS: tuple[str, ...] = (
-    "#38bdf8",  # ocean blue
-    "#fbbf24",  # amber
-    "#a78bfa",  # violet
-    "#fb7185",  # rose
-    "#2dd4bf",  # teal
-    "#e879f9",  # fuchsia
-    "#60a5fa",
-    "#4ade80",
-    "#f472b6",
-    "#facc15",
+    "#636EFA",  # Plotly blue
+    "#EF553B",  # Plotly coral red
+    "#00CC96",  # Plotly emerald
+    "#AB63FA",  # Plotly purple
+    "#FFA15A",  # Plotly orange
+    "#19D3F3",  # Plotly cyan
+    "#FF6692",  # Plotly pink
+    "#B6E880",  # Plotly lime
+    "#FF97FF",  # Plotly magenta
+    "#FECB52",  # Plotly gold
 )
 
-#: Market direction: the conventional green / red pair, matching the browser
-#: default. A neutral (light / dark) pair is available as a theme.
-UP_COLOR = "#22c55e"
-DOWN_COLOR = "#ef4444"
+#: Market direction: clean institutional green / red pair.
+UP_COLOR = "#26a69a"
+DOWN_COLOR = "#ef5350"
 
 
 @dataclass(frozen=True)
@@ -63,9 +62,9 @@ class ChartTheme:
     up: str = UP_COLOR
     down: str = DOWN_COLOR
     palette: tuple[str, ...] = SERIES_COLORS
-    #: The colour a heatmap's extremes take — low (down) / high (up).
-    heat_low: str = "#ef4444"
-    heat_high: str = "#22c55e"
+    #: The colour a heatmap's extremes take — scientific diverging RdBu endpoints.
+    heat_low: str = "#2166ac"
+    heat_high: str = "#b2182b"
     rc: dict[str, Any] = field(default_factory=dict)
 
     def series_color(self, index: int) -> str:

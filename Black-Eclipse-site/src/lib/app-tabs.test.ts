@@ -46,10 +46,10 @@ describe('AppTab — one vocabulary, two consumers', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('leads with Dashboard and trails with Charts then Eclipse Agent', () => {
+  it('leads with Eclipse Agent and Dashboard, and trails with Charts', () => {
     const ids = DEFAULT_SIDEBAR_SECTIONS.map((s) => s.id);
-    expect(ids[0]).toBe('home');
-    expect(ids.slice(-2)).toEqual(['charts', 'chat']);
+    expect(ids.slice(0, 2)).toEqual(['chat', 'home']);
+    expect(ids.slice(-1)).toEqual(['charts']);
     expect(APP_TABS).toContain('charts');
   });
 });

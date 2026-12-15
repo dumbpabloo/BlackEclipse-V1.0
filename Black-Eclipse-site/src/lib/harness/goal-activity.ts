@@ -5,7 +5,9 @@
 // `ActivityItem` shape the live chat feed renders, so one component displays
 // both. Pure + deterministic (no fetching, no React) so it is unit-testable.
 
-import { toolLabel, type ActivityItem } from '@/lib/agent/response-model';
+import { applyDelegationEvent } from '@/lib/agent/delegation-reducer';
+import { normalizeHarnessEvent } from '@/lib/agent/events';
+import { toolLabel, type ActivityItem, type DelegationView } from '@/lib/agent/response-model';
 
 /** The minimal goal shape the watch selection needs. */
 export interface GoalWatchRow {
@@ -141,6 +143,42 @@ export function goalRunTerminalStatus(
     }
   }
   return null;
+}
+
+/**
+ * A goal turn's parallel fan-out, rebuilt from its persisted events.
+ *
+ * A goal turn runs as a background task, so its `delegate` call never reaches
+ * the chat's SSE stream. The runtime still persists `delegation.started`,
+ * `delegation.child.*` and `delegation.aggregated` on the turn's run, and the
+ * watcher already polls that trace. Feeding those events through the SAME
+ * normalizer + reducer the live chat uses means one card implementation, one
+ * set of merge rules, and no duplicated progress math here.
+ *
+ * `delegation.progress` is live-only (never persisted), so a poll sees each
+ * child's started row and its terminal state; the per-second activity ticks
+ * belong to the run's stream, not this replay.
+ */
+export function goalDelegationsFromEvents(
+  events: readonly GoalRunEvent[] | null | undefined,
+): DelegationView[] {
+  let delegations: DelegationView[] = [];
+  for (const event of events ?? []) {
+    const type = String(event?.type ?? '');
+    if (!type.startsWith('delegation.')) continue;
+    const normalized = normalizeHarnessEvent(type, eventData(event));
+    if (
+      !normalized ||
+      (normalized.kind !== 'delegation_start' &&
+        normalized.kind !== 'delegation_progress' &&
+        normalized.kind !== 'delegation_child' &&
+        normalized.kind !== 'delegation_done')
+    ) {
+      continue;
+    }
+    delegations = applyDelegationEvent(delegations, normalized);
+  }
+  return delegations;
 }
 
 /**

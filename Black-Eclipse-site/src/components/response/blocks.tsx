@@ -260,7 +260,7 @@ export function MetricGridBlock({
         {metrics.map((metric, i) => {
           const unavailable = metric.unavailable || (typeof metric.value === 'string' && isUnavailableText(metric.value));
           return (
-            <div key={i} className="glass-card-subtle rounded-xl px-3 py-2.5">
+            <div key={i} className="graphite-tile rounded-xl px-3 py-2.5">
               <p className="truncate text-[11px] tracking-wide text-muted-foreground/70" title={metric.hint}>
                 {metric.label}
               </p>

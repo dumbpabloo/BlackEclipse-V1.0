@@ -210,29 +210,19 @@ export function ResponseChart({ block, height = 260, className, focusable = true
     if (state.status === 'ready') {
       return (
         <div className="space-y-2">
-          {chartCell && notebook && (
-            <NotebookCellView
-              cell={chartCell}
-              index={0}
-              total={1}
-              busy={notebook.busy}
-              onChange={notebook.updateSource}
-              onRun={notebook.runCell}
-              onMove={notebook.moveCell}
-              onDelete={notebook.deleteCell}
-            />
-          )}
-          {/* The LIVE chart: vector, zoomable, pannable. The drawn picture is
-              shown immediately and is the fallback (and the export). */}
+          {/* The LIVE chart: vector, zoomable, pannable. */}
           <PlotlyChart
             figure={state.chart}
-            fallbackSrc={state.src}
+            fallbackSrc={state.chart ? null : state.src}
+            preserveColors
             height={
               focused
                 ? typeof window !== 'undefined'
                   ? Math.round(window.innerHeight * 0.78)
                   : 640
-                : Math.max(420, height)
+                : (block.panels?.length ?? 0) > 1
+                  ? Math.max(420, height, (block.panels?.length ?? 1) * 280)
+                  : Math.max(420, height)
             }
             alt={block.title ?? 'Chart'}
             className="w-full"
@@ -364,7 +354,7 @@ export function ResponseChart({ block, height = 260, className, focusable = true
           )}
         </div>
       )}
-      <div className={cn('relative mx-auto w-full', focused ? 'max-w-[1400px]' : 'max-w-[1100px]')}>
+      <div className={cn('relative w-full', focused ? 'mx-auto max-w-[1400px]' : '')}>
         {body}
         {editError && <p className="mt-1 text-[10px] text-amber-400/80">{editError}</p>}
       </div>

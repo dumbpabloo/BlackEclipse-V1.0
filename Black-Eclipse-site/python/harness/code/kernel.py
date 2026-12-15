@@ -132,8 +132,41 @@ def _bound_outputs(outputs):
         except (TypeError, ValueError):
             out[key] = str(value)[:2000]
             continue
-        out[key] = text[:20000] if len(text) > 20000 else value
+        limit = 600000 if key == "__plotly_figures__" else 20000
+        if len(text) > limit:
+            if key == "__plotly_figures__":
+                continue
+            out[key] = text[:limit]
+        else:
+            out[key] = value
     return out
+
+
+def _install_plotly_capture(bucket):
+    try:
+        import plotly.io as _pio
+        import plotly.basedatatypes as _pbd
+    except Exception:
+        return
+    try:
+        _pio.templates.default = "plotly_dark"
+    except Exception:
+        pass
+
+    def _capture_fig(fig, *args, **kwargs):
+        try:
+            raw = fig.to_json() if hasattr(fig, "to_json") else None
+            if raw:
+                bucket.append(json.loads(raw))
+        except Exception:
+            pass
+        return None
+
+    try:
+        _pio.show = _capture_fig
+        _pbd.BaseFigure.show = _capture_fig
+    except Exception:
+        pass
 
 
 def _write(response_path, payload):
@@ -184,14 +217,25 @@ def _run(command):
         command.get("read_roots") or [],
         command.get("write_roots") or [],
     )
+    _captured_plotly = []
+    _install_plotly_capture(_captured_plotly)
     code = compile(command["source"], "<analysis>", "exec")
     exec(code, g)
     out = g.get("result")
+    if out is not None and hasattr(out, "to_json") and hasattr(out, "data"):
+        try:
+            _captured_plotly.append(json.loads(out.to_json()))
+            out = {}
+        except Exception:
+            pass
     if out is None:
         out = {
             k: v for k, v in g.items()
             if not k.startswith("_") and k not in ("inputs", "write_artifact", "eclipse_tools")
         }
+    if _captured_plotly and isinstance(out, dict):
+        out = dict(out)
+        out["__plotly_figures__"] = _captured_plotly
     return _bound_outputs(out)
 
 
@@ -223,6 +267,10 @@ def main():
         sys.stdout = sys.stderr = capture
         try:
             outputs = _run(command)
+            printed = capture.getvalue().strip()
+            if printed and isinstance(outputs, dict) and "stdout" not in outputs:
+                outputs = dict(outputs)
+                outputs["stdout"] = printed
             status = "ok"
             payload = {"status": "ok", "outputs": outputs}
         except SystemExit as exc:

@@ -51,6 +51,15 @@ writes a shim for every script the Tauri shell invokes by path
 only the server shim made *Apply update* and *Restart Eclipse* silently spawn
 files that did not exist.
 
+**The splash is compiled into the shell, not the payload.** `desktop/ui/index.html`
+is embedded with `include_str!`, so editing it does nothing on screen until the
+Rust binary is rebuilt. `desktop:refresh` alone will keep showing the old splash.
+Rebuild with `npm run desktop:build`, stop the window, copy
+`desktop/src-tauri/target/release/black-eclipse-desktop.exe` over
+`%LOCALAPPDATA%\Programs\BlackEclipse\Black Eclipse.exe`, then
+`npm run desktop:refresh -- --no-build` to relaunch. The same applies to any
+other change under `desktop/src-tauri`.
+
 **Orphaned server recovery.** A window can crash, be force-closed, or be
 promoted while its server tree is still exiting. The next launch then finds the
 channel port held. `scripts/desktop-server.js` records **both** the bootstrap pid

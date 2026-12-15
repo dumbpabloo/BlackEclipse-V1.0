@@ -117,13 +117,17 @@ class ACPClientSession:
     async def stop(self) -> None:
         if self._proc is None:
             return
-        if self._proc.returncode is None:
-            self._proc.terminate()
+        if self._proc.stdin is not None:
             try:
-                await asyncio.wait_for(self._proc.wait(), timeout=3.0)
+                self._proc.stdin.close()
+            except Exception:  # noqa: BLE001
+                pass
+        if self._proc.returncode is None:
+            self._proc.kill()
+            try:
+                await asyncio.wait_for(self._proc.wait(), timeout=2.0)
             except asyncio.TimeoutError:
-                self._proc.kill()
-                await self._proc.wait()
+                pass
         self._proc = None
 
 

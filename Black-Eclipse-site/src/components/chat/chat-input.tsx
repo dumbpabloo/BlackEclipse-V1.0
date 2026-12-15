@@ -105,6 +105,12 @@ interface ChatInputProps {
    * changes another chat or desktop tab.
    */
   scopeKey?: string | null;
+  /**
+   * Whether this composer may answer the global `/` focus broadcast. Split view
+   * mounts several composers at once; only the focused pane should take the
+   * caret. Defaults to true (single view, ChatDock).
+   */
+  focusActive?: boolean;
   /** The assistant is working: submit becomes a pause (cancel) button. */
   busy?: boolean;
   /** Called when the user clicks pause. */
@@ -181,6 +187,7 @@ export function ChatInput({
   modelState,
   effortState,
   scopeKey,
+  focusActive = true,
   busy = false,
   onCancel,
   onAttach,
@@ -314,12 +321,13 @@ export function ChatInput({
   // visibility test, so the ChatDock (or the other composer) gets the focus.
   useEffect(() => {
     const onFocusChat = () => {
+      if (!focusActive) return;
       const el = textareaRef.current;
       if (el && isKeyboardScopeVisible(el)) el.focus();
     };
     window.addEventListener(CHAT_FOCUS_EVENT, onFocusChat);
     return () => window.removeEventListener(CHAT_FOCUS_EVENT, onFocusChat);
-  }, []);
+  }, [focusActive]);
 
   // ── Slash-command palette ──────────────────────────────────────────────
   // Typing a bare `/word` (no space yet) opens the shared command palette.
@@ -1041,7 +1049,7 @@ export function ChatInput({
                   onClick={onCancel}
                   title="Stop generating"
                   aria-label="Stop generating"
-                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-transparent p-1.5 text-foreground transition-colors hover:bg-white/10 focus-visible:ring-0 focus-visible:outline-none"
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-transparent p-1.5 text-rose-400 transition-colors hover:bg-rose-500/15 hover:text-rose-300 focus-visible:ring-0 focus-visible:outline-none"
                 >
                   <Pause size={15} fill="currentColor" />
                 </Button>

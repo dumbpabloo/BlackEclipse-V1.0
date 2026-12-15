@@ -305,11 +305,11 @@ def chat_step_budget(agent: AgentConfig, request: Any) -> int:
     # reports the budget the run actually uses. An explicit per-run agent config
     # and an operator's `ECLIPSE_CHAT_MAX_STEPS` both remain authoritative.
     if agent.id == "eclipse-agent" and not explicit and parsed is None:
-        from .quant_intent import is_deep_quant_turn  # noqa: PLC0415
+        from .quant_intent import is_automation_run, is_deep_quant_turn  # noqa: PLC0415
 
         query = str(getattr(getattr(request, "input", None), "query", "") or "")
         history = getattr(getattr(request, "input", None), "history", None)
-        if is_deep_quant_turn(query, history):
+        if not is_automation_run(request) and is_deep_quant_turn(query, history):
             steps = max(steps, DEEP_QUANT_MAX_STEPS)
     return steps
 
@@ -324,6 +324,11 @@ def chat_run_budget(agent: AgentConfig, request: Any) -> float:
     explicit per-run agent config still wins.
     """
     seconds = float((agent.runTimeoutMs or 120_000) / 1000.0)
+    from .quant_intent import is_automation_run  # noqa: PLC0415
+    if is_automation_run(request):
+        ctx = getattr(getattr(request, "input", None), "context", None) or {}
+        cap = ctx.get("automationMaxRuntimeS") if isinstance(ctx, dict) else None
+        return max(1.0, min(float(cap or DEFAULT_CHAT_RUN_TIMEOUT_S), HARD_RUN_TIMEOUT_S))
     explicit = getattr(request, "agent", None) is not None
     if agent.id == "eclipse-agent" and not explicit:
         floor = DEFAULT_CHAT_RUN_TIMEOUT_S
@@ -626,9 +631,10 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
     # artifact) gets the chat's step floor from `chat_step_budget` and a wider
     # tool-call budget here: 48 calls ran out at step 22 of a strategy build, so
     # the run never reached validate/create/backtest.
-    from .quant_intent import is_deep_quant_turn  # noqa: PLC0415
+    from .quant_intent import is_automation_run, is_deep_quant_turn  # noqa: PLC0415
 
-    deep_quant = is_deep_quant_turn(
+    automation_run = is_automation_run(request)
+    deep_quant = not automation_run and is_deep_quant_turn(
         request.input.query, getattr(request.input, "history", None)
     )
     if deep_quant:
@@ -642,7 +648,7 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
     # `limits.maxToolCalls`; this ENFORCES it in the loop (a skill cannot exceed
     # its declared budget by prompting or by looping). None = unbounded (chat).
     max_tool_calls: Optional[int] = agent.maxToolCalls
-    if deep_quant and max_tool_calls:
+    if deep_quant and max_tool_calls and request.agent is None:  # preset only; bots keep their cap
         max_tool_calls = max(int(max_tool_calls), DEEP_QUANT_MAX_TOOL_CALLS)
     # W3: tool execution flags resolved ONCE per run/attempt. A guardrail ledger
     # is per attempt (a resume starts clean); parallel planning is read-only and
@@ -813,10 +819,10 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         # The approval store, so the terminal authorizer can claim a single-use
         # approval for an `ask`-classified command.
         approvals=approvals,
-        # Approval cards: when the request asked to pause, a non-read tool with no
-        # matching approval blocks for the operator's decision instead of being
-        # refused. The wait is bounded by the agent's run deadline.
-        pause_for_approval=str(getattr(request, "approvalMode", "") or "") == "ask",
+        # Approval cards: pause for the operator ("ask") or auto-approve routine
+        # single-use requests in place ("yolo"); the wait is bounded by the run deadline.
+        pause_for_approval=str(getattr(request, "approvalMode", "") or "") in ("ask", "yolo"),
+        yolo_mode=str(getattr(request, "approvalMode", "") or "") == "yolo",
         approval_timeout_s=max(30.0, run_timeout_s - 15.0),
         # Folder-selection: a run bound to a user-chosen trusted folder edits it
         # directly (that is the point of choosing it); the built-in repo root
@@ -1123,7 +1129,23 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         token_budget = getattr(agent, "maxTokens", None)
         tokens_spent = int(state.get("prompt_tokens", 0)) + int(state.get("completion_tokens", 0))
         token_budget_spent = token_budget is not None and tokens_spent >= int(token_budget)
-        finalizing = step >= max_steps or budget_spent or token_budget_spent
+        _ctx = getattr(request.input, "context", None)
+        stop_tools = set((_ctx.get("stopAfterTools") if isinstance(_ctx, dict) else None) or [])
+        recent = state["messages"][-16:]
+        stop_ids = {
+            str(call.get("id") or "") for m in recent
+            for call in (getattr(m, "tool_calls", None) or [])
+            if (call.get("name") in stop_tools or (
+                call.get("name") == "tool_invoke"
+                and isinstance(call.get("args"), dict)
+                and call["args"].get("name") in stop_tools
+            ))
+        }
+        stopped_after = bool(stop_ids) and any(
+            isinstance(m, ToolMessage) and str(getattr(m, "tool_call_id", "") or "") in stop_ids
+            for m in recent
+        )
+        finalizing = step >= max_steps or budget_spent or token_budget_spent or stopped_after
         active_model = model if finalizing else model_with_tools
         # A local model often ignores an empty tool list and keeps emitting tool
         # calls from the conversation's momentum (observed hallucinating a
@@ -1258,8 +1280,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         usage_state = {"prompt_tokens": total_prompt, "completion_tokens": total_completion}
 
         if not tool_calls:
-            from .quant_intent import finalize_quant_text  # noqa: PLC0415
-            final_text = finalize_quant_text(
+            from .quant_intent import finalize_quant_text, is_automation_run  # noqa: PLC0415
+            final_text = _text(response) if is_automation_run(request) else finalize_quant_text(
                 request.input.query, getattr(request.input, "history", None),
                 state["messages"], _text(response),
             )
@@ -1529,7 +1551,9 @@ async def execute_run(
 ) -> RunResult:
     """Run the graph and write the terminal status exactly once."""
     from .run_lineage import CheckpointWriteFailed, RunLineage  # noqa: PLC0415
+    from .quant_intent import is_automation_run  # noqa: PLC0415
 
+    automation_run = is_automation_run(request)
     agent = resolve_agent(request)
     if getattr(request, "liveSurface", True):
         try:
@@ -1680,9 +1704,9 @@ async def execute_run(
     # Phase 4: an unambiguous supported financial comparison runs the evidence gate
     # BEFORE the agent graph (no duplicate tool loop); uncertain inputs fall through.
     research = None
-    if resume_from is None:
+    if resume_from is None and not automation_run:
         # A resumed run was already past classification (it has checkpoints), so
-        # it does not re-enter the research gate.
+        # it does not re-enter the research gate. A bot run executes its brief.
         try:
             research = await _maybe_research(request, data_bridge, store, emitter, retrieval_cache, cancel_event)
         except asyncio.CancelledError:
@@ -1760,6 +1784,9 @@ async def execute_run(
         if surface_resolution.allowed is not None
         else None
     )
+    if request.allowedTools is not None:
+        _req_tools = {str(t) for t in request.allowedTools}
+        allowed = (allowed & _req_tools) if allowed is not None else _req_tools
     # Trade surface first; a quantitative turn then gets the data/compute surface.
     disclosure_plan = None
     # The bridge surface is the FINAL resolved surface BEFORE disclosure: a tool
@@ -1881,7 +1908,7 @@ async def execute_run(
     # byte-stable head and records the chosen mode via `response.plan` for
     # evaluation. It never mandates structure and never fabricates data; a
     # classification failure degrades to text and must never block the run.
-    if allowed and "response_block_schema" in allowed:
+    if allowed and "response_block_schema" in allowed and not automation_run:
         try:
             from .response_mode_llm import orchestrate_response_mode, response_mode_prompt_block  # noqa: PLC0415
 
@@ -1955,7 +1982,7 @@ async def execute_run(
     )
     # A "place a trade" turn is an execution request, not a research project.
     # Only added when the broker surface (and therefore `order_submit`) is bound.
-    if allowed and ("order_submit" in allowed or "position_close" in allowed):
+    if allowed and not automation_run and ("order_submit" in allowed or "position_close" in allowed):
         trading_intent = trading_intent_block(request.input.query)
         if trading_intent:
             runtime_context = f"{runtime_context}\n\n{trading_intent}"

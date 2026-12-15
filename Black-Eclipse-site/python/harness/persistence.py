@@ -915,7 +915,7 @@ class AgentMemoryStore:
                (id, runId, userId, role, kind, content, createdAt, ordinal,
                 sessionId, profileId, projectId, market, skillId, memoryAction)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (msg_id, run_id, user_id, role, kind, content[:8000], now, ordinal,
+            (msg_id, run_id, user_id, role, kind, content[:65536], now, ordinal,
              session_id, profile_id, project_id, market, skill_id, memory_action),
         )
         if self._ensure_fts_index():
@@ -923,7 +923,7 @@ class AgentMemoryStore:
                 self._db.execute("DELETE FROM SessionMessageFts WHERE messageId=?", (msg_id,))
                 self._db.execute(
                     "INSERT INTO SessionMessageFts (messageId, runId, role, content) VALUES (?, ?, ?, ?)",
-                    (msg_id, run_id, role, content[:8000]),
+                    (msg_id, run_id, role, content[:16000]),
                 )
             except Exception:  # noqa: BLE001 - the FTS mirror is best-effort
                 pass

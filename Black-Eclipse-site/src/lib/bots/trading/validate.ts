@@ -232,12 +232,15 @@ export function validateTradingSetup(
   if (!(Number(config.volume) > 0)) {
     add("error", "VOLUME_REQUIRED", "volume", "Order volume must be greater than zero.");
   }
-  if (authority.requireStop && !(Number(config.stopLossPoints) > 0)) {
+  if (
+    (authority.requireStop || authority.sizingMode === "risk_based") &&
+    !(Number(config.stopLossPoints) > 0)
+  ) {
     add(
       "error",
       "STOP_REQUIRED",
       "stopLossPoints",
-      "This bot requires a stop loss, so set a stop distance.",
+      "Risk-based sizing requires a stop loss, so set a stop distance.",
     );
   }
 

@@ -86,7 +86,9 @@ function ReadyChart({ chart }: { chart: StockChart }) {
       },
       yAxis: {
         type: 'value',
-        scale: true,
+        // A bar's baseline is zero; autoscaling a bar chart crops the baseline
+        // and makes the length of the bar a lie.
+        scale: !isBar,
         splitLine: { lineStyle: { color: 'rgba(148,163,184,0.05)' } },
         axisLabel: {
           color: '#94a3b8',

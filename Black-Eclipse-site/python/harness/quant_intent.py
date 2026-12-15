@@ -1291,12 +1291,22 @@ def apply_quant_surface(
     )
 
 
+def is_automation_run(request: Any) -> bool:
+    """True for a scheduled/manual bot execution, not an interactive chat turn."""
+    context = getattr(getattr(request, "input", None), "context", None)
+    return isinstance(context, dict) and bool(context.get("automationRun"))
+
+
 def apply_intent_surfaces(
     request: Any,
     allowed: Optional[set[str]],
     resolution: Any,
 ) -> tuple[Optional[set[str]], Any]:
     """Apply trade precedence first, then the quant surface. Never widens."""
+    if is_automation_run(request):
+        # A bot's objective is an operational brief, not a chat request: lexical
+        # trade/quant classifiers must not narrow away its room/tool surface.
+        return allowed, resolution
     from .trading_intent import apply_trade_surface  # noqa: PLC0415
 
     query = request.input.query
@@ -1535,6 +1545,8 @@ async def apply_quant_context(
 ) -> str:
     """Append this turn's quant protocol and emit `quant.plan`. Never raises."""
     try:
+        if is_automation_run(request):
+            return runtime_context
         context = getattr(request.input, "context", None)
         mode = context.get("quantMode") if isinstance(context, dict) else None
         intent = classify_quant_intent(
@@ -1573,6 +1585,7 @@ __all__ = [
     "explicit_no_code",
     "finalize_quant_text",
     "indicator_mismatch",
+    "is_automation_run",
     "is_deep_quant_turn",
     "quant_intent_block",
     "requested_indicators",

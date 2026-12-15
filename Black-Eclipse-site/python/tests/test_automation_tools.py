@@ -219,3 +219,21 @@ def test_bot_create_supports_run_strategy_in_shadow_mode(ctx):
     assert cfg["mode"] == "shadow"
     assert cfg["dryRun"] is True
 
+
+
+def test_bot_create_one_time_in_the_past_is_refused_clearly(ctx):
+    from harness.automation import tools
+
+    _, data = run(tools._create({
+        "name": "Past one-shot", "objective": "run once", "state": "active",
+        "triggerType": "one_time", "runAt": "2020-01-01T00:00:00Z",
+    }, ctx))
+    assert data["created"] is False
+    assert data["reason"] == "runAt_in_past"
+
+    _, missing = run(tools._create({
+        "name": "No timestamp", "objective": "run once", "state": "active",
+        "triggerType": "one_time",
+    }, ctx))
+    assert missing["created"] is False
+    assert missing["reason"] == "runAt required"

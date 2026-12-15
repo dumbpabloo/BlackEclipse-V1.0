@@ -142,6 +142,39 @@ describe('chartBlockToSpec', () => {
     expect(plan?.spec.stacked).toBe(true);
   });
 
+  it('carries the block unit onto the value axis', () => {
+    const plan = chartBlockToSpec(
+      block({
+        chartType: 'bar',
+        unit: '%',
+        categories: ['a', 'b'],
+        series: [{ name: 'dd', data: [-35.7, -50.3] }],
+      }),
+    );
+    expect(plan?.spec.yLabel).toBe('%');
+    expect(plan?.spec.valueFormat).toBe('percent');
+  });
+
+  it('carries the block currency onto the value axis', () => {
+    const plan = chartBlockToSpec(
+      block({
+        chartType: 'bar',
+        currency: '$',
+        categories: ['a'],
+        series: [{ name: 'p', data: [10] }],
+      }),
+    );
+    expect(plan?.spec.valueFormat).toBe('currency');
+    expect(plan?.spec.currencySymbol).toBe('$');
+  });
+
+  it('honours legend: false', () => {
+    const plan = chartBlockToSpec(
+      block({ chartType: 'line', legend: false, categories: ['a', 'b'], series: [{ name: 's', data: [1, 2] }] }),
+    );
+    expect(plan?.spec.legend).toBe(false);
+  });
+
   it('maps a pie chart to labels and values', () => {
     const plan = chartBlockToSpec(
       block({ chartType: 'pie', categories: ['A', 'B'], series: [{ name: 's', data: [60, 40] }] }),

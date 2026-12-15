@@ -201,12 +201,31 @@ def _prepare_agent(
         code = str(getattr(exc, "code", "") or "MANDATE_REFUSED")
         raise HTTPException(status_code=400, detail={"code": code, "message": str(exc)}) from exc
     consent = _consent(definition, body, stored, auto)
-    updated = _svc().attach_trading(
-        definition.id, trial_id="", consent=consent,
-        # Carry the trading window on the bot so the dispatcher can gate every
-        # scheduled agent run. Absent means "no window" (runs any time).
-        config_patch=({"session": body.session} if body.session is not None else None),
-    )
+    try:
+        updated = _svc().attach_trading(
+            definition.id, trial_id="", consent=consent,
+            # Carry the trading window on the bot so the dispatcher can gate every
+            # scheduled agent run. Absent means "no window" (runs any time).
+            config_patch=({"session": body.session} if body.session is not None else None),
+        )
+    except Exception as exc:  # noqa: BLE001 - never leave an untracked mandate behind
+        try:
+            brokers.revoke_mandate(str(mandate.get("id") or ""))
+        except Exception:  # noqa: BLE001
+            pass
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    # The replacement is attached; now retire every OLDER mandate for this bot.
+    # A failed prepare/attach above never reaches this point, so it cannot kill
+    # the working grant. Without this, re-preparing accumulated active mandates
+    # and `_select_mandate` refused every later order as ambiguous.
+    revoke = getattr(brokers, "revoke_mandates_for_bot", None)
+    if callable(revoke):
+        try:
+            revoke(definition.id, keep_mandate_id=str(mandate.get("id") or ""))
+        except TypeError:  # compatibility with broker test doubles
+            pass
+        except Exception:  # noqa: BLE001 - the new grant is already attached
+            pass
     return {
         "success": True,
         "mandate": mandate,
@@ -289,15 +308,19 @@ def prepare_trading(
                     "maxOrdersPerDay": body.maxOrders,
                 },
                 {
-                    "maxMarginPerOrder": getattr(authority, "max_margin_per_order", 0),
+                    # The mandate is created with body.maxMargin, so the stored
+                    # consent must cover THAT number too — not only the bot's
+                    # authority ceiling (which may be 0 / unlimited).
+                    "maxMarginPerOrder": max(
+                        float(getattr(authority, "max_margin_per_order", 0) or 0),
+                        float(body.maxMargin or 0),
+                    ),
                     "maxOpenPositions": getattr(authority, "max_open_positions", 1),
                 },
             ),
         )["covered"]
     )
 
-    # Re-preparing supersedes the old trial: stop it first so two mandates can
-    # never be alive for one bot. An agent bot has a mandate but no trial.
     if body.mode == "live":
         definition = _grant_live_tier(definition)
     elif body.mode == "demo":
@@ -305,10 +328,6 @@ def prepare_trading(
     if not _trading_bot(definition):
         return _prepare_agent(definition, body, stored=stored_consent, auto=auto)
     live = _live()
-    try:
-        live.stop_by_bot(automation_id)
-    except Exception:  # noqa: BLE001 - best effort; the new trial is still safe
-        pass
 
     try:
         trial = live.prepare(
@@ -359,7 +378,23 @@ def prepare_trading(
             },
         )
     except Exception as exc:  # noqa: BLE001
+        # The new trial exists but could not be attached: stop it so no orphan
+        # mandate survives. The previously attached trial was never stopped.
+        try:
+            live.stop(str(trial["id"]))
+        except Exception:  # noqa: BLE001
+            pass
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    # Only after the replacement is attached do we retire older trials. A failed
+    # prepare (wrong phrase, gate failure) therefore leaves the working trial
+    # and its mandate fully alive.
+    try:
+        live.stop_by_bot(automation_id, keep_trial_id=str(trial["id"]))
+    except TypeError:  # compatibility with live-service test doubles
+        pass
+    except Exception:  # noqa: BLE001 - the replacement trial is already attached
+        pass
 
     return {
         "success": True,

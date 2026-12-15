@@ -1,7 +1,7 @@
 ---
 title: Live Strategy Trials — from tested model to broker execution
 status: Current
-last-verified: 2026-12-12
+last-verified: 2026-12-15
 ---
 
 # Live Strategy Trials
@@ -78,6 +78,14 @@ with the SAME causal indicator and rule engine as a backtest. It returns:
 
 A signal is a condition. It is not an order until `run_once` checks the existing
 positions and the mandate.
+
+**Data source order.** The gateway is tried first; if its series fails the data
+quality gate, the broker's own bars (`copy_rates`, forming bar dropped) are next.
+Broker bars win whenever the gateway is missing or dirty; if neither source is
+clean the signal refuses with `DATA_QUALITY_BLOCKED` naming both reports. The
+quality gate treats intraday gaps spanning a Saturday/Sunday as the weekend
+market closure (not missing data) and rejects a series whose bar cadence is
+coarser than the requested interval.
 
 ## Execution
 

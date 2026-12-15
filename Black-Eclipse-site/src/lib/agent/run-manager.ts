@@ -70,6 +70,8 @@ export interface StartRunArgs {
   planMode?: import('./plan-mode').PlanMode;
   quantMode?: import('./quant-mode').QuantMode;
   choicesMode?: import('./choices-mode').ChoicesMode;
+  /** This turn's YOLO-mode preference: auto-approve routine single-use approvals. */
+  yoloMode?: import('./yolo-mode').YoloMode;
   /**
    * Continue this existing (failed) run from its checkpoint instead of starting
    * a new run. Used by Retry so a timeout resumes the work already done.
@@ -102,7 +104,19 @@ interface LiveRun {
   releaseActivity: (() => void) | null;
   /** An owner starts the run; a follower only watches the shared run. */
   owner: boolean;
+  /**
+   * Whether THIS run started in YOLO mode. Fixed at start so toggling `/yolo`
+   * mid-run never hides an approval the runtime is actually waiting on.
+   */
+  yoloMode: boolean;
   lastBroadcastAt?: number;
+  /**
+   * The next non-empty delta begins a NEW model step, so it needs a paragraph
+   * break before it. Every step streams its own narration; without this the
+   * last sentence of one step welds onto the first of the next
+   * ("…in one pass.Now I'll create…").
+   */
+  stepBreak?: boolean;
   resolve?: (turn: AssistantTurn) => void;
   followerTimer?: ReturnType<typeof setInterval> | null;
 }
@@ -123,6 +137,19 @@ function keyFor(chatId: string | null | undefined, tabId = ''): string {
   // one shared '__new__' key made a second tab's fresh chat attach to the first
   // tab's run (and believe it was busy), so only one of them ever ran.
   return tabId ? `${NEW_CHAT}:${tabId}` : NEW_CHAT;
+}
+
+/**
+ * Whether the runtime auto-approves this approval request in YOLO mode. Kept in
+ * lockstep with `mcp/approvals.py::_yolo_auto_approvable`: money guardrails
+ * (typed confirmation / challenge) and critical-risk requests are never
+ * auto-approved, so their cards must still surface.
+ */
+function isYoloAutoApproved(approval: PendingApproval): boolean {
+  if (approval.kind === 'money_guardrail' || approval.kind === 'clarification') return false;
+  if (approval.challenge) return false;
+  if ((approval.risk ?? '').toLowerCase() === 'critical') return false;
+  return true;
 }
 
 function announceCompletedRun(
@@ -308,12 +335,21 @@ class RunManager {
     switch (event.kind) {
       case 'status': {
         t.status = event.status;
+        // A new model step (planning) or a tool boundary ends the current text
+        // run. The next delta then starts a fresh paragraph.
+        if (event.status === 'planning' && t.text.trim()) run.stepBreak = true;
         this.emit(run, true);
         break;
       }
       case 'delta': {
         if (t.status !== 'streaming') t.status = 'streaming';
         t.statusNote = undefined;
+        if (run.stepBreak) {
+          run.stepBreak = false;
+          if (event.text.trim() && t.text.trim() && !t.text.endsWith('\n')) {
+            t.text += '\n\n';
+          }
+        }
         t.text += event.text;
         this.emit(run, false);
         break;
@@ -326,6 +362,7 @@ class RunManager {
       case 'activity_start': {
         startActivity(run.activityState, event.item);
         t.activities = [...run.activityState.activities];
+        if (t.text.trim()) run.stepBreak = true;
         if (event.item.name === 'delegate') {
           t.delegations = startProvisionalDelegation(t.delegations ?? [], event.item.id);
         }
@@ -346,6 +383,7 @@ class RunManager {
           card: event.card,
         });
         t.activities = [...run.activityState.activities];
+        if (t.text.trim()) run.stepBreak = true;
         this.emit(run, true);
         break;
       }
@@ -390,6 +428,11 @@ class RunManager {
           t.error = { code: event.errorCode, message: event.error };
           t.status = 'error';
         } else {
+          // The authoritative terminal frame says this run did NOT fail. Drop a
+          // stale error left by a transient frame (e.g. the stream's synthetic
+          // `INCOMPLETE_STREAM` closing frame arriving just before this final
+          // one) — otherwise a finished answer keeps an error card over it.
+          t.error = undefined;
           t.status = 'completed';
         }
         t.done = true;
@@ -416,6 +459,11 @@ class RunManager {
         break;
       }
       case 'approval_request': {
+        // YOLO mode auto-approves routine single-use requests server-side, so a
+        // card or alert for one would be a lie/flicker. Money guardrails
+        // (challenge) and critical-risk approvals are never auto-approved and
+        // still surface the card.
+        if (run.yoloMode && isYoloAutoApproved(event.approval)) break;
         t.pendingApproval = event.approval;
         t.status = 'awaiting_approval';
         this.emit(run, true);
@@ -564,6 +612,7 @@ class RunManager {
       raf: null,
       releaseActivity: beginDesktopActivity(),
       owner: true,
+      yoloMode: args.yoloMode === 'on',
     };
     run.turn.status = 'queued';
     this.runs.set(key, run);
@@ -585,6 +634,7 @@ class RunManager {
         planMode: args.planMode,
         quantMode: args.quantMode,
         choicesMode: args.choicesMode,
+        yoloMode: args.yoloMode,
         resumeRunId: args.resumeRunId,
         uiContext: getUiFocus(),
         signal: controller.signal,
@@ -711,6 +761,7 @@ class RunManager {
       releaseActivity: beginDesktopActivity(),
       owner: false,
       followerTimer: null,
+      yoloMode: false,
     };
     run.turn.status = 'streaming';
     this.runs.set(key, run);
@@ -912,6 +963,7 @@ class RunManager {
       raf: null,
       releaseActivity: beginDesktopActivity(),
       owner: false,
+      yoloMode: false,
     };
     run.turn.status = 'streaming';
     bindRunChat(record.runId, chatId);

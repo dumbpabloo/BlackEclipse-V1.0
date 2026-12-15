@@ -183,7 +183,7 @@ FLAG_SPECS: dict[str, FlagSpec] = {
         description="Wall-clock ceiling for one read-only tool batch",
     ),
     "HARNESS_TOOL_GUARDRAILS": _spec(
-        "HARNESS_TOOL_GUARDRAILS", "enum", "warn",
+        "HARNESS_TOOL_GUARDRAILS", "enum", "halt",
         values=("warn", "halt", "off"), owner="W3",
         description="Identical-call/cycle/stall guardrails",
     ),
@@ -220,6 +220,12 @@ FLAG_SPECS: dict[str, FlagSpec] = {
     "HARNESS_GOAL_MAX_TURNS": _spec(
         "HARNESS_GOAL_MAX_TURNS", "int", "20", minimum=1, maximum=100,
         owner="W4", description="Hard ceiling for a goal's turns",
+    ),
+    "HARNESS_GOAL_WRAPUP": _spec(
+        "HARNESS_GOAL_WRAPUP", "bool", "on", owner="W4",
+        description="When a goal exhausts its turns, spend one non-counted "
+                    "report-only turn so the goal ends with a handoff instead "
+                    "of a bare 'blocked' (off = block immediately)",
     ),
     "HARNESS_GOAL_GATE_TIMEOUT_S": _spec(
         "HARNESS_GOAL_GATE_TIMEOUT_S", "int", "600", minimum=30, maximum=3600,

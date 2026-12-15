@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from .adapter import AdapterUnavailable
 from .authorizer import evaluate_guardrails, money_intent_for, request_approval
 from .model import OrderIntent, TradeRefused
 from .policy import TradePolicy
@@ -124,9 +123,7 @@ def preview_order(
     )
     adapter = service._trading_adapter(connection)
     try:
-        preview = adapter.order_preview(intent)
-    except AdapterUnavailable as exc:
-        raise TradeRefused(exc.code, exc.reason, status_code=503) from exc
+        preview = service._adapter_preview(adapter, intent)
     except TradeRefused:
         raise
     except Exception as exc:  # noqa: BLE001

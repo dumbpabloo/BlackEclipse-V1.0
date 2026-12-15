@@ -29,6 +29,12 @@ export interface UseAgentRunOptions {
   onTurn?: (turn: AssistantTurn) => void;
   /** The conversation this hook selects. */
   chatId?: string;
+  /**
+   * Whether this surface owns the Agent Workspace projection. Split view mounts
+   * several `useAgentRun` instances; only the focused pane may call `focus()`.
+   * Defaults to true so single-view callers are unchanged.
+   */
+  focus?: boolean;
 }
 
 export interface UseAgentRun {
@@ -55,6 +61,7 @@ export function useRunningConversationIds(): string[] {
 
 export function useAgentRun(options: UseAgentRunOptions = {}): UseAgentRun {
   const chatId = options.chatId ?? null;
+  const focus = options.focus ?? true;
   const onTurnRef = useRef(options.onTurn);
   onTurnRef.current = options.onTurn;
 
@@ -75,9 +82,9 @@ export function useAgentRun(options: UseAgentRunOptions = {}): UseAgentRun {
 
   // A reload/switch reattaches the conversation's live run exactly once.
   useEffect(() => {
-    runManager.focus(chatId);
+    if (focus) runManager.focus(chatId);
     if (chatId) runManager.reattach(chatId);
-  }, [chatId]);
+  }, [chatId, focus]);
 
   const start = useCallback(
     (args: StartRunArgs): Promise<AssistantTurn> =>

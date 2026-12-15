@@ -155,10 +155,13 @@ def get_goal(goal_id: str, _: bool = Depends(require_operator)) -> dict[str, Any
 
 
 @router.get("/goals/{goal_id}/verdicts")
-def goal_verdicts(goal_id: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
+def goal_verdicts(
+    goal_id: str, includeOutput: bool = False,  # noqa: N803
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
     try:
         _autonomy().get_goal(goal_id)
-        verdicts = _autonomy().verdicts(goal_id)
+        verdicts = _autonomy().verdicts(goal_id, include_output=includeOutput)
     except GoalError as exc:
         raise _goal_error(exc) from exc
     return {"success": True, "verdicts": verdicts, "goalId": goal_id}

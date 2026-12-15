@@ -49,6 +49,19 @@ export interface GoalVerdictView {
   wakeAt?: string;
   downgraded?: boolean;
   invalid?: boolean;
+  /** The turn's answer, present only when the caller asked to include it. */
+  output?: string;
+  /** The run wrote an answer (even an empty one). */
+  outputRecorded?: boolean;
+  /** The provider cut the answer off mid-sentence. */
+  truncated?: boolean;
+  /** A durable report written before the completion decision. */
+  reportArtifact?: {
+    artifactId?: string;
+    name?: string;
+    path?: string;
+    truncated?: boolean;
+  } | null;
 }
 
 export interface GoalView {

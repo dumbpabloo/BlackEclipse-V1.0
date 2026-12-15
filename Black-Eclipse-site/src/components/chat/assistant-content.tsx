@@ -7,6 +7,7 @@
 
 import { memo, useEffect, useMemo } from 'react';
 import { Markdown } from './markdown';
+import { PROSE_MEASURE, STRUCTURED_MEASURE } from './chat-layout';
 import { ResponseView } from '@/components/response/response-view';
 import { registerEclipseToolRenderers } from '@/components/response/tool-renderers';
 import { hasResponseFence } from '@/lib/response/fence-check';
@@ -44,6 +45,7 @@ export const AssistantContent = memo(function AssistantContent({
   onFollowup,
   uiToolCalls,
   uiActivities,
+  muted = false,
 }: {
   content: string;
   compact: boolean;
@@ -51,6 +53,8 @@ export const AssistantContent = memo(function AssistantContent({
   onFollowup?: (prompt: string) => void;
   uiToolCalls?: StreamedToolCall[];
   uiActivities?: StreamedActivity[];
+  /** Interim narration is progress, not the answer — render it secondary. */
+  muted?: boolean;
 }) {
   useEffect(() => {
     registerEclipseToolRenderers();
@@ -63,9 +67,22 @@ export const AssistantContent = memo(function AssistantContent({
   }, [content, streaming]);
 
   const body = planned ? (
-    <ResponseView response={planned} compact={compact} onFollowup={onFollowup} />
+    // Structured answers (charts, tables, diagrams) fill the transcript column
+    // — no measure cap; see `chat-layout.ts`.
+    <div className={STRUCTURED_MEASURE}>
+      <ResponseView response={planned} compact={compact} onFollowup={onFollowup} />
+    </div>
   ) : (
-    <Markdown content={content} compact={compact} streaming={streaming} onFollowup={onFollowup} className="w-full" />
+    // Prose fills the column too. A capped "reading measure" stranded the
+    // answer in a narrow strip of a wide pane.
+    <Markdown
+      content={content}
+      compact={compact}
+      streaming={streaming}
+      onFollowup={onFollowup}
+      className={PROSE_MEASURE}
+      muted={muted}
+    />
   );
 
   const hasOutOfBandUi = (uiToolCalls && uiToolCalls.length > 0) || (uiActivities && uiActivities.length > 0);

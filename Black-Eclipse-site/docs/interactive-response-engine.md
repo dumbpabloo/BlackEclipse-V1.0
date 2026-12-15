@@ -1,7 +1,7 @@
 ---
 title: Interactive Response Engine
 status: Current
-last-verified: 2026-12-12
+last-verified: 2026-12-13
 ---
 
 # Interactive Response Engine
@@ -716,9 +716,15 @@ to be *isolated*, not trusted.
   instead of a wall of text. The composer keeps a full document's own
   `<style>`/`<script>`/body, strips a model-supplied CSP `<meta>` and `<title>`,
   and emits its own policy first. **The app owns its palette**: the shell sets
-  only structural defaults (box-sizing, margin, font, transparent background) and
+  only structural defaults (box-sizing, margin, font, a transparent body) and
   never forces a text colour or `color-scheme`, so the model can design light,
-  dark or themed from the user's context. The card is full width and offers
+  dark or themed from the user's context. The ONE colour the shell paints is the
+  canvas: the host page's background is passed as `context.surface` and fills
+  `<html>` via `--eclipse-surface`, because a sandboxed `srcdoc` frame does not
+  inherit the parent's paint — without it, an app that paints only an inner
+  panel sat in a **white 12px gutter** (the UA's default canvas). Any `html`/
+  `body` background the app writes overrides the fallback. The card is full width
+  and offers
   Reload, Download (the composed HTML) and a viewport-filling Full page view
   (Escape to exit). The scrollbar is thin and derived from the app's own
   `currentColor`, scroll chaining is contained, the card auto-fits the app's
@@ -726,19 +732,30 @@ to be *isolated*, not trusted.
   surfaced as an "App error" banner instead of a silent blank — with an
   **Ask Eclipse to fix** action that re-enters the agent with the error. Until
   the app signals `eclipse:ready` the card shows a skeleton and fades the frame
-  in. The host exposes `Eclipse.context = { theme, reducedMotion, locale }`
+  in. The host exposes `Eclipse.context = { theme, reducedMotion, locale, surface }`
   (baked at mount, then pushed live when the app theme changes) so a widget can
   match the user's scheme without guessing from the OS. `Eclipse.visible` /
   `Eclipse.onVisibility(fn)` reports off-screen or hidden-tab state, the shell
   pauses CSS animations while hidden and holds `requestAnimationFrame` callbacks
   until the card returns, so an off-screen app stops burning CPU. The toolbar
-  also offers a source view with Copy, a drag/keyboard resize handle whose height
-  is remembered per app, and a focus-trapped full page that restores scroll and
-  focus on exit. A fenced app that
+  also offers an **editable source panel**, a drag/keyboard resize handle whose
+  height is remembered per app, and a focus-trapped full page that restores
+  scroll and focus on exit. A fenced app that
   needs a series declares it
   in a leading `<!--eclipse-dataset {"symbol":"AAPL","range":"6mo"}-->` comment
   (stripped before render); the widget reads it with `Eclipse.data()` or
   `Eclipse.bars()`.
+- **The source panel edits, it does not just display.** The `</>` control opens
+  three tabs (HTML / CSS / JS) holding the app's OWN parts — not the composed
+  document with the injected CSP and runtime — in a lazily-loaded Monaco editor
+  (already a dependency; the chat ships it for notebook cells). **Apply**
+  (Ctrl/Cmd+Enter) re-composes and re-runs the app through the SAME composer and
+  sandbox, so an edit has exactly the generated code's reach: offline,
+  opaque-origin, no host DOM. Edits are a local authoring scratchpad persisted
+  per card in `localStorage` (`be:interactive-source:<seed>`), labelled
+  "Edited locally", with **Reset** restoring the model's version. They never
+  rewrite the tool file the agent saved — making an edit durable in the
+  workspace still requires an agent turn.
 - **Live preview while writing.** A still-streaming ```` ```html ```` / ```` ```svg ````
   / ```` ```eclipse-app ```` fence renders a debounced (450 ms) sandboxed preview
   of what has arrived, labelled "Live preview · building"; the settled block
@@ -835,10 +852,11 @@ Two cards that used to appear beside it are deliberately **not in the chat**:
   the "put this change into your project" action inside it) was removed from the
   transcript; promotion stays on the Code task screen, the recovery console and
   the RSL panel.
-- **The generated-capability card** (`capability-card.tsx`) lives in Capability
-  Studio. A speculative `gap` / `needs_source` offer ("I can build that") is not
-  evidence about the answer, so the transcript no longer renders the card at
-  all — building a reusable capability remains an explicit studio flow.
+- **The generated-capability lifecycle** is a Capability Studio surface. A
+  speculative `gap` / `needs_source` offer ("I can build that") is not evidence
+  about the answer, so the transcript renders only the runtime's one-sentence
+  ask, never a card (the card was removed 2026-12-13) — building a reusable
+  capability remains an explicit studio flow.
 
 The underlying provenance, fail-closed rendering and verification ledger are
 unchanged; this is a transcript-presentation rule, not a relaxation.
@@ -1106,11 +1124,11 @@ mapping + `coerceResponsePlan`).
 | TELEM-001 | Server `finalize` read-back returns block-type + figure-binding counts; client telemetry seam | `response-bridge.ts` + `response_tools.py` + `telemetry.ts` | telemetry.test.ts + test_response_tools.py | Verified |
 | ORCH-004 | Routing-quality benchmark: versioned labelled prompts, accuracy + per-mode recall floors | `python/harness/response_mode_benchmark.py` | test_response_mode_benchmark.py | Verified |
 | INT-003 | Backend-driven interaction controls | `controls-block.tsx` + `onFollowup` in both surfaces | contract-extended.test.ts + tsc | Verified |
-| ART-001 | Artifact persistence (existing Artifact Center) | `response-actions.tsx` → `registerArtifact` | build/tsc | Verified |
-| EXP-001 | JSON / CSV / PNG / PDF export | `lib/response/export.ts`, `response-actions.tsx`, `data-table-block.tsx` | export.test.ts | Verified |
+| ART-001 | Artifact persistence (existing Artifact Center) | `registerArtifact` via Canvas save/edit and other surfaces (the chat response bar's Save chip was retired 2026-12-13) | build/tsc | Verified |
+| EXP-001 | JSON / CSV / PNG / PDF export | `lib/response/export.ts`, `data-table-block.tsx` (the chat response bar's JSON/MD/PDF chips were retired 2026-12-13) | export.test.ts | Verified |
 | DIAG-002 | Mermaid (sequence/ER/class/gantt/…) | `mermaid-block.tsx` (lazy, strict) — via `mermaid` block and chat ```mermaid fence | build | Verified |
 | CHART-003 | Financial (candlestick/OHLCV) chart block | `financial-chart.tsx` (reuses `ChartWidget`) | build/tsc | Verified |
-| REND-005 | Per-response export + save actions | `response-actions.tsx` | build/tsc | Verified |
+| REND-005 | Per-response export + save actions | Retired 2026-12-13 — the chip row was removed from the chat response header | — | Retired |
 | BLOCK-001 | `stepper`, `infographic`, `report`, `action_group`, `artifact` blocks | `contract.ts` + `rich-blocks.tsx` | contract-blocks.test.ts | Verified |
 | BLOCK-002 | `node_graph` selectable graph (reuses layout engine) | `node-graph-block.tsx` | build/tsc | Verified |
 | ANAT-001 | Interactive isometric `anatomy` figure: a declarative scene compiled purely (parts/wires/legend/stages), never model-authored SVG or code | `src/lib/response/blocks/anatomy.ts` + `src/lib/anatomy/scene.ts` + `src/components/response/anatomy-block.tsx` | scene.test.ts + anatomy-render.test.tsx + contract-matrix.test.tsx | Verified |
@@ -1203,6 +1221,11 @@ These remain true of the shipped system:
     lit-part set + readout; there is no continuous/physics animation and no
     per-part parameter editing. Adjustable parameters are the `simulation` /
     `inputs` blocks' job.
+15. **Interactive source edits are local to this device.** The `</>` editor
+    applies html/css/js through the same sandbox and persists the draft in
+    `localStorage` per card, but it does not write back to the saved
+    `tools/*.html` file or the stored message. Promoting an edit into the project
+    or the transcript needs an agent turn.
 
 
 ## Deterministic tool cards (W7)

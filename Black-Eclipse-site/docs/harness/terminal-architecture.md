@@ -190,7 +190,7 @@ floating overlay — so it never covers the app (or the ChatBot). `TerminalDock`
 Only the slot matching the chosen placement renders; the choice is persisted and
 hydrated on mount (`useTerminalShell`). The terminal refits and the PTY resizes on
 every placement change, and the shell is preserved across switches (bottom → right
-keeps its history). In focus mode the terminal is tucked away.
+keeps its history).
 
 **Narrow screens.** The right column collapses to a bottom strip below `md`
 (`md:w-[24rem] lg:w-[26rem]`), so a side dock can never overlap the main panel in

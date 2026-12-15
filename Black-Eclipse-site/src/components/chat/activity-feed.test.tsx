@@ -50,6 +50,34 @@ describe('ActivityFeed — counts', () => {
   });
 });
 
+describe('ActivityFeed — live visibility', () => {
+  it('shows every action while the run is working (no 3-row fold)', () => {
+    // Regression: live turns folded all but the newest three rows behind
+    // "N earlier actions", so a slow run looked stuck on "3 steps".
+    const many: ActivityItem[] = Array.from({ length: 6 }, (_, i) => ({
+      id: `call_${i}`,
+      kind: 'tool',
+      name: 'tool_invoke',
+      label: `Step ${i + 1}`,
+      status: i === 5 ? 'running' : 'completed',
+    }));
+    const text = textOf(renderToStaticMarkup(<ActivityFeed activities={many} status="tool_running" />));
+
+    for (let i = 1; i <= 6; i += 1) expect(text).toContain(`Step ${i}`);
+    expect(text).not.toMatch(/earlier action/);
+  });
+});
+
+describe('ActivityFeed — layout', () => {
+  it('spans the transcript column and carries no measure cap', () => {
+    // A 74ch cap here detached each tool name from its duration and left the
+    // pane's width unused (see components/chat/chat-layout.ts).
+    const html = renderToStaticMarkup(<ActivityFeed activities={activities} status="completed" />);
+    expect(html.startsWith('<div class="w-full')).toBe(true);
+    expect(html).not.toContain('max-w-[74ch]');
+  });
+});
+
 describe('ActivityFeed — change ownership', () => {
   it('attaches a change to the tool call that made it, not the read before it', () => {
     const html = renderToStaticMarkup(<ActivityFeed activities={activities} changes={changes} status="completed" />);

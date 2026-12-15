@@ -345,9 +345,23 @@ class TeamService:
 
         # One budget for the whole run: each subtask (and each bounded repair)
         # consumes one agent + one task, so the caps must cover the graph.
+        # Sibling delegations all reserve on the shared root budget, so the depth
+        # allowance must cover the batch instead of only the graph's nesting level.
+        existing_budget = a2a.budgets.get(root)
+        depth_limit = max(
+            team.policy.max_depth,
+            int(getattr(existing_budget, "depth", 0) or 0) + len(team.subtasks) + 1,
+        )
         a2a.budgets.set_limits(
-            root, max_agents=max(len(team.members) + 1, team.policy.max_tasks),
-            max_depth=team.policy.max_depth, max_tasks=team.policy.max_tasks,
+            root,
+            max_agents=max(
+                int(getattr(existing_budget, "max_agents", 0) or 0),
+                len(team.members) + 1, team.policy.max_tasks,
+            ),
+            max_depth=depth_limit,
+            max_tasks=max(
+                int(getattr(existing_budget, "max_tasks", 0) or 0), team.policy.max_tasks,
+            ),
             max_cost=team.policy.max_cost, max_runtime_ms=team.policy.max_runtime_ms,
         )
 

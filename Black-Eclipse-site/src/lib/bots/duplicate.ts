@@ -5,12 +5,26 @@
 import {
   createAutomation,
   type AutomationView,
+  type CreateAutomationInput,
 } from '@/lib/harness/clients/automation-browser';
 import { duplicateDeskConfig } from '@/lib/bots/desk';
+import { sanitizeExecutionAuthority, sanitizeTradingAction } from '@/lib/bots/transfer';
 
-export async function duplicateBot(bot: AutomationView): Promise<AutomationView> {
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/** Pure create payload for a duplicate: all behaviour fields survive, while
+ *  per-bot market authority (trial, consent, tier, live mode) is stripped. */
+export function duplicateBotInput(bot: AutomationView): CreateAutomationInput {
   const deskConfig = duplicateDeskConfig(bot);
-  return createAutomation({
+  const action = clone(bot.action as unknown as Record<string, unknown>);
+  if (deskConfig) action.config = deskConfig;
+  sanitizeTradingAction(action);
+  const authority = sanitizeExecutionAuthority(
+    clone((bot.executionAuthority ?? {}) as unknown as Record<string, unknown>),
+  );
+  return {
     name: `${bot.name} copy`,
     description: bot.description ?? bot.action.objective ?? undefined,
     state: 'paused',
@@ -29,19 +43,18 @@ export async function duplicateBot(bot: AutomationView): Promise<AutomationView>
       endAt: bot.trigger.endAt,
     },
     condition: bot.condition ?? undefined,
-    action: {
-      type: bot.action.type,
-      objective: bot.action.objective,
-      agentId: bot.action.agentId,
-      // Keep the model/engine settings that are part of the bot's behaviour.
-      config: deskConfig ?? { ...(bot.action.config ?? {}) },
-    },
+    action,
     execution: { ...bot.execution },
     retry: { ...bot.retry },
     concurrency: { ...bot.concurrency },
     limits: { ...bot.limits },
     permissions: { ...bot.permissions },
     delivery: { ...bot.delivery },
+    executionAuthority: authority,
     tags: [...bot.tags.filter((x) => x !== 'bot'), 'bot'],
-  });
+  } as CreateAutomationInput;
+}
+
+export async function duplicateBot(bot: AutomationView): Promise<AutomationView> {
+  return createAutomation(duplicateBotInput(bot));
 }

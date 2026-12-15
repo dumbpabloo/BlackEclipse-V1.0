@@ -180,7 +180,7 @@ async def invoke_model_step(
                 except Exception as exc:  # noqa: BLE001
                     if _is_request_rejection(exc) and _drop_prompt_cache_key(model):
                         await emitter.emit("prompt.cache.degraded", {
-                            "provider": provider_id,
+                            "provider": _provider or provider_id,
                             "reason": "prompt_cache_key rejected; retried without it",
                         })
                         result = await active.stream(request)

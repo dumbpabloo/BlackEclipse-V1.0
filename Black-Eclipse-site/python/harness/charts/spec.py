@@ -235,6 +235,8 @@ class ChartSpec(BaseModel):
     value_format: Optional[Literal["percent", "currency", "compact", "r", "number"]] = None
     #: The currency symbol used by the `currency` value format.
     currency_symbol: str = Field(default="$", max_length=4)
+    #: Draw the legend for a multi-series chart. The block may switch it off.
+    legend: bool = True
     #: Horizontal reference lines drawn across the chart (an entry, a stop, a
     #: target). Each is named, so the reader knows what the line IS.
     reference_lines: list[ChartReferenceLine] = Field(default_factory=list)

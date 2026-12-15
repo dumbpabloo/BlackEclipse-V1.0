@@ -27,6 +27,7 @@ from .a2a.tools import A2A_TOOLS
 # The Bot Team Orchestration tools (`team_*`). Registered by `team/bootstrap.py` on
 # the SAME registry; imported here as the ONE canonical list so the allowlist
 # cannot drift from what is registered.
+from .conversations.tools import CONVERSATION_TOOLS
 from .team.tools import TEAM_TOOLS
 from .trading_team.tools import TRADING_TEAM_TOOLS
 from .orchestration.tools import TOOL_NAMES as ORCHESTRATION_TOOLS
@@ -601,6 +602,10 @@ ECLIPSE_AGENT = AgentConfig(
         # through a dependency-aware graph, with conflict reconciliation and an
         # independent review. Read-permission orchestration over the same tasks.
         *TEAM_TOOLS,
+        # Persistent group conversations: create named rooms with bot members,
+        # manage membership, and post operator messages through the same
+        # team/A2A execution primitive.
+        *CONVERSATION_TOOLS,
         # Evidence-Driven Web Research Engine: search, extract, evidence,
         # conflicts, claim verification, calculations, citations, coverage. All
         # read-only; fetched content is wrapped as untrusted data.
@@ -970,6 +975,7 @@ CODE_AGENT_TOOLS = [
     # same single-use bot_schedule approval as the chat agent; without it, a
     # scheduled-agent request in a code task dead-ends.
     *AUTOMATION_TOOLS,
+    *CONVERSATION_TOOLS,
     # Generated capabilities: detect, build, test and (only when safe) activate.
     "capability_request", "capability_build", "capability_status", "capability_external",
     "capability_adapter",

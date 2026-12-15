@@ -39,9 +39,9 @@ overlay) and is resizable.
   use the response block registry (`ResponseView`), code uses Monaco read-only,
   URLs use a sandboxed (`sandbox=""`) iframe, images a plain `<img>`. No second
   markdown or block engine.
-- **Entry points**: `Open in Canvas` on a chat response (`response-actions.tsx`)
-  and on any assistant message (`chat-history.tsx`) opens the viewer; the Artifact
-  Center's `Edit in Canvas` opens the editable artifact. Ephemeral views offer
+- **Entry points**: `Open in Canvas` on any assistant message
+  (`chat-history.tsx`) opens the viewer; the Artifact Center's `Edit in Canvas`
+  opens the editable artifact. Ephemeral views offer
   **Save to edit** / **Edit**, which registers an artifact and switches to the
   editor.
 - **Move, not copy.** Opening a response in Canvas replaces that message's body on
@@ -232,9 +232,11 @@ from the Artifact Center and the chat surfaces below.
 - **Artifact Center â†’ "Edit in Canvas"** â€” `artifacts-screen.tsx`
   (`dispatch({tab:'chat', params:{artifactId}})`), shown on an artifact detail
   whose metadata carries the `canvas` key.
-- **Response actions â†’ "Canvas"** â€” `response-actions.tsx`
-  (`dispatch({tab:'chat', params:{artifactId}})`) keeps the saved artifact id and
-  opens it inline.
+- **Response action row (retired)** — the per-response JSON/MD/PDF/Save/Canvas
+  chips (`response-actions.tsx`) were removed on 2026-12-13. Canvas now opens only
+  from the assistant message's `Open in Canvas` control (`chat-history.tsx`) or
+  the Artifact Center's `Edit in Canvas`; a response is no longer exported or
+  saved to the Artifact Center from the chat bar.
 - **Store** â€” `src/lib/search/store.ts` gained `canvasInlineOpen`, `openCanvas(id?)`
   and `closeCanvas()`; `pendingCanvasArtifactId` is retained.
 - **Retired** â€” the standalone `canvas` surface was removed: the `canvas` AppTab

@@ -886,6 +886,30 @@ def _mark_authorized(ctx: Any, digest: str) -> None:
         pass
 
 
+def _yolo_auto_approvable(approvals: ApprovalStore, ctx: Any, approval_id: Optional[str]) -> bool:
+    """Whether THIS approval may be auto-approved under YOLO mode.
+
+    Fail-closed: only a PENDING row reached by a run whose context carries
+    `yolo_mode` is eligible. Money guardrail confirmations (typed phrase +
+    cooling-off), critical-risk requests (e.g. computer_finance) and
+    clarifications are NEVER auto-approved — they still need a human. Hard
+    denials / deny-class commands never reach an approval request at all.
+    """
+    if ctx is None or not getattr(ctx, "yolo_mode", False) or not approval_id:
+        return False
+    try:
+        row = approvals.get(approval_id)
+    except Exception:  # noqa: BLE001 - a store failure must fall through to waiting
+        return False
+    if not row or row.get("status") != PENDING:
+        return False
+    if str(row.get("kind") or "") in ("money_guardrail", ApprovalStore.CLARIFICATION_KIND):
+        return False
+    if str(row.get("risk") or "").strip().lower() == "critical":
+        return False
+    return True
+
+
 async def _await_then_reclaim(
     approvals: ApprovalStore,
     approval_id: Optional[str],
@@ -902,11 +926,22 @@ async def _await_then_reclaim(
     Shared by the MCP and code-action authorizers so the pause semantics live in
     ONE place. A denial, an expiry, or a timeout simply yields None and the call
     is refused (the pre-existing behavior); it never authorizes on a non-approval.
+
+    In YOLO mode an eligible request is decided immediately (`decidedBy="yolo"`)
+    and then goes through the SAME single-use reclaim below — the row is still
+    consumed atomically, so YOLO changes only whether a human click is awaited,
+    never the authority check.
     """
     if not approval_id:
         return None
     timeout_s = float(getattr(ctx, "approval_timeout_s", 900.0) or 900.0)
-    decided = await approvals.wait_for_decision(approval_id, timeout_s)
+    if _yolo_auto_approvable(approvals, ctx, approval_id):
+        decided = approvals.decide(
+            approval_id, approve=True, decided_by="yolo",
+            reason="auto-approved by YOLO mode",
+        )
+    else:
+        decided = await approvals.wait_for_decision(approval_id, timeout_s)
     if decided is None or decided.get("status") != APPROVED:
         if emitter is not None:
             await emitter.emit("approval.resolved", {

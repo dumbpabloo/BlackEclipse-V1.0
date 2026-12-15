@@ -20,7 +20,7 @@ import base64
 import json
 import os
 import time
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from ..market.errors import MarketError
 from . import StrategySpec, parse_strategy, validate_strategy
@@ -28,7 +28,7 @@ from .bundle import bundle_to_bytes, export_bundle, import_bundle, write_bundle
 from .compiler import compile_graph
 from .copilot_tools import COPILOT_TOOLS, register_copilot_tools
 from .custom_source import normalize_data_source, stamp_provenance
-from .datasets import dataset_from_strategy, resolve_dataset
+from .datasets import dataset_from_strategy, dataset_with_broker_fallback, mark_broker_source, resolve_dataset
 from .desk_tools import DESK_TOOLS, register_desk_tools
 from .discovery_tools import DISCOVERY_TOOLS, register_discovery_tools
 from .nodes import REGISTRY
@@ -281,6 +281,10 @@ async def _persist(result: BacktestResult, strategy: StrategySpec, store, kind: 
 #: The wall clock one backtest may take (the CPU-bound part runs in a worker
 #: thread, so the runtime's event loop is never blocked by it).
 BACKTEST_TIMEOUT_S = 300
+#: A study re-runs the strategy across a parameter grid / resamples thousands of
+#: paths, so it legitimately takes longer than one backtest. Bounded so a
+#: runaway is an honest TOOL_TIMEOUT rather than a hang.
+ANALYSIS_TIMEOUT_S = 600
 
 
 async def _run_one(
@@ -290,13 +294,15 @@ async def _run_one(
     *,
     data_source: Optional[dict[str, Any]] = None,
     bridge: Any = None,
+    dataset: Any = None,
 ) -> BacktestResult:
-    dataset = await dataset_from_strategy(
-        gateway, strategy, start=args.get("start"), end=args.get("end"),
-        symbols=args.get("symbols"), data_source=data_source, bridge=bridge,
-        allow_stale=bool(args.get("allowStaleData") or args.get("allow_stale_data") or False),
-        max_data_age_days=args.get("maxDataAgeDays") or args.get("max_data_age_days"),
-    )
+    if dataset is None:
+        dataset = await dataset_from_strategy(
+            gateway, strategy, start=args.get("start"), end=args.get("end"),
+            symbols=args.get("symbols"), data_source=data_source, bridge=bridge,
+            allow_stale=bool(args.get("allowStaleData") or args.get("allow_stale_data") or False),
+            max_data_age_days=args.get("maxDataAgeDays") or args.get("max_data_age_days"),
+        )
     cfg = BacktestConfig(
         initial_capital=float(args.get("initialCapital") or 100_000.0),
         start=args.get("start"), end=args.get("end"),
@@ -327,6 +333,35 @@ def _backtest_timeout_s() -> float:
         except ValueError:
             pass
     return float(BACKTEST_TIMEOUT_S)
+
+
+def _analysis_timeout_s() -> float:
+    """The wall clock a study (MC / walk-forward / optimization) may take."""
+    raw = os.environ.get("HARNESS_QUANT_ANALYSIS_TIMEOUT_S", "").strip()
+    if raw:
+        try:
+            value = float(raw)
+            if value > 0:
+                return value
+        except ValueError:
+            pass
+    return float(ANALYSIS_TIMEOUT_S)
+
+
+async def _run_engine(build: Callable[[], Any]) -> Any:
+    """Run a CPU-bound quant engine off the event loop, under a wall clock.
+
+    `OptimizationEngine`, `WalkForwardEngine`, `MonteCarloEngine`,
+    `SensitivityEngine` and `RobustnessEngine` are synchronous and can grind for
+    minutes. Calling them directly from an `async def` handler blocked the
+    runtime's event loop: SSE keep-alives stopped, the browser's 45 s idle
+    watchdog dropped the stream, the UI froze on the last activity rows, and the
+    stall watchdog could see no progress. `_run_one` already does this for a
+    backtest; the studies use the same seam.
+    """
+    return await asyncio.wait_for(
+        asyncio.to_thread(build), timeout=_analysis_timeout_s(),
+    )
 
 
 # ── Handlers ─────────────────────────────────────────────────────────────────
@@ -996,10 +1031,17 @@ async def run_backtest_tool(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         spec = store.get_strategy(str(args.get("strategyId")), args.get("version"))["spec"]
         strategy = StrategySpec.model_validate(spec)
         source = _data_source(strategy, args)
-        result = await _run_one(
-            strategy, _gateway(ctx), args,
-            data_source=source, bridge=getattr(ctx, "data_bridge", None),
+        gateway = _gateway(ctx)
+        bridge = getattr(ctx, "data_bridge", None)
+        dataset, used_broker = await dataset_with_broker_fallback(
+            ctx, gateway, store, strategy, args, source, bridge,
         )
+        result = await _run_one(
+            strategy, gateway, args, data_source=source, bridge=bridge,
+            dataset=dataset,
+        )
+        if used_broker:
+            mark_broker_source(result)
         _stamp_source(result, source)
         exp_id = await _persist(result, strategy, store, "backtest") if _flag(args, "save", True) else None
         return (_render_result(result, exp_id), _result_data(result, exp_id))
@@ -1291,7 +1333,9 @@ async def optimize_parameters(args: dict[str, Any], ctx: Any) -> tuple[str, Any]
             risk_free_rate=float(args.get("riskFreeRate") or 0.0),
             start=args.get("start"), end=args.get("end"), symbols=args.get("symbols"),
         )
-        result = OptimizationEngine(strategy, dataset, space, config).run()
+        result = await _run_engine(
+            lambda: OptimizationEngine(strategy, dataset, space, config).run()
+        )
         _stamp_source(result, source)
         exp_id = store.save_experiment(
             result, strategy_id=strategy.id, strategy_version=strategy.version,
@@ -1320,7 +1364,9 @@ async def run_walk_forward(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
             risk_free_rate=float(args.get("riskFreeRate") or 0.0),
             anchored=bool(args.get("anchored", False)),
         )
-        result = WalkForwardEngine(strategy, dataset, config).run()
+        result = await _run_engine(
+            lambda: WalkForwardEngine(strategy, dataset, config).run()
+        )
         _stamp_source(result, source)
         exp_id = store.save_experiment(
             result, strategy_id=strategy.id, strategy_version=strategy.version,
@@ -1347,7 +1393,9 @@ async def run_monte_carlo(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
             initial_capital=float(args.get("initialCapital") or 100_000.0),
             risk_free_rate=float(args.get("riskFreeRate") or 0.0),
         )
-        result = MonteCarloEngine(strategy, dataset, config).run()
+        result = await _run_engine(
+            lambda: MonteCarloEngine(strategy, dataset, config).run()
+        )
         _stamp_source(result, source)
         exp_id = store.save_experiment(
             result, strategy_id=strategy.id, strategy_version=strategy.version,
@@ -1370,7 +1418,9 @@ async def run_sensitivity_analysis(args: dict[str, Any], ctx: Any) -> tuple[str,
             risk_free_rate=float(args.get("riskFreeRate") or 0.0),
             seed=int(args.get("seed") or 42),
         )
-        result = SensitivityEngine(strategy, dataset, config).run()
+        result = await _run_engine(
+            lambda: SensitivityEngine(strategy, dataset, config).run()
+        )
         _stamp_source(result, source)
         exp_id = store.save_experiment(
             result, strategy_id=strategy.id, strategy_version=strategy.version,
@@ -1395,7 +1445,9 @@ async def run_robustness_analysis(args: dict[str, Any], ctx: Any) -> tuple[str, 
             risk_free_rate=float(args.get("riskFreeRate") or 0.0),
             seed=int(args.get("seed") or 42),
         )
-        result = RobustnessEngine(strategy, dataset, config).run()
+        result = await _run_engine(
+            lambda: RobustnessEngine(strategy, dataset, config).run()
+        )
         _stamp_source(result, source)
         exp_id = store.save_experiment(
             result, strategy_id=strategy.id, strategy_version=strategy.version,
