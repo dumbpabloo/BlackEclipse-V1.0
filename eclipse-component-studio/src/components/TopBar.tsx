@@ -2,13 +2,15 @@ import React from 'react';
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
+  ArrowLeft,
+  CaretDown,
   CornersOut,
+  CursorClick,
   GridFour,
   Hand,
-  CursorClick,
+  ListBullets,
   Moon,
   Sun,
-  CaretDown,
 } from '@phosphor-icons/react';
 import { activeTarget, useStudio } from '../store';
 import { Badge, IconButton, Segmented, cx } from '../ui/primitives';
@@ -17,14 +19,7 @@ export function BrandMark() {
   return (
     <div className="relative flex h-8 w-8 shrink-0 items-center justify-center">
       <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden>
-        <defs>
-          <linearGradient id="ecs-ring" x1="3" y1="3" x2="27" y2="27" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#c8ff86" />
-            <stop offset="0.55" stopColor="#a3ff4a" />
-            <stop offset="1" stopColor="#4f8cff" />
-          </linearGradient>
-        </defs>
-        <circle cx="15" cy="15" r="10.5" fill="none" stroke="url(#ecs-ring)" strokeWidth="2.4" strokeDasharray="49 17" strokeLinecap="round" transform="rotate(-52 15 15)" />
+        <circle cx="15" cy="15" r="10.5" fill="none" stroke="#a3ff4a" strokeWidth="2.4" strokeDasharray="49 17" strokeLinecap="round" transform="rotate(-52 15 15)" />
         <circle cx="15" cy="15" r="4.2" fill="#0b0d10" stroke="rgba(255,255,255,0.35)" strokeWidth="1" />
         <circle cx="22.2" cy="8.2" r="2.1" fill="#a3ff4a" />
       </svg>
@@ -36,6 +31,7 @@ export function TopBar() {
   const index = useStudio((s) => s.index);
   const scenarios = useStudio((s) => s.scenarios);
   const scenarioId = useStudio((s) => s.scenarioId);
+  const componentName = useStudio((s) => s.componentName);
   const session = useStudio((s) => s.session);
   const theme = useStudio((s) => s.theme);
   const width = useStudio((s) => s.width);
@@ -51,8 +47,14 @@ export function TopBar() {
   const undo = useStudio((s) => s.undo);
   const redo = useStudio((s) => s.redo);
   const setChangesOpen = useStudio((s) => s.setChangesOpen);
+  const editorReturnView = useStudio((s) => s.editorReturnView);
+  const backToView = useStudio((s) => s.backToView);
+  const layersOpen = useStudio((s) => s.layersOpen);
+  const setLayersOpen = useStudio((s) => s.setLayersOpen);
+  const layerCount = useStudio((s) => s.layers.length);
   const active = activeTarget(session);
   const scenario = scenarios.find((s) => s.id === scenarioId);
+  const returnLabel = editorReturnView === 'scenarios' ? 'Scenarios' : 'Library';
   const totalEdits = session?.totalEdits ?? 0;
   const status = session?.handoff.changeSet.status ?? 'clean';
   const canCopy = Boolean(session) && totalEdits > 0 && status !== 'blocked';
@@ -61,21 +63,43 @@ export function TopBar() {
 
   return (
     <header className="relative z-30 flex h-[54px] shrink-0 items-center gap-3 border-b border-studio-border bg-studio-panel px-3">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <BrandMark />
+      <div className="flex min-w-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={() => backToView(editorReturnView)}
+          title={`Back to ${returnLabel}`}
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-studio-border-soft bg-studio-panel px-2 text-[11px] font-medium text-studio-muted transition-colors hover:border-studio-border hover:bg-studio-raised hover:text-studio-text"
+        >
+          <ArrowLeft size={14} />
+          <span className="hidden lg:inline">{returnLabel}</span>
+        </button>
+        <span className="h-5 w-px shrink-0 bg-studio-border" />
         <div className="min-w-0 leading-tight">
           <div className="flex items-center gap-2">
-            <span className="truncate text-[13px] font-semibold text-studio-text">Eclipse Component Studio</span>
-            <span className="hidden items-center gap-1 rounded-md border border-studio-border bg-studio-raised px-1.5 py-0.5 text-[9.5px] font-medium text-studio-muted xl:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-studio-accent" />
-              Read-only
+            <span className="truncate text-[13px] font-semibold text-studio-text">{componentName ?? scenario?.title ?? 'Editor'}</span>
+            <span className="hidden items-center rounded-md border border-studio-border bg-studio-panel px-1.5 py-0.5 text-[10px] font-medium text-studio-muted xl:inline-flex">
+              {componentName ? 'Component editor' : 'Scenario editor'}
             </span>
           </div>
           <div className="hidden truncate text-[10.5px] text-studio-dim md:block">
-            {scenario ? scenario.title : 'Visual inspector for Black Eclipse UI'}
+            {componentName ? 'Mounted live from Eclipse source' : 'Curated preview fixture · not live data'}
             {index ? <span className="font-mono-ui"> · {index.baseRevision} · {index.tsxFiles} TSX</span> : null}
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setLayersOpen(!layersOpen)}
+          aria-pressed={layersOpen}
+          title="Show anchored layers on this canvas"
+          className={cx(
+            'ml-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition-colors',
+            layersOpen ? 'border-studio-border bg-studio-raised text-studio-text' : 'border-transparent text-studio-muted hover:bg-studio-panel hover:text-studio-text',
+          )}
+        >
+          <ListBullets size={14} />
+          <span className="hidden xl:inline">Layers</span>
+          <span className="font-mono-ui text-[10px] tabular-nums text-studio-dim">{layerCount}</span>
+        </button>
       </div>
 
       <div className="mx-auto flex min-w-0 items-center gap-1.5">
@@ -166,7 +190,7 @@ export function TopBar() {
           onClick={() => setChangesOpen(true)}
           className={cx(
             'inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold transition-colors',
-            canCopy ? 'bg-studio-accent text-studio-accent-ink hover:bg-[#b6ff6a]' : 'cursor-not-allowed bg-studio-raised text-studio-dim',
+            canCopy ? 'bg-studio-accent text-[#0a1300] hover:bg-[#b6ff6a]' : 'cursor-not-allowed bg-studio-raised text-studio-dim',
           )}
           title={canCopy ? 'Review and copy the OpenCode handoff' : status === 'blocked' ? 'Resolve blocking guardrail errors first' : 'Make an edit first'}
         >

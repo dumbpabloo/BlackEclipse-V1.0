@@ -98,6 +98,11 @@ const FLEX_DIRECTION_SET = new Set(['flex-row', 'flex-row-reverse', 'flex-col', 
 const FLEX_WRAP_SET = new Set(['flex-wrap', 'flex-wrap-reverse', 'flex-nowrap']);
 const TEXT_ALIGN_SET = new Set(['text-left', 'text-center', 'text-right', 'text-justify', 'text-start', 'text-end']);
 const BORDER_STYLE_SET = new Set(['solid', 'dashed', 'dotted', 'double', 'none', 'hidden']);
+const BORDER_STYLE_CLASSES = new Set(['border-solid', 'border-dashed', 'border-dotted', 'border-double', 'border-none', 'border-hidden']);
+const FONT_FAMILY_CLASSES = new Set(['font-sans', 'font-serif', 'font-mono', 'font-heading']);
+const TEXT_TRANSFORM_CLASSES = new Set(['uppercase', 'lowercase', 'capitalize', 'normal-case']);
+const LETTER_SPACING_CLASSES = new Set(['tracking-tighter', 'tracking-tight', 'tracking-normal', 'tracking-wide', 'tracking-wider', 'tracking-widest']);
+const LINE_HEIGHT_KEYWORDS = new Set(['leading-none', 'leading-tight', 'leading-snug', 'leading-normal', 'leading-relaxed', 'leading-loose']);
 const OVERFLOW_SET = new Set(['overflow-visible', 'overflow-hidden', 'overflow-clip', 'overflow-auto', 'overflow-scroll']);
 
 /** Exact conflict groups: setting one property removes only utilities in the same group at the same variant context. */
@@ -106,21 +111,37 @@ function conflictGroups(rule: UtilityRule): string[][] {
     case 'padding':
       return [['p', 'px', 'py', 'pt', 'pr', 'pb', 'pl']];
     case 'paddingX':
-      return [['px']];
+      return [['p', 'px']];
     case 'paddingY':
-      return [['py']];
+      return [['p', 'py']];
+    case 'paddingTop':
+      return [['pt']];
+    case 'paddingRight':
+      return [['pr']];
+    case 'paddingBottom':
+      return [['pb']];
+    case 'paddingLeft':
+      return [['pl']];
     case 'margin':
       return [['m', 'mx', 'my', 'mt', 'mr', 'mb', 'ml']];
     case 'marginX':
-      return [['mx']];
+      return [['m', 'mx']];
     case 'marginY':
-      return [['my']];
+      return [['m', 'my']];
+    case 'marginTop':
+      return [['mt']];
+    case 'marginRight':
+      return [['mr']];
+    case 'marginBottom':
+      return [['mb']];
+    case 'marginLeft':
+      return [['ml']];
     case 'gap':
       return [['gap', 'gap-x', 'gap-y']];
     case 'gapX':
-      return [['gap-x']];
+      return [['gap', 'gap-x']];
     case 'gapY':
-      return [['gap-y']];
+      return [['gap', 'gap-y']];
     case 'width':
       return [['w']];
     case 'height':
@@ -129,6 +150,10 @@ function conflictGroups(rule: UtilityRule): string[][] {
       return [['min-w']];
     case 'minHeight':
       return [['min-h']];
+    case 'maxWidth':
+      return [['max-w']];
+    case 'maxHeight':
+      return [['max-h']];
     default:
       return [];
   }
@@ -148,10 +173,20 @@ function shouldRemove(rule: UtilityRule, base: string): boolean {
       return isFontSizeCandidate(base);
     case 'fontWeight':
       return base.startsWith('font-') && !['font-sans', 'font-serif', 'font-mono', 'font-heading', 'font-stretch'].some((p) => base.startsWith(p));
+    case 'fontFamily':
+      return FONT_FAMILY_CLASSES.has(base);
+    case 'lineHeight':
+      return LINE_HEIGHT_KEYWORDS.has(base) || base.startsWith('leading-[');
+    case 'letterSpacing':
+      return LETTER_SPACING_CLASSES.has(base) || base.startsWith('tracking-[');
     case 'textColor':
       return isTextColorCandidate(base);
     case 'textAlign':
       return TEXT_ALIGN_SET.has(base);
+    case 'textTransform':
+      return TEXT_TRANSFORM_CLASSES.has(base);
+    case 'whiteSpace':
+      return base.startsWith('whitespace-');
     case 'backgroundColor':
       if (!base.startsWith('bg-')) return false;
       const rest = base.slice(3);
@@ -167,8 +202,18 @@ function shouldRemove(rule: UtilityRule, base: string): boolean {
       if (/^(x|y|t|r|b|l|s|e)(-|$)/.test(rest)) return false;
       return true;
     }
+    case 'borderStyle':
+      return BORDER_STYLE_CLASSES.has(base);
     case 'borderRadius':
       return base === 'rounded' || base.startsWith('rounded-');
+    case 'borderRadiusTop':
+      return base === 'rounded-t' || base.startsWith('rounded-t-');
+    case 'borderRadiusRight':
+      return base === 'rounded-r' || base.startsWith('rounded-r-');
+    case 'borderRadiusBottom':
+      return base === 'rounded-b' || base.startsWith('rounded-b-');
+    case 'borderRadiusLeft':
+      return base === 'rounded-l' || base.startsWith('rounded-l-');
     case 'boxShadow':
       return base === 'shadow' || base.startsWith('shadow-');
     case 'opacity':
@@ -185,6 +230,12 @@ function shouldRemove(rule: UtilityRule, base: string): boolean {
       return base.startsWith('justify-');
     case 'flexWrap':
       return FLEX_WRAP_SET.has(base);
+    case 'gridTemplateColumns':
+      return base.startsWith('grid-cols-');
+    case 'maxWidth':
+      return removeSpacingPrefix(base, 'max-w');
+    case 'maxHeight':
+      return removeSpacingPrefix(base, 'max-h');
     default:
       return false;
   }
@@ -275,6 +326,43 @@ export function generateUtility(property: PropertyKey, rawValue: string, config:
       }
       break;
     }
+    case 'lineHeight': {
+      const keyword = value.toLowerCase();
+      if (rule.keywords?.includes(keyword)) {
+        generated = `leading-${keyword}`;
+        break;
+      }
+      const raw = value.replace(/^\[|\]$/g, '');
+      if (/^\d*\.?\d+$/.test(raw)) {
+        const n = Number(raw);
+        // Values under 5 are unitless ratios (1.4); larger values are pixel heights (20 = 20px).
+        generated = n > 0 && n < 5 ? `leading-[${raw}]` : `leading-[${raw}px]`;
+        break;
+      }
+      if (/^\d*\.?\d+(px|rem|em)$/i.test(raw)) {
+        generated = `leading-[${raw}]`;
+        break;
+      }
+      throw new Error('Line height must be a ratio (1.4), a pixel value (20px), or a keyword (tight, normal, relaxed…)');
+    }
+    case 'letterSpacing': {
+      const keyword = value.toLowerCase();
+      if (rule.keywords?.includes(keyword)) {
+        generated = `tracking-${keyword}`;
+        break;
+      }
+      const raw = value.replace(/^\[|\]$/g, '');
+      if (/^-?\d*\.?\d+px$/i.test(raw)) {
+        if (Math.abs(Number.parseFloat(raw)) < 0.001) generated = 'tracking-normal';
+        else generated = `tracking-[${raw}]`;
+        break;
+      }
+      if (/^-?\d*\.?\d+(em|rem)$/i.test(raw)) {
+        generated = `tracking-[${raw}]`;
+        break;
+      }
+      throw new Error('Letter spacing must be a pixel/em value or a keyword (tight, normal, wide…)');
+    }
     case 'color': {
       if (value.startsWith('token:')) {
         const token = value.slice(6).trim();
@@ -296,22 +384,23 @@ export function generateUtility(property: PropertyKey, rawValue: string, config:
     }
     case 'radius': {
       const keyword = value.toLowerCase();
+      const prefix = rule.prefix || 'rounded';
       if (keyword === 'full') {
-        generated = 'rounded-full';
+        generated = `${prefix}-full`;
         break;
       }
       if (keyword === 'none') {
-        generated = 'rounded-none';
+        generated = `${prefix}-none`;
         break;
       }
       const px = parsePx(value);
       if (px == null) throw new Error('Radius must be a pixel value or "full"');
       if (px === 0) {
-        generated = 'rounded-none';
+        generated = `${prefix}-none`;
         break;
       }
       const token = radiusTokens(config).find(([, tokenPx]) => Math.abs(tokenPx - px) < 0.05);
-      generated = token ? `rounded-${token[0]}` : `rounded-[${formatNumber(px)}px]`;
+      generated = token ? `${prefix}-${token[0]}` : `${prefix}-[${formatNumber(px)}px]`;
       break;
     }
     case 'shadow': {
@@ -361,6 +450,27 @@ export interface ApplyResult {
   errors: string[];
 }
 
+function oppositeAxisReplacement(rule: UtilityRule, token: ClassToken): string | null {
+  // Editing one axis must not silently reset the other axis that was set by an all-sides utility.
+  // `md:p-5` + edit padding-x → `md:py-5` + the new md:px-* utility.
+  if (token.variants.join(':') !== '') {
+    // handled by caller, which knows the target variant; this helper only builds the base utility
+  }
+  const base = token.base;
+  const neg = token.negative ? '-' : '';
+  const withAxis = (axis: 'x' | 'y'): string | null => {
+    if (rule.property === 'paddingX' && /^p-(?!x-|y-)/.test(base)) return `py-${base.slice(2)}`;
+    if (rule.property === 'paddingY' && /^p-(?!x-|y-)/.test(base)) return `px-${base.slice(2)}`;
+    if (rule.property === 'marginX' && /^m-(?!x-|y-)/.test(base)) return `${neg}my-${base.slice(2)}`;
+    if (rule.property === 'marginY' && /^m-(?!x-|y-)/.test(base)) return `${neg}mx-${base.slice(2)}`;
+    if (rule.property === 'gapX' && /^gap-/.test(base)) return `gap-y-${base.slice(4)}`;
+    if (rule.property === 'gapY' && /^gap-/.test(base)) return `gap-x-${base.slice(4)}`;
+    void axis;
+    return null;
+  };
+  return withAxis((rule.property === 'paddingX' || rule.property === 'marginX' || rule.property === 'gapX') ? 'x' : 'y');
+}
+
 /** Remove utilities conflicting with `rule` at exactly the given variant context. */
 export function removeConflictingClasses(rule: UtilityRule, variant: string | undefined, classes: string[]): { kept: string[]; removed: string[] } {
   const targetVariantKey = normalizeVariant(variant);
@@ -368,8 +478,13 @@ export function removeConflictingClasses(rule: UtilityRule, variant: string | un
   const removed: string[] = [];
   for (const raw of classes) {
     const token = splitClassToken(raw);
-    if (token.variants.join(':') === targetVariantKey && shouldRemove(rule, token.base)) removed.push(raw);
-    else kept.push(raw);
+    if (token.variants.join(':') === targetVariantKey && shouldRemove(rule, token.base)) {
+      removed.push(raw);
+      const preserved = oppositeAxisReplacement(rule, token);
+      if (preserved) kept.push(token.variants.length > 0 ? `${token.variants.join(':')}:${preserved}` : preserved);
+    } else {
+      kept.push(raw);
+    }
   }
   return { kept, removed };
 }

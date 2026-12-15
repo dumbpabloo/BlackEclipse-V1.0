@@ -6,10 +6,12 @@ import { SCENARIOS } from '../shared/scenarios';
 import type { EditSpec, IncomingTarget } from '../shared/types';
 import { indexProject, resolveSiteRoot, type ProjectIndex } from './indexer';
 import { SessionManager } from './session';
+import { ThumbnailService } from './thumbnails';
 
 const engineDir = path.dirname(fileURLToPath(import.meta.url));
 const studioDir = path.resolve(engineDir, '..');
 const PORT = Number(process.env.ECS_ENGINE_PORT || 4317);
+const PREVIEW_BASE = (process.env.ECS_PREVIEW_URL || `http://127.0.0.1:${process.env.ECS_PREVIEW_PORT || 4319}`).replace(/\/$/, '');
 const UI_ORIGINS = new Set([
   'http://127.0.0.1:4318',
   'http://localhost:4318',
@@ -22,11 +24,43 @@ const UI_ORIGINS = new Set([
 
 let currentIndex: ProjectIndex | null = null;
 const sessions = new SessionManager(() => currentIndex);
+const thumbnails = new ThumbnailService(() => currentIndex, PREVIEW_BASE);
 
 function defaultProjectRoot(): string | null {
   if (process.env.ECS_ECLIPSE_ROOT) return process.env.ECS_ECLIPSE_ROOT;
   const sibling = path.resolve(studioDir, '..', 'Black-Eclipse-site');
   return fs.existsSync(sibling) ? sibling : null;
+}
+
+let warmToken = 0;
+
+function warmThumbnails(index: ProjectIndex): void {
+  const token = ++warmToken;
+  if (process.env.ECS_WARM_THUMBS === '0') return;
+  const ordered = [...index.components].sort(
+    (a, b) => b.usageCount - a.usageCount || a.name.localeCompare(b.name) || a.file.localeCompare(b.file),
+  );
+  const queue = ordered.map((component) => ({ file: component.file, name: component.name }));
+  const backgroundWorkers = Math.max(1, Math.min(2, Number(process.env.ECS_WARM_WORKERS || 1)));
+  // One gentle background worker walks the whole catalogue so a cold install fills its
+  // cache without starving the UI or the first visible cards, which keep the remaining
+  // pool slots and always take priority. After the first pass this loop is cache reads.
+  const worker = async () => {
+    for (;;) {
+      if (token !== warmToken) return;
+      const next = queue.shift();
+      if (!next) return;
+      const result = await thumbnails.getComponent(next.file, next.name).catch(() => null);
+      if (result && result.status === 'ok' && !result.cached) {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+    }
+  };
+  setTimeout(() => {
+    if (token !== warmToken) return;
+    for (const scenario of SCENARIOS) void thumbnails.getScenario(scenario.id).catch(() => undefined);
+    for (let i = 0; i < backgroundWorkers; i += 1) void worker();
+  }, 2500);
 }
 
 function openProject(root: string): ProjectIndex {
@@ -35,6 +69,9 @@ function openProject(root: string): ProjectIndex {
   const index = indexProject(resolved);
   currentIndex = index;
   sessions.clearAll();
+  // Warm card previews in the background while the Studio UI boots. Failures are silent:
+  // the gallery shows source tiles until a card is opened live.
+  warmThumbnails(index);
   return index;
 }
 
@@ -118,8 +155,34 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
         service: 'eclipse-component-studio-engine',
         version: '0.1.0',
         projectOpen: Boolean(currentIndex),
-        previewUrl: process.env.ECS_PREVIEW_URL || `http://127.0.0.1:${process.env.ECS_PREVIEW_PORT || 4319}`,
+        previewUrl: PREVIEW_BASE,
+        thumbnailMode: thumbnails.mode(),
       });
+      return true;
+    }
+    if (method === 'GET' && pathname === '/api/thumbnail') {
+      const scenario = url.searchParams.get('scenario');
+      const file = url.searchParams.get('file');
+      const name = url.searchParams.get('name');
+      let result;
+      if (scenario) {
+        if (!SCENARIOS.some((s) => s.id === scenario)) throw new Error(`Unknown scenario "${scenario}"`);
+        result = await thumbnails.getScenario(scenario);
+      } else if (file && name) {
+        result = await thumbnails.getComponent(file, name);
+      } else {
+        throw new Error('thumbnail requires scenario OR file + name');
+      }
+      if (result.status === 'ok') {
+        res.writeHead(200, {
+          'Content-Type': result.contentType,
+          'Content-Length': result.buffer.length,
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        });
+        res.end(result.buffer);
+      } else {
+        json(res, 409, { status: 'unavailable', error: result.reason });
+      }
       return true;
     }
     if (method === 'GET' && pathname === '/api/project') {
@@ -159,7 +222,8 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     if (method === 'POST' && pathname === '/api/session') {
       const body = await readJson(req);
       const scenarioId = typeof body.scenarioId === 'string' && body.scenarioId ? body.scenarioId : SCENARIOS[0].id;
-      if (!SCENARIOS.some((s) => s.id === scenarioId)) throw new Error(`Unknown scenario "${scenarioId}"`);
+      // `component:<file>#<Name>` sessions are opened from the all-components UI-system browser.
+      if (!SCENARIOS.some((s) => s.id === scenarioId) && !scenarioId.startsWith('component:')) throw new Error(`Unknown scenario "${scenarioId}"`);
       json(res, 200, sessions.start(scenarioId));
       return true;
     }
@@ -234,8 +298,14 @@ server.listen(PORT, '127.0.0.1', () => {
       console.warn(`[engine] default project could not be opened: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  console.log(`[engine] http://127.0.0.1:${PORT} (read-only project access; API only)`);
+  console.log(`[engine] http://127.0.0.1:${PORT} (read-only project access; API only; thumbnails: ${thumbnails.mode()})`);
 });
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(signal, () => {
+    void thumbnails.shutdown().finally(() => process.exit(0));
+  });
+}
 
 server.on('error', (error: NodeJS.ErrnoException) => {
   if (error.code === 'EADDRINUSE') console.error(`[engine] port ${PORT} is already in use. Set ECS_ENGINE_PORT to a free port.`);

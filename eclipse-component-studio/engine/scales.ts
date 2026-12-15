@@ -4,7 +4,7 @@ export interface UtilityRule {
   property: PropertyKey;
   label: string;
   group: string;
-  kind: 'spacing' | 'size' | 'fontSize' | 'fontWeight' | 'color' | 'borderWidth' | 'radius' | 'shadow' | 'opacity' | 'keyword' | 'none';
+  kind: 'spacing' | 'size' | 'fontSize' | 'fontWeight' | 'lineHeight' | 'letterSpacing' | 'color' | 'borderWidth' | 'radius' | 'shadow' | 'opacity' | 'keyword' | 'none';
   prefix: string;
   keywords?: string[];
   colorType?: 'text' | 'bg' | 'border';
@@ -15,9 +15,17 @@ export const UTILITY_RULES: UtilityRule[] = [
   { property: 'padding', label: 'Padding', group: 'Spacing', kind: 'spacing', prefix: 'p' },
   { property: 'paddingX', label: 'Padding X', group: 'Spacing', kind: 'spacing', prefix: 'px' },
   { property: 'paddingY', label: 'Padding Y', group: 'Spacing', kind: 'spacing', prefix: 'py' },
+  { property: 'paddingTop', label: 'Padding top', group: 'Spacing', kind: 'spacing', prefix: 'pt' },
+  { property: 'paddingRight', label: 'Padding right', group: 'Spacing', kind: 'spacing', prefix: 'pr' },
+  { property: 'paddingBottom', label: 'Padding bottom', group: 'Spacing', kind: 'spacing', prefix: 'pb' },
+  { property: 'paddingLeft', label: 'Padding left', group: 'Spacing', kind: 'spacing', prefix: 'pl' },
   { property: 'margin', label: 'Margin', group: 'Spacing', kind: 'spacing', prefix: 'm' },
   { property: 'marginX', label: 'Margin X', group: 'Spacing', kind: 'spacing', prefix: 'mx' },
   { property: 'marginY', label: 'Margin Y', group: 'Spacing', kind: 'spacing', prefix: 'my' },
+  { property: 'marginTop', label: 'Margin top', group: 'Spacing', kind: 'spacing', prefix: 'mt' },
+  { property: 'marginRight', label: 'Margin right', group: 'Spacing', kind: 'spacing', prefix: 'mr' },
+  { property: 'marginBottom', label: 'Margin bottom', group: 'Spacing', kind: 'spacing', prefix: 'mb' },
+  { property: 'marginLeft', label: 'Margin left', group: 'Spacing', kind: 'spacing', prefix: 'ml' },
   { property: 'gap', label: 'Gap', group: 'Spacing', kind: 'spacing', prefix: 'gap' },
   { property: 'gapX', label: 'Column gap', group: 'Spacing', kind: 'spacing', prefix: 'gap-x' },
   { property: 'gapY', label: 'Row gap', group: 'Spacing', kind: 'spacing', prefix: 'gap-y' },
@@ -25,14 +33,26 @@ export const UTILITY_RULES: UtilityRule[] = [
   { property: 'height', label: 'Height', group: 'Dimensions', kind: 'size', prefix: 'h', keywords: ['auto', 'full', 'fit', 'min', 'max', 'screen', 'svh', 'dvh'], placeholder: 'auto or 200px' },
   { property: 'minWidth', label: 'Min width', group: 'Dimensions', kind: 'size', prefix: 'min-w', keywords: ['0', 'full', 'fit', 'min', 'max'], placeholder: '0 or 240px' },
   { property: 'minHeight', label: 'Min height', group: 'Dimensions', kind: 'size', prefix: 'min-h', keywords: ['0', 'full', 'fit', 'min', 'max', 'screen', 'svh', 'dvh'], placeholder: '0 or 120px' },
+  { property: 'maxWidth', label: 'Max width', group: 'Dimensions', kind: 'size', prefix: 'max-w', keywords: ['none', 'full', 'fit', 'min', 'max', 'prose', 'screen-sm', 'screen-md', 'screen-lg', 'screen-xl', 'screen-2xl'], placeholder: 'none or 480px' },
+  { property: 'maxHeight', label: 'Max height', group: 'Dimensions', kind: 'size', prefix: 'max-h', keywords: ['none', 'full', 'fit', 'min', 'max', 'screen', 'svh', 'dvh'], placeholder: 'none or 320px' },
   { property: 'fontSize', label: 'Font size', group: 'Typography', kind: 'fontSize', prefix: 'text', placeholder: '14px' },
   { property: 'fontWeight', label: 'Font weight', group: 'Typography', kind: 'fontWeight', prefix: 'font' },
+  { property: 'fontFamily', label: 'Font family', group: 'Typography', kind: 'keyword', prefix: 'font', keywords: ['sans', 'mono', 'heading', 'serif'] },
+  { property: 'lineHeight', label: 'Line height', group: 'Typography', kind: 'lineHeight', prefix: 'leading', keywords: ['none', 'tight', 'snug', 'normal', 'relaxed', 'loose'], placeholder: '1.4 or 20px' },
+  { property: 'letterSpacing', label: 'Letter spacing', group: 'Typography', kind: 'letterSpacing', prefix: 'tracking', keywords: ['tighter', 'tight', 'normal', 'wide', 'wider', 'widest'], placeholder: '0px' },
   { property: 'textColor', label: 'Text color', group: 'Typography', kind: 'color', prefix: 'text', colorType: 'text' },
   { property: 'textAlign', label: 'Text align', group: 'Typography', kind: 'keyword', prefix: 'text', keywords: ['left', 'center', 'right', 'justify', 'start', 'end'] },
+  { property: 'textTransform', label: 'Text transform', group: 'Typography', kind: 'keyword', prefix: '', keywords: ['uppercase', 'lowercase', 'capitalize', 'normal-case'] },
+  { property: 'whiteSpace', label: 'White space', group: 'Typography', kind: 'keyword', prefix: 'whitespace', keywords: ['normal', 'nowrap', 'pre', 'pre-wrap', 'pre-line', 'break-spaces'] },
   { property: 'backgroundColor', label: 'Background', group: 'Fill', kind: 'color', prefix: 'bg', colorType: 'bg' },
   { property: 'borderWidth', label: 'Border width', group: 'Border', kind: 'borderWidth', prefix: 'border', placeholder: '1px' },
   { property: 'borderColor', label: 'Border color', group: 'Border', kind: 'color', prefix: 'border', colorType: 'border' },
+  { property: 'borderStyle', label: 'Border style', group: 'Border', kind: 'keyword', prefix: 'border', keywords: ['solid', 'dashed', 'dotted', 'double', 'none', 'hidden'] },
   { property: 'borderRadius', label: 'Radius', group: 'Border', kind: 'radius', prefix: 'rounded', placeholder: '16px' },
+  { property: 'borderRadiusTop', label: 'Radius top', group: 'Border', kind: 'radius', prefix: 'rounded-t', placeholder: '16px' },
+  { property: 'borderRadiusRight', label: 'Radius right', group: 'Border', kind: 'radius', prefix: 'rounded-r', placeholder: '16px' },
+  { property: 'borderRadiusBottom', label: 'Radius bottom', group: 'Border', kind: 'radius', prefix: 'rounded-b', placeholder: '16px' },
+  { property: 'borderRadiusLeft', label: 'Radius left', group: 'Border', kind: 'radius', prefix: 'rounded-l', placeholder: '16px' },
   { property: 'boxShadow', label: 'Shadow', group: 'Effects', kind: 'shadow', prefix: 'shadow', keywords: ['none', 'sm', 'md', 'lg', 'xl', '2xl'] },
   { property: 'opacity', label: 'Opacity', group: 'Effects', kind: 'opacity', prefix: 'opacity', placeholder: '0-100' },
   { property: 'overflow', label: 'Overflow', group: 'Layout', kind: 'keyword', prefix: 'overflow', keywords: ['visible', 'hidden', 'clip', 'auto', 'scroll'] },
@@ -41,6 +61,7 @@ export const UTILITY_RULES: UtilityRule[] = [
   { property: 'alignItems', label: 'Align items', group: 'Layout', kind: 'keyword', prefix: 'items', keywords: ['start', 'center', 'end', 'stretch', 'baseline'] },
   { property: 'justifyContent', label: 'Justify', group: 'Layout', kind: 'keyword', prefix: 'justify', keywords: ['start', 'center', 'end', 'between', 'around', 'evenly', 'stretch'] },
   { property: 'flexWrap', label: 'Wrap', group: 'Layout', kind: 'keyword', prefix: 'flex', keywords: ['wrap', 'nowrap', 'wrap-reverse'] },
+  { property: 'gridTemplateColumns', label: 'Grid columns', group: 'Layout', kind: 'keyword', prefix: 'grid-cols', keywords: ['1', '2', '3', '4', '5', '6', 'none'] },
 ];
 
 export const RULE_BY_PROPERTY = new Map(UTILITY_RULES.map((rule) => [rule.property, rule]));

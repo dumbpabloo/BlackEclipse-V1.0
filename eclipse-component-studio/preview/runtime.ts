@@ -24,6 +24,9 @@ interface IncomingTarget {
 const ALLOWED_PARENT_ORIGINS = new Set([
   'http://127.0.0.1:4318',
   'http://localhost:4318',
+  // Production local start / Tauri release: the engine serves the built Studio UI on 4317.
+  'http://127.0.0.1:4317',
+  'http://localhost:4317',
   'tauri://localhost',
   'https://tauri.localhost',
   'http://tauri.localhost',
@@ -34,6 +37,10 @@ const instanceSeq = { current: 0 };
 const instanceByElement = new Map<Element, string>();
 const elementByInstance = new Map<string, Element>();
 const originalClasses = new WeakMap<Element, string>();
+// Async dynamic components may not have rendered their anchored DOM when the Studio restores
+// a session's preview instructions. Hold those instructions by source anchor and apply them
+// as soon as the matching element appears.
+const pendingClassByAnchor = new Map<string, string>();
 let hoverElement: Element | null = null;
 let selectedElement: Element | null = null;
 let selectedInstance: string | null = null;
@@ -131,7 +138,12 @@ function computedStyleOf(el: Element) {
     backgroundColor: cs.backgroundColor,
     borderTopWidth: px(cs.borderTopWidth),
     borderColor: cs.borderTopColor,
+    borderStyle: cs.borderTopStyle,
     borderRadius: px(cs.borderTopLeftRadius),
+    borderRadiusTop: px(cs.borderTopLeftRadius),
+    borderRadiusRight: px(cs.borderTopRightRadius),
+    borderRadiusBottom: px(cs.borderBottomRightRadius),
+    borderRadiusLeft: px(cs.borderBottomLeftRadius),
     boxShadow: cs.boxShadow === 'none' ? 'none' : cs.boxShadow,
     opacity: Math.round(Number(cs.opacity) * 100),
     display: cs.display,
@@ -139,22 +151,54 @@ function computedStyleOf(el: Element) {
     alignItems: cs.alignItems,
     justifyContent: cs.justifyContent,
     flexWrap: cs.flexWrap,
+    gridTemplateColumns: cs.gridTemplateColumns,
     textAlign: cs.textAlign,
+    textTransform: cs.textTransform,
+    whiteSpace: cs.whiteSpace,
     overflowX: cs.overflowX,
-    lineHeight: cs.lineHeight,
+    lineHeight: px(cs.lineHeight),
+    letterSpacing: cs.letterSpacing === 'normal' ? 0 : px(cs.letterSpacing),
     fontFamily: cs.fontFamily,
+    maxWidth: cs.maxWidth,
+    maxHeight: cs.maxHeight,
   };
 }
 
 function layerLabel(el: Element): string {
   const tag = el.tagName.toLowerCase();
   const slot = el.getAttribute('data-slot');
+  const classes = (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+  // Recognisable Eclipse surface/role classes are more useful in the layer list than the first utility.
+  const special = classes.find((c) => /^glass-(card|card-subtle|card-strong|drawer|tooltip|button)$/.test(c) || /^tab-bar-(glass|subtle)$/.test(c));
+  if (special) return `${tag}.${special}`;
   if (slot) return `${tag}[${slot}]`;
-  const cls = (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean).slice(0, 2).join('.');
+  const cls = classes.slice(0, 2).join('.');
   return cls ? `${tag}.${cls}` : tag;
 }
 
+function findByAnchor(anchor: string): Element | null {
+  for (const el of Array.from(document.querySelectorAll(ANCHOR_SELECTOR))) {
+    if (el.getAttribute('data-ecs-source') === anchor) return el;
+  }
+  return null;
+}
+
+function applyPendingClasses(): void {
+  if (pendingClassByAnchor.size === 0) return;
+  for (const [anchor, className] of Array.from(pendingClassByAnchor)) {
+    const el = findByAnchor(anchor);
+    if (!el) continue;
+    ensureInstance(el);
+    el.setAttribute('class', className);
+    pendingClassByAnchor.delete(anchor);
+    if (el === selectedElement && selectedInstance) {
+      post('ecs:recomputed', { instanceId: selectedInstance, computed: computedStyleOf(el) });
+    }
+  }
+}
+
 function emitLayers(): LayerNode[] {
+  applyPendingClasses();
   const nodes: LayerNode[] = [];
   const all = Array.from(document.querySelectorAll(ANCHOR_SELECTOR));
   for (const el of all) {
@@ -331,10 +375,16 @@ function handleMessage(event: MessageEvent): void {
       break;
     }
     case 'ecs:apply-classes': {
-      const instructions = Array.isArray(message.instructions) ? (message.instructions as Array<{ instanceId: string; className: string }>) : [];
+      const instructions = Array.isArray(message.instructions) ? (message.instructions as Array<{ instanceId: string; anchor?: string; className: string }>) : [];
       for (const instruction of instructions) {
-        const el = elementByInstance.get(instruction.instanceId);
-        if (!el) continue;
+        let el = elementByInstance.get(instruction.instanceId) ?? null;
+        if (!el && instruction.anchor) el = findByAnchor(instruction.anchor);
+        if (!el) {
+          if (instruction.anchor) pendingClassByAnchor.set(instruction.anchor, instruction.className);
+          continue;
+        }
+        if (instruction.anchor) pendingClassByAnchor.delete(instruction.anchor);
+        ensureInstance(el);
         el.setAttribute('class', instruction.className);
       }
       if (selectedElement && selectedInstance) {
@@ -358,6 +408,11 @@ function handleMessage(event: MessageEvent): void {
     default:
       break;
   }
+}
+
+/** Re-scan the document for anchored elements and publish a fresh layer list. */
+export function refreshRuntimeLayers(): void {
+  post('ecs:layers', { layers: emitLayers() });
 }
 
 export function initRuntime(scenarioId: string): void {

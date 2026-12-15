@@ -9,6 +9,9 @@ export function formatEditValue(edit: EditSpec): string {
   if (!edit.value.trim()) return 'auto (removed)';
   const rule = RULE_BY_PROPERTY.get(edit.property);
   if (rule?.kind === 'color' && edit.value.startsWith('token:')) return edit.value.slice(6);
+  if (rule && ['spacing', 'size', 'fontSize', 'borderWidth', 'radius'].includes(rule.kind) && /^-?\d+(\.\d+)?$/.test(edit.value.trim())) {
+    return `${edit.value.trim()}px`;
+  }
   return edit.value;
 }
 

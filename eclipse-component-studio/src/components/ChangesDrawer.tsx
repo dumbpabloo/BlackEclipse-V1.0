@@ -94,7 +94,7 @@ export function ChangesDrawer() {
                 onClick={() => void copyHandoff(copyText)}
                 className={cx(
                   'inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold transition-colors',
-                  canCopy ? 'bg-studio-accent text-studio-accent-ink hover:bg-[#b6ff6a]' : 'cursor-not-allowed bg-studio-raised text-studio-dim',
+                  canCopy ? 'bg-studio-accent text-[#0a1300] hover:bg-[#b6ff6a]' : 'cursor-not-allowed bg-studio-raised text-studio-dim',
                 )}
                 title={status === 'blocked' ? 'Resolve blocking guardrail errors first' : !canCopy ? 'Make an edit first' : 'Copy to clipboard'}
               >

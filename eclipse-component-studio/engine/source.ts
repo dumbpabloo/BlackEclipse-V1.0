@@ -343,12 +343,41 @@ export function applyEditsToSites(originalSites: TargetSiteInfo[], edits: EditSp
     }
     const variant = normalizeVariant(edit.variant);
     let targetSite: TargetSiteInfo | null = null;
-    for (const site of sites) {
-      const conflict = removeConflictingClasses(rule, variant, site.classes);
-      if (conflict.removed.length > 0) {
-        removed.push(...conflict.removed);
-        site.classes = conflict.kept;
-        targetSite = site;
+    const isCva = sites.some((site) => site.kind === 'cva-base');
+
+    if (isCva) {
+      // CVA scope: if the selected variant/size owns the utility, change only that
+      // variant/size literal. Base utilities are shared by every variant, so they are
+      // touched only when no selected variant/size site contains the conflicting utility.
+      const nonBase = sites.filter((site) => site.kind !== 'cva-base');
+      let hit: TargetSiteInfo | null = null;
+      for (const site of nonBase) {
+        const conflict = removeConflictingClasses(rule, variant, site.classes);
+        if (conflict.removed.length > 0) {
+          removed.push(...conflict.removed);
+          site.classes = conflict.kept;
+          hit = site;
+        }
+      }
+      if (hit) {
+        targetSite = hit;
+      } else {
+        const baseSite = sites.find((site) => site.kind === 'cva-base');
+        if (baseSite) {
+          const conflict = removeConflictingClasses(rule, variant, baseSite.classes);
+          removed.push(...conflict.removed);
+          baseSite.classes = conflict.kept;
+          targetSite = baseSite;
+        }
+      }
+    } else {
+      for (const site of sites) {
+        const conflict = removeConflictingClasses(rule, variant, site.classes);
+        if (conflict.removed.length > 0) {
+          removed.push(...conflict.removed);
+          site.classes = conflict.kept;
+          targetSite = site;
+        }
       }
     }
     if (edit.value.trim()) {
