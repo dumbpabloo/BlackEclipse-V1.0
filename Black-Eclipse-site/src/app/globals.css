@@ -1302,6 +1302,30 @@ html:not(.dark) .glass-command-popover {
  * neutral card tint at very low alpha, so the transcript behind reads through
  * real glass instead of a flat grey panel. Alpha stays ≤ ~0.55 so the frost
  * remains visible (see hard rule #2). */
+/* The composer toolbar responds to the composer's own width (not the viewport):
+   when the right sidebar or a split pane narrows the chat column, the model and
+   effort labels collapse to icons before they can overflow the input box. */
+.chat-composer {
+  container-type: inline-size;
+}
+@container (max-width: 460px) {
+  .chat-composer .composer-effort-label,
+  .chat-composer .composer-effort-chevron {
+    display: none;
+  }
+  .chat-composer .composer-effort-trigger,
+  .chat-composer .composer-model-trigger {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    gap: 0.25rem;
+  }
+}
+@container (max-width: 380px) {
+  .chat-composer .composer-model-label {
+    display: none;
+  }
+}
+
 .glass-composer {
   background: rgb(var(--card-rgb, 18 18 20) / 0.22);
   backdrop-filter: blur(28px) saturate(1.5);
