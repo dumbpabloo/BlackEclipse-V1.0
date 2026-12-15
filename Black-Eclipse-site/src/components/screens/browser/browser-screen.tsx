@@ -36,7 +36,6 @@ import {
   normalizeBrowserUrl,
   resolveBrowserInput,
 } from '@/lib/browser/url';
-import { cn } from '@/lib/utils';
 
 interface BrowserScreenProps {
   tabId: string;
@@ -300,7 +299,7 @@ export function BrowserScreen({
     (raw: string) => {
       const decision = resolveBrowserInput(raw);
       if (!decision.ok || !decision.url) {
-        setError(decision.error ?? 'Enter a web address or search.');
+        setError(decision.error ?? 'Enter a web address or search');
         return;
       }
       setError(null);
@@ -328,12 +327,12 @@ export function BrowserScreen({
   if (!available) {
     return (
       <div className="flex h-full w-full items-center justify-center p-6">
-        <div className="glass-card max-w-md rounded-2xl border border-white/10 p-6 text-center">
-          <Globe size={28} className="mx-auto mb-3 text-muted-foreground/70" />
-          <h2 className="text-sm font-semibold text-foreground">Eclipse Browser</h2>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            The native browser runs inside the Black Eclipse desktop app. Open Eclipse on your
-            computer to use it here.
+        <div className="glass-card w-full max-w-sm rounded-2xl border border-white/10 p-6 text-center">
+          <Globe size={24} className="mx-auto mb-3 text-muted-foreground/70" />
+          <h2 className="text-sm font-medium text-foreground">Eclipse Browser</h2>
+          <p className="mt-2 text-xs leading-5 text-muted-foreground">
+            Eclipse Browser runs in the Black Eclipse desktop app. Open Eclipse on your computer to
+            use it.
           </p>
         </div>
       </div>
@@ -454,27 +453,29 @@ export function BrowserScreen({
       )}
 
       {downloadNote && (
-        <div className="shrink-0 border-b border-emerald-500/20 bg-emerald-500/5 px-3 py-1 text-[11px] text-emerald-200">
+        <div className="shrink-0 border-b border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-200">
           {downloadNote}
         </div>
       )}
 
-      <div ref={viewportRef} className={cn('relative min-h-0 flex-1 overflow-hidden bg-[#0b0c0d]')}>
+      <div ref={viewportRef} className="relative min-h-0 flex-1 overflow-hidden bg-background">
         {!requestedUrl && (
-          <div className="flex h-full w-full flex-col items-center justify-center px-6 text-center">
-            <div className="glass-card max-w-md rounded-2xl border border-white/10 p-6">
-              <Globe size={30} className="mx-auto mb-3 text-muted-foreground/70" />
-              <h2 className="text-sm font-semibold text-foreground">Eclipse Browser</h2>
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                Search the web or open an address in the bar above. For signing in to sites that
-                block app browsers, use <span className="text-foreground/80">Open in your browser</span>.
+          <div className="flex h-full w-full items-center justify-center px-6">
+            <div className="glass-card w-full max-w-sm rounded-2xl border border-white/10 p-6 text-center">
+              <Globe size={24} className="mx-auto mb-3 text-muted-foreground/70" />
+              <h2 className="text-sm font-medium text-foreground">Eclipse Browser</h2>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                Enter an address or search to open a page
+              </p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground/70">
+                Sites that block sign-in here can open in your browser
               </p>
             </div>
           </div>
         )}
         {requestedUrl && loading && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <Loader2 size={20} className="animate-spin text-muted-foreground/40" />
+            <Loader2 size={16} className="animate-spin text-muted-foreground/50" />
           </div>
         )}
       </div>
