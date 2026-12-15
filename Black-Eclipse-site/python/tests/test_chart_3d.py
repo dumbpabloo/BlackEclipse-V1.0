@@ -85,11 +85,14 @@ def test_a_flat_z_grid_becomes_a_surface():
 
 
 def test_a_surface_with_no_grid_is_not_drawn():
+    import pytest
+
     spec = ChartSpec(
         kind="scene",
         panels=[{"marks": [{"type": "surface", "z": [1]}]}],
     )
-    assert _figure(spec)["data"] == []
+    with pytest.raises(ValueError, match="surface mark cannot be drawn"):
+        _figure(spec)
 
 
 def test_a_flat_chart_has_no_scene():
