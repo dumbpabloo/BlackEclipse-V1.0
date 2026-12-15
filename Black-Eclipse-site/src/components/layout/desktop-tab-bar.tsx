@@ -977,7 +977,7 @@ export function DesktopTabBar({
                 // a couple of tabs from stretching across the whole window, and
                 // the per-mode min-width makes the row scroll once the tabs can
                 // no longer all fit (each additional tab narrows the rest).
-                'group/tab flex h-7 max-w-[220px] flex-1 basis-0 items-center gap-1.5 rounded-md text-[11.5px] font-medium outline-none transition-[color,background-color,box-shadow,opacity] duration-150 focus-visible:ring-1 focus-visible:ring-white/20',
+                'group/tab flex h-7 max-w-[180px] flex-1 basis-0 items-center gap-1.5 rounded-md text-[11.5px] font-medium outline-none transition-[color,background-color,box-shadow,opacity] duration-150 focus-visible:ring-1 focus-visible:ring-white/20',
                 dense ? 'min-w-[64px] pl-2 pr-1.5' : 'min-w-[88px] pl-2.5 pr-1.5',
                 dragging === tab.id &&
                   'z-10 bg-white/[0.10] text-foreground opacity-80 shadow-[0_6px_18px_rgba(0,0,0,0.45)] ring-1 ring-white/15',
@@ -1056,7 +1056,7 @@ export function DesktopTabBar({
           aria-label="Minimize window"
           title="Minimize"
           onClick={() => windowAction('minimize')}
-          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground"
+          className="grid h-8 w-8 place-items-center rounded-none border border-transparent text-muted-foreground transition-colors hover:border-white/10 hover:bg-white/[0.08] hover:text-foreground"
         >
           <Minus size={14} />
         </button>
@@ -1065,7 +1065,7 @@ export function DesktopTabBar({
           aria-label="Maximize or restore window"
           title="Maximize / restore"
           onClick={() => windowAction('toggle-maximize')}
-          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground"
+          className="grid h-8 w-8 place-items-center rounded-none border border-transparent text-muted-foreground transition-colors hover:border-white/10 hover:bg-white/[0.08] hover:text-foreground"
         >
           <Square size={10} />
         </button>
@@ -1074,7 +1074,7 @@ export function DesktopTabBar({
           aria-label="Close window"
           title="Close"
           onClick={() => windowAction('close')}
-          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-[#e81123] hover:text-white"
+          className="grid h-8 w-8 place-items-center rounded-none border border-transparent text-muted-foreground transition-colors hover:border-[#e81123] hover:bg-[#e81123] hover:text-white"
         >
           <X size={14} />
         </button>
