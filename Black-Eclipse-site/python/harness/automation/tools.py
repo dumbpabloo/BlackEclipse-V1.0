@@ -653,11 +653,17 @@ async def _update(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
         "eventType", "eventFilter", "conditionExpression",
     )
     has_trigger_update = any(args.get(key) is not None for key in trigger_keys)
-    effective_trigger = str(args.get("triggerType") or definition.trigger.type)
-    if has_trigger_update and effective_trigger in _AUTONOMOUS_TRIGGERS:
-        summary = f"Put an existing task on a schedule ({effective_trigger}): {bot_id}"
-        if not await _approve_autonomous_schedule(ctx, summary):
-            return _SCHEDULE_NEEDS_APPROVAL, {"updated": False, "approved": False, "botId": bot_id}
+    existing_trigger = getattr(definition, "trigger", None)
+    if has_trigger_update:
+        effective_trigger = str(
+            args.get("triggerType")
+            or getattr(existing_trigger, "type", "")
+            or "manual"
+        )
+        if effective_trigger in _AUTONOMOUS_TRIGGERS:
+            summary = f"Put an existing task on a schedule ({effective_trigger}): {bot_id}"
+            if not await _approve_autonomous_schedule(ctx, summary):
+                return _SCHEDULE_NEEDS_APPROVAL, {"updated": False, "approved": False, "botId": bot_id}
     patch: dict[str, Any] = {}
     if args.get("name") is not None:
         patch["name"] = str(args["name"])
@@ -708,7 +714,7 @@ async def _update(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
         patch["executionAuthority"] = authority
     patch.update(_runtime_blocks(args))
     if has_trigger_update:
-        rebuilt_trigger = _build_trigger(args, existing=definition.trigger)
+        rebuilt_trigger = _build_trigger(args, existing=existing_trigger)
         if rebuilt_trigger.get("type") == "one_time" and (
             args.get("runAt") is not None or args.get("triggerType") == "one_time"
         ):

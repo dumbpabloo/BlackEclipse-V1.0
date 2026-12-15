@@ -56,6 +56,12 @@ function view(): AutomationView {
   } as unknown as AutomationView;
 }
 
+type LooseRecord = Record<string, unknown>;
+type LooseConfig = Record<string, unknown> & {
+  modelSettings?: Record<string, unknown>;
+  session?: Record<string, unknown>;
+};
+
 describe('bot export/import', () => {
   it('never exports the webhook token or a credential reference', () => {
     const document = exportBot(view());
@@ -103,13 +109,14 @@ describe('trading authority never travels in an export/import', () => {
 
   it('strips trial, consent, connection, tier and auto-mode from the exported file', () => {
     const document = exportBot(tradingView());
-    const action = document.bot.action as Record<string, any>;
-    const authority = document.bot.executionAuthority as Record<string, any>;
-    expect(action.config.mode).toBe('shadow');
-    expect(action.config.dryRun).toBe(true);
-    expect(action.config.trialId).toBeUndefined();
-    expect(action.config.consent).toBeUndefined();
-    expect(action.config.connectionId).toBeUndefined();
+    const action = document.bot.action as unknown as LooseRecord & { config?: LooseConfig };
+    const authority = document.bot.executionAuthority as unknown as LooseRecord;
+    const config = action.config ?? {};
+    expect(config.mode).toBe('shadow');
+    expect(config.dryRun).toBe(true);
+    expect(config.trialId).toBeUndefined();
+    expect(config.consent).toBeUndefined();
+    expect(config.connectionId).toBeUndefined();
     expect(authority.tier).toBe('l0');
     expect(authority.autoMode).toBe(false);
     const text = serializeBot(tradingView());
@@ -117,14 +124,14 @@ describe('trading authority never travels in an export/import', () => {
     expect(text).not.toContain('MANDATE LIVE');
     expect(text).not.toContain('"tier": "l2"');
     // Risk preferences and the bot's non-authority config still travel.
-    expect(action.config.modelSettings).toEqual({ provider: 'openai', model: 'gpt-4o' });
-    expect(action.config.session.timezone).toBe('UTC');
+    expect(config.modelSettings).toEqual({ provider: 'openai', model: 'gpt-4o' });
+    expect(config.session?.['timezone']).toBe('UTC');
     expect(authority.maxMarginPerOrder).toBe(5000);
   });
 
   it('sanitizes a hand-edited import document too', () => {
     const raw = exportBot(view());
-    const bot = raw.bot as Record<string, any>;
+    const bot = raw.bot as unknown as LooseRecord;
     bot.action = {
       type: 'run_strategy',
       objective: 'trade',
@@ -136,13 +143,14 @@ describe('trading authority never travels in an export/import', () => {
     };
     bot.executionAuthority = { tier: 'l2', autoMode: true, maxMarginPerOrder: 500 };
     const input = importBotInput(raw);
-    const action = input.action as Record<string, any>;
-    const authority = input.executionAuthority as Record<string, any>;
+    const action = input.action as unknown as LooseRecord & { config?: LooseConfig };
+    const authority = input.executionAuthority as unknown as LooseRecord;
+    const config = action.config ?? {};
     expect(input.state).toBe('draft');
-    expect(action.config.strategyId).toBe('s1');
-    expect(action.config.mode).toBe('shadow');
-    expect(action.config.trialId).toBeUndefined();
-    expect(action.config.consent).toBeUndefined();
+    expect(config.strategyId).toBe('s1');
+    expect(config.mode).toBe('shadow');
+    expect(config.trialId).toBeUndefined();
+    expect(config.consent).toBeUndefined();
     expect(authority.tier).toBe('l0');
     expect(authority.autoMode).toBe(false);
   });
