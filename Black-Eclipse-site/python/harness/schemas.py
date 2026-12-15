@@ -435,6 +435,9 @@ class RunRequest(BaseModel):
     # from the selected root at run time (a folder a person chose edits directly;
     # the built-in repo stays isolated). An explicit True/False always wins.
     direct: Optional[bool] = None
+    # Optional remove-only tool allowlist for this run (e.g. `[]` for closed-corpus
+    # or tool-free turns). Absent/None keeps the agent's resolved surface; never widens.
+    allowedTools: Optional[list[str]] = None  # noqa: N815
     # Base URL of the TS front door, used ONLY as the read-only JDdS data bridge.
     callbackBaseUrl: str  # noqa: N815
     # Shared secret for the data bridge (matches CRON_SECRET on the TS side).
