@@ -191,7 +191,8 @@ try {
   await page.getByRole('heading', { name: 'Scenarios', exact: true }).waitFor({ timeout: 5000 });
   const scenarioCards = page.locator('main article[role="button"]');
   await scenarioCards.first().waitFor({ timeout: 10000 });
-  check('Scenarios page shows the curated scenes as cards', (await scenarioCards.count()) === 5);
+  const scenarioCardCount = await scenarioCards.count();
+  check('Scenarios page shows the curated scenes as cards', scenarioCardCount === 46, `${scenarioCardCount} cards`);
   await page.locator('main article[role="button"]').filter({ hasText: 'Glass Atelier' }).first().click();
   await waitFor(() => page.evaluate(() => decodeURIComponent(document.querySelector('iframe[title="Eclipse UI preview"]')?.getAttribute('src') ?? '').includes('scenario=surfaces/glass-atelier')), 10000);
   await frame.locator('section.glass-card').first().waitFor({ timeout: 45000 });

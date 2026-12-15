@@ -69,6 +69,13 @@ html.ecs-thumb-doc .ecs-scenario {
   padding: 0;
 }
 
+/* Fixed-height chart stories: the real chart root may rely on its host to
+   provide the full height (e.g. ChartPane's flex column). */
+.ecs-chart-fill > * {
+  width: 100%;
+  height: 100%;
+}
+
 .ecs-thumb-stage {
   display: flex;
   align-items: center;

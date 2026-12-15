@@ -18,6 +18,7 @@ export function LibraryPage() {
   const session = useStudio((s) => s.session);
   const componentName = useStudio((s) => s.componentName);
   const componentFile = useStudio((s) => s.componentFile);
+  const scenarioId = useStudio((s) => s.scenarioId);
 
   const all = React.useMemo(() => buildLibrary(components), [components]);
   const counts = React.useMemo(() => {
@@ -149,7 +150,9 @@ export function LibraryPage() {
           {visible.length > 0 ? (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" data-library-grid>
               {visible.map((entry) => {
-                const isActive = componentName === entry.name && componentFile === entry.file;
+                const isActive = entry.mlFigure
+                  ? !componentName && scenarioId === (entry.mlScenarioId ?? `ml/charts/${entry.mlFigure}`)
+                  : componentName === entry.name && componentFile === entry.file;
                 return <GalleryCard key={entry.key} entry={entry} active={isActive} editedCount={isActive && session ? session.totalEdits : 0} />;
               })}
             </div>
