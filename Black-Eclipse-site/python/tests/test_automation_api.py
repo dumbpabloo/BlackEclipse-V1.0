@@ -269,3 +269,64 @@ def test_a_monitor_missing_a_parameter_is_refused(client):
         "monitorId": "position_weight_breach", "params": {"portfolio_id": "pf_1"},
     })
     assert res.status_code == 400
+
+
+def test_past_one_time_cannot_be_created_active_or_enabled_via_api(client):
+    active = client.post("/automations", json={
+        "name": "Past once", "state": "active",
+        "trigger": {"type": "one_time", "runAt": "2020-01-01T00:00:00Z"},
+        "action": {"type": "run_agent", "objective": "x"},
+    })
+    assert active.status_code == 400
+
+    draft = client.post("/automations", json={
+        "name": "Past once draft", "state": "draft",
+        "trigger": {"type": "one_time", "runAt": "2020-01-01T00:00:00Z"},
+        "action": {"type": "run_agent", "objective": "x"},
+    })
+    assert draft.status_code == 200, draft.text
+    bot_id = draft.json()["automation"]["id"]
+    enabled = client.post(f"/automations/{bot_id}/enable")
+    assert enabled.status_code == 400
+    assert "past" in enabled.text.lower()
+    assert client.get(f"/automations/{bot_id}").json()["automation"]["state"] == "draft"
+    client.delete(f"/automations/{bot_id}")
+
+
+def test_patch_cannot_bypass_lifecycle_transitions_through_the_api(client):
+    created = client.post("/automations", json={
+        "name": "Patch lifecycle", "state": "active",
+        "trigger": {"type": "manual"},
+        "action": {"type": "run_agent", "objective": "x"},
+    }).json()["automation"]
+    bot_id = created["id"]
+    assert client.post(f"/automations/{bot_id}/archive").status_code == 200
+    res = client.patch(f"/automations/{bot_id}", json={"state": "active"})
+    assert res.status_code == 400
+    assert "cannot go from archived to active" in res.text
+    client.delete(f"/automations/{bot_id}")
+
+
+def test_paused_webhook_refuses_and_resume_preserves_the_token(client):
+    created = client.post("/automations", json={
+        "name": "Paused webhook", "state": "active",
+        "trigger": {"type": "webhook"},
+        "action": {"type": "send_notification", "notificationTemplate": "wake"},
+    }).json()["automation"]
+    bot_id = created["id"]
+    secret = created["trigger"]["webhookSecret"]
+    assert client.post(f"/automations/{bot_id}/pause").status_code == 200
+    refused = client.post(
+        f"/automations/webhook/{bot_id}", json={},
+        headers={"x-eclipse-webhook-token": secret},
+    )
+    assert refused.status_code == 409
+    resumed = client.post(f"/automations/{bot_id}/resume").json()["automation"]
+    assert resumed["trigger"]["webhookSecret"] == secret
+    fired = client.post(
+        f"/automations/webhook/{bot_id}", json={"deliveryId": "after-resume"},
+        headers={"x-eclipse-webhook-token": secret},
+    )
+    assert fired.status_code == 200, fired.text
+    assert fired.json()["executionId"]
+    client.delete(f"/automations/{bot_id}")

@@ -34,9 +34,10 @@ export interface AppNavManifestSection {
 }
 
 export const APP_NAV_SECTIONS: readonly AppNavManifestSection[] = [
-  // Eclipse Agent leads every menu; Dashboard follows and Charts trails.
+  // Eclipse Agent leads every menu; Charts sits directly below Dashboard.
   { id: 'chat', label: 'Eclipse Agent', group: 'both' },
   { id: 'home', label: 'Dashboard', group: 'terminal' },
+  { id: 'charts', label: 'Charts', group: 'terminal' },
   { id: 'dashboard', label: 'Command Center', group: 'terminal' },
   { id: 'investor-eye', label: 'Investor Eye', group: 'terminal' },
   { id: 'discovery', label: 'Market Discover', group: 'terminal' },
@@ -47,14 +48,11 @@ export const APP_NAV_SECTIONS: readonly AppNavManifestSection[] = [
   { id: 'economics', label: 'Economics', group: 'terminal' },
   { id: 'alerts', label: 'Price Alerts', group: 'terminal' },
   { id: 'strategy-studio', label: 'Strategy Studio', group: 'terminal' },
-  { id: 'order-flow', label: 'Order Flow', group: 'terminal' },
   { id: 'overview', label: 'Overview', group: 'graph' },
   { id: 'tables', label: 'Tables', group: 'graph' },
-  { id: 'browser', label: 'Browser', group: 'terminal' },
   { id: 'skills', label: 'Skills', group: 'agentic' },
   { id: 'memory', label: 'Eclipse Memory', group: 'agentic' },
   { id: 'artifacts', label: 'Artifacts', group: 'agentic' },
-  { id: 'charts', label: 'Charts', group: 'terminal' },
 ];
 
 export const APP_NAV_IDS: readonly AppTab[] = APP_NAV_SECTIONS.map((section) => section.id);

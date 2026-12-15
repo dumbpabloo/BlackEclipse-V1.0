@@ -58,9 +58,31 @@ def _key(row: dict[str, Any]) -> tuple[Any, ...]:
     return tuple(row.get(k) for k in ("open", "high", "low", "close", "volume"))
 
 
+def _session_break(previous: datetime, current: datetime, interval_seconds: float) -> bool:
+    """Whether a gap looks like a scheduled daily market break, not missing data.
+
+    Intraday FX/metals/equity feeds close for a short daily maintenance window,
+    often around the UTC date boundary (MT5 XAUUSD: 22:55 -> 01:00 UTC). Only
+    short same-day or adjacent-day gaps near the end/start of the UTC day match;
+    a real outage during active trading hours remains a critical gap.
+    """
+    if interval_seconds < 60 or interval_seconds > 3600:
+        return False
+    duration = (current - previous).total_seconds()
+    if duration <= 0 or duration > 8 * 3600:
+        return False
+    day_delta = (current.date() - previous.date()).days
+    if day_delta == 0:
+        # Same-day maintenance window late in the UTC day (e.g. 21:00-22:00).
+        return previous.hour >= 20 and duration <= 4 * 3600
+    if day_delta == 1:
+        return previous.hour >= 20 and current.hour <= 6
+    return False
+
+
 def inspect_bars(
     rows: Iterable[dict[str, Any]], *, interval: str = "1d",
-    symbol: str = "",
+    symbol: str = "", asset_class: Optional[str] = None,
 ) -> dict[str, Any]:
     """Return a deterministic quality report for one series."""
     data = [dict(row) for row in rows or [] if isinstance(row, dict)]
@@ -134,14 +156,22 @@ def inspect_bars(
                         day += timedelta(days=1)
                     if not weekend and previous.weekday() == 4 and current.weekday() in (5, 6):
                         weekend = True
+                if weekend:
+                    classification = "weekend"
+                elif str(asset_class or "").lower() != "crypto" and _session_break(
+                    timestamps[i - 1], timestamps[i], expected
+                ):
+                    classification = "session_break"
+                else:
+                    classification = "market_or_provider_gap"
                 gaps.append({
                     "from": timestamps[i - 1].isoformat(),
                     "to": timestamps[i].isoformat(),
                     "missingBars": missing,
-                    "classification": "weekend" if weekend else "market_or_provider_gap",
+                    "classification": classification,
                 })
 
-    real_gaps = [g for g in gaps if g["classification"] != "weekend"]
+    real_gaps = [g for g in gaps if g["classification"] not in ("weekend", "session_break")]
     expected_bars = len(timestamps) + sum(g["missingBars"] for g in real_gaps)
     gap_ratio = (sum(g["missingBars"] for g in real_gaps) / expected_bars
                  if expected_bars else 0.0)
@@ -156,6 +186,10 @@ def inspect_bars(
         critical.append(f"{invalid_ohlc} invalid OHLC bars")
     if missing_ts:
         critical.append(f"{missing_ts} bars without a timestamp")
+    if len(timestamps) < 2:
+        # A single bar has no cadence and cannot show a gap; treating it as
+        # clean let a coarse 1-bar gateway quote win over 500 clean broker bars.
+        critical.append(f"only {len(timestamps)} bar(s) available; need at least 2")
     if gap_ratio > 0.02:
         critical.append(f"gap ratio {gap_ratio:.2%} is above 2%")
     if cadence_mismatch:
@@ -192,7 +226,8 @@ def inspect_bars(
 
 
 def inspect_dataset(dataset: Any, *, symbols: Iterable[str] | None = None,
-                    interval: str | None = None) -> dict[str, Any]:
+                    interval: str | None = None,
+                    asset_class: Optional[str] = None) -> dict[str, Any]:
     """Inspect every series in a `MarketDataset` and return one gated report."""
     reports: dict[str, Any] = {}
     selected = [str(s).upper() for s in (symbols or list(getattr(dataset, "series", {}) or {}))]
@@ -210,7 +245,7 @@ def inspect_dataset(dataset: Any, *, symbols: Iterable[str] | None = None,
             })
         reports[symbol] = inspect_bars(
             rows, interval=interval or getattr(series, "interval", "1d"),
-            symbol=symbol,
+            symbol=symbol, asset_class=asset_class,
         )
     critical = {symbol: report["critical"] for symbol, report in reports.items()
                 if report.get("critical")}

@@ -1,7 +1,7 @@
 ---
 title: Trading Bots — implementation plan
 status: Implemented (demo proven end to end; live path open, unproven)
-last-verified: 2026-12-14
+last-verified: 2026-12-15
 ---
 
 # Trading Bots — implementation plan
@@ -79,6 +79,38 @@ rejected or partial close cannot read as filled), multi-timeframe confirmation
 signals (15m indicator aligned into the 5m primary, and `MISSING_CONFIRMATION_DATA`
 + no fabricated signal when the higher series is absent), and session-closed
 refusal for an interactive chat turn (`SESSION_CLOSED`, zero adapter calls).
+
+Hardcore QA round 2 (2026-12-15): `python/tests/test_bot_qa_round2.py`
+plus additions in `test_automation_engine.py`, `test_automation_delivery.py`,
+`test_automation_core.py`, `test_automation_tools.py`,
+`test_automation_trading_permission.py` cover interval schedule grid invariants
+across long runs/restarts/updates/misfires, durable queued/waiting recovery,
+waiting-approval delivery, PATCH lifecycle side effects, trading audit rows,
+transactional re-prepare (failed gates keep the working trial/tier/version;
+successful ones keep the replacement and revoke old agent mandates), auto-consent
+covering the requested margin, real `action.config` proof/ramp reading, positive
+volume/daily-order validation, honest rejected/unknown order statuses and flat
+close signals. Fixed: interval grid drift/skip, dropped waiting deliveries,
+PATCH bypassing lifecycle/stop-trading, unreported `attach_trading`, failed
+re-prepare invalidating working grants, duplicate agent mandates, margin consent
+bypass, proof/ramp reading nonexistent top-level config, ramp orders cap always
+1, rejected/unknown orders shown as `placed`, flat exits shown as
+`POSITION_ALREADY_OPEN`, past one-time schedules, merged trigger updates losing
+timezone, import/copy/duplicate inheriting per-bot authority, duplicate dropping
+behaviour bindings, delete leaving waiting executions, and O(n) interval jump.
+
+Detailed QA (2026-12-15): `test_bot_qa_detailed.py` + API/real-adapter cases
+cover draft-to-active trading validation on the target state, past one-time
+`runAt` refusal, malformed session weekdays/times (fail closed + save-time
+errors), session overnight/timezone boundaries, real `AutomationDefinition`
+proof/ramp gates, failed re-prepare preserving the working bot on the real
+service, pause/PATCH-disable/delete mandate revocation + trial stop, and
+rejected/unknown/placed adapter outcomes reaching the engine with no retry on
+uncertain sends. Opt-in real MT5 demo smoke (`python/tests/test_mt5_real_demo_smoke.py`,
+`BE_MT5_REAL_DEMO=1`) verified a real demo EURUSD BUY 0.01 fill through the
+engine?runner?mandate?BrokerService?MT5 adapter chain, duplicate-run
+`POSITION_ALREADY_OPEN`, explicit close, and cleanup to zero positions with the
+QA trial stopped and mandates revoked.
 
 Known limits (deliberate, see phases): no per-bar portfolio netting across bots;
 external screener integration is not wired — the bot's own last-bar scan is the

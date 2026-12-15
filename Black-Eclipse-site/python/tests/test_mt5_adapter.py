@@ -168,3 +168,14 @@ def test_bars_reader_accepts_objects_as_well_as_dicts():
     bars = _bars_from_rates([row])
     assert bars[0]["close"] == 1.5
     assert bars[0]["tickVolume"] == 7
+
+
+def test_long_comment_is_truncated_to_the_mt5_limit():
+    request, reasons, _ = _build_request(
+        FakeMT5,
+        _intent(comment="strategy:qa_lifecycle_alwayslong_eurusd"),
+        _info(), _tick(), filling=1,
+    )
+    assert reasons == []
+    assert len(request["comment"]) <= 29
+    assert request["comment"] == "strategy:qa_lifecycle_alwayslong_eurusd"[:29]

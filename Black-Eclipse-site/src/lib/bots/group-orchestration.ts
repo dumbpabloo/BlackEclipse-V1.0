@@ -100,9 +100,11 @@ export function buildContextPacket(input: {
     const turn = input.prior[index];
     if (turn.role === 'user') continue; // the current request is already in the header
     const label = turn.authorName || 'Member';
-    const body = (turn.content || '').trim();
-    if (!body) continue;
-    const line = `\n${label}${turn.error ? ' (failed)' : ''}: ${body.slice(0, 1_200)}`;
+    const raw = (turn.content || '').trim();
+    if (!raw) continue;
+    const clipped = raw.length > 1_200;
+    const body = clipped ? `${raw.slice(0, 1_200)}… [truncated]` : raw;
+    const line = `\n${label}${turn.error ? ' (failed)' : ''}: ${body}`;
     if (used + line.length > budget) {
       omitted = index + 1;
       break;

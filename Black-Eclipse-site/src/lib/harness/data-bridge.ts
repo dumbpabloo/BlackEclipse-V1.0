@@ -439,6 +439,8 @@ async function dispatchCapability(
       return githubSearchCapability(params);
     case "mcp_secret_resolve":
       return mcpSecretResolve(params);
+    case "broker_secret_resolve":
+      return brokerSecretResolve(params);
     case "mcp_oauth_token_get":
       return mcpOauthTokenGet(params);
     case "mcp_oauth_token_set":
@@ -469,6 +471,16 @@ async function mcpSecretResolve(params: Record<string, unknown>): Promise<DataBr
   const name = String(params.name ?? "");
   const value = await resolveMcpSecret(name);
   if (value === null) return unavailable(`unknown or unreadable MCP secret ${name}`);
+  return { status: "OK", value };
+}
+
+// Broker credentials (for example an MT5 password saved from Settings) live in
+// the same encrypted named-secret vault. The Python adapter resolves
+// `secret://vault/<name>` through this capability; values never reach a browser.
+async function brokerSecretResolve(params: Record<string, unknown>): Promise<DataBridgeResult> {
+  const name = String(params.name ?? "");
+  const value = await resolveMcpSecret(name);
+  if (value === null) return unavailable(`unknown or unreadable broker secret ${name}`);
   return { status: "OK", value };
 }
 

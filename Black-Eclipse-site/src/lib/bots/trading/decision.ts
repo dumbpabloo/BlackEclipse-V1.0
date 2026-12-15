@@ -88,6 +88,12 @@ export const REFUSAL_CODES: Record<string, RefusalCodeInfo> = {
     severity: "info",
     learnable: true,
   },
+  NO_OPEN_POSITION: {
+    label: "The exit signal fired while the bot was flat; there was nothing to close.",
+    remedy: "No action needed — the next entry signal can open a position normally.",
+    severity: "info",
+    learnable: false,
+  },
   RISK_REFUSED: {
     label: "The risk engine refused the order.",
     remedy: "Reduce size, add a stop, or loosen a limit if it is wrong.",
@@ -205,6 +211,24 @@ export const REFUSAL_CODES: Record<string, RefusalCodeInfo> = {
     remedy: "Read the broker's reason; it usually names the field.",
     severity: "warning",
     learnable: true,
+  },
+  ORDER_STATUS_UNKNOWN: {
+    label: "The broker gave no clear result; the order may or may not have been sent.",
+    remedy: "Check the broker terminal before placing or retrying any order.",
+    severity: "error",
+    learnable: false,
+  },
+  CONFIRMATION_REQUIRED: {
+    label: "The money guardrails require the operator's typed confirmation for this order.",
+    remedy: "Place it manually with the confirmation phrase, or adjust the guardrail policy.",
+    severity: "warning",
+    learnable: false,
+  },
+  COOLING_OFF: {
+    label: "The money guardrails are still cooling off after a previous order.",
+    remedy: "Wait for the cooling-off window to end before the bot can place another order.",
+    severity: "info",
+    learnable: false,
   },
   INSUFFICIENT_MARGIN: {
     label: "Not enough free margin for this order.",

@@ -58,6 +58,14 @@ type RenameTarget = { kind: 'chat' | 'folder'; id: string } | null;
 const GROUP_MODE_STORAGE_KEY = 'chat_group_by_v1';
 /** Sentinel value for the tag filter's "All" option (base-ui dislikes ""). */
 const ALL_TAGS = '__all__';
+/** Long history sections collapse to this many rows until expanded. */
+const GROUP_PAGE_SIZE = 12;
+
+function formatRowTime(ts: number): string {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
 
 export function ChatHistoryPanel({
   conversations,
@@ -83,6 +91,7 @@ export function ChatHistoryPanel({
   const [groupBy, setGroupBy] = useState<ChatGroupMode>('date');
   const [tagFilter, setTagFilter] = useState<string>('');
   const [pinnedOnly, setPinnedOnly] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<MenuAnchor | null>(null);
   const [renaming, setRenaming] = useState<RenameTarget>(null);
   const [dropKey, setDropKey] = useState<string | null>(null);
@@ -246,6 +255,15 @@ export function ChatHistoryPanel({
     }
   };
 
+  const toggleGroupExpanded = (key: string) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
   const beginDrag = (e: React.PointerEvent, id: string, kind: 'chat' | 'folder', label: string) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if ((e.target as HTMLElement).closest('[data-no-drag]')) return;
@@ -337,12 +355,13 @@ export function ChatHistoryPanel({
           onPointerDown={(e) => !selecting && !isRenaming && beginDrag(e, c.id, 'chat', c.title || t('sidebar.untitledSession'))}
           role={selecting ? 'checkbox' : undefined}
           aria-checked={selecting ? isSelected : undefined}
-          className={`flex items-center justify-between gap-1 rounded-xl px-2.5 py-1.5 text-[11px] cursor-pointer group transition-[color,background-color,border-color,opacity,transform] border ${
+          title={`${c.title || t('sidebar.untitledSession')} · ${formatRowTime(c.timestamp)}`}
+          className={`flex min-h-7 items-center justify-between gap-1 rounded-lg px-2 py-1 text-[11px] cursor-pointer group transition-[color,background-color,border-color,opacity,transform] border ${
             ghost && dragRef.current?.id === c.id && dragRef.current?.active ? 'opacity-40' : ''
           } ${
             isSelected ? 'bg-primary/10 border-primary/30 text-foreground'
-              : isActive ? 'bg-white/[0.04] border-border/20 text-foreground font-semibold'
-                : 'bg-transparent border-transparent text-foreground/70 hover:bg-accent/25 hover:text-foreground'
+              : isActive ? 'bg-white/[0.06] border-white/[0.06] text-foreground font-medium'
+                : 'bg-transparent border-transparent text-foreground/70 hover:bg-white/[0.04] hover:text-foreground'
           }`}
         >
           {selecting && (
@@ -413,8 +432,8 @@ export function ChatHistoryPanel({
     const collapsed = isFolder && folder.collapsed;
     return (
       <div
-        className="flex items-center justify-between gap-1 px-1 group rounded-lg"
-        style={{ paddingLeft: 4 + depth * 12 }}
+        className="flex items-center justify-between gap-1 px-1.5 pb-1 group rounded-lg"
+        style={{ paddingLeft: 6 + depth * 12 }}
         onPointerDown={(e) => isFolder && !isRenaming && beginDrag(e, folder.id, 'folder', folder.name)}
       >
         <button
@@ -431,7 +450,7 @@ export function ChatHistoryPanel({
           {isRenaming ? renameInput(renaming, folder.name) : (
             <span className="truncate text-[11px] font-medium tracking-normal text-muted-foreground">{folder ? folder.name : t('sidebar.unfiled')}</span>
           )}
-          <span className="shrink-0 text-[10px] text-muted-foreground/70">{count}</span>
+          <span className="shrink-0 rounded-full bg-white/[0.04] px-1.5 py-px text-[10px] tabular-nums text-muted-foreground/70">{count}</span>
         </button>
         {isFolder && !isRenaming && (
           <button
@@ -450,11 +469,42 @@ export function ChatHistoryPanel({
   };
 
   const renderDateHeader = (bucket: ChatDateBucket, count: number) => (
-    <div className="flex items-center justify-between gap-1 px-1" style={{ paddingLeft: 4 }}>
+    <div className="flex items-center justify-between gap-1 px-1.5 pb-1" style={{ paddingLeft: 6 }}>
       <span className="truncate text-[11px] font-medium tracking-normal text-muted-foreground">{bucketLabel[bucket]}</span>
-      <span className="shrink-0 text-[10px] text-muted-foreground/70">{count}</span>
+      <span className="shrink-0 rounded-full bg-white/[0.04] px-1.5 py-px text-[10px] tabular-nums text-muted-foreground/70">{count}</span>
     </div>
   );
+
+  const renderGroupRows = (groupKey: string, conversations: Conversation[], depth = 0) => {
+    const overLimit = conversations.length > GROUP_PAGE_SIZE;
+    const forceAll = query.trim().length > 0;
+    const expanded = !overLimit || expandedGroups.has(groupKey) || forceAll;
+    const shown = expanded ? conversations : conversations.slice(0, GROUP_PAGE_SIZE);
+    const hiddenCount = conversations.length - shown.length;
+    return (
+      <>
+        {shown.map((c) => renderRow(c, depth))}
+        {overLimit && !expanded && (
+          <button
+            type="button"
+            onClick={() => toggleGroupExpanded(groupKey)}
+            className="mx-1 mt-0.5 rounded-lg px-2 py-1 text-[10px] font-medium text-muted-foreground hover:bg-white/[0.04] hover:text-foreground transition-colors cursor-pointer"
+          >
+            {t('sidebar.showMore', { count: hiddenCount })}
+          </button>
+        )}
+        {overLimit && expanded && !forceAll && (
+          <button
+            type="button"
+            onClick={() => toggleGroupExpanded(groupKey)}
+            className="mx-1 mt-0.5 rounded-lg px-2 py-1 text-[10px] font-medium text-muted-foreground hover:bg-white/[0.04] hover:text-foreground transition-colors cursor-pointer"
+          >
+            {t('sidebar.showLess')}
+          </button>
+        )}
+      </>
+    );
+  };
 
   const dragging = ghost !== null;
   const hasAnything = view.pinned.length > 0 || view.groups.length > 0;
@@ -581,7 +631,7 @@ export function ChatHistoryPanel({
               options={tagOptions}
               onChange={(v) => setTagFilter(v === ALL_TAGS ? '' : v)}
               title={t('sidebar.filterTag')}
-              className="max-w-[76px]"
+              className="max-w-[96px]"
             />
           )}
           <HistorySelect
@@ -593,13 +643,15 @@ export function ChatHistoryPanel({
         </div>
       </div>
 
-      {/* List */}
-      <div className={`flex flex-col gap-2.5 max-h-[55vh] overflow-y-auto pr-1 ${dragging ? 'cursor-grabbing' : ''}`}>
+      {/* List — each section is a compact, separated block; long sections
+          collapse to GROUP_PAGE_SIZE rows and expand in place. */}
+      <div className={`flex flex-col gap-3 max-h-[55vh] overflow-y-auto pr-1 ${dragging ? 'cursor-grabbing' : ''}`}>
         {view.pinned.length > 0 && (
-          <div data-droppable data-drop-key="pinned" className={`flex flex-col gap-1.5 rounded-lg ${dropKey === 'pinned' && dragging ? 'bg-primary/10 ring-1 ring-primary/40' : ''}`}>
-            <div className="flex items-center gap-1.5 px-1">
+          <div data-droppable data-drop-key="pinned" className={`flex flex-col gap-0.5 rounded-lg ${dropKey === 'pinned' && dragging ? 'bg-primary/10 ring-1 ring-primary/40' : ''}`}>
+            <div className="flex items-center gap-1.5 px-1.5 pb-1">
               <Pin size={11} className="text-amber-400" weight="fill" />
               <span className="text-[11px] font-medium tracking-normal text-muted-foreground">{t('sidebar.pinned')}</span>
+              <span className="ml-auto shrink-0 rounded-full bg-white/[0.04] px-1.5 py-px text-[10px] tabular-nums text-muted-foreground/70">{view.pinned.length}</span>
             </div>
             {view.pinned.map((c) => renderRow(c))}
           </div>
@@ -607,10 +659,11 @@ export function ChatHistoryPanel({
 
         {!pinnedOnly && view.groups.map((g) => {
           if (g.bucket) {
+            const key = `bucket:${g.bucket}`;
             return (
-              <div key={`bucket:${g.bucket}`} className="flex flex-col gap-1.5 rounded-lg">
+              <div key={key} className="flex flex-col gap-0.5 rounded-lg border-t border-border/10 pt-2.5 first:border-t-0 first:pt-0">
                 {renderDateHeader(g.bucket, g.conversations.length)}
-                {g.conversations.map((c) => renderRow(c))}
+                {renderGroupRows(key, g.conversations)}
               </div>
             );
           }
@@ -621,10 +674,10 @@ export function ChatHistoryPanel({
               key={key}
               data-droppable
               data-drop-key={key}
-              className={`flex flex-col gap-1.5 rounded-lg transition-colors ${isDropTarget ? 'bg-primary/10 ring-1 ring-primary/40' : ''}`}
+              className={`flex flex-col gap-0.5 rounded-lg border-t border-border/10 pt-2.5 first:border-t-0 first:pt-0 transition-colors ${isDropTarget ? 'bg-primary/10 ring-1 ring-primary/40' : ''}`}
             >
               {(g.folder || !query.trim()) && renderGroupHeader(g.folder, g.conversations.length, g.depth)}
-              {!(g.folder?.collapsed) && g.conversations.map((c) => renderRow(c, g.depth + (g.folder ? 1 : 0)))}
+              {!(g.folder?.collapsed) && renderGroupRows(key, g.conversations, g.depth + (g.folder ? 1 : 0))}
             </div>
           );
         })}
@@ -751,7 +804,9 @@ function HistorySelect<T extends string>({
           className,
         )}
       >
-        <SelectValue />
+        <SelectValue>
+          {(current) => options.find((option) => option.value === current)?.label ?? ''}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent align={align} side="bottom" alignItemWithTrigger={false} className="w-44 min-w-[176px]">
         {options.map((o) => (

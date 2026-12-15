@@ -40,6 +40,7 @@ const CAPABILITIES: DataCapability[] = [
   "course_search",
   "github_search",
   "mcp_secret_resolve",
+  "broker_secret_resolve",
   "mcp_oauth_token_get",
   "mcp_oauth_token_set",
   "mcp_oauth_token_clear",

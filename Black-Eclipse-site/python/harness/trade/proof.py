@@ -33,8 +33,22 @@ class ProofRequirements:
     require_costs_included: bool = True
 
 
+def _definition_config(definition: Any) -> dict[str, Any]:
+    """The bot's action config (`action.config`), tolerating SimpleNamespace test doubles.
+
+    Real `AutomationDefinition`s keep per-bot settings on `action.config`; the
+    proof gate used to read a top-level `definition.config` that does not exist
+    on the real model, so it saw no out-of-sample record forever.
+    """
+    raw = getattr(definition, "config", None)
+    if not isinstance(raw, Mapping):
+        action = getattr(definition, "action", None)
+        raw = getattr(action, "config", None) if action is not None else None
+    return dict(raw) if isinstance(raw, Mapping) else {}
+
+
 def requirements_from(definition: Any) -> ProofRequirements:
-    config = json_safe(getattr(definition, "config", None))
+    config = _definition_config(definition)
     raw = dict((config.get("proof") or {}).get("requirements") or {})
 
     def _f(key: str, default: float) -> float:
@@ -208,7 +222,7 @@ def fills_evidence(service: Any, automation_id: str, *, mode: str = "demo") -> d
 
 def live_proof_gap(service: Any, definition: Any) -> Optional[dict[str, Any]]:
     """None when the bot has earned live exposure; otherwise the refusal body."""
-    config = json_safe(getattr(definition, "config", None))
+    config = _definition_config(definition)
     proof = json_safe(config.get("proof"))
     oos = json_safe(proof.get("outOfSample"))
     bot_id = str(getattr(definition, "id", "") or "")

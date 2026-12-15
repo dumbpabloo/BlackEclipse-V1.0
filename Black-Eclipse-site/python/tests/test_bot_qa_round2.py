@@ -314,3 +314,260 @@ def test_bot_update_trigger_patch_preserves_omitted_schedule_fields():
     interval = bot.model_copy(update={"trigger": {"type": "interval", "interval_seconds": 300, "timezone": "UTC"}})
     kept = _build_trigger({"triggerType": "interval", "intervalSeconds": 600}, existing=interval.trigger)
     assert kept["intervalSeconds"] == 600 and kept["timezone"] == "UTC"
+
+
+def _runner_definition():
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        id="aut_runner", version=2,
+        action=SimpleNamespace(type="run_strategy", config={"mode": "demo", "timeframe": "H1"}),
+        execution_authority=SimpleNamespace(tier="l1", appetite="normal"),
+    )
+
+
+def test_runner_never_reports_a_rejected_or_unknown_order_as_placed():
+    from harness.automation import trading_runner
+    from harness.automation.dispatcher import DispatchResult
+
+    signal = {
+        "symbol": "EURUSD", "signal": "long_entry", "reason": "cross",
+        "bar": "2026-12-15T10:00:00Z", "indicators": {},
+    }
+    chosen = {"symbol": "EURUSD", "signal": "long_entry", "bar": signal["bar"], "indicators": {}}
+
+    rejected = trading_runner._from_result(
+        _runner_definition(), "s1", "1.0.0", chosen,
+        {"signal": signal, "order": {"orderId": "ord_1", "status": "rejected",
+                                     "reasons": ["no money"]}, "closed": []},
+        False,
+    )
+    assert isinstance(rejected, DispatchResult)
+    assert rejected.detail["decision"]["outcome"] == "refused"
+    assert rejected.detail["decision"]["code"] == "ORDER_REFUSED"
+    assert rejected.state == "blocked"
+
+    for status, code in (
+        ("REFUSED", "ORDER_REFUSED"),
+        ("confirmation_required", "CONFIRMATION_REQUIRED"),
+        ("COOLING_OFF", "COOLING_OFF"),
+    ):
+        result = trading_runner._from_result(
+            _runner_definition(), "s1", "1.0.0", chosen,
+            {"signal": signal, "order": {"orderId": "ord_2", "status": status,
+                                         "reasons": ["not allowed"]}, "closed": []},
+            False,
+        )
+        assert result.detail["decision"]["outcome"] == "refused", status
+        assert result.detail["decision"]["code"] == code, status
+        assert result.state == "blocked", status
+
+    unknown = trading_runner._from_result(
+        _runner_definition(), "s1", "1.0.0", chosen,
+        {"signal": signal, "order": {"orderId": "ord_3", "status": "unknown",
+                                     "reasons": ["check terminal"]}, "closed": []},
+        False,
+    )
+    assert unknown.detail["decision"]["outcome"] == "failed"
+    assert unknown.detail["decision"]["code"] == "ORDER_STATUS_UNKNOWN"
+    assert unknown.state == "blocked", "an uncertain send must never be auto-retried"
+
+    preview = trading_runner._from_result(
+        _runner_definition(), "s1", "1.0.0", chosen,
+        {"signal": signal, "order": {"allowed": True, "reasons": []}, "closed": [],
+         "dryRun": True},
+        True,
+    )
+    assert preview.detail["decision"]["outcome"] == "preview"
+
+    filled = trading_runner._from_result(
+        _runner_definition(), "s1", "1.0.0", chosen,
+        {"signal": signal, "order": {"orderId": "ord_4", "status": "FILLED"}, "closed": []},
+        False,
+    )
+    assert filled.detail["decision"]["outcome"] == "filled"
+
+
+def test_runner_does_not_report_a_flat_exit_signal_as_position_already_open():
+    from harness.automation import trading_runner
+
+    signal = {
+        "symbol": "EURUSD", "signal": "long_exit", "action": "close",
+        "reason": "exit rule", "bar": "2026-12-15T10:00:00Z", "indicators": {},
+    }
+    result = trading_runner._from_result(
+        _runner_definition(), "s1", "1.0.0",
+        {"symbol": "EURUSD", "signal": "long_exit", "bar": signal["bar"], "indicators": {}},
+        {"signal": signal, "order": None, "closed": []},
+        False,
+    )
+    assert result.state == "skipped"
+    assert result.detail["decision"]["outcome"] == "skipped"
+    assert result.detail["decision"]["code"] == "NO_OPEN_POSITION"
+    assert result.detail["decision"]["code"] != "POSITION_ALREADY_OPEN"
+
+
+def test_live_proof_reads_the_real_action_config_and_passes_with_evidence():
+    from types import SimpleNamespace
+
+    from harness.automation.model import AutomationDefinition
+    from harness.trade.proof import live_proof_gap, requirements_from
+
+    definition = AutomationDefinition(
+        id="auto_proof", name="Proven bot", state="active",
+        trigger={"type": "manual"},
+        action={
+            "type": "run_strategy", "objective": "trade",
+            "config": {"proof": {
+                "outOfSample": {
+                    "trades": 60, "expectancy": 0.25, "costsIncluded": True,
+                    "maxDrawdownPct": 8.0,
+                },
+                "requirements": {"minDemoTrades": 30, "minDemoDays": 14.0},
+            }},
+        },
+        execution_authority={"tier": "l2", "max_margin_per_order": 400},
+        created_at="2026-12-01T00:00:00+00:00", updated_at="2026-12-01T00:00:00+00:00",
+    )
+    # Real definitions carry config on the action, not the top level.
+    assert requirements_from(definition).min_demo_trades == 30
+
+    ticket = 111
+    fills = [
+        {
+            "dealTicket": ticket * 10 + i, "orderTicket": ticket, "positionTicket": ticket,
+            "symbol": "EURUSD", "side": "sell", "entry": "out", "volume": 0.1,
+            "price": 1.1, "commission": 0.0, "swap": 0.0, "profit": 0.3,
+            "dealtAt": 1_700_000_000 + i * 50_000, "magic": 7,
+        }
+        for i in range(35)
+    ]
+
+    class _Connections:
+        def list_fills(self, connection_id, limit=1000):
+            return fills
+
+    service = SimpleNamespace(
+        ledger_orders=lambda *_a, **_k: [
+            {"automationId": "auto_proof", "connectionId": "brk_demo", "ticket": ticket}
+        ],
+        _connection=lambda _cid: SimpleNamespace(mode="demo"),
+        connections=_Connections(),
+    )
+    assert live_proof_gap(service, definition) is None
+
+
+def test_failed_preflight_never_bumps_tier_or_version_or_stops_the_old_trial(monkeypatch):
+    definition = _PublicDef()
+    definition.execution_authority.tier = "l0"
+    definition.version = 3
+    svc = _Svc(definition)
+    stops = []
+
+    class _Live:
+        def preflight_prepare(self, **_kwargs):
+            raise ValueError("CONFIRMATION_REQUIRED: phrase did not match")
+
+        def stop_by_bot(self, bot_id, keep_trial_id=""):
+            stops.append(bot_id)
+            return []
+
+        def prepare(self, **_kwargs):
+            return {"id": "live_new"}
+
+    monkeypatch.setattr(bot_trading, "_svc", lambda: svc)
+    monkeypatch.setattr(bot_trading, "_live", lambda: _Live())
+
+    with pytest.raises(HTTPException) as excinfo:
+        prepare_trading(definition.id, _prepare_body(confirmation="wrong phrase"), _=True)
+
+    assert excinfo.value.status_code == 400
+    # Nothing about the working bot may change when a prepare gate refuses.
+    assert definition.version == 3
+    assert definition.execution_authority.tier == "l0"
+    assert stops == []
+    assert svc.attached == []
+
+
+def test_agent_live_prepare_refuses_missing_proof_before_raising_tier(monkeypatch):
+    definition = _agent_definition(tier="l1", max_margin=500.0, config={"mode": "demo"})
+    definition.version = 7
+    brokers = _AgentBrokers()
+    brokers.connection = {"id": "brk_live", "mode": "live", "label": "MT5 live"}
+    brokers.mandates = []
+    svc = _agent_svc(definition)
+    monkeypatch.setattr(bot_trading, "_svc", lambda: svc)
+    monkeypatch.setattr(bot_trading, "service", SimpleNamespace(brokers=brokers), raising=False)
+
+    with pytest.raises(HTTPException) as excinfo:
+        prepare_trading(
+            definition.id,
+            _prepare_body(
+                mode="live", connectionId="brk_live", confirmation="MANDATE LIVE MT5 live",
+                maxMargin=100.0,
+            ),
+            _=True,
+        )
+
+    assert excinfo.value.status_code == 400
+    assert excinfo.value.detail["code"] == "PROOF_INSUFFICIENT"
+    assert definition.version == 7
+    assert definition.execution_authority.tier == "l1"
+    assert brokers.mandates == []
+    assert svc.attached == []
+
+
+def test_ramp_reads_the_orders_cap_from_real_action_config():
+    from types import SimpleNamespace
+
+    from harness.trade.ramp import caps_from
+
+    definition = SimpleNamespace(
+        action=SimpleNamespace(type="run_strategy", config={"maxOrdersPerDay": 6}),
+        execution_authority=SimpleNamespace(tier="l2", max_margin_per_order=500),
+    )
+    assert caps_from(definition) == {"maxMargin": 500.0, "maxOrders": 6.0}
+
+
+def test_trading_validation_refuses_zero_volume_and_zero_order_cap(tmp_path):
+    svc, _store, store = _real_service(tmp_path)
+    try:
+        with pytest.raises(AutomationError) as excinfo:
+            svc.create({
+                "name": "Broken trading bot", "state": "draft",
+                "trigger": {"type": "manual"},
+                "action": {
+                    "type": "run_strategy", "objective": "trade",
+                    "config": {
+                        "strategyId": "s1", "strategyVersion": "1.0.0",
+                        "symbols": ["EURUSD"], "timeframe": "H1", "mode": "shadow",
+                        "volume": 0, "maxOrdersPerDay": 0, "stopLossPoints": 100,
+                    },
+                },
+            })
+        codes = {issue.code for issue in excinfo.value.issues}
+        assert {"VOLUME_REQUIRED", "ORDERS_REQUIRED"} <= codes
+    finally:
+        store.close()
+
+
+class _FakeEngineWithActive(_FakeEngine):
+    def __init__(self):
+        self._active = {}
+
+
+def test_deleting_a_bot_cancels_its_waiting_executions(tmp_path):
+    store = AgentMemoryStore(str(tmp_path / "agent-memory.db"))
+    auto_store = AutomationStore(store)
+    svc = AutomationService(SimpleNamespace(), auto_store, _FakeEngineWithActive())
+    try:
+        bot = _manual_bot(svc)
+        execution = auto_store.start_execution(
+            bot, trigger_type="manual", trigger_ref=None,
+            scheduled_for="2026-12-15T00:00:00+00:00", snapshot={}, state="waiting",
+        )
+        assert svc.delete(bot.id) is True
+        assert svc.get(bot.id) is None
+        assert auto_store.get_execution(execution["id"])["state"] == "cancelled"
+    finally:
+        store.close()

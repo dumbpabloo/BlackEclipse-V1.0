@@ -1,7 +1,7 @@
 ---
 title: Bots Mode
 status: Current
-last-verified: 2026-12-14
+last-verified: 2026-12-15
 ---
 
 # Bots Mode
@@ -78,7 +78,10 @@ dialog owns Escape).
   token (`trigger.webhookSecret`) and is woken by
   `POST /api/automations/webhook/<id>` with `X-Eclipse-Webhook-Token` (or
   `?token=`); an edit preserves the token. The trigger's IANA zone is preserved
-  on edit so a bot created elsewhere does not silently shift.
+  on edit so a bot created elsewhere does not silently shift. Agent-side
+  `bot_update` trigger patches also merge omitted fields (editing a cron keeps
+  its timezone/filter); a new one-time `runAt` must be in the future, refused
+  with `runAt_in_past` before anything is created/changed.
 - **Run behaviour**: misfire policy, concurrency conflict rule, max concurrent
   runs, max attempts, per-run timeout, and an optional provider/model pin.
 - **Brain**: the native agent preset, a saved graph workflow, a saved strategy,
@@ -150,7 +153,31 @@ back.
   report `CLOSE_REFUSED`, never "filled"; a partial close reports `placed` with
   `PARTIAL_CLOSE` and leaves the remainder open. The configured trading session
   is also enforced inside `check_bot_order`, so an interactive chat turn (or any
-  agent tool call) outside the window refuses `SESSION_CLOSED`.
+  agent tool call) outside the window refuses `SESSION_CLOSED`. Order outcomes
+  are normalized from the broker's lowercase states: rejected/refused orders are
+  `ORDER_REFUSED`, guardrail pauses are `CONFIRMATION_REQUIRED` / `COOLING_OFF`,
+  and an uncertain adapter result is `failed` + `ORDER_STATUS_UNKNOWN` (engine
+  `blocked`, never auto-retried) — never reported as `placed`. An exit signal on
+  a flat bot is a `skipped` `NO_OPEN_POSITION`, not `POSITION_ALREADY_OPEN`.
+- **Trading validation**: active/draft strategy configs also require a positive
+  `volume` (`VOLUME_REQUIRED`) and positive `maxOrdersPerDay` (`ORDERS_REQUIRED`);
+  session weekdays must be numbers 0-6 (Sunday=0; empty list = all days) and
+  start/end must be 24-hour `HH:MM` (`INVALID_SESSION_WEEKDAYS` /
+  `INVALID_SESSION_TIME`); malformed weekdays fail closed at execution too rather
+  than becoming "all days". Chat demo preflight refuses missing
+  stop/timeframe/volume before asking for the operator's permission card
+  (nothing is created). Activating a draft validates the target ACTIVE state, so
+  an unprepared strategy bot cannot be enabled, and a past one-time `runAt` is
+  refused on create or enable (`ONE_TIME_IN_PAST`).
+- **Re-prepare is transactional**: `prepare` runs every non-tier gate first
+  (strategy/backtest/approval/connection/arm/confirmation/proof/ramp), then
+  grants the tier and attaches the replacement; older trials/mandates are retired
+  only after the new one is attached. A typo or failed gate therefore leaves the
+  working trial, mandate, tier and bot version untouched. Re-preparing an AGENT
+  bot revokes its previous bot-pinned mandates, so `order_submit` always sees
+  one active mandate instead of becoming ambiguous. Live proof/ramp read the
+  bot's `action.config` (`proof.outOfSample`, `maxOrdersPerDay`) and the ramp's
+  orders cap uses that configured daily limit.
 - **Sizing**: `executionAuthority.sizingMode` is enforced by the runner:
   `risk_based` (default) requires a stop even when `requireStop` is false and
   sizes the entry from account equity, the appetite band's risk-per-trade %, and
@@ -508,7 +535,13 @@ by calling tools; and an `agent.bot` graph node is one bounded turn (`maxSteps`
 - **Bots export/import as secret-free JSON.** The detail menu downloads a
   versioned `eclipse.bot` document; the sidebar import creates a **draft** and
   never carries a webhook token or vault credential reference.
-  `src/lib/bots/transfer.ts`.
+  `src/lib/bots/transfer.ts`. Duplicate/copy and export/import also strip
+  per-bot market authority (trial, standing consent, broker connection, live
+  mode/dry-run, L1/L2 tier and auto-mode): strategy/symbols/risk preferences
+  travel, but authority must be granted again for the new bot.
+- **Duplicate keeps the whole behaviour binding**, not just agent id/objective
+  (workflow input, tool name/args, skill, workspace, autonomy and delivery
+  settings survive), always as a paused draft with authority reset to L0.
 - **Finance starter pack**: six editable scheduled bots plus the `Markets Desk`
   room; idempotent by name, seeded through the real automation API.
 - **Institution committee**: analyst → bull → bear → trader → risk → PM, seeded

@@ -321,6 +321,14 @@ class AutomationService:
         # Revoke trading authority BEFORE the row disappears: a deleted bot must
         # never leave a usable mandate behind. Positions are untouched.
         self._stop_trading(automation_id, "bot deleted")
+        # A deleted bot has no definition left to run or resume. Cancel its
+        # queued/waiting/running executions so none is left stranded forever.
+        try:
+            for execution in self._store.active_executions():
+                if execution.get("automationId") == automation_id:
+                    self.cancel_execution(execution["id"])
+        except Exception:  # noqa: BLE001 - cancellation is best effort before delete
+            pass
         deleted = self._store.delete_automation(automation_id)
         if deleted:
             self._store.record_audit(
@@ -365,9 +373,11 @@ class AutomationService:
             assert_lifecycle_transition(current.state, state)
         except TransitionError as exc:
             raise AutomationError(exc.code, exc.message) from exc
-        if state == "active":
-            self._assert_valid(current)
         updated = current.model_copy(update={"state": state, "updated_at": now_iso()})
+        if state == "active":
+            # Validate the TARGET state, not the old row: active-only rules
+            # (trading prepared + consent, one-time in the future) must bind.
+            self._assert_valid(updated)
         saved = self._store.save_automation(updated, snapshot=False)
         if state in ("paused", "disabled", "archived"):
             # Pause/disable/archive is an operator decision to stop trading now.

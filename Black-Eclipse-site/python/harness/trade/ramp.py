@@ -45,15 +45,26 @@ def _num(value: Any, default: float = 0.0) -> float:
 
 def _config(definition: Any) -> dict[str, Any]:
     raw = getattr(definition, "config", None)
+    if not isinstance(raw, Mapping):
+        action = getattr(definition, "action", None)
+        raw = getattr(action, "config", None) if action is not None else None
     return dict(raw) if isinstance(raw, Mapping) else {}
 
 
 def caps_from(definition: Any) -> dict[str, float]:
     """The bot's own ceiling; the ramp never exceeds it."""
     authority = getattr(definition, "execution_authority", None)
+    max_orders = _num(getattr(authority, "max_orders", 0))
+    if max_orders <= 0:
+        config = _config(definition)
+        max_orders = _num(config.get("maxOrdersPerDay", 0))
+        if max_orders <= 0:
+            consent = config.get("consent") if isinstance(config.get("consent"), Mapping) else {}
+            limits = consent.get("limits") if isinstance(consent.get("limits"), Mapping) else {}
+            max_orders = _num(limits.get("maxOrdersPerDay", 0))
     return {
         "maxMargin": _num(getattr(authority, "max_margin_per_order", 0)),
-        "maxOrders": _num(getattr(authority, "max_orders", 0)) or 1.0,
+        "maxOrders": max_orders or 1.0,
     }
 
 

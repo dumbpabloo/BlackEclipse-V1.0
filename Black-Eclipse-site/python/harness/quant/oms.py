@@ -119,6 +119,14 @@ class OrderManager:
                               "detail": detail})
         return record.to_dict()
 
+    def release(self, order_id: str) -> dict[str, Any]:
+        """Drop a pre-send refusal row so the same bar can be retried."""
+        record = self._orders.pop(order_id, None)
+        if record is None:
+            raise KeyError(f"order {order_id!r} not found")
+        self._by_key.pop(record.idempotency_key, None)
+        return record.to_dict()
+
     def reconcile(self, order_id: str, broker: dict[str, Any]) -> dict[str, Any]:
         """Map a broker order result onto the state machine, without guessing."""
         record = self._orders.get(order_id)
@@ -130,7 +138,9 @@ class OrderManager:
         target = {
             "FILLED": "filled", "DONE": "filled", "FILL": "filled",
             "PLACED": "acknowledged", "PARTIAL": "partial",
-            "REJECTED": "rejected", "CANCELLED": "cancelled",
+            "REJECTED": "rejected", "REFUSED": "rejected",
+            "CONFIRMATION_REQUIRED": "rejected", "COOLING_OFF": "rejected",
+            "CANCELLED": "cancelled",
             "CANCELED": "cancelled", "EXPIRED": "expired",
         }.get(status, "unknown")
         if target == "partial" and filled >= _num(record.intent.get("volume")):

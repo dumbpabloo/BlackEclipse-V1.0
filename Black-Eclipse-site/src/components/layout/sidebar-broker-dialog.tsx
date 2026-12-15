@@ -9,7 +9,8 @@
 //   Activity   — broker deals + the Eclipse order ledger
 //   Settings   — edit connection, arm / disarm / kill switch, add / remove
 // Every action goes through the same operator-gated Python routes as
-// Settings → Broker connection. No passwords are stored; scalping the terminal
+// Settings → Broker connection. An MT5 password is stored encrypted in the local
+// vault (never in the connection row or model context); scalping the terminal
 // never bypasses the arm + kill-switch contract.
 
 import { useCallback, useEffect, useState } from "react";
@@ -47,9 +48,17 @@ import {
 } from "@/components/layout/broker-connection-form";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BROKER_RESPONSIBILITY_NOTICE } from "@/lib/legal/disclosure";
+import {
+  buildCredentialValue,
+  credentialSpec,
+  isBridgeKind,
+  isPaperKind,
+} from "@/lib/harness/broker-credentials";
 import { Skeleton, SkeletonBlock } from "@/components/ui/skeleton";
 import {
   armBrokerConnection,
+  brokerSecretName,
+  brokerSecretRef,
   cancelBrokerOrder,
   closeAllBrokerPositions,
   closeBrokerPosition,
@@ -66,6 +75,7 @@ import {
   listBrokerKinds,
   listLedgerOrders,
   runBrokerSmoke,
+  saveBrokerSecret,
   syncBrokerConnection,
   testBrokerConnection,
   updateBrokerConnection,
@@ -87,8 +97,6 @@ import {
   PanelBox,
   StatTile,
 } from "./sidebar-broker-panels";
-
-const DEFAULT_TERMINAL = "C:\\Program Files\\MetaTrader 5\\terminal64.exe";
 
 /** Short adapter badge for the dialog header (never mislabel another broker as MT5). */
 const KIND_BADGE: Record<string, string> = {
@@ -190,8 +198,15 @@ function SidebarBrokerDialog({
   const [kind, setKind] = useState<BrokerKindId>("mt5");
   const [label, setLabel] = useState("");
   const [mode, setMode] = useState<"demo" | "live">("demo");
-  const [terminalPath, setTerminalPath] = useState(DEFAULT_TERMINAL);
+  const [terminalPath, setTerminalPath] = useState("");
   const [autoLaunch, setAutoLaunch] = useState(true);
+  const [mt5Login, setMt5Login] = useState("");
+  const [mt5Server, setMt5Server] = useState("");
+  const [mt5Password, setMt5Password] = useState("");
+  const [clientId, setClientId] = useState("");
+  const [credentialParts, setCredentialParts] = useState<Record<string, string>>({});
+  const setCredentialPart = (key: string, value: string) =>
+    setCredentialParts((prev) => ({ ...prev, [key]: value }));
   const [bridgeUrl, setBridgeUrl] = useState("http://127.0.0.1:8090");
   const [bridgeSecretRef, setBridgeSecretRef] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
@@ -327,8 +342,13 @@ function SidebarBrokerDialog({
     setLabel(connection.label);
     setKind(connection.kind);
     setMode(connection.mode === "live" ? "live" : "demo");
-    setTerminalPath(String(connection.config?.terminalPath ?? DEFAULT_TERMINAL));
+    setTerminalPath(String(connection.config?.terminalPath ?? ""));
     setAutoLaunch(configFlag(connection.config?.autoLaunchTerminal));
+    setMt5Login(String(connection.config?.login ?? ""));
+    setMt5Server(String(connection.config?.server ?? ""));
+    setMt5Password("");
+    setClientId(String(connection.config?.clientId ?? ""));
+    setCredentialParts({});
     setBridgeUrl(String(connection.config?.bridgeUrl ?? "http://127.0.0.1:8090"));
     setBridgeSecretRef(String(connection.config?.bridgeSecretRef ?? ""));
     setBaseUrl(String(connection.config?.baseUrl ?? ""));
@@ -365,18 +385,24 @@ function SidebarBrokerDialog({
     }
   };
 
-  const buildConfig = (forKind: BrokerKindId = kind): Record<string, unknown> => {
+  const buildConfig = (
+    forKind: BrokerKindId = kind,
+    existing: BrokerConnection | null = null,
+  ): Record<string, unknown> => {
     const config: Record<string, unknown> = {};
-    if (forKind === "mt4_bridge") {
+    if (isBridgeKind(forKind)) {
       if (bridgeUrl.trim()) config.bridgeUrl = bridgeUrl.trim();
       if (bridgeSecretRef.trim()) config.bridgeSecretRef = bridgeSecretRef.trim();
     } else if (forKind === "mt5") {
       if (terminalPath.trim()) config.terminalPath = terminalPath.trim();
+      if (mt5Login.trim()) config.login = mt5Login.trim();
+      if (mt5Server.trim()) config.server = mt5Server.trim();
       config.autoLaunchTerminal = autoLaunch;
-    } else {
+    } else if (!isPaperKind(forKind)) {
       if (baseUrl.trim()) config.baseUrl = baseUrl.trim();
       if (forKind === "alpaca" && dataUrl.trim()) config.dataUrl = dataUrl.trim();
       if (brokerAccountId.trim()) config.accountId = brokerAccountId.trim();
+      if (clientId.trim()) config.clientId = clientId.trim();
       if (credentialRef.trim()) config.credentialRef = credentialRef.trim();
       if (quoteAsset.trim()) config.quoteAsset = quoteAsset.trim().toUpperCase();
     }
@@ -390,8 +416,8 @@ function SidebarBrokerDialog({
     }
     // Editing an existing connection keeps its other caps (risk, allowlists,
     // symbols); a NEW connection never inherits another kind's settings.
-    if (selected && selected.kind === forKind) {
-      return { ...(selected.config ?? {}), ...config };
+    if (existing && existing.kind === forKind) {
+      return { ...(existing.config ?? {}), ...config };
     }
     return config;
   };
@@ -403,12 +429,44 @@ function SidebarBrokerDialog({
     void run(
       "create",
       async () => {
+        const spec = credentialSpec(kind);
+        if (kind === "mt5" && mt5Password.trim() && !mt5Login.trim()) {
+          throw new Error("Enter the MT5 login number together with the password.");
+        }
+        if (kind === "dhan" && !clientId.trim()) {
+          throw new Error("Enter the Dhan client ID.");
+        }
+        const directCredential = kind === "mt5" ? null : buildCredentialValue(
+          spec ?? { join: "raw", target: "credentialRef", fields: [] },
+          credentialParts,
+        );
         const created = await createBrokerConnection({
           kind,
           label: label.trim() || fallbackLabel,
           mode,
           config: buildConfig(kind),
         });
+        if (kind === "mt5" && mt5Password.trim()) {
+          await saveBrokerSecret(brokerSecretName(created.id), mt5Password.trim());
+          await updateBrokerConnection(created.id, {
+            config: {
+              ...(created.config ?? {}),
+              ...buildConfig(kind),
+              credentialRef: brokerSecretRef(created.id),
+            },
+          });
+          setMt5Password("");
+        } else if (spec && directCredential) {
+          await saveBrokerSecret(brokerSecretName(created.id), directCredential);
+          await updateBrokerConnection(created.id, {
+            config: {
+              ...(created.config ?? {}),
+              ...buildConfig(kind),
+              [spec.target]: brokerSecretRef(created.id),
+            },
+          });
+          setCredentialParts({});
+        }
         setSelectedId(created.id);
         await testBrokerConnection(created.id);
       },
@@ -424,12 +482,34 @@ function SidebarBrokerDialog({
       kinds.find((entry) => entry.id === forKind)?.label ?? forKind;
     void run(
       "save",
-      () =>
-        updateBrokerConnection(selected.id, {
+      async () => {
+        const next = buildConfig(forKind, selected);
+        if (forKind === "dhan" && !clientId.trim()) {
+          throw new Error("Enter the Dhan client ID.");
+        }
+        const spec = credentialSpec(forKind);
+        if (forKind !== "mt5" && spec) {
+          const directCredential = buildCredentialValue(spec, credentialParts);
+          if (directCredential) {
+            await saveBrokerSecret(brokerSecretName(selected.id), directCredential);
+            next[spec.target] = brokerSecretRef(selected.id);
+            setCredentialParts({});
+          }
+        }
+        if (forKind === "mt5" && mt5Password.trim()) {
+          if (!mt5Login.trim()) {
+            throw new Error("Enter the MT5 login number together with the password.");
+          }
+          await saveBrokerSecret(brokerSecretName(selected.id), mt5Password.trim());
+          next.credentialRef = brokerSecretRef(selected.id);
+          setMt5Password("");
+        }
+        await updateBrokerConnection(selected.id, {
           label: label.trim() || fallbackLabel,
           mode,
-          config: buildConfig(forKind),
-        }),
+          config: next,
+        });
+      },
       "Connection updated.",
     );
   };
@@ -592,9 +672,9 @@ function SidebarBrokerDialog({
             </span>
           </DialogTitle>
           <DialogDescription className="text-[11px] text-muted-foreground">
-            Attach Eclipse to any registered broker — an attached terminal, a local bridge, a
-            paper book, or a REST venue. Reads are always safe; credentials stay inside the
-            Python runtime, never in the journal database.
+            Attach Eclipse to any registered broker — a MetaTrader terminal, a local bridge, a
+            paper book, or a REST venue. Reads are always safe; entered MT5 passwords are encrypted
+            in the local vault and never returned to the browser or sent to the model.
           </DialogDescription>
           <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted-foreground/70">
             {BROKER_RESPONSIBILITY_NOTICE}
@@ -682,13 +762,17 @@ function SidebarBrokerDialog({
                     Connect any registered broker: an attached terminal, the MT4 HTTP bridge, a
                     paper book, or a REST venue (Alpaca, IBKR, OANDA, Tradier, Trading212,
                     Zerodha, Binance, Kraken, Coinbase, Bitstamp, OKX, Bybit, Bitget, Gate.io,
-                    Deribit, Bitfinex, Coincheck). Eclipse tests the connection immediately and
-                    never stores a password.
+                    Deribit, Bitfinex, Coincheck). Eclipse tests the connection immediately; an MT5
+                    password is stored encrypted in the local vault.
                   </p>
                 </div>
                 <ConnectionForm
                   kind={kind}
-                  setKind={setKind}
+                  setKind={(next) => {
+                    setKind(next);
+                    setCredentialParts({});
+                    setClientId("");
+                  }}
                   kinds={kinds}
                   allowKindChange
                   label={label}
@@ -697,6 +781,17 @@ function SidebarBrokerDialog({
                   setMode={setMode}
                   terminalPath={terminalPath}
                   setTerminalPath={setTerminalPath}
+                  login={mt5Login}
+                  setLogin={setMt5Login}
+                  server={mt5Server}
+                  setServer={setMt5Server}
+                  password={mt5Password}
+                  setPassword={setMt5Password}
+                  clientId={clientId}
+                  setClientId={setClientId}
+                  credentialParts={credentialParts}
+                  setCredentialPart={setCredentialPart}
+                  credentialSaved={false}
                   bridgeUrl={bridgeUrl}
                   setBridgeUrl={setBridgeUrl}
                   bridgeSecretRef={bridgeSecretRef}
@@ -806,7 +901,7 @@ function SidebarBrokerDialog({
                         <StatTile label="Max margin" value={String(selected.config?.maxMargin ?? "—")} />
                       </div>
                       <p className="truncate font-mono text-[10px] text-muted-foreground">
-                        {String(selected.config?.terminalPath ?? "no terminal path")}
+                        {String(selected.config?.terminalPath ?? "terminal path: auto-detected")}
                       </p>
                       {editOpen && (
                         <div className="space-y-2 pt-1">
@@ -821,6 +916,17 @@ function SidebarBrokerDialog({
                             setMode={setMode}
                             terminalPath={terminalPath}
                             setTerminalPath={setTerminalPath}
+                            login={mt5Login}
+                            setLogin={setMt5Login}
+                            server={mt5Server}
+                            setServer={setMt5Server}
+                            password={mt5Password}
+                            setPassword={setMt5Password}
+                            clientId={clientId}
+                            setClientId={setClientId}
+                            credentialParts={credentialParts}
+                            setCredentialPart={setCredentialPart}
+                            credentialSaved={Boolean(selected?.config?.credentialRef || selected?.config?.bridgeSecretRef)}
                             bridgeUrl={bridgeUrl}
                             setBridgeUrl={setBridgeUrl}
                             bridgeSecretRef={bridgeSecretRef}
@@ -950,7 +1056,11 @@ function SidebarBrokerDialog({
                         <>
                         <ConnectionForm
                           kind={kind}
-                          setKind={setKind}
+                          setKind={(next) => {
+                    setKind(next);
+                    setCredentialParts({});
+                    setClientId("");
+                  }}
                           kinds={kinds}
                           allowKindChange
                           label={label}
@@ -959,6 +1069,17 @@ function SidebarBrokerDialog({
                           setMode={setMode}
                           terminalPath={terminalPath}
                           setTerminalPath={setTerminalPath}
+                          login={mt5Login}
+                          setLogin={setMt5Login}
+                          server={mt5Server}
+                          setServer={setMt5Server}
+                          password={mt5Password}
+                          setPassword={setMt5Password}
+                          clientId={clientId}
+                          setClientId={setClientId}
+                          credentialParts={credentialParts}
+                          setCredentialPart={setCredentialPart}
+                          credentialSaved={false}
                           bridgeUrl={bridgeUrl}
                           setBridgeUrl={setBridgeUrl}
                           bridgeSecretRef={bridgeSecretRef}
@@ -1024,8 +1145,8 @@ function SidebarBrokerDialog({
             <p className="text-[10px] text-muted-foreground">
               Live arming, mandates and per-order approvals live in{" "}
               <span className="font-medium text-foreground">Settings → Broker connection</span>.
-              Journal → Settings links this broker and imports its trades. Eclipse never stores
-              your broker password.
+              Journal → Settings links this broker and imports its trades. An MT5 password is
+              encrypted in the local vault and never sent to the model.
             </p>
           </div>
         </div>

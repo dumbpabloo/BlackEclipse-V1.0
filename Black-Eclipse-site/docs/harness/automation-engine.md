@@ -1,7 +1,7 @@
 ---
 title: Native Automation Engine
 status: Current
-last-verified: 2026-12-14
+last-verified: 2026-12-15
 ---
 
 # Native Automation Engine
@@ -242,6 +242,26 @@ problem it fixes.
   On restart the engine reclaims expired leases, reconciles interrupted
   executions (marks them `INTERRUPTED`; re-launches when retry allows), recomputes
   `nextRunAt` for every active timed automation and applies the misfire policy.
+  `queued` executions and `waiting` approval gates survive restart (queued drains
+  on the next tick; waiting stays resumable). An interval bot keeps its fixed
+  grid (`createdAt` anchor / durable `nextRunAt`): a long or manual run, a
+  restart, or a name/schedule refresh never shifts 08:00 to 08:10, and a missed
+  interval slot records `skipped` then advances to the next on-grid slot.
+  Deleting an automation cancels its remaining queued/waiting/running executions
+  so none is left stranded.
+- **Lifecycle through PATCH** — changing `state` inside `PATCH /automations/{id}`
+  enforces the same transition table as enable/pause/resume/archive and runs the
+  trading stop side effect when moving to paused/disabled/archived; an invalid
+  transition is `INVALID_LIFECYCLE_TRANSITION`. Attaching trading authority
+  writes a `trading` audit row (trial id, mode, consent flag) on the bot's audit
+  trail.
+  Lifecycle verbs validate the TARGET state (draft to active runs active-only
+  rules such as prepared trading/consent and future one-time `runAt`); a past
+  `runAt` on an unfired active one-time bot is `ONE_TIME_IN_PAST`.
+- **Approval-waiting delivery** — a `waiting` execution honors
+  `delivery.onApprovalRequired` (the same switch as `approval_required`), so the
+  in-app notice with the approval id is delivered instead of silently dropped;
+  setting it false suppresses it.
 - **Locking** — a lease (`AutomationLock`) guards each execution; an expired lease
   is reclaimable, so a crashed worker never leaves an execution stuck and two
   workers never process the same execution. The lease is **renewed** at a third of

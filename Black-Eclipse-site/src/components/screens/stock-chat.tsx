@@ -132,7 +132,6 @@ const PagesScreen = dynamic(
 import { CodeTab } from '@/components/screens/code/code-tab';
 const BacktestScreen = dynamic(() => import('@/components/screens/backtest/backtest-screen').then((m) => m.BacktestScreen), { ssr: false, loading: () => <ScreenSkeleton /> });
 const StrategyStudioScreen = dynamic(() => import('@/components/screens/strategy-studio/strategy-studio-screen').then((m) => m.StrategyStudioScreen), { ssr: false, loading: () => <ScreenSkeleton /> });
-const OrderFlowScreen = dynamic(() => import('@/components/screens/order-flow/order-flow-screen').then((m) => m.OrderFlowScreen), { ssr: false, loading: () => <ScreenSkeleton /> });
 const ResearchDataScreen = dynamic(() => import('@/components/screens/research-data/research-data-screen').then((m) => m.ResearchDataScreen), { ssr: false, loading: () => <ScreenSkeleton /> });
 const FactorLabScreen = dynamic(
   () => import('@/components/screens/factors/factor-lab-screen').then((m) => m.FactorLabScreen),
@@ -1436,12 +1435,6 @@ function StockChatContent() {
               <div className="flex-1 w-full px-4 md:px-8 py-8 overflow-y-auto">
                 <StrategyStudioScreen />
               </div>
-            </div>
-          )}
-
-          {visited.has('order-flow') && (
-            <div className={cn('w-full h-full', activeTab === 'order-flow' ? '' : 'hidden')}>
-              <OrderFlowScreen />
             </div>
           )}
 

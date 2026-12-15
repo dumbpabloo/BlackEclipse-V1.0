@@ -143,6 +143,20 @@ def _validate_trading(
     if not trading_policy.timeframe_seconds(config.get("timeframe")):
         error("INVALID_TIMEFRAME", "action.config.timeframe",
               "choose a supported timeframe")
+    try:
+        if float(config.get("volume") or 0) <= 0:
+            error("VOLUME_REQUIRED", "action.config.volume",
+                  "order volume must be greater than zero")
+    except (TypeError, ValueError):
+        error("VOLUME_REQUIRED", "action.config.volume",
+              "order volume must be greater than zero")
+    try:
+        if int(config.get("maxOrdersPerDay") or 0) <= 0:
+            error("ORDERS_REQUIRED", "action.config.maxOrdersPerDay",
+                  "set a positive daily order cap")
+    except (TypeError, ValueError):
+        error("ORDERS_REQUIRED", "action.config.maxOrdersPerDay",
+              "set a positive daily order cap")
     sizing_mode = str(getattr(authority, "sizing_mode", "risk_based") or "risk_based").lower()
     if (authority.require_stop or sizing_mode == "risk_based") and float(
         config.get("stopLossPoints") or 0
@@ -357,11 +371,17 @@ def validate_automation(
                 f"an interval must be at least {MIN_INTERVAL_S} seconds",
             ))
     elif trigger.type == "one_time":
-        from .timeutil import parse_iso  # noqa: PLC0415
+        from .timeutil import now_utc, parse_iso  # noqa: PLC0415
 
-        if parse_iso(trigger.run_at) is None:
+        run_at = parse_iso(trigger.run_at)
+        if run_at is None:
             issues.append(ValidationIssue(
                 ERROR, "INVALID_RUN_AT", "trigger.runAt", "run_at must be an ISO-8601 timestamp",
+            ))
+        elif definition.state == "active" and not definition.last_run_at and run_at <= now_utc():
+            issues.append(ValidationIssue(
+                ERROR, "ONE_TIME_IN_PAST", "trigger.runAt",
+                "runAt is in the past; an active one-time bot would never fire",
             ))
     elif trigger.type == "event":
         event_type = trigger.event_type or ""
@@ -433,6 +453,30 @@ def validate_automation(
                     ERROR, "INVALID_TIMEZONE", "action.config.session.timezone",
                     "that timezone is not available on this machine",
                 ))
+            weekdays = session.get("weekdays")
+            if weekdays is not None:
+                valid_days = isinstance(weekdays, (list, tuple, set, frozenset)) and all(
+                    isinstance(day, int) and not isinstance(day, bool) and 0 <= day <= 6
+                    for day in weekdays
+                )
+                if not valid_days:
+                    issues.append(ValidationIssue(
+                        ERROR, "INVALID_SESSION_WEEKDAYS", "action.config.session.weekdays",
+                        "session weekdays must be numbers 0-6 (Sunday=0), or an empty list",
+                    ))
+            import re  # noqa: PLC0415
+
+            for key in ("start", "end"):
+                raw_time = session.get(key)
+                if raw_time is None:
+                    continue
+                text = str(raw_time)
+                match = re.fullmatch(r"(\d{1,2}):(\d{2})", text.strip())
+                if not match or int(match.group(1)) > 23 or int(match.group(2)) > 59:
+                    issues.append(ValidationIssue(
+                        ERROR, "INVALID_SESSION_TIME", f"action.config.session.{key}",
+                        f"session {key} must be a 24-hour HH:MM time",
+                    ))
 
     # ── Desk (run_team) ───────────────────────────────────────────────────────
     if action.type == "run_team":

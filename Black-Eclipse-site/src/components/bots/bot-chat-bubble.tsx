@@ -1,7 +1,7 @@
 'use client';
 
 // One bot-chat message: the document-style bot reply, the user/error bubble, and
-// the per-message actions (copy, speak, thumbs, reactions, branch). Extracted
+// the per-message actions (copy, speak, thumbs, branch). Extracted
 // from bot-chat.tsx to keep that surface under the size ratchet.
 
 import { useState } from 'react';
@@ -49,7 +49,6 @@ export function ChatBubble({
   onRegenerate,
   onRetry,
   onFeedback,
-  onReact,
   onBranch,
 }: {
   message: BotMessage;
@@ -60,26 +59,9 @@ export function ChatBubble({
   onRegenerate?: () => void;
   onRetry?: () => void;
   onFeedback?: (id: string, fb: 'up' | 'down') => void;
-  onReact?: (emoji: string) => void;
   onBranch?: () => void;
 }) {
   const isUser = message.role === 'user';
-  const reactionRow = message.reactions && Object.keys(message.reactions).length
-    ? (
-      <div className="mt-1 flex flex-wrap items-center gap-1">
-        {Object.entries(message.reactions).map(([emoji, count]) => (
-          <button
-            key={emoji}
-            type="button"
-            onClick={() => onReact?.(emoji)}
-            className="rounded-full border border-border/40 bg-white/[0.04] px-1.5 py-px text-[10px] hover:border-border"
-            title={`${emoji} ${count}`}
-          >
-            {emoji} {count}
-          </button>
-        ))}
-      </div>
-    ) : null;
   // A bot reply is the room's/main content: it reads as a full-width document
   // with no glass surface. Only the user's own turns (and honest error turns)
   // are framed as bubbles.
@@ -96,7 +78,6 @@ export function ChatBubble({
             <ParallelAgentsPanel delegations={message.delegations} compact />
           )}
           <Markdown content={message.content} compact className="w-full" />
-          {reactionRow}
           <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
             <span>{formatDateTime(message.at)}</span>
             <MessageActions
@@ -104,7 +85,6 @@ export function ChatBubble({
               isUser={false}
               feedback={message.feedback}
               onFeedback={onFeedback ? (fb) => onFeedback(message.id, fb) : undefined}
-              onReact={onReact}
               onBranch={onBranch}
               onRegenerate={onRegenerate}
             />
@@ -133,7 +113,6 @@ export function ChatBubble({
           )}
           <div className="whitespace-pre-wrap break-words">{message.content}</div>
         </div>
-        {reactionRow}
         {/* Time + actions sit below the bubble (not inside it, which made the
             bubble tall) and only appear on hover/focus. */}
         <div className="flex items-center gap-2 px-1 text-[10px] text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
@@ -144,7 +123,6 @@ export function ChatBubble({
             <MessageActions
               content={message.content}
               isUser={false}
-              onReact={onReact}
               onBranch={onBranch}
               onRetry={onRetry}
             />
@@ -163,7 +141,6 @@ function MessageActions({
   onRegenerate,
   onRetry,
   onFeedback,
-  onReact,
   onBranch,
 }: {
   content: string;
@@ -173,7 +150,6 @@ function MessageActions({
   onRegenerate?: () => void;
   onRetry?: () => void;
   onFeedback?: (fb: 'up' | 'down') => void;
-  onReact?: (emoji: string) => void;
   onBranch?: () => void;
 }) {
   const t = useT();
@@ -250,19 +226,6 @@ function MessageActions({
           <RefreshCw size={12} />
         </button>
       )}
-      {/* General reactions: a small fixed palette, persisted with the message. */}
-      {onReact && ['ðŸ‘', 'ðŸŽ¯', 'â¤ï¸', 'â“'].map((emoji) => (
-        <button
-          key={emoji}
-          type="button"
-          onClick={() => onReact(emoji)}
-          className={btn}
-          title={`${t('bots.chat.react')} ${emoji}`}
-          aria-label={`${t('bots.chat.react')} ${emoji}`}
-        >
-          <span className="text-[11px] leading-none">{emoji}</span>
-        </button>
-      ))}
       {onBranch && (
         <button
           type="button"

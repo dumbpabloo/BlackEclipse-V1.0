@@ -92,6 +92,7 @@ export const NON_DATA_CAPABILITIES: ReadonlySet<string> = new Set([
   "provider_key_status",
   "macro_resolve",
   "mcp_secret_resolve",
+  "broker_secret_resolve",
   "mcp_oauth_token_set",
   "mcp_oauth_token_get",
   "mcp_oauth_token_clear",
