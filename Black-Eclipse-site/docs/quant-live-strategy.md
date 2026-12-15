@@ -81,6 +81,9 @@ positions and the mandate.
 
 **Data source order.** The gateway is tried first; if its series fails the data
 quality gate, the broker's own bars (`copy_rates`, forming bar dropped) are next.
+A **shadow** trial has no execution `connectionId`; for its read-only signal it
+still uses a connected broker's bars when the gateway has nothing usable (the
+shadow trial never gains order authority or a mandate).
 Broker bars win whenever the gateway is missing or dirty; if neither source is
 clean the signal refuses with `DATA_QUALITY_BLOCKED` naming both reports. The
 quality gate treats intraday gaps spanning a Saturday/Sunday as the weekend

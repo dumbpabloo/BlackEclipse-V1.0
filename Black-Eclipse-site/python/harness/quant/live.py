@@ -605,8 +605,26 @@ class LiveStrategyService:
                 return gateway_dataset
         try:
             # MT5 IPC is blocking; never stall the harness event loop for it.
+            # A shadow trial has no execution connectionId, but it may still read
+            # the connected broker's own bars for its signal.
+            broker_trial = trial
+            if not str(trial.get("connectionId") or "").strip():
+                try:
+                    connections = self.broker.list_connections()
+                except Exception:  # noqa: BLE001 - no broker available for read
+                    connections = []
+                chosen = next(
+                    (c for c in connections
+                     if str(c.get("status") or "") == "connected"),
+                    None,
+                ) or (connections[0] if connections else None)
+                if chosen:
+                    broker_trial = {
+                        **trial,
+                        "connectionId": str(chosen.get("id") or ""),
+                    }
             broker_dataset = await asyncio.to_thread(
-                self._broker_dataset, trial, target, spec,
+                self._broker_dataset, broker_trial, target, spec,
             )
         except (MissingData, InvalidSymbol) as broker_error:
             if gateway_dataset is not None:
