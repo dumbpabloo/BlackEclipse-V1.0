@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ComponentSummary, IndexSummary, ScenarioSummary, SessionState, TargetState } from '../shared/types';
+import type { ComponentSummary, EditSpec, IndexSummary, ScenarioSummary, SessionState, TargetState } from '../shared/types';
 import type { AppView, CanvasMode, CanvasTheme, ComputedStyle, InspectorTab, LayerNode, LeftTab, LibrarySort, LibrarySource, ThumbnailMode } from './types';
 
 // Browser/Vite dev uses the same-origin proxy. Inside a Tauri window the UI is
@@ -111,6 +111,7 @@ export interface StudioState {
   syncPreview: () => void;
   selectTarget: (target: Record<string, unknown>, computed?: ComputedStyle) => Promise<void>;
   editActive: (property: string, value: string, variant?: string) => Promise<void>;
+  applyStyleEdits: (edits: EditSpec[]) => Promise<boolean>;
   undo: () => Promise<void>;
   redo: () => Promise<void>;
   resetActive: () => Promise<void>;
@@ -513,6 +514,27 @@ export const useStudio = create<StudioState>((set, get) => ({
       get().syncPreview();
     } catch (error) {
       get().notify(error instanceof Error ? error.message : String(error), 'error');
+    }
+  },
+
+  async applyStyleEdits(edits) {
+    const state = get();
+    if (!state.session || !state.session.activeKey) {
+      state.notify('Select an element in the preview first.', 'info');
+      return false;
+    }
+    if (edits.length === 0) return false;
+    try {
+      const next = await api<SessionState>(`/session/${state.session.id}/edits`, {
+        method: 'POST',
+        body: JSON.stringify({ edits }),
+      });
+      set({ session: next });
+      get().syncPreview();
+      return true;
+    } catch (error) {
+      get().notify(error instanceof Error ? error.message : String(error), 'error');
+      return false;
     }
   },
 

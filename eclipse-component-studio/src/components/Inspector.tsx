@@ -4,6 +4,9 @@ import type { EditSpec, GuardrailIssue, PropertyKey, TargetState, TokenInfo } fr
 import { activeTarget, useStudio } from '../store';
 import type { ComputedStyle } from '../types';
 import { Badge, EmptyHint, FieldLabel, Section, Segmented, cx } from '../ui/primitives';
+import { ShadowEditor } from './ShadowEditor';
+import { StyleTransferButtons } from './StyleTransfer';
+import { BACKGROUND_IMAGE_PRESETS } from '../styles-css';
 
 function useDraft(external: string, commit: (value: string) => void, delay = 300) {
   const [value, setValue] = React.useState(external);
@@ -345,6 +348,28 @@ function DesignPanel({ target, computed, tokens, disabled }: { target: TargetSta
   const justifyValue = keywordValue('justifyContent', justifyMap[justifyRaw] ?? 'start');
   const wrapValue = keywordValue('flexWrap', computed?.flexWrap ?? 'nowrap');
   const overflowValue = keywordValue('overflow', computed?.overflowX ?? 'visible');
+  const positionValue = keywordValue('position', computed?.position ?? 'static');
+  const objectFitValue = keywordValue('objectFit', computed?.objectFit ?? 'fill');
+  const offsetValue = (property: 'top' | 'right' | 'bottom' | 'left'): string => {
+    const edit = editFor(property);
+    if (edit) return edit.value;
+    if (variant !== '') return '';
+    const raw = computed?.[property];
+    return raw && raw !== 'auto' ? raw : '';
+  };
+  const zIndexValue = editFor('zIndex')?.value ?? (variant === '' && computed?.zIndex && computed.zIndex !== 'auto' ? computed.zIndex : '');
+  const fontStyleValue = editFor('fontStyle')?.value ?? (variant === '' && computed?.fontStyle === 'italic' ? 'italic' : '');
+  const decorationValue = editFor('textDecoration')?.value ?? (variant === '' && computed?.textDecoration && computed.textDecoration !== 'none' ? computed.textDecoration : '');
+  const backgroundImageValue = editFor('backgroundImage')?.value ?? (variant === '' && computed?.backgroundImage && computed.backgroundImage !== 'none' ? computed.backgroundImage : '');
+  const computedBlur = variant === '' && computed?.filter ? /^blur\(([^)]+)\)$/i.exec(computed.filter)?.[1]?.trim() ?? '' : '';
+  const computedBackdropBlur = variant === '' && computed?.backdropFilter ? /^blur\(([^)]+)\)$/i.exec(computed.backdropFilter)?.[1]?.trim() ?? '' : '';
+  const textShadowValue = editFor('textShadow')?.value ?? '';
+  const textShadowPresets = ['none', 'xs', 'sm', 'md', 'lg'];
+  const textShadowIsCustom = Boolean(textShadowValue) && !textShadowPresets.includes(textShadowValue);
+  const textShadowCustom = textShadowIsCustom ? textShadowValue : '';
+  const textShadowSelect = textShadowIsCustom ? 'custom' : textShadowValue;
+  const computedTextShadow = variant === '' && computed?.textShadow && computed.textShadow !== 'none' ? computed.textShadow : '';
+  const backgroundImagePresetActive = (value: string): boolean => (value === '' ? !backgroundImageValue : backgroundImageValue.trim() === value);
 
   return (
     <>
@@ -492,10 +517,63 @@ function DesignPanel({ target, computed, tokens, disabled }: { target: TargetSta
           </div>
         </div>
         <ColorField label="Color" tokenValue={editFor('textColor')?.value ?? ''} computedColor={computed?.color ?? '#ffffff'} tokens={tokens} disabled={disabled} onToken={(name) => void editActive('textColor', `token:${name}`, variant || undefined)} onCustom={(hex) => void editActive('textColor', hex, variant || undefined)} />
+        <div className="grid grid-cols-2 gap-2">
+          <SelectField
+            label="Style"
+            value={fontStyleValue}
+            options={[
+              { value: '', label: 'Keep current' },
+              { value: 'italic', label: 'Italic' },
+              { value: 'not-italic', label: 'Not italic' },
+            ]}
+            disabled={disabled}
+            onChange={(value) => void editActive('fontStyle', value, variant || undefined)}
+            title="font-style · italic / not-italic"
+          />
+          <SelectField
+            label="Decoration"
+            value={decorationValue}
+            options={[
+              { value: '', label: 'Keep current' },
+              { value: 'no-underline', label: 'None' },
+              { value: 'underline', label: 'Underline' },
+              { value: 'line-through', label: 'Line through' },
+              { value: 'overline', label: 'Overline' },
+            ]}
+            disabled={disabled}
+            onChange={(value) => void editActive('textDecoration', value, variant || undefined)}
+            title="text-decoration-line utilities"
+          />
+        </div>
       </Section>
 
       <Section title="Fill & glass" hint={glassClass ?? 'background'}>
         <ColorField label="Background" tokenValue={editFor('backgroundColor')?.value ?? ''} computedColor={computed?.backgroundColor && computed.backgroundColor !== 'rgba(0, 0, 0, 0)' ? computed.backgroundColor : '#121214'} tokens={tokens} disabled={disabled} onToken={(name) => void editActive('backgroundColor', `token:${name}`, variant || undefined)} onCustom={(hex) => void editActive('backgroundColor', hex, variant || undefined)} />
+        <TextField
+          label="Image"
+          value={backgroundImageValue}
+          placeholder={variant ? 'none or linear-gradient(…)' : 'none or linear-gradient(…)'}
+          disabled={disabled}
+          onCommit={commit('backgroundImage')}
+          title="background-image · CSS gradient or url(...)"
+        />
+        <div className="flex flex-wrap gap-1">
+          {[{ id: 'none', label: 'None', value: '' }, ...BACKGROUND_IMAGE_PRESETS].map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              disabled={disabled}
+              onClick={() => void editActive('backgroundImage', preset.value, variant || undefined)}
+              className={cx(
+                'h-6 rounded-md border px-2 text-[9.5px] transition-colors',
+                backgroundImagePresetActive(preset.value) ? 'border-[rgba(163,255,74,0.35)] bg-[rgba(163,255,74,0.12)] text-studio-accent' : 'border-studio-border bg-studio-panel text-studio-muted hover:text-studio-text',
+              )}
+              title={preset.value || 'Remove background image'}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
         {glassClass ? (
           <EmptyHint>
             <span className="font-mono-ui text-studio-muted">{glassClass}</span> owns its tint and blur. Prefer token edits for the recipe; a literal opaque background can hide the frost and is flagged by guardrails.
@@ -533,27 +611,100 @@ function DesignPanel({ target, computed, tokens, disabled }: { target: TargetSta
         </div>
       </Section>
 
-      <Section title="Effects" hint="shadow · opacity">
-        <SelectField
-          label="Shadow"
+      <Section title="Effects" hint="shadow · blur · opacity">
+        <ShadowEditor
           value={editFor('boxShadow')?.value ?? ''}
+          computed={computed?.boxShadow}
+          disabled={disabled}
+          onCommit={(value) => void editActive('boxShadow', value, variant || undefined)}
+        />
+        <SelectField
+          label="Text shadow"
+          value={textShadowSelect}
           options={[
             { value: '', label: 'Keep current' },
             { value: 'none', label: 'None' },
+            { value: 'xs', label: 'XS' },
             { value: 'sm', label: 'Small' },
             { value: 'md', label: 'Medium' },
             { value: 'lg', label: 'Large' },
-            { value: 'xl', label: 'Extra large' },
-            { value: '2xl', label: '2XL' },
+            { value: 'custom', label: 'Custom' },
           ]}
           disabled={disabled}
-          onChange={(value) => void editActive('boxShadow', value, variant || undefined)}
-          title="shadow-*; glass-card has its own layered shadow"
+          onChange={(value) => {
+            if (value === 'custom') return;
+            if (value) void editActive('textShadow', value, variant || undefined);
+          }}
+          title="text-shadow-* presets; use the Custom field for any CSS shadow"
         />
+        <TextField
+          label="Custom"
+          value={textShadowCustom}
+          placeholder={computedTextShadow || '0 1px 2px rgba(0,0,0,.5)'}
+          disabled={disabled}
+          onCommit={commit('textShadow')}
+          title="Custom CSS text-shadow value"
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <TextField
+            label="Blur"
+            value={editFor('blur')?.value ?? computedBlur}
+            placeholder={variant ? 'none or 4px' : computedBlur || 'none or 4px'}
+            disabled={disabled}
+            onCommit={commit('blur')}
+            title="filter blur · preset keyword or px"
+          />
+          <TextField
+            label="Backdrop"
+            value={editFor('backdropBlur')?.value ?? computedBackdropBlur}
+            placeholder={variant ? 'none or 8px' : computedBackdropBlur || 'none or 8px'}
+            disabled={disabled}
+            onCommit={commit('backdropBlur')}
+            title="backdrop-filter blur · preset keyword or px (glass recipes already provide their own blur)"
+          />
+        </div>
         <NumField label="Opacity" value={num('opacity', computed?.opacity)} placeholder={placeholder('opacity', computed?.opacity)} unit="%" disabled={disabled} onCommit={commit('opacity')} title="opacity-[0–100]" />
       </Section>
 
-      <Section title="Layout & alignment" hint="flex · grid">
+      <Section title="Layout & alignment" hint="position · flex · grid">
+        <SelectField
+          label="Position"
+          value={positionValue}
+          options={[
+            { value: 'static', label: 'Static' },
+            { value: 'relative', label: 'Relative' },
+            { value: 'absolute', label: 'Absolute' },
+            { value: 'fixed', label: 'Fixed' },
+            { value: 'sticky', label: 'Sticky' },
+          ]}
+          disabled={disabled}
+          onChange={(value) => void editActive('position', value, variant || undefined)}
+          title="position utility"
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <TextField label="Top" value={offsetValue('top')} placeholder="auto or 12px" disabled={disabled} onCommit={commit('top')} title="top-* offset" />
+          <TextField label="Right" value={offsetValue('right')} placeholder="auto or 12px" disabled={disabled} onCommit={commit('right')} title="right-* offset" />
+          <TextField label="Bottom" value={offsetValue('bottom')} placeholder="auto or 12px" disabled={disabled} onCommit={commit('bottom')} title="bottom-* offset" />
+          <TextField label="Left" value={offsetValue('left')} placeholder="auto or 12px" disabled={disabled} onCommit={commit('left')} title="left-* offset" />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <TextField label="Z index" value={zIndexValue} placeholder="auto or 10" disabled={disabled} onCommit={commit('zIndex')} title="z-* stacking order" />
+          <SelectField
+            label="Object fit"
+            value={objectFitValue}
+            options={[
+              { value: '', label: 'Keep current' },
+              { value: 'contain', label: 'Contain' },
+              { value: 'cover', label: 'Cover' },
+              { value: 'fill', label: 'Fill' },
+              { value: 'none', label: 'None' },
+              { value: 'scale-down', label: 'Scale down' },
+            ]}
+            disabled={disabled}
+            onChange={(value) => value && void editActive('objectFit', value, variant || undefined)}
+            title="object-fit utilities for images and replaced elements"
+          />
+        </div>
         <SelectField
           label="Display"
           value={displayValue}
@@ -808,6 +959,7 @@ export function Inspector() {
             </button>
           ) : null}
         </div>
+        <StyleTransferButtons target={target} computed={computed} disabled={disabled} />
       </div>
 
       {disabled ? (

@@ -967,8 +967,11 @@ class LiveStrategyService:
         )
         return result
 
-    def stop_by_bot(self, bot_id: str) -> list[dict[str, Any]]:
-        """Stop every trial pinned to this bot. Positions are never closed here."""
+    def stop_by_bot(self, bot_id: str, *, keep_trial_id: str = "") -> list[dict[str, Any]]:
+        """Stop every trial pinned to this bot, optionally keeping the replacement.
+
+        Positions are never closed here.
+        """
         if not bot_id:
             return []
         rows = self._db.execute(
@@ -977,6 +980,8 @@ class LiveStrategyService:
         ).fetchall()
         stopped: list[dict[str, Any]] = []
         for row in rows:
+            if keep_trial_id and str(row["id"]) == str(keep_trial_id):
+                continue
             try:
                 stopped.append(self.stop(row["id"]))
             except Exception:  # noqa: BLE001 - one bad row must not block the rest

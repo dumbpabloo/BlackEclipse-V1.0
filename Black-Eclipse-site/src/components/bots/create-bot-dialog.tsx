@@ -197,9 +197,20 @@ export function CreateBotDialog({
     setDraft({
       ...base,
       name: candidate,
-      // A copy never inherits another bot's market authority: the trial and the
-      // consent are per-bot and must be granted again.
-      trading: { ...base.trading, trialId: '', consent: null, consentPhrase: '' },
+      // A copy never inherits another bot's market authority: the trial,
+      // consent, tier, live mode and broker connection are per-bot and must be
+      // granted again. Strategy, symbols and risk preferences still travel.
+      trading: {
+        ...base.trading,
+        trialId: '',
+        consent: null,
+        consentPhrase: '',
+        tier: 'l0',
+        mode: 'shadow',
+        dryRun: true,
+        connectionId: '',
+        autoMode: false,
+      },
     });
     setTradingConsent(null);
     setIssues([]);
@@ -270,11 +281,11 @@ export function CreateBotDialog({
       found.push({ field: 'name', message: t('bots.create.duplicate') });
     }
     const isStrategy = nextDraft.kind === 'strategy';
-    const agentTrading =
-      nextDraft.kind === 'agent' &&
-      nextDraft.trading.enabled &&
-      nextDraft.trading.mode !== 'shadow';
-    if (isStrategy || agentTrading) {
+    // Any enabled agent-trading config travels with the bot; only demo/live
+    // needs a broker mandate prepared. Shadow agent trading is a plain config.
+    const agentTrading = nextDraft.kind === 'agent' && nextDraft.trading.enabled;
+    const needsTradePrepare = isStrategy || (agentTrading && nextDraft.trading.mode !== 'shadow');
+    if (needsTradePrepare) {
       for (const issue of tradingCheck.issues) {
         if (issue.severity === 'error') found.push({ field: 'trading', message: issue.message });
       }
@@ -298,7 +309,7 @@ export function CreateBotDialog({
         // A strategy bot is created as a DRAFT: trading is prepared (trial +
         // mandate + consent) before it is allowed to run. A failure leaves a
         // visible draft instead of a bot that silently never trades.
-        state: isStrategy || agentTrading ? 'draft' : cloneScheduled ? 'draft' : 'active',
+        state: needsTradePrepare ? 'draft' : cloneScheduled ? 'draft' : 'active',
         trigger: buildTrigger(nextDraft),
         action: isStrategy
           ? {
@@ -352,7 +363,7 @@ export function CreateBotDialog({
         tags: isStrategy ? ['bot', 'trading'] : ['bot'],
       });
 
-      if (isStrategy || agentTrading) {
+      if (needsTradePrepare) {
         const trading = nextDraft.trading;
         try {
           const prepared = await prepareBotTrading(bot.id, {

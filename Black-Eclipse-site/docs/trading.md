@@ -153,8 +153,9 @@ venue-specific parts are named, never hidden:
 ## MetaTrader 5 setup (demo first)
 
 1. Install **MetaTrader 5** (Windows x64) and log the terminal into a **demo**
-   account. Leave the terminal running: Eclipse **attaches** to it and never
-   starts it on its own (see *Launch policy* below).
+   account with **auto-login** saved. New Eclipse connections start the terminal
+   automatically when it is closed (see *Launch policy* below); set
+   `autoLaunchTerminal: false` if you prefer attach-only mode and keep it running.
 2. Enable **Algo Trading** in the terminal toolbar. Reads work without it; the
    probe warns when it is off because execution will need it.
 3. Install the Python package in the Eclipse runtime:
@@ -170,8 +171,10 @@ venue-specific parts are named, never hidden:
    ```json
    { "kind": "mt5", "label": "MT5 demo", "mode": "demo",
      "config": { "terminalPath": "C:\\Program Files\\MetaTrader 5\\terminal64.exe",
-                 "autoLaunchTerminal": false } }
+                 "autoLaunchTerminal": true } }
    ```
+   New MT5 connections default `autoLaunchTerminal` to `true`; pass `false` for
+   attach-only mode. Existing rows without the key stay attach-only.
    `terminalPath` is optional; common install paths and `MT5_TERMINAL_PATH` are
    probed. `portable: true` is supported.
 5. The panel probes automatically (`POST /trading/connections/{id}/test`) and
@@ -180,24 +183,33 @@ venue-specific parts are named, never hidden:
 6. Optionally map broker-specific symbol suffixes:
    `"symbolMap": { "EURUSD": "EURUSD.a" }`.
 
-### Launch policy (attach-only by default)
+### Launch policy (new connections launch; legacy rows attach-only)
 
 `mt5.initialize(path=...)` does not merely connect: if `terminal64.exe` is closed,
 the MetaTrader5 package **starts it**. Because the dashboard trading widgets and
 the journal auto-sync read the broker in the background (every 15 s / 300 s), an
-unguarded call reopened MT5 every time the operator closed it.
+unguarded call reopened MT5 every time the operator closed it. The explicit
+`autoLaunchTerminal` flag controls this.
 
-So the adapter checks first. If no `terminal64.exe` (or `terminal.exe`) process is
-running and the connection has not opted in, it refuses **before** `initialize`
-with `TERMINAL_NOT_RUNNING` and a message telling the operator to start and log
-in. It never launches the terminal as a side effect of a read or a probe.
+`BrokerService.create_connection` sets `autoLaunchTerminal: true` for **new** MT5
+connections (and both Settings › Broker connection and the sidebar broker dialog
+default the checkbox to on) so an unattended bot does not miss a trade when the
+terminal is closed. A stored row without the key stays attach-only: if no
+`terminal64.exe` (or `terminal.exe`) process is running and the connection has
+not opted in, the adapter refuses **before** `initialize` with
+`TERMINAL_NOT_RUNNING` and a message telling the operator to start and log in.
+An attach-only connection never launches the terminal as a side effect of a read
+or a probe; an auto-launch connection launches on the next broker read.
 
-- `config.autoLaunchTerminal: true` restores launching for that connection
-  (Settings › Broker connection and the sidebar broker dialog both expose
-  **Start MetaTrader 5 automatically when it is closed**, off by default). On a
-  Windows host with an interactive desktop session this launches and attaches to
-  the logged-in terminal; a headless service still needs a running logged-in
-  terminal (or a session that can launch it).
+- Launch mode waits for a cold-started terminal to finish starting, logging in
+  and connecting (up to a 60 s launch budget + 20 s readiness wait) and reports
+  `NOT_LOGGED_IN`, `TERMINAL_NOT_CONNECTED` or `ALGO_TRADING_DISABLED` when the
+  terminal is not ready. `order_preview` retries once on a transient
+  launch/IPC error before refusing with 503. Set `config.autoLaunchTerminal: false`
+  to restore attach-only mode for a connection. On a Windows host with an
+  interactive desktop session launching attaches to the logged-in terminal; a
+  headless service still needs a running logged-in terminal (or a session that
+  can launch it).
 - The one intentional launch left is the post-order reveal: focusing the running
   terminal, or starting `terminalPath` when an order was just filled. Disable it
   with `config.openTerminalOnTrade: false`.
