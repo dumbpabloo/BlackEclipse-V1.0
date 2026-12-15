@@ -365,6 +365,17 @@ class QAAdapter(TradingAdapter):
     def deals_since(self, since_ms):
         return []
 
+    def bars(self, symbol, timeframe="M5", count=120):
+        interval_min = {"M1": 1, "M5": 5, "M15": 15, "M30": 30,
+                        "H1": 60, "H4": 240, "D1": 1440}.get(timeframe, 5)
+        rows = F.bull_market(symbol, n=min(int(count), 160),
+                             interval_min=interval_min)
+        return {"symbol": symbol, "timeframe": timeframe, "count": len(rows),
+                "bars": [{"time": r["timestamp"], "open": r["open"],
+                          "high": r["high"], "low": r["low"],
+                          "close": r["close"],
+                          "tickVolume": r.get("volume", 1)} for r in rows]}
+
 
 def _bot_definition(automation_id: str, *, mode="demo", tier="l1",
                     symbols=None, cooldown_s=0, max_open_positions=1,
@@ -1546,3 +1557,30 @@ def test_risk_based_leash_requires_stop_but_user_fixed_can_decline(monkeypatch):
         service, automation_id="aut_agent_qa", connection_id="brk_demo",
         mode="demo", intent=no_stop,
     ) is None
+
+@pytest.mark.asyncio
+async def test_shadow_bot_can_read_connected_broker_bars_for_its_signal(
+    tmp_path, monkeypatch,
+):
+    from harness.quant.errors import MissingData
+
+    style_id = "hft_scalper"
+    spec = _styles()[style_id]
+    env = _build_env(tmp_path, style_id, spec, mode="shadow")
+    # Shadow trial has no execution connection; attach a connected broker layer
+    # for read-only market bars (no order can flow through a shadow trial).
+    os.makedirs(str(tmp_path / "shadow_broker"), exist_ok=True)
+    broker = _broker(tmp_path / "shadow_broker", mode="demo")
+    env.live._broker = broker
+
+    async def no_provider(*_args, **_kwargs):
+        raise MissingData("no provider data for test")
+
+    monkeypatch.setattr("harness.quant.live.dataset_from_strategy", no_provider)
+    signal = await env.live.signal(env.trial["id"], gateway=None)
+    assert signal["signal"] in SIGNALS, signal
+    assert int(signal.get("bars") or 0) > 0, signal
+    assert "signal failed" not in str(signal.get("reason") or "")
+    # Shadow still never places an order or consumes a mandate.
+    assert env.live.get(env.trial["id"])["ordersUsed"] == 0
+    assert env.live.get(env.trial["id"])["mandateId"] == ""
