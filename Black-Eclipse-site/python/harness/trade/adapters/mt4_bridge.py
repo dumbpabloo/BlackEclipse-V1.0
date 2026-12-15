@@ -111,29 +111,23 @@ def _resolve_secret(config: dict[str, Any]) -> Optional[str]:
     ref = _text(config.get("bridgeSecretRef"))
     if not ref:
         return None
-    if ref.startswith("secret://"):
-        try:
-            from ...security.secrets import build_default_secrets_manager
+    from .credentials import resolve_secret_value  # noqa: PLC0415
 
-            return build_default_secrets_manager().resolve(
-                ref,
-                consumer="trade",
-                action="read",
-                resource="broker_bridge",
-                require_grant=False,
-            )
-        except Exception as exc:  # noqa: BLE001 - a missing secret is a named refusal
-            raise AdapterUnavailable(
-                "BRIDGE_SECRET",
-                f"the bridge secret reference {ref!r} could not be resolved",
-            ) from exc
-    # A bare name is an environment variable name. The value is never stored in
-    # the connection config.
-    value = os.environ.get(ref)
+    try:
+        value = resolve_secret_value(
+            ref, code="BRIDGE_SECRET", label="bridge secret"
+        )
+    except AdapterUnavailable:
+        raise
+    except Exception as exc:  # noqa: BLE001 - a missing secret is a named refusal
+        raise AdapterUnavailable(
+            "BRIDGE_SECRET",
+            f"the bridge secret reference {ref!r} could not be resolved",
+        ) from exc
     if value is None:
         raise AdapterUnavailable(
             "BRIDGE_SECRET",
-            f"environment variable {ref!r} for the bridge secret is not set",
+            f"the bridge secret reference {ref!r} could not be resolved",
         )
     return value
 

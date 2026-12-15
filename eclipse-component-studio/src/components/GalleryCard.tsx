@@ -1,7 +1,7 @@
 import React from 'react';
 import { Check, Copy } from '@phosphor-icons/react';
 import type { ScenarioSummary } from '../../shared/types';
-import { apiUrl, useStudio } from '../store';
+import { apiUrl, prefetchComponentFile, useStudio } from '../store';
 import { buildImportStatement, cvaBadge, kindLabel, propBadge, type LibraryEntry } from '../library';
 import { cx } from '../ui/primitives';
 
@@ -73,6 +73,12 @@ export function GalleryCard({ entry, editedCount, active }: { entry: LibraryEntr
   const fingerprint = useStudio((s) => s.index?.fingerprint ?? '');
   const [copied, setCopied] = React.useState(false);
   const copyTimer = React.useRef<number | null>(null);
+  const prefetched = React.useRef(false);
+  const warmPreview = () => {
+    if (prefetched.current) return;
+    prefetched.current = true;
+    prefetchComponentFile(entry.file);
+  };
   React.useEffect(() => () => {
     if (copyTimer.current) window.clearTimeout(copyTimer.current);
   }, []);
@@ -98,6 +104,8 @@ export function GalleryCard({ entry, editedCount, active }: { entry: LibraryEntr
       role="button"
       tabIndex={0}
       aria-label={`Open ${entry.name} in the editor`}
+      onPointerEnter={warmPreview}
+      onFocus={warmPreview}
       onClick={() => openComponent(entry)}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {

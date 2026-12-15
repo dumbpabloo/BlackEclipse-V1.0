@@ -486,7 +486,7 @@ async def signals_route(body: BacktestBody, _: bool = Depends(require_operator))
             _market_gateway(), strategy, start=body.start, end=body.end, symbols=body.symbols)
         quality = inspect_dataset(
             dataset, symbols=body.symbols or strategy.universe.symbols,
-            interval=strategy.timeframes.primary,
+            interval=strategy.timeframes.primary, asset_class=strategy.asset_class,
         )
         if not quality["gate"]["allowed"] and not body.allowDirtyData:
             raise HTTPException(status_code=422, detail={
@@ -634,7 +634,7 @@ async def run_backtest_route(body: BacktestBody, _: bool = Depends(require_opera
             )
             quality = inspect_dataset(
                 dataset, symbols=body.symbols or strategy.universe.symbols,
-                interval=strategy.timeframes.primary,
+                interval=strategy.timeframes.primary, asset_class=strategy.asset_class,
             )
             if not quality["gate"]["allowed"] and not body.allowDirtyData:
                 raise HTTPException(status_code=422, detail={

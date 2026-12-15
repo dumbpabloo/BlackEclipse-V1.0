@@ -18,6 +18,12 @@ import {
 } from "@/components/layout/broker-connection-form";
 import { BROKER_RESPONSIBILITY_NOTICE } from "@/lib/legal/disclosure";
 import {
+  buildCredentialValue,
+  credentialSpec,
+  isBridgeKind,
+  isPaperKind,
+} from "@/lib/harness/broker-credentials";
+import {
   armBrokerConnection,
   createBrokerConnection,
   createTradingMandate,
@@ -27,8 +33,11 @@ import {
   killBrokerConnection,
   listBrokerConnections,
   listBrokerKinds,
+  brokerSecretName,
+  brokerSecretRef,
   listTradingMandates,
   revokeTradingMandate,
+  saveBrokerSecret,
   syncBrokerConnection,
   testBrokerConnection,
   updateBrokerConnection,
@@ -37,7 +46,6 @@ import {
   type TradingMandate,
 } from "@/lib/harness/clients/trading-client";
 
-const DEFAULT_TERMINAL = "C:\\Program Files\\MetaTrader 5\\terminal64.exe";
 const inputClass =
   "w-full rounded-xl border border-border/40 bg-transparent px-2.5 py-1.5 text-xs text-foreground focus:border-primary/40 focus:outline-none";
 
@@ -53,7 +61,7 @@ export function TradingSettingsPanel() {
   const [kind, setKind] = useState<BrokerKindId>("mt5");
   const [label, setLabel] = useState("");
   const [mode, setMode] = useState<"demo" | "live">("demo");
-  const [terminalPath, setTerminalPath] = useState(DEFAULT_TERMINAL);
+  const [terminalPath, setTerminalPath] = useState("");
   const [bridgeUrl, setBridgeUrl] = useState("http://127.0.0.1:8090");
   const [bridgeSecretRef, setBridgeSecretRef] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
@@ -62,6 +70,13 @@ export function TradingSettingsPanel() {
   const [brokerAccountId, setBrokerAccountId] = useState("");
   const [quoteAsset, setQuoteAsset] = useState("");
   const [autoLaunch, setAutoLaunch] = useState(true);
+  const [mt5Login, setMt5Login] = useState("");
+  const [mt5Server, setMt5Server] = useState("");
+  const [mt5Password, setMt5Password] = useState("");
+  const [clientId, setClientId] = useState("");
+  const [credentialParts, setCredentialParts] = useState<Record<string, string>>({});
+  const setCredentialPart = (key: string, value: string) =>
+    setCredentialParts((prev) => ({ ...prev, [key]: value }));
   const [magic, setMagic] = useState("0");
   const [maxMargin, setMaxMargin] = useState("0");
   const [phrases, setPhrases] = useState<Record<string, string>>({});
@@ -127,16 +142,19 @@ export function TradingSettingsPanel() {
    */
   const buildConfig = (): Record<string, unknown> => {
     const config: Record<string, unknown> = {};
-    if (kind === "mt4_bridge") {
+    if (isBridgeKind(kind)) {
       if (bridgeUrl.trim()) config.bridgeUrl = bridgeUrl.trim();
       if (bridgeSecretRef.trim()) config.bridgeSecretRef = bridgeSecretRef.trim();
     } else if (kind === "mt5") {
       if (terminalPath.trim()) config.terminalPath = terminalPath.trim();
+      if (mt5Login.trim()) config.login = mt5Login.trim();
+      if (mt5Server.trim()) config.server = mt5Server.trim();
       config.autoLaunchTerminal = autoLaunch;
-    } else {
+    } else if (!isPaperKind(kind)) {
       if (baseUrl.trim()) config.baseUrl = baseUrl.trim();
       if (kind === "alpaca" && dataUrl.trim()) config.dataUrl = dataUrl.trim();
       if (brokerAccountId.trim()) config.accountId = brokerAccountId.trim();
+      if (clientId.trim()) config.clientId = clientId.trim();
       if (credentialRef.trim()) config.credentialRef = credentialRef.trim();
       if (quoteAsset.trim()) config.quoteAsset = quoteAsset.trim().toUpperCase();
     }
@@ -149,6 +167,17 @@ export function TradingSettingsPanel() {
 
   const add = async () => {
     await run("create", async () => {
+      const spec = credentialSpec(kind);
+      if (kind === "mt5" && mt5Password.trim() && !mt5Login.trim()) {
+        throw new Error("Enter the MT5 login number together with the password.");
+      }
+      if (kind === "dhan" && !clientId.trim()) {
+        throw new Error("Enter the Dhan client ID.");
+      }
+      const directCredential = kind === "mt5" ? null : buildCredentialValue(
+        spec ?? { join: "raw", target: "credentialRef", fields: [] },
+        credentialParts,
+      );
       const fallbackLabel = kinds.find((entry) => entry.id === kind)?.label ?? kind;
       const connection = await createBrokerConnection({
         kind,
@@ -156,6 +185,27 @@ export function TradingSettingsPanel() {
         mode,
         config: buildConfig(),
       });
+      if (kind === "mt5" && mt5Password.trim()) {
+        await saveBrokerSecret(brokerSecretName(connection.id), mt5Password.trim());
+        await updateBrokerConnection(connection.id, {
+          config: {
+            ...(connection.config ?? {}),
+            ...buildConfig(),
+            credentialRef: brokerSecretRef(connection.id),
+          },
+        });
+        setMt5Password("");
+      } else if (spec && directCredential) {
+        await saveBrokerSecret(brokerSecretName(connection.id), directCredential);
+        await updateBrokerConnection(connection.id, {
+          config: {
+            ...(connection.config ?? {}),
+            ...buildConfig(),
+            [spec.target]: brokerSecretRef(connection.id),
+          },
+        });
+        setCredentialParts({});
+      }
       await testBrokerConnection(connection.id);
     }, "Connection added.");
   };
@@ -496,8 +546,9 @@ export function TradingSettingsPanel() {
           <div>
             <p className="text-xs font-semibold text-foreground">Add a broker connection</p>
             <p className="text-[10px] text-muted-foreground">
-              Pick any registered kind. The fields follow that broker&apos;s auth style; a credential is
-              a NAME (env var or secret:// ref), never a value.
+              Pick any registered kind. The fields follow that broker&apos;s auth style. REST
+              credentials are a NAME (env var or secret:// ref); an MT5 password is stored encrypted
+              in the local vault.
             </p>
           </div>
         </div>
@@ -508,7 +559,11 @@ export function TradingSettingsPanel() {
         ) : (
           <ConnectionForm
             kind={kind}
-            setKind={setKind}
+            setKind={(next) => {
+              setKind(next);
+              setCredentialParts({});
+              setClientId("");
+            }}
             kinds={kinds}
             allowKindChange
             label={label}
@@ -517,6 +572,16 @@ export function TradingSettingsPanel() {
             setMode={setMode}
             terminalPath={terminalPath}
             setTerminalPath={setTerminalPath}
+            login={mt5Login}
+            setLogin={setMt5Login}
+            server={mt5Server}
+            setServer={setMt5Server}
+            password={mt5Password}
+            setPassword={setMt5Password}
+            clientId={clientId}
+            setClientId={setClientId}
+            credentialParts={credentialParts}
+            setCredentialPart={setCredentialPart}
             bridgeUrl={bridgeUrl}
             setBridgeUrl={setBridgeUrl}
             bridgeSecretRef={bridgeSecretRef}
@@ -748,9 +813,7 @@ function ConnectionEditor({
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState(connection.label);
   const [mode, setMode] = useState<"demo" | "live">(connection.mode === "live" ? "live" : "demo");
-  const [terminalPath, setTerminalPath] = useState(
-    String(config.terminalPath ?? DEFAULT_TERMINAL),
-  );
+  const [terminalPath, setTerminalPath] = useState(String(config.terminalPath ?? ""));
   const [bridgeUrl, setBridgeUrl] = useState(String(config.bridgeUrl ?? "http://127.0.0.1:8090"));
   const [bridgeSecretRef, setBridgeSecretRef] = useState(String(config.bridgeSecretRef ?? ""));
   const [baseUrl, setBaseUrl] = useState(String(config.baseUrl ?? ""));
@@ -761,6 +824,13 @@ function ConnectionEditor({
   const [magic, setMagic] = useState(String(config.magic ?? ""));
   const [maxMargin, setMaxMargin] = useState(String(config.maxMargin ?? ""));
   const [autoLaunch, setAutoLaunch] = useState(configFlag(config.autoLaunchTerminal));
+  const [mt5Login, setMt5Login] = useState(String(config.login ?? ""));
+  const [mt5Server, setMt5Server] = useState(String(config.server ?? ""));
+  const [mt5Password, setMt5Password] = useState("");
+  const [clientId, setClientId] = useState(String(config.clientId ?? ""));
+  const [credentialParts, setCredentialParts] = useState<Record<string, string>>({});
+  const setCredentialPart = (key: string, value: string) =>
+    setCredentialParts((prev) => ({ ...prev, [key]: value }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -771,13 +841,25 @@ function ConnectionEditor({
       // Keep the connection's other caps (risk, allowlists, symbols) and only
       // rewrite the fields that belong to this adapter's auth style.
       const next: Record<string, unknown> = { ...config };
-      if (connection.kind === "mt4_bridge") {
+      if (isBridgeKind(connection.kind)) {
         if (bridgeUrl.trim()) next.bridgeUrl = bridgeUrl.trim();
         if (bridgeSecretRef.trim()) next.bridgeSecretRef = bridgeSecretRef.trim();
       } else if (connection.kind === "mt5") {
         if (terminalPath.trim()) next.terminalPath = terminalPath.trim();
+        if (mt5Login.trim()) next.login = mt5Login.trim();
+        else delete next.login;
+        if (mt5Server.trim()) next.server = mt5Server.trim();
+        else delete next.server;
+        if (mt5Password.trim()) {
+          if (!mt5Login.trim()) {
+            throw new Error("Enter the MT5 login number together with the password.");
+          }
+          await saveBrokerSecret(brokerSecretName(connection.id), mt5Password.trim());
+          next.credentialRef = brokerSecretRef(connection.id);
+          setMt5Password("");
+        }
         next.autoLaunchTerminal = autoLaunch;
-      } else {
+      } else if (!isPaperKind(connection.kind)) {
         if (baseUrl.trim()) next.baseUrl = baseUrl.trim();
         else delete next.baseUrl;
         if (connection.kind === "alpaca" && dataUrl.trim()) next.dataUrl = dataUrl.trim();
@@ -785,8 +867,22 @@ function ConnectionEditor({
         else delete next.accountId;
         if (credentialRef.trim()) next.credentialRef = credentialRef.trim();
         else delete next.credentialRef;
+        if (clientId.trim()) next.clientId = clientId.trim();
+        else delete next.clientId;
         if (quoteAsset.trim()) next.quoteAsset = quoteAsset.trim().toUpperCase();
         else delete next.quoteAsset;
+      }
+      const spec = credentialSpec(connection.kind);
+      if (connection.kind !== "mt5" && spec) {
+        const directCredential = buildCredentialValue(spec, credentialParts);
+        if (directCredential) {
+          await saveBrokerSecret(brokerSecretName(connection.id), directCredential);
+          next[spec.target] = brokerSecretRef(connection.id);
+          setCredentialParts({});
+        }
+      }
+      if (connection.kind === "dhan" && !clientId.trim()) {
+        throw new Error("Enter the Dhan client ID.");
       }
       const magicNumber = Number(magic);
       const marginNumber = Number(maxMargin);
@@ -842,6 +938,18 @@ function ConnectionEditor({
             setMode={setMode}
             terminalPath={terminalPath}
             setTerminalPath={setTerminalPath}
+            login={mt5Login}
+            setLogin={setMt5Login}
+            server={mt5Server}
+            setServer={setMt5Server}
+            password={mt5Password}
+            setPassword={setMt5Password}
+            passwordSaved={Boolean(config.credentialRef)}
+            clientId={clientId}
+            setClientId={setClientId}
+            credentialParts={credentialParts}
+            setCredentialPart={setCredentialPart}
+            credentialSaved={Boolean(config.credentialRef || config.bridgeSecretRef)}
             bridgeUrl={bridgeUrl}
             setBridgeUrl={setBridgeUrl}
             bridgeSecretRef={bridgeSecretRef}

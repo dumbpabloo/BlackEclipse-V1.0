@@ -188,6 +188,15 @@ export class SessionManager {
     return this.state(session);
   }
 
+  async resetAll(sessionId: string): Promise<SessionState> {
+    const session = this.getSession(sessionId);
+    const hasEdits = [...session.targets.values()].some((target) => target.edits.length > 0);
+    if (!hasEdits) return this.state(session);
+    this.pushHistory(session, 'reset all edits');
+    for (const target of session.targets.values()) target.edits = [];
+    return this.state(session);
+  }
+
   async resetActive(sessionId: string): Promise<SessionState> {
     const session = this.getSession(sessionId);
     const activeKey = session.activeKey;

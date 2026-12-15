@@ -292,7 +292,8 @@ export function buildTargetModel(args: {
     ? splitClasses(twMerge(sites.flatMap((site) => site.classes).join(' ')))
     : splitClasses(incoming.classes.join(' '));
 
-  const tag = record.tag;
+  // Prefer the real rendered DOM tag for the inspector badge and guardrails (ButtonPrimitive → button).
+  const tag = incoming.tag || record.tag;
   const siteSummary = siteKind === 'cva'
     ? `${record.componentName ?? 'Component'} cva variants${context?.variant ? ` · ${context.variant}` : ''}${context?.size ? ` · ${context.size}` : ''}`
     : siteKind === 'cn'
@@ -310,6 +311,7 @@ export function buildTargetModel(args: {
     line: record.line,
     column: record.column,
     componentName: record.componentName,
+    displayName: incoming.displayName || record.componentName || tag.charAt(0).toUpperCase() + tag.slice(1),
     owners: record.owners,
     siteKind,
     siteSummary,

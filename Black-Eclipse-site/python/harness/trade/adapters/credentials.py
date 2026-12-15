@@ -31,6 +31,40 @@ def validate_http_url(raw: str, *, code: str, label: str) -> str:
     return text
 
 
+def _resolve_vault_secret(name: str) -> Optional[str]:
+    """Read a named secret from the front door's encrypted vault over loopback.
+
+    `secret://vault/<name>` refs live in the JDDS-encrypted vault (the one the
+    Settings forms write); the Python runtime fetches the value through the same
+    authenticated read-only data bridge MCP secrets use. The value is returned
+    only to the adapter and is never logged or echoed.
+    """
+    import json  # noqa: PLC0415
+    import urllib.request  # noqa: PLC0415
+
+    base = (
+        os.environ.get("HARNESS_CALLBACK_URL")
+        or f"http://127.0.0.1:{os.environ.get('PORT', '3000')}"
+    ).strip().rstrip("/")
+    token = os.environ.get("CRON_SECRET") or os.environ.get("HARNESS_CALLBACK_TOKEN") or ""
+    body = json.dumps({
+        "capability": "broker_secret_resolve",
+        "params": {"name": name},
+    }).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(
+        f"{base}/api/harness/data", data=body, headers=headers, method="POST"
+    )
+    with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310 - loopback
+        payload = json.loads(response.read().decode("utf-8"))
+    if not isinstance(payload, dict) or payload.get("status") != "OK":
+        return None
+    value = payload.get("value")
+    return str(value) if value is not None else None
+
+
 def resolve_secret_value(
     ref: str,
     *,
@@ -40,6 +74,21 @@ def resolve_secret_value(
     raw = str(ref or "").strip()
     if not raw:
         return None
+    if raw.startswith("secret://vault/"):
+        name = raw[len("secret://vault/"):].strip()
+        try:
+            value = _resolve_vault_secret(name)
+        except Exception as exc:  # noqa: BLE001 - a missing secret is a named refusal
+            raise AdapterUnavailable(
+                code,
+                f"the {label} reference {raw!r} could not be resolved",
+            ) from exc
+        if value is None:
+            raise AdapterUnavailable(
+                code,
+                f"the {label} reference {raw!r} could not be resolved",
+            )
+        return value
     if raw.startswith("secret://"):
         try:
             from ...security.secrets import build_default_secrets_manager
