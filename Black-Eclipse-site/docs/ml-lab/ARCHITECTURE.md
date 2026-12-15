@@ -1,7 +1,7 @@
 ---
 title: ML Research Lab — Architecture and Operations
 status: Current
-last-verified: 2026-12-06
+last-verified: 2026-12-15
 ---
 
 # ML Research Lab
@@ -74,7 +74,11 @@ carrying `schemaVersion` (`CONTRACT_SCHEMA_VERSION`) and `ML_ENGINE_VERSION`.
    holdout is never used for selection.
 6. **No fabrication.** An unavailable optional library raises
    `MODEL_UNAVAILABLE`; a metric that cannot be computed returns `null`; the
-   quality engine blocks critical findings.
+   quality engine blocks critical findings before any experiment/run row is
+   created (`DATA_QUALITY_BLOCKED`, naming the critical findings). Registered
+   model inference verifies the artifact hash and validates the input matrix
+   schema (feature count, finite values) with a typed `INVALID_INPUT` instead of
+   broadcasting or returning NaN.
 
 ## Data provenance
 

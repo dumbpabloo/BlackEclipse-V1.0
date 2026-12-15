@@ -147,4 +147,26 @@ def evaluate_quality(
     }
 
 
-__all__ = ["evaluate_quality", "CRITICAL", "WARNING", "INFO"]
+__all__ = ["evaluate_quality", "assert_dataset_trainable", "CRITICAL", "WARNING", "INFO"]
+
+
+def assert_dataset_trainable(manifest: Any) -> None:
+    """Critical quality findings block training before any run row is created."""
+    from .models import MLError
+
+    quality = (manifest or {}).get("quality") or {}
+    if not isinstance(quality, dict) or quality.get("ok") is not False:
+        return
+    critical = [
+        finding for finding in (quality.get("findings") or [])
+        if str(finding.get("severity") or "") == "critical"
+    ]
+    detail = "; ".join(
+        str(finding.get("message") or finding.get("code") or "critical finding")
+        for finding in critical
+    ) or "critical dataset quality findings"
+    raise MLError(
+        "DATA_QUALITY_BLOCKED",
+        f"the dataset version has critical quality findings and cannot be trained: {detail}",
+        422,
+    )
