@@ -1,5 +1,5 @@
 {
-  "digest": "8f7182dfbde7ea50",
+  "digest": "237f3ef9e1e44a32",
   "manifestVersion": "1",
   "toolCount": 1175,
   "tools": [
@@ -1294,7 +1294,7 @@
     },
     {
       "deprecated": false,
-      "description": "Create a persistent autonomous bot (a scheduled agent) that runs in the background even after the browser closes. Set triggerType to manual, one_time, interval, cron, event, condition or webhook; provide objective; optionally name, agentId (any installed preset), description, state, workspaceRoot, autonomy, and the execution, retry, concurrency, limits, delivery and permissions blocks the Bots UI also exposes. A bot gets the SAME tool surface as an interactive turn of its agent.",
+      "description": "Create a persistent autonomous bot (a scheduled agent) that runs in the background even after the browser closes. Set triggerType to manual, one_time, interval, cron, event, condition or webhook; provide objective; optionally name, agentId (any installed preset), description, state, workspaceRoot, autonomy, and the execution, retry, concurrency, limits, delivery and permissions blocks the Bots UI also exposes. For a strategy trading bot (actionType='run_strategy'): pass mode='demo' with connectionId, symbols, timeframe, stopLossPoints and a positive maxMarginPerOrder to create a WORKING demo bot — the tool asks the operator, in this chat, to approve the strategy version and the demo trading mandate (single-use bot_authority card), then prepares the trial/mandate/consent and activates it. mode='shadow' prepares a shadow trial; mode='live' is refused for a new bot (raise tier after a scored record). A bot gets the SAME tool surface as an interactive turn of its agent.",
       "effect": "external_action",
       "inputSchema": {
         "properties": {
@@ -1335,6 +1335,10 @@
           },
           "conditionExpression": {
             "description": "Deterministic condition for a condition trigger.",
+            "type": "string"
+          },
+          "connectionId": {
+            "description": "Broker connection id for a demo strategy bot (optional when exactly one demo connection exists).",
             "type": "string"
           },
           "cron": {
@@ -1496,6 +1500,26 @@
             },
             "type": "object"
           },
+          "maxMarginPerOrder": {
+            "description": "Positive margin cap per order for a demo mandate (required for mode='demo').",
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxOrdersPerDay": {
+            "description": "Daily order cap for a strategy trading bot (clamped to the authority band).",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "mode": {
+            "description": "Trading mode for a run_strategy bot. 'demo' asks the operator for the strategy+trading permission in-chat and prepares a working L1 demo bot; 'shadow' prepares only evaluation; 'live' is refused for a new bot.",
+            "enum": [
+              "shadow",
+              "demo",
+              "live"
+            ],
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -1573,8 +1597,11 @@
             "type": "string"
           },
           "strategyVersion": {
-            "description": "Strategy version number (default 1).",
-            "type": "integer"
+            "description": "Strategy version (e.g. '1.0.0' or 1; default 1).",
+            "type": [
+              "string",
+              "integer"
+            ]
           },
           "symbols": {
             "description": "Symbols for a run_strategy trading bot (e.g. ['EURUSD']).",
