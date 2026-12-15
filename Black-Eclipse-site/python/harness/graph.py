@@ -1784,6 +1784,9 @@ async def execute_run(
         if surface_resolution.allowed is not None
         else None
     )
+    if request.allowedTools is not None:
+        _req_tools = {str(t) for t in request.allowedTools}
+        allowed = (allowed & _req_tools) if allowed is not None else _req_tools
     # Trade surface first; a quantitative turn then gets the data/compute surface.
     disclosure_plan = None
     # The bridge surface is the FINAL resolved surface BEFORE disclosure: a tool
