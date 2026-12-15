@@ -106,15 +106,13 @@ class _Definition:
 
 
 class _Service:
-    def __init__(self, *, store: _Store | None = None, brokers: _Brokers | None = None,
-                 raise_on_prepare: bool = False) -> None:
+    def __init__(self, *, store: _Store | None = None, brokers: _Brokers | None = None) -> None:
         self.created: dict[str, Any] | None = None
         self.updates: list[dict[str, Any]] = []
         self.attached: list[dict[str, Any]] = []
         self.enabled: list[str] = []
         self.deleted: list[str] = []
         self._definition: _Definition | None = None
-        self.raise_on_prepare = raise_on_prepare
         self._service = SimpleNamespace(quant_store=store, brokers=brokers)
 
     def create(self, payload: dict[str, Any], *, created_by: str | None = None) -> _Definition:
@@ -134,8 +132,6 @@ class _Service:
 
     def attach_trading(self, bot_id: str, *, trial_id: str, consent: Any,
                        config_patch: dict[str, Any] | None = None) -> _Definition:
-        if self.raise_on_prepare:
-            raise RuntimeError("prepare exploded")
         self.attached.append({
             "botId": bot_id, "trialId": trial_id, "consent": consent,
             "configPatch": config_patch,
