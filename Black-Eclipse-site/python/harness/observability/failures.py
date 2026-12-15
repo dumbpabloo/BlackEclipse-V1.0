@@ -69,6 +69,8 @@ _BY_CODE: dict[str, str] = {
     "DEPTH_EXCEEDED": "budget",
     "CHILD_LIMIT": "budget",
     "TOKEN_BUDGET_EXCEEDED": "budget",
+    "TRUNCATED": "budget",
+    "TRADE_NOT_ATTEMPTED": "policy",
     # policy / safety
     "TOOL_FORBIDDEN": "policy",
     "POLICY_DENIED": "policy",

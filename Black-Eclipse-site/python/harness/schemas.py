@@ -33,6 +33,13 @@ HarnessErrorCode = Literal[
     "TOOL_ERROR",
     "MAX_STEPS_EXCEEDED",
     "TOOL_BUDGET_EXCEEDED",
+    # Final-answer settlement: an unfinished answer is failed honestly rather
+    # than persisted as completed. These codes reach `RunResult.error`, so they
+    # must be valid wire codes or reporting the failure raises a validation
+    # error and masks the real outcome (observed on GX-4 in live bot QA).
+    "TRUNCATED",
+    "TOKEN_BUDGET_EXCEEDED",
+    "TRADE_NOT_ATTEMPTED",
     "CHECKPOINT_NOT_FOUND",
     "RESUME_CONFLICT",
     "CANCELLED",
@@ -45,6 +52,8 @@ HarnessErrorCode = Literal[
     "GUARDRAIL_TOOL_REQUIRED",
     "GUARDRAIL_CITATION_MISSING",
     "GUARDRAIL_ANSWER_TOO_LONG",
+    "GUARDRAIL_FABRICATED_URL",
+    "GUARDRAIL_NUMBER_WITHOUT_SOURCE",
     "INTERNAL_ERROR",
 ]
 

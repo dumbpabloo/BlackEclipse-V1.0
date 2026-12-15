@@ -34,7 +34,7 @@ function BootScreen({ failed, onRetry }: { failed: boolean; onRetry: () => void 
     <div className="flex h-full items-center justify-center bg-studio-bg p-6">
       <div className="w-full max-w-[390px] rounded-2xl border border-studio-border bg-studio-panel p-6 text-center shadow-2xl">
         <div className="mb-3 flex justify-center">
-          <BrandMark />
+          <BrandMark spin />
         </div>
         <h1 className="text-[15px] font-semibold text-studio-text">Eclipse Component Studio</h1>
         {failed ? (
@@ -48,10 +48,7 @@ function BootScreen({ failed, onRetry }: { failed: boolean; onRetry: () => void 
             </button>
           </>
         ) : (
-          <div className="mt-4 flex flex-col items-center gap-2.5">
-            <Spinner size={20} />
-            <p className="text-[11.5px] text-studio-muted">Indexing Eclipse UI and starting the real-component preview…</p>
-          </div>
+          <p className="mt-2 text-[11.5px] leading-relaxed text-studio-muted">Indexing Eclipse UI and starting the real-component preview...</p>
         )}
       </div>
     </div>
@@ -148,9 +145,26 @@ export default function App() {
   const view = useStudio((s) => s.view);
   const bootstrap = useStudio((s) => s.bootstrap);
 
+  const refreshCatalog = useStudio((s) => s.refreshCatalog);
+
   React.useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  React.useEffect(() => {
+    const poll = () => void refreshCatalog();
+    const timer = window.setInterval(poll, 2500);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') poll();
+    };
+    window.addEventListener('focus', poll);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', poll);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [refreshCatalog]);
 
   React.useEffect(() => {
     const onMessage = (event: MessageEvent) => {

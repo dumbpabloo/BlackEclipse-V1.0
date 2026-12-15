@@ -110,6 +110,8 @@ export interface TargetInfo {
   line: number;
   column: number;
   componentName: string | null;
+  /** Friendly DOM-derived name shown in the Inspector (e.g. "Card Header", "Button"). */
+  displayName?: string;
   owners: string[];
   siteKind: 'literal' | 'cn' | 'cva' | 'unsupported';
   siteSummary: string;
@@ -193,6 +195,7 @@ export interface IncomingTarget {
   classes: string[];
   tag: string;
   text?: string;
+  displayName?: string;
   ecsContext?: Record<string, string> | null;
 }
 

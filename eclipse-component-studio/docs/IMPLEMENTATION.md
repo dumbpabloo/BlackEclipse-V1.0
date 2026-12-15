@@ -8,7 +8,7 @@
 > Where earlier sections below describe the old sidebar "Components tab" or the
 > old test/verify counts, **§8 and §10 are authoritative**: Library is the default
 > page, the sidebar is navigation only, all 854 cards render on the page with
-> batch-rendered real previews, tests are 7 files / 50 tests, and `pnpm verify`
+> batch-rendered real previews, tests are 7 files / 51 tests, and `pnpm verify`
 > is 39/39.
 
 ## 1. What shipped
@@ -590,3 +590,294 @@ Copy CSS can reflect the real rendered style.
 - `pnpm verify` still **39/39**.
 - `pnpm build` passed — **391.93 kB JS / 55.48 kB CSS** (108.93 / 10.19 kB
   gzip); release Tauri exe rebuilt with the embedded UI.
+
+## 12. QA fixes — names, loading speed, live edit reflection (2026-12-15)
+
+### 12.1 Proper element names
+
+- `preview/babel-anchor-plugin.cjs` now stamps two preview-only attributes on
+  Eclipse JSX: `data-ecs-component` on capitalized component usages (Button,
+  CardHeader, StatTile…) and `data-ecs-owner` from the enclosing function/
+  class name on every JSX element. Neither is ever written to Eclipse source.
+- `preview/runtime.ts` `friendlyElementName()` resolves a human label with this
+  priority: `data-slot` humanized (`select-trigger` → Select Trigger) →
+  `data-ecs-component` → semantic class (`glass-card` → Glass Card,
+  `glass-card-subtle` → Glass Card Subtle, `tab-bar-*` → Tab Bar) →
+  `aria-label`/`title` → ARIA role map → semantic HTML tag map (`button` →
+  Button, `h4` → Heading 4, `td` → Cell, `table` → Table) → `<Owner> Container/
+  Text` for generic `div`/`span`/`p`. `layerLabel()` and the selection overlay
+  use it; `targetOf()` now sends `displayName`.
+- `shared/types.ts` adds `displayName` to `IncomingTarget` and `TargetInfo`;
+  `engine/source.ts` stores it and now uses the **rendered DOM tag**
+  (`incoming.tag`, e.g. `button`, `td`) for `TargetInfo.tag` instead of the
+  source JSX alias (`ButtonPrimitive`), which also improves guardrails
+  (`tag === 'button'`).
+- Inspector header shows `displayName` + DOM tag badge + owning component badge
+  when different; ChangesDrawer target list uses `displayName`; LayersPanel rows
+  render name in normal sans type with the text snippet beside it.
+
+### 12.2 Loading speed
+
+- **Desktop launch:** `scripts/launch-window.mjs` opens the release window
+  immediately after spawning preview/engine and passes `ECS_SERVICES_MANAGED=1`;
+  `src-tauri/src/lib.rs` skips its own `ensure_services()` when that flag is set
+  (so no duplicate engine race). `store.bootstrap()` now loops up to 60 attempts
+  at 300 ms for transient connection errors, keeping the BootScreen visible
+  until health/catalog succeed. Preview Vite in the launcher no longer gets
+  `--force`, preserving its optimized React dependency cache. Cold shortcut
+  launch: window in **0.23 s** vs ~5.1 s before.
+- **Preview boot:** `preview/main.tsx` removed `React.StrictMode` from both
+  component and scenario routes; `ComponentWorkbench` accepts `onStageReady`
+  and main starts `initRuntime` only once the stage reaches its first painted
+  state (or explicit error), so the loading overlay lasts through the real
+  module import instead of racing it. This also avoids double dev effects/dynamic
+  imports.
+- **Module graph prefetch (`engine/module-prefetch.ts`):** a ring of up to 4
+  loopback HTTP workers fetches `/@fs/...` module responses from preview Vite,
+  parses emitted static/dynamic import specifiers (skipping `/@vite/client`,
+  `/@react-refresh`, prebundled `.vite/deps`, non-JS and HTML proxies), and
+  recursively warms their transforms. Two priority queues keep user requests
+  ahead of background work; high-priority `POST /api/prefetch` is fired on card
+  `pointerenter`/`focus` (GalleryCard), inside `loadComponent`, and engine
+  warms the top 16 popular files (low priority) 2.5 s after open (built URLs seen
+  capped at 8 000 / low 2 600). Failures remove the URL from the seen set for retry.
+- **Watcher + catalog live refresh:** `engine/server.ts` watches
+  `siteRoot/src` recursively (`fs.watch`, 900 ms debounce, `.ts/.tsx/.js/.jsx/
+  .css/.json`). `quietReindex()` re-indexes, resets prefetch, bumps warm tokens
+  and refreshes thumbnails/catalog without clearing active sessions. Studio's
+  App polls `store.refreshCatalog()` every 2.5 s and on focus/visibilitychange;
+  when `/api/project` reports a new fingerprint it reloads `/api/catalog` and
+  updates index/components/scenarios, which changes card thumbnail URLs
+  (`&v=<fingerprint>`).
+- **Reload preview bug fixed:** Canvas previously called `loadScenario` for
+  component sessions, producing `?scenario=component:...` → "Preview scenario
+  not found". New `store.reloadActive()` reloads the current component through
+  `loadComponent` (new `t` cache-busted iframe + fresh session) or the current
+  scenario. Verified reload on Markdown returns in 381 ms with no missing route.
+
+### 12.3 Live edit reliability
+
+- Session mutation ordering: `store.ts` now serializes `selectTarget`,
+  `editActive`, `applyStyleEdits`, `undo`, `redo`, and `resetActive` through a
+  single promise chain (`enqueueSessionTask`) and drops responses whose session
+  id no longer matches. This prevents a fast select→edit or rapid multi-field
+  edit from having an earlier response overwrite the newer session state /
+  preview sync.
+- QA checks against the real app: dev Label edits for padding, font size, font
+  style, decoration, background token, gradient image, border style, custom
+  shadow, text-shadow preset/custom, blur, opacity, position, top and z-index all
+  reflected in computed styles (110–130 ms each); rapid padding 18 px + font size
+  17 px on Button both landed (`18px` / `17px`, `Changes 2`); production UI
+  served by the release engine (`:4317`) reflected a root padding edit `0px →
+  22px` on DataTableBlock with zero page errors. `reload preview` verified; source
+  edits reload after external changes via Vite HMR + watcher/poll.
+
+### 12.4 Verification
+
+- `pnpm typecheck` passed.
+- `pnpm test` **7 files / 50 tests passed**.
+- `pnpm verify` **39/39** (selector for the Glass Atelier Layers row updated from
+  `section.glass-card` to `Glass Card`).
+- `pnpm build` passed — 4,590 modules; **394.16 kB JS / 56.33 kB CSS**
+  (109.64 / 10.37 kB gzip); release Tauri exe rebuilt.
+- Cold shortcut launch: window appears **~0.23 s**; engine health reachable and
+  Library rendered afterwards without duplicates (`ports 4317,4319` only).
+- Production QA on release engine UI via Playwright: Library interactive 1.3 s,
+  854 cards; DataTableBlock cold open 1.4 s; Layers `Container`, `Heading 4`,
+  `Glass Card Subtle`, `Table`, `Cell`; root edit reflected; zero errors.
+- Dev cold-open timings after prefetch: Markdown 764–937 ms (was 1805 ms),
+  DataTableBlock 222 ms after hover, Button 202 ms, Label 285 ms.
+
+## 13. Terminal-free launch, single spinner logo, proper desktop spinner icon — 2026-12-15
+
+### 13.1 No terminal window on launch
+
+- `scripts/run-hidden.vbs` (new) takes a command + args, quotes them for Windows,
+  and calls `WScript.Shell.Run cmd, 0, False` (SW_HIDE), exiting immediately.
+- `scripts/launch-window.mjs` `startDetached()` now, on Windows, starts
+  `wscript.exe //B //Nologo scripts/run-hidden.vbs <node> <args…>` via
+  `spawnSync` (waiting ~70–80 ms for the helper to spawn the hidden service and
+  exit) instead of `spawn(..., detached: true)`. The previous detached console
+  spawn created a visible console window for the preview/engine node processes.
+  A plain unref'd `wscript` child also proved to die before running when the
+  launcher exited, hence the brief synchronous wait.
+- The Tauri GUI executable is still spawned directly with `windowsHide: true`
+  (no SW_HIDE helper, so its window is not hidden). Release env flag
+  `ECS_SERVICES_MANAGED=1` prevents duplicate services.
+- Verified by launching the Desktop shortcut with services stopped:
+  `launch.log` shows `started preview (hidden)` / `started engine (hidden)` /
+  `opened eclipse-component-studio.exe`; ports 4317 + 4319 came up; Win32
+  `EnumWindows` visible-window scan lists only `Tauri Window | Eclipse Component
+  Studio` — no console, node, cmd or wscript windows.
+
+### 13.2 Boot/loading screen shows one spinning logo
+
+- `BrandMark` (`src/components/TopBar.tsx`) gained an optional `spin` prop that
+  adds `.brand-mark-spin` (CSS `brand-spin` 1.35 s linear infinite, transform
+  origin 50% 50%, defined in `src/styles.css`).
+- `BootScreen` (`src/App.tsx`) now renders `<BrandMark spin />` and **removed the
+  second `<Spinner size={20} />`**; the loading text sits below one logo.
+- Verified by blocking `/api/**` so the production UI stays on BootScreen:
+  `{spinMarks: 1, svgs: 1, spinningEls: ["brand-mark-spin"]}` and body text
+  `Eclipse Component Studio | Indexing Eclipse UI and starting the real-component
+  preview...`.
+
+### 13.3 Proper spinning desktop/taskbar icon
+
+- `scripts/make-spin-icons.mjs` previously rendered a bare transparent lime arc
+  on transparent 16 frames (~10 fps), visually different from the static app icon
+  and choppy. It now renders **24 frames** at 64×64 matching `icons/icon.png` /
+  `icon.ico`: dark `#0b0d10` rounded-square tile with subtle border, inner grey
+  ring, lime arc + orbiting dot rotating 15°/frame; stale frame files ≥24 are
+  removed.
+- `src-tauri/src/lib.rs` embeds all 24 frames (`SPIN_FRAMES: [&[u8]; 24]`) and
+  the spinner thread sleeps `45 ms` (~22 fps) updating both tray and window/
+  taskbar icon. Release exe rebuilt with the new embedded frames.
+
+### 13.4 Verification
+
+- `pnpm typecheck` passed; `pnpm test` **7 files / 50 tests passed**.
+- `pnpm build` passed — 4,590 modules, **394.14 kB JS / 56.49 kB CSS**
+  (109.66 / 10.42 kB gzip); release Tauri exe rebuilt (`cargo build --release
+  --features custom-protocol`).
+- Shortcut cold launch: window opened ~0.2 s after launch request, services
+  started hidden, health `{ok:true, projectOpen:true, thumbnailMode:"playwright"}`,
+  visible windows only Tauri; BootScreen one spinning BrandMark verified; new
+  24-frame spin PNGs inspected (dark tile + inner ring + lime arc/dot).
+
+## 14. Live edit overrides, white Button text, Random mode + Reset all — 2026-12-15
+
+### 14.1 Root cause of hidden edits and white button text
+
+Eclipse's `globals.css` contains a legacy pill rule:
+`.btn-pill, button.bg-primary:not(.screener-tab):not(.filter-toggle), a.bg-primary`
+and its `.dark` variant with `background`, `color: #ffffff`, `border-radius:
+9999px`, `border`, `box-shadow`, `transition` all `!important`. Because every
+Tailwind utility is an unprefixed class and the legacy selector is more specific,
+it overrode the Base UI `Button` default variant (`bg-primary
+text-primary-foreground`, meant to be lime with dark text), producing dark pills
+with **white text**. It also swallowed Inspector background/text-color/border/
+radius edits on any button using `bg-primary`. Worse, the engine's
+`compilePreviewCss` compiles all of Eclipse `globals.css` into the per-session
+`#ecs-generated-css` sheet; even if the initial Vite sheet was sanitized, the
+first edit reinserted the legacy rule.
+
+### 14.2 Fixes
+
+- `preview/runtime.ts` `sanitizeLegacyEclipseCss()` walks same-origin
+  `document.styleSheets` recursively, strips only selector-list entries targeting
+  generic `button.bg-primary` / `a.bg-primary` (keeping `.btn-pill` itself), and
+  deletes the rule if nothing remains. It runs in `preview/main.tsx boot()`, 60 ms
+  later, in `initRuntime()`, and immediately after every `#ecs-generated-css`
+  update in `ecs:apply-css`. Preview-only; Eclipse source is untouched.
+- `src/styles-css.ts` new `editsToInlineStyle(edits)` converts every base
+  (non-variant) `EditSpec` into CSS declarations (`padding-*`, `color`,
+  `background-color`, `background-image`, `border-*`, `border-*-radius`,
+  `box-shadow` preset via `var(--shadow-*)` or raw CSS, `filter`/`backdrop-filter`
+  blur, opacity decimal, position/offsets/z-index, flex/grid, typography, etc.;
+  color tokens map to `var(--token)` with `/NN` → `color-mix`, blank edits and
+  variant edits skipped).
+- `store.syncPreview()` attaches the per-target inline style map to each
+  `ecs:apply-classes` instruction; runtime applies them with
+  `style.setProperty(prop, value, 'important')`, tracks applied keys per element
+  (WeakMap), clears old keys on re-apply, and persists them in
+  `pendingClassByAnchor` for restored/reloaded previews. Inline important beats
+  any stylesheet important rule, so Inspector changes always show even if future
+  global CSS has overrides.
+- Button text explanation/fix: after sanitizer, default Button computes
+  `background-color: rgb(180, 255, 66)` / `color: oklch(0 0 0)` / `border-radius:
+  9.6px`; outline/ghost/secondary still inherit `--foreground` (near-white) in
+  dark mode as defined by Eclipse's tokens. If the real Eclipse app still shows
+  the legacy white-on-dark pill for buttons, the legacy `button.bg-primary`
+  selector in Eclipse `globals.css` must be scoped/removed there; Studio leaves
+  Eclipse source read-only.
+
+### 14.3 Random mode and Reset all
+
+- `store.openRandomComponent()` picks a random deduped component from the live
+  catalog excluding the current one, notifies, and calls `openComponent()` so the
+  existing pending-edit confirmation applies. Wired to a new **Random** item in
+  the Sidebar (expanded + collapsed), a **Random** toolbar button in Library,
+  and the TopBar shuffle icon in the editor.
+- `SessionManager.resetAll()` + `POST /api/session/:id/resetall` clear edits on
+  every target in one history step (`reset all edits`); `store.resetAllEdits()`
+  is queued through the session mutation chain, syncs preview, and notifies
+  success. Wired to the TopBar trash IconButton `Reset all edits in this preview`
+  (disabled with zero edits). Per-target Reset stays in the Inspector.
+
+### 14.4 Verification
+
+- `pnpm typecheck` passed; `pnpm test` **7 files / 51 tests passed** (new inline
+  `editsToInlineStyle` case in `tests/styles-css.test.ts`).
+- Browser QA (dev, real Button story): default Button computed black-on-lime and
+  9.6 px radius after sanitizer; Inspector text-color edit → computed
+  `rgb(255, 0, 0)` with inline `color: rgb(255, 0, 0) !important`; background
+  edit → `rgb(0, 0, 255)` with inline `background-color: rgb(0, 0, 255)
+  !important`; second target padding edit → `Changes 3`; **Reset all** click →
+  `Changes 0`, inline styles cleared and Button computed back to `oklch(0 0 0)`
+  on `rgb(180, 255, 66)`; **Random** click from Sidebar opened a random component
+  editor (`RiskWidget · Component editor`, Back button present) with zero page
+  errors.
+- `pnpm verify` **39/39** after updating its component count assertion to be
+  dynamic (`850 of 850` in the concurrently edited checkout) and giving the Glass
+  Atelier Layers row a 12 s wait.
+- `pnpm build` passed — 4,590 modules, **410.44 kB JS / 56.55 kB CSS**
+  (113.24 / 10.46 kB gzip); release Tauri exe rebuilt (`cargo build --release
+  --features custom-protocol`).
+
+## 15. Color editing clarity + overlap fixes — 2026-12-15
+
+### 15.1 Color editing
+
+- Root QA finding: token/custom color edits already reached the preview, but the
+  old `ColorField` showed only a token `<select>` plus an unlabeled native
+  swatch whose displayed hex fell back to `#000000` for `oklch(...)` computed
+  colors; there was no visible value or typed-color input, so it was unclear
+  which control changed text/background/border color. Nested child elements with
+  their own `text-*` utilities also keep their own color when a parent's color is
+  edited (select the child via preview or Layers to recolor it).
+- Reworked `ColorField` (`Inspector.tsx`):
+  - Row 1: label + token select (unchanged semantics).
+  - Row 2: native color swatch + visible monospace **CSS color input**
+    (`aria-label="<Label> hex value"`), placeholder `#rrggbb / rgb(...) /
+    oklch(...)`, plus a `custom` hint. The swatch commits on both `onInput` and
+    `onChange` with a `lastSent` ref dedupe; the text field commits on blur/Enter,
+    auto-prefixes bare 3/6-digit hex with `#`, validates with `CSS.supports`, and
+    resets invalid text to the current hex.
+  - `parseToHex` + canvas `fillStyle` fallback resolve `oklch()`/`hsl()`/named
+    computed colors to a real hex for the swatch.
+- Verified live edits: text `#ff8800` → computed `rgb(255, 136, 0)` with inline
+  `color: rgb(255, 136, 0) !important`; background `rgb(10, 20, 30)` → computed
+  `rgb(10, 20, 30)`; then token `primary` → computed `rgb(180, 255, 66)` with
+  inline `color: var(--primary) !important`.
+
+### 15.2 Overlapping UI fixes
+
+- TopBar (`TopBar.tsx`): changed from `flex` to
+  `grid grid-cols-[minmax(0,1fr)_auto_auto]` with a fixed auto-width center group
+  and right-aligned right group so controls cannot overlap when the window is
+  narrow. Responsive compaction: Back label hidden below 1500 px viewport
+  (icon retains `Back to Library` title), width selector + fit button hidden
+  below 1320 px (Canvas meta still shows width/scale), 1700 px-only telemetry
+  hint; width selector compacted to 124 px with short labels; Layers label still
+  visible at 1480 px for tests. Measured pairwise overlap count among visible
+  header buttons/selects: **0 at 1480×920 and 0 at 1180×720** (previously
+  checkerboard/undo and inspect/interact controls overlapped and `Review & copy`
+  clipped).
+- Inspector target header: left block `min-w-0 flex-1`, name row
+  `flex-wrap gap-1.5` with truncating name span so long display names + tag +
+  component + variant badges wrap instead of overflowing into the Editable/
+  edits column.
+- Layers reliability: `store.setLayersOpen(true)` now posts `ecs:refresh-layers`
+  to the preview; runtime `initRuntime` installs a debounced (60 ms)
+  `MutationObserver` on `document.body` childList changes to publish fresh
+  layers when async scenario/component children mount. `pnpm verify` back to
+  39/39 (previous intermittent timeout on the `Glass Card` Layers row during
+  asynchronous scenario rendering).
+
+### 15.3 Verification
+
+- `pnpm typecheck` passed; `pnpm test` **7 files / 51 tests passed**;
+  `pnpm verify` **39/39**.
+- `pnpm build` passed — 4,590 modules, **412.24 kB JS / 56.91 kB CSS**
+  (113.79 / 10.53 kB gzip); release Tauri exe rebuilt.

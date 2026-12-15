@@ -118,7 +118,7 @@ export function ChangesDrawer() {
                   <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-studio-border bg-studio-raised font-mono-ui text-[9.5px] text-studio-accent">{target.edits.length}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-[11px] font-medium text-studio-text">{target.info.componentName ?? target.info.tag}</span>
+                      <span className="text-[11px] font-medium text-studio-text">{target.info.displayName ?? target.info.componentName ?? target.info.tag}</span>
                       <span className="font-mono-ui text-[9.5px] text-studio-dim">{target.info.file.replace('src/components/', '')}:{target.info.line}</span>
                       <span className="text-[10px] text-studio-dim">· {target.info.siteSummary}</span>
                     </div>
