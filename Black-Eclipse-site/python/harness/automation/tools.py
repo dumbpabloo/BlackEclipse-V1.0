@@ -439,6 +439,84 @@ async def _approve_execution_authority(
     return False
 
 
+def _trading_summary(
+    *, name: str, strategy_id: str, version: str, symbols: list[str],
+    connection_label: str, max_margin: float, max_orders: int,
+) -> str:
+    return (
+        f"Create and prepare a DEMO trading bot '{name}': strategy {strategy_id} "
+        f"v{version} on {', '.join(symbols)} via {connection_label}. Approving records "
+        "the operator's approval of this strategy version, grants execution tier L1 "
+        "(demo only — no live money), and creates a bot-pinned demo mandate and standing "
+        f"consent (maxMarginPerOrder={max_margin:g}, maxOrdersPerDay={max_orders})."
+    )
+
+
+async def _approve_trading_setup(ctx: ToolContext, summary: str) -> tuple[Optional[str], bool]:
+    """Ask for the operator's trading permission IN the creation turn.
+
+    Reuses the existing single-use `bot_authority` approval kind (digest-bound,
+    consumed exactly once). Without an approvals store (tests/zero-config local
+    runs) a demo trading bot is refused, never silently prepared.
+    """
+    approvals = getattr(ctx, "approvals", None)
+    if approvals is None:
+        return None, False
+    import hashlib  # noqa: PLC0415
+
+    digest = hashlib.sha256(summary.encode("utf-8")).hexdigest()
+    key = f"{getattr(ctx, 'run_id', '') or 'bot'}:create"
+    kind = "bot_authority"
+    try:
+        claimed = approvals.consume_kind(kind=kind, request_key=key, digest=digest)
+        if claimed is not None:
+            return str(claimed.get("id") or "") or None, True
+        pending = approvals.request_kind(
+            kind=kind, request_key=key, digest=digest,
+            effect="external_action", run_id=key,
+            action_summary=summary, risk="high",
+        )
+    except Exception:  # noqa: BLE001 - a store error is a refusal, never a bypass
+        return None, False
+    try:
+        from ..code.events import emit_code_event  # noqa: PLC0415
+
+        await emit_code_event(ctx, "approval.requested", {
+            "approvalId": (pending or {}).get("id"),
+            "kind": kind,
+            "title": "Allow a demo trading bot",
+            "summary": summary,
+            "effect": "external_action",
+            "risk": "high",
+        })
+    except Exception:  # noqa: BLE001
+        pass
+    if pending is not None:
+        try:
+            from ..mcp.approvals import pause_for_decision  # noqa: PLC0415
+
+            if await pause_for_decision(
+                approvals, ctx, pending.get("id"),
+                lambda: approvals.consume_kind(kind=kind, request_key=key, digest=digest),
+                emitter=getattr(ctx, "emitter", None), digest=digest,
+                event_type="bot.authority.approved",
+                approved_payload={"kind": kind, "summary": summary},
+            ):
+                return str(pending.get("id") or "") or None, True
+        except Exception:  # noqa: BLE001
+            pass
+    return None, False
+
+
+def _strategy_version(raw: Any) -> Any:
+    if raw is None or raw == "":
+        return 1
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return str(raw)
+
+
 async def _create(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
     service = _require_service()
     objective = str(args.get("objective") or "").strip()
@@ -469,41 +547,6 @@ async def _create(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
         if not await _approve_autonomous_schedule(ctx, summary):
             return _SCHEDULE_NEEDS_APPROVAL, {"created": False, "approved": False}
     action_type = str(args.get("actionType") or ("run_strategy" if args.get("strategyId") else "run_agent")).strip()
-    if action_type == "run_strategy":
-        strategy_id = str(args.get("strategyId") or "").strip()
-        if not strategy_id:
-            return (
-                "A strategy trading bot needs a strategyId. Nothing was created.",
-                {"created": False, "reason": "strategyId required"},
-            )
-        raw_symbols = args.get("symbols") or []
-        symbols = [str(s).strip() for s in raw_symbols if str(s).strip()] if isinstance(raw_symbols, list) else []
-        if not symbols:
-            return (
-                "A strategy trading bot needs at least one symbol (e.g. ['EURUSD']). Nothing was created.",
-                {"created": False, "reason": "symbols required"},
-            )
-        action = {
-            "type": "run_strategy",
-            "config": {
-                "strategyId": strategy_id,
-                "strategyVersion": int(args.get("strategyVersion") or 1),
-                "symbols": symbols,
-                "timeframe": str(args.get("timeframe") or "H1"),
-                "mode": "shadow",
-                "dryRun": True,
-                "volume": float(args.get("volume") or 0.01),
-                "stopLossPoints": float(args.get("stopLossPoints") or 0.0),
-                "takeProfitPoints": float(args.get("takeProfitPoints") or 0.0),
-                "dynamicSymbols": bool(args.get("dynamicSymbols") or False),
-            },
-        }
-    else:
-        action = {
-            "type": "run_agent",
-            "objective": objective,
-            "agentId": agent_id,
-        }
     authority = args.get("executionAuthority")
     if isinstance(authority, dict) and str(authority.get("tier") or "l0").lower() != "l0":
         return (
@@ -512,6 +555,157 @@ async def _create(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
             "approves that grant explicitly. Nothing was created.",
             {"created": False, "reason": "tier_requires_existing_bot"},
         )
+    mode = str(args.get("mode") or "shadow").strip().lower()
+    trading_setup: Optional[dict[str, Any]] = None
+    authority_payload: dict[str, Any] = {}
+    if action_type == "run_strategy":
+        if mode not in ("shadow", "demo", "live"):
+            return (
+                f"Unknown trading mode {mode!r}. Use shadow, demo or live. Nothing was created.",
+                {"created": False, "reason": "INVALID_TRADING_MODE", "mode": mode},
+            )
+        strategy_id = str(args.get("strategyId") or "").strip()
+        if not strategy_id:
+            return (
+                "A strategy trading bot needs a strategyId. Nothing was created.",
+                {"created": False, "reason": "strategyId required"},
+            )
+        strategy_version = _strategy_version(args.get("strategyVersion"))
+        raw_symbols = args.get("symbols") or []
+        symbols = [str(s).strip() for s in raw_symbols if str(s).strip()] if isinstance(raw_symbols, list) else []
+        if not symbols:
+            return (
+                "A strategy trading bot needs at least one symbol (e.g. ['EURUSD']). Nothing was created.",
+                {"created": False, "reason": "symbols required"},
+            )
+        if mode == "live":
+            return (
+                "A NEW bot cannot start at L2/live: live needs a scored record and an "
+                "operator-approved tier grant. Create it in demo/shadow first, then "
+                "promote it. Nothing was created.",
+                {"created": False, "reason": "live_requires_existing_bot", "mode": mode},
+            )
+        max_orders = max(1, int(args.get("maxOrdersPerDay") or 2))
+        max_margin_raw = args.get("maxMarginPerOrder")
+        if max_margin_raw is None and isinstance(authority, dict):
+            max_margin_raw = authority.get("maxMarginPerOrder", authority.get("max_margin_per_order"))
+        try:
+            max_margin = float(max_margin_raw or 0)
+        except (TypeError, ValueError):
+            max_margin = 0.0
+        if isinstance(authority, dict):
+            authority_payload = dict(authority)
+            authority_payload["tier"] = "l0"
+            authority_payload.pop("max_margin_per_order", None)
+            authority_payload.setdefault("maxMarginPerOrder", max_margin)
+            if (
+                str(authority_payload.get("appetite") or "").lower() == "conservative"
+                and "maxOpenPositions" not in authority_payload
+                and "max_open_positions" not in authority_payload
+            ):
+                authority_payload["maxOpenPositions"] = 1
+        elif mode == "demo":
+            authority_payload = {"tier": "l0", "maxMarginPerOrder": max_margin}
+        if mode == "demo":
+            from . import trading_setup as setup  # noqa: PLC0415 - avoids a cycle
+
+            try:
+                pre = setup.preflight_demo(
+                    service, strategy_id=strategy_id, version=str(strategy_version),
+                    connection_id=str(args.get("connectionId") or ""),
+                )
+            except setup.TradingSetupError as exc:
+                return (
+                    f"{exc.message} Nothing was created.",
+                    {"created": False, "reason": exc.code, "error": exc.to_dict()},
+                )
+            if max_margin <= 0:
+                return (
+                    "A demo trading bot needs a positive maxMarginPerOrder (the mandate's "
+                    "money cap). Ask the operator for the cap or pass maxMarginPerOrder. "
+                    "Nothing was created.",
+                    {"created": False, "reason": "MAX_MARGIN_REQUIRED"},
+                )
+            appetite = str((authority or {}).get("appetite") or "normal").lower()
+            band = {"conservative": (1, 2), "normal": (2, 4), "aggressive": (3, 8)}.get(
+                appetite, (2, 4),
+            )
+            max_orders = max(1, min(max_orders, band[1]))
+            summary = _trading_summary(
+                name=name, strategy_id=strategy_id, version=str(strategy_version),
+                symbols=symbols, connection_label=str(pre["connectionLabel"]),
+                max_margin=max_margin, max_orders=max_orders,
+            )
+            approval_id, approved = await _approve_trading_setup(ctx, summary)
+            if not approved:
+                return (
+                    "This trading bot needs your permission first: I've asked to "
+                    "approve its strategy and prepare DEMO trading under an L1 mandate. "
+                    "Nothing was created until you approve the card.",
+                    {"created": False, "approved": False, "reason": "permission_required"},
+                )
+            trading_setup = {
+                "mode": mode,
+                "strategy_id": strategy_id,
+                "version": str(strategy_version),
+                "symbols": symbols,
+                "timeframe": str(args.get("timeframe") or "H1"),
+                "volume": float(args.get("volume") or 0.01),
+                "stop_loss_points": float(args.get("stopLossPoints") or 0.0),
+                "take_profit_points": float(args.get("takeProfitPoints") or 0.0),
+                "max_orders": max_orders,
+                "max_margin": max_margin,
+                "connection_id": str(pre["connectionId"]),
+                "approval_id": approval_id or "",
+            }
+            action_config = {
+                "strategyId": strategy_id,
+                "strategyVersion": strategy_version,
+                "symbols": symbols,
+                "timeframe": trading_setup["timeframe"],
+                "mode": "demo",
+                "dryRun": True,
+                "connectionId": trading_setup["connection_id"],
+                "maxOrdersPerDay": max_orders,
+                "volume": trading_setup["volume"],
+                "stopLossPoints": trading_setup["stop_loss_points"],
+                "takeProfitPoints": trading_setup["take_profit_points"],
+                "dynamicSymbols": bool(args.get("dynamicSymbols") or False),
+            }
+        else:
+            trading_setup = {
+                "mode": mode,
+                "strategy_id": strategy_id,
+                "version": str(strategy_version),
+                "symbols": symbols,
+                "timeframe": str(args.get("timeframe") or "H1"),
+                "volume": float(args.get("volume") or 0.01),
+                "stop_loss_points": float(args.get("stopLossPoints") or 0.0),
+                "take_profit_points": float(args.get("takeProfitPoints") or 0.0),
+                "max_orders": max_orders,
+                "max_margin": max_margin,
+                "connection_id": "",
+                "approval_id": "",
+            }
+            action_config = {
+                "strategyId": strategy_id,
+                "strategyVersion": strategy_version,
+                "symbols": symbols,
+                "timeframe": trading_setup["timeframe"],
+                "mode": "shadow",
+                "dryRun": True,
+                "volume": trading_setup["volume"],
+                "stopLossPoints": trading_setup["stop_loss_points"],
+                "takeProfitPoints": trading_setup["take_profit_points"],
+                "dynamicSymbols": bool(args.get("dynamicSymbols") or False),
+            }
+        action = {"type": "run_strategy", "objective": objective, "agentId": agent_id, "config": action_config}
+    else:
+        action = {
+            "type": "run_agent",
+            "objective": objective,
+            "agentId": agent_id,
+        }
     # Parity with the Bots UI: a bot may be bound to a workspace (which is what
     # grants code verbs) and carry an autonomy profile. Without a workspace the
     # runtime's default-actor rule still grants no code permission.
@@ -519,27 +713,89 @@ async def _create(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
         action["workspaceRoot"] = str(args["workspaceRoot"])
     if args.get("autonomy"):
         action["autonomy"] = str(args["autonomy"])
-    default_state = "draft" if action_type == "run_strategy" else "active"
+    desired_state = str(args.get("state") or "").strip().lower()
     runtime_blocks = _runtime_blocks(args)
+    payload: dict[str, Any] = {
+        "name": name,
+        "description": args.get("description") or objective,
+        "state": "draft" if action_type == "run_strategy" else (desired_state or "active"),
+        "trigger": trigger,
+        "action": action,
+        "tags": ["bot"] + (["trading"] if action_type == "run_strategy" else []),
+        **runtime_blocks,
+    }
+    if authority_payload:
+        payload["executionAuthority"] = authority_payload
     if action_type == "run_strategy":
         exec_block = dict(runtime_blocks.get("execution") or {})
         exec_block.setdefault("misfire", "skip")
         runtime_blocks["execution"] = exec_block
-    payload: dict[str, Any] = {
-        "name": name,
-        "description": args.get("description") or objective,
-        "state": str(args.get("state") or default_state),
-        "trigger": trigger,
-        "action": action,
-        "tags": ["bot"],
-        **runtime_blocks,
-    }
+        payload["execution"] = exec_block
     try:
         definition = service.create(payload, created_by="agent")
     except Exception as exc:  # noqa: BLE001 - a domain error is reported, not raised
         return f"Could not create the bot: {exc}", {"created": False, "error": str(exc)}
+    if action_type == "run_strategy" and trading_setup is not None:
+        from . import trading_setup as setup  # noqa: PLC0415 - avoids a cycle
+
+        try:
+            if trading_setup["mode"] == "demo":
+                setup.approve_strategy(
+                    service, trading_setup["strategy_id"], trading_setup["version"],
+                    note="approved in chat with the bot's creation permission",
+                )
+                definition = setup.prepare_demo(
+                    service, definition,
+                    strategy_id=trading_setup["strategy_id"],
+                    version=trading_setup["version"],
+                    connection_id=trading_setup["connection_id"],
+                    symbols=trading_setup["symbols"],
+                    timeframe=trading_setup["timeframe"],
+                    volume=trading_setup["volume"],
+                    stop_loss_points=trading_setup["stop_loss_points"],
+                    take_profit_points=trading_setup["take_profit_points"],
+                    max_orders=trading_setup["max_orders"],
+                    max_margin=trading_setup["max_margin"],
+                    approval_id=trading_setup["approval_id"],
+                )
+            else:
+                definition = setup.prepare_shadow(
+                    service, definition,
+                    strategy_id=trading_setup["strategy_id"],
+                    version=trading_setup["version"],
+                    symbols=trading_setup["symbols"],
+                    timeframe=trading_setup["timeframe"],
+                    volume=trading_setup["volume"],
+                    stop_loss_points=trading_setup["stop_loss_points"],
+                    take_profit_points=trading_setup["take_profit_points"],
+                    max_orders=trading_setup["max_orders"],
+                    max_margin=trading_setup["max_margin"],
+                )
+            if desired_state in ("", "active"):
+                if hasattr(service, "enable"):
+                    definition = service.enable(definition.id, actor="agent")
+                elif hasattr(service, "set_state"):
+                    definition = service.set_state(definition.id, "active", actor="agent")
+        except Exception as exc:  # noqa: BLE001 - report honestly, never claim prepared
+            code = str(getattr(exc, "code", "") or "TRADING_SETUP_FAILED")
+            if trading_setup["mode"] == "demo":
+                try:
+                    service.delete(definition.id)
+                except Exception:  # noqa: BLE001 - a rollback failure must not hide the error
+                    pass
+                return (
+                    f"Could not prepare the demo trading bot: {exc} Nothing was left behind.",
+                    {"created": False, "reason": code, "error": str(exc)},
+                )
+            view = definition.public()
+            data = {"created": True, "prepared": False, "warning": str(exc), "bot": view}
+            return (
+                _dumps(data),
+                data,
+            )
     view = definition.public()
-    return _dumps({"created": True, "bot": view}), {"created": True, "bot": view}
+    data = {"created": True, "prepared": action_type == "run_strategy", "bot": view}
+    return _dumps(data), data
 
 
 async def _list(args: dict[str, Any], _ctx: ToolContext) -> tuple[str, Any]:
@@ -749,6 +1005,12 @@ def register_automation_tools(registry: ToolRegistry) -> list[str]:
             "interval, cron, event, condition or webhook; provide objective; optionally name, agentId (any installed "
             "preset), description, state, workspaceRoot, autonomy, and the execution, retry, "
             "concurrency, limits, delivery and permissions blocks the Bots UI also exposes. "
+            "For a strategy trading bot (actionType='run_strategy'): pass mode='demo' with "
+            "connectionId, symbols, timeframe, stopLossPoints and a positive maxMarginPerOrder "
+            "to create a WORKING demo bot — the tool asks the operator, in this chat, to approve "
+            "the strategy version and the demo trading mandate (single-use bot_authority card), "
+            "then prepares the trial/mandate/consent and activates it. mode='shadow' prepares a "
+            "shadow trial; mode='live' is refused for a new bot (raise tier after a scored record). "
             "A bot gets the SAME tool surface as an interactive turn of its agent.",
             input_schema=_obj({
                 "name": {"type": "string"},
@@ -777,7 +1039,17 @@ def register_automation_tools(registry: ToolRegistry) -> list[str]:
                     "description": "Set to 'run_strategy' (or pass strategyId) to create a quant strategy trading bot (starts in shadow mode at L0).",
                 },
                 "strategyId": {"type": "string", "description": "Saved quant strategy id for a run_strategy trading bot."},
-                "strategyVersion": {"type": "integer", "description": "Strategy version number (default 1)."},
+                "strategyVersion": {"type": ["string", "integer"], "description": "Strategy version (e.g. '1.0.0' or 1; default 1)."},
+                "mode": {
+                    "type": "string",
+                    "enum": ["shadow", "demo", "live"],
+                    "description": "Trading mode for a run_strategy bot. 'demo' asks the operator "
+                    "for the strategy+trading permission in-chat and prepares a working L1 demo "
+                    "bot; 'shadow' prepares only evaluation; 'live' is refused for a new bot.",
+                },
+                "connectionId": {"type": "string", "description": "Broker connection id for a demo strategy bot (optional when exactly one demo connection exists)."},
+                "maxOrdersPerDay": {"type": "integer", "minimum": 1, "maximum": 20, "description": "Daily order cap for a strategy trading bot (clamped to the authority band)."},
+                "maxMarginPerOrder": {"type": "number", "minimum": 0, "description": "Positive margin cap per order for a demo mandate (required for mode='demo')."},
                 "symbols": {"type": "array", "items": {"type": "string"}, "description": "Symbols for a run_strategy trading bot (e.g. ['EURUSD'])."},
                 "timeframe": {"type": "string", "description": "Bar timeframe for a run_strategy trading bot (e.g. 'M15', 'H1', 'H4', 'D1')."},
                 "volume": {"type": "number", "description": "Default order volume/lots for a run_strategy trading bot (default 0.01)."},
