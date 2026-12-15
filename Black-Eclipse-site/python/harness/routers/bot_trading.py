@@ -147,21 +147,57 @@ def _grant_live_tier(definition):
     return _grant_tier(definition, "l2")
 
 
-def _prepare_agent(
-    definition, body: PrepareBody, *, stored: Any, auto: bool,
-) -> dict[str, Any]:
-    """A trading AGENT needs a mandate, not a strategy trial.
+def _prepare_http_error(exc: Exception) -> HTTPException:
+    code = str(getattr(exc, "code", "") or "TRADING_PREPARE_FAILED")
+    detail = getattr(exc, "detail", None)
+    payload: dict[str, Any] = {"code": code, "message": str(exc)}
+    if detail:
+        payload["detail"] = detail
+    return HTTPException(status_code=400, detail=payload)
 
-    The agent decides at run time with its tools; the mandate is the bounded,
-    bot-pinned authorization that lets it submit. `order_submit` still refuses a
-    live order without the L2 fence and the mandate's own caps.
-    """
+
+def _preflight_live_evidence(definition: Any, brokers: Any, body: PrepareBody) -> None:
+    """Check proof + ramp BEFORE raising tier/bumping the bot version."""
+    if str(body.mode) != "live":
+        return
+    if brokers is None:
+        return
+    import importlib  # noqa: PLC0415
+
+    # Resolve through the module so tests that monkeypatch the refusals apply.
+    proof_mod = importlib.import_module("harness.trade.proof")
+    ramp_mod = importlib.import_module("harness.trade.ramp")
+    gap = proof_mod.live_proof_gap(brokers, definition)
+    if gap is not None:
+        from ..trade.model import TradeRefused  # noqa: PLC0415
+
+        raise TradeRefused(
+            str(gap["reason"]), str(gap["message"]), status_code=409,
+            detail={"proof": gap.get("proof")},
+        )
+    ramp_refusal = ramp_mod.ramp_gap(
+        brokers, definition,
+        requested_margin=float(body.maxMargin or 0),
+        requested_orders=max(1, int(body.maxOrders or 1)),
+    )
+    if ramp_refusal is not None:
+        from ..trade.model import TradeRefused  # noqa: PLC0415
+
+        raise TradeRefused(
+            str(ramp_refusal["reason"]), str(ramp_refusal["message"]),
+            status_code=409, detail={"ramp": ramp_refusal.get("ramp")},
+        )
+
+
+def _validate_agent_prepare(
+    definition: Any, body: PrepareBody, *, brokers: Any, auto: bool,
+) -> tuple[dict[str, Any], str]:
+    """Every non-mutating gate for an agent trading mandate."""
     if body.mode == "shadow":
         raise HTTPException(
             status_code=400,
             detail={"code": "SHADOW_NOT_PREPARED", "message": "an agent in shadow mode needs no mandate"},
         )
-    brokers = getattr(service, "brokers", None)
     if brokers is None:
         raise HTTPException(status_code=503, detail="the broker layer is not available")
     if not body.connectionId:
@@ -185,6 +221,28 @@ def _prepare_agent(
                 "requiredPhrase": expected,
             },
         )
+    try:
+        _preflight_live_evidence(definition, brokers, body)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001 - typed gate refusal
+        raise _prepare_http_error(exc) from exc
+    return connection, expected
+
+
+def _prepare_agent(
+    definition, body: PrepareBody, *, stored: Any, auto: bool,
+) -> dict[str, Any]:
+    """A trading AGENT needs a mandate, not a strategy trial.
+
+    The agent decides at run time with its tools; the mandate is the bounded,
+    bot-pinned authorization that lets it submit. `order_submit` still refuses a
+    live order without the L2 fence and the mandate's own caps.
+    """
+    brokers = getattr(service, "brokers", None)
+    _connection, expected = _validate_agent_prepare(
+        definition, body, brokers=brokers, auto=auto,
+    )
     try:
         mandate = brokers.create_mandate(body.connectionId, {
             "mode": body.mode,
@@ -321,13 +379,41 @@ def prepare_trading(
         )["covered"]
     )
 
+    brokers = getattr(service, "brokers", None)
+    live: Optional[LiveStrategyService] = _live() if _trading_bot(definition) else None
+    # Preflight EVERY gate that does not require the new tier BEFORE changing
+    # the bot's tier/version. A failed re-prepare (typo, missing proof, wrong
+    # connection, missing approval) must not invalidate the working grant.
+    if live is not None:
+        try:
+            preflight = getattr(live, "preflight_prepare", None)
+            if callable(preflight):
+                preflight(
+                    strategy_id=body.strategyId,
+                    version=body.strategyVersion,
+                    connection_id=body.connectionId,
+                    symbols=_universe(body.symbols),
+                    mode=body.mode,
+                    max_margin=body.maxMargin,
+                    confirmation=body.confirmation,
+                    standing_consent=auto,
+                )
+            _preflight_live_evidence(definition, brokers, body)
+        except HTTPException:
+            raise
+        except Exception as exc:  # noqa: BLE001 - every gate failure is a 4xx with a code
+            raise _prepare_http_error(exc) from exc
+    else:
+        _validate_agent_prepare(definition, body, brokers=brokers, auto=auto)
+
     if body.mode == "live":
         definition = _grant_live_tier(definition)
     elif body.mode == "demo":
         definition = _grant_tier(definition, "l1")
     if not _trading_bot(definition):
         return _prepare_agent(definition, body, stored=stored_consent, auto=auto)
-    live = _live()
+    if live is None:
+        live = _live()
 
     try:
         trial = live.prepare(
@@ -351,12 +437,7 @@ def prepare_trading(
             standing_consent=auto,
         )
     except Exception as exc:  # noqa: BLE001 - every gate failure is a 4xx with a code
-        code = str(getattr(exc, "code", "") or "")
-        detail = getattr(exc, "detail", None)
-        payload = {"code": code or "TRADING_PREPARE_FAILED", "message": str(exc)}
-        if detail:
-            payload["detail"] = detail
-        raise HTTPException(status_code=400, detail=payload) from exc
+        raise _prepare_http_error(exc) from exc
 
     consent = _consent(definition, body, stored_consent, auto)
     try:

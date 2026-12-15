@@ -179,35 +179,13 @@ class LiveStrategyService:
 
     # ── lifecycle ────────────────────────────────────────────────────────────
 
-    def prepare(
-        self,
-        *,
-        strategy_id: str,
-        version: str,
-        connection_id: str = "",
-        symbols: list[str],
-        mode: str = "live",
-        timeframe: str = "H1",
-        volume: float = 0.01,
-        stop_loss_points: float = 100.0,
-        take_profit_points: float = 200.0,
-        max_orders: int = 5,
-        max_margin: float = 0.0,
-        ttl_seconds: int = 3600,
-        confirmation: str = "",
-        note: str = "",
-        bot_id: str = "",
-        bot_version: int | None = None,
-        automation_id: str = "",
+    def _validate_prepare(
+        self, *, strategy_id: str, version: str,
+        connection_id: str = "", symbols: list[str], mode: str = "live",
+        max_margin: float = 0.0, confirmation: str = "",
         standing_consent: bool = False,
     ) -> dict[str, Any]:
-        """Prepare a governed trial for a strategy, a live trial or a bot.
-
-        `shadow` needs no broker and no phrase: it only evaluates the strategy.
-        `demo`/`live` create a bounded mandate (the executive authority) and the
-        operator types the phrase ONCE. A bot carries `botId` + `botVersion`; the
-        mandate is pinned to both, so editing the bot invalidates it.
-        """
+        """Every `prepare` gate without side effects (preflight before tier bump)."""
         mode = str(mode or "live").lower()
         if mode not in ("shadow", "demo", "live"):
             raise QuantError("mode must be shadow, demo or live")
@@ -222,19 +200,8 @@ class LiveStrategyService:
         if not symbols:
             raise QuantError("symbols are required")
         cleaned = [str(s).strip().upper() for s in symbols if str(s).strip()]
-        pin = f"strategy:{strategy_id}:{version}"
-
         if mode == "shadow":
-            return self._insert_trial(
-                strategy_id=strategy_id, version=version, connection_id="",
-                mandate_id="", pin=pin, symbols=cleaned, mode=mode,
-                timeframe=timeframe, volume=volume,
-                stop_loss_points=stop_loss_points,
-                take_profit_points=take_profit_points,
-                max_orders=max_orders, max_margin=max_margin,
-                note=note, bot_id=bot_id, bot_version=bot_version,
-                automation_id=automation_id, warnings=[],
-            )
+            return {"mode": mode, "symbols": cleaned, "connectionId": "", "label": ""}
 
         self._approval(strategy_id, version)
         if not connection_id:
@@ -266,6 +233,61 @@ class LiveStrategyService:
                 "CONFIRMATION_REQUIRED",
                 f"type {expected!r} exactly to create this trial",
                 detail={"requiredPhrase": expected},
+            )
+        return {"mode": mode, "symbols": cleaned,
+                "connectionId": str(connection_id), "label": label, "expected": expected}
+
+    preflight_prepare = _validate_prepare
+
+    def prepare(
+        self,
+        *,
+        strategy_id: str,
+        version: str,
+        connection_id: str = "",
+        symbols: list[str],
+        mode: str = "live",
+        timeframe: str = "H1",
+        volume: float = 0.01,
+        stop_loss_points: float = 100.0,
+        take_profit_points: float = 200.0,
+        max_orders: int = 5,
+        max_margin: float = 0.0,
+        ttl_seconds: int = 3600,
+        confirmation: str = "",
+        note: str = "",
+        bot_id: str = "",
+        bot_version: int | None = None,
+        automation_id: str = "",
+        standing_consent: bool = False,
+    ) -> dict[str, Any]:
+        """Prepare a governed trial for a strategy, a live trial or a bot.
+
+        `shadow` needs no broker and no phrase: it only evaluates the strategy.
+        `demo`/`live` create a bounded mandate (the executive authority) and the
+        operator types the phrase ONCE. A bot carries `botId` + `botVersion`; the
+        mandate is pinned to both, so editing the bot invalidates it.
+        """
+        checked = self._validate_prepare(
+            strategy_id=strategy_id, version=version, connection_id=connection_id,
+            symbols=symbols, mode=mode, max_margin=max_margin,
+            confirmation=confirmation, standing_consent=standing_consent,
+        )
+        mode = checked["mode"]
+        cleaned = checked["symbols"]
+        label = checked["label"]
+        pin = f"strategy:{strategy_id}:{version}"
+
+        if mode == "shadow":
+            return self._insert_trial(
+                strategy_id=strategy_id, version=version, connection_id="",
+                mandate_id="", pin=pin, symbols=cleaned, mode=mode,
+                timeframe=timeframe, volume=volume,
+                stop_loss_points=stop_loss_points,
+                take_profit_points=take_profit_points,
+                max_orders=max_orders, max_margin=max_margin,
+                note=note, bot_id=bot_id, bot_version=bot_version,
+                automation_id=automation_id, warnings=[],
             )
 
         mandate_payload: dict[str, Any] = {
@@ -577,6 +599,7 @@ class LiveStrategyService:
         if gateway_dataset is not None:
             gateway_quality = inspect_dataset(
                 gateway_dataset, symbols=[target], interval=spec.timeframes.primary,
+                asset_class=spec.asset_class,
             )
             if gateway_quality["gate"]["allowed"]:
                 return gateway_dataset
@@ -605,6 +628,7 @@ class LiveStrategyService:
             ) from broker_error
         broker_quality = inspect_dataset(
             broker_dataset, symbols=[target], interval=spec.timeframes.primary,
+            asset_class=spec.asset_class,
         )
         if broker_quality["gate"]["allowed"] or gateway_dataset is None:
             return broker_dataset
@@ -628,6 +652,7 @@ class LiveStrategyService:
             dataset = await self._resolve_dataset(trial, target, spec, gateway)
         quality = inspect_dataset(
             dataset, symbols=[target], interval=spec.timeframes.primary,
+            asset_class=spec.asset_class,
         )
         if not quality["gate"]["allowed"]:
             raise LiveGateError(
@@ -717,7 +742,11 @@ class LiveStrategyService:
                     if row.get("partial")
                     and float(row.get("remainingVolume") or 0) > 0
                 ]
-                if partial:
+                if not closed:
+                    result["message"] = (
+                        f"No open position to close for {signal['symbol']}."
+                    )
+                elif partial:
                     result["message"] = (
                         f"Partially closed {len(partial)} position(s) for "
                         f"{signal['symbol']}; remaining volume stays open."
@@ -945,11 +974,21 @@ class LiveStrategyService:
                     result["oms"] = oms
                     result["order"] = order
                     result["message"] = order.get("status") or "order returned"
-                    self._runner.finish(
-                        run_id,
-                        state="done" if order.get("status") else "failed",
-                        error=str(order.get("reasons") or ""),
-                    )
+                    if order.get("sent") is False:
+                        # Definite pre-send refusal (preview/policy/guardrail):
+                        # nothing reached the broker, so drop both the bar claim
+                        # and the OMS row and leave the closed bar retryable.
+                        try:
+                            self._oms.release(oms["id"])
+                        except Exception:  # noqa: BLE001 - best effort cleanup
+                            pass
+                        self._runner.release(run_id)
+                    else:
+                        self._runner.finish(
+                            run_id,
+                            state="done" if order.get("status") else "failed",
+                            error=str(order.get("reasons") or ""),
+                        )
                 except Exception as exc:  # noqa: BLE001 - a failed run must be visible
                     self._runner.finish(run_id, state="failed", error=str(exc))
                     result["message"] = f"No order: {exc}"
@@ -963,7 +1002,8 @@ class LiveStrategyService:
             status="running" if action != "none" else trial["status"],
             lastResultJson=_json(result),
             ordersUsed=int(trial["ordersUsed"]) + (
-                1 if result.get("order") and not dry_run else 0),
+                1 if result.get("order") and not dry_run
+                and result["order"].get("sent") is not False else 0),
         )
         return result
 

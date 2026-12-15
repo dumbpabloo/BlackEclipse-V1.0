@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowClockwise, MagnifyingGlass } from '@phosphor-icons/react';
+import { ArrowClockwise, MagnifyingGlass, Shuffle } from '@phosphor-icons/react';
 import { useStudio } from '../store';
 import { buildLibrary, filterLibrary, GROUP_CHIP, GROUP_ORDER } from '../library';
 import type { LibrarySort, LibrarySource } from '../types';
@@ -14,6 +14,7 @@ export function LibraryPage() {
   const librarySort = useStudio((s) => s.librarySort);
   const thumbnailMode = useStudio((s) => s.thumbnailMode);
   const updateLibrary = useStudio((s) => s.updateLibrary);
+  const openRandomComponent = useStudio((s) => s.openRandomComponent);
   const session = useStudio((s) => s.session);
   const componentName = useStudio((s) => s.componentName);
   const componentFile = useStudio((s) => s.componentFile);
@@ -104,6 +105,15 @@ export function LibraryPage() {
               “{libraryQuery.trim()}”
             </span>
           ) : null}
+          <button
+            type="button"
+            onClick={openRandomComponent}
+            title="Open a random Eclipse component in the editor"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-studio-border bg-studio-panel px-2.5 text-[10.5px] font-medium text-studio-muted transition-colors hover:border-studio-accent/30 hover:text-studio-text"
+          >
+            <Shuffle size={12} />
+            Random
+          </button>
           <span
             className={cx('inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[10.5px]', thumbnailMode === 'playwright' ? 'border-studio-border-soft text-studio-muted' : 'border-[rgba(255,200,87,0.22)] text-studio-amber')}
             title={thumbnailMode === 'playwright' ? 'Card images are rendered from the real preview harness and cached' : 'Preview images are unavailable; cards show source tiles until opened'}

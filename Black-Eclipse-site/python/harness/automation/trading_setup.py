@@ -475,6 +475,29 @@ def build_strategy_creation(
             "A NEW bot cannot start at L2/live: live needs a scored record and an "
             "operator-approved tier grant. Create it in demo/shadow first, then promote it.",
         )
+    timeframe = str(args.get("timeframe") or "H1")
+    if not policy.timeframe_seconds(timeframe):
+        raise TradingSetupError(
+            "INVALID_TIMEFRAME",
+            f"unknown timeframe {timeframe!r}; choose M1, M5, M15, M30, H1, H4, D1 or W1",
+        )
+    try:
+        volume_value = float(args.get("volume") or 0.01)
+    except (TypeError, ValueError):
+        volume_value = 0.0
+    if volume_value <= 0:
+        raise TradingSetupError("VOLUME_REQUIRED", "order volume must be greater than zero")
+    sizing_mode = str((authority or {}).get("sizingMode") or "risk_based").lower()
+    require_stop = bool((authority or {}).get("requireStop", True)) or sizing_mode == "risk_based"
+    try:
+        stop_value = float(args.get("stopLossPoints") or 0)
+    except (TypeError, ValueError):
+        stop_value = 0.0
+    if require_stop and stop_value <= 0:
+        raise TradingSetupError(
+            "STOP_REQUIRED",
+            "this strategy bot needs a positive stopLossPoints (risk-based sizing requires a stop)",
+        )
     max_orders = max(1, int(args.get("maxOrdersPerDay") or 2))
     max_margin_raw = args.get("maxMarginPerOrder")
     if max_margin_raw is None and isinstance(authority, dict):
@@ -502,9 +525,9 @@ def build_strategy_creation(
         "strategy_id": strategy_id,
         "version": str(version),
         "symbols": symbols,
-        "timeframe": str(args.get("timeframe") or "H1"),
-        "volume": float(args.get("volume") or 0.01),
-        "stop_loss_points": float(args.get("stopLossPoints") or 0.0),
+        "timeframe": timeframe,
+        "volume": volume_value,
+        "stop_loss_points": stop_value,
         "take_profit_points": float(args.get("takeProfitPoints") or 0.0),
         "max_orders": max_orders,
         "max_margin": max_margin,
@@ -546,9 +569,9 @@ def build_strategy_creation(
         "takeProfitPoints": common["take_profit_points"],
         "dynamicSymbols": bool(args.get("dynamicSymbols") or False),
     }
+    action_config["maxOrdersPerDay"] = common["max_orders"]
     if mode == "demo":
         action_config["connectionId"] = common["connection_id"]
-        action_config["maxOrdersPerDay"] = common["max_orders"]
     return {
         **common,
         "summary": summary,

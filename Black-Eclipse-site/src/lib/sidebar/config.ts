@@ -11,7 +11,7 @@
 import {
   LayoutDashboard, ChartCandlestick, GlobeStand, ChartPie, Bot, Home,
   BookOpen, Newspaper, Orbit, Globe, Bell, ScanEye, Blocks, Brain, FolderOpen,
-  Database, FlaskConical, Activity,
+  Database, FlaskConical,
   type LucideIcon,
 } from '@/lib/icons';
 import type { AppTab } from '@/components/layout/sidebar';
@@ -37,7 +37,7 @@ export interface SidebarSectionDef {
 
 /** The primary navigation menu, in the shipped default order. Eclipse Agent
  *  leads every menu (it is `both`, so it is first in Terminal and Agentic),
- *  Dashboard follows, and Charts trails. The order is fully user-customizable.
+ *  Dashboard follows directly after Charts. The order is fully user-customizable.
  *
  *  The Agentic mode lists ChatBot, Skills, Eclipse Memory and Artifacts. Bots is
  *  its own mode (a switcher tab) that lists the user's actual bots in the panel,
@@ -48,6 +48,7 @@ export interface SidebarSectionDef {
 export const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionDef[] = [
   { id: 'chat', label: 'Eclipse Agent', icon: Bot, group: 'both' },
   { id: 'home', label: 'Dashboard', icon: Home, group: 'terminal' },
+  { id: 'charts', label: 'Charts', icon: ChartCandlestick, group: 'terminal' },
   { id: 'dashboard', label: 'Command Center', icon: LayoutDashboard, group: 'terminal' },
   { id: 'investor-eye', label: 'Investor Eye', icon: ScanEye, group: 'terminal' },
   { id: 'discovery', label: 'Market Discover', icon: GlobeStand, group: 'terminal' },
@@ -58,14 +59,11 @@ export const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionDef[] = [
   { id: 'economics', label: 'Economics', icon: Globe, group: 'terminal' },
   { id: 'alerts', label: 'Price Alerts', icon: Bell, group: 'terminal' },
   { id: 'strategy-studio', label: 'Strategy Studio', icon: FlaskConical, group: 'terminal' },
-  { id: 'order-flow', label: 'Order Blocks', icon: Activity, group: 'terminal' },
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, group: 'graph' },
   { id: 'tables', label: 'Tables', icon: Database, group: 'graph' },
-  { id: 'browser', label: 'Browser', icon: Globe, group: 'terminal' },
   { id: 'skills', label: 'Skills', icon: Blocks, group: 'agentic' },
   { id: 'memory', label: 'Eclipse Memory', icon: Brain, group: 'agentic' },
   { id: 'artifacts', label: 'Artifacts', icon: FolderOpen, group: 'agentic' },
-  { id: 'charts', label: 'Charts', icon: ChartCandlestick, group: 'terminal' },
 ];
 
 /** The modes a section is listed under. */
@@ -194,6 +192,16 @@ const DASHBOARD_FIRST_DEFAULT_ORDER: string[] = [
   'memory', 'artifacts', 'charts', 'chat',
 ];
 
+/** The order shipped before Charts moved directly below Dashboard and the
+ *  Order Blocks / Browser menu entries were retired. An untouched save from
+ *  that release adopts the new order; retired ids are ignored by keepKnown. */
+const CHARTS_TRAILING_DEFAULT_ORDER: string[] = [
+  'chat', 'home', 'dashboard', 'investor-eye', 'discovery', 'portfolio',
+  'journal', 'news', 'heatmap', 'economics', 'alerts', 'strategy-studio',
+  'order-flow', 'overview', 'tables', 'browser', 'skills', 'memory',
+  'artifacts', 'charts',
+];
+
 const CURRENT_DEFAULT_ORDER = DEFAULT_SIDEBAR_SECTIONS.map((s) => s.id);
 
 /** Every order a never-customized install could have persisted. Comparing the
@@ -210,6 +218,7 @@ function isShippedDefaultOrder(ids: readonly string[]): boolean {
     LEGACY_DEFAULT_ORDER,
     PREVIOUS_DEFAULT_ORDER,
     DASHBOARD_FIRST_DEFAULT_ORDER,
+    CHARTS_TRAILING_DEFAULT_ORDER,
     CURRENT_DEFAULT_ORDER,
     withoutInvestorEye(PREVIOUS_DEFAULT_ORDER),
     withoutInvestorEye(DASHBOARD_FIRST_DEFAULT_ORDER),

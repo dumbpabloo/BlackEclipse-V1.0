@@ -74,7 +74,6 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
   const setMessages = useBotGroupsStore((s) => s.setMessages);
   const updateMessage = useBotGroupsStore((s) => s.updateMessage);
   const clearMessages = useBotGroupsStore((s) => s.clearMessages);
-  const setGroupReaction = useBotGroupsStore((s) => s.react);
   const deleteGroup = useBotGroupsStore((s) => s.deleteGroup);
   const refreshConversation = useBotGroupsStore((s) => s.refreshConversation);
   const postTurn = useBotGroupsStore((s) => s.postTurn);
@@ -737,7 +736,6 @@ export function GroupChatRoom({ group, bots, active = true, onDeleted, onChanged
                   : undefined
               }
               onFeedback={setGroupFeedback}
-              onReact={(emoji) => setGroupReaction(group.id, m.id, emoji)}
             />
           );
         })}

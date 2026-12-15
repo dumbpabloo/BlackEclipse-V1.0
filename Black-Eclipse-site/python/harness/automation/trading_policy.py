@@ -116,13 +116,32 @@ def session_state(now: datetime, session: Optional[Mapping[str, Any]]) -> dict[s
 
     moment = now if now.tzinfo else now.replace(tzinfo=timezone.utc)
     local = moment.astimezone(zone)
-    weekdays = session.get("weekdays") or []
-    try:
-        wanted = {int(day) for day in weekdays}
-    except (TypeError, ValueError):
-        wanted = set()
-    # python: Monday=0 … Sunday=6; repo: Sunday=0 … Saturday=6
+    # python: Monday=0 ? Sunday=6; repo: Sunday=0 ? Saturday=6
     dow = (local.weekday() + 1) % 7
+    weekdays = session.get("weekdays")
+    if weekdays is None:
+        wanted: set[int] = set()
+    elif isinstance(weekdays, (list, tuple, set, frozenset)):
+        if len(weekdays) == 0:
+            wanted = set()  # explicit empty list = every weekday
+        else:
+            try:
+                wanted = {int(day) for day in weekdays}
+            except (TypeError, ValueError):
+                return {
+                    "open": False,
+                    "reason": "invalid session weekdays; refusing to trade on a guess",
+                }
+            if any(day < 0 or day > 6 for day in wanted):
+                return {
+                    "open": False,
+                    "reason": "invalid session weekdays (expected 0-6); refusing to trade",
+                }
+    else:
+        return {
+            "open": False,
+            "reason": "invalid session weekdays; refusing to trade on a guess",
+        }
     if wanted and dow not in wanted:
         return {"open": False, "reason": "weekday outside the session window"}
 

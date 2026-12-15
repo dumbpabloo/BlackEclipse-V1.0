@@ -14,9 +14,7 @@ a distinct code, never as an empty account.
 
 from __future__ import annotations
 
-import os
 import math
-import shutil
 import sys
 import threading
 import time
@@ -55,7 +53,10 @@ from .mt5_contract import (
 )
 from ..model import KIND_MT5
 from ..terminal import terminal_running
+from .mt5_launch import discover_terminal_path as _terminal_path
 from .mt5_launch import initialize_until as _initialize_until
+from .mt5_launch import launch_kwargs
+from .mt5_launch import server_hint as _server_hint
 from .mt5_launch import wait_until_ready as _wait_until_ready
 
 _MODULE: Any = None
@@ -64,14 +65,8 @@ _IMPORT_ERROR: Optional[str] = None
 # The agent can issue parallel broker tool calls, so every session/probe is
 # serialized. This lock is process-wide (one terminal connection per process).
 _MT5_LOCK = threading.Lock()
-
-_TERMINAL_CANDIDATES = (
-    r"C:\Program Files\MetaTrader 5\terminal64.exe",
-    r"C:\Program Files\MetaTrader 5 Terminal\terminal64.exe",
-    r"C:\Program Files (x86)\MetaTrader 5\terminal64.exe",
-    r"C:\Program Files\MetaTrader 5 IC Markets\terminal64.exe",
-    r"C:\Program Files\MetaTrader 5 EXNESS\terminal64.exe",
-)
+#: Longest comment accepted by the MT5 demo terminal's order_check/order_send.
+_MT5_COMMENT_MAX = 29
 
 
 #: MT5 exposes timeframes as `TIMEFRAME_*` attributes; this is the one place the
@@ -117,17 +112,6 @@ def _ipc_error(mt5: Any, fallback: str) -> AdapterUnavailable:
     code, description = _last_error(mt5)
     name, reason = _IPC_ERRORS.get(code, ("MT5_UNAVAILABLE", description or fallback))
     return AdapterUnavailable(name, reason, detail={"mt5Code": code})
-
-
-def _terminal_path(config: dict[str, Any]) -> Optional[str]:
-    explicit = str(config.get("terminalPath") or os.environ.get("MT5_TERMINAL_PATH") or "").strip()
-    if explicit:
-        return explicit if os.path.isfile(explicit) else None
-    for candidate in _TERMINAL_CANDIDATES:
-        if os.path.isfile(candidate):
-            return candidate
-    found = shutil.which("terminal64.exe")
-    return found or None
 
 
 def _auto_launch(config: dict[str, Any]) -> bool:
@@ -263,7 +247,11 @@ def _build_request(
         "volume": float(intent.volume),
         "deviation": int(intent.deviation_points),
         "magic": int(intent.magic),
-        "comment": str(intent.comment)[:31],
+        # MT5's demo server rejects order_check with INVALID_PARAMS when the
+        # comment exceeds 29 characters (the field was historically sized for
+        # 31, but the terminal returned -2 at 30). Strategy ids easily exceed
+        # that (`strategy:<id>`), so clamp at the adapter boundary.
+        "comment": str(intent.comment)[:_MT5_COMMENT_MAX],
         "type_time": (
             _int(getattr(mt5, "ORDER_TIME_DAY", 1), 1)
             if intent.time_in_force == "day"
@@ -411,24 +399,28 @@ class MT5Adapter(TradingAdapter):
             # Guard BEFORE initialize: it would start terminal64.exe itself.
             raise AdapterUnavailable("TERMINAL_NOT_RUNNING", _TERMINAL_CLOSED_REASON)
         launching = not running
-        kwargs: dict[str, Any] = {"path": path, "timeout": 10_000}
-        if bool(self.config.get("portable")):
-            kwargs["portable"] = True
+        kwargs = launch_kwargs(path, self.config)
         deadline = time.monotonic() + _AUTO_LAUNCH_BUDGET_S if launching else None
         _MT5_LOCK.acquire()
         try:
-            _initialize_until(
-                mt5, kwargs, deadline=deadline, poll=_LAUNCH_POLL_S,
-                ipc_error=_ipc_error,
-            )
+            try:
+                _initialize_until(
+                    mt5, kwargs, deadline=deadline, poll=_LAUNCH_POLL_S,
+                    ipc_error=_ipc_error,
+                )
+            except AdapterUnavailable as exc:
+                raise _server_hint(self.config, exc) from exc
             try:
                 if launching:
-                    _wait_until_ready(
-                        mt5,
-                        require_trading=require_trading,
-                        deadline=time.monotonic() + _AUTO_LAUNCH_READY_S,
-                        poll=_LAUNCH_POLL_S,
-                    )
+                    try:
+                        _wait_until_ready(
+                            mt5,
+                            require_trading=require_trading,
+                            deadline=time.monotonic() + _AUTO_LAUNCH_READY_S,
+                            poll=_LAUNCH_POLL_S,
+                        )
+                    except AdapterUnavailable as exc:
+                        raise _server_hint(self.config, exc) from exc
                 yield mt5
             finally:
                 try:
@@ -506,11 +498,9 @@ class MT5Adapter(TradingAdapter):
                 "warnings": [],
             }
         launching = not running
-        kwargs: dict[str, Any] = {"path": path, "timeout": 10_000}
-        if bool(self.config.get("portable")):
-            kwargs["portable"] = True
         deadline = time.monotonic() + _AUTO_LAUNCH_BUDGET_S if launching else None
         try:
+            kwargs = launch_kwargs(path, self.config)
             _initialize_until(
                 mt5, kwargs, deadline=deadline, poll=_LAUNCH_POLL_S,
                 ipc_error=_ipc_error,
@@ -527,6 +517,7 @@ class MT5Adapter(TradingAdapter):
                 mt5.shutdown()
             except Exception:  # noqa: BLE001
                 pass
+            failure = _server_hint(self.config, failure)
             return {
                 "available": False,
                 "connected": False,
@@ -550,6 +541,12 @@ class MT5Adapter(TradingAdapter):
                 warnings.append("Algo Trading is disabled in the terminal")
             if account is not None and not account["tradeAllowed"]:
                 warnings.append("trading is disabled for this account")
+            if str(self.config.get("login") or "").strip() and not str(
+                self.config.get("server") or ""
+            ).strip():
+                warnings.append(
+                    "MT5 login is set without a server name; auto-login needs the server"
+                )
             payload: dict[str, Any] = {
                 "available": account is not None,
                 "connected": bool(terminal and terminal["connected"]),

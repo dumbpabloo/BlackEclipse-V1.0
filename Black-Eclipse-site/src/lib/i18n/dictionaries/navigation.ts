@@ -29,7 +29,6 @@ export const navigation = {
   'nav.uiBuilder': 'Capability Studio',
   'nav.backtest': 'Quant Research',
   'nav.strategyStudio': 'Strategy Studio',
-  'nav.orderFlow': 'Order Blocks',
   'nav.researchData': 'Research Data',
   'nav.graphStudio': 'Graph Studio',
   'nav.tables': 'Tables',
