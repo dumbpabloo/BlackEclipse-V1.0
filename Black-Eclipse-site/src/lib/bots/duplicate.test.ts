@@ -36,6 +36,17 @@ function view(patch: Record<string, unknown> = {}): AutomationView {
   } as unknown as AutomationView;
 }
 
+type LooseAction = Record<string, unknown> & {
+  config?: Record<string, unknown>;
+  workflowId?: string;
+  workflowInput?: Record<string, unknown>;
+  toolName?: string;
+  toolArgs?: Record<string, unknown>;
+  credentialRef?: string;
+  workspaceRoot?: string;
+  autonomy?: string;
+};
+
 describe('duplicateBotInput', () => {
   it('keeps the full behaviour binding and workspace, not just the agent fields', () => {
     const base = view();
@@ -45,8 +56,8 @@ describe('duplicateBotInput', () => {
         type: 'execute_workflow', workflowId: 'wf_legacy', workflowInput: { symbol: 'AAPL' },
       },
     }));
-    expect((workflow.action as Record<string, any>).workflowId).toBe('wf_legacy');
-    expect((workflow.action as Record<string, any>).workflowInput).toEqual({ symbol: 'AAPL' });
+    expect((workflow.action as unknown as LooseAction).workflowId).toBe('wf_legacy');
+    expect((workflow.action as unknown as LooseAction).workflowInput).toEqual({ symbol: 'AAPL' });
 
     const tool = duplicateBotInput(view({
       action: {
@@ -55,24 +66,25 @@ describe('duplicateBotInput', () => {
         credentialRef: 'vault:mt5',
       },
     }));
-    expect((tool.action as Record<string, any>).toolName).toBe('broker_bars');
-    expect((tool.action as Record<string, any>).toolArgs).toEqual({ symbol: 'EURUSD' });
-    expect((tool.action as Record<string, any>).credentialRef).toBe('vault:mt5');
-    expect((tool.action as Record<string, any>).workspaceRoot).toBe('/work/ops');
-    expect((tool.action as Record<string, any>).autonomy).toBe('edit_verify');
+    expect((tool.action as unknown as LooseAction).toolName).toBe('broker_bars');
+    expect((tool.action as unknown as LooseAction).toolArgs).toEqual({ symbol: 'EURUSD' });
+    expect((tool.action as unknown as LooseAction).credentialRef).toBe('vault:mt5');
+    expect((tool.action as unknown as LooseAction).workspaceRoot).toBe('/work/ops');
+    expect((tool.action as unknown as LooseAction).autonomy).toBe('edit_verify');
   });
 
   it('always creates a paused draft with no inherited market authority', () => {
     const input = duplicateBotInput(view());
     expect(input.state).toBe('paused');
-    const action = input.action as Record<string, any>;
-    expect(action.config.mode).toBe('shadow');
-    expect(action.config.dryRun).toBe(true);
-    expect(action.config.trialId).toBeUndefined();
-    expect(action.config.consent).toBeUndefined();
-    expect(action.config.connectionId).toBeUndefined();
-    expect(action.config.modelSettings).toEqual({ provider: 'openai', model: 'gpt-4o' });
-    const authority = input.executionAuthority as Record<string, any>;
+    const action = input.action as unknown as LooseAction;
+    const config = action.config ?? {};
+    expect(config.mode).toBe('shadow');
+    expect(config.dryRun).toBe(true);
+    expect(config.trialId).toBeUndefined();
+    expect(config.consent).toBeUndefined();
+    expect(config.connectionId).toBeUndefined();
+    expect(config.modelSettings).toEqual({ provider: 'openai', model: 'gpt-4o' });
+    const authority = input.executionAuthority as unknown as Record<string, unknown>;
     expect(authority.tier).toBe('l0');
     expect(authority.autoMode).toBe(false);
   });
