@@ -1713,42 +1713,208 @@ fn desktop_notify(app: AppHandle, title: String, body: String) {
 // badge on a page that still considers the item unread. `markTabRead` in the
 // notification ledger is the single place unread goes down.
 
-/// The badge text for a count. Anything past two digits collapses to `99+` so
-/// the glyphs stay legible at taskbar size.
+/// The badge text for a count. Anything past 9 collapses to `9+` so the badge
+/// stays a single compact character-plus-sign at taskbar size.
 #[cfg(target_os = "windows")]
 fn overlay_badge_text(count: i64) -> String {
     let count = count.max(0);
-    if count > 99 {
-        "99+".to_string()
+    if count > 9 {
+        "9+".to_string()
     } else {
         count.to_string()
     }
 }
 
-/// One glyph in a 3×5 bitmap font (`1` = ink, bit 2 is the leftmost column).
-/// Antialiasing is handled by the caller's supersampling, so the glyph only
-/// needs to answer "is this sample inside a stroke".
+/// Rasterise the badge text at 32×32 with GDI+antialiasing and return one
+/// coverage value (0..=1) per pixel. A real UI font (Segoe UI Bold) is used
+/// because the taskbar shrinks a 32px overlay to ~16px — the old 3×5 bitmap
+/// digits collapsed into illegible blocks there, especially `7`.
 #[cfg(target_os = "windows")]
-fn overlay_glyph(ch: u8) -> [u8; 5] {
-    match ch {
-        b'0' => [0b111, 0b101, 0b101, 0b101, 0b111],
-        b'1' => [0b010, 0b110, 0b010, 0b010, 0b111],
-        b'2' => [0b111, 0b001, 0b111, 0b100, 0b111],
-        b'3' => [0b111, 0b001, 0b111, 0b001, 0b111],
-        b'4' => [0b101, 0b101, 0b111, 0b001, 0b001],
-        b'5' => [0b111, 0b100, 0b111, 0b001, 0b111],
-        b'6' => [0b111, 0b100, 0b111, 0b101, 0b111],
-        b'7' => [0b111, 0b001, 0b001, 0b001, 0b001],
-        b'8' => [0b111, 0b101, 0b111, 0b101, 0b111],
-        b'9' => [0b111, 0b101, 0b111, 0b001, 0b111],
-        b'+' => [0b000, 0b010, 0b111, 0b010, 0b000],
-        _ => [0; 5],
+fn render_badge_text(text: &str, size: u32) -> Vec<f32> {
+    use std::ffi::c_void;
+
+    #[repr(C)]
+    struct Size {
+        cx: i32,
+        cy: i32,
     }
+    #[repr(C)]
+    struct BitmapInfoHeader {
+        size: u32,
+        width: i32,
+        height: i32,
+        planes: u16,
+        bit_count: u16,
+        compression: u32,
+        size_image: u32,
+        x_pels_per_meter: i32,
+        y_pels_per_meter: i32,
+        clr_used: u32,
+        clr_important: u32,
+    }
+    #[repr(C)]
+    struct BitmapInfo {
+        header: BitmapInfoHeader,
+        colors: [u32; 1],
+    }
+
+    #[link(name = "gdi32")]
+    extern "system" {
+        fn CreateCompatibleDC(hdc: *mut c_void) -> *mut c_void;
+        fn CreateDIBSection(
+            hdc: *mut c_void,
+            pbmi: *const BitmapInfo,
+            usage: u32,
+            bits: *mut *mut c_void,
+            section: *mut c_void,
+            offset: u32,
+        ) -> *mut c_void;
+        fn SelectObject(hdc: *mut c_void, obj: *mut c_void) -> *mut c_void;
+        fn DeleteObject(obj: *mut c_void) -> i32;
+        fn DeleteDC(hdc: *mut c_void) -> i32;
+        fn CreateFontW(
+            height: i32,
+            width: i32,
+            escapement: i32,
+            orientation: i32,
+            weight: i32,
+            italic: u32,
+            underline: u32,
+            strikeout: u32,
+            charset: u32,
+            out_precision: u32,
+            clip_precision: u32,
+            quality: u32,
+            pitch_and_family: u32,
+            face: *const u16,
+        ) -> *mut c_void;
+        fn SetBkMode(hdc: *mut c_void, mode: i32) -> i32;
+        fn SetBkColor(hdc: *mut c_void, color: u32) -> u32;
+        fn SetTextColor(hdc: *mut c_void, color: u32) -> u32;
+        fn GetTextExtentPoint32W(
+            hdc: *mut c_void,
+            text: *const u16,
+            len: i32,
+            size: *mut Size,
+        ) -> i32;
+        fn TextOutW(
+            hdc: *mut c_void,
+            x: i32,
+            y: i32,
+            text: *const u16,
+            len: i32,
+        ) -> i32;
+        fn SetTextCharacterExtra(hdc: *mut c_void, extra: i32) -> i32;
+    }
+
+    let mut coverage = vec![0.0_f32; (size * size) as usize];
+    // Em height in pixels: scale down as characters are added so `99+` fits
+    // the 25px inner disc without touching the rim.
+    let em_height: i32 = match text.chars().count() {
+        0 | 1 => 25,
+        2 => 19,
+        _ => 14,
+    };
+    let wide_text: Vec<u16> = text.encode_utf16().collect();
+    let wide_face: Vec<u16> = "Segoe UI".encode_utf16().chain(Some(0)).collect();
+
+    unsafe {
+        let hdc = CreateCompatibleDC(std::ptr::null_mut());
+        if hdc.is_null() {
+            return coverage;
+        }
+        let header = BitmapInfoHeader {
+            size: std::mem::size_of::<BitmapInfoHeader>() as u32,
+            width: size as i32,
+            height: -(size as i32), // top-down
+            planes: 1,
+            bit_count: 32,
+            compression: 0, // BI_RGB
+            size_image: 0,
+            x_pels_per_meter: 0,
+            y_pels_per_meter: 0,
+            clr_used: 0,
+            clr_important: 0,
+        };
+        let bmi = BitmapInfo {
+            header,
+            colors: [0],
+        };
+        let mut bits: *mut c_void = std::ptr::null_mut();
+        let bitmap = CreateDIBSection(hdc, &bmi, 0, &mut bits, std::ptr::null_mut(), 0);
+        if bitmap.is_null() || bits.is_null() {
+            DeleteDC(hdc);
+            return coverage;
+        }
+        // 400 = FW_BOLD, 4 = ANTIALIASED_QUALITY (grayscale, no ClearType).
+        let font = CreateFontW(
+            -em_height,
+            0,
+            0,
+            0,
+            700,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            4,
+            0,
+            wide_face.as_ptr(),
+        );
+        let old_bitmap = SelectObject(hdc, bitmap);
+        let old_font = if font.is_null() {
+            std::ptr::null_mut()
+        } else {
+            SelectObject(hdc, font)
+        };
+        std::ptr::write_bytes(bits as *mut u8, 0, (size * size * 4) as usize);
+        SetBkMode(hdc, 1); // TRANSPARENT
+        SetBkColor(hdc, 0);
+        SetTextColor(hdc, 0x00FF_FFFF);
+        let _ = SetTextCharacterExtra(hdc, 0);
+
+        let mut extent = Size { cx: 0, cy: 0 };
+        GetTextExtentPoint32W(
+            hdc,
+            wide_text.as_ptr(),
+            wide_text.len() as i32,
+            &mut extent,
+        );
+        let x = ((size as i32) - extent.cx) / 2;
+        let y = ((size as i32) - extent.cy) / 2;
+        TextOutW(
+            hdc,
+            x,
+            y,
+            wide_text.as_ptr(),
+            wide_text.len() as i32,
+        );
+
+        let pixels = std::slice::from_raw_parts(bits as *const u8, (size * size * 4) as usize);
+        for i in 0..coverage.len() {
+            // BGRA: red channel is the second byte and equals the grayscale
+            // coverage of white text drawn over a black background.
+            coverage[i] = pixels[i * 4 + 2] as f32 / 255.0;
+        }
+
+        if !old_font.is_null() {
+            SelectObject(hdc, old_font);
+        }
+        if !font.is_null() {
+            DeleteObject(font);
+        }
+        SelectObject(hdc, old_bitmap);
+        DeleteObject(bitmap);
+        DeleteDC(hdc);
+    }
+    coverage
 }
 
 /// A red disc with a darker rim and the unread count painted in white. The
-/// glyph scale shrinks as digits are added so one to three characters always
-/// fit: 4× for one digit, 3× for two, 2× for `99+`.
+/// font shrinks as characters are added so one to three characters always
+/// fit: 25px for one digit, 19px for two, 14px fallback.
 ///
 /// Rasterising a 32px asset avoids pulling Tauri's `image-png` decoder into
 /// the shell, and supersampling makes it crisp at any taskbar scale.
@@ -1756,30 +1922,17 @@ fn overlay_glyph(ch: u8) -> [u8; 5] {
 fn overlay_unread_image(count: i64) -> tauri::image::Image<'static> {
     const SIZE: u32 = 32;
     const SAMPLES: u32 = 4;
-    const HEIGHT: u32 = 5; // glyph rows
-    const WIDTH: u32 = 3; // glyph columns
     const DOT: [f32; 3] = [239.0, 68.0, 68.0]; // red-500
     const RIM: [f32; 3] = [127.0, 29.0, 29.0]; // red-800
     const INK: [f32; 3] = [255.0, 255.0, 255.0];
 
     let text = overlay_badge_text(count);
-    let glyphs: Vec<[u8; 5]> = text.bytes().map(overlay_glyph).collect();
-    let scale = match glyphs.len() {
-        0 | 1 => 4,
-        2 => 3,
-        _ => 2,
-    };
-    let gap = scale;
-    let text_width = (glyphs.len() as u32) * WIDTH * scale
-        + gap.saturating_mul(glyphs.len().saturating_sub(1) as u32);
-    let text_height = HEIGHT * scale;
-    let text_left = ((SIZE - text_width) as f32) / 2.0;
-    let text_top = ((SIZE - text_height) as f32) / 2.0;
+    let coverage = render_badge_text(&text, SIZE);
 
     let mut rgba = vec![0u8; (SIZE * SIZE * 4) as usize];
     let center = (SIZE as f32 - 1.0) / 2.0;
-    let outer = 14.5_f32;
-    let inner = 12.5_f32;
+    let outer = 16.0_f32;
+    let inner = 13.5_f32;
     let samples = (SAMPLES * SAMPLES) as f32;
 
     for y in 0..SIZE {
@@ -1799,27 +1952,10 @@ fn overlay_unread_image(count: i64) -> tauri::image::Image<'static> {
                     } else {
                         rim += 1.0;
                     }
-                    // Sample the glyph bitmap in glyph space, then check the bit
-                    // for that column. Gaps between glyphs have no ink.
-                    let gx = px - text_left;
-                    let gy = py - text_top;
-                    if gx < 0.0 || gy < 0.0 || gx >= text_width as f32 || gy >= text_height as f32 {
-                        continue;
-                    }
-                    let cell = (gx / scale as f32) as u32;
-                    let row = (gy / scale as f32) as u32;
-                    let cell_width = WIDTH + gap / scale;
-                    let glyph_index = (cell / cell_width) as usize;
-                    let column = cell % cell_width;
-                    if column >= WIDTH {
-                        continue;
-                    }
-                    if let Some(glyph) = glyphs.get(glyph_index) {
-                        let bit = 1u8 << (WIDTH - 1 - column);
-                        if glyph[row as usize] & bit != 0 {
-                            ink += 1.0;
-                        }
-                    }
+                    // Sample the antialiased text coverage map.
+                    let tx = (px.floor() as u32).min(SIZE - 1);
+                    let ty = (py.floor() as u32).min(SIZE - 1);
+                    ink += coverage[(ty * SIZE + tx) as usize];
                 }
             }
             if covered <= 0.0 {
@@ -2897,10 +3033,11 @@ mod taskbar_icon_tests {
     fn large_counts_collapse_to_a_legible_cap() {
         assert_eq!(overlay_badge_text(0), "0");
         assert_eq!(overlay_badge_text(7), "7");
-        assert_eq!(overlay_badge_text(42), "42");
-        assert_eq!(overlay_badge_text(99), "99");
-        assert_eq!(overlay_badge_text(100), "99+");
-        assert_eq!(overlay_badge_text(1200), "99+");
+        assert_eq!(overlay_badge_text(9), "9");
+        assert_eq!(overlay_badge_text(42), "9+");
+        assert_eq!(overlay_badge_text(99), "9+");
+        assert_eq!(overlay_badge_text(100), "9+");
+        assert_eq!(overlay_badge_text(1200), "9+");
         assert_eq!(overlay_badge_text(-3), "0");
     }
 
@@ -2911,18 +3048,24 @@ mod taskbar_icon_tests {
 
         let centre = pixel(&img, 16, 16);
         assert_eq!(centre.3, 255, "centre must be fully opaque");
-        assert!(
-            centre.0 > 200 && centre.1 > 200 && centre.2 > 200,
-            "centre must be the white count, got {centre:?}"
-        );
+        // Real-font glyphs do not guarantee ink at the exact centre pixel, so
+        // check that the digit paints white ink somewhere inside the disc.
+        let ink_pixels = (6..26)
+            .flat_map(|y| (6..26).map(move |x| (x, y)))
+            .filter(|&(x, y)| {
+                let (r, g, b, a) = pixel(&img, x, y);
+                a > 0 && r > 200 && g > 140 && b > 140
+            })
+            .count();
+        assert!(ink_pixels > 30, "centre must carry white digits, got {ink_pixels}");
 
         assert_eq!(pixel(&img, 0, 0).3, 0, "corner must stay transparent");
         assert_eq!(pixel(&img, 31, 31).3, 0, "corner must stay transparent");
-        assert_eq!(pixel(&img, 0, 16).3, 0, "left edge must stay clear of the disc");
+        assert!(pixel(&img, 0, 16).3 > 0, "disc should fill the taskbar icon edge");
 
-        // 9.5px up/left of centre: inside the outer radius, outside the inner
-        // one, and outside the glyph box for a single digit.
-        let rim = pixel(&img, 6, 6);
+        // Up/left of centre: inside the outer radius, outside the inner one,
+        // and outside the glyph box for a single digit.
+        let rim = pixel(&img, 5, 5);
         assert!(rim.3 > 0, "rim must be drawn, not a hole");
         let disc = pixel(&img, 4, 16);
         assert!(
