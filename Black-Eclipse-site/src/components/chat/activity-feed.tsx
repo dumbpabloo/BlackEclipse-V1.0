@@ -12,12 +12,14 @@
 // Both render the same `ActivityItemRow`; only density differs.
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Check, ChevronRight, Loader2 } from '@/lib/icons';
+import { AlertCircle, Check, ChevronRight } from '@/lib/icons';
+import { DotGrid } from '@/components/ui/ascii-loader';
 import { cn } from '@/lib/utils';
 import type { ActivityItem, ResponseStatus, TurnChange } from '@/lib/agent/response-model';
 import { activityCategory, changedFiles, groupActivities, type ActivityCategory } from '@/lib/agent/activity-groups';
 import { useChatAppearanceStore } from '@/lib/chat/appearance';
 import { ActivityItemRow } from './activity-item';
+import { TRANSCRIPT_ROW } from './chat-layout';
 
 export interface ActivityFeedProps {
   activities: ActivityItem[];
@@ -58,6 +60,10 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
     return activities[activities.length - 1];
   }, [activities]);
   const groups = useMemo(() => groupActivities(activities), [activities]);
+  // Every action stays visible while the run works. Folding all but the newest
+  // three rows behind an "N earlier actions" line made a live turn look frozen
+  // on "3 steps": the eye could not tell a slow tool from a dead run. The log is
+  // the proof of work, so it is never truncated mid-run.
   const changeByToolCall = useMemo(() => {
     const map = new Map<string, TurnChange>();
     for (const change of changes) {
@@ -134,7 +140,10 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
   };
 
   return (
-    <div className={cn('w-full', compact ? 'mb-2 text-[11px]' : 'mb-3')}>
+    // The activity list is a LOG, not prose: it spans the full transcript
+    // column so the label and its timing/duration sit on one row instead of
+    // being flung to the edges of a narrow measure.
+    <div className={cn(TRANSCRIPT_ROW, compact ? 'mb-2 text-[11px]' : 'mb-3')}>
       <button
         type="button"
         onClick={toggle}
@@ -143,7 +152,7 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
         className="flex w-full items-center gap-2 px-0.5 py-1 text-left transition-colors cursor-pointer"
       >
         <span className={cn('shrink-0', working ? 'text-primary' : failures > 0 ? 'text-amber-400' : 'text-muted-foreground/70')}>
-          {working ? <Loader2 size={compact ? 11 : 13} className="animate-spin" />
+          {working ? <DotGrid size={compact ? 11 : 13} className="text-primary" />
             : failures > 0 ? <AlertCircle size={compact ? 11 : 13} />
             : <Check size={compact ? 11 : 13} />}
         </span>
@@ -186,26 +195,30 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
               )}
             </div>
           )}
-          {groups.map((group, groupIndex) => (
-            <div key={`${group.category}:${groupIndex}`} className={cn(groupIndex > 0 && 'pt-0.5')}>
-              {groups.length > 1 && (
-                <div className="flex items-center gap-1.5 px-0.5 pb-0.5 text-[10px] tracking-wide text-muted-foreground/55">
-                  <span>{CATEGORY_LABEL[group.category]}</span>
-                  <span className="text-muted-foreground/40">{group.items.length}</span>
-                </div>
-              )}
-              {group.items.map((item) => (
-                <ActivityItemRow
-                  key={item.id}
-                  item={item}
-                  change={resolveChange(item)}
-                  showDiffs={showDiffs}
-                  compact={compact}
-                  latest={working && latest?.id === item.id}
-                />
-              ))}
-            </div>
-          ))}
+          {groups.map((group, groupIndex) => {
+            const items = group.items;
+            if (items.length === 0) return null;
+            return (
+              <div key={`${group.category}:${groupIndex}`} className={cn(groupIndex > 0 && 'pt-0.5')}>
+                {groups.length > 1 && (
+                  <div className="flex items-center gap-1.5 px-0.5 pb-0.5 text-[10px] tracking-wide text-muted-foreground/50">
+                    <span>{CATEGORY_LABEL[group.category]}</span>
+                    <span className="text-muted-foreground/35">{items.length}</span>
+                  </div>
+                )}
+                {items.map((item) => (
+                  <ActivityItemRow
+                    key={item.id}
+                    item={item}
+                    change={resolveChange(item)}
+                    showDiffs={showDiffs}
+                    compact={compact}
+                    latest={working && latest?.id === item.id}
+                  />
+                ))}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

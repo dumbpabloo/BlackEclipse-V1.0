@@ -48,6 +48,12 @@ _FIAT_CODES = {
     "VND", "TWD",
 }
 
+# ISO 4217 precious-metal codes quoted as spot FX pairs (`XAUUSD`, `XAGUSD`).
+# A broker's XAUUSD is spot gold in USD -- NOT the GLD ETF or the GC=F future.
+# Treating bare XAUUSD as FX is what makes it fetch as `XAUUSD=X` on Yahoo and
+# resolve to `FX:XAUUSD` with the same identity as `XAU/USD`.
+_METAL_CODES = frozenset({"XAU", "XAG", "XPT", "XPD"})
+
 _KNOWN_CRYPTO_BASES = {
     "BTC", "ETH", "BNB", "SOL", "XRP", "ADA", "DOGE", "AVAX", "DOT", "MATIC",
     "LTC", "LINK", "TRX", "SHIB", "UNI", "ATOM", "XLM", "ETC", "BCH", "FIL",
@@ -269,13 +275,18 @@ def classify_identifier(raw: str, market: Optional[str] = None) -> dict[str, Any
                     "canonical": f"{base}-{quote.upper()}"}
 
     # A bare 3+3 concatenation of two ISO fiat codes is FX (`EURUSD`), which is
-    # exactly how a broker names the pair. Crypto pairs keep their crypto
-    # classification below (`BTCUSD`, `ETHUSDT`).
+    # exactly how a broker names the pair. A precious metal + fiat currency
+    # (`XAUUSD`, `XAGUSD`) is spot FX too: the broker's gold instrument, never
+    # an equity/ETF proxy. Crypto pairs keep their crypto classification below
+    # (`BTCUSD`, `ETHUSDT`).
     if len(text) == 6 and text.isalpha():
         base, quote = text[:3], text[3:]
         if (base in _FIAT_CODES and quote in _FIAT_CODES
                 and base not in _KNOWN_CRYPTO_BASES
                 and quote not in _KNOWN_CRYPTO_BASES):
+            return {"kind": "fx", "base": base, "quote": quote,
+                    "canonical": f"{base}{quote}=X"}
+        if base in _METAL_CODES and quote in _FIAT_CODES:
             return {"kind": "fx", "base": base, "quote": quote,
                     "canonical": f"{base}{quote}=X"}
 
@@ -352,6 +363,8 @@ def provider_symbols_for(
         bare = f"{base.upper()}{quote.upper()}"
         out["yahoo"] = f"{bare}=X"
         out["fx"] = bare
+        # Stooq's FX/metal symbols are the bare lowercase pair (`eurusd`, `xauusd`).
+        out["stooq"] = bare.lower()
     else:
         out["yahoo"] = canonical
     return out

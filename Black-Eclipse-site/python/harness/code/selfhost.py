@@ -111,6 +111,7 @@ class LandingPlan:
     buildRequired: bool  # noqa: N815
     maintenanceRequired: bool  # noqa: N815
     authorities: tuple[str, ...]
+    previewChannelAvailable: bool = False  # noqa: N815
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -119,6 +120,7 @@ class LandingPlan:
             "buildRequired": self.buildRequired,
             "maintenanceRequired": self.maintenanceRequired,
             "authorities": list(self.authorities),
+            "previewChannelAvailable": self.previewChannelAvailable,
         }
 
 
@@ -129,6 +131,7 @@ def plan_landing(paths: Iterable[str]) -> LandingPlan:
         return LandingPlan(
             steps=("maintenance",), restartRequired=False, buildRequired=False,
             maintenanceRequired=True, authorities=verdict.authorities,
+            previewChannelAvailable=False,
         )
     steps: list[str] = ["apply"]
     if verdict.restartRequired:
@@ -139,7 +142,7 @@ def plan_landing(paths: Iterable[str]) -> LandingPlan:
     return LandingPlan(
         steps=tuple(steps), restartRequired=verdict.restartRequired,
         buildRequired=verdict.buildRequired, maintenanceRequired=False,
-        authorities=(),
+        authorities=(), previewChannelAvailable=verdict.buildRequired,
     )
 
 

@@ -12,6 +12,7 @@ import type { TranslationKey } from "@/lib/i18n/types";
 import { APP_TABS } from "@/lib/app-tabs";
 import { autonomyCommandSpecs } from "./command-specs-autonomy";
 import { devCommandSpecs } from "./command-specs-dev";
+import { CREATE_COMMAND } from "./creator-command";
 import { modeCommandSpecs } from "./command-specs-modes";
 
 export type CommandCategory =
@@ -1333,7 +1334,7 @@ export const COMMAND_REGISTRY: readonly CommandSpec[] = [
   VISUAL,
   DECK,
   APP,
-  ECLIPSESDK,
+  ECLIPSESDK, CREATE_COMMAND,
 ];
 
 // ─── Pure queries ────────────────────────────────────────────────────────────

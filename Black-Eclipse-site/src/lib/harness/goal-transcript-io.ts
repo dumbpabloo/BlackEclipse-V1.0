@@ -32,7 +32,23 @@ export function goalActivitySink(
       existing?.status === 'error' ||
       isGoalVerdictMessage(existing);
     const closedTurn = existing ? goalMessageTurn(existing.content) : null;
-    if (closed && (closedTurn == null || snapshot.turn <= closedTurn)) return;
+    if (closed && (closedTurn == null || snapshot.turn <= closedTurn)) {
+      // A turn can finish between two polls: the verdict lands first, then the
+      // only activity snapshot carries the fan-out. Keep the closed card's
+      // verdict text, but attach the agents the user never got to see.
+      if (
+        existing &&
+        snapshot.delegations?.length &&
+        !existing.delegations?.length
+      ) {
+        target.write(
+          chatId,
+          { ...existing, delegations: snapshot.delegations },
+          true,
+        );
+      }
+      return;
+    }
     target.write(chatId, goalActivityMessage(snapshot, existing), true);
   };
 }

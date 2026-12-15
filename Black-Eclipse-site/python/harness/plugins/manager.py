@@ -856,6 +856,9 @@ class PluginManager:
         if loaded is not None:
             rebuilt = self._build_context(loaded.record, loaded.manifest, loaded.permissions)
             loaded.ctx.config = rebuilt.config
+            loaded.ctx.http = rebuilt.http
+            loaded.ctx.storage = rebuilt.storage
+            loaded.ctx.secrets = rebuilt.secrets
         return {"ok": True, "config": self.config_view(plugin_id)}
 
     def set_secret(self, plugin_id: str, name: str, value: str) -> dict[str, Any]:

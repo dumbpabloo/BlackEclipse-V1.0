@@ -30,6 +30,8 @@ use tauri::{
     WindowEvent,
 };
 
+mod browser;
+
 /// Stable channel port.
 const APP_PORT: u16 = 3100;
 
@@ -372,6 +374,11 @@ const INIT_SCRIPT: &str = r#"
       window.localStorage.setItem('be_alerts_browser_v1', '1');
     }
   } catch (e) {}
+
+  // A main-page reload (refresh / dev HMR) leaves native child webviews alive
+  // in between page loads; hide them so a stale browser page never paints over
+  // the freshly loaded UI. The Browser screen re-shows its own view when visited.
+  try { emit('be-browser', { action: 'hide-all', id: 'main' }); } catch (e) {}
 
   // Desktop default: open with the FULL sidebar. The icon rail is a choice the
   // user can still make at runtime (Ctrl/Cmd+B); it must not be restored from an
@@ -2311,6 +2318,7 @@ fn main() {
             show_window(app);
         }))
         .plugin(tauri_plugin_notification::init())
+        .manage(browser::BrowserState::default())
         .manage(AppState {
             root: root.clone(),
             runtime_dir: runtime_dir.clone(),
@@ -2343,6 +2351,7 @@ fn main() {
         .setup(move |app| {
             let handle = app.handle().clone();
             let win = build_window(&handle, &prefs)?;
+            browser::install(&handle);
 
             // Own every failed navigation from the first page load. Windows is
             // where WebView2 paints its own Edge/Bing error document; other

@@ -36,6 +36,7 @@ export const navigation = {
   'nav.sources': 'Sources',
   'nav.overview': 'Overview',
   'nav.bots': 'Bots',
+  'nav.browser': 'Browser',
 
   // Chat history row actions (navigation-adjacent chrome)
   'sidebar.fork': 'Fork chat',

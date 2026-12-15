@@ -24,6 +24,7 @@ from .authorizer import (
 )
 from .mandates import TradingMandateStore
 from .model import (
+    KIND_MT5,
     BrokerConfigError,
     BrokerConnection,
     ConnectionMode,
@@ -96,6 +97,12 @@ class BrokerService:
         config: Optional[dict[str, Any]] = None,
     ) -> dict[str, Any]:
         get_kind(kind)  # unknown kind is a caller error, not a stored row
+        config = dict(config or {})
+        # New MT5 connections launch a closed terminal by default so an
+        # unattended bot does not miss a trade; existing rows are untouched
+        # (the adapter's own default stays attach-only when the key is absent).
+        if kind == KIND_MT5 and "autoLaunchTerminal" not in config:
+            config["autoLaunchTerminal"] = True
         # Every connection gets an ownership MAGIC: it is what the kill switch
         # matches, so an Eclipse order is cancellable without touching anything
         # else on the account.
@@ -371,17 +378,22 @@ class BrokerService:
         )
         return mandate
 
-    def revoke_mandates_for_bot(self, bot_id: str) -> list[dict[str, Any]]:
+    def revoke_mandates_for_bot(
+        self, bot_id: str, *, keep_mandate_id: str = "",
+    ) -> list[dict[str, Any]]:
         """Revoke every active mandate pinned to this bot.
 
-        Called when a bot is paused/disabled/archived/deleted. Positions are never
-        closed here: closing is the operator's risk-reducing decision.
+        Called when a bot is paused/disabled/archived/deleted, and when a bot is
+        re-prepared (with `keep_mandate_id` so the replacement survives). Positions
+        are never closed here: closing is the operator's risk-reducing decision.
         """
         if not str(bot_id or "").strip():
             return []
         revoked: list[dict[str, Any]] = []
         for mandate in self.mandates.list_active(None, limit=500):
             if str(mandate.get("botId") or "") != str(bot_id):
+                continue
+            if keep_mandate_id and str(mandate.get("id") or "") == str(keep_mandate_id):
                 continue
             try:
                 revoked.append(self.revoke_mandate(mandate["id"]))
@@ -659,6 +671,27 @@ class BrokerService:
             "createdAt": approval.get("createdAt"),
         }
 
+    #: Transient launch/IPC failures that can happen before any order exists to
+    #: send. A preview (which never sends) is safe to retry once on the same cycle.
+    _PREVIEW_RETRY_CODES = frozenset({
+        "TERMINAL_NOT_RUNNING", "IPC_FAILED", "TIMEOUT", "NO_IPC",
+        "NOT_INITIALIZED", "MT5_UNAVAILABLE", "INVALID_HANDLE",
+    })
+
+    def _adapter_preview(self, adapter: Any, intent: OrderIntent) -> dict[str, Any]:
+        """Run `order_preview`, retrying once only on a transient launch/IPC error.
+
+        Nothing has been authorized or sent at this stage, so a cold-start
+        failure can safely be retried within the same bot cycle.
+        """
+        for attempt in range(2):
+            try:
+                return adapter.order_preview(intent)
+            except AdapterUnavailable as exc:
+                if attempt == 0 and exc.code in self._PREVIEW_RETRY_CODES:
+                    continue
+                raise TradeRefused(exc.code, exc.reason, status_code=503) from exc
+
     def preview_order(
         self, connection_id: str, payload: dict[str, Any], *,
         record_approval: bool = True,
@@ -734,10 +767,7 @@ class BrokerService:
             approval_row = self.approvals.get(approval_id) or {}
         adapter = self._trading_adapter(connection)
         try:
-            try:
-                preview = adapter.order_preview(intent)
-            except AdapterUnavailable as exc:
-                raise TradeRefused(exc.code, exc.reason, status_code=503) from exc
+            preview = self._adapter_preview(adapter, intent)
             self._assert_account_mode(preview, execution_mode)
             policy = TradePolicy.from_connection(connection).evaluate(preview)
             if not preview.get("ok") or not policy.get("allowed"):

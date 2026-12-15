@@ -22,9 +22,10 @@ import {
   listGoals,
 } from '@/lib/harness/clients/autonomy-browser';
 import { getTask } from '@/lib/harness/clients/tasks-browser';
-import type { ActivityItem } from '@/lib/agent/response-model';
+import type { ActivityItem, DelegationView } from '@/lib/agent/response-model';
 import {
   goalActivitiesFromRunTrace,
+  goalDelegationsFromEvents,
   goalRunFailure,
   goalRunTerminalStatus,
   goalTurnRunIds,
@@ -35,11 +36,26 @@ import {
 } from '@/lib/harness/goal-activity';
 import { notifyGoalsChanged, onGoalsChanged } from '@/lib/harness/goals-events';
 
+export interface GoalReportRef {
+  artifactId?: string;
+  name?: string;
+  path?: string;
+  truncated?: boolean;
+}
+
 export interface GoalVerdictLine {
   goalId: string;
   turn: number;
   verdict: string;
   reason: string;
+  /** The turn's run, so the answer can be read when it is not on the verdict. */
+  runId?: string | null;
+  /** The turn's answer — the goal's actual OUTPUT, not a status code. */
+  output?: string;
+  /** The provider cut the answer off mid-sentence. */
+  truncated?: boolean;
+  /** A durable report the runtime wrote before deciding completion. */
+  reportArtifact?: GoalReportRef | null;
 }
 
 /** One live snapshot of a goal turn's steps. */
@@ -51,6 +67,12 @@ export interface GoalTurnActivity {
   /** `running` until the turn's task reaches a terminal phase. */
   status: 'running' | 'completed' | 'failed';
   activities: ActivityItem[];
+  /**
+   * The turn's parallel fan-outs, rebuilt from its persisted `delegation.*`
+   * events. A goal turn is a background run, so its swarm never reaches the
+   * chat stream; reading the trace is what makes the goal card show the parts.
+   */
+  delegations?: DelegationView[];
   /** The honest reason the turn failed, when the runtime reported one. */
   error?: string;
 }
@@ -62,6 +84,23 @@ export interface GoalWatchHandlers {
 
 const POLL_MS = 5_000;
 const HIDDEN_POLL_MS = 15_000;
+
+/**
+ * The turn's answer, read from its persisted run.
+ *
+ * A goal verdict records what the judge decided; the answer itself lives on the
+ * run. Fetching it once per terminal turn is what turns "Goal · turn 3 —
+ * continue" into the work the user asked for.
+ */
+async function fetchRunOutput(runId: string): Promise<string | null> {
+  const res = await fetch(`/api/harness/runs/${encodeURIComponent(runId)}`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) return null;
+  const body = (await res.json().catch(() => ({}))) as { run?: { output?: unknown } };
+  const output = typeof body.run?.output === 'string' ? body.run.output : '';
+  return output.trim() ? output : null;
+}
 
 /** The turn's persisted trace; null when the runtime does not know the run. */
 async function fetchRunTrace(runId: string): Promise<GoalRunTrace | null> {
@@ -131,11 +170,25 @@ export function useGoalWatch(
             if (seen.current.has(key)) continue;
             seen.current.add(key);
             if (verdict.turn < currentTurn) continue;
+            // The verdict carries the decision; the run carries the answer. Read
+            // it once per terminal turn so the card shows the actual output.
+            const inline = typeof verdict.output === 'string' && verdict.output.trim()
+              ? verdict.output
+              : null;
+            const output = inline ?? (verdict.runId ? await fetchRunOutput(verdict.runId) : null);
+            const artifact =
+              goal.lastVerdict && goal.lastVerdict.turn === verdict.turn
+                ? goal.lastVerdict.reportArtifact ?? null
+                : null;
             handlers.onVerdict.current?.({
               goalId: goal.id,
               turn: verdict.turn,
               verdict: verdict.verdict,
               reason: verdict.reason,
+              runId: verdict.runId ?? null,
+              ...(output ? { output } : {}),
+              truncated: verdict.truncated === true,
+              reportArtifact: artifact,
             });
             // A verdict is also a status change (a finished goal closes), so
             // let the strip re-read instead of painting one poll behind.
@@ -186,6 +239,7 @@ export function useGoalWatch(
             continue;
           }
           const activities = goalActivitiesFromRunTrace(trace);
+          const delegations = goalDelegationsFromEvents(trace?.events);
           const error = goalRunFailure(trace?.events, taskError);
           const snapshot: GoalTurnActivity = {
             goalId: goal.id,
@@ -193,13 +247,23 @@ export function useGoalWatch(
             runId,
             status: goalRunTerminalStatus(trace?.events) ?? turnStatus(task?.status),
             activities,
+            ...(delegations.length ? { delegations } : {}),
             ...(error ? { error } : {}),
           };
           // Emit only when something actually changed; the transcript already
-          // holds the last snapshot.
+          // holds the last snapshot. A fan-out is part of the change: a child
+          // finishing must repaint the card even when no tool row moved.
           const signature = `${snapshot.turn}|${snapshot.status}|${error ?? ''}|${activities
             .map((item) => `${item.id}:${item.status}`)
-            .join(',')}`;
+            .join(',')}|${delegations
+            .map(
+              (delegation) =>
+                `${delegation.delegationId}:${delegation.done ? 'done' : 'live'}:` +
+                delegation.children
+                  .map((child) => `${child.childIndex}-${child.status}-${child.tokens ?? ''}`)
+                  .join(','),
+            )
+            .join('|')}`;
           if (emitted.current.get(goal.id) === signature) continue;
           emitted.current.set(goal.id, signature);
           handlers.onActivity.current?.(snapshot);

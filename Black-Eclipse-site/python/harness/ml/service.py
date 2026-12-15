@@ -16,6 +16,8 @@ import numpy as np
 
 from .datasets import build_dataset
 from .config import get_ml_config
+from .inference import validate_feature_matrix
+from .quality import assert_dataset_trainable
 from .models import (
     DatasetSpec, ExperimentConfig, MODEL_UNAVAILABLE, MLError, SplitSpec, TargetSpec,
 )
@@ -264,6 +266,7 @@ async def run_experiment_job(
         raise MLError(INVALID_INPUT, f"dataset {dataset_id}@{version} was not found", 404)
     arrays = deserialize_arrays(ds["artifact"]["content"]["arrays"])
     manifest = ds["manifest"]
+    assert_dataset_trainable(manifest)
 
     n_rows = int(np.asarray(arrays["X"]).shape[0])
     if n_rows > cfg.max_rows:
@@ -955,7 +958,7 @@ def _predict_loaded(loaded: dict[str, Any], X: np.ndarray) -> tuple[np.ndarray, 
 
     model = loaded["model"]
     pre = loaded.get("preprocessing") or {}
-    X = np.asarray(X, dtype=float)
+    X = validate_feature_matrix(loaded, X)
     if pre.get("mean") is not None and pre.get("std") is not None:
         X = (X - np.asarray(pre["mean"])) / np.asarray(pre["std"])
     X = apply_selection(X, loaded.get("selected") or [])
@@ -1063,6 +1066,7 @@ def create_ensemble(payload: dict[str, Any], *, owner: Optional[str] = None) -> 
 def predict_with_model(model_id: str, X: np.ndarray, version: Optional[str] = None) -> dict[str, Any]:
     """Run inference with a registered model version (honest about the task)."""
     loaded = load_model_for_inference(model_id, version)
+    X = validate_feature_matrix(loaded, X)
     if loaded.get("family") == "ensemble":
         from .ensemble import blend  # noqa: PLC0415
 

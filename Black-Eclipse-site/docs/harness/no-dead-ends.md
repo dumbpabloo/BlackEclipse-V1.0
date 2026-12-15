@@ -133,9 +133,10 @@ At the answer seam (`graph.py`, after the guardrail/answer gates) the runtime:
    channel) shows the same ask.
 
 The event is card-compatible (`status: gap | handoff_required`, `surface`,
-`nextTool`, `steps`, `missing`, `actionLabel`, `actionPrompt`, `offer: true`),
-so the existing `CapabilityCard` renders it and its button sends
-`actionPrompt` as the next user turn.
+`nextTool`, `steps`, `missing`, `actionLabel`, `actionPrompt`, `offer: true`) and
+is still mapped into the transcript record, but the chat no longer renders an
+offer card for it (removed 2026-12-13) — the appended sentence is the only
+in-chat surface, and Capability Studio's gaps queue is where offers are worked.
 
 A short first-person refusal with **no tool call** is also caught
 (`looks_like_bare_refusal`) and routed to the capability builder. The check is
@@ -199,12 +200,11 @@ The Capability Studio's Generated section shows the open queue
 - `python/harness/run_outcome.py` — the envelope's `capabilityGap` reads the offer
 - `python/harness/prompts.py` — "never end with a bare refusal"
 - `python/harness/routers/capabilities.py` — the operator API
-- `src/lib/agent/events.ts` — `capability.offer` → the capability card
-- `src/components/chat/capability-card.tsx` — the offer action
-- `src/components/chat/chat-history.tsx` — renders the card
+- `src/lib/agent/events.ts` — `capability.offer` → the transcript record
+- `src/components/chat/chat-history.tsx` — appends the offer sentence only (the
+  card was removed 2026-12-13)
 - `src/components/screens/capability-studio/gaps-section.tsx` — the queue
 - `src/lib/harness/capabilities-client.ts` — the client
 - Tests: `python/tests/test_capability_gaps.py`,
   `python/tests/test_no_dead_ends.py`, `python/tests/test_capabilities_api.py`,
-  `src/lib/agent/events.test.ts`,
-  `src/components/chat/capability-card.test.tsx`
+  `src/lib/agent/events.test.ts`

@@ -87,6 +87,20 @@ describe('interactive document composer', () => {
     expect(html).toContain('animation-play-state:paused');
   });
 
+  it('paints the host surface behind the app instead of the UA white canvas', () => {
+    // A sandboxed srcdoc frame does not inherit the parent's paint, so an app
+    // that paints only an inner panel left its gutter UA-white. The shell now
+    // supplies `--eclipse-surface`; the app can still override html/body.
+    const html = composeInteractiveDocument({
+      html: '<p>x</p>',
+      nonce: 'n10',
+      context: { theme: 'dark', surface: '#000000' },
+    });
+    expect(html).toContain('--eclipse-surface');
+    expect(html).toContain('background:var(--eclipse-surface,transparent)');
+    expect(html).toContain('"surface":"#000000"');
+  });
+
   it('imposes no palette on the app', () => {
     const html = composeInteractiveDocument({ html: '<p>x</p>', nonce: 'n7' });
     expect(html).not.toContain('color-scheme');

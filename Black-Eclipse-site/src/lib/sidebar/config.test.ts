@@ -22,7 +22,7 @@ describe('defaultSidebarConfig', () => {
     // the explicit expected list â€” not a count derived from the source under
     // test â€” so adding/removing a section fails here on purpose.
     expect(config.sections.map((s) => s.shortcut)).toEqual([
-      'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', '', '', '', '', '', '', ''
+      'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', '', '', '', '', '', '', '', ''
     ]);
     expect(config.sections.map((s) => s.id)).toEqual(DEFAULT_SIDEBAR_SECTIONS.map((s) => s.id));
   });
@@ -64,7 +64,7 @@ describe('v1 migration', () => {
     // (only the first 12 get F1..F12). This is the explicit expected list, so a
     // change to the canonical section count fails here.
     expect(loadSidebarConfig().sections.map((s) => s.shortcut)).toEqual([
-      'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', '', '', '', '', '', '', ''
+      'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', '', '', '', '', '', '', '', ''
     ]);
   });
 
@@ -170,7 +170,7 @@ describe('v1 migration', () => {
     memory.set(SIDEBAR_CONFIG_KEY, JSON.stringify(drifted));
     const loaded = loadSidebarConfig();
     expect(loaded.sections.map((s) => s.shortcut)).toEqual([
-      'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', '', '', '', '', '', '', ''
+      'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', '', '', '', '', '', '', '', ''
     ]);
     expect(loaded.shortcutsCustomized).toBe(false);
   });
@@ -197,7 +197,7 @@ describe('v1 migration', () => {
     reordered.sections.splice(3, 0, first);
     saveSidebarConfig(reordered);
     const loaded = loadSidebarConfig();
-    expect(loaded.sections.slice(0, 4).map((s) => s.id)).toEqual(['dashboard', 'investor-eye', 'discovery', 'home']);
+    expect(loaded.sections.slice(0, 4).map((s) => s.id)).toEqual(['home', 'dashboard', 'investor-eye', 'chat']);
     expect(loaded.sections.slice(0, 4).map((s) => s.shortcut)).toEqual(['F1', 'F2', 'F3', 'F4']);
   });
 
@@ -221,11 +221,11 @@ describe('v1 migration', () => {
 describe('shortcutTab', () => {
   it('returns the first enabled section bound to the key code', () => {
     const config = defaultSidebarConfig();
-    expect(shortcutTab(config, 'F1')).toBe('home');
+    expect(shortcutTab(config, 'F1')).toBe('chat');
     // Every default shortcut now maps to a section; an unassigned code is null.
     expect(shortcutTab(config, 'F11')).not.toBeNull();
     expect(shortcutTab(config, '')).toBeNull();
-    const disabled = { ...config, sections: config.sections.map((s) => (s.id === 'home' ? { ...s, enabled: false } : s)) };
+    const disabled = { ...config, sections: config.sections.map((s) => (s.id === 'chat' ? { ...s, enabled: false } : s)) };
     expect(shortcutTab(disabled, 'F1')).toBeNull();
   });
 });
@@ -252,6 +252,7 @@ describe('nav groups (Terminal / Agentic)', () => {
 
   it('keeps ChatBot, Skills, Eclipse Memory and Artifacts in the Agentic menu', () => {
     const agentic = DEFAULT_SIDEBAR_SECTIONS.filter((s) => navGroupsFor(s).includes('agentic')).map((s) => s.id);
+    expect(agentic[0]).toBe('chat');
     expect(agentic.sort()).toEqual(['artifacts', 'chat', 'memory', 'skills']);
   });
 

@@ -104,9 +104,12 @@ export interface RunRequestPayload {
   /**
    * Approval cards (optional): "ask" makes a non-read tool with no matching
    * approval PAUSE the run until the operator decides via the approvals decide
-   * route, then resume in place. Absent keeps the deny-and-retry default.
+   * route, then resume in place. "yolo" pauses the same way but auto-approves
+   * routine single-use requests (hard denials, the security floor, money
+   * confirmations and critical-risk requests are never auto-approved). Absent
+   * keeps the deny-and-retry default.
    */
-  approvalMode?: "ask";
+  approvalMode?: "ask" | "yolo";
   callbackBaseUrl: string;
   callbackToken?: string;
 }

@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from .analysis import bar_summary
-from .authority import bot_version, check_live_order
+from .authority import bot_version, check_bot_order, check_live_order
 from .model import TradeRefused
 
 READ = "read"
@@ -513,34 +513,65 @@ async def order_submit(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     except Exception:  # noqa: BLE001 - unknown mode is refused below
         mode = ""
     automation_id = _bot_from_conversation(ctx)
-    refusal = check_live_order(
-        service,
-        automation_id=automation_id,
-        connection_id=connection_id,
-        mode=mode,
-        intent=intent,
+    refusal = (
+        check_bot_order(
+            service,
+            automation_id=automation_id,
+            connection_id=connection_id,
+            mode=mode,
+            intent=intent,
+        )
+        if automation_id
+        else check_live_order(
+            service,
+            automation_id=automation_id,
+            connection_id=connection_id,
+            mode=mode,
+            intent=intent,
+        )
     )
     if refusal is not None:
         return refusal
+    version = bot_version(automation_id)
+    if automation_id:
+        try:
+            from .renewal import ensure_agent_mandate  # noqa: PLC0415
+
+            renewal = ensure_agent_mandate(
+                service, automation_id, connection_id, bot_version=version,
+            )
+            if (
+                renewal.get("renewed")
+                and mandate_id
+                and mandate_id == str(renewal.get("replaces") or "")
+            ):
+                mandate_id = str((renewal.get("mandate") or {}).get("id") or "")
+        except TradeRefused as exc:
+            return f"Order refused ({exc.code}): {exc.message}", {
+                "status": "REFUSED", "error": exc.to_dict(),
+            }
+        except Exception as exc:  # noqa: BLE001 - renewal failure is a refusal
+            return f"No order: authority renewal failed ({exc})", {
+                "status": "REFUSED",
+                "error": {"code": "AUTHORITY_RENEWAL_FAILED", "message": str(exc)},
+            }
     if not mandate_id:
         mandate_id = _select_mandate(
             service, connection_id, str(intent.get("symbol") or ""),
-            bot_id=automation_id if mode == "live" else "",
+            bot_id=automation_id,
         )
     if not mandate_id:
         active = service.list_mandates(connection_id, active_only=True)
         return (
-            "No single active mandate covers this symbol"
+            f"Order refused (MANDATE_REQUIRED): no active {mode or 'demo'} mandate "
+            "covers this symbol"
             + (" for this bot." if mode == "live" else ".")
             + f" Active mandates: {', '.join(m['id'] for m in active) or 'none'}. "
-            "For a one-off manual trade call `order_preview` instead: the "
-            "operator's approval card submits that exact order and needs no "
-            "mandate. A mandate (Settings → Broker connection) is only for "
+            "An operator must create a demo mandate in Settings → Broker connection) is only for "
             "unattended orders.",
             {"status": "MANDATE_REQUIRED", "mandates": active},
         )
     try:
-        version = bot_version(automation_id)
         result = service.submit_order(
             connection_id,
             intent,
@@ -548,8 +579,8 @@ async def order_submit(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
             run_id=str(getattr(ctx, "run_id", "") or ""),
             automation_id=automation_id,
             automation_version=version,
-            bot_id=automation_id if mode == "live" else "",
-            bot_version=version if mode == "live" else None,
+            bot_id=automation_id,
+            bot_version=version if automation_id else None,
         )
     except TradeRefused as exc:
         return f"Order refused ({exc.code}): {exc.message}", {

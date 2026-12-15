@@ -49,7 +49,7 @@ RATCHET_PY: dict[str, int] = {
     # include_router, paid for by joining the four stdlib imports. May only shrink.
     # +2 (2026-11-25): the presentations router import + include (the deck
     # subsystem's only main.py seam). Split candidate remains the setup routes.
-    "main.py": 1298,  # +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers
+    "main.py": 1300,  # +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers; +2 conversations router
     # +11 (2026-12-12): the credential-reset route, so a fixed key is usable
     # immediately instead of after the pool's parked hour. Split candidate
     # remains the setup routes. May only shrink from here.
@@ -167,7 +167,9 @@ RATCHET_PY: dict[str, int] = {
     # backtest handler remains the split candidate; may only shrink.
     # 1771->1775 (2026-12-12): in-flight shared-tree quant seams measured on the
     # branch. Deliberate re-pin; the recovery/QA handlers remain the split target.
-    "quant/tools.py": 1775,  # re-pinned 1367->1767->1771->1775 (2026-12-12): the
+    # 1775->1818 (2026-12-14): measured shared-tree growth from 5e7498db (the
+    # long-tool liveness/quant-to_thread change on HEAD); unrelated to YOLO mode.
+    "quant/tools.py": 1827,  # re-pinned 1367->1767->1771->1775->1818->1827 (2026-12-14): the
     # committed strategy-recovery / edge-grading / optimizer-floor surface plus
     # this task's ql bridge seams. SPLIT CANDIDATE: the recovery/QA handlers
     # belong beside the research-intel tools.
@@ -187,7 +189,9 @@ RATCHET_PY: dict[str, int] = {
     # Re-pinned 1281->1211 (2026-12-10): the curated compute-library allowlist
     # and the preload/CWD-cache plumbing moved to `harness/code/quant_imports.py`,
     # shared by the one-shot runner and the persistent kernel. May only shrink.
-    "code/execution.py": 1211,
+    # Re-pinned 1211->1214 (2026-12-13): `_bounded_outputs` passes Plotly
+    # figures through at 600k instead of truncating them at 20k. May only shrink.
+    "code/execution.py": 1214,
     # Re-pinned 2238->2241 for the Round 3 / W4 repo map (the map and the
     # seeded relevant slice are built per run and joined to the prompt-cache
     # key). Not the surface work. May only shrink; the repo-map call site is
@@ -275,7 +279,7 @@ RATCHET_PY: dict[str, int] = {
     # computed-value seam, case-context wiring and the value-fidelity event all
     # ride this graph. Split candidate remains the subsystem-wiring block.
     # 3070->3074 (2026-12-12): measured shared-tree growth. May only shrink.
-    "graph.py": 3074,  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing; +4 (2026-12-10) shared-tree quant seams; +4 (2026-12-12) shared-tree
+    "graph.py": 3101,  # re-pinned 3074->3082->3088->3101 (2026-12-14): automation-run intent bypass, budget context, stopAfterTools; +3 shared-tree trading permission seam  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing; +4 (2026-12-10) shared-tree quant seams; +4 (2026-12-12) shared-tree
     # Grew with the approval-card pause path in `make_code_authorizer` (the code
     # write now blocks on a decision instead of refusing immediately). May only
     # shrink from here; the code-write pause is a split candidate.
@@ -362,7 +366,7 @@ RATCHET_PY: dict[str, int] = {
     # Pre-existing and unratcheted: the memory tool surface (inventory,
     # consolidation, review handlers). SPLIT CANDIDATE: the inventory handlers
     # belong beside `eclipse_memory/service.py`.
-    "memory_tools.py": 1355,
+    "memory_tools.py": 1365,  # re-pinned 1355->1365 (2026-12-14): parallel_safe flags on read tools
     # Pre-existing and unratcheted: the Eclipse Memory SQL schema + migrations.
     # SPLIT CANDIDATE: per-domain migrations once the table count settles.
     # W3 re-pin (2026-11-12): pre-existing shared-tree growth; W3 adds no lines here.
@@ -539,7 +543,9 @@ RATCHET_PY: dict[str, int] = {
     # hooks + config/secrets/storage + health). PROVISIONAL headroom: that stream
     # is still being written, so this is pinned above its measured size to keep the
     # shared tree green until it lands â€” tighten to the measured size afterwards.
-    "plugins/manager.py": 1611,  # +11 W26 registry preview (manifest read, no install)
+    # +3 (2026-12-13): a live `set_config` also rebuilds the plugin's http /
+    # storage / secrets handles, not just the config view.
+    "plugins/manager.py": 1614,  # +11 W26 registry preview (manifest read, no install)
     # The in-flight Quant route group (the quant SDK routes + the regime /
     # verdict surface). Over the hard ceiling while that stream is being
     # written; split candidate is the SDK routes vs the research/regime routes.
@@ -568,7 +574,7 @@ RATCHET_PY: dict[str, int] = {
     # 1228->1233 (2026-12-12): measured shared-tree tool registration. May only shrink.
     # 1233->1238 (2026-12-12): the read-only `run_inspect` capability joins the
     # shared surface. SPLIT CANDIDATE remains the preset/profile block.
-    "agents.py": 1238,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree
+    "agents.py": 1244,  # +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree; +6 conversation tools allowlist
     # The goal runtime crossed the hard ceiling with the truncation/delivery gate
     # (answer continuation, verdict artifact, completion refusal) landed
     # 2026-12-12. SPLIT CANDIDATE: the delivery/continuation block. Pinned to the
@@ -579,7 +585,7 @@ RATCHET_PY: dict[str, int] = {
     # misfire fix; pinned to the measured size so the shared tree is green.
     # SPLIT CANDIDATE: the strategy recovery/intent block. May only shrink.
     # 1543->1581 (2026-12-12): measured shared-tree quant intent routing. May only shrink.
-    "quant_intent.py": 1581,  # re-pinned 1379->1542->1543->1581 (2026-12-12):
+    "quant_intent.py": 1594,  # re-pinned 1581->1594 (2026-12-14): is_automation_run guard for bot runs  # re-pinned 1379->1542->1543->1581 (2026-12-12):
     # committed indicator-contract / edge-grading intent work + the ql_ surface
     # prefix that keeps library tools on a quantitative turn. May only shrink.
     # The computer-use core loop grew past the hard ceiling with the grounding
@@ -649,3 +655,5 @@ def test_soft_ceiling_report_is_produced(capsys):
         print(f"[size-budget] {len(soft)} harness module(s) over the soft ceiling {SOFT_CEILING_LINES}")
     # Informational only; pin that the measurement is real.
     assert isinstance(soft, dict)
+
+

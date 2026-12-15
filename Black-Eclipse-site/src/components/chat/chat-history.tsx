@@ -18,6 +18,8 @@ import { buildFigureResolver } from '@/lib/response/refs';
 import { hasResponseFence } from '@/lib/response/fence-check';
 import { ResponseStatusLine } from './response-status';
 import { ActivityFeed } from './activity-feed';
+import { PlanningNote } from './planning-note';
+import { TRANSCRIPT_COLUMN } from './chat-layout';
 import { ToolCards } from './tool-cards';
 import { ParallelAgentsPanel } from './parallel-agents-panel';
 import { ChangeCards } from './change-cards';
@@ -31,7 +33,6 @@ import { CanvasInlineNotice } from '@/components/screens/canvas/canvas-banner';
 
 import { AcquisitionPanel } from './acquisition-panel';
 import { InlineNotebook } from './inline-notebook';
-import { CapabilityCard } from './capability-card';
 import { MessageRail } from './message-rail';
 import { MessageAttachments } from './message-attachments';
 import { TtsButton } from './tts-button';
@@ -280,16 +281,27 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
   // scrollbar and a "jump to latest" button so the thread still reads scrollable.
   const [atBottom, setAtBottom] = useState(true);
   const atBottomRef = useRef(true);
+  // Mirrors `atBottom` so a scroll event only queues a re-render when the
+  // pinned/unpinned state actually flips, not on every wheel tick.
+  const atBottomStateRef = useRef(true);
   // A short custom scroll indicator. The native transcript bar spans the FULL
   // height of the scroll container, which reads as a long band running down the
   // right edge and under the header. It is hidden and replaced by this compact
   // thumb (capped at ~28% of the track) that tracks the reading position.
-  const [bar, setBar] = useState<{ top: number; height: number } | null>(null);
+  //
+  // The thumb's geometry is written straight to the DOM node (see `updateBar`)
+  // instead of living in React state: putting it in state re-rendered the whole
+  // (potentially very long) transcript on EVERY scroll event, which is what made
+  // scrolling feel heavy and stuttery.
+  const barRef = useRef<HTMLDivElement>(null);
+  const barMetrics = useRef<{ top: number; height: number } | null>(null);
   // The thumb is an auto-hiding overlay: it appears while scrolling, hovering the
   // transcript or dragging, then fades out when idle.
   const [barVisible, setBarVisible] = useState(false);
   const barHideTimer = useRef<number | null>(null);
   const barDraggingRef = useRef(false);
+  // At most one pending frame that repositions the thumb.
+  const barFrame = useRef<number | null>(null);
   // True while the transcript is scrolled by code (auto-follow), so those scroll
   // events don't reveal the scrollbar.
   const programmaticScrollRef = useRef(false);
@@ -309,28 +321,53 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
     setBarVisible(true);
     scheduleBarHide();
   }, [scheduleBarHide]);
-  useEffect(() => () => clearBarTimer(), [clearBarTimer]);
+  useEffect(() => () => {
+    clearBarTimer();
+    if (barFrame.current != null) cancelAnimationFrame(barFrame.current);
+  }, [clearBarTimer]);
   const updateBar = useCallback(() => {
     const el = scrollRef.current;
+    const node = barRef.current;
     if (!el) return;
     const { scrollTop, scrollHeight, clientHeight } = el;
     const overflow = scrollHeight - clientHeight;
-    if (overflow <= 1) { setBar(null); return; }
+    if (overflow <= 1) {
+      barMetrics.current = null;
+      if (node) node.style.display = 'none';
+      return;
+    }
     const height = Math.max(28, Math.min(clientHeight * 0.28, clientHeight * (clientHeight / scrollHeight)));
     const top = (scrollTop / overflow) * (clientHeight - height);
-    setBar({ top, height });
+    barMetrics.current = { top, height };
+    if (node) {
+      node.style.display = '';
+      node.style.height = `${height}px`;
+      node.style.transform = `translate3d(0, ${top}px, 0)`;
+    }
   }, []);
   const onScroll = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
     const next = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX;
+    // Updated synchronously so auto-follow reacts to a user scrolling up before
+    // the next frame (a streamed token must not yank the view back down).
     atBottomRef.current = next;
-    setAtBottom(next);
-    updateBar();
+    if (atBottomStateRef.current !== next) {
+      atBottomStateRef.current = next;
+      setAtBottom(next);
+    }
     // Auto-follow (new/streamed messages) moves the transcript programmatically;
     // that is not "using" the scrollbar, so it must not reveal it. Only genuine
     // user scrolling/dragging does.
     if (!programmaticScrollRef.current) revealBar();
+    // Coalesce thumb movement to one write per frame; it is a pure style write,
+    // so scrolling never re-renders the message tree.
+    if (barFrame.current == null) {
+      barFrame.current = requestAnimationFrame(() => {
+        barFrame.current = null;
+        updateBar();
+      });
+    }
   }, [updateBar, revealBar]);
 
   const scrollToBottom = useCallback((smooth = false) => {
@@ -338,6 +375,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
     if (!el) return;
     el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
     atBottomRef.current = true;
+    atBottomStateRef.current = true;
     setAtBottom(true);
   }, []);
 
@@ -347,8 +385,9 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
   const [barDragging, setBarDragging] = useState(false);
   const onBarPointerDown = useCallback((e: { clientY: number; preventDefault: () => void }) => {
     const el = scrollRef.current;
-    if (!el || !bar) return;
-    const track = el.clientHeight - bar.height;
+    const metrics = barMetrics.current;
+    if (!el || !metrics) return;
+    const track = el.clientHeight - metrics.height;
     const overflow = el.scrollHeight - el.clientHeight;
     if (track <= 0 || overflow <= 0) return;
     e.preventDefault();
@@ -375,7 +414,7 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
-  }, [bar, onScroll, revealBar, scheduleBarHide]);
+  }, [onScroll, revealBar, scheduleBarHide]);
 
   useEffect(() => {
     if (!atBottomRef.current) return;
@@ -608,6 +647,11 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
         style={bottomInset ? { paddingBottom: bottomInset } : undefined}
         className={cn(
           'h-full w-full overflow-y-auto min-h-0 scrollbar-hide selection:bg-primary/30',
+          // Browser scroll anchoring relocates the viewport when content above it
+          // resizes (streaming cards, lazily loaded media). Auto-follow already
+          // owns the scroll position, so anchoring only fights it and shows up as
+          // a jitter — turn it off for the transcript.
+          '[overflow-anchor:none] overscroll-contain',
           // Full-page mode keeps horizontal padding on the inner column only, so
           // the transcript runs the full width of the chat area with breathing room.
           compact ? 'p-3 pr-1.5' : 'pb-6',
@@ -628,7 +672,13 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
             ))}
           </div>
         ) : null}
-        <div className={compact ? 'space-y-3' : 'mx-auto w-full px-4 md:px-10 lg:px-14 space-y-6'}>
+        {/* One transcript column that fills the pane. A width cap here (or on
+            the prose inside it) stranded the whole answer in a narrow strip. */}
+        <div
+          className={cn(
+            compact ? 'space-y-3' : cn(TRANSCRIPT_COLUMN, 'px-4 md:px-10 lg:px-14 space-y-6'),
+          )}
+        >
         {messages.map((msg, msgIndex) => {
           const working = msg.role === 'assistant' && msg.status != null && msg.status !== 'completed';
           const inCanvas = msg.role === 'assistant' && canvasMessageId != null && canvasMessageId === msg.id;
@@ -743,7 +793,14 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                       <ResponseRuntimeProvider
                         value={{ figureResolver: buildFigureResolver({ analysis: msg.analysis }), stateKey: msg.id }}
                       >
-                        <AssistantContent content={msg.content} compact={compact} streaming={working} onFollowup={onFollowup} />
+                        {working && !hasResponseFence(msg.content) ? (
+                          // A live run narrates its steps. Keep that in a bounded,
+                          // secondary surface instead of answer prose at full
+                          // prominence; the settled answer replaces it.
+                          <PlanningNote content={msg.content} compact={compact} />
+                        ) : (
+                          <AssistantContent content={msg.content} compact={compact} streaming={working} onFollowup={onFollowup} />
+                        )}
                       </ResponseRuntimeProvider>
                     </div>
                   )}
@@ -769,13 +826,6 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                   ) : null}
                   {msg.acquisition ? (
                     <AcquisitionPanel manifest={msg.acquisition} compact={compact} />
-                  ) : null}
-                  {msg.capabilityBuild ? (
-                    <CapabilityCard
-                      view={msg.capabilityBuild}
-                      compact={compact}
-                      onFollowup={onFollowup}
-                    />
                   ) : null}
                   {msg.images ? (
                     <ImageGalleryPanel images={msg.images} compact={compact} />
@@ -964,17 +1014,16 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
               ) : (
                 <div className={cn('group flex flex-col', 'items-end', 'w-full')}>
                   <div className={cn(
-                    // `.chat-bubble` paints a scheme-aware fill from
-                    // `--chat-bubble-bg-light/-dark` (Settings › ChatBot Page ›
-                    // Chat background › Prompt bubble), defaulting to a neutral
-                    // tint that reads on both the light and dark chat surfaces.
-                    'chat-bubble leading-relaxed break-words whitespace-pre-wrap text-foreground',
+                    // "Graphite Bubble" preset: `.chat-bubble` paints the
+                    // scheme-aware fill from `--chat-bubble-bg-light/-dark`
+                    // (Settings › ChatBot Page › Chat background › Prompt bubble);
+                    // `.chat-bubble-graphite` adds the hairline border, radius and
+                    // warm-white text. Width is capped below the full transcript
+                    // column so long prompts still read as chat bubbles.
+                    'chat-bubble chat-bubble-graphite leading-relaxed break-words whitespace-pre-wrap text-foreground',
                     compact
-                      ? 'px-2.5 py-1.5 max-w-[90%] text-[12px] rounded-2xl'
-                      // Grow with the text up to the full column width: short
-                      // prompts stay a compact pill, long ones use every pixel
-                      // instead of wrapping early inside a fixed-size bubble.
-                      : 'w-fit max-w-full px-3.5 py-2 md:px-4 md:py-2.5 text-[13px] md:text-[14px] rounded-2xl',
+                      ? 'px-3 py-1.5 max-w-[88%] text-[12px] rounded-2xl'
+                      : 'w-fit max-w-[88%] md:max-w-[78%] px-4 py-2.5 md:px-5 md:py-3 text-[14px] md:text-[15px] rounded-2xl',
                   )}>
                     {msg.quote && (
                       <QuoteCard quote={msg.quote} onJump={jumpToMessage} compact={compact} />
@@ -1020,17 +1069,6 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                     >
                       {copiedId === msg.id ? <Check size={11} /> : <Copy size={11} />}
                     </button>
-                    {onQuote && (
-                      <button
-                        type="button"
-                        onClick={() => quoteMessage(msg)}
-                        className="flex items-center rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
-                        title="Quote this prompt"
-                        aria-label="Quote this prompt"
-                      >
-                        <MessageSquareText size={11} />
-                      </button>
-                    )}
                     {onForkMessage && (
                       <button
                         type="button"
@@ -1075,19 +1113,21 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
       </div>
 
       {/* Custom scroll indicator — a drag-grabbable thumb (the native bar is
-          hidden), inset from the edges so it never runs under the header. */}
-      {bar && (
-        <div
-          aria-label="Scroll conversation"
-          onPointerDown={onBarPointerDown}
-          className={cn(
-            'absolute right-0.5 z-20 w-1.5 rounded-full bg-foreground/20 cursor-grab touch-none transition-opacity duration-200 hover:bg-foreground/40',
-            barDragging && 'bg-foreground/50 cursor-grabbing',
-            barVisible ? 'opacity-100' : 'opacity-0 pointer-events-none',
-          )}
-          style={{ top: bar.top, height: bar.height }}
-        />
-      )}
+          hidden), inset from the edges so it never runs under the header. Its
+          position/size are set imperatively by `updateBar`, so it always renders
+          and a scroll never re-renders the transcript. */}
+      <div
+        ref={barRef}
+        aria-label="Scroll conversation"
+        aria-hidden={!barVisible}
+        onPointerDown={onBarPointerDown}
+        className={cn(
+          'absolute right-0.5 z-20 w-1.5 rounded-full bg-foreground/20 cursor-grab touch-none will-change-transform transition-opacity duration-200 hover:bg-foreground/40',
+          barDragging && 'bg-foreground/50 cursor-grabbing',
+          barVisible ? 'opacity-100' : 'opacity-0 pointer-events-none',
+        )}
+        style={{ top: 0, height: 0, display: 'none' }}
+      />
 
       {/* Jump rail is a desktop affordance (tiny ticks, hover preview); hidden
           on phones where it only overlapped content. */}
