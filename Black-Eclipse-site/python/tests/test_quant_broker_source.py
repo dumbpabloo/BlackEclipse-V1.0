@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -13,12 +14,14 @@ from harness.quant.datasets import broker_dataset_for_ctx, dataset_with_broker_f
 from harness.quant.errors import InvalidSymbol, MissingData
 from harness.quant.strategy import parse_strategy
 
-_BASE = 1797249600
+# Anchor the fixture to the current 5m boundary so the broker-clock sanity
+# window (within 12 h of wall-clock now) never expires as the calendar moves.
+_BASE = (int(time.time()) // 300 - 120) * 300
 _LAST = _BASE + 300 * 119
 
 
 class FakeBroker:
-    def __init__(self, server_time_ms: int = (_LAST + 300) * 1000):
+    def __init__(self, server_time_ms: int = (int(time.time()) // 300 * 300) * 1000):
         self.bars_calls = []
         self._server_time_ms = server_time_ms
 

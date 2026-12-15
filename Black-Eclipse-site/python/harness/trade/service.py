@@ -35,29 +35,12 @@ from .model import (
     validate_config,
 )
 from .policy import TradePolicy
+from .launch import adapter_config, adapter_preview
 from .ownership import with_ownership_magic
 from .reconcile import BrokerReconciler, ReconcilerLoop, interval_from_env
 from .registry import get_kind, list_kinds, make_adapter
 from .store import BrokerConnectionStore
 from .terminal import reveal_terminal
-
-
-def _adapter_config(connection: BrokerConnection) -> dict[str, Any]:
-    """The stored config plus the connection's mode.
-
-    Most REST adapters infer demo/real from their endpoint, but an attach-style
-    venue (MT5, moomoo OpenD) has no endpoint to read it from. Passing the mode
-    here is transient: it is never persisted and `validate_config` still owns
-    the stored shape.
-    """
-    config = dict(connection.config or {})
-    mode = (
-        connection.mode.value
-        if isinstance(connection.mode, ConnectionMode)
-        else str(connection.mode)
-    )
-    config["mode"] = mode
-    return config
 
 
 class BrokerService:
@@ -176,7 +159,7 @@ class BrokerService:
         connection = self._connection(connection_id)
         adapter: Any = None
         try:
-            adapter = make_adapter(connection.kind, _adapter_config(connection))
+            adapter = make_adapter(connection.kind, adapter_config(connection))
         except KeyError as exc:
             raise AdapterUnavailable("BROKER_KIND_UNKNOWN", str(exc)) from exc
         try:
@@ -237,7 +220,7 @@ class BrokerService:
         connection = self._connection(connection_id)
         adapter: Any = None
         try:
-            adapter = make_adapter(connection.kind, _adapter_config(connection))
+            adapter = make_adapter(connection.kind, adapter_config(connection))
         except KeyError as exc:
             raise AdapterUnavailable("BROKER_KIND_UNKNOWN", str(exc)) from exc
         try:
@@ -277,7 +260,7 @@ class BrokerService:
         connection = self._connection(connection_id)
         adapter: Any = None
         try:
-            adapter = make_adapter(connection.kind, _adapter_config(connection))
+            adapter = make_adapter(connection.kind, adapter_config(connection))
         except KeyError as exc:
             raise AdapterUnavailable("BROKER_KIND_UNKNOWN", str(exc)) from exc
         try:
@@ -417,7 +400,7 @@ class BrokerService:
 
     def _trading_adapter(self, connection: BrokerConnection) -> TradingAdapter:
         try:
-            adapter = make_adapter(connection.kind, _adapter_config(connection))
+            adapter = make_adapter(connection.kind, adapter_config(connection))
         except KeyError as exc:
             raise TradeRefused("BROKER_KIND_UNKNOWN", str(exc)) from exc
         if not isinstance(adapter, TradingAdapter):
@@ -671,26 +654,8 @@ class BrokerService:
             "createdAt": approval.get("createdAt"),
         }
 
-    #: Transient launch/IPC failures that can happen before any order exists to
-    #: send. A preview (which never sends) is safe to retry once on the same cycle.
-    _PREVIEW_RETRY_CODES = frozenset({
-        "TERMINAL_NOT_RUNNING", "IPC_FAILED", "TIMEOUT", "NO_IPC",
-        "NOT_INITIALIZED", "MT5_UNAVAILABLE", "INVALID_HANDLE",
-    })
-
     def _adapter_preview(self, adapter: Any, intent: OrderIntent) -> dict[str, Any]:
-        """Run `order_preview`, retrying once only on a transient launch/IPC error.
-
-        Nothing has been authorized or sent at this stage, so a cold-start
-        failure can safely be retried within the same bot cycle.
-        """
-        for attempt in range(2):
-            try:
-                return adapter.order_preview(intent)
-            except AdapterUnavailable as exc:
-                if attempt == 0 and exc.code in self._PREVIEW_RETRY_CODES:
-                    continue
-                raise TradeRefused(exc.code, exc.reason, status_code=503) from exc
+        return adapter_preview(adapter, intent)
 
     def preview_order(
         self, connection_id: str, payload: dict[str, Any], *,
@@ -1191,7 +1156,7 @@ class BrokerService:
         connection = self._connection(connection_id)
         adapter: Any = None
         try:
-            adapter = make_adapter(connection.kind, _adapter_config(connection))
+            adapter = make_adapter(connection.kind, adapter_config(connection))
             probe = adapter.probe()
         except KeyError as exc:
             failure = AdapterUnavailable("BROKER_KIND_UNKNOWN", str(exc))
