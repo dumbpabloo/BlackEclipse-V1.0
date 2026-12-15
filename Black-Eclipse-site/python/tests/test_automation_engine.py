@@ -710,3 +710,81 @@ async def test_a_monitor_finish_wakes_the_desk_once(env):
     desk_runs = env.auto_store.list_executions("desk")
     assert len(desk_runs) == 1
     assert desk_runs[0]["triggerType"] == "event"
+
+async def test_recovery_preserves_the_interval_grid_after_a_long_run(env):
+    # A run that finishes mid-interval updates lastRunAt, but the 1h grid is
+    # anchored to its scheduled slot. Restarting recovery must NOT shift 08:00
+    # to 08:10 or drop the 08:00 fire.
+    slow = SlowDispatcher(env.clock, work_seconds=600)
+    env.engine._dispatcher = slow
+    _save(env, trigger={"type": "interval", "interval_seconds": 3600, "timezone": "UTC"})
+    env.clock.now = _dt.datetime(2026, 10, 8, 7, 0, tzinfo=_dt.timezone.utc)
+    await env.engine._tick()
+    await env.engine.wait_idle()
+    assert len(slow.fire_times) == 1
+    assert env.auto_store.get_automation("auto_test").next_run_at.startswith("2026-10-08T08:00:00")
+
+    env.clock.now = _dt.datetime(2026, 10, 8, 7, 20, tzinfo=_dt.timezone.utc)
+    await env.engine._recover()
+    await env.engine.wait_idle()
+    assert env.auto_store.get_automation("auto_test").next_run_at.startswith("2026-10-08T08:00:00")
+
+    env.clock.now = _dt.datetime(2026, 10, 8, 8, 0, tzinfo=_dt.timezone.utc)
+    await env.engine._tick()
+    await env.engine.wait_idle()
+    assert len(slow.fire_times) == 2
+
+
+async def test_refresh_schedule_does_not_shift_an_interval_grid(env):
+    _save(env)  # created 06:00, interval 1h -> 07:00
+    definition = env.auto_store.get_automation("auto_test")
+    env.auto_store.save_automation(definition.model_copy(update={
+        "name": "Renamed",
+        "last_run_at": "2026-10-08T06:10:00+00:00",
+    }))
+    env.clock.now = _dt.datetime(2026, 10, 8, 6, 20, tzinfo=_dt.timezone.utc)
+    nxt = env.engine.refresh_schedule("auto_test")
+    assert nxt is not None and nxt.startswith("2026-10-08T07:00:00")
+
+
+async def test_interval_misfire_skip_stays_on_the_grid(env):
+    _save(env, execution={"misfire": "skip"},
+          trigger={"type": "interval", "interval_seconds": 3600, "timezone": "UTC"})
+    definition = env.auto_store.get_automation("auto_test")
+    env.auto_store.save_automation(definition.model_copy(update={
+        "last_run_at": "2026-10-08T07:10:00+00:00",
+        "next_run_at": "2026-10-08T08:00:00+00:00",
+    }))
+    env.clock.now = _dt.datetime(2026, 10, 8, 10, 30, tzinfo=_dt.timezone.utc)
+    await env.engine._recover()
+    await env.engine.wait_idle()
+    assert any(e["state"] == "skipped" for e in env.auto_store.list_executions("auto_test"))
+    assert env.auto_store.get_automation("auto_test").next_run_at.startswith("2026-10-08T11:00:00")
+
+
+async def test_recovery_keeps_queued_executions_and_drains_them(env):
+    _save(env, id="auto_queued", concurrency={"max_concurrent_runs": 1, "on_conflict": "queue_if_running"})
+    definition = env.auto_store.get_automation("auto_queued")
+    queued = env.auto_store.start_execution(
+        definition, trigger_type="manual", trigger_ref=None,
+        scheduled_for=env.clock().isoformat(), snapshot={}, state="queued",
+    )
+    await env.engine._recover()
+    await env.engine.wait_idle()
+    assert env.auto_store.get_execution(queued["id"])["state"] == "queued"
+    await env.engine._tick()
+    await env.engine.wait_idle()
+    assert env.auto_store.get_execution(queued["id"])["state"] == "completed"
+    assert env.dispatcher.calls == 1
+
+
+async def test_recovery_keeps_a_waiting_approval_execution(env):
+    _save(env, id="auto_waiting", permissions={"requires_approval": True, "approval_scope": "x"})
+    definition = env.auto_store.get_automation("auto_waiting")
+    waiting = env.auto_store.start_execution(
+        definition, trigger_type="manual", trigger_ref=None,
+        scheduled_for=env.clock().isoformat(), snapshot={}, state="waiting",
+    )
+    await env.engine._recover()
+    await env.engine.wait_idle()
+    assert env.auto_store.get_execution(waiting["id"])["state"] == "waiting"

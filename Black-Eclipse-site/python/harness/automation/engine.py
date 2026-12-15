@@ -809,7 +809,13 @@ class AutomationEngine:
         if definition.state != "active":
             self._store.set_next_run(automation_id, None)
             return None
-        nxt = self._compute_next_run(definition)
+        # An interval's grid is fixed to its creation anchor. Recomputing from
+        # `lastRunAt` (which is the COMPLETION time) shifted the grid after a
+        # long run or a manual run; use the stable anchor instead.
+        anchor = None
+        if definition.trigger.type == "interval":
+            anchor = parse_iso(definition.created_at) or self._anchor(definition)
+        nxt = self._compute_next_run(definition, anchor=anchor)
         self._store.set_next_run(automation_id, nxt)
         return nxt
 
@@ -841,6 +847,11 @@ class AutomationEngine:
         )
         # Interrupted executions (this process or a crashed worker): reconcile.
         for execution in self._store.active_executions():
+            # `queued` is accepted work waiting for capacity: the durable queue
+            # must survive a restart and drain on the next tick. `waiting` is an
+            # approval gate whose approval id is durable: keep it resumable.
+            if execution["state"] in ("queued", "waiting"):
+                continue
             definition = self._store.get_automation(execution["automationId"])
             attempt = int(execution.get("attempt") or 1)
             max_attempts = int(execution.get("maxAttempts") or 1)
@@ -860,26 +871,46 @@ class AutomationEngine:
         for definition in self._store.list_automations(limit=2000, state="active"):
             if definition.trigger.type not in ("cron", "interval", "one_time"):
                 continue
-            # Detect missed fires relative to the ANCHOR (last run / creation), not
-            # now — a fire that should have happened while the process was down.
-            nxt = self._compute_next_run(definition, after=self._anchor(definition))
-            if nxt is None:
-                self._store.set_next_run(definition.id, None)
-                continue
-            due = parse_iso(nxt)
-            if due is not None and due <= now:
-                if (now - due).total_seconds() <= MISFIRE_GRACE_S:
-                    # Only just due — a restart near the fire time, not an outage.
-                    # Run it now instead of recording a spurious miss (a scheduled
-                    # launch so the anchor still advances).
-                    await self._launch(
-                        definition, trigger_type="schedule", trigger_ref="misfire",
-                        scheduled_for=nxt,
+            if definition.trigger.type == "interval":
+                # An interval has a FIXED grid. Keep its durable scheduled slot:
+                # recomputing from `lastRunAt` (the completion time) drifted the
+                # grid after long/manual runs and could skip a due fire.
+                nxt = definition.next_run_at
+                due = parse_iso(nxt)
+                if due is None:
+                    anchor = parse_iso(definition.created_at) or self._anchor(definition)
+                    nxt = self._compute_next_run(
+                        definition, after=self._now(), anchor=anchor,
                     )
-                else:
-                    await self._apply_misfire(definition, due)
+                    due = parse_iso(nxt)
+                    if due is None:
+                        self._store.set_next_run(definition.id, None)
+                        continue
+                    self._store.set_next_run(definition.id, nxt)
+                    definition = definition.model_copy(update={"next_run_at": nxt})
+                if due > now:
+                    continue
             else:
-                self._store.set_next_run(definition.id, nxt)
+                # Detect missed fires relative to the ANCHOR (last run / creation),
+                # not now — a fire that should have happened while the process was down.
+                nxt = self._compute_next_run(definition, after=self._anchor(definition))
+                if nxt is None:
+                    self._store.set_next_run(definition.id, None)
+                    continue
+                due = parse_iso(nxt)
+                if due is None or due > now:
+                    self._store.set_next_run(definition.id, nxt)
+                    continue
+            if (now - due).total_seconds() <= MISFIRE_GRACE_S:
+                # Only just due — a restart near the fire time, not an outage.
+                # Run it now instead of recording a spurious miss (a scheduled
+                # launch so the anchor still advances).
+                await self._launch(
+                    definition, trigger_type="schedule", trigger_ref="misfire",
+                    scheduled_for=nxt,
+                )
+            else:
+                await self._apply_misfire(definition, due)
 
     async def _apply_misfire(self, definition: AutomationDefinition, due: _dt.datetime) -> None:
         policy = definition.execution.misfire
@@ -895,7 +926,11 @@ class AutomationEngine:
         # recovery pass (the app can restart several times). Never record the same
         # missed slot twice — just make sure the schedule has moved past it.
         if self._store.execution_exists_for_slot(definition.id, scheduled_for):
-            self._store.set_next_run(definition.id, self._compute_next_run(definition, after=self._now()))
+            anchor = due if definition.trigger.type == "interval" else None
+            self._store.set_next_run(
+                definition.id,
+                self._compute_next_run(definition, after=self._now(), anchor=anchor),
+            )
             return
         if policy == "run_once":
             await self._launch(
@@ -927,7 +962,11 @@ class AutomationEngine:
                 execution["id"], state="skipped",
                 outcome_reason=reason,
             )
-            self._store.set_next_run(definition.id, self._compute_next_run(definition, after=self._now()))
+            anchor = due if definition.trigger.type == "interval" else None
+            self._store.set_next_run(
+                definition.id,
+                self._compute_next_run(definition, after=self._now(), anchor=anchor),
+            )
 
     # ── Observability (§43) ──────────────────────────────────────────────────
     def metrics(self) -> dict[str, Any]:

@@ -88,8 +88,9 @@ ALLOWED_CONFIG_KEYS: frozenset[str] = frozenset({
     "exchangeSegment", "validity",
     # US brokers: Schwab/tastytrade asset class and tastytrade User-Agent.
     "assetType", "userAgent",
-    # Terminal launch policy: attach-only unless autoLaunchTerminal is true; the
-    # post-order focus can be switched off with openTerminalOnTrade: false.
+    # Terminal launch policy: new connections default autoLaunchTerminal to true
+    # (a legacy config without the key stays attach-only); the post-order focus
+    # can be switched off with openTerminalOnTrade: false.
     "autoLaunchTerminal", "openTerminalOnTrade",
     # P1 demo-execution limits (all optional; 0/empty = off).
     "maxMargin", "maxVolume", "maxOpenPositions", "maxSpreadPoints",

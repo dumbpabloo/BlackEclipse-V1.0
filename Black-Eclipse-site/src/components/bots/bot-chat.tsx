@@ -55,7 +55,7 @@ import { useBotsStore } from '@/lib/bots/bots-store';
 import { isQuietAnswer } from '@/lib/bots/quiet';
 import { useWorkspaceStore } from '@/lib/agent-workspace/store';
 import {
-  buildTrigger, detectSchedule, emptyBotDraft, formatDateTime, formatRelative, scheduleSummary,
+  buildTrigger, detectSchedule, draftFromBot, formatDateTime, formatRelative, scheduleSummary,
 } from '@/lib/bots/state';
 
 export interface BotChatProps {
@@ -290,9 +290,11 @@ export function BotChat({
   // Apply the cadence named in the bot's own instructions as its real trigger.
   const applySuggestedSchedule = useCallback(() => {
     if (!suggested) return;
-    const trigger = buildTrigger({ ...emptyBotDraft(), ...suggested.patch });
+    // Start from the bot's own draft so its stored timezone is preserved; only
+    // the detected cadence fields are overlaid.
+    const trigger = buildTrigger({ ...draftFromBot(bot), ...suggested.patch });
     return doAction(() => updateAutomation(bot.id, { trigger }));
-  }, [suggested, doAction, bot.id]);
+  }, [suggested, doAction, bot]);
 
   // Queue a run and give visible feedback: the API only enqueues server-side, so
   // without a note the click looked like it did nothing. Cleared automatically.

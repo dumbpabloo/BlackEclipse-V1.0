@@ -201,3 +201,18 @@ def test_validation_catches_embedded_secret_and_bad_action():
     assert "EMBEDDED_SECRET" in {i.code for i in validate_automation(secret)}
     bad_action = _definition(action={"type": "execute_workflow"})
     assert "INVALID_ACTION" in {i.code for i in validate_automation(bad_action)}
+
+
+def test_interval_far_future_start_is_constant_time():
+    # A far-future startAt must jump to the first grid slot at/after start, not
+    # loop step-by-step (which would freeze the event loop for years).
+    import time as _time
+
+    anchor = _dt.datetime(2025, 1, 1, 0, 0, tzinfo=_dt.timezone.utc)
+    start = _dt.datetime(2026, 1, 1, 0, 0, 0, 500000, tzinfo=_dt.timezone.utc)  # 1 year, 1s grid
+    after = _dt.datetime(2025, 1, 1, 0, 0, 30, tzinfo=_dt.timezone.utc)
+    t0 = _time.perf_counter()
+    nxt = next_interval_fire(1, anchor, after_utc=after, start_at=start.isoformat())
+    elapsed = _time.perf_counter() - t0
+    assert elapsed < 0.25, f"next_interval_fire took {elapsed:.3f}s"
+    assert nxt == _dt.datetime(2026, 1, 1, 0, 0, 1, tzinfo=_dt.timezone.utc)

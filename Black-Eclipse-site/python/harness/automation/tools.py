@@ -213,22 +213,61 @@ def _runtime_block_schema() -> dict[str, Any]:
     }
 
 
-def _build_trigger(args: dict[str, Any]) -> dict[str, Any]:
-    kind = str(args.get("triggerType") or "manual")
-    timezone = str(args.get("timezone") or "UTC")
+def _build_trigger(args: dict[str, Any], existing: Any = None) -> dict[str, Any]:
+    """Build a trigger patch, preserving omitted fields when updating.
+
+    An update that changes only the cron expression must not silently reset the
+    bot's timezone/event filter (or blank a field the model did not repeat).
+    """
+    same_kind = existing is not None and str(getattr(existing, "type", "")) == str(
+        args.get("triggerType") or getattr(existing, "type", "") or "manual"
+    )
+    kind = str(
+        args.get("triggerType")
+        or (getattr(existing, "type", "") if existing is not None else "")
+        or "manual"
+    )
+    timezone = str(
+        args.get("timezone")
+        or (getattr(existing, "timezone", "") if existing is not None else "")
+        or "UTC"
+    )
     trigger: dict[str, Any] = {"type": kind, "timezone": timezone}
     if kind == "cron":
-        trigger["cron"] = str(args.get("cron") or "")
+        raw_cron = args.get("cron")
+        if raw_cron is None and same_kind:
+            raw_cron = getattr(existing, "cron", None)
+        trigger["cron"] = str(raw_cron or "")
     elif kind == "interval":
-        trigger["intervalSeconds"] = int(args.get("intervalSeconds") or 0)
+        raw_interval = args.get("intervalSeconds")
+        if raw_interval is None and same_kind:
+            raw_interval = getattr(existing, "interval_seconds", None)
+        trigger["intervalSeconds"] = int(raw_interval or 0)
     elif kind == "one_time":
-        trigger["runAt"] = args.get("runAt")
+        raw_run_at = args.get("runAt")
+        if raw_run_at is None and same_kind:
+            raw_run_at = getattr(existing, "run_at", None)
+        trigger["runAt"] = raw_run_at
     elif kind == "event":
-        trigger["eventType"] = str(args.get("eventType") or "")
+        raw_event = args.get("eventType")
+        if raw_event is None and same_kind:
+            raw_event = getattr(existing, "event_type", None)
+        trigger["eventType"] = str(raw_event or "")
         raw_filter = args.get("eventFilter")
+        if raw_filter is None and same_kind:
+            raw_filter = getattr(existing, "event_filter", None)
         trigger["eventFilter"] = dict(raw_filter) if isinstance(raw_filter, dict) else {}
     elif kind == "condition":
-        trigger["condition"] = {"expression": str(args.get("conditionExpression") or "")}
+        raw_expression = args.get("conditionExpression")
+        if raw_expression is None and same_kind:
+            existing_condition = getattr(existing, "condition", None)
+            raw_expression = getattr(existing_condition, "expression", None)
+        trigger["condition"] = {"expression": str(raw_expression or "")}
+    # Preserve the optional active window for event/condition edits too.
+    if kind in ("event", "condition") and existing is not None:
+        if same_kind:
+            trigger["startAt"] = getattr(existing, "start_at", None)
+            trigger["endAt"] = getattr(existing, "end_at", None)
     return trigger
 
 
@@ -464,6 +503,21 @@ async def _create(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
             "An interval bot needs a positive interval in seconds. Nothing was created.",
             {"created": False, "reason": "intervalSeconds required"},
         )
+    if trigger.get("type") == "one_time":
+        from .timeutil import now_utc, parse_iso  # noqa: PLC0415
+
+        run_at = parse_iso(trigger.get("runAt"))
+        if run_at is None:
+            return (
+                "A one-time bot needs a valid ISO-8601 runAt timestamp. Nothing was created.",
+                {"created": False, "reason": "runAt required"},
+            )
+        if run_at <= now_utc():
+            return (
+                "That one-time runAt is in the past, so the bot would never fire. "
+                "Choose a future timestamp. Nothing was created.",
+                {"created": False, "reason": "runAt_in_past"},
+            )
     if trigger.get("type") in _AUTONOMOUS_TRIGGERS:
         summary = f"Create a scheduled task ({trigger.get('type')}): {objective[:120]}"
         if not await _approve_autonomous_schedule(ctx, summary):
@@ -594,9 +648,14 @@ async def _update(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
     definition = service.get(bot_id)
     if definition is None:
         return f"No bot {bot_id!r}.", {"updated": False, "botId": bot_id}
-    trigger_change = str(args.get("triggerType") or "")
-    if trigger_change in _AUTONOMOUS_TRIGGERS:
-        summary = f"Put an existing task on a schedule ({trigger_change}): {bot_id}"
+    trigger_keys = (
+        "triggerType", "cron", "intervalSeconds", "runAt", "timezone",
+        "eventType", "eventFilter", "conditionExpression",
+    )
+    has_trigger_update = any(args.get(key) is not None for key in trigger_keys)
+    effective_trigger = str(args.get("triggerType") or definition.trigger.type)
+    if has_trigger_update and effective_trigger in _AUTONOMOUS_TRIGGERS:
+        summary = f"Put an existing task on a schedule ({effective_trigger}): {bot_id}"
         if not await _approve_autonomous_schedule(ctx, summary):
             return _SCHEDULE_NEEDS_APPROVAL, {"updated": False, "approved": False, "botId": bot_id}
     patch: dict[str, Any] = {}
@@ -648,8 +707,21 @@ async def _update(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
                 )
         patch["executionAuthority"] = authority
     patch.update(_runtime_blocks(args))
-    if args.get("triggerType") is not None:
-        patch["trigger"] = _build_trigger(args)
+    if has_trigger_update:
+        rebuilt_trigger = _build_trigger(args, existing=definition.trigger)
+        if rebuilt_trigger.get("type") == "one_time" and (
+            args.get("runAt") is not None or args.get("triggerType") == "one_time"
+        ):
+            from .timeutil import now_utc, parse_iso  # noqa: PLC0415
+
+            run_at = parse_iso(rebuilt_trigger.get("runAt"))
+            if run_at is not None and run_at <= now_utc():
+                return (
+                    "That one-time runAt is in the past, so the bot would never fire. "
+                    "Choose a future timestamp. Nothing was changed.",
+                    {"updated": False, "reason": "runAt_in_past"},
+                )
+        patch["trigger"] = rebuilt_trigger
     if not patch:
         return "Nothing to update.", {"updated": False, "reason": "no fields"}
     try:

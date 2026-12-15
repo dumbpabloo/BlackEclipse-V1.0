@@ -131,9 +131,10 @@ def _terminal_path(config: dict[str, Any]) -> Optional[str]:
 def _auto_launch(config: dict[str, Any]) -> bool:
     """Whether this connection may START the terminal when it is closed.
 
-    Default is False: the documented mode is attach. `mt5.initialize(path=...)`
-    launches terminal64.exe whenever it is not running, so an unguarded call from
-    a background read pops the terminal open over and over.
+    New connections created by the service are given `autoLaunchTerminal: true`;
+    a legacy/config-less row stays attach-only. `mt5.initialize(path=...)` launches
+    terminal64.exe whenever it is not running, so an unguarded call from a
+    background read would pop the terminal open — the explicit flag controls it.
     """
     value = config.get("autoLaunchTerminal")
     if isinstance(value, bool):
@@ -147,6 +148,108 @@ _TERMINAL_CLOSED_REASON = (
     "the MetaTrader 5 terminal is not running; start it and log in, or enable "
     "'Start the terminal automatically' on this connection"
 )
+
+#: Cold-start budget when Eclipse itself launches the terminal. A cold terminal
+#: can take well over the 10 s IPC timeout to start, so initialize is retried
+#: until this deadline instead of failing the bot's first order.
+_AUTO_LAUNCH_BUDGET_S = 60.0
+#: After launch, how long to wait for the saved login and broker connection.
+_AUTO_LAUNCH_READY_S = 20.0
+#: Poll interval while waiting for initialize / login readiness.
+_LAUNCH_POLL_S = 0.5
+
+_NOT_LOGGED_IN_AFTER_LAUNCH = (
+    "Eclipse started MetaTrader 5 but no account was logged in; save the "
+    "account login in the terminal (auto-login) or log in manually, then retry"
+)
+_NOT_CONNECTED_AFTER_LAUNCH = (
+    "Eclipse started MetaTrader 5 but the terminal is not connected to its "
+    "broker yet; check the terminal's connection and retry"
+)
+_ALGO_TRADING_DISABLED_AFTER_LAUNCH = (
+    "Eclipse started MetaTrader 5 but Algo Trading is disabled in the terminal; "
+    "enable Algo Trading and retry"
+)
+
+
+def _initialize_until(
+    mt5: Any,
+    base_kwargs: dict[str, Any],
+    *,
+    deadline: Optional[float],
+) -> None:
+    """Initialize, retrying inside a launch deadline; a single attempt on attach.
+
+    `mt5.initialize(path=...)` starts terminal64.exe when it is closed and waits
+    for IPC. On a cold start that first handshake can time out while the GUI is
+    still loading, so a launch retries until `deadline` (long timeout per call).
+    Attaching to an already-running terminal keeps the original single attempt.
+    """
+    while True:
+        kwargs = dict(base_kwargs)
+        if deadline is not None:
+            remaining = max(0.0, deadline - time.monotonic())
+            kwargs["timeout"] = int(max(1_000, min(30_000, remaining * 1000)))
+        raised: Optional[BaseException] = None
+        try:
+            initialized = mt5.initialize(**kwargs)
+        except Exception as exc:  # noqa: BLE001 - some builds raise instead of returning False
+            initialized = False
+            raised = exc
+        if initialized:
+            return
+        if deadline is None or time.monotonic() >= deadline:
+            if raised is not None:
+                raise AdapterUnavailable(
+                    "IPC_FAILED", f"MetaTrader 5 initialization failed: {raised}"
+                ) from raised
+            raise _ipc_error(mt5, "MetaTrader 5 initialization failed")
+        try:
+            mt5.shutdown()
+        except Exception:  # noqa: BLE001 - best-effort between attempts
+            pass
+        time.sleep(min(_LAUNCH_POLL_S, max(0.0, deadline - time.monotonic())))
+
+
+def _wait_until_ready(
+    mt5: Any,
+    *,
+    require_trading: bool,
+    deadline: float,
+) -> None:
+    """Wait for a freshly launched terminal to finish logging in, then verify it."""
+    account = None
+    terminal = None
+    while True:
+        try:
+            terminal = mt5.terminal_info()
+        except Exception:  # noqa: BLE001 - treat an unreadable terminal as pending
+            terminal = None
+        try:
+            account = mt5.account_info()
+        except Exception:  # noqa: BLE001 - treat an unreadable account as pending
+            account = None
+        connected = terminal is None or bool(getattr(terminal, "connected", False))
+        if account is not None and connected:
+            if (
+                require_trading
+                and terminal is not None
+                and not bool(getattr(terminal, "trade_allowed", False))
+            ):
+                raise AdapterUnavailable(
+                    "ALGO_TRADING_DISABLED", _ALGO_TRADING_DISABLED_AFTER_LAUNCH
+                )
+            return
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            if account is None:
+                raise AdapterUnavailable("NOT_LOGGED_IN", _NOT_LOGGED_IN_AFTER_LAUNCH)
+            if not connected:
+                raise AdapterUnavailable(
+                    "TERMINAL_NOT_CONNECTED", _NOT_CONNECTED_AFTER_LAUNCH
+                )
+            return
+        time.sleep(min(_LAUNCH_POLL_S, remaining))
 
 
 def _filling_mode(mt5: Any, info: Any, order_type: str = "market") -> tuple[int, list[str]]:
@@ -385,7 +488,7 @@ class MT5Adapter(TradingAdapter):
 
     # ── session ──────────────────────────────────────────────────────────────
     @contextmanager
-    def _session(self) -> Iterator[Any]:
+    def _session(self, *, require_trading: bool = False) -> Iterator[Any]:
         mt5 = _import_mt5()
         path = _terminal_path(self.config)
         if path is None:
@@ -394,23 +497,25 @@ class MT5Adapter(TradingAdapter):
                 "no terminal64.exe was found; set the terminal path in Settings › "
                 "Trading (or MT5_TERMINAL_PATH)",
             )
-        if not _auto_launch(self.config) and not terminal_running(path):
+        running = terminal_running(path)
+        if not running and not _auto_launch(self.config):
             # Guard BEFORE initialize: it would start terminal64.exe itself.
             raise AdapterUnavailable("TERMINAL_NOT_RUNNING", _TERMINAL_CLOSED_REASON)
+        launching = not running
         kwargs: dict[str, Any] = {"path": path, "timeout": 10_000}
         if bool(self.config.get("portable")):
             kwargs["portable"] = True
+        deadline = time.monotonic() + _AUTO_LAUNCH_BUDGET_S if launching else None
         _MT5_LOCK.acquire()
         try:
+            _initialize_until(mt5, kwargs, deadline=deadline)
             try:
-                initialized = mt5.initialize(**kwargs)
-            except Exception as exc:  # noqa: BLE001 - the package raises on some builds
-                raise AdapterUnavailable(
-                    "IPC_FAILED", f"MetaTrader 5 initialization failed: {exc}"
-                ) from exc
-            if not initialized:
-                raise _ipc_error(mt5, "MetaTrader 5 initialization failed")
-            try:
+                if launching:
+                    _wait_until_ready(
+                        mt5,
+                        require_trading=require_trading,
+                        deadline=time.monotonic() + _AUTO_LAUNCH_READY_S,
+                    )
                 yield mt5
             finally:
                 try:
@@ -475,7 +580,8 @@ class MT5Adapter(TradingAdapter):
                 "account": None,
                 "warnings": [],
             }
-        if not _auto_launch(self.config) and not terminal_running(path):
+        running = terminal_running(path)
+        if not running and not _auto_launch(self.config):
             return {
                 "available": False,
                 "connected": False,
@@ -486,24 +592,24 @@ class MT5Adapter(TradingAdapter):
                 "account": None,
                 "warnings": [],
             }
+        launching = not running
         kwargs: dict[str, Any] = {"path": path, "timeout": 10_000}
         if bool(self.config.get("portable")):
             kwargs["portable"] = True
+        deadline = time.monotonic() + _AUTO_LAUNCH_BUDGET_S if launching else None
         try:
-            initialized = mt5.initialize(**kwargs)
-        except Exception as exc:  # noqa: BLE001
-            return {
-                "available": False,
-                "connected": False,
-                "code": "IPC_FAILED",
-                "reason": f"MetaTrader 5 initialization failed: {exc}",
-                "terminalPath": path,
-                "terminal": None,
-                "account": None,
-                "warnings": [],
-            }
-        if not initialized:
-            failure = _ipc_error(mt5, "MetaTrader 5 initialization failed")
+            _initialize_until(mt5, kwargs, deadline=deadline)
+            if launching:
+                _wait_until_ready(
+                    mt5,
+                    require_trading=False,
+                    deadline=time.monotonic() + _AUTO_LAUNCH_READY_S,
+                )
+        except AdapterUnavailable as failure:
+            try:
+                mt5.shutdown()
+            except Exception:  # noqa: BLE001
+                pass
             return {
                 "available": False,
                 "connected": False,
@@ -695,7 +801,7 @@ class MT5Adapter(TradingAdapter):
     # ── P1 demo execution ────────────────────────────────────────────────────
     def order_preview(self, intent: Any) -> dict[str, Any]:
         """Normalize, validate and run the broker's own `order_check` (no send)."""
-        with self._session() as mt5:
+        with self._session(require_trading=True) as mt5:
             account = _account_dict(self._require_account(mt5))
             resolved = self._resolve_symbol(mt5, intent.symbol)
             info = mt5.symbol_info(resolved)
@@ -781,7 +887,7 @@ class MT5Adapter(TradingAdapter):
 
     def submit_order(self, intent: Any) -> dict[str, Any]:
         """Send exactly one order. An ambiguous result is never retried here."""
-        with self._session() as mt5:
+        with self._session(require_trading=True) as mt5:
             account = _account_dict(self._require_account(mt5))
             resolved = self._resolve_symbol(mt5, intent.symbol)
             info = mt5.symbol_info(resolved)
@@ -837,7 +943,7 @@ class MT5Adapter(TradingAdapter):
             return payload
 
     def cancel_order(self, ticket: int) -> dict[str, Any]:
-        with self._session() as mt5:
+        with self._session(require_trading=True) as mt5:
             self._require_account(mt5)
             request = {
                 "action": _int(getattr(mt5, "TRADE_ACTION_REMOVE", 8), 8),
@@ -868,7 +974,7 @@ class MT5Adapter(TradingAdapter):
         once: an ambiguous reply is reported, never retried. After a successful
         send the position is read back, so "closed" is verified, not assumed.
         """
-        with self._session() as mt5:
+        with self._session(require_trading=True) as mt5:
             account = _account_dict(self._require_account(mt5))
             rows = mt5.positions_get(ticket=int(ticket)) or ()
             if not rows:
@@ -1000,7 +1106,7 @@ class MT5Adapter(TradingAdapter):
                 "retcodeName": "INVALID_STOPS",
                 "reasons": ["pass stopLoss and/or takeProfit"],
             }
-        with self._session() as mt5:
+        with self._session(require_trading=True) as mt5:
             account = _account_dict(self._require_account(mt5))
             rows = mt5.positions_get(ticket=int(ticket)) or ()
             if not rows:
@@ -1093,7 +1199,7 @@ class MT5Adapter(TradingAdapter):
                 "retcodeName": "INVALID_REQUEST",
                 "reasons": ["pass price, stopLoss and/or takeProfit"],
             }
-        with self._session() as mt5:
+        with self._session(require_trading=True) as mt5:
             account = _account_dict(self._require_account(mt5))
             rows = mt5.orders_get(ticket=int(ticket)) or ()
             if not rows:
@@ -1172,7 +1278,7 @@ class MT5Adapter(TradingAdapter):
                 "MAGIC_REQUIRED",
                 "a non-zero magic is required to cancel Eclipse's orders safely",
             )
-        with self._session() as mt5:
+        with self._session(require_trading=True) as mt5:
             self._require_account(mt5)
             rows = mt5.orders_get() or ()
             targets = [
