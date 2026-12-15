@@ -12,6 +12,7 @@ never invents a point, a value or a scale.
 
 from __future__ import annotations
 
+import math
 from typing import Any, Optional
 
 from .regression import linear_fit
@@ -21,7 +22,8 @@ from .theme import ChartTheme
 
 def _values(mark: ChartMark) -> list[float]:
     out: list[float] = []
-    for value in mark.y or mark.values:
+    raw = list(mark.y or []) or list(mark.data or []) or list(mark.values or [])
+    for value in raw:
         if value is None:
             continue
         try:
@@ -39,7 +41,8 @@ def _series(mark: ChartMark) -> list[Optional[float]]:
     `could not convert string to float` and lose the whole picture.
     """
     out: list[Optional[float]] = []
-    for value in mark.y or []:
+    raw = list(mark.y or []) or list(mark.data or [])
+    for value in raw:
         if value is None:
             out.append(None)
             continue
@@ -325,11 +328,13 @@ def draw_mark(ax: Any, mark: ChartMark, theme: ChartTheme, index: int, panel: Ch
         if lower and upper:
             yerr = [
                 [
-                    max(0.0, (ys[i] or 0.0) - lower[i]) if i < len(lower) and lower[i] is not None else 0.0
+                    max(0.0, (ys[i] or 0.0) - float(lower[i]))
+                    if i < len(lower) and lower[i] is not None else 0.0
                     for i in range(count)
                 ],
                 [
-                    max(0.0, upper[i] - (ys[i] or 0.0)) if i < len(upper) and upper[i] is not None else 0.0
+                    max(0.0, float(upper[i]) - (ys[i] or 0.0))
+                    if i < len(upper) and upper[i] is not None else 0.0
                     for i in range(count)
                 ],
             ]
@@ -420,6 +425,215 @@ def draw_mark(ax: Any, mark: ChartMark, theme: ChartTheme, index: int, panel: Ch
         if not ys:
             return
         ax.stem(_x_series(mark, categories), ys, linefmt=color, markerfmt="o", basefmt=" ")
+        return
+
+    if mark.type == "treemap":
+        from matplotlib.patches import Rectangle  # noqa: PLC0415
+
+        labels = list(mark.labels or [])
+        values = [float(v) for v in (mark.values or [])]
+        if not labels or not values:
+            return
+        parents = list(mark.parents or [""] * len(labels))
+        # A flat treemap (all roots) is laid out in proportion to value. A
+        # hierarchical one reserves a header band per group, then its children.
+        roots = [
+            i for i, parent in enumerate(parents)
+            if not parent or parent not in labels
+        ]
+        if not roots:
+            roots = list(range(len(labels)))
+        colors = list(mark.colors or [])
+        total = sum(max(0.0, values[i]) for i in roots) or 1.0
+        cursor = 0.0
+        for root_i in roots:
+            share = max(0.0, values[root_i]) / total
+            children = [
+                i for i, parent in enumerate(parents)
+                if parent == labels[root_i] and i != root_i
+            ]
+            x0, width = cursor, share
+            cursor += share
+            if children:
+                ax.add_patch(Rectangle(
+                    (x0, 0.84), width, 0.16, facecolor="#ffffff14", edgecolor="none",
+                ))
+                ax.text(
+                    x0 + width * 0.02, 0.92, labels[root_i], ha="left", va="center",
+                    color=theme.ink, fontsize=8, fontweight="bold", clip_on=True,
+                )
+                child_total = sum(max(0.0, values[i]) for i in children) or 1.0
+                child_cursor = x0
+                for child_i in children:
+                    child_width = (max(0.0, values[child_i]) / child_total) * width
+                    fill = colors[child_i] if child_i < len(colors) and colors[child_i] else color
+                    ax.add_patch(Rectangle(
+                        (child_cursor + 0.002, 0.02), max(child_width - 0.004, 0.0), 0.80,
+                        facecolor=fill, edgecolor="none",
+                    ))
+                    if child_width > 0.08:
+                        ax.text(
+                            child_cursor + child_width * 0.04, 0.72, labels[child_i],
+                            ha="left", va="center", color="#0b0b0d", fontsize=7, clip_on=True,
+                        )
+                    child_cursor += child_width
+            else:
+                fill = colors[root_i] if root_i < len(colors) and colors[root_i] else color
+                ax.add_patch(Rectangle(
+                    (x0 + 0.004, 0.04), max(width - 0.008, 0.0), 0.92,
+                    facecolor=fill, edgecolor="none",
+                ))
+                if width > 0.08:
+                    ax.text(
+                        x0 + width * 0.04, 0.72, labels[root_i],
+                        ha="left", va="center", color="#0b0b0d", fontsize=7.5, clip_on=True,
+                    )
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.axis("off")
+        return
+
+    if mark.type == "sunburst":
+        from matplotlib.patches import Wedge  # noqa: PLC0415
+
+        labels = list(mark.labels or [])
+        values = [max(0.0, float(v)) for v in (mark.values or [])]
+        if not labels or not values:
+            return
+        parents = list(mark.parents or [""] * len(labels))
+        palette = [color] + [theme.series_color(i) for i in range(1, 6)]
+        roots = [
+            i for i, parent in enumerate(parents)
+            if not parent or parent not in labels
+        ]
+        if not roots:
+            roots = list(range(len(labels)))
+        root_total = sum(values[i] for i in roots) or 1.0
+        angle = 90.0
+        for r_i, root_i in enumerate(roots):
+            sweep = 360.0 * values[root_i] / root_total
+            if sweep <= 0:
+                continue
+            end = angle - sweep
+            fill = palette[r_i % len(palette)]
+            ax.add_patch(Wedge(
+                (0, 0), 0.62, end, angle, width=0.30, facecolor=fill, edgecolor="#0b0b0d",
+                linewidth=0.5, alpha=0.9,
+            ))
+            if sweep > 22:
+                mid = math.radians((angle + end) / 2)
+                ax.text(
+                    0.47 * math.cos(mid), 0.47 * math.sin(mid), labels[root_i],
+                    ha="center", va="center", color="#0b0b0d", fontsize=7, clip_on=True,
+                )
+            children = [
+                i for i, parent in enumerate(parents)
+                if parent == labels[root_i] and i != root_i
+            ]
+            child_total = sum(values[i] for i in children) or 1.0
+            child_angle = angle
+            for c_i, child_i in enumerate(children):
+                child_sweep = sweep * values[child_i] / child_total
+                if child_sweep <= 0:
+                    continue
+                child_end = child_angle - child_sweep
+                ax.add_patch(Wedge(
+                    (0, 0), 0.96, child_end, child_angle, width=0.32,
+                    facecolor=palette[(r_i + c_i + 1) % len(palette)],
+                    edgecolor="#0b0b0d", linewidth=0.5, alpha=0.78,
+                ))
+                if child_sweep > 16:
+                    c_mid = math.radians((child_angle + child_end) / 2)
+                    ax.text(
+                        0.80 * math.cos(c_mid), 0.80 * math.sin(c_mid), labels[child_i],
+                        ha="center", va="center", color="#0b0b0d", fontsize=6.5, clip_on=True,
+                    )
+                child_angle = child_end
+            angle = end
+        ax.set_xlim(-1.05, 1.05)
+        ax.set_ylim(-1.05, 1.05)
+        ax.set_aspect("equal")
+        ax.axis("off")
+        return
+
+    if mark.type == "funnel":
+        labels = list(mark.labels or [])
+        values = _values(mark)
+        if not values:
+            return
+        peak = max(abs(v) for v in values) or 1.0
+        n = len(values)
+        for i, value in enumerate(values):
+            half = 0.46 * abs(value) / peak
+            y = n - i - 1
+            fill = color if i == 0 else theme.series_color(i)
+            ax.barh(y, half * 2, left=-half, height=0.72, color=fill, alpha=0.86)
+            label = labels[i] if i < len(labels) else str(i + 1)
+            ax.text(0, y, f"{label}  {value:,.4g}", ha="center", va="center",
+                    color="#0b0b0d", fontsize=8, fontweight="bold", clip_on=True)
+        ax.set_xlim(-0.62, 0.62)
+        ax.set_ylim(-0.6, n - 0.4)
+        ax.axis("off")
+        return
+
+    if mark.type == "sankey":
+        from matplotlib.patches import Rectangle  # noqa: PLC0415
+
+        labels = list(mark.labels or [])
+        sources = list(mark.sources or [])
+        targets = list(mark.targets or [])
+        weights = [float(w) for w in (mark.weights or [])]
+        if not labels or not sources or not targets or not weights:
+            return
+        n = len(labels)
+        outgoing = {i: 0.0 for i in range(n)}
+        incoming = {i: 0.0 for i in range(n)}
+        for s, t, w in zip(sources, targets, weights):
+            outgoing[s] = outgoing.get(s, 0.0) + abs(w)
+            incoming[t] = incoming.get(t, 0.0) + abs(w)
+        columns: dict[int, list[int]] = {0: [], 1: [], 2: []}
+        for i in range(n):
+            if outgoing[i] > 0 and incoming[i] == 0:
+                columns[0].append(i)
+            elif incoming[i] > 0 and outgoing[i] == 0:
+                columns[2].append(i)
+            else:
+                columns[1].append(i)
+        used_columns = [c for c in (0, 1, 2) if columns[c]]
+        x_for = {0: 0.02, 1: 0.48, 2: 0.86}
+        node_pos: dict[int, tuple[float, float, float]] = {}
+        for c in used_columns:
+            items = columns[c]
+            if not items:
+                continue
+            heights = [max(0.08, 0.85 / max(1, len(items)) * 0.72) for _ in items]
+            gap = (0.92 - sum(heights)) / max(1, len(items) + 1)
+            y = 0.94 - gap
+            for node_i, h in zip(items, heights):
+                y -= h
+                node_pos[node_i] = (x_for[c], y, h)
+                fill = theme.series_color(list(node_pos).index(node_i))
+                ax.add_patch(Rectangle(
+                    (x_for[c], y), 0.09, h, facecolor=fill, edgecolor="none",
+                ))
+                ax.text(
+                    x_for[c] + 0.045, y + h / 2, labels[node_i],
+                    ha="center", va="center", color="#0b0b0d", fontsize=7.5,
+                    fontweight="bold", clip_on=True,
+                )
+                y -= gap
+        peak = max(weights) if weights else 1.0
+        for s, t, w in zip(sources, targets, weights):
+            if s not in node_pos or t not in node_pos:
+                continue
+            sx, sy, sh = node_pos[s]
+            tx, ty, th = node_pos[t]
+            thickness = max(0.008, abs(w) / (peak or 1.0) * 0.06)
+            ax.plot([sx + 0.09, tx], [sy + sh / 2, ty + th / 2],
+                    color=color, alpha=0.28, linewidth=max(1.0, thickness * 140))
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.axis("off")
         return
 
 

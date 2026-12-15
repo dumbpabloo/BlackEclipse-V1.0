@@ -17,7 +17,7 @@ import json
 from typing import Any, Optional
 
 from .regression import linear_fit
-from .scene import ChartMark, ChartPanel, surface_grid
+from .scene import ChartMark, ChartPanel, mark_problem, surface_grid
 from .spec import ChartSpec
 from .theme import ChartTheme
 
@@ -169,9 +169,19 @@ def _mark_traces(
             traces.append({
                 "type": "scatter", "x": x, "y": [offset + (v or 0.0) for v in ys], "name": name,
                 "mode": "lines", "line": {"color": color, "width": 1},
-                "fill": "tonexty", "fillcolor": _rgba(color, 0.55),
+                "fill": "tozeroy", "fillcolor": _rgba(color, 0.55),
             })
         elif mark.type == "stem":
+            stem_x: list[Any] = []
+            stem_y: list[Any] = []
+            for xi, yi in zip(x, ys):
+                stem_x.extend([xi, xi, None])
+                stem_y.extend([0, yi, None])
+            traces.append({
+                "type": "scatter", "x": stem_x, "y": stem_y, "name": f"{name} stems",
+                "mode": "lines", "line": {"color": color, "width": 1.2},
+                "hoverinfo": "skip", "showlegend": False,
+            })
             traces.append({
                 "type": "scatter", "x": x, "y": ys, "name": name, "mode": "markers",
                 "marker": {"color": color, "size": 6},
@@ -286,7 +296,7 @@ def _mark_traces(
 
     if mark.type == "box":
         traces.append({
-            "type": "box", "y": mark.values or [], "name": name,
+            "type": "box", "y": mark.values or mark.the_values or [], "name": name,
             "marker": {"color": color}, "boxpoints": False,
             "line": {"color": color},
         })
@@ -294,7 +304,7 @@ def _mark_traces(
 
     if mark.type == "violin":
         traces.append({
-            "type": "violin", "y": mark.values or [], "name": name,
+            "type": "violin", "y": mark.values or mark.the_values or [], "name": name,
             "line": {"color": color}, "fillcolor": _rgba(color, 0.45),
             "box": {"visible": True}, "meanline": {"visible": True},
         })
@@ -302,7 +312,7 @@ def _mark_traces(
 
     if mark.type == "histogram":
         traces.append({
-            "type": "histogram", "x": mark.values or [], "name": name,
+            "type": "histogram", "x": mark.values or mark.the_values or [], "name": name,
             "marker": {"color": color}, "opacity": 0.9,
         })
         return traces
@@ -338,7 +348,8 @@ def _mark_traces(
 
     if mark.type in ("pie", "donut"):
         traces.append({
-            "type": "pie", "labels": mark.labels or [], "values": mark.values or [],
+            "type": "pie", "labels": mark.labels or [],
+            "values": mark.values or mark.the_values or [],
             "name": name, "hole": 0.45 if mark.type == "donut" else 0,
             "textinfo": "label+percent", "showlegend": True,
         })
@@ -395,25 +406,36 @@ def _mark_traces(
         return traces
 
     if mark.type == "treemap":
+        values = mark.values or mark.the_values or []
+        labels = mark.labels or []
         traces.append({
             "type": "treemap", "name": name,
-            "labels": mark.labels or [], "parents": mark.parents or [""] * len(mark.labels or []),
-            "values": mark.values or [], "marker": {"colors": mark.colors or None},
+            "labels": labels,
+            "parents": mark.parents or [""] * len(labels),
+            "values": values,
+            "marker": {"colors": mark.colors or None},
         })
         return traces
 
     if mark.type == "sunburst":
+        values = mark.values or mark.the_values or []
+        labels = mark.labels or []
         traces.append({
             "type": "sunburst", "name": name,
-            "labels": mark.labels or [], "parents": mark.parents or [""] * len(mark.labels or []),
-            "values": mark.values or [],
+            "labels": labels,
+            "parents": mark.parents or [""] * len(labels),
+            "values": values,
+            "marker": {"colors": mark.colors or None},
         })
         return traces
 
     if mark.type == "funnel":
+        values = mark.values or mark.the_values or []
+        labels = mark.labels or [str(i + 1) for i in range(len(values))]
         traces.append({
             "type": "funnel", "name": name,
-            "y": mark.labels or [], "x": mark.values or [],
+            "y": labels, "x": values,
+            "marker": {"color": color},
         })
         return traces
 
@@ -490,6 +512,19 @@ def _simple_traces(spec: ChartSpec, theme: ChartTheme) -> list[dict[str, Any]]:
         return traces
 
     if kind == "scatter":
+        if spec.points:
+            traces.append({
+                "type": "scatter", "mode": "markers", "name": "points",
+                "x": [point.x for point in spec.points],
+                "y": [point.y for point in spec.points],
+                "text": [point.label or "" for point in spec.points],
+                "marker": {
+                    "color": [point.color or theme.series_color(0) for point in spec.points],
+                    "size": [point.size or 8 for point in spec.points],
+                    "opacity": 0.85,
+                },
+            })
+            return traces
         for index, series in enumerate(spec.series):
             color = series.color or theme.series_color(index)
             traces.append({
@@ -541,8 +576,13 @@ def _simple_traces(spec: ChartSpec, theme: ChartTheme) -> list[dict[str, Any]]:
 
     if kind == "radar":
         series = spec.series[0] if spec.series else None
+        values = spec.values or (series.data if series else [])
+        theta = spec.labels or (spec.categories if spec.categories else [str(i + 1) for i in range(len(values))])
+        if values and len(theta) == len(values):
+            values = list(values) + [values[0]]
+            theta = list(theta) + [theta[0]]
         traces.append({
-            "type": "scatterpolar", "r": series.data if series else [], "theta": spec.labels or [],
+            "type": "scatterpolar", "r": values, "theta": theta,
             "name": series.name if series else "profile", "fill": "toself",
             "line": {"color": theme.series_color(0)}, "fillcolor": _rgba(theme.series_color(0), 0.25),
         })
@@ -690,6 +730,51 @@ def _scene3d_layout(spec: ChartSpec) -> dict[str, Any]:
     }
 
 
+_DOMAIN_TRACES = frozenset({"pie", "sunburst", "treemap", "funnel", "sankey", "indicator"})
+
+
+def _apply_special_layout(
+    layout: dict[str, Any],
+    traces: list[dict[str, Any]],
+    spec: ChartSpec,
+) -> dict[str, Any]:
+    """Give domain, polar and 3D figures the layout their trace type expects."""
+    types = {str(trace.get("type") or "") for trace in traces}
+    if types & {"scatter3d", "surface"}:
+        layout.pop("xaxis", None)
+        layout.pop("yaxis", None)
+        layout.update(_scene3d_layout(spec))
+        return layout
+    if types and types <= _DOMAIN_TRACES:
+        layout.pop("xaxis", None)
+        layout.pop("yaxis", None)
+        layout["margin"] = {
+            "l": 16, "r": 16,
+            "t": 52 if spec.title else 24,
+            "b": 16,
+        }
+        return layout
+    if types == {"scatterpolar"}:
+        layout.pop("xaxis", None)
+        layout.pop("yaxis", None)
+        layout["polar"] = {
+            "bgcolor": "rgba(0,0,0,0)",
+            "radialaxis": {
+                "visible": True,
+                "gridcolor": GRID,
+                "linecolor": GRID,
+                "tickfont": {"color": MUTED, "size": 10},
+            },
+            "angularaxis": {
+                "gridcolor": GRID,
+                "linecolor": GRID,
+                "tickfont": {"color": INK, "size": 11},
+            },
+        }
+        return layout
+    return layout
+
+
 def _hover_mode(traces: list[dict[str, Any]]) -> str:
     """How the pointer reads this figure.
 
@@ -753,6 +838,13 @@ def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
 
     if spec.panels:
         panels = spec.panels
+        for panel in panels:
+            for mark in panel.marks:
+                problem = mark_problem(mark)
+                if problem:
+                    raise ValueError(
+                        f"the {mark.type} mark cannot be drawn: {problem}"
+                    )
         right_axes = _right_axes(panels)
         traces: list[dict[str, Any]] = []
         shapes: list[dict[str, Any]] = []
@@ -852,6 +944,7 @@ def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
             layout.pop("xaxis", None)
             layout.pop("yaxis", None)
             layout.update(_scene3d_layout(spec))
+        layout = _apply_special_layout(layout, traces, spec)
         figure = go.Figure(data=traces, layout=layout)
         return json.loads(figure.to_json())
 
@@ -882,6 +975,7 @@ def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
     if spec.value_format:
         layout["yaxis"] = dict(layout.get("yaxis") or {})
         layout["yaxis"]["tickformat"] = _TICK_FORMATS.get(spec.value_format)
+    layout = _apply_special_layout(layout, traces, spec)
     figure = go.Figure(data=traces, layout=layout)
     return json.loads(figure.to_json())
 

@@ -683,9 +683,18 @@ def _render_scene(spec: ChartSpec, theme: ChartTheme, plt: Any) -> bytes:
     or a dual-axis chart is not a new kind - it is a composition of the
     primitives.
     """
+    from .scene import mark_problem  # noqa: PLC0415
     from .scene_render import draw_mark, panel_categories  # noqa: PLC0415
 
     panels = spec.panels
+    for panel in panels:
+        for mark in panel.marks:
+            problem = mark_problem(mark)
+            if problem:
+                raise ChartRenderError(
+                    CHART_SPEC_INVALID,
+                    f"the {mark.type} mark cannot be drawn: {problem}",
+                )
     count = len(panels)
     heights = [float(p.height or 1.0) for p in panels]
     total = sum(heights) or 1.0
@@ -714,7 +723,10 @@ def _render_scene(spec: ChartSpec, theme: ChartTheme, plt: Any) -> bytes:
         # (a heatmap's grid, a pie) set their own ticks and are left alone.
         categories = panel_categories(panel)
         owns_axis = any(
-            mark.type in ("heatmap", "pie", "donut", "candlestick", "waterfall")
+            mark.type in (
+                "heatmap", "pie", "donut", "candlestick", "waterfall",
+                "treemap", "sunburst", "funnel", "sankey",
+            )
             for mark in panel.marks
         )
         if categories and not owns_axis and getattr(ax, "name", "") != "3d":

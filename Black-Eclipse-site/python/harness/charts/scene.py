@@ -185,16 +185,16 @@ class ChartMark(BaseModel):
     def _known_type(cls, value: Any) -> str:
         """The mark's primitive, normalised.
 
-        A producer may write a synonym (`candles`, `bars`, `donut`) or a word
-        the engine does not know (`price`). An unknown type becomes a `line`:
-        the mark is still drawn (with its values), instead of the whole chart
-        being refused.
+        A producer may write a synonym (`candles`, `bars`, `doughnut`) — those
+        are mapped to the canonical primitive. An UNKNOWN word is kept as-is
+        so the renderer can refuse it BY NAME with an honest reason instead of
+        quietly drawing a line the producer never asked for.
         """
         raw = str(value or "line").strip().lower()
         aliases = {
             "candles": "candlestick", "candle": "candlestick", "ohlc": "candlestick",
             "bars": "bar", "columns": "bar", "line_chart": "line",
-            "donut": "donut", "doughnut": "donut", "points": "scatter",
+            "doughnut": "donut", "points": "scatter",
             "boxplot": "box", "violinplot": "violin", "area_chart": "area",
             "linear": "regression", "linear_regression": "regression",
             "trend": "regression", "trendline": "regression", "ols": "regression",
@@ -205,8 +205,7 @@ class ChartMark(BaseModel):
             "surface3d": "surface", "surface_3d": "surface",
             "surface 3d": "surface", "3d_surface": "surface", "grid3d": "surface",
         }
-        resolved = aliases.get(raw, raw)
-        return resolved if resolved in MARK_TYPES else "line"
+        return aliases.get(raw, raw)
 
     @field_serializer("x")
     def _x_as_given(self, value: list[Any]) -> list[Any]:
@@ -338,4 +337,155 @@ def surface_grid(mark: ChartMark) -> Optional[tuple[list[float], list[float], li
     return None
 
 
-__all__ = ["ChartMark", "ChartPanel", "MarkType", "surface_grid"]
+def _numeric_list(values: list[Any]) -> list[float]:
+    out: list[float] = []
+    for value in values or []:
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            out.append(float(value))
+    return out
+
+
+def mark_problem(mark: ChartMark) -> Optional[str]:
+    """Why a mark cannot be drawn, or None when its data is sufficient.
+
+    A mark with no data used to draw nothing and leave an empty panel under the
+    title of a chart. The engine refuses it by name instead: the caller gets a
+    named reason (``CHART_SPEC_INVALID``) rather than a blank picture.
+    """
+    kind = mark.type
+    if kind not in MARK_TYPES:
+        return (
+            f"unknown mark type {kind!r}; a mark's primitive is one of: "
+            + ", ".join(sorted(MARK_TYPES))
+        )
+    series_values = _numeric_list(list(mark.the_values or []))
+    values = _numeric_list(list(mark.values or []))
+
+    if kind in ("line", "area", "bar", "scatter", "ridge", "stem", "waterfall"):
+        if not series_values and not values:
+            return f"a {kind} mark needs numeric values in `y` (or `values`)"
+        return None
+    if kind == "band":
+        lower = _numeric_list(list(mark.lower or []))
+        upper = _numeric_list(list(mark.upper or []))
+        if len(lower) < 2 or len(upper) < 2:
+            return "a band mark needs `lower` and `upper` edges (at least two points each)"
+        return None
+    if kind == "rule":
+        raw = mark.the_values or []
+        if not raw or not _numeric_list([raw[0]]):
+            return "a rule mark needs a numeric line value in `y`"
+        return None
+    if kind == "label":
+        if not (mark.label or "").strip():
+            return "a label mark needs `label` text"
+        if not mark.x or not series_values:
+            return "a label mark needs `x` and `y` positions"
+        return None
+    if kind in ("box", "violin"):
+        samples = values or series_values
+        if len(samples) < 2:
+            return f"a {kind} mark needs at least two numeric `values` samples"
+        return None
+    if kind == "histogram":
+        samples = values or series_values
+        if not samples:
+            return "a histogram mark needs numeric `values` samples"
+        return None
+    if kind == "errorbar":
+        if not series_values:
+            return "an errorbar mark needs numeric `y` values"
+        if not _numeric_list(list(mark.lower or [])) or not _numeric_list(list(mark.upper or [])):
+            return "an errorbar mark needs `lower` and `upper` bounds"
+        return None
+    if kind == "heatmap":
+        rows = [row for row in (mark.matrix or []) if row]
+        if not rows:
+            return "a heatmap mark needs a non-empty `matrix`"
+        widths = {len(row) for row in rows}
+        if len(widths) > 1:
+            return "every row of a heatmap mark must have the same length"
+        return None
+    if kind in ("pie", "donut"):
+        slices = values or series_values
+        if not slices:
+            return f"a {kind} mark needs numeric `values`"
+        if mark.labels and len(mark.labels) != len(slices):
+            return (
+                f"a {kind} mark needs one label per value "
+                f"({len(mark.labels)} labels, {len(slices)} values)"
+            )
+        return None
+    if kind == "candlestick":
+        rows = [row for row in (mark.matrix or []) if isinstance(row, (list, tuple))]
+        if not rows:
+            return "a candlestick mark needs OHLC rows in `matrix`"
+        if any(len(row) < 4 or len(_numeric_list(list(row[:4]))) < 4 for row in rows):
+            return "each candlestick row needs four numeric [open, high, low, close] values"
+        return None
+    if kind in ("treemap", "sunburst"):
+        samples = values or series_values
+        if not mark.labels or not samples:
+            return f"a {kind} mark needs `labels` and `values`"
+        if len(mark.labels) != len(samples):
+            return (
+                f"a {kind} mark needs one label per value "
+                f"({len(mark.labels)} labels, {len(samples)} values)"
+            )
+        if mark.parents and len(mark.parents) != len(mark.labels):
+            return (
+                f"a {kind} mark needs one parent per label "
+                f"({len(mark.parents)} parents, {len(mark.labels)} labels)"
+            )
+        return None
+    if kind == "funnel":
+        stages = values or series_values
+        if not stages:
+            return "a funnel mark needs numeric `values`"
+        if mark.labels and len(mark.labels) != len(stages):
+            return (
+                "a funnel mark needs one label per value "
+                f"({len(mark.labels)} labels, {len(stages)} values)"
+            )
+        return None
+    if kind == "sankey":
+        if not mark.labels:
+            return "a sankey mark needs node `labels`"
+        if not mark.sources or not mark.targets or not mark.weights:
+            return "a sankey mark needs `sources`, `targets` and `weights` links"
+        if not (len(mark.sources) == len(mark.targets) == len(mark.weights)):
+            return "a sankey mark needs one source, target and weight per link"
+        upper = len(mark.labels) - 1
+        if any(source < 0 or source > upper for source in mark.sources) or any(
+            target < 0 or target > upper for target in mark.targets
+        ):
+            return "a sankey link index is outside its node `labels`"
+        return None
+    if kind == "scatter3d":
+        xs = mark.x or []
+        ys = mark.y or []
+        zs = mark.z or []
+        if not xs or not ys or not zs:
+            return "a scatter3d mark needs `x`, `y` and `z`"
+        if not _numeric_list(list(zs)):
+            return "a scatter3d mark needs numeric `z` values"
+        return None
+    if kind == "surface":
+        if surface_grid(mark) is None:
+            return "a surface mark needs a grid: `matrix`, or `x`/`y` plus a flat `z`"
+        return None
+    if kind == "regression":
+        xs = mark.x or []
+        ys = list(mark.the_values or [])
+        pairs = [
+            (x, y) for x, y in zip(xs, ys)
+            if isinstance(x, (int, float)) and not isinstance(x, bool)
+            and isinstance(y, (int, float)) and not isinstance(y, bool)
+        ]
+        if not pairs:
+            return "a regression mark needs numeric `[x, y]` points"
+        return None
+    return None
+
+
+__all__ = ["ChartMark", "ChartPanel", "MarkType", "mark_problem", "surface_grid"]

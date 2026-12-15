@@ -22,6 +22,8 @@ import json
 from dataclasses import dataclass
 from typing import Any, Optional
 
+from .charts.catalog import CHART_KINDS, MARK_ORDER
+
 
 @dataclass(frozen=True)
 class DesignModule:
@@ -149,7 +151,15 @@ _MODULES: tuple[DesignModule, ...] = (
             "a `scatter3d` mark for a point cloud (`x` + `y` + `z`). Carry "
             "`source`/`asOf`, and put a tool's "
             "`formula` in `provenance.formula` for a derived figure. Never invent "
-            "points, and never draw an empty chart for data you do not hold."
+            "points, and never draw an empty chart for data you do not hold.\n"
+            "VOCABULARY. Simple kinds: " + ", ".join(CHART_KINDS) + ". Scene "
+            "marks: " + ", ".join(MARK_ORDER) + ". Computed figures may also use "
+            "`ml: {runId, figure}` (call `ml_experiment_figures`) or "
+            "`quant: {experimentId, figure}`. A mark with missing data is refused "
+            "by name; supply its required fields (for example `values` for "
+            "box/violin/histogram, `matrix` for heatmap/candlestick/surface, "
+            "`labels`+`values` for funnel/treemap/sunburst, `labels`+`sources`+"
+            "`targets`+`weights` for sankey)."
         ),
         examples=(
             (
@@ -216,6 +226,26 @@ _MODULES: tuple[DesignModule, ...] = (
                                     "y": [20, 40, 60],
                                     "z": [0.4, 0.5, 0.6, 0.5, 0.7, 0.8, 0.3, 0.6, 0.9],
                                 }],
+                            }],
+                        }
+                    ]
+                },
+            ),
+            (
+                "A distribution comparison scene (box and violin marks)",
+                {
+                    "blocks": [
+                        {
+                            "type": "chart",
+                            "chartType": "auto",
+                            "title": "Return distribution by regime",
+                            "source": "Computed from held daily returns",
+                            "panels": [{
+                                "yLabel": "return %",
+                                "marks": [
+                                    {"type": "box", "name": "Calm", "values": [-1.2, -0.4, 0.1, 0.5, 0.9, 1.4]},
+                                    {"type": "violin", "name": "Stress", "values": [-4.1, -2.8, -1.0, 0.6, 2.2, 3.8]},
+                                ],
                             }],
                         }
                     ]
