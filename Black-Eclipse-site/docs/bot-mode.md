@@ -103,6 +103,19 @@ is one saved strategy version. It is created as a draft, then **prepared**: the
 server checks the approval + backtest, creates a bounded trial/mandate and stores
 the operator's standing consent on the bot. Only then is it activated.
 
+When the chat agent creates one (`bot_create` in `automation/tools.py`), the
+creation turn asks for that permission in-chat instead of leaving a dead draft
+waiting for a later approval. For `mode: "demo"` the agent passes the strategy,
+connection, symbols and a positive `maxMarginPerOrder`; `bot_create` preflights
+strategy/backtest/connection, asks for a single-use `bot_authority` approval card
+(the summary names the strategy version, L1 demo tier, mandate caps and consent),
+and only after the operator approves records the strategy approval, raises the
+bot to L1, binds the bot-pinned demo trial/mandate + standing consent and
+activates it. `mode: "shadow"` prepares a shadow trial without asking; new bots
+cannot be created `live` (L2 stays the scored-record promotion path). No approval
+store or a denied card creates nothing; a failed demo prepare rolls the draft
+back.
+
 - **Modes**: `shadow` (decide, send nothing), `demo`, `live`.
 - **Session window**: a trading window (IANA timezone + weekdays + start/end) is
   stored on the bot and enforced for **both** brains. A strategy bot checks it in
