@@ -57,7 +57,9 @@ def test_collects_signal_tier_terminal_and_mandate_blockers():
         }],
         mandates=[],
     )
-    findings = collect_bot_findings(SimpleNamespace(brokers=brokers), _definition())
+    findings = collect_bot_findings(
+        SimpleNamespace(brokers=brokers), _definition(tags=("bot", "trading"))
+    )
     codes = {f["code"] for f in findings}
     assert {"SIGNAL_ONLY_AGENT", "EXECUTION_TIER_L0",
             "NO_ACTIVE_MANDATE", "TERMINAL_NOT_RUNNING"} <= codes
@@ -85,7 +87,7 @@ async def test_dispatcher_surfaces_findings_in_output_and_breaks_quiet():
         mandates=[],
     )
     result = await Dispatcher(_Service(brokers))._run_agent(
-        _definition(), "run_1", "exec_1"
+        _definition(tags=("bot", "trading")), "run_1", "exec_1"
     )
     assert "Runtime preflight findings" in result.output
     assert "NO_ACTIVE_MANDATE" in result.output
@@ -117,3 +119,9 @@ def test_room_reference_missing_warns_and_explicit_room_fails():
     assert "ROOM_NOT_FOUND" not in {
         i.code for i in validate_automation(existing, conversation_store=Store())
     }
+
+
+def test_non_trading_bot_gets_no_trading_preflight_blockers():
+    brokers = _Brokers(connections=[], mandates=[])
+    findings = collect_bot_findings(SimpleNamespace(brokers=brokers), _definition())
+    assert findings == []

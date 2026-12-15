@@ -48,6 +48,7 @@ class SimTerminal:
         self.deals: list[SimpleNamespace] = []
         self.send_calls = 0
         self.initialize_calls = 0
+        self.initialize_kwargs: list[dict[str, Any]] = []
         self._next_ticket = 1000
         self._next_deal = 5000
         # knobs
@@ -100,6 +101,7 @@ class SimTerminal:
     # ── terminal / account ───────────────────────────────────────────────────
     def initialize(self, **kwargs: Any) -> bool:
         self.initialize_calls += 1
+        self.initialize_kwargs.append(dict(kwargs))
         if self.initialize_failures > 0:
             self.initialize_failures -= 1
             return False

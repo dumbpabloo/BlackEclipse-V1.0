@@ -65,6 +65,9 @@ export const TRADING_ISSUE_CODES: readonly string[] = [
   "SYMBOL_NOT_TRADABLE",
   "INVALID_TIMEFRAME",
   "VOLUME_REQUIRED",
+  "ORDERS_REQUIRED",
+  "INVALID_SESSION_WEEKDAYS",
+  "INVALID_SESSION_TIME",
   "STOP_REQUIRED",
   "BOT_TIER_REQUIRED",
   "LIVE_NOT_ARMED",
@@ -231,6 +234,26 @@ export function validateTradingSetup(
   }
   if (!(Number(config.volume) > 0)) {
     add("error", "VOLUME_REQUIRED", "volume", "Order volume must be greater than zero.");
+  }
+  if (!(Number(config.maxOrdersPerDay) > 0)) {
+    add("error", "ORDERS_REQUIRED", "maxOrdersPerDay", "Set a positive daily order cap.");
+  }
+  if (config.session) {
+    const days = config.session.weekdays;
+    if (!Array.isArray(days) || days.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) {
+      add(
+        "error",
+        "INVALID_SESSION_WEEKDAYS",
+        "session",
+        "Session weekdays must be numbers 0-6 (Sunday=0), or an empty list.",
+      );
+    }
+    for (const key of ["start", "end"] as const) {
+      const value = String(config.session[key] ?? "").trim();
+      if (!/^(\d{1,2}):(\d{2})$/.test(value) || Number(value.split(":")[0]) > 23 || Number(value.split(":")[1]) > 59) {
+        add("error", "INVALID_SESSION_TIME", "session", `Session ${key} must be a 24-hour HH:MM time.`);
+      }
+    }
   }
   if (
     (authority.requireStop || authority.sizingMode === "risk_based") &&

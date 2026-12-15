@@ -18,6 +18,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { BROKER_RESPONSIBILITY_NOTICE } from "@/lib/legal/disclosure";
+import {
+  credentialSpec,
+  isBridgeKind,
+  isPaperKind,
+} from "@/lib/harness/broker-credentials";
 import type { BrokerKind } from "@/lib/harness/clients/trading-client";
 
 export type BrokerKindId = string;
@@ -36,6 +41,18 @@ export function ConnectionForm({
   setMode,
   terminalPath,
   setTerminalPath,
+  login,
+  setLogin,
+  server,
+  setServer,
+  password,
+  setPassword,
+  passwordSaved = false,
+  clientId,
+  setClientId,
+  credentialParts,
+  setCredentialPart,
+  credentialSaved = false,
   bridgeUrl,
   setBridgeUrl,
   bridgeSecretRef,
@@ -69,6 +86,18 @@ export function ConnectionForm({
   setMode: (value: "demo" | "live") => void;
   terminalPath: string;
   setTerminalPath: (value: string) => void;
+  login: string;
+  setLogin: (value: string) => void;
+  server: string;
+  setServer: (value: string) => void;
+  password: string;
+  setPassword: (value: string) => void;
+  passwordSaved?: boolean;
+  clientId: string;
+  setClientId: (value: string) => void;
+  credentialParts: Record<string, string>;
+  setCredentialPart: (key: string, value: string) => void;
+  credentialSaved?: boolean;
   bridgeUrl: string;
   setBridgeUrl: (value: string) => void;
   bridgeSecretRef: string;
@@ -92,12 +121,14 @@ export function ConnectionForm({
   submitLabel: string;
   compact?: boolean;
 }) {
-  const isBridge = kind === "mt4_bridge";
+  const isBridge = isBridgeKind(kind);
   const isMt5 = kind === "mt5";
+  const isPaper = isPaperKind(kind);
   const isMoomoo = kind === "moomoo_live";
-  const isRest = !isBridge && !isMt5;
+  const isRest = !isBridge && !isMt5 && !isPaper;
   const isAlpaca = kind === "alpaca";
   const isIbkr = kind === "ibkr";
+  const directSpec = credentialSpec(kind);
   const selected = kinds.find((entry) => entry.id === kind);
   const endpointPlaceholder = isAlpaca
     ? "https://paper-api.alpaca.markets"
@@ -222,14 +253,60 @@ export function ConnectionForm({
           </>
         )}
         {isMt5 && (
-          <label className="col-span-2 space-y-1">
-            <span className="text-[10px] tracking-normal text-muted-foreground">Terminal path</span>
-            <input
-              value={terminalPath}
-              onChange={(event) => setTerminalPath(event.target.value)}
-              className={inputClass}
-            />
-          </label>
+          <>
+            <label className="col-span-2 space-y-1">
+              <span className="text-[10px] tracking-normal text-muted-foreground">
+                Terminal path (optional — auto-detected)
+              </span>
+              <input
+                value={terminalPath}
+                onChange={(event) => setTerminalPath(event.target.value)}
+                placeholder="Leave blank: Eclipse finds the installed MetaTrader 5"
+                className={inputClass}
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] tracking-normal text-muted-foreground">
+                MT5 login (account number)
+              </span>
+              <input
+                value={login}
+                onChange={(event) => setLogin(event.target.value)}
+                placeholder="e.g. 114826727"
+                autoComplete="off"
+                className={inputClass}
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] tracking-normal text-muted-foreground">MT5 password</span>
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder={passwordSaved ? "Saved encrypted — leave blank to keep" : "Stored encrypted in vault"}
+                autoComplete="new-password"
+                className={inputClass}
+              />
+            </label>
+            <label className="col-span-2 space-y-1">
+              <span className="text-[10px] tracking-normal text-muted-foreground">
+                MT5 server (needed for auto-login)
+              </span>
+              <input
+                value={server}
+                onChange={(event) => setServer(event.target.value)}
+                placeholder="e.g. ICMarkets-Demo — shown in MT5's Login dialog or broker email"
+                autoComplete="off"
+                className={inputClass}
+              />
+            </label>
+            <p className="col-span-2 text-[10px] leading-relaxed text-muted-foreground/80">
+              Only the login, password and server are needed to let Eclipse log in — leave the
+              terminal path blank and Eclipse finds the installed MT5 automatically. Don&apos;t know
+              the server name? Log in once inside MT5 and leave the credential fields blank;
+              Eclipse attaches to that saved account.
+            </p>
+          </>
         )}
         {isRest && (
           <>
@@ -248,6 +325,20 @@ export function ConnectionForm({
                 className={inputClass}
               />
             </label>
+            {kind === "dhan" && (
+              <label className="col-span-2 space-y-1">
+                <span className="text-[10px] tracking-normal text-muted-foreground">
+                  Dhan client ID (required)
+                </span>
+                <input
+                  value={clientId}
+                  onChange={(event) => setClientId(event.target.value)}
+                  placeholder="1000000001"
+                  autoComplete="off"
+                  className={inputClass}
+                />
+              </label>
+            )}
             {isAlpaca && (
               <label className="col-span-2 space-y-1">
                 <span className="text-[10px] tracking-normal text-muted-foreground">
@@ -263,7 +354,7 @@ export function ConnectionForm({
             )}
             <label className="col-span-2 space-y-1">
               <span className="text-[10px] tracking-normal text-muted-foreground">
-                Credential name (env var or secret:// ref)
+                Credential name (advanced — env var or secret:// ref)
               </span>
               <input
                 value={credentialRef}
@@ -306,20 +397,51 @@ export function ConnectionForm({
             )}
           </>
         )}
+        {directSpec && (
+          <>
+            {directSpec.fields.map((field) => (
+              <label key={field.key} className="space-y-1">
+                <span className="text-[10px] tracking-normal text-muted-foreground">
+                  {field.label}
+                </span>
+                <input
+                  type="password"
+                  value={credentialParts[field.key] ?? ""}
+                  onChange={(event) => setCredentialPart(field.key, event.target.value)}
+                  placeholder={
+                    credentialSaved
+                      ? "Saved encrypted — leave blank to keep"
+                      : (field.placeholder ?? "Stored encrypted in vault")
+                  }
+                  autoComplete="new-password"
+                  className={inputClass}
+                />
+              </label>
+            ))}
+            {directSpec.hint && (
+              <p className="col-span-2 text-[10px] text-muted-foreground/80">
+                {directSpec.hint}
+              </p>
+            )}
+          </>
+        )}
       </div>
       {!compact && (
         <p className="text-[10px] text-muted-foreground">
           {isBridge ? (
             <>
-              The bridge runs next to MT4 and owns the login. Eclipse reads the documented JSON
-              contract and, when the bridge implements the write endpoints, can place, cancel, close
-              and modify. Point it at loopback.
+              The bridge runs next to the terminal/gateway and owns the broker login. Eclipse reads
+              the documented JSON contract and, when the bridge implements the write endpoints, can
+              place, cancel, close and modify. Point it at loopback; an optional bearer token is
+              stored encrypted in the local vault.
             </>
           ) : isMt5 ? (
             <>
-              No password is stored: Eclipse attaches to the account already logged into the terminal.
-              Enable <span className="font-medium text-foreground">Algo Trading</span> in MT5 before
-              placing any order.
+              Enter your MT5 login, password and server (or saved account) and Eclipse connects the
+              terminal itself — the password is encrypted in the local vault and never sent to the
+              model. Leave login/password blank to attach to the account already logged into the
+              terminal. Enable <span className="font-medium text-foreground">Algo Trading</span> in
+              MT5 before placing any order.
             </>
           ) : isMoomoo ? (
             <>
@@ -328,11 +450,17 @@ export function ConnectionForm({
               simulate account; live uses the real account and must be unlocked in OpenD (or by pointing
               the credential at the trade-password secret). Market defaults to US, security firm to FUTUINC.
             </>
+          ) : isPaper ? (
+            <>
+              Offline paper book with the same preview/submit/cancel surface. Live connectivity for
+              this venue needs partner credentials and is refused here.
+            </>
           ) : (
             <>
-              Every REST kind places orders through the same preview → approval → single-send path.
-              The credential is a NAME (env var or secret:// ref), never a value; a paper/sandbox host
-              is the demo account. Journal P&amp;L for these brokers is FIFO-computed from executions.
+              Enter the broker&apos;s credential fields — values are encrypted in the local vault and
+              never put in the connection row or sent to the model. The advanced field accepts an
+              env-var or secret:// name instead. Every REST kind places orders through the same
+              preview → approval → single-send path; a paper/sandbox host is the demo account.
             </>
           )}
         </p>

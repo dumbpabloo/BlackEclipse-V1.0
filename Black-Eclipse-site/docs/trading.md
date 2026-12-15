@@ -1,7 +1,7 @@
 ---
 title: Broker Connectivity
 status: Current
-last-verified: 2026-12-02
+last-verified: 2026-12-15
 ---
 
 # Broker Connectivity
@@ -51,9 +51,17 @@ BrokerConnection
   (`model.validate_config`); it is never stored and redacted later.
 - `BrokerConnectionEvent` is an append-only audit of tests/reads/failures.
 
-The preferred MetaTrader path is **attach**: the operator logs into
-`terminal64.exe` once, and Eclipse calls `mt5.initialize(path=...)` with no
-credentials. Nothing secret enters the app, the database or model context.
+MetaTrader supports two login paths. **Attach**: the operator logs into
+`terminal64.exe` once and Eclipse calls `mt5.initialize(path=...)` with no
+credentials. **Explicit login**: the MT5 connection form accepts the account
+`login`, `server` and a password; Eclipse stores the password encrypted in the
+local JDDS named-secret vault (the connection row carries only non-secret
+`login`/`server` plus `credentialRef: "secret://vault/<name>"`) and passes
+`login`/`password`/`server` to `mt5.initialize(...)` so the terminal logs in
+automatically. The value never lives in `BrokerConnection.config`, is never
+returned to the browser and never enters model context; `credentialRef` may also
+be an env var or another `secret://` ref (JSON `{"login","password","server"}` or
+`login:password` is accepted).
 
 ## Broker kinds and how each connects
 
@@ -137,25 +145,38 @@ venue-specific parts are named, never hidden:
   proof/ramp ladder for unattended bots. `terminal.tradeAllowed` is read from
   the account when the venue has no separate "Algo Trading" switch.
 - **A broker without a native adapter** can still be reached through the
-  `mt4_bridge` JSON contract: the operator runs a small HTTP bridge (it may wrap
-  any venue's API) and Eclipse treats it as a normal executing connection. The
-  bridge owns credentials and the terminal/API session; Eclipse never stores a
-  password.
+  `mt4_bridge` / CQG / Rithmic JSON bridge contract: the operator runs a small
+  HTTP bridge (it may wrap any venue's API) and Eclipse treats it as a normal
+  executing connection. The bridge owns broker credentials and the terminal/API
+  session; an optional bridge bearer token is stored encrypted in the vault.
 - **Settings lists every registered kind**, read from `/trading/brokers` rather
   than a hardcoded four. The add form and the per-connection editor share the
   sidebar dialog's form, so both surfaces follow the selected kind's auth style.
-  The form shows the credential name, an optional base URL / account id, and (for
-  spot venues) the optional `quoteAsset` used when a balance is closed. Live
-  arming shows the exact `ARM LIVE <armRef>` phrase the service verifies.
+  For every credential broker the form renders the broker's own fields (API
+  key/secret, passphrase, customer/client id, access token, gateway cookie,
+  bridge token, …), combines them into the adapter's documented string
+  (`KEY:SECRET`, `KEY:SECRET:PASSPHRASE`, token, …) and stores that value
+  encrypted in the JDDS vault as `secret://vault/broker_<connectionId>`; the
+  connection carries only `credentialRef` (or `bridgeSecretRef`). An advanced
+  field still accepts an env-var or `secret://` name instead. The form also shows
+  optional base URL / account id, the Dhan `clientId`, and (for spot venues) the
+  optional `quoteAsset` used when a balance is closed. Live arming shows the
+  exact `ARM LIVE <armRef>` phrase the service verifies.
 
 
 
 ## MetaTrader 5 setup (demo first)
 
-1. Install **MetaTrader 5** (Windows x64) and log the terminal into a **demo**
-   account with **auto-login** saved. New Eclipse connections start the terminal
-   automatically when it is closed (see *Launch policy* below); set
-   `autoLaunchTerminal: false` if you prefer attach-only mode and keep it running.
+1. Install **MetaTrader 5** (Windows x64). Either log the terminal into a
+   **demo** account once (attach mode), or enter the MT5 login, password and
+   server in the Eclipse connection form so Eclipse logs in for you (the
+   terminal path can stay blank — Eclipse finds the installed
+   `terminal64.exe` automatically). If the user does not know the broker server
+   name, they can log in once inside MT5 and leave the credential fields blank;
+   Eclipse attaches to that saved account. New Eclipse connections start the
+   terminal automatically when it is closed (see *Launch policy* below); set
+   `autoLaunchTerminal: false` if you prefer attach-only mode and keep it
+   running.
 2. Enable **Algo Trading** in the terminal toolbar. Reads work without it; the
    probe warns when it is off because execution will need it.
 3. Install the Python package in the Eclipse runtime:
@@ -163,20 +184,27 @@ venue-specific parts are named, never hidden:
    with a Windows-x64 marker, so `npm run setup:python` installs it; the terminal
    remains a separate manual install).
 4. Open **Settings › Broker connection** and click **Add & test connection**
-   (pick kind `mt5`, mode `demo`, terminal path prefilled). The panel shows the
-   account, server, balance/equity, margin mode and warnings. The same panel
-   lists every registered kind, so a REST venue is connected from the same form
-   by changing **Broker type**. The API equivalent is
+   (pick kind `mt5`, mode `demo`; terminal path, login, password and server are
+   optional when attaching to the account already logged into MT5). The panel
+   shows the account, server, balance/equity, margin mode and warnings. The
+   same panel lists every registered kind, so a REST venue is connected from the
+   same form by changing **Broker type**. The API equivalent is
    `POST /trading/connections`:
    ```json
    { "kind": "mt5", "label": "MT5 demo", "mode": "demo",
-     "config": { "terminalPath": "C:\\Program Files\\MetaTrader 5\\terminal64.exe",
+     "config": { "login": "114826727", "server": "ICMarkets-Demo",
+                 "credentialRef": "secret://vault/broker_<connectionId>",
                  "autoLaunchTerminal": true } }
    ```
    New MT5 connections default `autoLaunchTerminal` to `true`; pass `false` for
    attach-only mode. Existing rows without the key stay attach-only.
-   `terminalPath` is optional; common install paths and `MT5_TERMINAL_PATH` are
-   probed. `portable: true` is supported.
+   `terminalPath` is optional and auto-discovered: an existing explicit path,
+   `MT5_TERMINAL_PATH`/`BE_MT5_PATH`, common install paths, PATH, then a
+   bounded search under `ProgramFiles`/`ProgramFiles(x86)`/`LOCALAPPDATA` for
+   `*/terminal64.exe` and `*/*/terminal64.exe`. When `login` is set without
+   `server`, the probe warns and a failed auto-login reports
+   `MT5_SERVER_REQUIRED` with the server location hint. `portable: true` is
+   supported.
 5. The panel probes automatically (`POST /trading/connections/{id}/test`) and
    shows exactly what is wrong if it is not connected. **Test** and **Sync** remain
    available on the connection card.
@@ -222,8 +250,9 @@ or a probe; an auto-launch connection launches on the next broker read.
 `account_info()` (login, company/server, balance/equity/margin, leverage,
 demo/contest/real, netting/hedging), `positions_get()`, `orders_get()`,
 `symbol_info()` + `symbol_info_tick()` (bid/ask, spread in points, digits, volume
-min/max/step, stops level). It never calls `order_send`, never selects symbols,
-and never stores a login password.
+min/max/step, stops level). This read path never calls `order_send` and never
+selects symbols; any MT5 password is resolved from the encrypted vault only when
+`initialize` runs and is never stored in the connection row.
 
 A symbol that exists but has no live tick (for example `XAUUSD` before it is in
 Market Watch) is subscribed with `symbol_select` and retried for up to ~2 s. That
@@ -286,7 +315,18 @@ the journal records `pnlBasis="computed"` and the trade detail says so.
   `cancel_all` are named refusals because CPAPI cannot link either to an order
   tag.
 
-A `credentialRef` is a NAME (env var or `secret://…`), never a value.
+A `credentialRef` is a NAME (env var or `secret://…`), never a value. For every
+credential broker (and the MT5 password) the Settings/sidebar form writes the
+entered credential into the encrypted JDDS named-secret vault and stores
+`secret://vault/broker_<connectionId>` here; the Python runtime resolves that
+reference through the authenticated `broker_secret_resolve` bridge capability.
+The direct-entry field shapes are: key+secret (Alpaca, Binance, MEXC, Bitfinex,
+Bybit, Crypto.com, Coincheck, Gate.io, Kraken), key+secret+passphrase (Bitget,
+Coinbase, KuCoin, OKX), key+secret+customer id (Bitstamp), client id+secret
+(Deribit), API key+access token (Zerodha), app id+access token (FYERS) and a
+single token/cookie/password (Trading212, Tradier, Schwab, tastytrade, OANDA,
+Dhan, Upstox, IBKR gateway cookie, moomoo trade-unlock). Dhan additionally needs
+its `clientId` config field; bridges accept an optional bearer token.
 
 ### Smoke test
 
@@ -758,7 +798,8 @@ also requires `harness/trade/proof.py` to pass, with both halves present:
 - **Out-of-sample** - the strategy was scored on data it was not fitted on, with costs
   included, at least `minOosTrades` (30) trades, positive expectancy and drawdown inside
   `maxDrawdownPct` (20%). The record is stored by the backtest flow as
-  `config.proof.outOfSample`; this module never manufactures one.
+  `action.config.proof.outOfSample` (the proof gate reads the real bot's
+  `action.config`, not a top-level field); this module never manufactures one.
 - **Demo** - real fills from the broker's own deal history on **demo** connections only:
   at least `minDemoTrades` (30), spanning at least `minDemoDays` (14), with positive
   expectancy after commission and swap.
@@ -782,9 +823,21 @@ margin and order caps are clamped to the stage the bot's **real live fills** hav
 
 A losing expectancy or a drawdown above the stage cap steps the bot **down one stage**;
 nothing steps it up except live results. The ramp can only shrink the bot's own
-`max_margin_per_order` / `max_orders` - it never raises them. A live mandate above the
-current stage is refused (`RAMP_CAP_EXCEEDED`, 409) with the stage, the cap and what the
-next stage needs.
+`max_margin_per_order` / `max_orders` (the orders ceiling comes from the bot's
+`action.config.maxOrdersPerDay` / consent limit) - it never raises them. A live mandate
+above the current stage is refused (`RAMP_CAP_EXCEEDED`, 409) with the stage, the cap
+and what the next stage needs.
+
+**Re-prepare is transactional.** `POST /automations/{id}/trading/prepare` runs
+every non-tier gate (strategy/backtest/approval, connection/arm, typed phrase,
+proof and ramp) before raising the execution tier or bumping the bot version.
+Only after the replacement trial/mandate is attached are older trials stopped
+(or older agent-bot mandates revoked). A wrong phrase, missing proof or missing
+approval leaves the working trial, mandate, tier and version untouched.
+Agent-bot order outcomes normalize broker statuses honestly: a rejected send is
+`ORDER_REFUSED`; guardrail pauses are `CONFIRMATION_REQUIRED` / `COOLING_OFF`;
+an uncertain adapter result is `ORDER_STATUS_UNKNOWN` (engine `blocked`, never
+auto-retried); an exit on a flat bot is `NO_OPEN_POSITION`.
 
 ### Chat: one-click order approval
 
@@ -1281,9 +1334,11 @@ how the evidence in step 2 is earned.
 ## Honest boundaries
 
 - Windows-only for MT5; other hosts report `PLATFORM_UNSUPPORTED`.
-- The Python package attaches to a **running terminal**; it cannot conjure one.
-- `initialize(path)` may start a terminal that is not running. The operator
-  should log in first; Eclipse never supplies a password.
+- The Python package attaches to a terminal over local IPC; with
+  `autoLaunchTerminal` on, Eclipse can start a closed terminal and wait for it.
+- `initialize(path, login=…, password=…, server=…)` can also log the terminal in
+  using the credentials saved in the encrypted vault; without them it relies on
+  the account already saved/logged into MT5.
 - Quotes are the broker's feed, not JDDS. They are broker-specific and may differ
   from other providers.
 - Reads are synchronous IPC calls; every call opens a short session. A future

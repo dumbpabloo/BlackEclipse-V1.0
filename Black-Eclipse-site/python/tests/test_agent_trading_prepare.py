@@ -101,6 +101,11 @@ def wiring(monkeypatch):
         raising=False,
     )
     monkeypatch.setattr(bot_trading, "_svc", lambda: svc, raising=False)
+    # These cases exercise the mandate wiring with a minimal broker double; the
+    # real proof/ramp gates are covered by test_bot_qa_round2 and
+    # test_live_ramp_e2e against BrokerService.
+    monkeypatch.setattr("harness.trade.proof.live_proof_gap", lambda *_a, **_k: None)
+    monkeypatch.setattr("harness.trade.ramp.ramp_gap", lambda *_a, **_k: None)
     return definition, brokers, svc
 
 

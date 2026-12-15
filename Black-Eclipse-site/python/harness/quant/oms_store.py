@@ -114,13 +114,24 @@ class OrderStore:
         self._db.commit()
         return self.get(order_id)
 
+    def release(self, order_id: str) -> bool:
+        """Delete a pre-send refusal row so the same bar can be retried."""
+        cur = self._db.execute(
+            "DELETE FROM QuantOrder WHERE id=? AND state IN ('new','validated','rejected')",
+            (order_id,),
+        )
+        self._db.commit()
+        return cur.rowcount > 0
+
     def reconcile(self, order_id: str, broker: dict[str, Any]) -> dict[str, Any]:
         current = self.get(order_id)
         status = str(broker.get("status") or broker.get("retcodeName") or "").upper()
         target = {
             "FILLED": "filled", "DONE": "filled", "FILL": "filled",
             "PLACED": "acknowledged", "PARTIAL": "partial",
-            "REJECTED": "rejected", "CANCELLED": "cancelled",
+            "REJECTED": "rejected", "REFUSED": "rejected",
+            "CONFIRMATION_REQUIRED": "rejected", "COOLING_OFF": "rejected",
+            "CANCELLED": "cancelled",
             "CANCELED": "cancelled", "EXPIRED": "expired",
         }.get(status, "unknown")
         if target == "partial" and _num(broker.get("filledVolume")) >= _num(

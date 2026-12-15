@@ -301,3 +301,16 @@ def test_failed_demo_prepare_rolls_back_the_draft(monkeypatch: Any) -> None:
     _text, data = asyncio.run(bot_tools._create(_demo_args(), _ctx(_Approvals(claim=True))))
     assert data["created"] is False and data["reason"] == "TRADING_SETUP_FAILED"
     assert service.deleted == ["bot_1"]
+
+
+def test_demo_preflight_blocks_a_missing_stop_before_asking(monkeypatch: Any) -> None:
+    store = _Store()
+    service = _Service(store=store, brokers=_Brokers())
+    _install(monkeypatch, service)
+    approvals = _Approvals(claim=True)
+    text, data = asyncio.run(bot_tools._create(
+        _demo_args(stopLossPoints=0), _ctx(approvals),
+    ))
+    assert data["created"] is False and data["reason"] == "STOP_REQUIRED"
+    assert approvals.requests == [], "do not ask permission for a bot that cannot be created"
+    assert service.created is None

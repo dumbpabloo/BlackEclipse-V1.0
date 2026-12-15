@@ -601,6 +601,8 @@ export const en = {
   'sidebar.dateMonth': 'Last month',
   'sidebar.dateOlder': 'Older',
   'sidebar.noMatches': 'No matching chats',
+  'sidebar.showMore': 'Show {count} more',
+  'sidebar.showLess': 'Show less',
 
   // Settings — General
   'settings.general.title': 'Appearance & Preferences',

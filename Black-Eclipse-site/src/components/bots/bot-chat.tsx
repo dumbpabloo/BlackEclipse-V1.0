@@ -101,7 +101,6 @@ export function BotChat({
   const setMessages = useBotChatStore((s) => s.setMessages);
   const fontScale = useBotsAppearanceStore((s) => s.appearance.fontScale);
   const setFontScale = useBotsAppearanceStore((s) => s.setFontScale);
-  const react = useBotChatStore((s) => s.react);
   const threads = useBotChatStore((s) => s.threadsByBot[bot.id] ?? NO_THREADS);
   const activeThreadId = useBotChatStore((s) => s.activeThreadByBot[bot.id] ?? MAIN_THREAD);
   const createThread = useBotChatStore((s) => s.createThread);
@@ -887,7 +886,6 @@ export function BotChat({
               spec={spec}
               onEdit={editMessage}
               onFeedback={setFeedback}
-              onReact={(emoji) => react(bot.id, m.id, emoji)}
               onBranch={() => branchThread(bot.id, m.id)}
               onRegenerate={
                 i === messages.length - 1 && m.role === 'assistant' && !m.error && !m.scheduled

@@ -17,11 +17,20 @@ def _is_bot(definition: Any) -> bool:
     tags = list(getattr(definition, "tags", None) or [])
     action = getattr(definition, "action", None)
     config = getattr(action, "config", None)
-    if "bot" in tags:
-        return True
     if str(getattr(action, "type", "") or "") == "run_strategy":
         return True
-    return isinstance(config, dict) and bool(config.get("trialId") or config.get("consent"))
+    # Non-trading bots (research, schedulers, monitors) must not be told they are
+    # a signal-only trading agent: injecting trading blockers into their prompt
+    # caused the model to ignore its actual objective and inspect strategies.
+    if "trading" in tags or "agent-trading" in tags:
+        return True
+    action_type = str(getattr(action, "type", "") or "")
+    mode = str((config or {}).get("mode") or "").strip().lower() if isinstance(config, dict) else ""
+    if action_type == "run_agent" and (
+        isinstance(config, dict) and (config.get("trialId") or config.get("consent") or mode in ("shadow", "demo", "live"))
+    ):
+        return True
+    return False
 
 
 def _finding(code: str, message: str) -> dict[str, Any]:

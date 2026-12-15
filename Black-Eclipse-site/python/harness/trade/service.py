@@ -732,7 +732,26 @@ class BrokerService:
             approval_row = self.approvals.get(approval_id) or {}
         adapter = self._trading_adapter(connection)
         try:
-            preview = self._adapter_preview(adapter, intent)
+            try:
+                preview = self._adapter_preview(adapter, intent)
+            except TradeRefused as exc:
+                # Preview/IPC failure BEFORE any order or ledger row exists: a
+                # definite pre-send refusal, not an unknown outcome. The bar
+                # claim can be released and a retry is safe.
+                self.connections.record_event(
+                    connection.id, "submit", "refused",
+                    {"digest": intent.digest, "stage": "preview", "code": exc.code},
+                )
+                return {
+                    "available": True,
+                    "sent": False,
+                    "filled": False,
+                    "status": "REFUSED",
+                    "stage": "preview",
+                    "code": exc.code,
+                    "connectionId": connection.id,
+                    "reasons": [getattr(exc, "message", None) or str(exc)],
+                }
             self._assert_account_mode(preview, execution_mode)
             policy = TradePolicy.from_connection(connection).evaluate(preview)
             if not preview.get("ok") or not policy.get("allowed"):
