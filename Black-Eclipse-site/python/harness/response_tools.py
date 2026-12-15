@@ -124,23 +124,40 @@ def _fmt_schema_prompt(payload: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+_SCHEMA_CACHE: dict[str, tuple[float, str]] = {}
+_SCHEMA_HIT_TTL_S = 300.0
+_SCHEMA_MISS_TTL_S = 60.0
+
+
 async def response_schema_prompt_block(data_bridge: Any) -> str:
     """Fetch the live block contract and format it for prompt injection.
 
     Best-effort and read-only: a missing bridge, a transport failure or an
     unexpected payload returns an empty string (the on-demand
     `response_block_schema` tool remains the fallback) — it never raises into the
-    run and never fabricates a schema.
+    run and never fabricates a schema. Results (and transport misses) are cached
+    briefly per bridge URL so repeated turns do not block on unreachable bridges.
     """
     if data_bridge is None:
         return ""
+    import time as _time  # noqa: PLC0415
+
+    cache_key = str(getattr(data_bridge, "base_url", None) or id(data_bridge))
+    now = _time.monotonic()
+    cached = _SCHEMA_CACHE.get(cache_key)
+    if cached is not None and cached[0] > now:
+        return cached[1]
     try:
         payload = await data_bridge.fetch("response_contract", {"op": "schema"})
     except Exception:  # noqa: BLE001 - a digest must never break the run
+        _SCHEMA_CACHE[cache_key] = (now + _SCHEMA_MISS_TTL_S, "")
         return ""
     if not isinstance(payload, dict) or payload.get("status") != "OK":
+        _SCHEMA_CACHE[cache_key] = (now + _SCHEMA_MISS_TTL_S, "")
         return ""
-    return _fmt_schema_prompt(payload)
+    rendered = _fmt_schema_prompt(payload)
+    _SCHEMA_CACHE[cache_key] = (now + _SCHEMA_HIT_TTL_S, rendered)
+    return rendered
 
 
 def _fmt_warnings(warnings: list[str]) -> list[str]:
