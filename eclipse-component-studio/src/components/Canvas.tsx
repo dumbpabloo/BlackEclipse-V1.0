@@ -15,7 +15,7 @@ export function Canvas() {
   const mode = useStudio((s) => s.mode);
   const theme = useStudio((s) => s.theme);
   const attachPreviewWindow = useStudio((s) => s.attachPreviewWindow);
-  const loadScenario = useStudio((s) => s.loadScenario);
+  const reloadActive = useStudio((s) => s.reloadActive);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const [size, setSize] = React.useState({ w: 900, h: 700 });
 
@@ -65,7 +65,7 @@ export function Canvas() {
             type="button"
             title="Reload preview"
             aria-label="Reload preview"
-            onClick={() => void loadScenario(scenarioId)}
+            onClick={() => reloadActive()}
             className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/[0.07] bg-[rgba(12,14,17,0.78)] text-studio-muted backdrop-blur-md transition-colors hover:text-studio-text"
           >
             <ArrowClockwise size={14} />

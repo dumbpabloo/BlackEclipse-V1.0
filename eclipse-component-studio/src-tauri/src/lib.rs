@@ -11,9 +11,10 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
 
-/// 16 pre-rendered frames of the Studio mark (see scripts/make-spin-icons.mjs).
-/// The same frames drive the system-tray icon and the window/taskbar button icon.
-const SPIN_FRAMES: [&[u8]; 16] = [
+/// 24 pre-rendered frames of the Studio mark on its dark rounded-square tile
+/// (see scripts/make-spin-icons.mjs). The same frames drive the system-tray icon and the
+/// window/taskbar button icon at ~22 fps for a smooth, recognizable rotation.
+const SPIN_FRAMES: [&[u8]; 24] = [
     include_bytes!("../icons/spin/frame_00.png"),
     include_bytes!("../icons/spin/frame_01.png"),
     include_bytes!("../icons/spin/frame_02.png"),
@@ -30,6 +31,14 @@ const SPIN_FRAMES: [&[u8]; 16] = [
     include_bytes!("../icons/spin/frame_13.png"),
     include_bytes!("../icons/spin/frame_14.png"),
     include_bytes!("../icons/spin/frame_15.png"),
+    include_bytes!("../icons/spin/frame_16.png"),
+    include_bytes!("../icons/spin/frame_17.png"),
+    include_bytes!("../icons/spin/frame_18.png"),
+    include_bytes!("../icons/spin/frame_19.png"),
+    include_bytes!("../icons/spin/frame_20.png"),
+    include_bytes!("../icons/spin/frame_21.png"),
+    include_bytes!("../icons/spin/frame_22.png"),
+    include_bytes!("../icons/spin/frame_23.png"),
 ];
 
 fn show_main_window(app: &AppHandle) {
@@ -47,7 +56,7 @@ fn spawn_spinner(app: AppHandle) {
     std::thread::spawn(move || {
         let mut frame: usize = 0;
         loop {
-            std::thread::sleep(Duration::from_millis(95));
+            std::thread::sleep(Duration::from_millis(45));
             let bytes = SPIN_FRAMES[frame % SPIN_FRAMES.len()];
             if let Some(tray) = app.tray_by_id("main-tray") {
                 if let Ok(icon) = Image::from_bytes(bytes) {
@@ -130,7 +139,9 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             #[cfg(not(debug_assertions))]
-            ensure_services();
+            if std::env::var("ECS_SERVICES_MANAGED").ok().as_deref() != Some("1") {
+                ensure_services();
+            }
 
             let open = MenuItem::with_id(app, "open", "Open Eclipse Component Studio", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Eclipse Component Studio", true, None::<&str>)?;

@@ -37,7 +37,7 @@ export function LayersPanel({ onClose }: { onClose?: () => void }) {
               title={`${layer.anchor}\n${layer.text}`}
             >
               <span className={cx('h-1 w-1 shrink-0 rounded-full', selected ? 'bg-studio-accent' : layer.slot ? 'bg-studio-blue/70' : 'bg-studio-dim/60')} />
-              <span className={cx('min-w-0 shrink-0 truncate font-mono-ui text-[10.5px]', selected ? 'text-studio-text' : 'text-studio-muted')}>{layer.label}</span>
+              <span className={cx('min-w-0 max-w-[55%] shrink-0 truncate text-[11px] font-medium', selected ? 'text-studio-text' : 'text-studio-muted')}>{layer.label}</span>
               {layer.text ? <span className="min-w-0 flex-1 truncate text-[10px] text-studio-dim">{layer.text}</span> : null}
             </button>
           );

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Books, CaretLeft, CaretRight, MagnifyingGlass, Palette, SidebarSimple, SquaresFour } from '@phosphor-icons/react';
+import { Books, CaretLeft, CaretRight, MagnifyingGlass, Palette, Shuffle, SidebarSimple, SquaresFour } from '@phosphor-icons/react';
 import { useStudio } from '../store';
 import { buildLibrary, GROUP_CHIP, GROUP_ORDER } from '../library';
 import { BrandMark } from './TopBar';
@@ -19,6 +19,7 @@ export function Sidebar() {
   const componentName = useStudio((s) => s.componentName);
   const scenarioId = useStudio((s) => s.scenarioId);
   const setView = useStudio((s) => s.setView);
+  const openRandomComponent = useStudio((s) => s.openRandomComponent);
   const updateLibrary = useStudio((s) => s.updateLibrary);
   const [collapsed, setCollapsed] = React.useState(false);
   const searchRef = React.useRef<HTMLInputElement>(null);
@@ -87,6 +88,15 @@ export function Sidebar() {
               {item.icon}
             </button>
           ))}
+          <button
+            type="button"
+            title="Open a random component"
+            aria-label="Random component"
+            onClick={openRandomComponent}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-studio-muted transition-colors hover:bg-studio-panel hover:text-studio-text"
+          >
+            <Shuffle size={16} />
+          </button>
         </nav>
         <div className="mt-auto flex flex-col items-center gap-2">
           {editing ? (
@@ -153,6 +163,16 @@ export function Sidebar() {
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={openRandomComponent}
+          title="Open a random Eclipse component in the editor"
+          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[12px] font-medium text-studio-muted transition-colors hover:bg-studio-panel hover:text-studio-text"
+        >
+          <span className="flex w-4 shrink-0 items-center justify-center text-studio-dim"><Shuffle size={16} /></span>
+          <span className="min-w-0 flex-1 truncate">Random</span>
+          <span className="shrink-0 font-mono-ui text-[9px] text-studio-dim">surprise</span>
+        </button>
       </nav>
 
       <div className="my-3 h-px bg-studio-border-soft" />

@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import './.ecs-entry.css';
 import './preview.css';
-import { initRuntime } from './runtime';
+import { initRuntime, sanitizeLegacyEclipseCss } from './runtime';
 import { ComponentWorkbench } from './workbench';
 import { SCENARIOS } from '../shared/scenarios';
 import type { ComponentPropHint } from '../shared/types';
@@ -52,6 +52,8 @@ function MissingScenario() {
 }
 
 async function boot() {
+  sanitizeLegacyEclipseCss();
+  window.setTimeout(sanitizeLegacyEclipseCss, 60);
   if (isBatchRoute) {
     // Warm thumbnail worker page: no app tree upfront. Each job mounts the component
     // through window.__ecsThumbBatch on this already-booted document.
@@ -60,14 +62,21 @@ async function boot() {
   }
 
   if (isComponentRoute && componentName) {
+    // No StrictMode here: in dev it doubles the dynamic import/render effects for every
+    // preview, adding noticeable latency for no benefit inside an isolated fixture document.
     createRoot(document.getElementById('root')!).render(
-      <React.StrictMode>
-        <div className="ecs-scenario">
-          <ComponentWorkbench componentName={componentName} file={componentFile} moduleUrl={moduleUrl} hints={hints} propsInferred={propsInferred} thumbMode={thumbMode} />
-        </div>
-      </React.StrictMode>,
+      <div className="ecs-scenario">
+        <ComponentWorkbench
+          componentName={componentName}
+          file={componentFile}
+          moduleUrl={moduleUrl}
+          hints={hints}
+          propsInferred={propsInferred}
+          thumbMode={thumbMode}
+          onStageReady={() => initRuntime(`component:${componentName}`)}
+        />
+      </div>,
     );
-    window.setTimeout(() => initRuntime(`component:${componentName}`), 0);
     return;
   }
 
@@ -77,9 +86,7 @@ async function boot() {
   const { SCENARIO_COMPONENTS } = await import('./scenarios');
   const Scenario = SCENARIO_COMPONENTS[scenarioId];
   createRoot(document.getElementById('root')!).render(
-    <React.StrictMode>
-      <div className="ecs-scenario">{Scenario ? <Scenario /> : <MissingScenario />}</div>
-    </React.StrictMode>,
+    <div className="ecs-scenario">{Scenario ? <Scenario /> : <MissingScenario />}</div>,
   );
   window.setTimeout(() => initRuntime(scenarioId), 0);
 }
