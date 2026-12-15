@@ -371,8 +371,9 @@ def intake_goal(
     elif isinstance(budgets, dict) and budgets:
         clean_budgets = TaskBudget(**budgets)
 
+    bounded_objective = text if len(text) <= 4000 else (text[:3997] + "...")
     contract = GoalContract(
-        objective=text, deliverables=clean_deliverables,
+        objective=bounded_objective, deliverables=clean_deliverables,
         constraints=clean_constraints, acceptance=clean_acceptance,
         budgets=clean_budgets,
     )
