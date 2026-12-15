@@ -105,7 +105,7 @@ def test_the_engine_accepts_the_1m_spec():
 
 
 def test_a_rising_1m_market_produces_a_long_entry():
-    dataset = _dataset(F.bull_market("EURUSD", n=240))
+    dataset = _dataset(F.bull_market("EURUSD", n=240, interval_min=1))
     result = calculate_signals(_spec(), dataset, symbols=["EURUSD"])
     signals = [point["signal"] for point in result["signals"]["EURUSD"]]
     assert "long_entry" in signals
@@ -116,7 +116,7 @@ def test_a_rising_1m_market_produces_a_long_entry():
 
 
 def test_a_falling_1m_market_produces_a_short_entry():
-    dataset = _dataset(F.bear_market("EURUSD", n=240))
+    dataset = _dataset(F.bear_market("EURUSD", n=240, interval_min=1))
     result = calculate_signals(_spec(), dataset, symbols=["EURUSD"])
     signals = [point["signal"] for point in result["signals"]["EURUSD"]]
     assert "short_entry" in signals
@@ -126,7 +126,7 @@ def test_a_falling_1m_market_produces_a_short_entry():
 
 
 def test_sideways_1m_noise_does_not_force_a_trade():
-    dataset = _dataset(F.sideways_market("EURUSD", n=240))
+    dataset = _dataset(F.sideways_market("EURUSD", n=240, interval_min=1))
     result = calculate_signals(_spec(), dataset, symbols=["EURUSD"])
     # It may produce signals on a whipsaw; the contract is that it returns a
     # well-formed series and never invents a signal without a cross.
@@ -201,7 +201,7 @@ async def test_the_shadow_trial_is_created_from_the_real_strategy(tmp_path):
     store.save_strategy(spec)
     approval = store.request_approval("eurusd_m1_ema_rsi", "1.0.0")
     store.decide_approval(approval["id"], approve=True)
-    backtest = E.run_backtest(spec, _dataset(F.bull_market("EURUSD", n=240)), E.BacktestConfig())
+    backtest = E.run_backtest(spec, _dataset(F.bull_market("EURUSD", n=240, interval_min=1)), E.BacktestConfig())
     store.save_experiment(
         backtest, strategy_id="eurusd_m1_ema_rsi",
         strategy_version="1.0.0", kind="backtest",
@@ -230,7 +230,7 @@ async def test_the_shadow_trial_is_created_from_the_real_strategy(tmp_path):
     assert trial["status"] == "ready"
 
     signal = await service.signal(
-        trial["id"], dataset=_dataset(F.bull_market("EURUSD", n=240)),
+        trial["id"], dataset=_dataset(F.bull_market("EURUSD", n=240, interval_min=1)),
     )
     assert signal["symbol"] == "EURUSD"
     assert signal["signal"] in (

@@ -323,6 +323,146 @@ __all__ = [
     "MAX_ARM_TTL_SECONDS",
     "MIN_REMAINING_ORDERS",
     "authority_status",
+    "ensure_agent_mandate",
     "ensure_authority",
     "renew_arm",
 ]
+
+
+def ensure_agent_mandate(
+    service: Any,
+    automation_id: str,
+    connection_id: str,
+    *,
+    bot_version: Optional[int] = None,
+) -> dict[str, Any]:
+    """Renew an agent bot's bot-pinned mandate while standing consent is valid.
+
+    Strategy bots renew through their trial (`ensure_authority`). Agent bots have
+    no trial, so this is the same bounded renewal for their bot-pinned mandate:
+    never widens caps, never mints authority without active consent, refuses a
+    stale bot version, and revokes the replaced mandate only after the new one
+    exists.
+    """
+    if not automation_id:
+        return {"renewed": False, "reason": "not-a-bot"}
+    definition = _definition(automation_id)
+    if definition is None:
+        return {"renewed": False, "reason": "bot unavailable"}
+    authority = getattr(definition, "execution_authority", None)
+    if not bool(getattr(authority, "auto_renew", True)):
+        return {"renewed": False, "reason": "auto_renew off"}
+    action = getattr(definition, "action", None)
+    config = getattr(action, "config", None) if action is not None else None
+    if not isinstance(config, dict):
+        return {"renewed": False, "reason": "no config"}
+    consent = config.get("consent")
+    try:
+        from ..automation import trading_policy as policy  # noqa: PLC0415
+
+        status = policy.consent_status(consent)
+    except Exception:  # noqa: BLE001
+        status = "unavailable"
+    if status != "active":
+        code = {
+            "revoked": "CONSENT_REVOKED",
+            "expired": "CONSENT_EXPIRED",
+            "missing": "CONSENT_REQUIRED",
+        }.get(status, "CONSENT_REQUIRED")
+        raise TradeRefused(
+            code,
+            f"this bot's standing trading consent is {status}; its mandate will "
+            "not be renewed",
+            status_code=409,
+        )
+    try:
+        mandates = list(service.list_mandates(connection_id, limit=200) or [])
+    except Exception as exc:  # noqa: BLE001
+        raise TradeRefused(
+            "MANDATE_UNAVAILABLE",
+            f"could not read this bot's mandates: {exc}",
+            status_code=503,
+        ) from exc
+    bot_mandates = [
+        m for m in mandates
+        if str(m.get("botId") or "") == str(automation_id)
+    ]
+    if not bot_mandates:
+        return {"renewed": False, "reason": "no mandate to renew"}
+    latest = bot_mandates[0]
+    pinned_version = latest.get("botVersion")
+    if (
+        bot_version is not None
+        and pinned_version is not None
+        and int(pinned_version) != int(bot_version)
+    ):
+        raise TradeRefused(
+            "BOT_VERSION_STALE",
+            "this bot changed since its mandate was granted; re-grant trading authority",
+            status_code=409,
+        )
+    now = datetime.now(timezone.utc)
+
+    def _active(row: dict[str, Any]) -> bool:
+        if row.get("revokedAt"):
+            return False
+        expires = _parse(row.get("expiresAt"))
+        if expires is None or expires <= now:
+            return False
+        return int(row.get("remainingOrders") or 0) > 0
+
+    active = [row for row in bot_mandates if _active(row)]
+    if active:
+        current = active[0]
+        expires = _parse(current.get("expiresAt"))
+        seconds_left = int((expires - now).total_seconds()) if expires else 0
+        if (
+            int(current.get("remainingOrders") or 0) > MIN_REMAINING_ORDERS
+            and seconds_left > MANDATE_REFRESH_SECONDS
+        ):
+            return {"renewed": False, "reason": "not-due", "mandate": current}
+    mode = str(latest.get("mode") or "demo")
+    if mode == "live":
+        renew_arm(service, connection_id)
+    try:
+        connection = service.get_connection(connection_id)
+    except Exception as exc:  # noqa: BLE001
+        raise TradeRefused(
+            "CONNECTION_UNAVAILABLE", f"could not read connection: {exc}",
+            status_code=503,
+        ) from exc
+    label = str(connection.get("label") or "")
+    max_orders, max_margin = _live_caps(
+        service, definition, automation_id, latest, mode,
+    )
+    ttl = LIVE_MAX_TTL_SECONDS if mode == "live" else DEFAULT_TTL_SECONDS
+    payload: dict[str, Any] = {
+        "mode": mode,
+        "symbols": list(latest.get("symbols") or ["*"]),
+        "maxOrders": max_orders,
+        "maxMargin": max_margin,
+        "ttlSeconds": ttl,
+        "confirmation": f"MANDATE {mode.upper()} {label}",
+        "note": "auto-renewed agent bot mandate while standing consent is valid",
+        "botId": automation_id,
+        "botVersion": (
+            int(pinned_version) if pinned_version is not None
+            else (int(bot_version) if bot_version is not None else None)
+        ),
+    }
+    previous_id = str(latest.get("id") or "")
+    mandate = service.create_mandate(connection_id, payload)
+    if previous_id and previous_id != mandate.get("id"):
+        try:
+            service.revoke_mandate(previous_id)
+        except Exception:  # noqa: BLE001 - expiry is also a revocation
+            pass
+    try:
+        service.connections.record_event(
+            connection_id, "mandate", "renewed",
+            {"mandateId": mandate.get("id"), "replaces": previous_id or None,
+             "agentBotId": automation_id},
+        )
+    except Exception:  # noqa: BLE001
+        pass
+    return {"renewed": True, "mandate": mandate, "replaces": previous_id}

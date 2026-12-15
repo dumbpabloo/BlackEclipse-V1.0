@@ -161,7 +161,8 @@ def _spec():
 
 def _dataset():
     return D.build_dataset({
-        "EURUSD": D.series_from_rows("EURUSD", "1m", F.bull_market("EURUSD", n=240),
+        "EURUSD": D.series_from_rows("EURUSD", "1m",
+                                     F.bull_market("EURUSD", n=240, interval_min=1),
                                      source="synthetic"),
     })
 

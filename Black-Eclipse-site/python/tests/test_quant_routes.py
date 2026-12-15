@@ -140,3 +140,51 @@ def test_the_report_routes_are_mounted_on_the_running_app():
                  "/quant/experiments/{experiment_id}/figures",
                  "/quant/experiments/{experiment_id}/figures/{figure}"):
         assert path in mounted, path
+
+def test_backtest_route_uses_broker_fallback_and_marks_provenance(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import harness.routers.quant as quant_router
+    from harness.deps import require_operator
+    from harness.persistence import AgentMemoryStore
+    from harness.quant import data as D
+    from harness.quant import fixtures as F
+    from harness.quant import strategy as S
+    from harness.quant.store import QuantStore
+
+    store = QuantStore(AgentMemoryStore(str(tmp_path / "am.db")),
+                       artifact_root=str(tmp_path / "artifacts"))
+    spec = S.parse_strategy({
+        "strategy": {"id": "broker-route", "name": "Broker Route", "version": "1.0.0"},
+        "universe": {"symbols": ["XAUUSD"]},
+        "timeframes": {"primary": "1d"},
+        "rules": {"entry": {"long": {"conditions": [
+            {"left": {"ref": "close"}, "op": ">", "right": {"value": 0}}]}}, "exit": {}},
+        "position_sizing": {"type": "percent_equity", "value": 10},
+    })
+    store.save_strategy(spec)
+    monkeypatch.setattr(quant_router.service, "quant_store", store, raising=False)
+    dataset = D.build_dataset({
+        "XAUUSD": D.series_from_rows(
+            "XAUUSD", "1d", F.bull_market("XAUUSD", n=80), source="broker:mt5",
+        ),
+    })
+
+    async def fake_fallback(_ctx, _gateway, _store, _strategy, _args, _source, _bridge):
+        return dataset, True
+
+    monkeypatch.setattr(quant_router, "dataset_with_broker_fallback", fake_fallback)
+
+    app = FastAPI()
+    app.include_router(quant_router.router)
+    app.dependency_overrides[require_operator] = lambda: True
+    client = TestClient(app)
+    resp = client.post("/quant/backtest", json={
+        "strategyId": "broker-route", "version": "1.0.0",
+        "symbols": ["XAUUSD"], "save": False,
+    })
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["metadata"]["dataSource"]["kind"] == "broker"
+    assert any(w.get("code") == "BROKER_DATA_SOURCE" for w in body.get("warnings", []))

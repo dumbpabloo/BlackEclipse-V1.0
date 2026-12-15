@@ -106,6 +106,42 @@ export const REFUSAL_CODES: Record<string, RefusalCodeInfo> = {
     severity: "info",
     learnable: true,
   },
+  BOT_DAILY_ORDER_LIMIT: {
+    label: "The bot reached its orders-per-day cap.",
+    remedy: "Wait for the next UTC day, or raise the cap inside the appetite band.",
+    severity: "info",
+    learnable: true,
+  },
+  POSITIONS_UNAVAILABLE: {
+    label: "Open positions could not be read, so no order was sent.",
+    remedy: "Check the broker connection and retry.",
+    severity: "error",
+    learnable: true,
+  },
+  ORDER_LEDGER_UNAVAILABLE: {
+    label: "The bot's order ledger could not be read, so no order was sent.",
+    remedy: "Check the local runtime database and retry.",
+    severity: "error",
+    learnable: true,
+  },
+  TRADING_STOPPED: {
+    label: "This bot's trial is stopped and cannot trade.",
+    remedy: "Re-prepare trading to create a new trial.",
+    severity: "warning",
+    learnable: false,
+  },
+  CLOSE_REFUSED: {
+    label: "The broker did not close the position.",
+    remedy: "Check the position ticket in the broker terminal and close it manually if needed.",
+    severity: "error",
+    learnable: true,
+  },
+  PARTIAL_CLOSE: {
+    label: "The close only covered part of the position.",
+    remedy: "Check the remaining volume and close the rest explicitly if intended.",
+    severity: "warning",
+    learnable: false,
+  },
   POSITION_CAP_REACHED: {
     label: "The bot is at its open-position cap.",
     remedy: "Raise the cap or close a position.",

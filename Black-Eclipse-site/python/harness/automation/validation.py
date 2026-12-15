@@ -143,7 +143,10 @@ def _validate_trading(
     if not trading_policy.timeframe_seconds(config.get("timeframe")):
         error("INVALID_TIMEFRAME", "action.config.timeframe",
               "choose a supported timeframe")
-    if authority.require_stop and float(config.get("stopLossPoints") or 0) <= 0:
+    sizing_mode = str(getattr(authority, "sizing_mode", "risk_based") or "risk_based").lower()
+    if (authority.require_stop or sizing_mode == "risk_based") and float(
+        config.get("stopLossPoints") or 0
+    ) <= 0:
         error("STOP_REQUIRED", "action.config.stopLossPoints",
               "this bot requires a stop loss, so set a stop distance")
 

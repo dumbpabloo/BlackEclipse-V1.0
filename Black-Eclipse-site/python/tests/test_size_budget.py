@@ -1,12 +1,12 @@
-﻿"""Engineering hardening Phase 4 Ã¢â‚¬â€ the Python size guard.
+"""Engineering hardening Phase 4 â€” the Python size guard.
 
 `python/harness/**` had no size guard at all, while AGENTS.md warns that memory
 is the top constraint and god files are a real risk. This is the Python half of
 the graduated guard in `src/lib/size-budget.test.ts`:
 
-  * HARD ceiling Ã¢â‚¬â€ a file over this many lines must be in RATCHET_PY below.
-  * SOFT ceiling Ã¢â‚¬â€ reported (a warning line) but allowed.
-  * RATCHET      Ã¢â‚¬â€ the files already over the hard ceiling, each pinned to its
+  * HARD ceiling â€” a file over this many lines must be in RATCHET_PY below.
+  * SOFT ceiling â€” reported (a warning line) but allowed.
+  * RATCHET      â€” the files already over the hard ceiling, each pinned to its
                    current size: they may shrink, never grow. Splitting a file
                    removes it from the list (no edit needed); a genuine shrink
                    needs no edit either.
@@ -59,7 +59,7 @@ RATCHET_PY: dict[str, int] = {
     # wiring; this round adds nothing here. May only shrink.
     "research/web_tools.py": 1227,
     # Grew with the Document Intelligence run-blob wiring (the `document_sink`
-    # parameter, collector, and `update_run(documents=Ã¢â‚¬Â¦)`) and, later, the search
+    # parameter, collector, and `update_run(documents=â€¦)`) and, later, the search
     # service passthrough (`search=` on `execute_run`/`build_graph` and the
     # ToolContext). May only shrink from here; the collector wiring is a split
     # candidate alongside the vision one.
@@ -73,75 +73,75 @@ RATCHET_PY: dict[str, int] = {
     # shrink; the release-gate call is a split candidate alongside the collector
     # wiring.
     # +1 for the run tenant threading (`tenant_id=request.tenantId`).
-    # Re-pinned 1949Ã¢â€ â€™1957 to the measured tree: in-flight runtime wiring had
+    # Re-pinned 1949â†’1957 to the measured tree: in-flight runtime wiring had
     # already grown the file past its pin (the size test was red on the shared
     # working tree before the recovery work). May only shrink from here.
-    # Re-pinned 1957Ã¢â€ â€™1998 to the measured tree: the shared working tree had
+    # Re-pinned 1957â†’1998 to the measured tree: the shared working tree had
     # already grown graph.py ~38 lines past its pin (unrelated in-flight wiring),
     # and the quant-research-data work adds the `dataset_store` ToolContext seam
     # (+3 lines: comment + binding). May only shrink; the subsystem-wiring block is
     # the split candidate.
-    # Re-pinned 1998Ã¢â€ â€™2026 to the measured tree: the in-flight image-gallery wiring
+    # Re-pinned 1998â†’2026 to the measured tree: the in-flight image-gallery wiring
     # (image_sink seam + `images` run-blob) had already grown the file past the pin,
     # and the Learning-Research work adds the `learning_store` ToolContext seam
     # (param + binding + comment, ~8 lines). May only shrink; the subsystem-wiring
     # block remains the split candidate.
-    # Re-pinned 2026Ã¢â€ â€™2034 to the measured tree: unrelated in-flight wiring on the
+    # Re-pinned 2026â†’2034 to the measured tree: unrelated in-flight wiring on the
     # shared working tree (the acquire-loop / scheduling-tool stream) had grown the
     # file past its pin again. May only shrink; the subsystem-wiring block remains
     # the split candidate.
-    # Re-pinned 2034Ã¢â€ â€™2043 to the measured tree: that same in-flight wiring had
+    # Re-pinned 2034â†’2043 to the measured tree: that same in-flight wiring had
     # grown another 9 lines past the re-pin before it landed (the capability-
     # acquire work in this change touches NO part of graph.py). May only shrink.
-    # Re-pinned 2043Ã¢â€ â€™2049 to the measured tree: further in-flight shared-tree
+    # Re-pinned 2043â†’2049 to the measured tree: further in-flight shared-tree
     # wiring grew the file again; the response-contract read-back work touches NO
     # part of graph.py (it lives in `response_tools.py` + the TS bridge). May only
     # shrink; the subsystem-wiring block remains the split candidate.
-    # Re-pinned 2049Ã¢â€ â€™2069 to the measured tree: the already-committed
+    # Re-pinned 2049â†’2069 to the measured tree: the already-committed
     # per-conversation memory work (ADR-H194) grew the file past its pin on HEAD.
     # The Document Authoring change touches NO part of graph.py. May only shrink;
     # the subsystem-wiring block remains the split candidate.
-    # Re-pinned 2069Ã¢â€ â€™2080 to the measured tree (2026-10-14): further in-flight
+    # Re-pinned 2069â†’2080 to the measured tree (2026-10-14): further in-flight
     # shared-tree wiring grew the file past its pin again; the self-editing-harness
     # program touches NO part of graph.py (its changes live in code/authorizers.py,
     # skills/manage_tools.py, promotion.py, selfhost.py and the front door). May
     # only shrink; the subsystem-wiring block remains the split candidate.
-    # Re-pinned 2080Ã¢â€ â€™2101 (2026-10-16): the Fiduciary Gate (ADR-H196) adds the
+    # Re-pinned 2080â†’2101 (2026-10-16): the Fiduciary Gate (ADR-H196) adds the
     # `advisory_sink` ToolContext seam (param + binding) and the answer-seam gate
     # call; the collector/gate logic lives in `python/harness/advisory/`, and the
     # per-tool recording lives in `tools.py`, so graph.py grows by the seam only.
-    # Re-pinned 2102Ã¢â€ â€™2124 for the Advisory Ledger (ADR-H196 Phase 2): the `advisory`
+    # Re-pinned 2102â†’2124 for the Advisory Ledger (ADR-H196 Phase 2): the `advisory`
     # run/service param, the `advisory_service` ToolContext seam and the seam
     # `record_verdict` call and its `entry_prices` (the ledger logic lives in
     # `python/harness/advisory/`). May only shrink; the subsystem-wiring block
     # remains the split candidate.
-    # Re-pinned 2125Ã¢â€ â€™2142 (2026-10-16) for the Intelligent Response Orchestrator:
+    # Re-pinned 2125â†’2142 (2026-10-16) for the Intelligent Response Orchestrator:
     # a gated block that classifies the turn's presentation mode and appends its
     # directive to the prompt head (the classifier itself lives in the new
     # `response_mode.py`). May only shrink; the subsystem-wiring block remains the
     # split candidate.
-    # Re-pinned 2143Ã¢â€ â€™2145 (2026-10-16) for the model-assisted fallback: the
+    # Re-pinned 2143â†’2145 (2026-10-16) for the model-assisted fallback: the
     # orchestrator call is now `orchestrate_response_mode(...)` (import + a
     # multi-line call); the model construction/invocation lives in
     # `response_mode_llm.py`.
-    # Re-pinned 2145Ã¢â€ â€™2170 for the native-video chat surface (Phase 7): the
+    # Re-pinned 2145â†’2170 for the native-video chat surface (Phase 7): the
     # `video_sink` seam + `video_collector` (construction, sink into
     # `build_graph`, the bounded `video` run blob on `update_run`/`RunResult`)
-    # and the `session_id` ToolContext seam for artifactÃ¢â€ â€conversation
+    # and the `session_id` ToolContext seam for artifactâ†”conversation
     # association. The video subsystem itself lives in `python/harness/video/`
     # + `routers/video.py`; graph.py grows by the seams only. May only shrink;
     # the subsystem-wiring block remains the split candidate.
-    # Re-pinned 2170Ã¢â€ â€™2197 to the measured working tree: pre-existing in-flight
+    # Re-pinned 2170â†’2197 to the measured working tree: pre-existing in-flight
     # shared-tree wiring. The Eclipse SDK touches NO part of graph.py (its seam is
     # `service.py` + `ui/service.py` + `portfolio/service.py`). May only shrink.
-    # Re-pinned 2197Ã¢â€ â€™2215 to the measured working tree (2026-10-19): further
+    # Re-pinned 2197â†’2215 to the measured working tree (2026-10-19): further
     # in-flight app-control / lesson-manifest wiring grew graph.py. The external
     # capability lane touches NO part of graph.py (it lives in
     # `capabilities/external.py` + the recovery acquisition seam). May only shrink.
-    # Re-pinned 2221Ã¢â€ â€™2228 to the measured working tree (2026-10-20): further
+    # Re-pinned 2221â†’2228 to the measured working tree (2026-10-20): further
     # in-flight shared-tree wiring grew graph.py. The W1.3 outcome envelope adds
     # NO line here (the `prompt.plan` payload is edited in place and
-    # `surface_summary` joins an existing import line) Ã¢â‚¬â€ the growth is the
+    # `surface_summary` joins an existing import line) â€” the growth is the
     # concurrent stream's. May only shrink.
     # Re-pinned 2228->2238 for the in-flight PROJECT-ATTACHMENT wiring on the
     # shared working tree (a run records itself and its artifacts in the project
@@ -220,7 +220,7 @@ RATCHET_PY: dict[str, int] = {
     # Re-pinned 2370->2386 (2026-11-02) to the measured tree: the in-flight
     # media/file/persona node packs added their prompt seams and tool bindings on
     # the shared working tree. The trading work in this change touches NO part of
-    # graph.py. PROVISIONAL headroom while that stream is still landing â€”
+    # graph.py. PROVISIONAL headroom while that stream is still landing —
     # tighten to the measured size afterwards; the subsystem-wiring block is
     # the split candidate.
     # Re-pinned 2400->2406 (2026-11-03) to the measured tree: the in-flight
@@ -279,18 +279,18 @@ RATCHET_PY: dict[str, int] = {
     # computed-value seam, case-context wiring and the value-fidelity event all
     # ride this graph. Split candidate remains the subsystem-wiring block.
     # 3070->3074 (2026-12-12): measured shared-tree growth. May only shrink.
-    "graph.py": 3098,  # re-pinned 3074->3082->3088 (2026-12-14): automation-run intent bypass, budget context, stopAfterTools  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing; +4 (2026-12-10) shared-tree quant seams; +4 (2026-12-12) shared-tree
+    "graph.py": 3101,  # re-pinned 3074->3082->3088->3101 (2026-12-14): automation-run intent bypass, budget context, stopAfterTools; +3 shared-tree trading permission seam  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing; +4 (2026-12-10) shared-tree quant seams; +4 (2026-12-12) shared-tree
     # Grew with the approval-card pause path in `make_code_authorizer` (the code
     # write now blocks on a decision instead of refusing immediately). May only
     # shrink from here; the code-write pause is a split candidate.
-    # Re-pinned 1263Ã¢â€ â€™1268 to the measured tree for the in-flight change-event
+    # Re-pinned 1263â†’1268 to the measured tree for the in-flight change-event
     # preview wiring (the `diff_event_payload`/`REDACT_MARKER` re-export from
     # `code/events.py` + the preview fields on `code.patch.applied`), which had
     # already grown the file past its pin on the shared working tree. The
     # `emit_patch_applied` assembly was then split into `code/events.py` (the
     # pin's split note), bringing the file to 1259 - re-pinned DOWN to the
     # measured tree. May only shrink.
-    # Re-pinned 1259Ã¢â€ â€™1268 for the file-path branch in `_iter_scan_files` (a
+    # Re-pinned 1259â†’1268 for the file-path branch in `_iter_scan_files` (a
     # `workspace_search` on a single file searches it directly instead of
     # raising NOT_FOUND; a recorded incident) + the schema wording. May only
     # shrink; the next split candidate remains the search/symbols block.
@@ -299,7 +299,7 @@ RATCHET_PY: dict[str, int] = {
     "code/tools.py": 1285,
     # Grew past the hard ceiling with the RSL R9 drift surface (the
     # `/api/evolution/drift` + `/api/evolution/candidates/{id}/state` routes and
-    # their request models) added to the EXISTING evolution route group Ã¢â‚¬â€ the
+    # their request models) added to the EXISTING evolution route group â€” the
     # plan's own note says to extend `routers/evolution.py` rather than add a
     # new route group. Pinned to the measured tree; it may only shrink from
     # here, and the drift surface is the split candidate.
@@ -309,7 +309,7 @@ RATCHET_PY: dict[str, int] = {
     "routers/evolution.py": 1324,
     # Re-pinned for the canonical `memory.created`/`memory.updated` Event System
     # emissions at the write/review seams. May only shrink from here.
-    # Re-pinned 1845Ã¢â€ â€™1900 to the measured tree: the already-committed
+    # Re-pinned 1845â†’1900 to the measured tree: the already-committed
     # per-conversation memory work (ADR-H194) grew the file past its pin on HEAD.
     # The Document Authoring change touches NO part of this file. Re-pinned
     # 1900->1929 for the always-on lesson observation in `analyze_run` (the
@@ -321,7 +321,7 @@ RATCHET_PY: dict[str, int] = {
     # growth; the studio work touches no Python). May only shrink from here.
     # Re-pinned 2146->2200 (2026-11-02) to the measured tree: the in-flight
     # memory-node pack added its inventory/consolidation handlers on the shared
-    # working tree. PROVISIONAL headroom while that stream is still landing â€”
+    # working tree. PROVISIONAL headroom while that stream is still landing —
     # tighten afterwards; those handlers are the split candidate.
     "eclipse_memory/service.py": 2215,
     # Re-pinned 1749->1758 to the measured tree; 1758->1765 for persisting the
@@ -337,19 +337,19 @@ RATCHET_PY: dict[str, int] = {
     # `_run_row`). Re-pinned from 1395 for the thread-safe connection fix: the
     # per-thread/autocommit pool lives in `harness/sqlite_pool.py`, leaving only
     # the `AgentMemoryStore` wiring here. May only shrink from here.
-    # Re-pinned 1415Ã¢â€ â€™1420 to the measured tree for the in-flight image-gallery
+    # Re-pinned 1415â†’1420 to the measured tree for the in-flight image-gallery
     # run-blob column; the Learning-Research work does NOT touch persistence.py.
     # May only shrink.
-    # Re-pinned 1420Ã¢â€ â€™1441 to the measured working tree: pre-existing shared-tree
+    # Re-pinned 1420â†’1441 to the measured working tree: pre-existing shared-tree
     # growth. The Eclipse SDK adds no persistence.py code (it uses the existing
     # `AgentMemoryStore` connection for its own tables). May only shrink.
-    # Re-pinned 1441Ã¢â€ â€™1475 for the run-row columns that were WRITTEN but never
+    # Re-pinned 1441â†’1475 for the run-row columns that were WRITTEN but never
     # created: `codeVerification`, `autonomy`, `workspaceId` and `surface`. On a
     # FRESH `agent-memory.db` - which every new clone gets, because the file is
     # gitignored - the write raised `no such column` and every run crashed at
     # the answer seam, AFTER the model had already answered. The columns are
     # additive and NULL for older rows. May only shrink from here.
-    # Re-pinned 1475â†’1477 for the `delegation` read field (four lines in
+    # Re-pinned 1475→1477 for the `delegation` read field (four lines in
     # `_run_row`, old-row-safe) so a reload can re-draw the parallel card. The
     # fan-out logic itself lives in `delegation*.py`. Re-pinned 1477->1496 for
     # the one-row-per-run learning-review dedupe; 1496->1498 for refreshing the
@@ -388,68 +388,68 @@ RATCHET_PY: dict[str, int] = {
     # wiring (`install_artifact_layer` + start/stop). Re-pinned from 1380 to 1405
     # for the Artifact Center stream, then to 1407 to match the measured tree.
     # May only shrink.
-    # Re-pinned 1405Ã¢â€ â€™1407Ã¢â€ â€™1416 (security tenant-store wiring + in-flight streams).
-    # Re-pinned 1416Ã¢â€ â€™1423 to the measured tree (in-flight wiring; the size test was
+    # Re-pinned 1405â†’1407â†’1416 (security tenant-store wiring + in-flight streams).
+    # Re-pinned 1416â†’1423 to the measured tree (in-flight wiring; the size test was
     # red on the shared working tree before the recovery work). May only shrink.
-    # Re-pinned 1423Ã¢â€ â€™1428 for the world-state event tools (`register_world_tools`
+    # Re-pinned 1423â†’1428 for the world-state event tools (`register_world_tools`
     # import + call), exposing Investor Eye's GeopoliticalEvent feed to the agent
     # runtime on the same registry. May only shrink; the registration block is a
     # split candidate alongside the subsystem-construction wiring.
-    # Re-pinned 1428Ã¢â€ â€™1432 for the Statistical Analysis & Feature Engineering
+    # Re-pinned 1428â†’1432 for the Statistical Analysis & Feature Engineering
     # Engine boot wiring (`install_stats_layer` + import + comment); the wiring
     # itself lives in `stats/bootstrap.py`. May only shrink.
-    # Re-pinned 1432Ã¢â€ â€™1438 to the measured tree for the in-flight Factor & Alpha
+    # Re-pinned 1432â†’1438 to the measured tree for the in-flight Factor & Alpha
     # Research Lab boot wiring (`install_factor_layer`; the wiring itself lives in
     # `factors/bootstrap.py`). May only shrink; the subsystem-construction block
     # remains the split candidate.
-    # Re-pinned 1438Ã¢â€ â€™1444 to the measured tree for the in-flight ML Research Lab
-    # boot wiring (`install_ml_layer`; wiring lives in `ml/bootstrap.py`) Ã¢â‚¬â€ this is
+    # Re-pinned 1438â†’1444 to the measured tree for the in-flight ML Research Lab
+    # boot wiring (`install_ml_layer`; wiring lives in `ml/bootstrap.py`) â€” this is
     # NOT the Factor Lab, which is already within the 1438 pin. May only shrink.
-    # Re-pinned 1444Ã¢â€ â€™1454 for the in-flight Bots/Automation wiring already in the
+    # Re-pinned 1444â†’1454 for the in-flight Bots/Automation wiring already in the
     # tree (the `bot_*` tool registration block; the tools live in
     # `automation/tools.py`). Additive registration only. May only shrink.
-    # Re-pinned 1454Ã¢â€ â€™1469 for the Learning-Research layer boot wiring (the
+    # Re-pinned 1454â†’1469 for the Learning-Research layer boot wiring (the
     # `LearningStore` construction + import + comment block; the store lives in
     # `research/learning_store.py`). May only shrink; the subsystem-construction
     # block remains the split candidate.
-    # Re-pinned 1469Ã¢â€ â€™1471 to the measured tree: unrelated in-flight wiring on the
+    # Re-pinned 1469â†’1471 to the measured tree: unrelated in-flight wiring on the
     # shared working tree had already grown the file past its pin (the size test
     # was red before the market-overview fetch-retry work, which touches NO Python
     # file). May only shrink; the subsystem-construction block remains the split
     # candidate.
-    # Re-pinned 1471Ã¢â€ â€™1479 for the Document Authoring boot wiring (the `try` block
+    # Re-pinned 1471â†’1479 for the Document Authoring boot wiring (the `try` block
     # registering `document_create`; the tool + builders live in
     # `documents/`). May only shrink; the subsystem-construction block remains the
     # split candidate.
-    # Re-pinned 1479Ã¢â€ â€™1485 for the Journal agent tools registration (two lines
+    # Re-pinned 1479â†’1485 for the Journal agent tools registration (two lines
     # calling `register_journal_tools`, plus its comment; the tools live in
     # `journal_tools.py`). May only shrink from here.
-    # Re-pinned 1485Ã¢â€ â€™1493 for the Advisory Ledger boot wiring (ADR-H196 Phase 2):
+    # Re-pinned 1485â†’1493 for the Advisory Ledger boot wiring (ADR-H196 Phase 2):
     # `install_advisory_layer(self)` + its comment and the `advisory` run kwarg;
     # the service/store/tools live in `python/harness/advisory/`. May only shrink.
-    # Re-pinned 1493Ã¢â€ â€™1505 for the in-flight Channel Gateway boot wiring
+    # Re-pinned 1493â†’1505 for the in-flight Channel Gateway boot wiring
     # (`install_channel_layer(self)` + its comment); the wiring lives in
     # `python/harness/channels/`. May only shrink from here.
-    # Re-pinned 1505Ã¢â€ â€™1532 for the Eclipse SDK boot seam (`install_sdk_layer` +
+    # Re-pinned 1505â†’1532 for the Eclipse SDK boot seam (`install_sdk_layer` +
     # its comment in `__init__`); the SDK itself lives in `python/harness/sdk/`.
     # The rest was pre-existing shared-tree growth. May only shrink.
-    # Re-pinned 1532Ã¢â€ â€™1533 for `task_manager` in `_run_kwargs` (capability resume).
-    # Re-pinned 1533Ã¢â€ â€™1535 for the chart-tool bootstrap seam (the engine lives in
+    # Re-pinned 1532â†’1533 for `task_manager` in `_run_kwargs` (capability resume).
+    # Re-pinned 1533â†’1535 for the chart-tool bootstrap seam (the engine lives in
     # `python/harness/charts/`). May only shrink from here.
-    # Re-pinned 1535Ã¢â€ â€™1545 for the chart-engine install seam plus the scraper
+    # Re-pinned 1535â†’1545 for the chart-engine install seam plus the scraper
     # lane's registration; both delegate to their own packages. May only shrink
     # from here.
-    # Re-pinned 1545Ã¢â€ â€™1552 for the Project boot seam (`install_project_layer` +
+    # Re-pinned 1545â†’1552 for the Project boot seam (`install_project_layer` +
     # its comment in `__init__` + the `project_store` run kwarg); the project
     # store and tools live in `python/harness/projects/`. May only shrink from
     # here.
-    # Re-pinned 1568â†’1573 to the measured tree (pre-existing shared-tree growth;
+    # Re-pinned 1568→1573 to the measured tree (pre-existing shared-tree growth;
     # this change does not touch service.py). May only shrink from here.
     # Re-pinned 1552->1568 for the in-flight server-side market gateway (a route
     # that fetches OUTSIDE a run had no bridge, so the fetch could not even be
     # attempted). May only shrink from here.
-    # Re-pinned 1568â†’1573 to the measured tree (pre-existing growth).
-    # Re-pinned 1593â†’1768 to the measured tree: the Portfolio / market-gateway
+    # Re-pinned 1568→1573 to the measured tree (pre-existing growth).
+    # Re-pinned 1593→1768 to the measured tree: the Portfolio / market-gateway
     # seams and the in-flight subsystem construction in `__init__` predate this
     # measurement. The subsystem-construction block is the split candidate.
     # Re-pinned 1768->1775 to the measured tree (pre-existing growth in the run
@@ -458,7 +458,7 @@ RATCHET_PY: dict[str, int] = {
     # Re-pinned 1775->1781 (2026-11-02) to the measured tree: the in-flight
     # persona / broker-sync wiring added its seams to the runtime facade. The
     # trading work in this change touches NO part of this file. PROVISIONAL
-    # headroom while that stream is still landing â€” tighten afterwards.
+    # headroom while that stream is still landing — tighten afterwards.
     # Re-pinned 1795->1799 (2026-11-03): the same in-flight ledger wiring installs
     # its layer at boot and exposes `_ledger_bundle()` to each run. May only shrink.
     # Re-pinned 1799->1806 (2026-11-04): the `create_workflow` bridge registers its
@@ -513,18 +513,18 @@ RATCHET_PY: dict[str, int] = {
     # verify). It is one wire protocol in one place; SPLIT CANDIDATE: reads vs
     # execution (order_* / position_* / bars). May only shrink from here.
     "trade/adapters/mt5.py": 1329,
-    # The in-flight Portfolio Accounting Engine's service facade (ledger â†’
-    # valuation â†’ corporate actions â†’ risk/rebalancing). Over the hard ceiling
+    # The in-flight Portfolio Accounting Engine's service facade (ledger →
+    # valuation → corporate actions → risk/rebalancing). Over the hard ceiling
 
     # while that subsystem is being built; split candidate is the valuation vs
     # corporate-actions halves.
     # Re-pinned for the canonical `portfolio.position.*` Event System emissions
     # at the add/update/remove seams. May only shrink from here.
-    # Re-pinned 1553Ã¢â€ â€™1564 for the Portfolio Construction & Risk Engine: the
+    # Re-pinned 1553â†’1564 for the Portfolio Construction & Risk Engine: the
     # `construct` method is a thin delegate to `construct_service.py` (the
     # orchestration itself lives there), so only a few lines remain here. May
     # only shrink from here.
-    # Re-pinned 1564Ã¢â€ â€™1623 for the funds-only migration: every portfolio is a
+    # Re-pinned 1564â†’1623 for the funds-only migration: every portfolio is a
     # fund, `update_fund` merges user metadata, and the service-level lock gate
     # covers fund writes. The lock registry lives in `python/harness/sdk/locks.py`.
     # May only shrink.
@@ -542,7 +542,7 @@ RATCHET_PY: dict[str, int] = {
     # The in-flight Plugin Platform manager (registry + runtime + event bridge +
     # hooks + config/secrets/storage + health). PROVISIONAL headroom: that stream
     # is still being written, so this is pinned above its measured size to keep the
-    # shared tree green until it lands Ã¢â‚¬â€ tighten to the measured size afterwards.
+    # shared tree green until it lands â€” tighten to the measured size afterwards.
     # +3 (2026-12-13): a live `set_config` also rebuilds the plugin's http /
     # storage / secrets handles, not just the config view.
     "plugins/manager.py": 1614,  # +11 W26 registry preview (manifest read, no install)
@@ -627,7 +627,7 @@ def find_oversized_py(entries: dict[str, int], ceiling: int, ratchet: dict[str, 
 def test_no_non_ratcheted_harness_module_exceeds_the_hard_ceiling():
     oversized = find_oversized_py(_measure(), HARD_CEILING_LINES, RATCHET_PY)
     assert oversized == {}, (
-        f"python/harness modules over {HARD_CEILING_LINES} lines Ã¢â‚¬â€ split them or "
+        f"python/harness modules over {HARD_CEILING_LINES} lines â€” split them or "
         f"add a justified ratchet entry: {oversized}"
     )
 

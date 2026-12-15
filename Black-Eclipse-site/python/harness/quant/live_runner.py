@@ -72,10 +72,14 @@ class LiveRunner:
         return {"strategyId": strategy_id, "version": version, "status": status}
 
     def claim(self, *, strategy_id: str, version: str, timeframe: str,
-              bar_ts: str) -> dict[str, Any]:
+              bar_ts: str, scope: str = "") -> dict[str, Any]:
         if self.control(strategy_id, version) == "paused":
             return {"claimed": False, "reason": "paused"}
-        key = order_key(strategy_id, version, timeframe, bar_ts)
+        # `scope` isolates an independent trial/bot on the same strategy bar.
+        # Without it two bots sharing a strategy version would race for one
+        # claim and the second would be refused as a duplicate.
+        parts = (strategy_id, version, timeframe, bar_ts)
+        key = order_key(*parts, scope) if scope else order_key(*parts)
         existing = self._db.execute(
             "SELECT * FROM QuantLiveRun WHERE runKey=?", (key,)
         ).fetchone()
