@@ -142,8 +142,8 @@ export class SessionManager {
       target.edits = previous;
       throw new Error(invalid.message);
     }
-    // Recompute history label from the effective edits AFTER applying, then snapshot the previous state.
-    const label = previous.length === nextEdits.length - 1 || previous.length === nextEdits.length ? editSummary(edit) : editSummary(edit);
+    // Snapshot the previous state with a human label for this mutation.
+    const label = editSummary(edit);
     session.history.push({ label, activeKey, edits: Object.fromEntries([...session.targets].map(([key, t]) => [key, (key === activeKey ? previous : t.edits).map((e) => ({ ...e }))])) });
     if (session.history.length > 100) session.history.shift();
     session.future = [];

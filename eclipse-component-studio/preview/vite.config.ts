@@ -54,6 +54,10 @@ export default defineConfig({
       { find: /^next\/link$/, replacement: path.join(previewDir, 'shims', 'next-link.tsx') },
       { find: /^next\/image$/, replacement: path.join(previewDir, 'shims', 'next-image.tsx') },
       { find: /^next\/dynamic$/, replacement: path.join(previewDir, 'shims', 'next-dynamic.tsx') },
+      // Base UI imports the CJS use-sync-external-store shim; serve an ESM re-export of
+      // React 19's native hook so raw node_modules CJS does not break the preview.
+      { find: /^use-sync-external-store\/(?:shim\/)?with-selector(?:\.js)?$/, replacement: path.join(previewDir, 'shims', 'use-sync-external-store-with-selector.ts') },
+      { find: /^use-sync-external-store(?:\/shim)?(?:\/index\.js)?$/, replacement: path.join(previewDir, 'shims', 'use-sync-external-store-shim.ts') },
     ],
     dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
   },
@@ -68,7 +72,12 @@ export default defineConfig({
       ignored: ['**/node_modules/**', '**/.next/**', '**/.next-dev/**', '**/python/**', '**/desktop/**', '**/.git/**'],
     },
   },
+  // The all-components workbench imports arbitrary Eclipse modules on demand. Letting Vite
+  // discover new dependencies at that point triggers a mid-session re-optimization and the
+  // iframe gets 504 (Outdated Optimize Dep). Disable discovery and prebundle the small set
+  // the harness itself needs; Eclipse packages are served as their own ESM sources.
   optimizeDeps: {
-    include: ['react', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
+    noDiscovery: true,
+    include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
   },
 });

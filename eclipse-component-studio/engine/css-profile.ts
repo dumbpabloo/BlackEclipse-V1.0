@@ -104,9 +104,6 @@ export function parseCssProfile(css: string): CssProfile {
     tokens.push(token);
     colorTokens.push(token);
   }
-  for (let i = 1; i <= 5; i += 1) {
-    // Chart colors are already included in SEMANTIC_COLOR_TOKENS; this loop is kept intentionally empty.
-  }
   const extra: Array<[string, TokenInfo['kind'], string]> = [
     ['brand', 'color', 'Brand (RGB triplet)'],
     ['brand-accent', 'color', 'Brand accent (RGB triplet)'],

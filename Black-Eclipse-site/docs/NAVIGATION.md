@@ -62,10 +62,14 @@ black eclipse/
                            docs/mobile/.
   packages/                (planned) Versioned cross-runtime contracts
                            (agent-contracts) shared by mobile and, later, desktop.
-  eclipse-component-studio/  (planned, separate app) Eclipse Component Studio —
-                           standalone visual inspector/editor for Eclipse UI.
-                           Planning only; no implementation yet. Docs:
-                           eclipse-component-studio/docs/.
+  eclipse-component-studio/  (separate app) Eclipse Component Studio — standalone
+                           visual inspector + OpenCode handoff editor for Eclipse
+                           UI. MVP implemented; reads Eclipse read-only. Run:
+                           `cd eclipse-component-studio && pnpm install && pnpm dev`
+                           (UI 4318, engine 4317, preview 4319). Docs:
+                           eclipse-component-studio/README.md +
+                           eclipse-component-studio/docs/ (research, UI profile,
+                           plan, implementation status, handoff example).
 ```
 
 A project skill root is resolved from the nearest `.git` ancestor, is **untrusted
