@@ -416,38 +416,37 @@ export function BrowserScreen({
           title="Open in your browser"
           disabled={!currentUrl}
           onClick={() => currentUrl && openExternal(currentUrl)}
-          className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground disabled:opacity-30"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/20 disabled:opacity-30"
         >
-          <ExternalLink size={13} />
+          <ExternalLink size={16} />
         </button>
       </form>
 
-      {loading && (
-        <div className="h-0.5 w-full shrink-0 overflow-hidden bg-transparent" aria-hidden>
-          <div className="h-full w-1/3 animate-pulse bg-primary/70" />
-        </div>
-      )}
-
       {error && (
-        <div role="alert" className="flex shrink-0 items-start gap-2 border-b border-rose-500/20 bg-rose-500/5 px-3 py-1.5 text-[11px] text-rose-300">
-          <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-          <span className="min-w-0 flex-1 break-words">{error}</span>
-          <button type="button" aria-label="Dismiss" onClick={() => setError(null)} className="rounded p-0.5 hover:bg-white/10">
-            <X size={11} />
+        <div role="alert" className="flex shrink-0 items-start gap-2 border-b border-rose-500/20 bg-rose-500/5 px-3 py-2 text-xs text-rose-300">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          <span className="min-w-0 flex-1 break-words leading-5">{error}</span>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => setError(null)}
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-rose-300 transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/20"
+          >
+            <X size={14} />
           </button>
         </div>
       )}
 
       {signInBlocked && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-amber-500/20 bg-amber-500/5 px-3 py-1.5 text-[11px] text-amber-200">
-          <AlertTriangle size={12} className="shrink-0" />
-          <span className="min-w-0 flex-1">
+        <div className="flex shrink-0 items-center gap-2 border-b border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-200">
+          <AlertTriangle size={16} className="shrink-0" />
+          <span className="min-w-0 flex-1 leading-5">
             Google blocks sign-in inside app browsers. Open this page in your main browser to sign in.
           </span>
           <button
             type="button"
             onClick={() => openExternal(currentUrl)}
-            className="shrink-0 rounded-md bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-medium text-amber-100 hover:bg-amber-500/25"
+            className="h-7 shrink-0 rounded-md border border-amber-500/20 bg-amber-500/10 px-2 font-medium text-amber-100 transition-colors hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/20"
           >
             Open in browser
           </button>
