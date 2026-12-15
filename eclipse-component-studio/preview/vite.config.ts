@@ -14,6 +14,41 @@ const ecsAnchorPlugin = require('./babel-anchor-plugin.cjs');
 
 const toPosix = (p: string) => p.replace(/\\/g, '/');
 
+// Serve the real Plotly library to the preview document. PlotlyChart loads it from
+// the app's own route (`/api/harness/charts/plotly`); the Studio preview must not
+// proxy to a backend, so this middleware resolves the vendored/runtime copy and
+// serves it same-origin. Missing Plotly degrades honestly to the chart's fallback.
+function previewPlotlyPlugin() {
+  const candidates = [
+    process.env.ECS_PLOTLY_PATH,
+    path.join(eclipseSite, 'scripts', 'vendor', 'python', 'Lib', 'site-packages', 'plotly', 'package_data', 'plotly.min.js'),
+    path.join(eclipseSite, 'scripts', 'vendor', 'python', 'lib', 'site-packages', 'plotly', 'package_data', 'plotly.min.js'),
+    path.join(eclipseSite, '.black-eclipse', 'python', 'site-packages', 'plotly', 'package_data', 'plotly.min.js'),
+  ].filter((candidate): candidate is string => Boolean(candidate));
+  return {
+    name: 'ecs-preview-plotly-asset',
+    configureServer(server: { middlewares: { use: (fn: (req: { url?: string }, res: any, next: () => void) => void) => void } }) {
+      server.middlewares.use((req, res, next) => {
+        const pathname = (req.url || '').split('?')[0];
+        if (pathname !== '/api/harness/charts/plotly' && pathname !== '/api/harness/charts/plotly.js') return next();
+        const file = candidates.find((candidate) => fs.existsSync(candidate));
+        if (!file) {
+          res.statusCode = 503;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ status: 'UNAVAILABLE', error: 'the chart library is not installed' }));
+          return;
+        }
+        const stat = fs.statSync(file);
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.setHeader('Content-Length', String(stat.size));
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        fs.createReadStream(file).pipe(res);
+      });
+    },
+  };
+}
+
 // Tailwind v4 scans from the CSS file's project, so the Eclipse source tree must be
 // registered explicitly. A generated entry (preview-only, gitignored) imports Eclipse's
 // real globals.css and adds the Eclipse source root as a @source for baseline utilities.
@@ -31,6 +66,7 @@ export default defineConfig({
   root: previewDir,
   base: '/',
   plugins: [
+    previewPlotlyPlugin(),
     tailwindcss(),
     react({
       babel: {
@@ -49,6 +85,13 @@ export default defineConfig({
   ],
   resolve: {
     alias: [
+      // Preview-only fixtures for the app's network-backed chart engine and market
+      // data manager so real chart components paint without touching a backend.
+      { find: /^@\/lib\/harness\/charts$/, replacement: path.join(previewDir, 'shims', 'harness-charts.ts') },
+      { find: /^@\/lib\/chart\/subscription-manager$/, replacement: path.join(previewDir, 'shims', 'subscription-manager.ts') },
+      { find: /^@\/lib\/stock-intelligence\/use-stock-intelligence$/, replacement: path.join(previewDir, 'shims', 'use-stock-intelligence.ts') },
+      // use-chart-data.ts imports its sibling subscription manager relatively.
+      { find: /^\.\/subscription-manager$/, replacement: path.join(previewDir, 'shims', 'subscription-manager.ts') },
       { find: /^@\/(.*)/, replacement: path.join(eclipseSite, 'src', '$1') },
       { find: /^next\/navigation$/, replacement: path.join(previewDir, 'shims', 'next-navigation.tsx') },
       { find: /^next\/link$/, replacement: path.join(previewDir, 'shims', 'next-link.tsx') },

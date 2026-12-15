@@ -22,6 +22,44 @@ function nextFrame(): Promise<void> {
   return new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
 }
 
+/** Wait until an async chart surface (Plotly, ECharts, canvas, SVG image) has painted. */
+async function waitForChartPreview(container: HTMLElement): Promise<void> {
+  const host = container.querySelector('[data-ecs-chart-preview]') as HTMLElement | null;
+  if (!host) return;
+  const kind = host.getAttribute('data-ecs-chart-preview') || 'svg';
+  if (kind === 'svg') {
+    await sleep(40);
+    await nextFrame();
+    return;
+  }
+  const deadline = Date.now() + (kind === 'plotly' || kind === 'python' ? 15000 : 6000);
+  for (;;) {
+    let ready = false;
+    if (kind === 'plotly') {
+      const controls = host.querySelector('[data-testid="chart-view-controls"]');
+      const unavailable = /chart library is unavailable/i.test(host.textContent ?? '');
+      ready = Boolean(controls) || unavailable;
+    } else if (kind === 'python') {
+      const img = host.querySelector('img[data-testid="python-chart-image"]') as HTMLImageElement | null;
+      const error = host.querySelector('[data-testid="response-chart-error"]');
+      ready = Boolean(img && img.complete && img.naturalWidth > 0) || Boolean(error);
+    } else if (kind === 'echarts') {
+      const instance = host.querySelector('[_echarts_instance_]');
+      const canvas = instance?.querySelector('canvas') as HTMLCanvasElement | null;
+      ready = Boolean(instance && canvas && canvas.width > 0 && canvas.height > 0);
+    } else if (kind === 'canvas') {
+      const canvas = host.querySelector('canvas[role="img"]') as HTMLCanvasElement | null;
+      ready = Boolean(canvas && canvas.width > 0 && canvas.height > 0);
+    }
+    if (ready || Date.now() >= deadline) break;
+    await sleep(30);
+    await nextFrame();
+  }
+  // Let Lottie/ECharts entry animation and Plotly's first paint settle.
+  await sleep(kind === 'plotly' ? 180 : 220);
+  await nextFrame();
+}
+
 /**
  * Renders one component into the thumbnail stage and resolves as soon as its first
  * painted frame is available. The engine keeps a few of these pages warm and calls
@@ -95,6 +133,7 @@ async function renderThumbJob(job: ThumbJob): Promise<ThumbStatus> {
   if (anchors === 0) return 'empty';
 
   await Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), sleep(70)]);
+  await waitForChartPreview(container);
   await nextFrame();
   if (boundaryError) return 'error';
   container.querySelector('[data-ecs-thumb-stage]')?.setAttribute('data-ecs-thumb-ready', 'ready');

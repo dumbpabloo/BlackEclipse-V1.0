@@ -102,9 +102,25 @@ The default view is a real UI-system gallery, not a sidebar list:
 - **Search ranks exact names first**, then prefix/substring, then file path.
   Duplicate names from different files remain separate cards (`StatTile` from
   `agent-workspace/ui.tsx`, `dashboard/home-primitives.tsx`, etc.).
-- **Categories:** UI primitives (89), Layout & chrome (68), Dashboard & cards
-  (59), Charts & data (30), Chat/bots & responses (207), Other screens (290),
-  Other components (111). Counts come from the live index.
+- **Categories:** UI primitives, Layout & chrome, Dashboard & cards, **Charts**,
+  **Machine Learning Charts**, **Quant Charts**, **Python Chart Types**,
+  Charts & data, Chat/bots & responses, Other screens, Other components. Counts
+  come from the live index. **Charts** is a dedicated filter for chart rendering
+  components: ECharts/Plotly/Python chat charts (`EclipseChart`, `PlotlyChart`,
+  `PythonChart`, `ResponseChart`, `ResponseFinancialChart`), journal/backtest
+  charts, terminal canvas/chart panes and dashboard spark/donut primitives.
+  **Machine Learning Charts** lists all 15 Python-drawable ML charts: the 9
+  Python ML Figure Kit figures (`python/harness/ml/figures.py`: predicted vs
+  actual, residuals, residual distribution, metric by fold, feature importance,
+  target distribution, confusion matrix, ROC curve, calibration curve) plus
+  PR curve, lift/gain, threshold sweep, learning curve, box plot and Q-Q plot as
+  Python scene specs. **Quant Charts** lists all 12 Python Quant Figure Kit
+  figures (`python/harness/quant/visuals.py`). **Python Chart Types** lists the
+  14 Python chart engine kinds (`python/harness/charts/spec.py`: line, area,
+  bar, stackedBar, pie, donut, scatter, histogram, heatmap, candlestick,
+  waterfall, radar, gauge, treemap). Each card opens the real
+  `ResponseChart`/Plotly surface with a labelled Python-compatible preview
+  fixture. Tables, orderflow panels and full chart screens stay in Charts & data.
 - **Descriptions** are curated for common Eclipse primitives and fall back to a
   quiet, truthful "Name — kind in path" line. No generated marketing claims.
 
@@ -126,6 +142,21 @@ The gallery uses cached screenshots of the actual harness:
 3. One gentle background worker walks the whole catalogue after the UI boots
    (keeping the other slots free for visible on-demand requests) so the first
    full pass fills the cache once and later launches are instant.
+4. **Python ML charts have their own scenarios and fixtures.** `shared/ml-charts.ts`
+   mirrors `FIGURE_CATALOG` from `python/harness/ml/figures.py` and supplies
+   labelled preview scene specs; `preview/ml-chart-scenarios.tsx` mounts each one
+   through the real `ResponseChart`/`PlotlyChart` surface, and the harness shim
+   converts scene marks (`regression`, `scatter`, `line`, `rule`, `bar`,
+   `histogram`, `heatmap`) into live Plotly traces.
+5. **Chart previews render real charts from labelled fixtures.** `preview/chart-stories.tsx`
+   mounts the real chart components with synthetic preview data (always marked
+   "Preview fixture"), `preview/shims/harness-charts.ts` and
+   `preview/shims/subscription-manager.ts` replace the network-backed chart
+   engine/market-data hooks inside the isolated preview document, and the preview
+   Vite server serves the real vendored Plotly library at
+   `/api/harness/charts/plotly` so Plotly chat charts draw live. Thumbnail capture
+   waits for the chart surface (ECharts canvas, Plotly plot controls, chart image
+   or canvas) to paint before taking the screenshot.
 4. Scenario modules are loaded only on the scenario route, and CJS
    `use-sync-external-store` imports inside Base UI are aliased to React 19 ESM
    shims (`preview/shims/`) so primitives like Select/Dropdown/Dialog can render

@@ -226,6 +226,10 @@ export interface ComponentSummary {
   propsInferred: boolean;
   /** One-line, truthful card description (curated or fallback from name + location). */
   description: string;
+  /** Present on synthetic library entries that represent a Python-computed chart figure/kind. */
+  mlFigure?: string;
+  /** Preview scenario id that renders this Python chart (e.g. ml/charts/roc or quant/charts/equity). */
+  mlScenarioId?: string;
   /** cva variant groups in this file, e.g. [{name:"variant",values:6},{name:"size",values:8}]. */
   cvaGroups: Array<{ name: string; values: number }>;
 }
