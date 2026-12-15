@@ -111,7 +111,7 @@ export function WorkbenchSidebar({
   return (
     <aside
       aria-label="Workbench"
-      className="relative hidden h-full shrink-0 flex-col overflow-hidden bg-transparent md:flex"
+      className="relative hidden h-full shrink-0 flex-col overflow-hidden bg-background md:flex"
       style={{ width }}
     >
       {/* Hairline separator instead of a full border + panel background: a short
