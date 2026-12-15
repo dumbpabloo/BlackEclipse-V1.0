@@ -62,6 +62,31 @@ describe('normalizeHarnessEvent', () => {
     expect(toolLabel('execute_python')).toBe('Executing Python');
   });
 
+  it('names the inner tool when the call is routed through the lazy tool_invoke dispatcher', () => {
+    const e = normalizeHarnessEvent('tool.requested', {
+      type: 'tool.requested',
+      data: { name: 'tool_invoke', toolCallId: 'call_i', invokedTool: 'finance_series' },
+    });
+    expect(e).toMatchObject({
+      kind: 'activity_start',
+      item: { id: 'call_i', name: 'finance_series', status: 'running' },
+    });
+    // The dispatcher name must never reach the user — every row read
+    // "Using tool invoke" before this resolution.
+    if (e?.kind === 'activity_start') {
+      expect(e.item.label).not.toMatch(/tool invoke/i);
+      expect(e.item.label).toBe('Using finance series');
+    }
+  });
+
+  it('resolves the inner tool on completion too', () => {
+    const e = normalizeHarnessEvent('tool.completed', {
+      type: 'tool.completed',
+      data: { name: 'tool_invoke', toolCallId: 'call_i', invokedTool: 'finance_series' },
+    });
+    expect(e).toMatchObject({ kind: 'activity_end', id: 'call_i', name: 'finance_series' });
+  });
+
   it('correlates tool.completed by toolCallId', () => {
     const e = normalizeHarnessEvent('tool.completed', {
       type: 'tool.completed',
@@ -328,6 +353,20 @@ describe('normalizeHarnessEvent', () => {
       data: { error: { code: 'PROVIDER_ERROR', message: 'boom' } },
     });
     expect(e).toEqual({ kind: 'error', message: 'boom', code: 'PROVIDER_ERROR' });
+  });
+
+  it('maps a flat run.failed (runtime-synthesized closing frame) with its reason', () => {
+    // The stream's closing frames are flat `{ code, message }`, not nested under
+    // `error`. Dropping them produced a bare "The run failed." with no code.
+    const e = normalizeHarnessEvent('run.failed', {
+      type: 'run.failed',
+      data: { code: 'INCOMPLETE_STREAM', message: 'Run stream ended without a terminal event.' },
+    });
+    expect(e).toEqual({
+      kind: 'error',
+      message: 'Run stream ended without a terminal event.',
+      code: 'INCOMPLETE_STREAM',
+    });
   });
 
   it('maps lifecycle events to coarse status', () => {

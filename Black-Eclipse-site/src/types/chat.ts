@@ -145,8 +145,9 @@ export interface Message {
   capability?: unknown;
   /**
    * Generated-capability lifecycle (request, build, test, activation) for this
-   * turn. Absent on user turns and legacy rows; narrowed by the chat surface via
-   * `coerceCapabilityBuild`.
+   * turn. Absent on user turns and legacy rows. Retained in the transcript
+   * record, but the chat surface no longer renders a card for it (removed
+   * 2026-12-13); `coerceCapabilityBuild` still validates the shape.
    */
   capabilityBuild?: unknown;
   /**

@@ -449,7 +449,8 @@ export interface AssistantTurn {
   /**
    * The generated-capability lifecycle this turn requested/built (`capability.*`
    * events): request, surface, tests, verification and activation state.
-   * Typed loosely; the card narrows it via `coerceCapabilityBuild`.
+   * Typed loosely; `coerceCapabilityBuild` still validates it, but no chat card
+   * renders it (removed 2026-12-13).
    */
   capabilityBuild?: unknown;
   /**
@@ -587,6 +588,10 @@ const TOOL_LABELS: Record<string, string> = {
   execute_typescript: 'Executing TypeScript',
   execute_shell: 'Running a command',
   execute_sql: 'Querying data',
+  // The lazy discovery pair. A resolved inner tool replaces these (see
+  // `resolvedToolName` in events.ts); these are the honest fallbacks.
+  tool_search: 'Looking for a tool',
+  tool_invoke: 'Running a tool',
   capability_external: 'Planning the external connection',
   capability_adapter: 'Drafting the adapter',
   create_workflow: 'Creating the workflow',

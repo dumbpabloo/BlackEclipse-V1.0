@@ -500,6 +500,32 @@ describe("approval cards", () => {
     runViaRuntime.mockResolvedValue({ runId: "run_r2", status: "completed", output: "x", modelSteps: 1, toolCalls: 0, toolErrors: 0 });
     await startRun({ input: { query: "x" }, approvalMode: "ask" });
     expect(runViaRuntime.mock.calls[0][0].approvalMode).toBe("ask");
+
+    runViaRuntime.mockClear();
+    runViaRuntime.mockResolvedValue({ runId: "run_r3", status: "completed", output: "x", modelSteps: 1, toolCalls: 0, toolErrors: 0 });
+    await startRun({ input: { query: "x" }, approvalMode: "yolo" });
+    expect(runViaRuntime.mock.calls[0][0].approvalMode).toBe("yolo");
+  });
+
+  it("streaming chat in YOLO mode asks the runtime to auto-approve routine requests", async () => {
+    const positional = new Array(20).fill(undefined);
+    positional[0] = "run the tests";
+    positional[4] = "session-1";
+    positional[19] = "on";
+    await startChatRun(...(positional as Parameters<typeof startChatRun>));
+    const [payload] = startRunBackground.mock.calls[0];
+    expect(payload.approvalMode).toBe("yolo");
+  });
+
+  it("synchronous chat in YOLO mode forwards approvalMode yolo", async () => {
+    resolveChatCodeProfile.mockResolvedValue(null);
+    runViaRuntime.mockResolvedValue({ runId: "run_yolo", status: "completed", output: "x", modelSteps: 1, toolCalls: 0, toolErrors: 0 });
+    const positional = new Array(19).fill(undefined);
+    positional[0] = "what is AAPL trading at";
+    positional[18] = "on";
+    await chatWithAgent(...(positional as Parameters<typeof chatWithAgent>));
+    const [payload] = runViaRuntime.mock.calls[0];
+    expect(payload.approvalMode).toBe("yolo");
   });
 });
 

@@ -312,6 +312,9 @@ class DeliveryPolicy(BaseModel):
             "completed": self.on_success,
             "failed": self.on_failure,
             "timed_out": self.on_timeout,
+            # The execution ledger calls an approval gate `waiting`; the delivery
+            # policy calls the same moment `approval_required`. Honor both.
+            "waiting": self.on_approval_required,
             "approval_required": self.on_approval_required,
             "condition_triggered": self.on_condition_triggered,
         }.get(outcome, False)

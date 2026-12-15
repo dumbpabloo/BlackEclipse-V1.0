@@ -311,7 +311,9 @@ export function DailyPerformanceChart({ days, height = 200, title = 'Daily Perfo
         },
       },
       xAxis: { type: 'category', data: sorted.map((d) => d.date.slice(5)), axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: '#7a7a7a', fontSize: 9, fontFamily: 'monospace' } },
-      yAxis: { type: 'value', scale: true, splitLine: { show: false }, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: '#7a7a7a', fontSize: 9, fontFamily: 'monospace', formatter: (v: number) => (basis === 'pnl' ? fmtMoney(v) : `${v}R`) } },
+      // Bars are read from ZERO: `scale: true` hides the baseline on a series
+      // that is all one sign, so a winning/losing day looks cut off.
+      yAxis: { type: 'value', scale: false, splitLine: { show: false }, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: '#7a7a7a', fontSize: 9, fontFamily: 'monospace', formatter: (v: number) => (basis === 'pnl' ? fmtMoney(v) : `${v}R`) } },
       series: [
         {
           type: 'bar',

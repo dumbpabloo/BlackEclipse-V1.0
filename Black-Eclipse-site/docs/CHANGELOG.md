@@ -4,6 +4,383 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-15
+
+- **fix(trading): MT5 auto-launch defaults on for new connections with cold-start retry and readiness checks.** `BrokerService.create_connection` adds `autoLaunchTerminal: true` for new MT5 rows (legacy rows without the key stay attach-only); the Settings and sidebar forms default the toggle on with updated copy. `adapters/mt5.py` retries `initialize` within a 60 s launch budget, waits up to 20 s for login/terminal connection after a launch, and refuses execution with `NOT_LOGGED_IN`, `TERMINAL_NOT_CONNECTED` or `ALGO_TRADING_DISABLED`; execution sessions require Algo Trading while reads still work. `service.py`/`preview.py` share `_adapter_preview`, retrying a preview once only on transient launch/IPC errors before any order exists. Tests: `python/tests/test_mt5_launch.py`, `test_mt5_simulated.py`, `test_mt5_adapter.py`, `test_broker_orders.py`, `test_broker_layer.py` (106 passed) + `npx tsc --noEmit`. docs updated: `docs/trading.md`.
+
+- **feat(studio): complete design controls + Copy CSS / Paste CSS for Eclipse Component Studio.** Added semantic properties and Tailwind v4 utilities for arbitrary `boxShadow` CSS plus preset/custom builder (X/Y/blur/spread/color/alpha/inset in `ShadowEditor.tsx`), `textShadow`, `backgroundImage` gradients with presets, `blur`, `backdropBlur`, `position`, `top/right/bottom/left`, `zIndex`, `fontStyle`, `textDecoration` and `objectFit`, with exact conflict groups and hardened text-shadow/background-image/blur isolation in `engine/class-engine.ts`/`scales.ts`; preview runtime computed style now exposes all of them. New `src/styles-css.ts` serializes computed design CSS (`computedStyleToCss`) and maps pasted CSS declarations back to semantic edits (`cssToEdits`, `parseBoxShadow`/`buildBoxShadow`, fixtures in `tests/styles-css.test.ts`). `StyleTransfer.tsx` adds Inspector header `Copy CSS` / `Paste CSS` buttons with clipboard fallback paste dialog; pasted declarations apply in one undo step through new `POST /api/session/:id/edits` → `SessionManager.applyEdits`, with toast reporting applied/skipped counts. Checks: `pnpm typecheck`, `pnpm test` **7 files / 50 passed**, `pnpm verify` **39/39**, manual Playwright E2E for shadow/gradient/blur/position/decoration/Copy CSS/paste 8 styles + single-step Undo, `pnpm build` (391.93 kB JS / 55.48 kB CSS), release Tauri exe rebuilt.
+  docs updated: `eclipse-component-studio/README.md`, `eclipse-component-studio/docs/IMPLEMENTATION.md` §11.
+
+## 2026-12-14
+
+- **feat(studio): all 854 Eclipse components render on the Library page with a fast persistent-page thumbnail pipeline.** `LibraryPage.tsx` renders the full filtered grid (no 24-card batch / Load more) with `.gallery-card` CSS containment and lazy images; thumbnails now reuse persistent Playwright batch pages (`preview/thumb-batch.tsx` → `window.__ecsThumbBatch`, `engine/thumbnails.ts` v7) instead of navigating per card, with cache keys per component source SHA-1 + prop-hint hash, negative 409 caching, gentle single-worker full-catalogue background warm, and index-fingerprint cache busting on card URLs. `preview/main.tsx` lazy-loads scenario modules only on scenario routes; `preview/vite.config.ts` aliases Base UI's CJS `use-sync-external-store` imports to ESM shims (`preview/shims/`) fixing Select/Dropdown/Dialog/etc module failures; `engine/component-props.ts` resolves nullable primitives, alias-or-string unions and array element kinds; `preview/workbench.tsx` seeds positive booleans, string-returning callbacks, string-ish unknowns, DOM anchors, Base UI family stories and portal-aware full-viewport captures; fallback tiles gained a monogram/name/hint. Measured: 583/854 real previews (271 honest context/data fallback tiles), 545 uncached previews in 66.3 s with 4 pages, cached requests 7–20 ms, all 854 cards in DOM. Checks: `pnpm typecheck`, `pnpm test` **6 files / 43 passed**, `pnpm verify` **39/39**, `pnpm build` (361.92 kB JS / 51.65 kB CSS), release Tauri exe rebuilt.
+  docs updated: `eclipse-component-studio/README.md`, `eclipse-component-studio/docs/IMPLEMENTATION.md` §10.
+
+- **fix(trading): enforced sizing mode, session on chat-turn orders, and honest partial/rejected close decisions.** `quant/live.py::run_once` now implements `sizing_mode` (`risk_based` sizes entries from equity × appetite risk % ÷ stop distance, capped at configured volume; `user_fixed` keeps the configured volume), requires a stop for risk-based bots even when `requireStop` is false (also enforced in `trade/authority.py::check_bot_order`, `automation/validation.py` and TS `validate.ts`), and normalizes `BrokerService.close_position` envelopes so partial closes map to `outcome=placed`/`code=PARTIAL_CLOSE` with a warning and rejected closes map to `CLOSE_REFUSED` instead of `filled`. `check_bot_order` now enforces the bot's trading session window for every bot tool/bot-conversation order (`SESSION_CLOSED`), closing the interactive-chat gap. Added QA scenarios for sizing modes, successful/partial close decisions, multi-timeframe confirmation signals/missing-higher-TF warnings, and chat-turn session gating in `python/tests/test_bot_modes_qa.py` (38 tests); 204 bot/trading tests + 136 TS trading-domain tests passed, `tsc --noEmit` passed, size budget re-pinned.
+  docs updated: `docs/bot-mode.md`, `docs/trading-bots-plan.md`.
+
+- **fix(trading,ml): senior-quant QA closed agentic-trading and ML-lab gaps.** `trade/authority.py` now exposes `check_bot_order` (same leash for DEMO and LIVE: tier L0/L1/L2, active standing consent + mode coverage, required stop, account-wide Eclipse position cap, cooldown, orders/day cap, fail-closed ledger read); `trade/tools.py::order_submit` uses it for bot runs, selects only the bot's own pinned mandate, and calls new `trade/renewal.py::ensure_agent_mandate` to auto-renew an exhausted/expiring agent mandate under active consent without widening caps or resurrecting a stale version; `ml/service.py` now blocks experiments on dataset versions with critical quality findings (`DATA_QUALITY_BLOCKED`, before creating a run) and validates inference matrices (feature count, finite values, typed `INVALID_INPUT`) instead of numpy broadcasting. New `python/tests/test_ml_bot_qa.py` (quality gate, wrong-width inference, artifact tampering, calibration bounds) + agent-trading cases in `test_bot_modes_qa.py`; 209 bot/agent/ML tests passed, `tsc --noEmit` passed, size budget re-pinned.
+  docs updated: `docs/bot-mode.md`, `docs/ml-lab/ARCHITECTURE.md`, `docs/trading-bots-plan.md`.
+
+- **fix(bots): chat-created trading bots now ask for their trading permission in the creation turn and come out prepared.** A `run_strategy` bot made with `bot_create` used to be saved as a draft shadow bot with no trial, no strategy approval and no mandate, so it sat waiting for approvals instead of working. Added `python/harness/automation/trading_setup.py` (preflight strategy/backtest/demo connection, record the operator's strategy approval, raise to L1, bind the bot-pinned demo trial/mandate/standing consent through the same `LiveStrategyService.prepare` path, or bind a shadow trial) and wired it into `bot_create` with `mode`, `connectionId`, `maxOrdersPerDay` and `maxMarginPerOrder` arguments: `mode: "demo"` requests a single-use `bot_authority` approval card in-chat (preflight failures and missing approvals create nothing; failed prepare rolls the draft back), an approved card prepares + activates the bot, `mode: "shadow"` prepares a shadow trial, and new `live` bots are refused (L2 promotion unchanged). Tests: `python/tests/test_automation_trading_permission.py` (7). docs updated: `docs/bot-mode.md`, `docs/harness/automation-engine.md`.
+
+- **fix(bots): granted the existing GX-Execution gold scalper its bounded demo trading permission.** On the running runtime (`127.0.0.1:8767`) approved strategy `xau-scalper-emarsi` v1.0.0 (`appr_cbbfa68eef484321`), raised/confirmed `maxMarginPerOrder=100` on `auto_7b94852580d8429bb1b8` (now v4), prepared a sandbox-only demo trial/mandate (`live_981645cabf2a4b7b` / `mnd_1c935b876825`, XAUUSD, 0.01 lot, SL 800/TP 1200, max 2 orders/day, 24 h mandate, 30-day standing consent) and enabled the bot (interval 300s; active). Demo account only — no live authority, no order placed by this action. no doc change — runtime permission state only.
+
+- **feat(studio): desktop shortcut + spinning Eclipse mark for Eclipse Component Studio.** The Windows Tauri shell now shows a tray icon whose 16-frame Eclipse mark rotates at ~95 ms/frame and updates the window/taskbar button icon with the same frames (`src-tauri/src/lib.rs`, `src-tauri/icons/spin/` generated by `scripts/make-spin-icons.mjs`); right-click tray gives Open/Quit. `scripts/install-shortcut.ps1` (`pnpm desktop:shortcut`) writes Desktop and Start-menu shortcuts to `scripts/launch-window.mjs` via hidden VBS; the launcher starts only missing loopback services (4317/4319, plus 4318 for the debug shell), warms Vite's dependency optimizer so the WebView does not land on a 504 blank page, waits for health, then opens the Studio window. Tauri deps gained `tray-icon` + `image-png` features (lockfile updated).
+  docs updated: `eclipse-component-studio/README.md` (Open it from the desktop), `eclipse-component-studio/docs/IMPLEMENTATION.md` §9.
+
+- **fix(quant): live M5 signals no longer blocked after weekends and real MT5 demo execution verified.** `data_quality.py` now classifies intraday gaps spanning Saturday/Sunday as the weekend market closure (mid-week gaps remain critical) and rejects coarser-cadence series (e.g. daily cache stamped `5m`) with a cadence finding; `live.py` reports combined gateway+broker quality detail when neither source is clean instead of returning dirty gateway bars; `routers/quant.py` `POST /quant/backtest` now uses the broker-history fallback and marks `BROKER_DATA_SOURCE`. Live QA on the running MT5 demo: bot `auto_13cb686de4ee42528bff` filled EURUSD BUY 0.01 @1.07389 (ledger `ord_618c26330658`, ticket `11884742168`, SL/TP + magic 741879), duplicate run skipped `POSITION_ALREADY_OPEN`, manual close verified `retcode=10009`, re-run skipped `BAR_ALREADY_PROCESSED`; QA bots/trials stopped and deleted, strategies archived, position closed. Tests: new data-quality/resolver/route-backtest cases in `test_bot_modes_qa.py` and `test_quant_routes.py`, synthetic 1m fixtures corrected to real 1m cadence; 140 quant/bot tests + 267 RSL tests passed, RSL smoke/manifest/ablation passed. Re-pinned `scripts/size-budget.json`.
+  docs updated: `docs/quant-live-strategy.md`, `docs/trading-bots-plan.md`.
+
+- **feat(studio): shipped the page-level Library gallery for Eclipse Component Studio — every indexed Eclipse component as a card on the page, navigation-only sidebar, cached real previews, and Library ↔ Editor flow.** New `src/components/{Sidebar,LibraryPage,GalleryCard,ScenariosPage,DesignSystemPage,EditorView,LayersPanel}.tsx`, `src/library.ts`, `preview/workbench.tsx` thumb/story modes, `engine/thumbnails.ts` (Playwright worker, 4 concurrent pages, 560×350@2x, file-hash/fingerprint cache, 409 fallback), `engine/library-meta.ts` (curated descriptions + cva group metadata), `/api/thumbnail` + health `thumbnailMode` + warm queue. Default landing is Library (854 components, 3-column card grid, search/section/source/sort, Load 24 more, copy-import per card); the old 854-row sidebar Components tab was deleted; Layers is an editor popover; Back keeps the session and reopening a card restores the edited preview without reloading (runtime re-applies pending classes by source anchor); flat graphite backgrounds everywhere (no grid/gradient/glow). Tests: `pnpm typecheck`, `pnpm test` (6 files / 42 passed), `pnpm verify` **39/39** on dev UI and production `pnpm start` UI, `pnpm build` (362.26 kB JS / 51.36 kB CSS), Tauri incremental build 14.6 s and debug window showing the new Library. No Eclipse source/runtime files changed.
+  docs updated: `eclipse-component-studio/README.md`, `eclipse-component-studio/docs/IMPLEMENTATION.md` §8, `eclipse-component-studio/docs/05-gallery-redesign-plan.md` (status).
+
+- **fix(shell): narrowed desktop tabs, squared the three window-control hovers, and gave the right Workbench sidebar a solid background.** `desktop-tab-bar.tsx` caps tabs at `max-w-[180px]` (was 220px), and minimize/restore/close now use square `rounded-none` hover states with a hairline hover border instead of the rounded-full fill (close keeps its red hover); `workbench-sidebar.tsx` replaces `bg-transparent` with `bg-background` so the right dock reads as a solid surface like the chat panel.
+  no doc change — visual shell polish only.
+
+- **feat(studio): removed the grid backgrounds and wrote the page-level gallery redesign plan for Eclipse Component Studio.** `preview/preview.css` and `src/styles.css` now use flat graphite fields (no grid, gradient, spectrum or glow); the checkerboard remains an explicit frost-test toggle. `eclipse-component-studio/docs/05-gallery-redesign-plan.md` analyses the supplied reference in detail and specifies the Library-first layout: persistent navigation sidebar without per-component rows, 3-column card gallery in the main page, cached real thumbnails via Playwright, filter toolbar, Library → Editor transition, metadata/story plan, file map, phases, tests and acceptance criteria. No layout rewrite was started; implementation awaits approval. Docs: `eclipse-component-studio/README.md`, `eclipse-component-studio/docs/05-gallery-redesign-plan.md` (plus the earlier unslop/UI-system pass: 854-component UI-system browser, auto-preview, prop inference, expanded inspector, 37 tests, 28/28 verify checks).
+  docs updated: `eclipse-component-studio/README.md`, `eclipse-component-studio/docs/05-gallery-redesign-plan.md`; no Eclipse source/runtime files changed.
+
+- **style(desktop): unslopped the Eclipse Browser chrome with a quiet graphite toolbar, 4px spacing, consistent 16px icons, sentence-case copy, and no looping loading bar.** Replaced arbitrary 10.5–11.5px type and mixed icon sizes in `src/components/screens/browser/browser-screen.tsx`; removed the `animate-pulse` progress strip (the address-bar spinner is the live indicator); emerald/amber/rose kept only for semantic status; empty-state copy shortened. no doc change — visual polish only; browser contracts and native shell unchanged.
+
+- **feat(studio): shipped the Eclipse Component Studio MVP as a separate desktop-oriented app under `eclipse-component-studio/`.** Tauri 2 + React/Vite Studio UI, local Node 22 engine and a Vite preview harness render real components from the read-only Eclipse checkout (five scenarios: Glass Atelier, Dashboard glass card, Button variants/sizes, Card & TabBar, Inputs & actions). Click/layer selection maps compile-time `data-ecs-source` anchors back to literal, `cn()` and cva edit sites; the inspector writes Tailwind v4 utilities at Base/hover/md/dark contexts using Eclipse's real `--spacing` (4.32px) and `--radius` (9.6px) scales; the engine compiles the resulting classes against `globals.css` and swaps real classes in the iframe. Eclipse guardrails block double-blur glass, `transition-all`, `hover:scale` surfaces and sub-10px text. Codegen emits quote-preserving literal replacements, a unified diff and a copy-for-OpenCode Markdown handoff with fingerprints, preconditions and Eclipse verification steps. The checkout stays read-only (hash-audited). Tests: `pnpm test` (28 passed incl. real Eclipse), `pnpm typecheck`, `pnpm verify` (23/23 browser checks), `pnpm build`; no Eclipse source/runtime files changed. Run: `cd eclipse-component-studio && pnpm install && pnpm dev` (UI http://127.0.0.1:4318), then `pnpm verify` while it runs.
+  docs updated: `docs/NAVIGATION.md`; app docs in `eclipse-component-studio/README.md` + `docs/IMPLEMENTATION.md`.
+
+- **perf(harness): add remove-only `allowedTools` allowlist on `RunRequest` to eliminate 23.8k-token schema bloat on tool-free runs.** `schemas.py::RunRequest` now accepts an optional `allowedTools: list[str] | None` (default `None`, preserving existing behavior), and `graph.py` intersects the resolved surface with it (remove-only, never widens). On paired FinanceBench closed-corpus QA (`opencode-go/deepseek-v4.1-flash`, $N=15$), mean tokens/task dropped **−91.8%** (`91,248` → `7,442`), median latency dropped **−68.5%** (`18.31s` → `5.77s`), and p95 latency dropped **−82.3%** (`60.09s` → `10.64s`).
+  no doc change — optional additive request field; default runtime behavior unchanged.
+
+- **fix(harness): bound `GoalContract.objective` to 4,000 chars and add TTL/miss caching to `response_schema_prompt_block`.** Paired FinanceBench evaluation (`opencode-go/deepseek-v4.1-flash`, $N=15$) exposed two runtime bugs: (1) `tasks/goal.py::intake_goal` raised `pydantic.ValidationError` on document-grounded prompts exceeding 4,000 characters — now safely truncated to `<= 4000` chars; (2) `response_tools.py::response_schema_prompt_block` queried the Next.js `response_contract` bridge on every turn without caching or miss backoff — now cached per bridge URL (300s hit / 60s miss). Verified with `test_response_tools.py` (21 passed) and `npx tsc --noEmit`.
+  no doc change — internal bug fixes preserving existing contracts.
+
+- **test(bots): added a full bot-mode QA catalogue and fixed the gaps it exposed.** New `python/tests/test_bot_modes_qa.py` defines five real strategy styles (HFT 1m scalper, 1h multi-symbol quant momentum, 15m mean reversion, 4h vol trend, 1d dual momentum) and drives the real runner → trial → broker chain through shadow/demo/live, two-bot same-strategy isolation, caps, and failure modes (25 passed). Fixes: bars/OMS claims are scoped per trial so bots sharing a strategy version no longer block each other; demo bots enforce cooldown and the daily order cap across mandate renewal (`COOLDOWN_ACTIVE`, `BOT_DAILY_ORDER_LIMIT`); `maxOpenPositions` counts every open position, not just the same symbol; unreadable position books/ledgers fail closed (`POSITIONS_UNAVAILABLE`, `ORDER_LEDGER_UNAVAILABLE`); a risk kill is scoped to its trial and reports `DAILY_LOSS_LIMIT`/`RISK_REFUSED` instead of `POSITION_ALREADY_OPEN`; stopped trials report `TRADING_STOPPED`; failed closes report `CLOSE_REFUSED` instead of `filled`; the bot's `maxDailyLossPct` now feeds the risk engine. Added the new codes to `decision.ts` and documented the leash in `bot-mode.md` / `trading-bots-plan.md`. Re-pinned `scripts/size-budget.json` to the measured tree.
+  docs updated: `docs/bot-mode.md`, `docs/trading-bots-plan.md`.
+
+- **style(chat): added a soft downward shadow beneath the "Graphite Bubble".** `.chat-bubble-graphite` now carries a two-layer drop shadow offset below the bubble only (tight contact + wide blurred falloff), stronger in dark mode and subtle in light mode, in `src/app/globals.css`.
+  no doc change — visual shadow tweak only.
+
+- **test(evaluation): heavy evaluation-gate tests pass with sufficient timeout; full Python coverage green in isolated batches.** `test_evaluation_cli_gate.py::test_cli_smoke` runs all 335 tier-0 evaluation tasks and passed in **294.03s (4:54)**; `::test_offline_gate_passes` runs the full 347-task built-in suite and passed in **290.70s (4:50)**; the other 7 tests in that file passed in 9.37s. Combined with the 1,314/1,323 files completed in isolated batch runs and the individual reruns (`test_delegation_benchmark.py` 32 passed after the guardrail-aware fix, `test_alpha101_complete.py` 106 passed, `test_analysis_kernel.py` 13 passed), every `python/tests/test_*.py` file has been exercised green. `npx tsc --noEmit` now reports only generated Next build artifacts (`.next/types/validator.ts`, `.next-dev/types/validator.ts`: TS2344 `LayoutRoutes` constraint from multiple concurrently built `.next*` type dirs); no source TypeScript files were changed in this pass and the earlier source-clean tsc run was before those build artifacts were refreshed.
+  no doc change — test/CI verification and generated-build-artifact note only.
+
+- **fix(evaluation): delegate benchmark no longer trips the W3.2 tool-loop guardrail.** `python/harness/evaluation/delegate_benchmark.py` simulated the single variant with three identical `bench_step` calls (same name + args + result), which the default `HARNESS_TOOL_GUARDRAILS=halt` now stops as `identical_call`, leaving coverage at 0.0. Each simulated step now passes its step index (`{"step": N}`) and the benchmark tool schema accepts it, modelling N distinct work items; `test_delegation_benchmark.py`, `test_tool_guardrails.py`, `test_parallel_tools.py`, and `test_size_budget.py` pass (32 passed).
+  no doc change — benchmark simulation fix only; runtime guardrail behaviour and contracts are unchanged.
+
+- **fix(bots): live scheduled GX-1 cycle now stays on its signal brief and stops after posting.** Added `action.config.stopAfterTools` (matched on direct tools and `tool_invoke` inner targets) passed via `input.context.stopAfterTools`; `graph.py` finalizes the next model step without tools once such a tool result lands, preventing post-post drift into strategy/backtest work. GX-1 also has an operator-QA scope lock (broker_bars → one tool_code → conversation_list → one conversation_post → stop; no strategy-engine/quant tools). Live scheduled verification after reload: `autorun_0be94bb2e9d34c3b` (22:13:07→22:15:41 UTC, 9 steps / 11 tool calls, cap 24) called `conversation_post` once, wrote the BUY line to `eclipse-gold-room` at 22:15:17 UTC, and finalized concisely with only the signal + preflight blockers — no registry/backtest drift. Re-pinned `graph.py` 3082→3098; tests in `test_automation_limits.py`. Full Python suite was run in isolated batches: 1,314/1,323 files completed in the parallel batch pass, the remaining evaluation files were run individually (8 passed; `test_evaluation_cli_gate.py::test_cli_smoke` runs all 335 tier-0 eval tasks and exceeds the per-file timeout; `test_delegation_benchmark.py::test_the_benchmark_runs_both_variants_and_reports_a_verdict` fails on the unrelated tool-loop guard; `test_analysis_kernel.py` and `test_alpha101_complete.py` pass in isolation).
+  docs updated: `docs/harness/automation-engine.md`.
+
+- **feat(desktop): added Eclipse Browser, a native in-app browser tab.** Each browser tab is a normal `DesktopTab` (`page: 'browser'`, persisted `browserUrl`/`browserTitle`) rendered by a glass React toolbar (`src/components/screens/browser/browser-screen.tsx`) over a Rust-owned Tauri child webview (`desktop/src-tauri/src/browser.rs`, multiwebview `unstable`, worker-thread command queue, `be-browser`/`be-browser-state` core events). Adds back/forward/reload-stop, URL-or-search address bar (`src/lib/browser/url.ts`), open-in-system-browser, blocked-Google-sign-in banner, new-tab handling for `window.open`, intercepted Downloads, http(s)-only policy without credentials, deny-by-default permissions, no capability entry/init script for remote content, and bounds/overlay visibility coordination so existing dialogs/menus are never covered by the native view. Registered in sidebar, palette, deep links and i18n; tab-strip title and close cleanup wired. Tests: `url.test.ts`, `tabs.test.ts`, Rust `browser::tests` (4). `docs/native-browser.md`, `ADR-090`.
+  docs updated: `docs/native-browser.md`, `docs/NAVIGATION.md`, `docs/DECISIONS.md`, `skills/ARCHITECT.md`.
+
+- **docs: added the separate Eclipse Component Studio planning package (research + implementation plan only; no app code and no Eclipse source changes).** New `eclipse-component-studio/` covers the visual-editor landscape, the Eclipse UI/design-system profile ECS must understand, the planned standalone Tauri 2 + fixture-preview architecture, inspection/editing, live preview, deterministic OpenCode handoff codegen, phases, tests and risks. Eclipse remains untouched; ECS is read-only against this repository.
+  docs updated: `docs/NAVIGATION.md`.
+
+- **feat(chat): added the "Graphite Tile" response-metric preset so stat/metric/gauge cards read darker and cleaner.** New `.graphite-tile` style in `src/app/globals.css` (matte `#1f1f1f` dark fill, hairline border, light-mode tint fallback) replaces the washed-out `glass-card`/`glass-card-subtle` fill on `MetricGridBlock` (`blocks.tsx`), `StatHeroBlock` and `GaugeBlock` (`visual-blocks.tsx`). It is the sibling of Graphite Bubble but stays independent of the user's Prompt-bubble color setting.
+  no doc change — visual preset for response tiles only; block contracts unchanged.
+
+- **feat(chat): added the "Graphite Bubble" user-prompt preset and stopped prompts spanning the full transcript column.** New `.chat-bubble-graphite` style in `src/app/globals.css` (matte graphite `#262626` dark fill, hairline light border, 16px radius, warm-white text) applied across `chat-history.tsx`, `bot-chat-bubble.tsx` and `group-bubble.tsx`; the ChatHistory bubble is capped at `max-w-[88%] md:max-w-[78%]` with slightly roomier padding/type, and the dark default prompt-bubble fill moved from `#2e2e2e` to `#262626` in `backgrounds.ts`, the settings fallback and its test.
+  no doc change — visual preset and default color only; the prompt-bubble settings contract is unchanged.
+
+- **fix(bots): stopped prior-run digest drift on self-contained GX bots.** Scheduled runs prepend the last 3 completed outputs as "continuity"; after an old GX-1 run wandered into registry/backtest reports, every following run replayed that topic instead of its signal brief. `automation/dispatcher.py` now honors `action.config.handoffDigest: false` (default true), and GX-1..GX-4 (`v6`/`v5`/`v4`/`v4`) opt out while keeping their objectives, preflight findings, 24-step floor, and 24-call cap. Test: `test_bot_can_disable_the_prior_run_handoff_digest`.
+  docs updated: `docs/harness/automation-engine.md`.
+
+- **fix(bots): raised the four GX signal/audit bots' tool-call cap from 16 to 24 after live scheduled runs exhausted 16 before posting.** Live verification after the restart: GX-1 posted its BUY line to `eclipse-gold-room` (`conversation_list` → `conversation_post`) in a manual cycle; the scheduled 21:14 cycle hit the 16-call cap while exploring the registry, so all four active GX bots were tuned to `maxToolCalls=24` (GX-1 v5, GX-2 v4, GX-3 v3, GX-4 v3) while keeping the 24-step floor and `RESOURCE_LIMIT_EXCEEDED` enforcement. RS ran its first scheduled 21:05 cycle in 8 steps / 25 calls and honestly reported `NO_SAMPLE` with no candidate patch. No order, mandate, tier, or approval was self-granted.
+  docs updated: `docs/harness/automation-engine.md`.
+
+- **fix(bots): live QA follow-up — room posting, computation survival, and bot step budget.** `conversations/tools.py` now includes each room's `id` and name in the model-facing `conversation_list` text (and the id in `conversation_get`), because the structured payload was invisible to the model and GX-1 could not address `Eclipse-Gold-Room`. `context/pruning.py` treats the bridge tools `tool_code` and `tool_invoke` as protected evidence: short computed results (EMA/RSI/ATR) survive intact and large bridged payloads are structurally compressed instead of masked to a placeholder, so a bot can state values it computed before a prune pass. `automation/dispatcher.py` keeps a 24-step floor when it installs the `maxToolCalls` cap override (the override had made the 8-step preset default explicit and cut GX-1 off mid-calculation). Live verified after runtime restart: GX-1 completed in 11 steps / 16 tool calls, called `conversation_list` -> `conversation_post`, and posted its XAUUSD signal to `eclipse-gold-room`; GX-3 completed in 8 steps / 12 calls with the cap enforced. Tests: `test_conversations.py`, `test_context_prune.py`, `test_automation_limits.py`.
+  docs updated: `docs/harness/automation-engine.md`.
+
+- **fix(bots): QA of the live bot fleet found and fixed ignored resource limits and chat-intent surface corruption of scheduled runs.** `automation/dispatcher.py` now resolves the agent and caps `maxToolCalls` from `limits.maxToolCalls` before dispatch (min with preset ceiling; `graph.py` no longer lets deep-quant chat widening bypass an explicit bot cap), sets `input.context.automationRun=true` + effective `automationMaxRuntimeS`, and records `DispatchResult.tool_calls`; `automation/engine.py` enforces the tightest of `execution.timeoutS`/`execution.maxRuntimeS`/`limits.maxRuntimeS` as the dispatch timeout and fails runs over `limits.maxToolCalls` with `RESOURCE_LIMIT_EXCEEDED`. `quant_intent.py`/`graph.py` skip chat trade/quant surface narrowing, quant protocol/completeness nudges, research auto-routing and response-mode planning for automation runs, so GX-1 can reach `conversation_post` and no longer gets pushed into backtests by its own brief/handoff digest. Live QA: GX-1 completed in 8 steps/12 tool calls (cap 16), GX-4 completed DATA_GREEN using broker-backed backtests in 15/15 calls; GX-1 v4 and GX-2 v3 pinned `maxToolCalls=16`; re-pinned `graph.py` 3074→3082, `quant_intent.py` 1581→1594, `memory_tools.py` 1355→1365 ratchets; created `test_automation_limits.py`. Live runtime was stopped by the desktop host during the pass; code is verified by tests and needs the desktop app reopened to resume scheduling. Tests: `test_automation_limits.py` (10), plus 498 passed across 38 bot/automation/trading/quant test files (one then-fixed SimpleNamespace regression in `test_trading_visuals.py`).
+  docs updated: `docs/harness/automation-engine.md`.
+
+- **feat(harness): promote `HARNESS_TOOL_GUARDRAILS` default from `warn` to `halt`.** Updated `python/harness/config/flags.py` and `python/harness/tool_guardrails.py` so identical-call loops, period-2–4 cycles, and 4-failure streaks halt deterministically by default instead of burning tokens (`warn`/`off` remain available via env). Tests: `test_tool_guardrails.py`, `test_flags.py`, `test_parallel_tools.py`, `test_tool_turn_resume.py`, `test_harness_sota_qa.py`, `conformance-gate.js` (28/28), `size-budget.js`.
+  no doc change — default flag promotion; guardrail contract and opt-out modes are unchanged.
+
+- **fix(tests): include boot-registered `CONVERSATION_TOOLS` in registry visibility and code-agent tool-boundary tests.** Added `register_conversation_tools` to `production_registry` in `python/tests/test_registry_visibility.py` and subtracted shared `CONVERSATION_TOOLS` in `python/tests/test_code_agent.py::test_code_agent_has_no_finance_tool`, resolving the 2 pre-existing failures from the full 1,321-file Python test suite (17/17 passed).
+  no doc change — test-only update to match the shipped conversations subsystem.
+
+- **feat(harness): SOTA harness QA upgrades — parallel read-only finance/retrieval/memory tools, head+tail tool truncation, RFC 7231 / ms `Retry-After` parsing, and size-budget re-pin.** Opted 28 pure read-only tools across `python/harness/finance_tools.py` (7), `python/harness/retrieval_tools.py` (11), and `python/harness/memory_tools.py` (10) into `parallel_safe=True` so `ToolTurn` runs contiguous multi-ticker/multi-source read batches concurrently instead of serially (mutating `memory` and sub-run `skill_invoke` remain serial). Upgraded `python/harness/tools.py::bound_tool_text` from head-only to 75% head + 25% tail preservation around the non-JSON truncation marker so trailing tracebacks, exit summaries, and table totals survive truncation. Extended `python/harness/retry_policy.py::retry_after_seconds` to parse `retry-after-ms` and RFC 7231 HTTP-date `Retry-After` headers (clamped to `[0, 60]s`). Re-pinned `scripts/size-budget.json` to the exact measured tree (618,287 lines; `.` 49,503; `quant` 31,176; `code` 24,834; `routers` 27,127; `mcp` 10,381) so `npm run check:size` passes. Tests: `python/tests/test_harness_sota_qa.py`, `python/tests/test_tool_output_bound.py`, `conformance-gate.js` (28/28), `slo-gate.js` (19/19), `size-budget.js`, `tsc --noEmit`.
+  no doc change — internal harness runtime improvements and size-budget re-pin; all public contracts, wire shapes, and architecture invariants are unchanged.
+
+- **fix(trading): XAUUSD strategy backtests/signals can use the connected broker's own bars when providers have no history.** `quant/datasets.py` now has an explicit broker-history fallback (`broker_dataset_for_ctx` / `dataset_with_broker_fallback`): only when the market-data gateway returns no series and no explicit operator dataSource was requested, and only for a broker connection that actually returns bars; results are labelled `BROKER_DATA_SOURCE` / `dataSource.kind=broker` and never proxied. `LiveStrategyService.broker_dataset` exposes the same window-filtered broker series used by live signals. Verified live: `run_backtest` on `xau-scalper-emarsi` v1.0.0 XAUUSD M5 completed (`exp_e76e31ec468d4228`, 499 broker bars) and `calculate_signals` produced a live short_entry from `broker:mt5`. Created draft `run_strategy` bot `auto_7b94852580d8429bb1b8` (`GX-Execution ? XAUUSD M5 Scalper`, shadow/L0, not active, no mandate or tier grant); strategy approval and demo-preparation/mandate remain operator actions. Tests: `test_quant_broker_source.py`; re-pinned `quant/tools.py` ratchet 1818?1827.
+  docs updated: `docs/trading.md`.
+
+- **refactor(harness): consolidated shared approval-wait and stream-cleanup primitives, and configured pytest-asyncio loop scope.** `run_watchdog.APPROVAL_EVENTS` now aliases `run_recovery.APPROVAL_WAIT_EVENTS` as a single source of truth; extracted `preserve_chunk_metadata` and `close_iterator_bounded` into `python/harness/model_stream.py` and reused both in `python/harness/model_runtime/streaming.py`; set `asyncio_default_fixture_loop_scope = function` in `python/pytest.ini` to silence the pytest-asyncio deprecation warning. Tests: `test_harness_qa_fixes.py`, `test_run_recovery.py`, `test_run_watchdog.py`, `test_size_budget.py`.
+  no doc change — internal deduplication and test config; all harness contracts are unchanged.
+
+- **fix(harness): QA fixes for orphan recovery logging, stream cleanup bounds, and event-sequence cache.** Added the missing `logging` / `log` definition in `python/harness/run_recovery.py` (preventing a `NameError` when recovery event appending fails) and aligned `APPROVAL_WAIT_EVENTS` with `run_watchdog.py` by including `clarification.requested`. Bounded `iterator.aclose()` with `await_bounded(..., 1.0)` in both `python/harness/model_runtime/streaming.py` and `python/harness/model_stream.py` so hung provider streams cannot hang cleanup or leak iterators; carried `last_with_tools`/`last_with_usage` forward in `_stream_normalized` and clamped `model.first_token_timeout` telemetry to the effective timeout in `ainvoke_streaming`. Switched `python/harness/event_sequence.py` `_CACHE` to `weakref.WeakKeyDictionary` so temporary stores can be garbage-collected, and emitted the resolved provider in `prompt.cache.degraded` (`python/harness/step.py`). Tests: `python/tests/test_harness_qa_fixes.py`, `test_run_recovery.py`.
+  no doc change — bug fixes and internal reliability improvements; all harness contracts and wire shapes are unchanged.
+
+- **fix(trading,bots): unblocked XAUUSD identity, surfaced unattended-execution blockers, and repaired the MT5 auto-start path.** `XAUUSD` now classifies as FX (`FX:XAUUSD`, spot gold/USD, `providerSymbols` yahoo `XAUUSD=X`, fx `XAUUSD`, stooq `xauusd`, mapping confidence 0.6) instead of falling through to equity/`SYMBOL_NOT_FOUND`; 4h history is aggregated from 1h and labelled Eclipse-aggregated, and a provider-empty history stays `DATA_NOT_AVAILABLE` distinct from an unknown symbol. The sidebar broker dialog now persists `autoLaunchTerminal` like Settings does, and the MT5 connection probe/attach path was verified after enabling it. Every bot run now carries deterministic runtime preflight findings (`automation/preflight.py`: `SIGNAL_ONLY_AGENT`, `EXECUTION_TIER_L0`, `NO_ACTIVE_MANDATE`, `TERMINAL_NOT_RUNNING`/`BROKER_UNAVAILABLE`, `NO_BROKER_CONNECTION`) in its prompt, stored output and delivery detail; a quiet marker cannot hide them, and `order_submit` refusals name `MANDATE_REQUIRED` explicitly. Automation validation now warns/fails with `ROOM_NOT_FOUND` for missing referenced rooms; the live `Eclipse-Gold-Room` room includes the GX/RS bots and GX-1..GX-4 objectives state they are signal/audit-only by design. Live state fixes: enabled `autoLaunchTerminal` on `brk_c45c08fda345` (terminal now connected) and labelled the four GX signal/audit bots; no mandate/tier was self-granted. Tests: `test_market_unit.py`, `test_market_gateway.py`, `test_automation_preflight.py`.
+  docs updated: `docs/trading.md`, `docs/harness/conversations.md`, `docs/NAVIGATION.md`.
+
+- **feat(conversations): persistent multi-bot group rooms backed by the team/A2A runtime.** Added `python/harness/conversations/` (Conversation, ordered ConversationMember, ordered/attributed ConversationMessage on `agent-memory.db`; `ConversationService`; `conversation_create|list|get|update|set_members|post|history|delete` tools on the default agent allowlist; `/conversations` operator-gated routes + Next proxy `/api/conversations/[[...path]]`). `conversation_create` with no member list / `allBots` resolves every current bot server-side; newly created bots appear as explicit `pendingBots` and never auto-join. Turn policy is explicit (`broadcast`, `routed`, `round_robin`); one post persists the operator message once and delegates each targeted member through `TeamService.run` -> A2A -> TaskScheduler -> `service.run`, with the room watcher folding real task outputs back into attributed messages and resuming pending turns on boot. Task requests forward the member's room conversation id; team budget depth now covers sibling fan-out. The Bots workspace group room now reads/writes the server store (legacy local rooms migrate once), replaces client-side per-member model calls with one server post, shows pending/joinable bots and pending bubbles, and exposes the policy selector; existing chat bubbles/avatars are reused. Tests: `python/tests/test_conversations.py`; groups-store/tsc pass.
+  docs updated: `docs/harness/conversations.md`, `docs/NAVIGATION.md`.
+
+- **feat(chat): `/yolo` mode auto-approves routine approval cards.** Added a per-chat `/yolo [on|off]` composer mode command (client handler in `mode-commands.ts`, spec `runtime.yolo-mode`, storage `yolo-mode.ts`). The chat routes forward `yoloMode: "on"` as `approvalMode: "yolo"` on the run; `graph.py` sets `ToolContext.yolo_mode` and still pauses, while `_await_then_reclaim` in `mcp/approvals.py` decides eligible pending rows immediately with `decidedBy="yolo"` and then runs the same single-use reclaim. Never auto-approved: hard/deny-class commands, the security/hardline floor, `money_guardrail` typed confirmations, `critical` risk requests (incl. `computer_finance`) and clarifications; trade approvals and `/terminal`/`/code` confirmations are separate. The client suppresses the card/alert for auto-approved routine requests on a YOLO-started run. Tests: `test_yolo_mode.py`, `yolo-mode.test.ts`, `mode-commands.test.ts`, `run-service.test.ts`, `chat/route.test.ts`.
+  docs updated: `docs/harness/slash-commands.md`, `docs/harness/security.md`. Also re-pinned `quant/tools.py` in `python/tests/test_size_budget.py` (1775 → 1818) to the measured HEAD size from 5e7498db (pre-existing shared-tree drift, unrelated to YOLO).
+
+- **style(desktop): boot splash background is `#0A0B0B`.** `desktop/ui/index.html` `--bg` changed from `#08080a` to `#0A0B0B`. no doc change — boot-splash color only; desktop shell contracts unchanged.
+
+- **feat(goals): a goal turn's subagent fan-out is visible in the goal card.** Goal turns run as background tasks, so their `delegate` events never reached the chat's stream and the goal card showed only a generic `delegate` tool row. `goal-activity.ts` now rebuilds the fan-out from the turn trace's persisted `delegation.*` events through the **same** `normalizeHarnessEvent` → `applyDelegationEvent` reducer the live chat uses; `GoalTurnActivity` carries `delegations`, `goal-transcript.ts` attaches them to the single goal card and keeps them when a verdict closes it, and the existing `ParallelAgentsPanel` renders each part's agent id, model, status and real tokens, the `best_of` winner and the dropped-claims count. When a turn finishes between polls and the verdict lands first, `goal-transcript-io.ts` attaches the fan-out to the closed card without reopening it. `delegation.progress` stays live-only (never persisted), so the polling card shows each part's started/terminal states, not per-tick activity; per-tick rows still need the turn run's SSE stream. Tests: `goal-activity.test.ts`, `goal-transcript.test.ts`, `goal-transcript-io.test.ts`.
+  docs updated: `docs/harness/autonomy.md`.
+
+- **fix(approvals): "Always allow" now truly stops the per-patch code-write card.** Every `workspace_patch_apply` in a coding session paused for a fresh single-use approval, and the card offered no "Always allow" at all — the authorizer already had a `code_write_session` branch but **nothing ever created that grant**, so the user was stuck clicking Allow once on every edit ("too many approvals"). The code-write approval seam moved to `python/harness/code/write_approvals.py` (so `code/tools.py` shrank to 1235, under its 1285 ratchet). The `code_write` `approval.requested` event now carries `grantPattern`/`grantLabel`, and the request records `grant_kind="code_write_session"`, `grant_pattern="workspace"`, `grant_scope=<workspaceId>` so the existing `remember_grant` path builds a real, revocable `StandingGrant`. The authorizer consults that grant **first** (before asking or consuming), so one "Always allow code writes in this workspace" covers every later patch in that workspace and nothing else; `patch.apply` → `policy.decide_write` still re-checks protected paths and the workspace binding, and single-use approvals are unchanged. Tests: `test_approval_pause.py::test_code_write_remember_creates_a_workspace_grant` (same-workspace repeat auto-admits, another workspace still asks).
+  docs updated: `docs/NAVIGATION.md` (standing-permissions row names the code-write grant, its module and authorizer).
+
+- **fix(sidebar): Eclipse Agent (ChatBot) is back at the top of every menu.** Moved `chat` to the first slot of `DEFAULT_SIDEBAR_SECTIONS` / `APP_NAV_SECTIONS` so the Agentic menu reads Eclipse Agent → Skills → Eclipse Memory → Artifacts and Terminal leads with it too. Untouched installs on the prior Dashboard-first order migrate to the new canonical order; custom orders are preserved. Tests: `config.test.ts`, `store.test.ts`. no doc change — navigation order/UX change, existing tab and API contracts unchanged.
+
+- **fix(harness): a long tool no longer freezes the answer, and a live tool is no longer killed as stalled.** Two compounding defects produced "stuck on 3 activity steps" with no output. (1) The five quant studies (`OptimizationEngine`, `WalkForwardEngine`, `MonteCarloEngine`, `SensitivityEngine`, `RobustnessEngine`) and `run_regime_monte_carlo` / `run_prop_firm_monte_carlo` ran **synchronously inside `async def` handlers**, so a parameter-perturbation Monte-Carlo (observed: 55s, and >6 min on larger grids) blocked the runtime event loop — SSE keep-alives stopped, the browser's 45s idle watchdog dropped the stream, and the UI froze on the last activity rows. They now run through the same `asyncio.to_thread` + wall-clock seam `_run_one` already used for a backtest (`HARNESS_QUANT_ANALYSIS_TIMEOUT_S`, default 600s). (2) A tool executing for longer than one model call emits no durable event, so `run_watchdog` failed the healthy run as `RUN_STALLED` mid-tool. `ToolTurn` now runs a 15s `tool.progress` heartbeat (`RunEmitter.keepalive`) while any tool is in flight: it touches `run_activity` and publishes a **transient** frame (no `id`/`seq`, never persisted) that keeps both the stall watchdog and the SSE idle watchdog satisfied. Tests: `test_run_watchdog.py` (keepalive keeps a tool run alive and writes nothing), `test_quant_tools.py`, `test_tool_turn_resume.py`.
+  docs updated: `docs/harness/architecture.md` (watchdog + emitter rows).
+
+- **fix(chat): every action stays visible while the agent works.** The live activity feed folded all but the newest three rows behind an "N earlier actions" line, so a run that was slow on a tool looked frozen on exactly "3 activity steps" even though the backend was still working. The fold is gone: while a run is live the feed shows the full action log (the header still names the current step and keeps the spinner). Tests: `activity-feed.test.tsx` (six live actions all render, no "earlier action" control).
+  no doc change — live-feed presentation fix; the event and activity contracts are unchanged.
+
+- **chore: repaired stray replacement characters and a crushed line in comments.** Four em dashes in comments (`src/app/globals.css` scrollbar notes, `src/lib/agent/events.ts` `response_plan` doc) had been saved as U+FFFD by an encoding round-trip, and an edit had joined the `capability_external`/`capability_adapter` `TOOL_LABELS` entries onto one line. Restored the intended text and formatting; no behaviour change.
+  no doc change — comments and formatting only.
+
+## 2026-12-13
+
+- **fix(chat): the transcript fills the pane again — no reading-measure cap.**
+  The readability pass capped chat surfaces at `max-w-[74ch]`. Left-aligned that pinned the answer to the left edge of a maximized window; centred it turned the answer, its chart and the activity log into a narrow strip with dead space beside it. Both were wrong for this app: **the pane is the column.** Prose, structured answers (charts/tables), the activity log and the message list now render `w-full`; inline anatomy/flow figures and the inline chart lost their `mx-auto max-w-*` caps too (focus/dialog views keep theirs). The widths now live in ONE place — `src/components/chat/chat-layout.ts` (`TRANSCRIPT_COLUMN`, `PROSE_MEASURE`, `STRUCTURED_MEASURE`, `TRANSCRIPT_ROW`, all full-width by construction) — and `chat-layout.test.ts` fails the build when a wide cap is added to a chat surface or a measure literal is re-typed instead of imported (centred dialog cards are an explicit, named exemption). `npx tsc --noEmit` + the chat suite (18 files / 81 tests) pass.
+  no doc change — layout/CSS fix and a code-level invariant guard; no contract, data shape or architecture change (the chat layout is described in code, not in a doc).
+
+- **fix(chat): the floating composer no longer covers the last chart, and reads as a panel, not a black box.**
+  The transcript keeps a `bottomInset` under the composer, but `chat-pane.tsx` hardcoded it to `132px`. The composer grows (goal bar, queued prompts, attachments, session row, voice mode), so a taller one sat **on top of** the end of the answer: with three or more chart blocks the last chart could not be scrolled clear of it, and the near-transparent `.glass-composer` fill plus its `0 24px 70px rgba(0,0,0,0.6)` drop shadow read as an opaque black rectangle over the chart. The pane now measures the composer with a `ResizeObserver` and feeds `height + 16` to `ChatHistory`'s `bottomInset`; `.glass-composer` uses a tighter shadow and a slightly stronger fill so it stays frosted without becoming a black slab. tsc + 181 chat/response tests pass.
+  no doc change — chat layout bug fix; the composer and chart contracts are unchanged.
+
+- **fix(charts): unreadable multi-unit charts, invisible rules, ignored stacking and legends.**
+  A chart that put a Sharpe ratio (~1.3) beside a max drawdown (~-70%) drew both on one linear axis, so the smaller series collapsed to a hairline at zero; two series whose magnitudes differ by 25x+ now split onto an overlaying right-hand axis in BOTH the live Plotly figure and the matplotlib PNG. The block's `unit`/`currency` now reach the value axis (a `%` drawdown is labelled, not bare numbers), `legend: false` is honoured, and `stacked`/`stackedBar` now set `barmode: "stack"` instead of silently rendering grouped bars. `smooth` lines ask Plotly for a spline, `rule` marks became real horizontal `layout.shapes` (they were emitted as an invisible `x=[None]` trace), and multip-series legends moved to the bottom of the figure below the rotated tick labels instead of on top of them. The ECharts bar widgets that still forced `scale: true` on a bar axis (the workspace `bar-chart`, the journal's daily-performance chart, the stock-intelligence bar) now include zero, so a bar is measured from its baseline again. Tests: `test_chart_figure.py` (stacked barmode, dual scale, rule shape, spline), `chart-spec.test.ts` (unit/currency/legend). 
+  docs updated: `docs/chart-engine.md` (spec fields + the two-scales rule).
+
+- **fix(chat): a run that outlives the one-shot endpoint is followed, not echoed as the answer.**
+  When the streaming path is unavailable the client falls back to `POST /api/harness/chat`, which stops waiting at its soft deadline (~150 s) and answers **202 `running`** with a notice plus a run id while the runtime keeps working. `chatOnce` (`src/lib/agent/registry.ts`) treated any 2xx body as the reply, so that notice was persisted and rendered as the assistant's answer ("This run is still working and has outlived the one-shot chat endpoint…"). It now detects `status: "running"` and polls the durable run via the existing `recoverRun` (remembering the run id, emitting a notice event), returning the real output. Tests: `registry.test.ts` (202 → polled answer).
+  no doc change — client fallback bug fix; the route contract (202 + run handle) is unchanged and already documented in code.
+
+- **fix(chat): a live run's narration reads as paragraphs, and activity rows name the real tool.**
+  Three defects made the working transcript look sloppy. (1) `RunManager.applyEvent` appended every `delta` to the turn text with no step boundary, so consecutive model steps welded together (`…in one pass.Now I'll create…`). A `planning` status or a tool boundary now arms `stepBreak`, and the next non-empty delta starts a `\n\n` paragraph; one continuous step is untouched. (2) Progressive disclosure routes calls through the lazy `tool_invoke` dispatcher, and `normalizeHarnessEvent` labeled from `payload.name`, so every row read **"Using tool invoke"**. `resolvedToolName` now prefers the already-emitted `invokedTool` (on both `tool.requested` and `tool.completed`/`tool.failed`) and `TOOL_LABELS` gained honest fallbacks for `tool_search`/`tool_invoke`. (3) Interim narration rendered as full-width answer prose. It now renders in `PlanningNote` — a bounded (`max-h`, 74ch), secondary-tone, collapsible surface — and assistant prose is capped at a 74ch measure in `AssistantContent`. In the feed, older rows fold behind an "N earlier actions" line while a run is live, completed rows are dimmed, and durations sit in a fixed right-aligned column. Tests: `events.test.ts` (dispatcher resolution on start and end), `run-manager.test.ts` (paragraph boundary, continuous step).
+  no doc change — presentation and label-resolution fixes; architecture, data shapes and the documented event contract are unchanged.
+
+- **fix(chat): a finished run no longer shows "Something went wrong — The run failed." over its answer.**
+  Two defects compounded. (1) The runtime's closing frames (`INCOMPLETE_STREAM`, `RUN_STALLED`, `RUN_ORPHANED`) carry a **flat** `{ code, message }` payload, but `normalizeHarnessEvent` (`src/lib/agent/events.ts`) and the workspace normalizer (`src/lib/agent-workspace/normalize.ts`) read only `payload.error.{code,message}`, so every one of those collapsed to a bare "The run failed." with no code. Both now accept the nested and flat shapes and keep the real reason. (2) `iter_run_events` (`python/harness/run_stream.py`) synthesized that closing `run.failed` whenever the stream ended without having seen a terminal frame — including when the bus sentinel or the `is_active` flip won the race with the replay **after the run had already completed**. It now forwards the durable terminal frame from the trace instead of a synthetic failure. `RunManager`'s `final` case also clears a stale `error`/`status: 'error'` when the authoritative `client.final` reports the run did not fail. Tests: `events.test.ts`, `agent-workspace.test.ts`, `run-manager.test.ts`, `test_run_stream_close.py`.
+  no doc change — bug fixes to event parsing and stream closing; the documented event contract is unchanged.
+
+- **feat(goals): a capped goal ends with a report, and the goal's answer is visible.**
+  OpenCode spends its last step on a forced text-only answer; Eclipse now spends one **non-counted report turn** before the block. When `usedTurns >= maxTurns` and the turn still says `continue`, `GoalRuntime._apply` queues a `wrapUp` task whose brief is "FINAL REPORT — do not start new work" with `maxSteps=2`, so the runtime's existing `finalizing` path (tools unbound on the last step) produces a handoff; the report turn cannot consume the budget, runs at most once (`contract.wrapUpDone`), skips gates and the judge, and its verdict is forced `blocked`. `HARNESS_GOAL_WRAPUP=off` restores the immediate block. The turn's answer is now persisted on `GoalVerdict` (`output`, `outputRecorded`, `truncated`; migration `2026-12-13-008-goal-verdict-output`, bounded to 20 000 chars) and returned by `GET /goals/{id}/verdicts?includeOutput=1`; the default list stays lean for the 5 s strip poll. The chat card renders the answer beneath the verdict (first 12 000 chars) with the durable `reportArtifact` link and a cut-off label; `/goal show` prints the latest output. The per-turn brief moved to `python/harness/goals/briefing.py` to keep `goal_runtime.py` under its size ratchet, and `tasks/bootstrap.py` honours `metadata.maxSteps`. Tests: `test_w4_autonomy.py` (report turn, failed report, flag off, verdict output), `goal-transcript.test.ts`, `command-handlers-autonomy.test.ts`.
+  docs updated: `docs/harness/autonomy.md`, `.env.example`.
+
+- **fix(chat): split view panes now fill their slots; the splitter is grabbable.**
+  Each pane `<section>` in `chat-split-host.tsx` was missing `flex-1 h-full w-full`, so it sized to its content: a `ChatPane` (itself `w-full h-full`) either overflowed its half or collapsed, and the 1px divider was nearly impossible to grab. Panes now stretch inside their row/column wrappers (also `h-full`/`w-full` in columns/rows/grid) and the divider is a 7px hit strip with a centred 1px line. Added `src/components/chat/chat-split-host.test.tsx` to pin one section per pane, the stretch classes, the splitter count and the grid's 3-pane span.
+  docs updated: `docs/split-view.md` (testing list).
+
+- **fix(commands): `/goal` (and every free-text command) no longer fails on an apostrophe.**
+  The command audit showed 10 `/goal` attempts today rejected as `invalid` with `UNTERMINATED_QUOTE` in 0–1 ms — before the handler ran. `tokenizeArgs` (`src/lib/harness/commands/command-parser.ts`) treated every `'` as the opener of a quoted segment, so a natural objective like `/goal don't break the user's session` opened a quote that was never closed and the whole command was refused. A single quote now delimits only when it OPENS a token and a closing `'` actually follows; otherwise it is a literal apostrophe (`'em` stays literal too). Double-quote behaviour is unchanged. Tests: `command-parser.test.ts` (apostrophes in words, a closed `'a b'` segment, and `/goal don't …` binding).
+  no doc change — parser bug fix; the documented command/flag contract is unchanged.
+
+- **fix(desktop): tab bar no longer crashes the shell with React error #310.**
+  Splitting the chat added an Escape-key `useEffect` for the tab context menu **after** `if (!desktop) return null;` in `src/components/layout/desktop-tab-bar.tsx`. The first render returned before that hook and the first desktop render called it, so React saw a larger hook list than the previous render ("Minified React error #310" / "Rendered more hooks than during the previous render") and the error boundary showed "Something went wrong". The effect is now declared above the early return. Verified `eslint` (`react-hooks/rules-of-hooks`) is clean across every source file changed by the split-view work.
+  no doc change — hook-order bug fix; no contract change.
+
+- **feat(chat): split view — 1, 2 (columns/rows) or up to 4 (grid) chat panes in the desktop shell.**
+  The tab strip is now store-backed (`src/lib/desktop/tab-store.ts`) and supports Ctrl/Cmd-click and Shift-click multi-select plus a **right-click tab menu** for split actions; the pure layout rules (`src/lib/desktop/split-layout.ts`) handle split/focus/assign/remove/reconcile/restore and persist under `be_desktop_split_v1`. The chat surface was extracted into `src/components/chat/chat-pane.tsx` (per-conversation run, session, queue, project binding, quote/fork, goal watch and composer) and laid out by `src/components/chat/chat-split-host.tsx`; `stock-chat.tsx` now derives messages per conversation and starts turns through `runManager.start`, so a background pane streams without stealing the focused pane's workspace. Split is chat-only; non-chat panes are demoted and navigating away from Chat exits it.
+  docs updated: `docs/split-view.md` (new), `docs/ARCHITECTURE.md`, `docs/NAVIGATION.md`, `docs/DECISIONS.md` + `skills/ARCHITECT.md` (ADR-089). Tests: `src/lib/desktop/split-layout.test.ts`; updated `src/components/chat/effort-control.test.ts`.
+
+- **fix(chat): paint the interactive app's canvas from the host theme, and turn the `</>` source view into a real editor.**
+  Sandboxed `srcdoc` frames do not inherit the parent's paint, so an `interactive` block that paints only an inner panel (as the risk-calculator emit does — `.rc{background:var(--bg)}` with a transparent `body`) showed a 12px **white gutter** around the app. The host now reads the page's `--background` into `InteractiveContext.surface` (`src/lib/interactive/host-context.ts`, shared with the streaming preview), and the composer sets it on `<html>` as `--eclipse-surface` (app rules still override). The `</>` button no longer dumps the composed document into a `<pre>`: it opens HTML/CSS/JS tabs in a lazy-loaded Monaco editor (`components/response/interactive-source-editor.tsx`) with **Apply** (Ctrl/Cmd+Enter) re-running the app through the same composer/sandbox, Reset to the model's version, and a debounced per-card `localStorage` draft flagged "Edited locally".
+  docs updated: `docs/interactive-response-engine.md`.
+
+- **fix(charts,sessions): prevent multi-panel/legend overlap, fix chart zoom, and stop truncating interactive/chart responses at 8k chars.**
+  `python/harness/charts/plotly_figure.py` now assigns non-overlapping vertical `domain` slices per panel in `_scene_layout`, anchors each panel's axes, hides interior x-tick labels, renders `panel.title` as paper-referenced annotations, places legends horizontally below the plot so they never collide with right-side heatmap colorbars, enables `title.automargin`, and reserves right margin for colorbars. `src/components/charts/plotly-chart.tsx` restores `overflow-hidden` on the chart container and fixes `zoomBy` (preserving reversed-axis direction, skipping matched axes, and setting `autorange: false`). `src/components/response/response-chart.tsx` scales inline height for multi-panel scenes. `python/harness/persistence.py` and `python/harness/session_index.py` raise the `SessionMessage` content cap from 8,000/16,000 to 65,536 chars so long `eclipse-response` chart/interactive blocks are no longer truncated mid-JSON.
+  no doc change — bug fixes to chart layout, zoom controls, and session message truncation; contracts unchanged.
+
+- **fix(harness): mark `tool_code` as `long_running=True` so its 120–300s budget is not clamped to 30s.**
+  `code_mode.py` declared `timeout_ms=310_000` and managed its own internal deadline, but omitted `long_running=True`, causing `effective_timeout_ms()` in `tools.py` to clamp every `tool_code` call to `DEFAULT_TOOL_CEILING_MS` (30s) and trigger 36 `TOOL_TIMEOUT` failures today (191 total).
+  no doc change — one-flag bug fix aligning runtime enforcement with the tool's declared budget.
+
+- **fix(harness): prevent watchdog false-positive `RUN_STALLED` on live streams and bound `code_get_project_structure`.**
+  `model_stream.py` now emits a durable `model.heartbeat` event every 60s (`STREAM_HEARTBEAT_INTERVAL_S`) while chunks are actively arriving, keeping `HarnessEvent` fresh so `run_watchdog.py` does not kill live reasoning/streaming turns at 360s while `model.delta` remains transient. `code/intel/project.py` (`ProjectAnalyzer._walk_top` / `structure`) now skips dot-directories and relative `IGNORED_DIRS` paths (e.g., `scripts/vendor`), hoists the language-detector import out of the per-file loop, and enforces a 5s wall-clock budget.
+  no doc change — internal reliability and performance fix; wire contracts unchanged.
+
+- **perf(harness): eliminate repo-map setup timeouts and tool-disclosure step explosion.**
+  `repo_map.py` now skips binary/database/asset suffixes before opening files during the directory walk, and `graph_context.py` caches large-repo maps (>100 files) for 60s so consecutive runs do not burn ~7.5s hitting `code.repo_map_timeout`. `models.py` declares 128k context windows for `opencode-go` models (`deepseek-v4`, `kimi-k3`, `qwen3`, `glm-5`, `nemotron-3`) and `tool_disclosure.py` raises `TIER2_TOKENS` (2k→4k), `TIER1_TOKENS` (4k→6k), and `BOUND_SCHEMA_BUDGET_TOKENS` / `ABSOLUTE_SCHEMA_BUDGET_TOKENS` (20k→24k) so hidden tools stay named in Tier 2 instead of collapsing to Tier 3 domain counts and triggering 10+ blind `tool_search`/`load_tool_schema` round-trips.
+  no doc change — internal performance tuning; contracts and flags unchanged.
+
+- **docs(desktop): splash changes need a shell rebuild, not a payload refresh.**
+  `desktop/ui/index.html` is embedded via `include_str!`, so `desktop:refresh` kept launching the 2026-11-26 shell and showed the old splash. Documented the rebuild-and-replace sequence in `docs/environments.md` and rebuilt/reinstalled the shell here (`npm run desktop:build` → copy over `%LOCALAPPDATA%\Programs\BlackEclipse\Black Eclipse.exe` → `desktop:refresh -- --no-build`).
+  docs updated: `docs/environments.md`.
+
+- **style(chat): removed the generated-capability offer card from the transcript.**
+  `chat-history.tsx` no longer renders `CapabilityCard`, and `capability-card.tsx` + its test were deleted. `Message.capabilityBuild` is still mapped and persisted, so the runtime's one-sentence "no dead ends" ask remains in the answer and offers stay workable in Capability Studio's gaps queue — only the in-chat need/surface/kind block and the `Run with write access · Show plan · Not now` actions are gone.
+  docs updated: `docs/harness/no-dead-ends.md`, `docs/harness/capability-builder.md`, `docs/interactive-response-engine.md`, `docs/NAVIGATION.md`.
+
+- **chore(ci): re-pinned the harness size budget, refreshed the tool registry, and re-synced the branch with `main`.**
+  The self-development phases pushed `python/harness/code` to 24760 (+313) and the total to 615237 (+560), so `scripts/size-budget.json` and the per-file ratchets (`code/execution.py` 1211→1214 for the Plotly figure pass-through, `plugins/manager.py` 1611→1614 for the live `set_config` context rebuild) were re-pinned deliberately, not padded. `docs/harness/tool-registry.json` was regenerated (`npm run eval:registry`) for the notebook tool's Plotly prompt change, and `origin/main` was merged back in with `-X ours` to clear the merge-base guard (ADR-088).
+  no doc change — budget and generated-manifest housekeeping; the ceilings are the measured values.
+
+- **style(chat): removed the quote chip and the response export/save action row.**
+  Dropped the Quote button from the user-prompt hover row (`Copy · Quote · Fork · Edit`) — selection and artifact quoting still work — and removed the per-response chip row (`JSON · Read aloud · MD · PDF · Save · Open in Canvas`) by deleting `response-actions.tsx`, its `ResponseView` render and the now-meaningless `showActions` prop (call sites in `visual-editor.tsx` / `canvas-viewer.tsx` updated). Canvas still opens from the assistant message's `Open in Canvas` and the Artifact Center; in-chat JSON/MD/PDF export and artifact-save are gone.
+  docs updated: `docs/canvas.md`, `docs/NAVIGATION.md`, `docs/interactive-response-engine.md`.
+
+- **revert(desktop-splash): back to the black page with the charcoal orb core.**
+  Undid the charcoal-page/black-orb experiment: `--bg` restored to `#08080a` and the orbit core back to `#34363b → #1a1b1e` with the 12% rim. Nothing else moved — 380px aurora band, 0.85/s drift, spinner-only mark all unchanged.
+  no doc change — colour rollback in `desktop/ui/index.html`.
+
+- **style(desktop-splash): charcoal page with a black orb core.**
+  Inverted the contrast pairing: `--bg` `#08080a` → `#121316` (charcoal), and the orbit core back to near-black `#101114 → #000` with a 10% rim, so the eclipse reads as a dark disc on the charcoal page. Requires the aurora mask/fades to still read — verified in both booting and unavailable states.
+  no doc change — `desktop/ui/index.html` colour tuning only.
+
+- **style(desktop-splash): stretch the aurora and lift the orb core off pure black.**
+  Aurora band 300px → 380px and `uNoiseScale` 1.5 → 1.2 so the ribbons read wider; the orbit core moved from near-black `#1c1c20→#050506` to charcoal `#34363b→#1a1b1e` with a brighter rim, since the dark core disappeared against the black page.
+  no doc change — decorative tuning in `desktop/ui/index.html`.
+
+- **style(desktop-splash): calm the aurora to a slow, smooth glide.**
+  Clock 2.4 → 0.85/s (≈0.7× the app's neutral 1.2) and amplitude 1.6 → 1.45, so the 300px band drifts gently instead of sweeping. Still always animating (no reduced-motion freeze), same shader/palette/mask.
+  no doc change — timing/amplitude only in `desktop/ui/index.html`.
+
+- **fix(desktop-splash): aurora was frozen by prefers-reduced-motion; wider band, faster flow.**
+  The splash honoured the OS reduced-motion setting by rendering a single frame, so on machines with Windows animations off the ribbon never moved (two captures 1.2 s apart differed by 0.00/255). It now always animates, the band is 300px instead of 224px, `uNoiseScale` dropped 2.0 → 1.5 for broader ribbons, and the clock is 2.4/s (2× the app's neutral 1.2) so the drift is immediately visible. Verified with a pixel diff of 10.5/255 mean, 73/255 max over the top band.
+  no doc change — decorative timing/geometry in `desktop/ui/index.html`; states, events and the brand-mark contract are unchanged.
+
+- **style(desktop-splash): slower aurora drift (~0.45x the app's neutral clock).**
+  The splash aurora now advances `uTime` at 0.55/s instead of the app's 1.2/s, so the boot glow keeps flowing on its own but settles rather than reading as a live market ribbon. Same shader, palette, band geometry and mask; only the clock changed.
+  no doc change — timing tweak in `desktop/ui/index.html`, no contract or behaviour change.
+
+- **feat(desktop-splash): aurora backdrop behind the boot screen.**
+  Added a `<canvas id="aurora">` running a trimmed WebGL port of `src/components/ui/Aurora.tsx` (ribbon field, neutral palette `#3d9e63`/`#02170f`, amplitude 1.2, blend 0.95, noise 2.0), masked to fade out before the copy with the CSS radial wash kept beneath as the no-WebGL fallback; reduced motion renders one frame. The splash shows the same ambient glow as the app instead of a flat static wash.
+  no doc change — decorative background in `desktop/ui/index.html`; boot states, events and the inlined brand-mark contract are unchanged.
+
+- **style(desktop-splash): borderless boot screen and a single spinner mark (reverses the failure-state logo swap).**
+  `desktop/ui/index.html`: `.card` lost its translucent tint, border, backdrop-blur and drop shadow so the mark/status/bar sit directly on the page, and the offline state now keeps the orbiting spinner instead of swapping in the static inlined logo (the SVG stays in the markup for the Rust contract test). Updated `desktop/README.md` to say the failed-navigation splash renders the spinner mark.
+  docs updated: `desktop/README.md` (splash branding description); no canonical `docs/` change — presentation only, boot behavior and event contract unchanged.
+
+- **chore(preview): standalone `GlobalLoader` boot-screen preview for demoing the loader in a browser tab.**
+  Added an untracked `.preview/eclipse-loading.html` replicating `AsciiProgress`/`DotGrid` (plus↔X 5×5 grid, guaranteed 1→100 count-up over 900 ms) exactly as `src/components/ui/global-loader.tsx` renders it. Throwaway artifact, not shipped.
+  no doc change — presentational preview of an unchanged loader, no contract or behavior touched.
+
+- **feat(self-edit,kernel): add `eclipse_diagnostics`, scoped `verify_loop`, and wire `AgentLoopService` on `KernelRuntime`.**
+  Added secret-redacted `DiagnosticsBuffer` and read-only `eclipse_diagnostics` in `python/harness/code/diagnostics.py`, scoped worktree verification & bounded 3-attempt Red→Green `run_verify_loop` in `python/harness/code/verify_loop.py`, and wired `AgentLoopService` (`agent_loop`) into `KernelRuntime.configure()`/`reset()` in `python/harness/kernel/services/runtime.py` with tests in `python/tests/test_self_hosted_dev.py`.
+  no doc change — additive runtime tooling aligned with `docs/harness/self-editing-harness-plan.md` and `docs/harness/plugin-kernel-plan.md`.
+
+- **feat(self-edit,kernel,studio): Phases 1–4 self-development upgrades (Creator Mode `/create`, Dev preview/refresh, `dynamic_*` tools, declarative UI slots, `AgentLoopService`, `set_config` propagation, and Operator Studio).**
+  Added `/create` (Creator Mode) in `src/lib/harness/commands/command-registry.ts`, approval-gated `dynamic_*` tools in `python/harness/dynamic/tools.py`, `previewChannelAvailable` in `python/harness/code/selfhost.py`, front-door desktop preview/refresh routes (`/api/harness/desktop/preview`, `/api/harness/desktop/refresh`) wired into `PromoteChange`, expanded `UISlotService` (`workbench.panel`, `chat.block`, `dispatch_action`) with `KernelSlotRenderer`, fixed live `set_config` propagation in `PluginManager`, added the replaceable `AgentLoopService` seam (`python/harness/kernel/services/agent_loop.py`), and added the frosted-glass `StudioScreen` (`src/components/screens/studio/studio-screen.tsx`) with tests in `python/tests/test_self_develop_phases.py`.
+  no doc change — additive implementation aligned with `docs/harness/plugin-kernel-plan.md` and `docs/harness/self-editing-harness-plan.md`.
+
+- **feat(workbench,notebook,charts): dock Notebook in right Workbench sidebar, clean Jupyter cell design + quant tools, and fix Plotly congestion/zoom/duplicate chart.**
+  Registered `'notebook'` as a first-class Workbench view (`NotebookPanel`) bridged via `notebook-workbench-bridge.ts` and removed the floating `NotebookDrawer` portal. Stripped inner-cell glass in `NotebookCellView` for crisp dark Jupyter styling and added quant tools (Clear Outputs, Export `.ipynb`, Collapse/Expand All, Duplicate Cell, Insert Below, Copy Code, Kernel status). Removed the duplicate `<NotebookCellView>` inside `ResponseChart`, eliminated background PNG overlays behind live Plotly figures, waited for `host.clientWidth > 0` before `Plotly.newPlot`, enabled `automargin: true` and native Plotly hover modebar (`dragmode: 'zoom'`, `scrollZoom: false`), and fixed `resetView` to use `autorange: true` + `Plots.resize()`.
+  no doc change — UI layout, notebook tooling, and chart interaction fixes keeping existing contracts intact.
+
+- **fix(chat): switching tabs can no longer wipe a live turn's activity.**
+  A streaming turn was persisted only at start and at the end, so the copy a tab
+  switch re-read (local cache / server transcript) was still the bare `queued`
+  placeholder; the merge then preferred it on a content tie and the transcript
+  collapsed back to "Preparing analysis" with every step gone. `messagePreferred`
+  now ranks progress first (more `activities`, then the more advanced status:
+  queued → planning → tool_running → streaming) before content length, and the
+  shell persists a streaming turn on every status/activity change (tokens at
+  most every 2s) so the stored copy never lags far behind.
+  docs updated: `docs/harness/multi-session-concurrency.md`.
+
+- **style(chat): dot-grid working loader, red stop control, rounder sidebar.**
+  The activity-feed header spinner is the moving plus/X `DotGrid`; the composer's
+  stop control paints its bars red (`text-rose-400`); sidebar nav rows and the
+  title-bar sidebar toggle use a pill/circular hover instead of square corners.
+  no doc change — styling only.
+
+- **fix(charts,notebook): authentic `plotly_dark` colorway & `RdBu` scale, `ResizeObserver` on `PlotlyChart`, and smooth `NotebookDrawer` scrolling.**
+  Replaced neon pastel `SERIES_COLORS` and red-green heatmap endpoints in `python/harness/charts/theme.py` & `plotly_figure.py` with the authentic Plotly `plotly_dark` colorway, `#111318` dark plot surface, and scientific `RdBu` colorscale. Hardened `PlotlyChart` with a `ResizeObserver`, immediate draw on visibility, and a dark loading spinner. Fixed `NotebookDrawer` scroll freezing by setting `scrollbar.alwaysConsumeMouseWheel: false` on Monaco Editor, adding `min-h-0 overflow-hidden` / `overscroll-contain` flex scroll constraints, locking body scroll, and closing on `Escape`.
+  no doc change — visual polish and UI bug fixes keeping contracts intact.
+
+- **fix(charts,notebook): drop PNG fallback on live Plotly `ResponseChart` and mount `NotebookButton` in chat.**
+  Updated `ResponseChart` to pass `preserveColors` and omit `fallbackSrc` whenever live Plotly JSON is present (eliminating static PNG flashes), and mounted `NotebookButton` beside `ProjectChip` in `stock-chat.tsx` so users can open the notebook drawer from any conversation.
+  no doc change — UI polish keeping existing contracts intact.
+
+- **fix(notebook): capture `stdout` (`print(...)`) and `result = fig` Plotly figures in the Python kernel.**
+  QA audit found two gaps for quant workflows: printed `stdout` was discarded on successful cell runs, and assigning `result = fig` without calling `fig.show()` serialized the Plotly figure as a string instead of a live chart. Updated `python/harness/code/kernel.py` to capture both and added an end-to-end Plotly (`go.Contour` + `go.Scatter` + `fig.show()` + `print`) kernel test in `python/tests/test_notebook_kernel.py`.
+  no doc change — internal kernel QA fix with no contract change.
+
+- **fix(chat): smooth transcript scrolling (no per-scroll re-render, eased wheel).**
+  The custom scroll thumb was React state, so every wheel tick re-rendered the
+  whole message tree (the main jank source); it is now positioned imperatively
+  one frame at a time (rAF-coalesced) and `atBottom` only re-renders when it
+  actually flips. The wheel forwarder (`use-forward-wheel-scroll.ts`) now
+  accumulates deltas into a target and eases the viewport toward it per frame
+  instead of snapping `scrollTop` by a raw notch (honors
+  `prefers-reduced-motion`), and the transcript disables scroll anchoring so
+  streaming layout changes cannot fight auto-follow.
+  no doc change — perf/UX fix, no contract or architecture change.
+
+- **test(charts): align `apply-palette.test.ts` with the preserve-author-colours contract.**
+  Three assertions still expected the pre-change behaviour (overwriting authored
+  line colours, heatmap colorscales and fill colours), so they failed against
+  today's `applyChartPalette`. They now cover the ramp for uncoloured traces plus
+  explicit-colour/colorscale preservation.
+  no doc change — test-only realignment of stale assertions.
+
+- **fix(notebook,charts): openable NotebookDrawer, Jupyter-style live Plotly cell outputs, and authentic Plotly colorscales.**
+  Added a frosted-glass `NotebookDrawer` inside `NotebookProvider` and fixed `open()` to set `isOpen(true)` so "Open in Notebook" and "Edit in Notebook" actually open the conversation notebook. Added `"plotly"` to `NOTEBOOK_IMPORTS` and `SANDBOX_QUANT_ALLOWLIST`, hooked `fig.show()` in the Python kernel with `plotly_dark` default template to capture live Plotly JSON (`__plotly_figures__`), updated `applyChartPalette` to preserve author-specified Plotly colorscales/colors, added `preserveColors` to `PlotlyChart`, upgraded `NotebookCellView` to render live interactive Plotly charts below the code cell with a Hide/Show Code toggle, and enabled auto-run for `InlinePythonCell`.
+  no doc change — bug fix and UI/UX enhancement keeping existing notebook and chart contracts intact.
+
+- **fix(shell): desktop tabs share one width instead of sizing to their label.**
+  Tabs are now `flex-1 basis-0` with the existing 220px cap and 88/64px floors,
+  so every tab in the strip is the same width — each new tab narrows the rest
+  equally, and the row scrolls once all tabs hit their floor. A long session
+  title no longer produces a wide tab beside a thin one.
+  no doc change — layout-only fix with no contract change.
+
+- **fix(data-sources): make the London Strategic Edge preset connect and live with the other providers.**
+  LSE `/v3/preview` returns `rows: []` for intraday time frames when no date
+  window is supplied, so the install probe (hardcoded `5m`, no dates) reported
+  "No bars returned" even though the key was valid. The probe now reads a daily
+  bar (served without a window), the preset declares optional `from`/`to`
+  params, and `GET /api/data-sources/candles` fills a recent seven-day UTC
+  window for intraday requests. Dataset pulls now list only declared
+  `{{placeholder}}` params (literals such as `data=candles` are no longer
+  requested). In Settings › Market Data › Custom sources, the LSE preset renders
+  inside the same provider card as the custom providers instead of a separate
+  section.
+  docs updated: `docs/ARCHITECTURE.md`.
+
+- **feat(shell): live "working" loader in desktop tabs.** A tab whose chat is
+  still busy now shows a spinner beside its title plus the goal strip's neutral
+  glass shimmer, instead of a barely-visible pulsing dot. The busy state merges
+  two sources: live chat runs from the run manager (as before) and working
+  `/goal` turns, which run as Python background tasks and previously never lit a
+  tab at all. The tab strip polls active goals every 8s (`useWorkingGoalSessionIds`,
+  skipped while the window is hidden) and refreshes on `be:goals-changed`; the
+  shared `isWorkingGoal` predicate lives in `lib/harness/goal-visibility.ts` so
+  the goal row and the tab agree on what "running" means.
+  no doc change — UI state rendering only; data contracts and architecture unchanged.
+
+- **refactor(shell): retire focus mode; one full-width page with padding.**
+  Ctrl+Alt+X / focus mode is removed outright: the store no longer carries
+  `focusMode`/`setFocusMode`/`toggleFocusMode`, the chord and its shortcut entry
+  are gone, and `stock-chat.tsx` no longer branches to a full-bleed "zen" layout —
+  every page keeps its header, sidebar and the full-width chat pane with side
+  padding. `useTerminalShell()` lost its focus-mode tuck. The title-bar
+  `PanelLeft` toggle now simply reflects `collapsed`, and sidebar visibility stays
+  per-session (every launch opens the full menu).
+  docs updated: `docs/ARCHITECTURE.md`, `docs/OVERVIEW.md`, `docs/workbench.md`,
+  `docs/harness/terminal-architecture.md`.
+
+- **style(shell): title-bar + workbench chrome and a measured chat column.**
+  Removed the title-bar terminal button (the Workbench launcher and Ctrl/Cmd + `
+  still open Terminal); the Workbench button keeps its right-pointing icon — the
+  glyph is permanently mirrored so the panel bar reads on the right — in both
+  states and only changes colour when open, with no filled background; the
+  `PanelLeft` sidebar toggle renders whenever the sidebar is hidden, so the menu
+  is always reachable; sidebar visibility is
+  per-session — launch always opens the full menu instead of restoring a saved
+  "hidden" state; the composer and welcome column
+  are capped at 80% of the chat reading column so the input never spans the
+  page; tab labels take the free space so the close cross is anchored to the
+  tab's right edge; the Workbench dropped its
+  `glass-card-strong` fill and full-height `border-l` for a centred half-height
+  hairline; the goal/autonomy strip lost its green accent (Working pill, row
+  wash, shimmer, Pause chip and clock all read as neutral glass); running tabs
+  swap their page icon for the moving plus/X `DotGrid` loader; and the chat
+  transcript runs the full width of the pane with side padding (`px-4 md:px-10
+  lg:px-14`), while the composer, SessionBar and welcome state stay at 80% width
+  centred so the input never spans the page.
+  docs updated: `docs/workbench.md`, `docs/ARCHITECTURE.md`, `docs/OVERVIEW.md`.
+
 ## 2026-12-12
 
 - **fix(harness): make Eclipse chat intelligence proactively render visual/interactive responses.**
@@ -1507,642 +1884,3 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   preview-only limits. docs updated: `docs/ARCHITECTURE.md`,
   `docs/NAVIGATION.md`.
 
-## 2026-12-08
-
-- **fix(release): a packaged Python without dependencies can no longer ship, and
-  macOS is no longer offered an update it cannot install.** The published
-  v0.4.34 `BlackEclipse-mac-arm64.dmg` contains
-  `scripts/vendor/python/bin/python3` but its site-packages holds only pip, so a
-  fresh macOS install opens, serves HTTP and then reports the agent runtime
-  unavailable (the screenshot's `npm run setup:python` message). No release step
-  verified the payload's interpreter. `desktop-package.js` now probes the
-  vendored interpreter for fastapi/uvicorn/langgraph/providers and refuses to
-  package on failure, uses the macOS/Linux `lib/python3.12/site-packages` path
-  for junk pruning and packs (it was hardcoded to Windows' `Lib/site-packages`),
-  and the release workflow runs `desktop-python-test.js` against the assembled
-  payload. `setup-portable-python.js` forces `PIP_USER=0` and imports the stack
-  before writing its `.ready` marker, so a cache-restored interpreter that pip
-  silently installed past (the likely cause of the empty site-packages) fails
-  provisioning instead of shipping. Separately, v0.4.35/v0.4.36 shipped no macOS asset and their manifest
-  has only `installers["win32-x64"]`; the UI treated the presence of a Tauri
-  shell as "can update in place", so a mac install retried forever and got
-  "v0.4.36 has no signed darwin-arm64 installer". In-app updating now requires
-  a signed installer for this platform (or a checkout); otherwise the panel
-  shows the download link. `update-apply.js` can download and open a signed
-  `.dmg`/`.deb` (macOS mounts it; nothing auto-replaces the app), and
-  `update-sign.js --merge-existing` lets one manifest carry Windows and macOS
-  installers instead of the second signature replacing the first. docs updated:
-  `docs/UPDATES.md`, `docs/install.md`.
-- **feat(bots): 30 reference suits.** `PIXEL_OUTFIT_LABELS` + `PIXEL_OUTFIT_PRESETS`
-  now carry the sheet's 30 outfits: 10 silhouettes (suit, blazer, shirt+tie,
-  vest+tie, vest, three-piece, tuxedo, double-breasted, cardigan, shirt+vest)
-  with jacket/shirt/accent defaults and a fabric (solid, pinstripe, tweed,
-  chevron) rendered through a clipped pattern layer. Picking a suit in the
-  wizard applies its colours/pattern, then the colour rows can override them.
-  Template outfit ids are remapped in `OUTFIT_INDEX_REMAP`. docs updated:
-  `docs/bot-mode.md`.
-
-- **feat(bots): 30 reference hairstyles.** `PIXEL_HAIR_LABELS` is Bald + the 30
-  sheet styles (Short Crop … Eclipse Spikes); the renderer composes each from a
-  crown shape, fringe, side-lock length and extras (bun, double buns, ponytail,
-  twin tails, braid, dreads, curls, puff, waves, fade). Template indices are
-  remapped in `HAIR_INDEX_REMAP` so saved bots keep their look. docs updated:
-  `docs/bot-mode.md`.
-
-- **feat(bots): portraits move to a 128×128 bust with 30 skin tones.** Replaced
-  the 64×64 role-grid compiler in `pixel-avatar.tsx` with a 128 vector portrait:
-  21px eyes at y58 with iris/pupil/two catch-lights, 1.6px derived outlines,
-  three-tone skin/hair shading, jaw and neck shadows, blush, and suit variants
-  (suit, shirt+tie, blazer, waistcoat, turtleneck, cardigan, quarter-zip, blouse)
-  with lapels/pocket square. `PIXEL_SKIN_TONES` is now 30 tones (porcelain →
-  onyx). Same `PixelSpec`, so saved bots keep working. docs updated:
-  `docs/bot-mode.md`.
-
-- **feat(bots): pixel portraits moved to a 64×64 bust crop.** The head is now
-  32×36 (was 22×32) with 10px eyes, a 4px iris and a lid shadow, brows at y19–20,
-  nose y31–33 and mouth y35–36; shoulders start at y48. Hair rebuilt as a crown
-  + tapered curtains with an inner shadow, a crown shine and a rounded bun;
-  feminine brows are a single thin arc, and blush/cheek light/under-jaw shadow
-  give the face volume. Verified on a contact sheet at 128/48/24 before building.
-  docs updated: `docs/bot-mode.md`.
-
-- **fix(bots): portraits are pixels again, with a face/hair redesign.** Reverted
-  the vector renderer; `pixel-avatar.tsx` is the 64×64 grid compiler again. The
-  face is 1px narrower per side (22px head) with a real jaw taper, cheek contour,
-  forehead/cheek light and feminine blush; the mouth has visible ink. Hair gained
-  a rounded crown, an inset shadow, a crown highlight and wider tapered curtains;
-  eyes got a lid shadow, a 4px iris and an outer-corner lash instead of an
-  inward wing. docs updated: `docs/bot-mode.md`.
-
-- **feat(bots): bot portraits are vector illustrations, not pixel grids.**
-  `pixel-avatar.tsx` now draws a 128×128 vector portrait from the same `PixelSpec`
-  (face, hair, eyes, brows, nose, mouth, facial hair, outfits + clipped fabric
-  patterns, glasses, headsets, chest details, jewellery, age, presentation,
-  build). Smooth hair with rim/highlight, almond eyes with iris, pupil and two
-  catch-lights, and shaded suits replace the 64×64 role grids; the live
-  blink/talk/mood animations keep targeting the same groups. Pixel grids remain
-  as the model's determinism-test surface. docs updated: `docs/bot-mode.md`.
-
-- **fix(bots): portrait art pass — one head, real eyes, no floating hair.** The
-  hair cap no longer stops above the hairline (it drew as a hat with a skin gap);
-  it is one dome whose last row is the hairline, with tapered side curtains and
-  rounded tips. Eyes were rebuilt as a 9px lash + sclera + 3px iris with pupil
-  and catch-light, using a dedicated near-white instead of the shirt colour, and
-  brows are 1-2px arcs above the lash. Mouths are one line plus one lower-lip
-  row rather than a three-row block. docs updated: `docs/bot-mode.md`.
-
-- **feat(bots): character roster gets women, teens and readable feminine cues.**
-  Age gains a third tier (Adult / Young adult / Teen) and the 31 presets are
-  ordered women → men → young women → young men → teen girls → teen boys
-  (18 feminine) without visible group tags. Feminine presets now get thinner brows, longer outer
-  lashes, a lip tint mixed from the skin tone, and wider bob/long/ponytail hair
-  silhouettes; teens get a rounder jaw, narrower shoulders and larger eyes.
-  Feminine eye shapes are no longer rotated onto the "tired"/bead styles, the
-  "black" hair swatch is lifted off pure black so dark hair keeps a visible
-  silhouette, and six teen presets were added. docs updated: `docs/bot-mode.md`.
-
-- **fix(bots): New bot dialog scrolls its body, not the whole card.** The dialog
-  is now a fixed header + scrollable body + pinned footer, so the scrollbar can no
-  longer paint over the rounded top/bottom corners; the new
-  `.bots-dialog-scroll` class gives it an inset neutral thumb, a stable gutter,
-  contained overscroll and no native arrow buttons (Chromium switches to the OS
-  scrollbar when `scrollbar-width` is set, so the class opts back into the
-  `::-webkit-scrollbar` treatment). no doc change — visual/scroll behaviour only.
-
-- **fix(bots): remove the “Start from a template” block from the New bot dialog.**
-  The finance pack / EUR-USD / institution / desk shortcut buttons are gone, so
-  the Character wizard is the single creation surface. Removed the now-unused
-  template-seeding wiring from `bots-screen.tsx` and the nine dead
-  `bots.templates.*` strings. docs updated: `docs/bot-mode.md` (starter/dialog
-  entry points are now library-only; desk builder entry corrected).
-
-- **style(ui): fix pass on the audit findings + one button system.** Every
-  button now shares the same radius (`rounded-lg`) across all sizes in
-  `ui/button.tsx`, and the duplicated accent CTA copy-pasted through 13 Journal
-  files lost its `font-bold`/`text-xl` variants. Fixes from the audit: Artifacts
-  caps its tag cloud at 18 chips with "More (N)" and drops the pill shape;
-  Skills collapses the repeated registry warnings into one summary line with a
-  `<details>` list; Journal's Calendar no longer shows two "Net P&L" cards (the
-  R-less month shows "Best trade" instead); pagination prints "Showing 0 of N"
-  and hides the pager when a page is empty; the Portfolio performance legend
-  dedupes funds that share a name; Strategy Studio's header keeps a readable
-  width when a strategy is bound; Settings no longer paints the active market row
-  or the selected persona with accent tint + border + dot + icon; AI/LLM drops
-  the coloured state pill for a dot + text; the violet pagination glow and both
-  blurred colour blobs are gone; and the floating chat dock narrows to 480px and
-  auto-collapses to its pill on scroll so it stops covering primary actions.
-  docs updated: `docs/reviews/2026-12-08-ui-slop-audit.md` (G21 now marks the
-  fixed items).
-
-- **docs(charts): reference teardown of OpenMarket "Titan Charts" + Eclipse-native
-  copy plan.** Recorded the observed layout (44/53/36/30 px chrome, 12-canvas
-  stack + WebGL2 surface, independent price/time axes), the bar-span viewport
-  maths (right-anchored wheel zoom, 2..10 000 bar clamp, direct-to-eased
-  demotion, fling pan), and the orderflow contract (six-number buckets, seven
-  footprint display modes, 15px legibility gate, shading/imbalance/profile
-  rules) with the client-derived data endpoints. Adds a P0-P6 Eclipse plan on
-  the existing canvas/orderflow primitives and marks the WebSocket frame schema
-  as unknown. docs updated: `docs/charting-and-orderflow.md` (section 9).
-
-- **feat(bots): replace ghost faces with a 64×64 professional pixel portrait
-  creator.** Bot mode now uses a transparent, layered corporate portrait with a
-  step-by-step Character wizard (Base, Skin, Face, Hair, Outfit, Accessories):
-  presentation/build/face shape, porcelain-to-ebony skin tones, separate
-  eyes/brows/nose/mouth/facial hair, natural hair colours, professional
-  suits/blazers/shirts/blouses/waistcoats/cardigans, fabric patterns, glasses,
-  headsets, lanyards and badges. Twenty-five professional role templates include
-  fifteen female roles and six young-professional roles; each role gets a
-  distinct face/eye/brow combination and iris colour. The default eyes are
-  larger anime-style eyes with a separate eye-colour picker, six face shapes,
-  a subtler hairline, stronger feminine jaw/cheek/lash styling, jewellery
-  (studs/hoops/necklace) and a rich-brown skin palette that no longer crushes
-  deep tones to black. The old ghost model is migrated into the pixel
-  model on first hydrate; playful star eyes/neon hair/hoodies/background plates
-  are removed from this creator. Files: `src/lib/bots/pixel.ts`,
-  `src/components/bots/pixel-avatar.tsx`, `live-pixel-avatar.tsx`,
-  `pixel-customizer.tsx`, `bot-avatar.tsx`, `avatar-store.ts`,
-  `create-bot-dialog.tsx`, `bot-detail.tsx`, bot/group/chat avatar call sites,
-  `docs/bot-mode.md`, `docs/NAVIGATION.md`, mobile architecture/reuse docs.
-  docs updated: `docs/bot-mode.md`, `docs/NAVIGATION.md`,
-  `docs/mobile/architecture.md`, `docs/mobile/repository-reuse-audit.md`,
-  `docs/mobile/implementation-roadmap.md`.
-
-- **style(ui): unslop pass across the interface — type floor, no all-caps labels,
-  quiet chrome.** Mechanical sweep over `src/` (323 files): no whole-pixel
-  interface text below 10px (1,326 `text-[7-9px]` plus 190 fractional
-  7.5/8.5/9.5px holdouts raised), `uppercase` + wide tracking removed from every
-  label (1,156 caps out, 706 wide-tracked labels to normal), `transition-all`
-  replaced with named transition lists (287), and `hover:scale` dropped from
-  non-press surfaces (18). Hand fixes in the shared layer: the phantom serif token
-  (`--font-serif` resolved to the same system sans, so `font-serif` titles never
-  rendered serif) is gone from 90 files; page-title icon tiles use the text role
-  instead of the accent; section copy/actions on Market Discover quieted; BMO/AMC
-  earnings chips are neutral instead of sky/violet; the Investor Eye scanline
-  overlay removed and its graticule neutralised; the fabricated sparkline in the
-  dashboard Universe card deleted; the Workflows grid gained a lead card and lost
-  its glow hover and AI sparkle; search placeholders shortened.
-  docs updated: `.opencode/skills/black-eclipse-ui/SKILL.md` (type floor + no-caps
-  label invariant).
-
-- **docs(ui): full slop audit of every user-facing surface.** `docs/reviews/2026-12-08-ui-slop-audit.md`
-  inventories all 10 routes, 18 primary tabs, 264 screen modules, 23 settings
-  sections, the Skills/Memory tabs and the standalone consoles, with a verdict
-  and `file:line` evidence per surface, plus a per-page appendix: each of the 23
-  settings sections, the Journal views, the 10 visible Skills tabs, the 7 Memory
-  tabs and their sub-views, the Strategy Studio and Graph Studio panels, the five
-  standalone consoles, and Pages/Tasks/Jobs, each with its own verdict and at
-  least one citation; Appendix D adds a per-module row for the remaining
-  workspaces (Portfolio, Charts, Backtest, ML Lab, Canvas, Code, Model Runtime,
-  MCP, Capability Studio, Artifacts, Fundamentals/Company, Factors, Plugins, UI
-  Builder) and Appendix E splits the Dashboard (10), Economics (6), Market News
-  sub-panels (6) and Market Discover sub-components (10), and Appendix F the
-  transcript stack (stock detail 3, chat 16, response blocks 22, bots 20, agent
-  workspace 10, pickers/palette 7) — 314 page rows in total. Appendix G is the
-  visual pass on the pinned build: Dashboard, Charts, Portfolio, Journal, Strategy
-  Studio, Skills, Eclipse Memory, Backtest and the Settings body rendered and
-  reviewed from pixels (greeting headline, duplicated chart legend, clipped fund
-  tabs, repeated registry warnings, equal-weight metric grids), and the chat dock
-  is confirmed as a blocking defect — it covers "Run backtest", the tenth Journal
-  card and "Memory by type". Also records the release defect where Market Discover
-  crashes on a missing lazy chunk. The sub-tab walk now covers all six Journal
-  views, all five Skills groups, all seven Memory tabs, Strategy stage 2, the
-  Command Center body and Artifacts: pills scale into walls (90 tag chips, 14
-  filter chips, six buttons per session row), Journal duplicates a Net P&L card,
-  Analytics is the only blue chart, and Memory prints "Showing 0.0 of 108".
-  The final sweep captures all 23 Settings sections and six General sub-tabs, all
-  four remaining Command Center layouts (identical toolbars, symbol-only changes)
-  and the Price Alerts body after an 85s warm-up; only Strategy stages 3-5 (needs a
-  saved spec that writes to user data) and the Investor Eye map body (never paints
-  in the web view) remain code-only.
-  Headline: the coarse tells are gone, but
-  three patterns remain — tinted `rounded-full` status pills (707 uses, one hue
-  per chip), accent tint on every active surface (385 `bg-primary/10|15`, so the
-  accent leads nowhere), and weight inflation on 10px labels (948 bold/extrabold).
-  Also fixes the last sub-10px text (190 fractional 7.5/8.5/9.5px → 10px, 50 files).
-  docs updated: `docs/reviews/2026-12-08-ui-slop-audit.md`.
-
-- **fix(runtime): pruning no longer duplicates tool results, and discovery
-  results survive the prune.** `prune_tool_messages` replaced a `ToolMessage`
-  without its `id`; `GraphState.messages` uses LangGraph `add_messages`, which
-  merges by id, so every prune pass APPENDED another copy of every old tool
-  result (a real run stored 302 tool messages for 40 calls, duplicated one
-  `tool_search` result 22×). The pruned message now keeps its original id (with a
-  stable fallback), and `tool_search`/`load_tool_schema`/`read_tool_output`
-  results are never pruned, so the model no longer loses a schema and searches
-  again. The tool guard now bounds repeated identical arguments even when live
-  results differ, checks cycles before the repeatable exemption, and caps
-  repeatable tools too; `tools_used` records a lazy `tool_invoke`'s inner target.
-  The activity feed shows each group's own count and calls them actions, not
-  model steps. docs updated: `docs/harness/architecture.md` (message-identity
-  invariant).
-
-- **fix(ui): restore prose the unslop sweep clipped.** The `uppercase` class
-  removal also stripped the word from eight code comments and two test names,
-  leaving broken sentences ("rejects an `DATE` literal", "normalize the input
-  to."); restored the wording. The type-floor rule now states the fractional
-  8.5/9.5px holdouts instead of claiming every text is ≥10px.
-  docs updated: `.opencode/skills/black-eclipse-ui/SKILL.md`.
-
-## 2026-12-07
-
-- **chore(git): `main` takes merge commits only, enforced by a required
-  `merge-base guard`.** The squash merge behind the invisible-work incident can
-  no longer happen: the `protect-main` ruleset allows `merge` only, the
-  repository's squash/rebase merge buttons are off, and a required CI job runs
-  `scripts/check-branch-sync.js`, which fails a reused branch that carries the
-  squash signature (the base tip's tree already exists in its history) or the
-  rebase signature (`git cherry` all patch-equivalent) and prints the
-  `git merge origin/main -X ours` repair. The same check is
-  `npm run check:branch-sync` and a `check:all` step.
-  docs updated: `docs/repository-guards.md`, `docs/DECISIONS.md` (ADR-088),
-  `skills/ARCHITECT.md`, `Black-Eclipse-site/CONTRIBUTING.md`, `AGENTS.md`.
-
-- **fix(git): reconcile `main` with this branch after the squash merge.** PR #34
-  was squash-merged (`c0c81de6` → `b41932e8`) while the branch kept the original
-  commits, so `origin/main` was not an ancestor and PR #37 reported
-  `CONFLICTING` — the branch's work was invisible on `main`. `origin/main` is
-  merged back (its tree is identical to the already-contained `c0c81de6`, so the
-  branch's content is kept verbatim and the tree is unchanged) and `main` moves
-  forward to this commit. no doc change — repository history only.
-
-- **feat(chat): Plan / Quant / Choices are now `/plan`, `/quant`, `/choices`.**
-  The three per-chat mode preferences moved out of the composer's "+" menu and
-  became slash commands (`/plan on|off|auto`, `/quant …`, `/choices …`; a bare
-  command turns the mode on). A new `client` handler type keeps them out of the
-  server router — the composer applies them through
-  `src/lib/agent/mode-commands.ts` and shows a transient confirmation. Specs live
-  in `command-specs-modes.ts`; the three `*-mode-control.tsx` components were
-  deleted. docs updated: `docs/harness/architecture.md`.
-
-- **fix(test): the trading-session test used an import-time clock.** The
-  dispatcher evaluates the session against `datetime.now(timezone.utc)`, but the
-  test computed its "closed day" from the module's `NOW` timestamp. A suite that
-  ran across midnight therefore saw an open session. The test now derives the
-  closed day from the real UTC clock; the file is 18/18. Full Python run before
-  this one-line fix: **14,717 passed, 38 skipped, 1 failed** (this test).
-  docs updated: `docs/CHANGELOG.md` only (test-only).
-
-- **fix(tests): isolate the API/skill tests from the real stores and close the
-  remaining ratchets.** The full Python suite exposed three real defects: (1)
-  `iter_run_events` now asks for `since`, but several test doubles only accepted
-  `run_id` — the doubles were updated to the real signature; (2)
-  `persistence.py` grew past its 1604-line ratchet, so the run-event reader
-  moved to `persistence_events.py` (SQL `seq > ?` filter unchanged); (3) the
-  skills API tests read the real `agent-memory.db`/`eclipse-memory.db` because a
-  test module imported `harness.main` before the per-module `setdefault` ran, so
-  project-skill drift from the user's store leaked into `loadErrors`.
-  `tests/conftest.py` now pins both DB paths before any harness import. Also
-  return the prior `evaluationId` when an unchanged passed skill evaluation is
-  reused (`skills/evaluation.py`), so the evaluate endpoint is consistent.
-  Targeted: skills/size/openbb/run-stream **36 passed**. docs updated:
-  `docs/CHANGELOG.md` only (test isolation + internal extraction, no contract
-  change beyond the additive skipped-evaluation id).
-
-- **perf+fix: bound tool schema, fix verify-loop bytecode, green the gates.**
-  Added a hard bound-schema budget (`tool_disclosure.py`,
-  `HARNESS_BOUND_SCHEMA_BUDGET_TOKENS`, default 20k): discretionary read-only
-  tools are removed until the bound schema fits; effectful/interactive/CORE
-  tools are never removed. Live probe after a runtime restart:
-  `boundSchemaTokens` **29,319 → 19,987**, advertised tools **202 → 111**,
-  `budgetRemoved: 41` (the run also recorded `modelMs`/`setupMs`). Fixed the
-  execution verify loop reusing stale `.pyc` after a same-size/same-second edit
-  by disabling bytecode writes in build/test and forcing `compileall -f`
-  (`execution/runtimes/python_rt.py`); this was the real cause of
-  `test_verify_loop_fixes_a_broken_test` never passing. Installed the
-  `-I`-visible runtime deps (pytest, PyYAML, pydantic, jsonschema, httpx) into
-  the vendored interpreter's own site-packages for the sandboxed strategy
-  worker. Regenerated `docs/harness/benchmarks.md` and the SBOM/third-party
-  notices. Verified: full Vitest **5,719 passed, 1 skipped, 0 failed**;
-  `test_execution_e2e` + `test_quant_sdk_runtime` + `test_published_benchmarks`
-  **15 passed**; `tsc` clean. docs updated:
-  `docs/harness/architecture.md`, `docs/harness/connection-latency-plan.md`,
-  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **perf(latency): shared HTTP pool, bounded retrieval, SQL replay, resilient
-  recovery.** Implemented the measured wins from the latency audit. The data
-  bridge and `post_json` now reuse one process-owned `httpx.AsyncClient`
-  (loop-aware, closed from the lifespan) instead of constructing one per fetch
-  — measured 114 ms construction / 255 ms per-request vs 4.9 ms shared on this
-  host, with up to 55 fetches in a run. Retrieval now has a 10 s per-source
-  ceiling, a 20 s per-plan budget, one retry (was up to two), and a 30 s
-  per-run negative memo that skips a source that just timed out
-  (`HARNESS_RETRIEVAL_{SOURCE_TIMEOUT,PLAN_BUDGET,NEGATIVE_TTL}_S` overrides).
-  `list_events(run_id, since=…)` filters in SQL (`seq > ?`) instead of loading
-  and JSON-parsing the whole trace (17–21 ms → 0.1 ms on a 1 293-event run).
-  The chat client arms recovery from the run id it already minted, so a stream
-  that dies before the first frame recovers instead of throwing, retries a
-  transient recovery GET once, and the terminal run fetch is bounded to 5 s
-  instead of the 180 s default.
-  `run.timings` now records `modelMs`, `retrievalMs`, `retrievalAttempts`.
-  Tests: targeted pytest (bridge/retrieval/events/timings/graph) + the agent
-  Vitest suite pass; `npx tsc --noEmit` clean. The hedged fallback and the
-  prompt/tool-surface diet remain open. docs updated:
-  `docs/harness/connection-latency-plan.md`, `docs/harness/architecture.md`,
-  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **docs(harness): measure the latency path and re-plan around the data.**
-  Read-only audit of the live app (40 `run.timings` records + full trace
-  decomposition of the 8 longest recent runs) found the transport is already
-  fast (delta gap p50 31 ms, Python SSE TTFB 9.7 ms, no gzip) while 65 % of run
-  time is sequential model calls, 34 % is between-step tool/retrieval wait, and
-  a simple chat sends ~35 k input tokens with 96–151 advertised tools
-  (`system_policy` 53–56 k chars, tool schemas 49 k–116 k tokens). Also
-  measured: sequential retrieval fallback burns 15–20 s per dead source (132 s
-  in one run), a per-request `httpx.AsyncClient` costs ~258 ms on this host
-  (up to 55 fetches/run), and replay loads every event (17–21 ms) instead of
-  `seq > ?` (0.1 ms). Rewrote `docs/harness/connection-latency-plan.md` with
-  the measurements, a re-ranked plan (prompt/surface diet → tool wait → call
-  count → setup → transport), projections, gates, and 15 citations. No code
-  changed. docs updated: `docs/harness/connection-latency-plan.md`,
-  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **docs(harness): plan the connection/latency work.** Added
-  `docs/harness/connection-latency-plan.md`: a measured SLO table, a hop-by-hop
-  picture of one chat turn, a failure taxonomy for "broken connection", and
-  six phases (measure → end-of-run/reconnect bugs → per-token transport tax →
-  socket-budget/event spine → cold start/setup → provider TTFT → honest state +
-  chaos tests). No code changed. docs updated:
-  `docs/harness/connection-latency-plan.md`, `docs/NAVIGATION.md`,
-  `docs/CHANGELOG.md`.
-
-- **chore(updates): publish v0.4.36 and prove the fixed update path.** Signed
-  `stable.json` for commit `212d9228` (build `55HyvGo3Wu-UCzd1NkzCB`, installer
-  `211a9612…`) and published it; `--running-version 0.4.35` offers it and
-  `--running-version 0.4.34` still offers the newest release. The tag push for
-  this tag produced **no workflow run** even though the tag was on the remote at
-  the right commit and the workflow was `active`, so the release was built with a
-  `workflow_dispatch` (Windows only) — recorded here because a silently dropped
-  tag event is indistinguishable from a broken workflow. Then updated the local
-  desktop through `update.js --yes --running-version 0.4.35` (download →
-  checksum → promote → reopen) to confirm the real path, not just the unit test.
-  docs updated: `docs/UPDATES.md`, `docs/CHANGELOG.md`.
-
-- **fix(updates): a stale build lock can no longer wedge every update.**
-  `.next-build.lock` was honoured on liveness alone, so a build killed on
-  2026-12-06 left a lock whose pid Windows later gave to the app's own
-  `next start` server; every in-app update downloaded and verified 0.4.35 and
-  then refused to promote ("a production build is already running (pid 384)"). By
-  the time this was found, 0.4.35 had already shipped with the old check. The
-  lock now records the owner's process start time and is honoured only when the
-  live process started then (6h cap for legacy locks); `pid 0` is no longer
-  "alive"; and promotion of an already-verified build (`--from`) never consults
-  the lock, because it cannot race a compile. Tests:
-  `src/lib/updates/build-lock.test.ts`. Released as v0.4.36 so checkout installs
-  get the fix; documented recovery for 0.4.34/0.4.35 in `docs/UPDATES.md`.
-  docs updated: `docs/UPDATES.md`, `docs/releases/v0.4.36.md`, `docs/CHANGELOG.md`.
-
-- **chore(size): re-pin the harness total to 596,112 and regenerate the SBOM.**
-  The ML figure-name commit (`e763296a`) grew `python/harness/ml/figures.py` by
-  39 lines after the 2026-12-06 pin, so `check:size` failed on a clean HEAD; no
-  per-directory ceiling moved. `sbom.cdx.json` / `THIRD-PARTY-NOTICES.md`
-  regenerated for 0.4.36. docs updated: `docs/CHANGELOG.md`.
-
-- **chore(updates): publish v0.4.35 and record the macOS runner gap.** The signed
-  manifest now describes v0.4.35 (commit `2c833cab`, build
-  `0nErBF4yjXPCelEiIB2oF`, `win32-x64` installer `1b20ef94…`), so a 0.4.34
-  install is offered the release; `update.js --check --running-version 0.4.34`
-  confirms it. **No macOS asset exists for this release:** the tag's
-  `build (macos-latest)` job and two backfill dispatches each sat queued with
-  zero steps and were cancelled at 15 minutes, so `desktop-release.yml` published
-  the Windows platforms only and the release page marks macOS as pending. The
-  doc says to retry the backfill rather than re-tag. docs updated:
-  `docs/UPDATES.md`, `docs/CHANGELOG.md`.
-
-- **release: v0.4.35.** Version metadata had drifted (package.json 0.4.34,
-  pyproject/harness 0.4.33), which fails `npm run release:check`; all three now
-  say 0.4.35 and the tag builds from them. Release notes record the self-
-  improvement (RSL), Prompt Lab, computed ML figure, chart, deliverable, privacy
-  and trading-team work that landed since v0.4.34. docs updated:
-  `docs/releases/v0.4.35.md`, `docs/CHANGELOG.md`.
-
-- **fix(chat): a server refresh no longer drops the transcript's message bodies.**
-  `use-conversation-persistence` merged the server's metadata-only conversation
-  list with the local one by writing a `Map` that kept whichever copy had the
-  newer `timestamp` — and on a tie the server row won, replacing a conversation
-  that already held its turns with a summary row (`messageCount`, no `messages`).
-  The active transcript then looked empty until a hydration round-trip. The merge
-  now uses `mergeConversations`, the same body-preserving rule the cross-tab
-  path already used: the newer copy wins metadata while message bodies merge by
-  id and the larger `messageCount` survives. docs updated: `docs/CHANGELOG.md`.
-
-- **fix(investor-eye): true full-page map, one loader, and drag-release selection.**
-  The "Full map" view only hid Investor Eye's own rails; the shell stayed on top
-  (desktop tab strip, sidebar, mobile bottom nav, assistant dock, terminal and
-  the glass-card frame). Full map now hides all of those shell surfaces and
-  exits automatically when the tab changes, so the map owns the whole window.
-  Also: keep-alive screens no longer stack a second full-window `TopLoader`
-  portal (loaders take an `active` flag and the dynamic-chunk skeleton is scoped
-  instead of portalled), and a pan/orbit drag release no longer counts as a
-  country click on the 2D map or globe.
-  no doc change — UI-only behaviour with no contract, data-shape or setup change.
-
-## 2026-12-06
-
-- **chore(size): pin the ceiling to 596,073 / routers 26,708.** Deliberate
-  measurement after the ML null-default and experiment-id fix. docs updated:
-  `docs/CHANGELOG.md`.
-
-- **fix(ml): explicit nulls are defaults, and an experiment id resolves to its
-  run.** Live QA of the chart prompts exposed the real `ml_build_dataset`
-  `float() … NoneType`: the model writes every optional target field as `null`,
-  and `dict.get(key, default)` returns that null, so `float(None)`/`int(None)`
-  crashed a valid build. `_dataset_spec` now treats an explicit null as the
-  default. `calculate_regression`/`calculate_beta` do the same for `confidence`.
-  `ml_get_run` and `ml_experiment_figures` accept an EXPERIMENT id (resolving to
-  its newest run), and the dataset route body no longer drops the `provider`
-  pin. Figure names a model reaches for are canonicalised (`roc_curve` → `roc`,
-  `calibration_curve` → `calibration`, …), and an unknown figure is returned as
-  UNAVAILABLE with the valid list, never silently dropped. Tests:
-  `test_ml_dataset_resolution.py` (null target, provider field,
-  experiment→run), `test_ml_figures.py` (aliases, unknown name),
-  `test_stats_relationships.py` (null optionals). docs updated:
-  `docs/ml-lab/ARCHITECTURE.md`, `docs/CHANGELOG.md`.
-
-- **test(prompt): re-pin the base-prompt ceiling to 21k after the ML-figure
-  guidance.** The added `ml_experiment_figures` sentence took the brief to
-  20,297 chars / 3,209 words, so both QA gates now allow 21k / 3,300. The
-  docstring says a raise needs a recorded reason; this is it. docs updated:
-  `docs/CHANGELOG.md`.
-
-- **chore(size): pin the ceiling to the measured tree (596,033 / root 46,185).**
-  Deliberate measurement after the chart-regression and ML dataset work landed.
-  docs updated: `docs/CHANGELOG.md`.
-
-- **fix(graph-runtime): wait for a cancelled run's worker before closing the store.**
-  `cancel()` marks the run cancelled immediately so the UI can react, but the
-  worker keeps emitting audit events while it unwinds. A caller that then closed
-  the shared SQLite store from another thread mid-write hit a native
-  use-after-free - `Windows fatal exception: access violation` in
-  `execution_log.append` - which aborted the whole Python suite (not a test
-  failure). New `GraphService.wait_for_run()` joins the live worker; the
-  cancellation test now calls it before `store.close()`. docs updated:
-  `docs/CHANGELOG.md`.
-
-- **fix(ml): a market dataset is date-major, gaps are NaN, and a route refusal
-  names every provider tried.** `stats.datasets.resolve_frame` returns one row
-  per SYMBOL; the ML builder treated that as `(dates, symbols)`, so one symbol
-  became one "date" and years of data failed with "not enough rows for the
-  requested horizon". `_panel_resolve` now transposes to `(T, N)`, converts a
-  `None` reading to NaN instead of crashing with `float() argument must be …
-  not 'NoneType'`, and `resolve_frame` de-duplicates repeated dates keeping the
-  real reading. The old `except MarketError` was invalid (`MarketError` is a
-  data object, not an exception) and is gone; a refusal now appends the WHOLE
-  provider trail, so a missing Polygon key no longer hides why Yahoo was tried
-  first. `ml_build_dataset` accepts an optional `provider` (`yahoo`, `stooq`)
-  to pin the market route. Code-mode `Tools.call` is positional-only, so a tool
-  argument called `name` (a dataset name) no longer collides. `python_chart`
-  gains `kind: "regression"` with `{x, y}` points — the one-call six-point fit.
-  Tests: `test_ml_dataset_resolution.py`, `test_code_mode.py` (name collision),
-  `test_chart_regression_door.py` (regression points). docs updated:
-  `docs/ml-lab/ARCHITECTURE.md`, `docs/chart-engine.md`,
-  `docs/harness/tool-registry.json`, `docs/CHANGELOG.md`.
-
-- **fix(chat): a new app session starts blank instead of reopening the last
-  chat.** Boot hydration used `mostRecentConversation` in two places, so every
-  launch/window showed the previous transcript; the desktop tab strip also let a
-  tab that was on its own fresh chat (`conversationId: null`) adopt that
-  most-recent chat. A launch is now blank unless a session is explicitly selected:
-  the tab strip restores only a bound conversation (`launchSessionFor`), and the
-  persistence hook exposes `startNewConversation`, never auto-picking a chat.
-  Added an epoch guard so a slow server transcript load can no longer overwrite a
-  New Chat click or a tab restore, and a tab restore that lands before the
-  transcript list fetches its own conversation body. `handleNewChat` now clears
-  the PREVIOUS conversation's prompt queue (it cleared the new `null` slot).
-  Tests: `src/lib/desktop/tabs.test.ts` (launch-session rule). docs updated:
-  `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md`.
-
-- **feat(charts): ML figures, a drawable regression, and a scene that the agent
-  tool can name.** Added the ML Figure Kit (`python/harness/ml/figures.py`):
-  `predicted_vs_actual` (the engine's OLS fit + identity line), `residuals`,
-  `residual_distribution`, `fold_metrics`, `feature_importance`,
-  `target_distribution`, `confusion_matrix`, `roc` and `calibration`, all built
-  from a stored run's own out-of-fold result and honest about being unavailable.
-  Exposed as `GET /ml/v1/runs/{id}/figures[/{figure}]`, a gallery in the ML Lab
-  run result, the `ml_experiment_figures` agent tool, and a new computed `ml`
-  chart-block source (`fetchMlFigure` -> the same `ResponseChart` surface).
-  Fixed the door that made "draw a linear regression" fail through
-  `python_chart`: a spec with `panels` is now a scene whatever `kind` says, the
-  tool offers `scene`/`treemap`, marks accept `[x, y]` pairs and named point
-  objects, and the chat fits one mark per series. Plotly hover now follows the
-  figure (`closest` for a point cloud, `x unified` across a category) with a
-  dotted crosshair. Tests added: `test_ml_figures.py`,
-  `test_chart_regression_door.py`, `chart-ml.test.ts`,
-  `chart-regression-multi.test.ts`. docs updated: `docs/chart-engine.md`,
-  `docs/ml-lab/ARCHITECTURE.md`, `skills/ARCHITECT.md` + `docs/DECISIONS.md`
-  (ADR-087), `docs/harness/tool-registry.json`, `docs/CHANGELOG.md`.
-
-- **fix(tables): market screens align a column's cells with its header.** The
-  symbol and change-% cells carried `py-1/2 px-2 border` while every sibling was
-  `py-3 px-4`, so their left/right edges (and row heights) drifted from the
-  header and the other numeric columns, and a stray border box appeared. Removed
-  the overrides in `market-tables.tsx`, `market-stock-tables.tsx` and
-  `market-fund-etf-tables.tsx`; the crypto Market Cap cell is now right-aligned
-  like its header. docs updated: `docs/CHANGELOG.md`.
-
-- **fix(tables): deterministic column alignment across every table surface.**
-  Alignment was decided in four places with different rules, so the same data
-  rendered left, right or centre depending on the surface and the model. One
-  shared rule now lives in `table-presentation.ts` (`resolveColumnAlignFromCells`):
-  an explicit `align` wins, otherwise a column right-aligns when numeric cells
-  are at least half of its **meaningful** cells. Unavailable markers (`—`, `N/A`,
-  `UNAVAILABLE`) are missing data and no longer vote, and the numeric matcher now
-  accepts a leading `+` (so a gains column no longer flips left). The plain
-  Markdown path ignores model-emitted GFM alignment markers and infers from the
-  data. Workspace widgets and tool-card tables now honour `center` (it used to
-  silently render left; their column types were widened accordingly). The market
-  screens' per-cell `py-1/2 px-2 border` overrides were removed so a column's
-  header and values share padding and right edge; the crypto Market Cap cell is
-  right-aligned like its header. Tests updated/added in
-  `markdown-table.test.tsx`, `table-presentation.test.ts`, `markdown.test.ts`.
-  docs updated: `docs/interactive-response-engine.md`.
-
-- **chore(size): re-measure after the bound-chat-model fix.** The prompt-cache
-  unwrap added 55 lines under `python/harness/`, so the total is now 595,075 and
-  `.` is 46,181. Deliberate measurement, not padding. docs updated:
-  `docs/CHANGELOG.md`.
-
-- **fix(model): a rejected prompt-cache hint no longer crashes the run.** Tool
-  binding returns a langchain-core 1.x `_ChatModelBinding` (`RunnableBinding`);
-  attribute reads forward to the underlying chat model, but pydantic refuses the
-  write, so the W25 degrade path raised `"_ChatModelBinding" object has no field
-  "extra_body"` as `PROVIDER_ERROR` instead of retrying without the hint (seen on
-  strict OpenAI-compatible providers such as DeepSeek). `step._drop_prompt_cache_key`
-  now unwraps the binding chain and mutates `extra_body` on the model that owns
-  it; if that write is ever refused too, the hint is treated as "not dropped"
-  and the provider's original rejection is re-raised instead of a Python error.
-  Regression tests: `test_a_tool_bound_model_drops_the_key_on_the_bound_model`,
-  `test_an_unsettable_hint_does_not_mask_the_provider_error`.
-  no doc change — bug fix, contract unchanged.
-
-- **fix(ci): make the two remaining red checks honest, and repair the drift smoke.**
-  The Windows Python suite failed two environment-dependent tests: the
-  computed-output e2e now skips (like the other sandbox tests) when
-  `select_backend()`/`interpreter_path()` find no analysis runner, and the PDF
-  page-number footer test now requires Playwright's Chromium, since the
-  Chromium-CLI fallback has no footer template. `renderer_available()` and
-  `renderer_description()` now check that Playwright's browser **binary** is
-  installed rather than only that the package imports, so a missing download is
-  reported as the CLI engine it will actually use. The Windows CI job installs
-  Playwright Chromium (Python CLI, matching the pinned package) so the real
-  footer path is tested. The drift app smoke broke when the first-run gate moved
-  server-side: a fresh checkout had no setup row, so `/` rendered the
-  placeholder. It now sets the explicit `BE_ONBOARDING=complete` override (a new,
-  opt-in escape hatch in `onboardingGateState`), probes `/api/setup` for
-  readiness probe on `/api/setup`, a production `next build --turbopack` with
-  the release path's 12 GB heap (Node's 4 GB default made the compile thrash for
-  tens of minutes), a bounded build timeout, and the dev server's output in the
-  failure. docs updated: `docs/CHANGELOG.md`, `docs/QUICKSTART.md`.
-
-- **feat(self-improvement): Prompt Lab — OPRO-style prompt optimisation, measured
-  through the existing evaluator and applied only where evidence says it pays.**
-  New `python/harness/self_improvement/prompt_lab/`: bounded `PromptTarget`
-  contracts (`system_block`, `tool_guidance`, `subagent_prompt`,
-  `task_instruction`, `skill_instruction`), the ascending/integer-bucket
-  meta-prompt, N independent optimizer samples, deterministic
-  injection/authority validation, a `PromptScorer` over `EvaluationRunner` +
-  `CandidateAgentInvoker`, a resumable session loop, markdown reports,
-  `PromptLabSession/Opportunity/Binding` tables on `agent-memory.db`, Phase-8
-  opportunity eligibility/tiers/cooldowns, scoped prompt resolution with base
-  fallback, and inert surface-candidate staging. Phase 7 adds the skill-evaluator
-  hook, `run_prompt_matrix` optimizer/scorer arms and `evaluate_transfer`.
-  The operator surface is `PromptLabCard` on the RSL control panel plus the
-  `/api/evolution/prompt-lab/*` Next.js proxies: it inspects sessions, stages the
-  measured winner, queues it for verification, and exposes explicit
-  Activate/Roll back controls for verified `prompt-lab:<target>` states. Normal
-  answers perform no optimizer call. A bounded live session on
-  `opencode-go`/`deepseek-v4.1-flash` improved an intentionally overconfident
-  honesty prompt from **0.667 to 1.000** (+0.333) on three deterministic tasks
-  (5 measured candidates, 17,445 tokens, cost UNKNOWN); two saturated runs were
-  flat and are reported as such. Tests:
-  `python/tests/test_prompt_lab.py`, `test_prompt_lab_selective.py`,
-  `test_prompt_lab_routes.py`, `test_prompt_lab_phase7.py` (33 total) +
-  `prompt-lab/routes.test.ts` (5) + `prompt-lab-card.test.tsx` (1); docs updated: `docs/harness/prompt-lab.md` (new),
-  `docs/harness/decisions.md` (ADR-H383), `docs/NAVIGATION.md`,
-  `docs/CHANGELOG.md`.
-
-- **fix(prompt-lab): close the runtime, budget, skill and operator gaps.** Scoped
-  `PromptVariantBinding` now carries its bounded `target` + `variantText` and
-  `graph` applies the most specific active binding through
-  `apply_runtime_prompt_binding` (opt out with `HARNESS_PROMPT_BINDINGS=off`);
-  skill candidates get a concrete `build_skill_evaluator` adapter over
-  `skills.execution_eval`; failure-ledger triggers create opportunities
-  automatically; optimizer usage is folded into session tokens/cost; and the
-  operator card can start a bounded live session using the server-side stored
-  OpenCode Go key. `scripts/test-evals.js` now imports the evaluation gate
-  before the other gates so the scripted-model seam keeps the real builder.
-  Dependency overrides moved `dompurify` to 3.5.1 and `minimatch` to 11.0.10;
-  `npm audit` now reports **0 vulnerabilities**, and the SBOM/notices were
-  regenerated. Tests: Prompt Lab 33 passed; route/card/size tests 11 passed.
-  docs updated: `docs/harness/prompt-lab.md`, `docs/CHANGELOG.md`.
-
-- **chore(size): re-pin the harness size budget for the landed Prompt Lab tree.**
-  Deliberate measurement of the current tree (595,020 lines), not padding.
-  docs updated: `docs/CHANGELOG.md`.
-
-- **fix(orderflow): use a type alias for `TradePrint`.** The refreshed
-  TypeScript-ESLint rules reject an empty interface extending `StoredTrade`;
-  the alias preserves the public type. docs updated: `docs/CHANGELOG.md`.
-
-- **fix(docs): keep the generated data-source status section.** The generator now
-  emits the W21 live/delayed/unavailable documentation instead of dropping it on
-  regeneration. docs updated: `docs/data-sources.md`, `docs/CHANGELOG.md`.

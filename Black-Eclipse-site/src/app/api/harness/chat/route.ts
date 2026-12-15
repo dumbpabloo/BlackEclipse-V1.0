@@ -163,6 +163,10 @@ export async function POST(request: Request) {
     // forwarded; "auto"/absent leaves the base guidance in charge.
     const rawPlanMode = (body as Record<string, unknown>).planMode;
     const planMode = rawPlanMode === "on" || rawPlanMode === "off" ? rawPlanMode : undefined;
+    // The composer's YOLO-mode preference: "on" makes the runtime auto-approve
+    // routine single-use approval requests instead of refusing and retrying.
+    const rawYoloMode = (body as Record<string, unknown>).yoloMode;
+    const yoloMode = rawYoloMode === "on" || rawYoloMode === "off" ? rawYoloMode : undefined;
     // Client-supplied run id so cancellation is possible mid-run; ignored when
     // absent, in which case the server mints one.
     const rawRunId = (body as Record<string, unknown>).runId;
@@ -224,7 +228,7 @@ export async function POST(request: Request) {
       : undefined;
 
     const result = await Promise.race([
-      chatWithAgent(query, effectiveHistory, documents, effectiveRunId, chatId || undefined, model || undefined, reasoningEffort, identityHeaders, uiContext, memoryScope, projectId, workspaceRootId, quantMode, choicesMode, planMode, agentId, modelProvider, images),
+      chatWithAgent(query, effectiveHistory, documents, effectiveRunId, chatId || undefined, model || undefined, reasoningEffort, identityHeaders, uiContext, memoryScope, projectId, workspaceRootId, quantMode, choicesMode, planMode, agentId, modelProvider, images, yoloMode),
       new Promise<typeof running>((resolve) => {
         const timer = setTimeout(() => resolve(running), Math.max(1, softDeadlineMs));
         // Never keep the process alive for a deadline we stopped waiting on.

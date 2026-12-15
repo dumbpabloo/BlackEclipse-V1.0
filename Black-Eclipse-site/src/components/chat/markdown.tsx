@@ -60,6 +60,11 @@ interface MarkdownProps {
   streaming?: boolean;
   /** Called when a response `controls` block submits — re-enters the agent loop. */
   onFollowup?: (prompt: string) => void;
+  /**
+   * Secondary tone for interim narration streamed while a run is still working.
+   * It is progress, not the answer, so it must not read at answer prominence.
+   */
+  muted?: boolean;
 }
 
 
@@ -218,7 +223,7 @@ function LinkCards({ links, compact }: { links: { href: string; label: string }[
  * with the frosted-glass tokens and generous vertical rhythm so full-width
  * agent replies read like a document rather than a bubble.
  */
-export function Markdown({ content, className, compact = false, streaming = false, onFollowup }: MarkdownProps) {
+export function Markdown({ content, className, compact = false, streaming = false, onFollowup, muted = false }: MarkdownProps) {
   // A settled turn is parsed once per content change. A streaming turn parses
   // only the part after the last completed block, so already-written prose is
   // returned by identity and its memoized `Block` never re-renders — the turn
@@ -237,7 +242,8 @@ export function Markdown({ content, className, compact = false, streaming = fals
   return (
     <div
       className={cn(
-        'text-foreground leading-relaxed break-words',
+        'leading-relaxed break-words',
+        muted ? 'text-muted-foreground/85' : 'text-foreground',
         compact ? 'space-y-2 text-[13px]' : 'space-y-3 text-[14px] md:text-[15px]',
         className,
       )}
@@ -381,9 +387,6 @@ const Block = memo(function Block({
           </div>
         </div>
       );
-      if ((block.language === 'python' || block.language === 'py') && !streaming) {
-        return <PythonInlineBlock code={block.value} onFollowup={onFollowup} fallback={codePre} />;
-      }
       return codePre;
 
     case 'blockquote':

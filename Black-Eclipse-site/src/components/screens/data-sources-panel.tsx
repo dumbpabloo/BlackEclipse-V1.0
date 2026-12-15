@@ -219,21 +219,29 @@ export function DataSourcesPanel() {
   };
 
   /**
-   * Parameters required to pull a dataset, taken from its connector. A dataset
-   * with no connector, or whose connector declares nothing, needs no values.
+   * Parameters required to pull a dataset, taken from its connector. Only
+   * `{{placeholder}}` params that are not explicitly optional count as
+   * required; literal params (e.g. `data=candles`) are never requested.
    */
-  const requiredParams = useCallback(
-    (dataset: DatasetSummary): string[] => {
+  const paramSpecs = useCallback(
+    (dataset: DatasetSummary): Array<{ key: string; required: boolean }> => {
       const connector = connectors.find(
         (c) => c.id === dataset.connectorId || `custom:${c.id}` === dataset.connectorId
       );
       if (!connector) return [];
-      return connector.params.map((p) => {
+      return connector.params.flatMap((p) => {
         const match = p.value.match(/^\{\{(\w+)\}\}$/);
-        return match ? match[1] : p.name;
+        if (!match) return [];
+        return [{ key: match[1], required: p.required !== false }];
       });
     },
     [connectors]
+  );
+
+  const requiredParams = useCallback(
+    (dataset: DatasetSummary): string[] =>
+      paramSpecs(dataset).filter((p) => p.required).map((p) => p.key),
+    [paramSpecs]
   );
 
   const setPullParam = (datasetId: string, key: string, value: string) =>
@@ -517,12 +525,14 @@ export function DataSourcesPanel() {
 
       {/* Only "your own data" belongs here — the built-in providers live in the
           settings section for the page they serve (AI Agent, Market Data,
-          Integrations). See `provider-list.tsx`. */}
-      <ProviderList categories={["custom"]} onOpenWizard={() => setWizardOpen(true)} />
-
-      <div className="h-6" />
-
-      <DataSourcePresets onInstalled={() => void Promise.all([load(), loadDatasets()])} />
+          Integrations). Reviewed presets such as London Strategic Edge render
+          in the same card as the custom providers so they are not a separate
+          island. See `provider-list.tsx`. */}
+      <ProviderList
+        categories={["custom"]}
+        onOpenWizard={() => setWizardOpen(true)}
+        footer={<DataSourcePresets embedded onInstalled={() => void Promise.all([load(), loadDatasets()])} />}
+      />
 
       <div className="h-6" />
 
@@ -930,15 +940,16 @@ export function DataSourcesPanel() {
                   </div>
                 </div>
 
-                {requiredParams(d).length > 0 && (
+                {paramSpecs(d).length > 0 && (
                   <div className="mt-3 flex flex-wrap items-end gap-2">
-                    {requiredParams(d).map((key) => {
+                    {paramSpecs(d).map(({ key, required }) => {
                       const raw = pullParams[d.id]?.[key] ?? d.pullParams?.[key] ?? "";
                       const n = countValues(raw);
                       return (
                         <div key={key} className="flex flex-col gap-1">
                           <Label className="text-[10px] text-muted-foreground font-medium">
                             {key}
+                            {!required && <span className="ml-1 text-muted-foreground/60">(optional)</span>}
                             {n > 1 && <span className="ml-1 text-primary">({n} values)</span>}
                           </Label>
                           <Input

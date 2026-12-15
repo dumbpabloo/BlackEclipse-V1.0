@@ -82,6 +82,78 @@ def test_get_quote_symbol_not_found():
     assert result.code == "SYMBOL_NOT_FOUND"
 
 
+def test_xauusd_resolves_to_spot_gold_and_history_reaches_provider():
+    class MetalBridge(FakeBridge):
+        async def fetch(self, capability: str, params: dict[str, Any]) -> dict[str, Any]:
+            self.calls.append((capability, params))
+            if capability == "market_snapshot":
+                return {"status": "UNAVAILABLE", "failureClass": "not_found",
+                        "error": "XAUUSD not found in the vault"}
+            if capability == "market_data":
+                return {
+                    "status": "OK", "provider": "yahoo", "symbol": params.get("symbol"),
+                    "interval": params.get("interval"),
+                    "series": [
+                        {"timestamp": "2026-01-01T00:00:00Z", "open": 1, "high": 2, "low": 0.5, "close": 1.5, "volume": 10},
+                        {"timestamp": "2026-01-01T01:00:00Z", "open": 1.5, "high": 2.5, "low": 1, "close": 2, "volume": 20},
+                        {"timestamp": "2026-01-01T02:00:00Z", "open": 2, "high": 3, "low": 1.5, "close": 2.5, "volume": 30},
+                        {"timestamp": "2026-01-01T03:00:00Z", "open": 2.5, "high": 3.5, "low": 2, "close": 3, "volume": 40},
+                    ],
+                    "asOf": "2026-01-01T03:00:00Z",
+                }
+            return await super().fetch(capability, params)
+
+    bridge = MetalBridge()
+    gw = MarketDataGateway(bridge, cache=MarketCache(), router=ProviderRouter())
+    instrument, err = asyncio.run(gw.resolve_instrument("XAUUSD"))
+    assert err is None
+    assert instrument.instrument_id == "FX:XAUUSD"
+    assert instrument.symbol == "XAUUSD"
+    assert instrument.asset_type == "fx"
+    assert instrument.currency == "USD"
+    assert instrument.provider_symbols["yahoo"] == "XAUUSD=X"
+    assert instrument.provider_symbols["fx"] == "XAUUSD"
+    assert instrument.provider_symbols["stooq"] == "xauusd"
+    assert instrument.bridge_resolved is False  # mapping confidence 0.6
+
+    for interval, expected_provider_interval in (("1h", "1h"), ("4h", "1h"), ("1d", "1d")):
+        bridge.calls.clear()
+        result = asyncio.run(gw.get_historical_prices("XAUUSD", interval=interval))
+        assert not isinstance(result, str), interval
+        assert result.__class__.__name__ == "HistoricalPriceSeries", interval
+        data_calls = [c for c in bridge.calls if c[0] == "market_data"]
+        assert data_calls, f"{interval} did not reach a provider"
+        assert data_calls[0][1]["provider"] == "yahoo"
+        assert data_calls[0][1]["interval"] == expected_provider_interval
+        assert data_calls[0][1]["providerSymbols"] == {"yahoo": "XAUUSD=X"}
+        if interval == "4h":
+            assert result.interval == "4h"
+            assert result.aggregation and "aggregated 1h" in result.aggregation
+
+
+def test_unknown_symbol_stays_distinct_from_provider_no_bars():
+    class MissingBridge(FakeBridge):
+        async def fetch(self, capability: str, params: dict[str, Any]) -> dict[str, Any]:
+            if capability == "market_snapshot":
+                if params.get("symbol") == "ZZZZ":
+                    return {"status": "UNAVAILABLE", "failureClass": "not_found",
+                            "error": "ZZZZ not found"}
+                return {"status": "OK", "symbol": params.get("symbol"),
+                        "market": "US", "assetClass": "equity",
+                        "instrumentId": "US:AAPL", "currency": "USD"}
+            return {"status": "UNAVAILABLE", "failureClass": "no_data",
+                    "error": "provider returned no bars"}
+
+    gw = MarketDataGateway(MissingBridge(), cache=MarketCache(), router=ProviderRouter())
+    unknown, err = asyncio.run(gw.resolve_instrument("ZZZZ"))
+    assert unknown is None
+    assert err.code == "SYMBOL_NOT_FOUND"
+
+    result = asyncio.run(gw.get_historical_prices("AAPL", "US"))
+    assert result.__class__.__name__ == "MarketError"
+    assert result.code == "DATA_NOT_AVAILABLE"
+
+
 def test_fallback_to_second_provider():
     responses = {
         "quote": {

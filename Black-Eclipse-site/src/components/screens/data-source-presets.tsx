@@ -32,7 +32,14 @@ interface ProbeResult {
   message: string;
 }
 
-export function DataSourcePresets({ onInstalled }: { onInstalled?: () => void }) {
+export function DataSourcePresets({
+  onInstalled,
+  embedded = false,
+}: {
+  onInstalled?: () => void;
+  /** Render inside the shared provider card instead of as a separate section. */
+  embedded?: boolean;
+}) {
   const [presets, setPresets] = useState<PresetView[]>([]);
   const [keys, setKeys] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -78,10 +85,12 @@ export function DataSourcePresets({ onInstalled }: { onInstalled?: () => void })
       await load();
       onInstalled?.();
 
-      // Prove the connection with one candle read (the key stays server-side).
+      // Prove the connection with one daily candle read (the key stays
+      // server-side). Daily bars are served by the preview endpoint without a
+      // date window; an intraday probe can legitimately return no rows.
       if (data.connector?.id) {
         const candleRes = await fetch(
-          `/api/data-sources/candles?symbol=AAPL&market=us_stocks&timeframe=5m&id=${encodeURIComponent(data.connector.id)}`,
+          `/api/data-sources/candles?symbol=AAPL&market=us_stocks&timeframe=1d&id=${encodeURIComponent(data.connector.id)}`,
           { cache: "no-store" }
         );
         const candle = await candleRes.json();
@@ -106,16 +115,22 @@ export function DataSourcePresets({ onInstalled }: { onInstalled?: () => void })
   if (presets.length === 0) return null;
 
   return (
-    <div className="space-y-3">
+    <div className={embedded ? "divide-y divide-border/10" : "space-y-3"}>
       {message && (
-        <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+        <p className={cn("text-xs text-muted-foreground flex items-center gap-1.5", embedded && "px-4 py-2.5")}>
           <AlertCircle className="w-3.5 h-3.5 text-primary" /> {message}
         </p>
       )}
       {presets.map((preset) => {
         const result = probe[preset.id];
         return (
-          <div key={preset.id} className="rounded-2xl border border-border/20 glass-card p-4 space-y-3">
+          <div
+            key={preset.id}
+            className={cn(
+              "space-y-3",
+              embedded ? "px-4 py-3.5" : "rounded-2xl border border-border/20 glass-card p-4"
+            )}
+          >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-foreground flex items-center gap-2">

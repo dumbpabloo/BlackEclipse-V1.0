@@ -32,6 +32,7 @@ from typing import Any, Callable, Mapping, Optional
 
 from .agents import AGENT_PRESETS
 from .persistence import new_id, now_iso
+from .run_recovery import APPROVAL_WAIT_EVENTS
 
 log = logging.getLogger("harness.watchdog")
 
@@ -44,11 +45,8 @@ STALL_GRACE_S = 60.0
 #: silent-but-live call was failed as RUN_STALLED).
 DEFAULT_MODEL_SILENCE_S = 300.0
 SWEEP_INTERVAL_S = 30.0
-APPROVAL_EVENTS = frozenset({
-    "approval.requested", "user.approval.required",
-    # A `clarify` tool call parks the run on the same human-decision gate.
-    "clarification.requested",
-})
+#: Single source of truth shared with `run_recovery.APPROVAL_WAIT_EVENTS`.
+APPROVAL_EVENTS = APPROVAL_WAIT_EVENTS
 
 #: A durable terminal event proves the run reached a terminal state, whatever
 #: the row says. If the row is still `running`, the status WRITE was lost (not

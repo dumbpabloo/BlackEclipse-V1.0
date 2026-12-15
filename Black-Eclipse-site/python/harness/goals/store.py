@@ -26,6 +26,10 @@ from .model import (
 
 MAX_CLAIM_TEXT = 4_000
 MAX_HANDLES = 24
+#: The answer text kept beside a verdict. The run keeps the full answer; this is
+#: the durable, listable copy that survives a chat reload (bounded so polling a
+#: goal never ships an unbounded blob).
+MAX_VERDICT_OUTPUT = 20_000
 
 GOAL_MIGRATIONS: tuple[Migration, ...] = (
     Migration(
@@ -193,6 +197,15 @@ GOAL_MIGRATIONS: tuple[Migration, ...] = (
             # is a full table scan on the hottest background path.
             "CREATE INDEX IF NOT EXISTS idx_goal_due ON GoalRecord(status, nextRunAt)",
             "CREATE INDEX IF NOT EXISTS idx_goal_session_status ON GoalRecord(sessionId, status)",
+        ),
+    ),
+    Migration(
+        id="2026-12-13-008-goal-verdict-output",
+        description="Keep the turn's answer on its verdict so the goal's output is visible",
+        statements=(
+            "ALTER TABLE GoalVerdict ADD COLUMN output TEXT",
+            "ALTER TABLE GoalVerdict ADD COLUMN outputRecorded INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE GoalVerdict ADD COLUMN truncated INTEGER NOT NULL DEFAULT 0",
         ),
     ),
 )
@@ -423,6 +436,8 @@ class GoalStore:
         evidence: Optional[list[Any]] = None,
         gate_results: Optional[list[dict[str, Any]]] = None,
         usage: Optional[dict[str, Any]] = None,
+        output: str = "", output_recorded: bool = False,
+        truncated: bool = False,
     ) -> GoalVerdict:
         record = GoalVerdict(
             id=_uid("gv"), goal_id=goal_id, run_id=run_id, turn=int(turn),
@@ -430,15 +445,20 @@ class GoalStore:
             evidence=[str(item) for item in (evidence or [])[:24]],
             gate_results=[dict(item) for item in (gate_results or [])[:24]],
             usage=dict(usage or {}), created_at=now_iso(),
+            output=str(output or "")[:MAX_VERDICT_OUTPUT],
+            output_recorded=bool(output_recorded),
+            truncated=bool(truncated),
         )
         self._db.execute(
             "INSERT INTO GoalVerdict "
-            "(id, goalId, runId, turn, verdict, reason, evidence, gateResults, usage, createdAt) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "(id, goalId, runId, turn, verdict, reason, evidence, gateResults, "
+            " usage, createdAt, output, outputRecorded, truncated) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 record.id, record.goal_id, record.run_id, record.turn,
                 record.verdict, record.reason, _json(record.evidence),
                 _json(record.gate_results), _json(record.usage), record.created_at,
+                record.output, int(record.output_recorded), int(record.truncated),
             ),
         )
         return record
@@ -456,6 +476,9 @@ class GoalStore:
                 evidence=list(_load(row["evidence"], [])),
                 gate_results=list(_load(row["gateResults"], [])),
                 usage=dict(_load(row["usage"], {})), created_at=row["createdAt"],
+                output=row["output"] or "",
+                output_recorded=bool(row["outputRecorded"]),
+                truncated=bool(row["truncated"]),
             )
             for row in rows
         ]

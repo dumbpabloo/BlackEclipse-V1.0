@@ -1,7 +1,7 @@
 ---
 title: Architecture
 status: Current
-last-verified: 2026-12-12
+last-verified: 2026-12-13
 ---
 
 # Architecture
@@ -26,6 +26,14 @@ whole routing story for the app: **one page**.
 
 - the `activeTab` state machine,
 - keep-alive tabs (mount on first visit, then `display:none`),
+- the **desktop tab + split store** (`src/lib/desktop/tab-store.ts`, pure rules
+  in `tabs.ts` / `split-layout.ts`): the strip and the pane host read one tab
+  list, one active id and one layout. A **tab is a document, a pane is a
+  viewport**: 1, 2 (columns/rows) or up to 4 (grid) Chat tabs can be visible at
+  once, each rendering the reusable `components/chat/chat-pane.tsx` with its own
+  conversation, run, queue, session files and composer. Split v1 is chat-only;
+  other pages stay single-instance. See [`split-view.md`](./split-view.md) and
+  ADR-089.
 - conversation persistence: `localStorage` (`chats_guest`) is only the instant
   cache; a **durable per-conversation transcript** is written server-side to
   `.black-eclipse/sessions/<chatId>/transcript.json` and hydrated on boot (see
@@ -153,9 +161,12 @@ Global additions alongside the existing help/search/terminal/workspace chords ar
 Ctrl/Cmd+B (fully hide/reveal the sidebar, shared through the sidebar store),
 Ctrl/Cmd+, (Settings) and Ctrl/Cmd+Shift+L (light/dark scheme). There is no
 half-collapsed icon rail: the sidebar is either fully open or fully hidden, and
-the title-bar `PanelLeft` button next to the tabs exposes the same toggle.
-Ctrl+Alt+X toggles focus mode on every page (hides the header and sidebar; the
-same title-bar button restores them). Matching for chords whose
+that state is per-session — every launch opens the full menu (a saved "hidden"
+used to make the window open with an empty left edge). The title-bar `PanelLeft`
+button next to the tabs exposes the same toggle and is rendered whenever the
+sidebar is hidden, so there are always two ways back. **Focus mode is retired**
+(2026-12-13): Ctrl+Alt+X no longer exists, and every page keeps its normal
+header + sidebar chrome. Matching for chords whose
 `event.key` differs under AltGr or non-US layouts falls back to the physical key
 `code`. Browser/OS-reserved function keys cannot be guaranteed by a web app and
 remain user-reassignable in Sidebar settings; F1/F5/F11/F12 are labelled as
@@ -1801,7 +1812,12 @@ time and 10 years of history, this preset serves **previews and catalogue
 lookups**, not a chart/backtest history feed; bulk history is LSE's databank
 export (Parquet/CSV) and live data is its WebSocket feed. A free key is
 personal-use only — company/fund use requires an LSE licence and the data may
-not be redistributed as a competing feed.
+not be redistributed as a competing feed. The live `/v3/preview` endpoint serves
+daily bars without dates but returns an empty `rows` array for an intraday time
+frame unless a date window is supplied, so the preset declares optional
+`from`/`to` parameters and `GET /api/data-sources/candles` fills a recent
+seven-day UTC window for intraday time frames. The one-click install probe asks
+for a daily bar, which needs no window and is deterministic.
 
 **Data integrity.** Custom records live in `CustomDataset` /
 `CustomDatasetField` / `CustomDatasetRecord`. `(datasetId, recordKey)` is

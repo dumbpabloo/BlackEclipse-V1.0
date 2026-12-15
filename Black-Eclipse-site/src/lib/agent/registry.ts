@@ -3,6 +3,7 @@ import { normalizeHarnessEvent, unwrapEventPayload } from './events';
 import { getQuantMode } from './quant-mode';
 import { getChoicesMode } from './choices-mode';
 import { getPlanMode } from './plan-mode';
+import { getYoloMode } from './yolo-mode';
 import { ingestHarnessFrame } from '@/lib/agent-workspace/ingest';
 import { getActiveProjectId } from '@/lib/projects/project-client';
 import { isTransientFetchError, fetchWithRetry } from '@/lib/fetch-retry';
@@ -262,6 +263,7 @@ function buildPayload(messages: ChatMessage[], options?: ChatOptions) {
     quantMode: options?.quantMode ?? getQuantMode(),
     choicesMode: options?.choicesMode ?? getChoicesMode(),
     planMode: options?.planMode ?? getPlanMode(),
+    yoloMode: options?.yoloMode ?? getYoloMode(),
     uiContext: options?.uiContext,
     memoryScope: options?.memoryScope,
     projectId,
@@ -313,8 +315,26 @@ async function chatOnce(messages: ChatMessage[], options?: ChatOptions): Promise
     signal: options?.signal,
   });
   if (!res.ok) throw await readRequestError(res);
-  const data = await res.json().catch(() => ({}));
-  return data.content as string;
+  const data = (await res.json().catch(() => ({}))) as {
+    content?: unknown;
+    status?: unknown;
+    runId?: unknown;
+  };
+  // A writable turn can outlive the one-shot endpoint's soft deadline. The
+  // route then answers 202 `running` with a notice, not the model's reply; the
+  // run keeps executing in the runtime. Follow the run to its real answer
+  // instead of surfacing that notice as if the agent had said it.
+  if (data.status === "running" && typeof data.runId === "string" && data.runId) {
+    const runId = data.runId;
+    if (runId !== payload.runId) options?.onRunId?.(runId);
+    rememberActiveRun(runId, options?.chatId);
+    options?.onEvent?.({
+      kind: "notice",
+      text: "Taking longer than the chat window — following the run until it finishes…",
+    });
+    return recoverRun(runId, options?.signal);
+  }
+  return typeof data.content === "string" ? data.content : "";
 }
 
 /**

@@ -12,12 +12,21 @@
 // Structural defaults only (plus a theme-aware thin scrollbar). The PALETTE
 // belongs to the app: the model chooses
 // any colours (light or dark) from the user's context, and nothing here forces
-// a text colour, a colour-scheme or a background. `background:transparent` lets
-// the chat's glass show through until the app paints its own.
+// a text colour or a colour-scheme.
+//
+// The ONE thing the shell paints is the canvas: `--eclipse-surface` (the host
+// page's own background, supplied in the context) fills `<html>` so the 12px
+// body gutter around an app that only paints an inner panel shows the host
+// surface instead of the browser's default WHITE canvas. That white was the
+// "app is surrounded by a white band" bug: a sandboxed srcdoc frame does not
+// inherit the parent's paint, so `body{background:transparent}` alone left the
+// gutter to the UA default. The app still owns its palette — any rule it writes
+// on `html`/`body` overrides this fallback.
 const BASE_CSS = `
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
 html{
+  background:var(--eclipse-surface,transparent);
   scrollbar-width:thin;
   scrollbar-color:rgba(148,163,184,.5) transparent;
   scrollbar-color:color-mix(in srgb,currentColor 32%,transparent) transparent;
@@ -69,6 +78,9 @@ export interface InteractiveContext {
   theme?: 'dark' | 'light';
   reducedMotion?: boolean;
   locale?: string;
+  /** The host page's background, painted behind the app as a canvas fallback
+   *  (any CSS value the host resolves, e.g. `#000` or `oklch(0 0 0)`). */
+  surface?: string;
 }
 
 export interface ComposeInteractiveInput {
@@ -162,6 +174,10 @@ function applyContext(next){
   try{
     if(CONTEXT.theme){document.documentElement.setAttribute('data-theme',CONTEXT.theme);}
     else{document.documentElement.removeAttribute('data-theme');}
+  }catch(err){}
+  try{
+    var surface=CONTEXT.surface;
+    document.documentElement.style.setProperty('--eclipse-surface',surface?String(surface):'transparent');
   }catch(err){}
 }
 applyContext(CONTEXT);

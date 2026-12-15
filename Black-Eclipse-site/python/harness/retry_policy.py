@@ -15,6 +15,7 @@ Rules:
 from __future__ import annotations
 
 import asyncio
+import email.utils
 import os
 import random
 import time
@@ -113,14 +114,29 @@ def retry_after_seconds(exc: BaseException) -> Optional[float]:
     headers = getattr(response, "headers", None)
     if headers is not None:
         try:
+            raw_ms = headers.get("retry-after-ms") or headers.get("Retry-After-Ms")
+        except Exception:  # noqa: BLE001 - a foreign headers object
+            raw_ms = None
+        if raw_ms is not None:
+            try:
+                return max(0.0, min(float(str(raw_ms).strip()) / 1000.0, 60.0))
+            except (TypeError, ValueError):
+                pass
+        try:
             raw = headers.get("retry-after") or headers.get("Retry-After")
         except Exception:  # noqa: BLE001 - a foreign headers object
             raw = None
         if raw is not None:
+            text = str(raw).strip()
             try:
-                return min(float(str(raw).strip()), 60.0)
+                return max(0.0, min(float(text), 60.0))
             except (TypeError, ValueError):
-                return None
+                try:
+                    parsed = email.utils.parsedate_to_datetime(text)
+                    delta = parsed.timestamp() - time.time()
+                    return max(0.0, min(delta, 60.0))
+                except (TypeError, ValueError, OverflowError):
+                    return None
     return None
 
 

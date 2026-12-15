@@ -21,7 +21,7 @@ import { fileToAvatarDataUrl } from '@/lib/bots/image';
 import type { AutomationView } from '@/lib/harness/clients/automation-browser';
 
 const MIN_MEMBERS = 2;
-const MAX_MEMBERS = 6;
+const MAX_MEMBERS = 50;
 
 export interface GroupChatDialogProps {
   open: boolean;
@@ -166,6 +166,14 @@ export function GroupChatDialog({ open, onOpenChange, bots, onCreate }: GroupCha
           <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
             <Users size={13} /> {t('bots.groups.selected', { count: selected.length })}
           </span>
+          <button
+            type="button"
+            onClick={() => setSelected(filtered.map((bot) => bot.id).slice(0, MAX_MEMBERS))}
+            className="ml-auto text-[11px] text-primary underline-offset-2 hover:underline"
+            title="Add every current bot"
+          >
+            All bots
+          </button>
         </div>
 
         <input

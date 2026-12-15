@@ -307,6 +307,9 @@ def _register_builtins() -> None:
             execution_modes=("demo", "live"),
             notes=(
                 "Attaches to a running, logged-in terminal64.exe over local IPC. "
+                "New connections launch a closed terminal automatically "
+                "(autoLaunchTerminal defaults to true) and wait for login and "
+                "Algo Trading readiness; set it false for attach-only. "
                 "Demo execution is always available; live execution requires a "
                 "time-boxed arm, a positive maxMargin and a non-zero magic."
             ),

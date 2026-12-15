@@ -88,3 +88,35 @@ def test_malformed_destination_falls_back_to_the_bus_contract():
     assert outcomes[0]["ok"] is True
     assert channels.calls == []
     assert bus.events and bus.events[0]["type"] == "automation.message"
+
+
+def test_waiting_for_approval_is_delivered_even_with_only_default_policy():
+    # `waiting` is the execution state for an approval-gated automation. Its
+    # delivery must honour `delivery.onApprovalRequired` (on by default), not be
+    # silently dropped because the state is named `waiting` rather than
+    # `approval_required`.
+    from harness.automation.model import DeliveryTarget
+    store, bus = _Store(), _Bus()
+    definition = _definition("in_app")
+    definition.delivery.targets = [DeliveryTarget(adapter="in_app", destination="in_app")]
+    outcomes = asyncio.run(deliver_automation(
+        definition, execution_id="exec_wait", run_id="run_wait",
+        state="waiting", output=None, store=store, bus=bus,
+    ))
+    assert len(outcomes) == 1 and outcomes[0]["ok"] is True
+    assert store.rows and store.rows[0]["ok"] is True
+    assert bus.events and bus.events[0]["type"] == "automation.delivered"
+    assert bus.events[0]["data"]["status"] == "waiting"
+
+
+def test_waiting_delivery_can_be_switched_off():
+    from harness.automation.model import DeliveryTarget
+    store, bus = _Store(), _Bus()
+    definition = _definition("in_app")
+    definition.delivery.targets = [DeliveryTarget(adapter="in_app", destination="in_app")]
+    definition.delivery.on_approval_required = False
+    outcomes = asyncio.run(deliver_automation(
+        definition, execution_id="exec_wait2", run_id="run_wait2",
+        state="waiting", output=None, store=store, bus=bus,
+    ))
+    assert outcomes == [] and bus.events == [] and store.rows == []

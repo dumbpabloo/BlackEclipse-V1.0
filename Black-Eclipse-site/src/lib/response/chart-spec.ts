@@ -518,6 +518,20 @@ export function chartBlockToSpec(
     height: options.height ?? 420,
   };
 
+  // Carry the block's own units onto the figure. Without this a value axis of
+  // percents or dollars is drawn as bare numbers, which is how a "-35.7" reads
+  // as a price instead of a drawdown.
+  if (block.legend === false) spec.legend = false;
+  const unit = block.unit?.trim();
+  if (unit) {
+    if (!spec.yLabel) spec.yLabel = unit === '%' ? '%' : `(${unit})`;
+    if (unit === '%') spec.valueFormat = 'percent';
+  }
+  if (block.currency) {
+    spec.valueFormat = 'currency';
+    spec.currencySymbol = block.currency;
+  }
+
   const first = (block.series ?? [])[0];
 
   // ── pie / donut ───────────────────────────────────────────────────────────
@@ -647,8 +661,5 @@ export function chartBlockToSpec(
   if (blockType === 'stacked_bar' || block.stacked) spec.stacked = true;
   if (block.smooth) spec.smooth = true;
   if (blockType === 'histogram') spec.smooth = false;
-  if (block.zoom) {
-    notes.push('Zoom is not available on a drawn chart — the whole series is shown.');
-  }
   return { spec, kind, notes };
 }

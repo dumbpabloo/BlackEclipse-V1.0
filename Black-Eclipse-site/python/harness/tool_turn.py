@@ -36,6 +36,11 @@ from .tools import ToolResult
 #: The event name the UI/telemetry already understands for a stop.
 GUARDRAIL_EVENT = "tool.guardrail"
 
+#: How often an in-flight tool reports that it is alive. Must stay below the
+#: browser stream idle watchdog (45 s) and the stall watchdog's silence budget;
+#: it is a transient tick, not a durable event.
+TOOL_HEARTBEAT_S = 15.0
+
 
 def stable_key(name: str, args: dict[str, Any]) -> str:
     return f"{name}:{json.dumps(args, sort_keys=True, default=str)}"
@@ -784,11 +789,52 @@ class ToolTurn:
         if budget <= 0:
             return self._timeout_result(slot, "the run or batch deadline expired before dispatch")
         try:
-            return await await_bounded(self._execute_one(slot), budget)
+            return await await_bounded(
+                self._execute_with_heartbeat(slot, lambda: self._execute_one(slot)),
+                budget,
+            )
         except asyncio.TimeoutError:
             return self._timeout_result(
                 slot, f"the run deadline of {int(budget)}s expired while this tool was running"
             )
+
+    async def _execute_with_heartbeat(
+        self, slot: "_Slot", runner: Callable[[], Any],
+    ) -> Any:
+        """Await `runner()` while reporting liveness for the tool.
+
+        A tool that runs longer than one model call emits no durable event, so
+        the stall watchdog and the browser's SSE idle watchdog both used to
+        conclude the run was dead: the run was failed as RUN_STALLED and the UI
+        froze on the last activity rows. The heartbeat is transient (nothing is
+        persisted) and is cancelled the moment the tool returns.
+        """
+        d = self.d
+        emitter = getattr(d, "emitter", None)
+        run_id = getattr(getattr(d, "request", None), "runId", None)
+
+        async def _beat() -> None:
+            while True:
+                await asyncio.sleep(TOOL_HEARTBEAT_S)
+                try:
+                    if emitter is not None and hasattr(emitter, "keepalive"):
+                        emitter.keepalive(
+                            "tool.progress",
+                            {"name": slot.name, "toolCallId": slot.call_id},
+                        )
+                    else:  # pragma: no cover - embedded/test emitters
+                        from .run_activity import touch as touch_activity  # noqa: PLC0415
+
+                        touch_activity(run_id)
+                except Exception:  # noqa: BLE001 - a tick never fails a tool
+                    pass
+
+        beat = asyncio.create_task(_beat())
+        try:
+            return await runner()
+        finally:
+            beat.cancel()
+            await asyncio.gather(beat, return_exceptions=True)
 
     async def _emit_batch(
         self, pending: list[_Slot], groups: list[list[_Slot]],
@@ -846,7 +892,10 @@ class ToolTurn:
                     return
                 try:
                     slot.result = await await_bounded(
-                        self._execute_one(slot, isolated=True), budget,
+                        self._execute_with_heartbeat(
+                            slot, lambda: self._execute_one(slot, isolated=True)
+                        ),
+                        budget,
                     )
                 except asyncio.TimeoutError:
                     slot.result = self._timeout_result(

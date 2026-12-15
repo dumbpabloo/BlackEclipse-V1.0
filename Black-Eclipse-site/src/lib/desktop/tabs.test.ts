@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendBrowserTab,
   appendTab,
   createTab,
   cycleTab,
@@ -11,6 +12,7 @@ import {
   newChatNeedsFreshTab,
   parseStoredTabs,
   removeTab,
+  setTabBrowser,
   setTabConversation,
   setTabMode,
   setTabPage,
@@ -188,6 +190,32 @@ describe('desktop tabs', () => {
     expect(added.tab.page).toBe('chat');
     expect(added.tab.conversationId).toBeNull();
     expect(added.tabs.slice(0, 2)).toEqual(tabs);
+  });
+
+  it('appends a browser tab with its saved address and restores it', () => {
+    const added = appendBrowserTab([tab('a')], 'https://example.com/', 'terminal');
+    expect(added.tab.page).toBe('browser');
+    expect(added.tab.browserUrl).toBe('https://example.com/');
+    expect(added.tab.mode).toBe('terminal');
+    const stored = JSON.stringify(added.tabs);
+    expect(parseStoredTabs(stored)).toEqual(added.tabs);
+  });
+
+  it('updates a browser tab address/title without touching other tabs', () => {
+    const tabs = appendBrowserTab([tab('a')], 'https://example.com/').tabs;
+    const id = tabs[1].id;
+    const updated = setTabBrowser(tabs, id, { url: 'https://example.org/', title: 'Example' });
+    expect(updated[0]).toEqual(tab('a'));
+    expect(updated[1].browserUrl).toBe('https://example.org/');
+    expect(updated[1].browserTitle).toBe('Example');
+    expect(setTabBrowser(tabs, 'missing', { url: 'https://x.test/' })).toBe(tabs);
+  });
+
+  it('drops malformed browser fields from storage', () => {
+    const parsed = parseStoredTabs(
+      '[{"id":"b","page":"browser","browserUrl":42,"browserTitle":null}]',
+    );
+    expect(parsed).toEqual([{ id: 'b', page: 'browser' }]);
   });
 
   it('round-trips tab sessions through storage and drops malformed ones', () => {
