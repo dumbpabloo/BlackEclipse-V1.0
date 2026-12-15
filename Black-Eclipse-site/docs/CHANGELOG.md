@@ -6,6 +6,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-15
 
+- **fix(chat): make the chat composer responsive to its own column width.** Marked the composer as an inline-size container (`chat-composer`) and added container-query rules that collapse the model/effort labels to icons at narrow widths; the action row now lets the right-hand controls flex instead of overflowing when the Workbench or split view narrows the chat pane. no doc change — layout fix only.
+
+- **style(workbench): set the right sidebar and its header/content surfaces to `#090A0A`.** Workbench `aside`, `header`, and content column now use the exact dark surface color requested in the UI review. no doc change — styling only.
+
+- **fix(studio): guided color edits for nested elements / zero-width borders, edit confirmation toasts, and reload-safe preview matching in Eclipse Component Studio.** EmptyState screenshot QA showed container text color changes were invisible because children define their own `text-*` colors and border color had `0px` width. Inspector now shows a Color hint listing up to 4 clickable nested layer chips (select them directly), a border-color notice with **Add 1px border** / **Use solid** quick action when invisible, and `editActive` emits `Applied <property> → <value>` toasts. Preview instruction sync now sends `classes` and runtime validates instanceId against anchor, rematching by anchor + original class set (all identical instances) or holding per-anchor pending instructions with class filters when DOM mounts later — fixing intermittent/mis-targeted edits after HMR/iframe reload on repeated-anchor elements. Verified EmptyState root background `#223344` → `rgb(34, 51, 68)`, child hint selection, border color `#ff00aa` + Add 1px border → `1px solid rgb(255, 0, 170)`, toasts shown, 0 header overlaps at 1480/1180; `pnpm typecheck`, `pnpm test` **7 files / 51 passed**, `pnpm verify` **39/39**, `pnpm build` **414.89 kB JS / 57.46 kB CSS**, release Tauri exe rebuilt.
+  docs updated: `eclipse-component-studio/README.md`, `eclipse-component-studio/docs/IMPLEMENTATION.md` §15.4.
+
 - **fix(ci): re-pinned the harness size budget to the measured main tree.** `scripts/size-budget.json` now reflects the PR #48 tree: total 620113, quant 31434, routers 27170. `node scripts/size-budget.js` passes.
   no doc change — deliberate budget re-pin only.
 
