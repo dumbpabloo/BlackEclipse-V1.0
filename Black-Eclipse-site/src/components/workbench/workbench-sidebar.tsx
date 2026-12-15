@@ -111,7 +111,7 @@ export function WorkbenchSidebar({
   return (
     <aside
       aria-label="Workbench"
-      className="relative hidden h-full shrink-0 flex-col overflow-hidden bg-background md:flex"
+      className="relative hidden h-full shrink-0 flex-col overflow-hidden bg-[#090A0A] md:flex"
       style={{ width }}
     >
       {/* Hairline separator instead of a full border + panel background: a short
@@ -135,7 +135,7 @@ export function WorkbenchSidebar({
         )}
       />
 
-      <header className="flex h-9 shrink-0 items-center gap-1 border-b border-border/10 px-2">
+      <header className="flex h-9 shrink-0 items-center gap-1 border-b border-border/10 bg-[#090A0A] px-2">
         {view !== 'launcher' ? (
           <button
             type="button"
@@ -161,7 +161,7 @@ export function WorkbenchSidebar({
         </button>
       </header>
 
-      <div className="min-h-0 flex-1">
+      <div className="min-h-0 flex-1 bg-[#090A0A]">
         {view === 'launcher' ? (
           <WorkbenchLauncher
             tasks={tasks}
