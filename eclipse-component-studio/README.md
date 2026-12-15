@@ -494,8 +494,27 @@ Latest verified run (2026-12-14/15, Windows, Node 22.23.2, real checkout):
   MutationObserver refresh so dynamic scenario layers stay current (fixes
   intermittent `Glass Card` row misses). `pnpm test` **7 files / 51 passed**;
   `pnpm verify` **39/39**.
-- **`pnpm build`:** passed — 4,590 modules; production UI **412.24 kB JS /
-  56.91 kB CSS** (113.79 kB / 10.53 kB gzip); release Tauri exe rebuilt.
+- **Guided color edits + reload-safe preview sync (2026-12-15):** After the
+  color controls were clarified, QA found the exact EmptyState screenshot case:
+  its container has no own text and a 0 px border, while children (`Preview`,
+  `ChatInput`, …) set their own `text-*` colors. The Inspector now:
+  - shows a **nested-element hint under Color** when the selected element has
+    descendants — lists up to 4 child/suggested layer chips that select the child
+    directly (verified selecting `Empty State Container` via Layers shows hint;
+    editing its background `#223344` → computed `rgb(34, 51, 68)`);
+  - shows an amber **"Border width is 0px, so the color is not visible yet"**
+    notice after a border-color edit with a one-click **Add 1px border** button
+    (verified border color `#ff00aa` + click → `1px solid rgb(255, 0, 170)`);
+  - confirms each Inspector change with a bottom toast like
+    `Applied text color → #ff0000` / `Applied border width → 1px`.
+  - Preview runtime now validates instruction element identity by source anchor
+    and original class set (`classes` sent from store) before applying; after an
+    HMR/reload resets transient instance ids it rematches by anchor + classes and
+    holds pending instructions per anchor (fixes intermittent edits landing on the
+    wrong repeated instance or not showing after reload). `pnpm test` **7 files /
+    51 passed**; `pnpm verify` **39/39**.
+- **`pnpm build`:** passed — 4,590 modules; production UI **414.89 kB JS /
+  57.46 kB CSS** (114.59 kB / 10.59 kB gzip); release Tauri exe rebuilt.
 - **Production path / Tauri:** see `docs/IMPLEMENTATION.md` §8 for the latest
   engine-served UI run and desktop-window result.
 
