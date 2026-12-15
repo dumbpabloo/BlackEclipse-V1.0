@@ -6,6 +6,8 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-14
 
+- **style(desktop): unslopped the Eclipse Browser chrome with a quiet graphite toolbar, 4px spacing, consistent 16px icons, sentence-case copy, and no looping loading bar.** Replaced arbitrary 10.5–11.5px type and mixed icon sizes in `src/components/screens/browser/browser-screen.tsx`; removed the `animate-pulse` progress strip (the address-bar spinner is the live indicator); emerald/amber/rose kept only for semantic status; empty-state copy shortened. no doc change — visual polish only; browser contracts and native shell unchanged.
+
 - **test(evaluation): heavy evaluation-gate tests pass with sufficient timeout; full Python coverage green in isolated batches.** `test_evaluation_cli_gate.py::test_cli_smoke` runs all 335 tier-0 evaluation tasks and passed in **294.03s (4:54)**; `::test_offline_gate_passes` runs the full 347-task built-in suite and passed in **290.70s (4:50)**; the other 7 tests in that file passed in 9.37s. Combined with the 1,314/1,323 files completed in isolated batch runs and the individual reruns (`test_delegation_benchmark.py` 32 passed after the guardrail-aware fix, `test_alpha101_complete.py` 106 passed, `test_analysis_kernel.py` 13 passed), every `python/tests/test_*.py` file has been exercised green. `npx tsc --noEmit` now reports only generated Next build artifacts (`.next/types/validator.ts`, `.next-dev/types/validator.ts`: TS2344 `LayoutRoutes` constraint from multiple concurrently built `.next*` type dirs); no source TypeScript files were changed in this pass and the earlier source-clean tsc run was before those build artifacts were refreshed.
   no doc change — test/CI verification and generated-build-artifact note only.
 
