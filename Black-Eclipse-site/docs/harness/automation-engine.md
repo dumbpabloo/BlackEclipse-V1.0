@@ -321,7 +321,14 @@ problem it fixes.
   silently gain a permission because an agent created it.
 - **Approval gates** — `permissions.requiresApproval` pauses an execution in
   `waiting` and claims a single-use, digest-bound `ApprovalStore` approval; the
-  decision is the existing operator approval surface.
+  decision is the existing operator approval surface. Chat-created strategy bots
+  also ask for their trading setup in the creation turn: `bot_create` with
+  `mode: "demo"` preflights the strategy/backtest/connection, requests the
+  single-use `bot_authority` card (strategy review + L1 demo tier + bot-pinned
+  demo mandate/standing consent), and only after approval prepares and activates
+  the bot via `automation/trading_setup.py` (the same `LiveStrategyService.prepare`
+  path the Bots UI uses). `mode: "live"` is refused for new bots; shadow
+  creation binds a shadow trial when the strategy/backtest exists.
 - **Secrets** — an automation stores only a credential REFERENCE
   (`action.credentialRef`), never a value. Validation refuses secret-like keys
   embedded in an action's config/args.
