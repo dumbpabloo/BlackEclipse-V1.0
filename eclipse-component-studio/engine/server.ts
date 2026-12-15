@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { SCENARIOS } from '../shared/scenarios';
 import type { EditSpec, IncomingTarget } from '../shared/types';
 import { indexProject, resolveSiteRoot, type ProjectIndex } from './indexer';
+import { ModulePrefetcher } from './module-prefetch';
 import { SessionManager } from './session';
 import { ThumbnailService } from './thumbnails';
 
@@ -23,8 +24,11 @@ const UI_ORIGINS = new Set([
 ]);
 
 let currentIndex: ProjectIndex | null = null;
+let sourceWatcher: fs.FSWatcher | null = null;
+let sourceWatchTimer: NodeJS.Timeout | null = null;
 const sessions = new SessionManager(() => currentIndex);
 const thumbnails = new ThumbnailService(() => currentIndex, PREVIEW_BASE);
+const prefetcher = new ModulePrefetcher(PREVIEW_BASE);
 
 function defaultProjectRoot(): string | null {
   if (process.env.ECS_ECLIPSE_ROOT) return process.env.ECS_ECLIPSE_ROOT;
@@ -63,15 +67,83 @@ function warmThumbnails(index: ProjectIndex): void {
   }, 2500);
 }
 
+function prefetchPopularModules(index: ProjectIndex): void {
+  if (process.env.ECS_PREFETCH_MODULES === '0') return;
+  const token = warmToken;
+  const ordered = [...index.components].sort(
+    (a, b) => b.usageCount - a.usageCount || a.name.localeCompare(b.name) || a.file.localeCompare(b.file),
+  );
+  const files: string[] = [];
+  for (const component of ordered) {
+    if (files.includes(component.file)) continue;
+    files.push(component.file);
+    if (files.length >= 16) break;
+  }
+  setTimeout(() => {
+    if (token !== warmToken) return;
+    for (const file of files) prefetcher.warmComponent(index, file, 'low');
+  }, 2500);
+}
+
+async function quietReindex(root: string): Promise<void> {
+  if (!currentIndex || currentIndex.siteRoot !== root) return;
+  try {
+    const next = indexProject(root);
+    if (!currentIndex || currentIndex.siteRoot !== root) return;
+    currentIndex = next;
+    prefetcher.reset();
+    // Refresh changed thumbnails/catalog without clearing active editing sessions.
+    warmThumbnails(next);
+    prefetchPopularModules(next);
+  } catch {
+    // Keep serving the previous index if a transient write left a file half-saved.
+  }
+}
+
+function startSourceWatcher(index: ProjectIndex): void {
+  if (process.env.ECS_WATCH_SOURCE === '0') return;
+  try {
+    sourceWatcher?.close();
+  } catch {
+    // ignore close failures
+  }
+  sourceWatcher = null;
+  if (sourceWatchTimer) {
+    clearTimeout(sourceWatchTimer);
+    sourceWatchTimer = null;
+  }
+  const srcDir = path.join(index.siteRoot, 'src');
+  if (!fs.existsSync(srcDir)) return;
+  const root = index.siteRoot;
+  let debounce: NodeJS.Timeout | null = null;
+  try {
+    sourceWatcher = fs.watch(srcDir, { recursive: true }, (_event, filename) => {
+      const name = filename ? String(filename) : '';
+      if (name && !/\.(tsx?|jsx?|css|json)$/i.test(name)) return;
+      if (debounce) clearTimeout(debounce);
+      debounce = setTimeout(() => {
+        void quietReindex(root);
+      }, 900);
+      sourceWatchTimer = debounce;
+    });
+    sourceWatcher.on('error', () => undefined);
+  } catch {
+    sourceWatcher = null;
+  }
+}
+
 function openProject(root: string): ProjectIndex {
   const resolved = resolveSiteRoot(root);
   if (!resolved) throw new Error(`"${root}" is not a Black Eclipse checkout (expected src/app/globals.css + package.json).`);
   const index = indexProject(resolved);
   currentIndex = index;
   sessions.clearAll();
+  prefetcher.reset();
   // Warm card previews in the background while the Studio UI boots. Failures are silent:
   // the gallery shows source tiles until a card is opened live.
   warmThumbnails(index);
+  prefetchPopularModules(index);
+  startSourceWatcher(index);
   return index;
 }
 
@@ -185,6 +257,18 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
       }
       return true;
     }
+    if (method === 'POST' && pathname === '/api/prefetch') {
+      const body = await readJson(req);
+      const file = typeof body.file === 'string' ? body.file.trim() : '';
+      if (!file || !currentIndex) {
+        json(res, 200, { queued: false });
+        return true;
+      }
+      const component = currentIndex.components.find((c) => c.file === file);
+      if (component) prefetcher.warmComponent(currentIndex, component.file, 'high');
+      json(res, 200, { queued: Boolean(component) });
+      return true;
+    }
     if (method === 'GET' && pathname === '/api/project') {
       if (!currentIndex) {
         json(res, 200, { open: false, summary: null });
@@ -269,6 +353,10 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
       }
       if (method === 'POST' && action === 'reset') {
         json(res, 200, await sessions.resetActive(id));
+        return true;
+      }
+      if (method === 'POST' && action === 'resetall') {
+        json(res, 200, await sessions.resetAll(id));
         return true;
       }
       if (method === 'POST' && action === 'undo') {

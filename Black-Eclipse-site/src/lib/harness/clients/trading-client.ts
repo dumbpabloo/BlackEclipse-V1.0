@@ -138,6 +138,31 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return payload;
 }
 
+/** Named secret for a broker connection's credential, stored encrypted in JDDS. */
+export function brokerSecretName(connectionId: string): string {
+  return `broker_${connectionId}`;
+}
+
+export function brokerSecretRef(connectionId: string): string {
+  return `secret://vault/${brokerSecretName(connectionId)}`;
+}
+
+/**
+ * Store an MT5 password in the encrypted vault. The value is written once and
+ * never returned to the browser; the connection only carries `credentialRef`.
+ */
+export async function saveBrokerSecret(name: string, value: string): Promise<void> {
+  const res = await fetch("/api/harness/mcp/secrets", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, value }),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error || `could not save broker password (HTTP ${res.status})`);
+  }
+}
+
 export async function listBrokerKinds(): Promise<BrokerKind[]> {
   const body = await api<{ brokers: BrokerKind[] }>("brokers");
   return body.brokers ?? [];

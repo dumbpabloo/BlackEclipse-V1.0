@@ -197,6 +197,187 @@ export function computedStyleToCss(computed: ComputedStyle): string {
   return lines.join('\n');
 }
 
+function colorToCss(value: string): string {
+  const token = /^token:([a-z0-9-]+)(?:\/(\d{1,3}))?$/i.exec(value.trim());
+  if (!token) return value;
+  const [, name, percent] = token;
+  if (percent) return `color-mix(in oklab, var(--${name}) ${Math.max(0, Math.min(100, Number(percent)))}%, transparent)`;
+  return `var(--${name})`;
+}
+
+function lengthToCss(value: string, unit = 'px'): string {
+  const v = value.trim();
+  if (/^-?\d*\.?\d+$/.test(v)) return Math.abs(Number(v)) < 0.0001 ? '0' : `${v}${unit}`;
+  if (v === '0') return '0';
+  return v;
+}
+
+const FONT_SIZE_PX: Record<string, string> = { xs: '12px', sm: '14px', base: '16px', lg: '18px', xl: '20px', '2xl': '24px', '3xl': '30px', '4xl': '36px', '5xl': '48px', '6xl': '60px' };
+const WEIGHT_NUM: Record<string, string> = { thin: '100', extralight: '200', light: '300', normal: '400', medium: '500', semibold: '600', bold: '700', extrabold: '800', black: '900' };
+const LEADING_MAP: Record<string, string> = { none: '1', tight: '1.25', snug: '1.375', normal: '1.5', relaxed: '1.625', loose: '2' };
+const TRACKING_MAP: Record<string, string> = { tighter: '-0.05em', tight: '-0.025em', normal: '0', wide: '0.025em', wider: '0.05em', widest: '0.1em' };
+const BLUR_MAP: Record<string, string> = { none: '0px', xs: '4px', sm: '8px', md: '12px', lg: '16px', xl: '24px', '2xl': '40px', '3xl': '64px' };
+
+function sizeKeywordToCss(property: PropertyKey, value: string): string {
+  const v = value.trim().toLowerCase();
+  if (v === 'auto') return 'auto';
+  if (v === 'full') return '100%';
+  if (v === 'fit') return 'fit-content';
+  if (v === 'min') return 'min-content';
+  if (v === 'max') return 'max-content';
+  if (v === 'screen') {
+    if (property === 'width' || property === 'minWidth' || property === 'maxWidth') return '100vw';
+    return '100vh';
+  }
+  if (/^(sv|dv)(w|h)$/.test(v)) return `100${v}`;
+  if (v === 'none') return 'none';
+  if (/^-?\d+(\.\d+)?%$/.test(v)) return v;
+  return lengthToCss(value);
+}
+
+function offsetToCss(value: string): string {
+  const v = value.trim().toLowerCase();
+  if (v === 'auto') return 'auto';
+  if (v === 'full') return '100%';
+  if (/^-?\d+(\.\d+)?%$/.test(v)) return v;
+  return lengthToCss(value);
+}
+
+/**
+ * CSS declarations for a base (non-variant) semantic edit. The preview runtime applies these
+ * as inline `!important` overrides on top of the compiled Tailwind classes, so legacy Eclipse
+ * global `!important` rules cannot swallow an Inspector change or leave the wrong text color.
+ */
+export function editsToInlineStyle(edits: EditSpec[]): Record<string, string> {
+  const map = new Map<string, string>();
+  for (const edit of edits) {
+    if (edit.variant) continue;
+    const raw = edit.value.trim();
+    if (!raw) continue;
+    const entries: Array<[string, string]> = [];
+    const spacing = (prefix: string, value: string): string => {
+      const v = value.trim().toLowerCase();
+      if (v === 'auto') return 'auto';
+      if (/^-?\d+(\.\d+)?%$/.test(v)) return v;
+      return lengthToCss(value);
+    };
+    switch (edit.property) {
+      case 'padding': entries.push(['padding', spacing('padding', raw)]); break;
+      case 'paddingX': entries.push(['padding-left', spacing('padding', raw)], ['padding-right', spacing('padding', raw)]); break;
+      case 'paddingY': entries.push(['padding-top', spacing('padding', raw)], ['padding-bottom', spacing('padding', raw)]); break;
+      case 'paddingTop': entries.push(['padding-top', spacing('padding', raw)]); break;
+      case 'paddingRight': entries.push(['padding-right', spacing('padding', raw)]); break;
+      case 'paddingBottom': entries.push(['padding-bottom', spacing('padding', raw)]); break;
+      case 'paddingLeft': entries.push(['padding-left', spacing('padding', raw)]); break;
+      case 'margin': entries.push(['margin', spacing('margin', raw)]); break;
+      case 'marginX': entries.push(['margin-left', spacing('margin', raw)], ['margin-right', spacing('margin', raw)]); break;
+      case 'marginY': entries.push(['margin-top', spacing('margin', raw)], ['margin-bottom', spacing('margin', raw)]); break;
+      case 'marginTop': entries.push(['margin-top', spacing('margin', raw)]); break;
+      case 'marginRight': entries.push(['margin-right', spacing('margin', raw)]); break;
+      case 'marginBottom': entries.push(['margin-bottom', spacing('margin', raw)]); break;
+      case 'marginLeft': entries.push(['margin-left', spacing('margin', raw)]); break;
+      case 'gap': entries.push(['gap', spacing('gap', raw)]); break;
+      case 'gapX': entries.push(['column-gap', spacing('gap', raw)]); break;
+      case 'gapY': entries.push(['row-gap', spacing('gap', raw)]); break;
+      case 'width': entries.push(['width', sizeKeywordToCss('width', raw)]); break;
+      case 'height': entries.push(['height', sizeKeywordToCss('height', raw)]); break;
+      case 'minWidth': entries.push(['min-width', sizeKeywordToCss('minWidth', raw)]); break;
+      case 'minHeight': entries.push(['min-height', sizeKeywordToCss('minHeight', raw)]); break;
+      case 'maxWidth': entries.push(['max-width', sizeKeywordToCss('maxWidth', raw)]); break;
+      case 'maxHeight': entries.push(['max-height', sizeKeywordToCss('maxHeight', raw)]); break;
+      case 'fontSize': entries.push(['font-size', FONT_SIZE_PX[raw.toLowerCase()] ?? lengthToCss(raw)]); break;
+      case 'fontWeight': entries.push(['font-weight', WEIGHT_NUM[raw.toLowerCase()] ?? raw]); break;
+      case 'fontFamily': {
+        const v = raw.toLowerCase();
+        const family = v === 'mono' ? 'var(--font-mono)' : v === 'heading' ? 'var(--font-heading)' : v === 'serif' ? 'var(--font-serif)' : 'var(--font-sans)';
+        entries.push(['font-family', family]);
+        break;
+      }
+      case 'lineHeight': {
+        const v = raw.toLowerCase();
+        if (LEADING_MAP[v]) entries.push(['line-height', LEADING_MAP[v]]);
+        else if (/^\d*\.?\d+$/.test(raw)) entries.push(['line-height', Number(raw) < 5 ? raw : `${raw}px`]);
+        else entries.push(['line-height', raw]);
+        break;
+      }
+      case 'letterSpacing': entries.push(['letter-spacing', TRACKING_MAP[raw.toLowerCase()] ?? lengthToCss(raw)]); break;
+      case 'textColor': entries.push(['color', colorToCss(raw)]); break;
+      case 'textAlign': entries.push(['text-align', raw]); break;
+      case 'textTransform': entries.push(['text-transform', raw === 'normal-case' ? 'none' : raw]); break;
+      case 'textDecoration': entries.push(['text-decoration-line', raw === 'no-underline' ? 'none' : raw]); break;
+      case 'fontStyle': entries.push(['font-style', raw === 'not-italic' ? 'normal' : raw]); break;
+      case 'whiteSpace': entries.push(['white-space', raw]); break;
+      case 'backgroundColor': entries.push(['background-color', colorToCss(raw)]); break;
+      case 'backgroundImage': entries.push(['background-image', raw]); break;
+      case 'borderWidth': entries.push(['border-width', lengthToCss(raw)]); break;
+      case 'borderColor': entries.push(['border-color', colorToCss(raw)]); break;
+      case 'borderStyle': entries.push(['border-style', raw]); break;
+      case 'borderRadius': entries.push(['border-radius', raw === 'full' ? '9999px' : raw === 'none' ? '0' : lengthToCss(raw)]); break;
+      case 'borderRadiusTop': {
+        const v = raw === 'full' ? '9999px' : raw === 'none' ? '0' : lengthToCss(raw);
+        entries.push(['border-top-left-radius', v], ['border-top-right-radius', v]);
+        break;
+      }
+      case 'borderRadiusRight': {
+        const v = raw === 'full' ? '9999px' : raw === 'none' ? '0' : lengthToCss(raw);
+        entries.push(['border-top-right-radius', v], ['border-bottom-right-radius', v]);
+        break;
+      }
+      case 'borderRadiusBottom': {
+        const v = raw === 'full' ? '9999px' : raw === 'none' ? '0' : lengthToCss(raw);
+        entries.push(['border-bottom-right-radius', v], ['border-bottom-left-radius', v]);
+        break;
+      }
+      case 'borderRadiusLeft': {
+        const v = raw === 'full' ? '9999px' : raw === 'none' ? '0' : lengthToCss(raw);
+        entries.push(['border-top-left-radius', v], ['border-bottom-left-radius', v]);
+        break;
+      }
+      case 'boxShadow': {
+        const v = raw.toLowerCase();
+        if (v === 'none') entries.push(['box-shadow', 'none']);
+        else if (/^(2xs|xs|sm|md|lg|xl|2xl)$/.test(v)) entries.push(['box-shadow', `var(--shadow-${v})`]);
+        else entries.push(['box-shadow', raw]);
+        break;
+      }
+      case 'textShadow': {
+        const v = raw.toLowerCase();
+        if (v === 'none') entries.push(['text-shadow', 'none']);
+        else if (!/^(xs|sm|md|lg)$/.test(v)) entries.push(['text-shadow', raw]);
+        break;
+      }
+      case 'blur': entries.push(['filter', `blur(${BLUR_MAP[raw.toLowerCase()] ?? lengthToCss(raw)})`]); break;
+      case 'backdropBlur': entries.push(['backdrop-filter', `blur(${BLUR_MAP[raw.toLowerCase()] ?? lengthToCss(raw)})`]); break;
+      case 'opacity': {
+        const n = Number.parseFloat(raw);
+        if (Number.isFinite(n)) entries.push(['opacity', String(Math.max(0, Math.min(1, n > 1 ? n / 100 : n)))]);
+        break;
+      }
+      case 'overflow': entries.push(['overflow', raw]); break;
+      case 'display': entries.push(['display', raw === 'hidden' ? 'none' : raw]); break;
+      case 'flexDirection': entries.push(['flex-direction', raw === 'col' ? 'column' : raw === 'col-reverse' ? 'column-reverse' : raw]); break;
+      case 'alignItems': entries.push(['align-items', raw === 'start' ? 'flex-start' : raw === 'end' ? 'flex-end' : raw]); break;
+      case 'justifyContent': {
+        const mapValue: Record<string, string> = { start: 'flex-start', end: 'flex-end', between: 'space-between', around: 'space-around', evenly: 'space-evenly' };
+        entries.push(['justify-content', mapValue[raw] ?? raw]);
+        break;
+      }
+      case 'flexWrap': entries.push(['flex-wrap', raw]); break;
+      case 'gridTemplateColumns': entries.push(['grid-template-columns', raw === 'none' ? 'none' : `repeat(${raw}, minmax(0, 1fr))`]); break;
+      case 'position': entries.push(['position', raw]); break;
+      case 'top': entries.push(['top', offsetToCss(raw)]); break;
+      case 'right': entries.push(['right', offsetToCss(raw)]); break;
+      case 'bottom': entries.push(['bottom', offsetToCss(raw)]); break;
+      case 'left': entries.push(['left', offsetToCss(raw)]); break;
+      case 'zIndex': entries.push(['z-index', raw]); break;
+      case 'objectFit': entries.push(['object-fit', raw]); break;
+      default: break;
+    }
+    for (const [prop, value] of entries) map.set(prop, value);
+  }
+  return Object.fromEntries(map);
+}
+
 export interface SkippedDeclaration {
   property: string;
   reason: string;

@@ -169,6 +169,7 @@ RATCHET_PY: dict[str, int] = {
     # branch. Deliberate re-pin; the recovery/QA handlers remain the split target.
     # 1775->1818 (2026-12-14): measured shared-tree growth from 5e7498db (the
     # long-tool liveness/quant-to_thread change on HEAD); unrelated to YOLO mode.
+    "quant/live.py": 1208,  # 2026-12-15: preflight_prepare split for bot permission validation
     "quant/tools.py": 1827,  # re-pinned 1367->1767->1771->1775->1818->1827 (2026-12-14): the
     # committed strategy-recovery / edge-grading / optimizer-floor surface plus
     # this task's ql bridge seams. SPLIT CANDIDATE: the recovery/QA handlers
@@ -566,7 +567,7 @@ RATCHET_PY: dict[str, int] = {
     # 1243->1261 (2026-12-11): re-pinned to the measured committed tree; the
     # pin had drifted below the file (pre-existing red size check). May only
     # shrink from here; the ledger-helper extraction remains the split candidate.
-    "trade/service.py": 1261,  # +2 (2026-11-26): shared-tree approval binding
+    "trade/service.py": 1275,  # +14 (2026-12-15): pre-send preview refusal envelope
     # Grew past the hard ceiling with the agent-preset / harness wiring measured
     # 2026-11-23 (pre-existing shared-tree growth; this change adds no agent
     # definitions). SPLIT CANDIDATE: the preset/profile block. Pinned to the

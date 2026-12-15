@@ -38,6 +38,7 @@ class FakeAdapter(TradingAdapter):
     kind = "e2e-trade"
     ACCOUNT_MODE = "demo"
     SUBMIT_CALLS = 0
+    SUBMIT_MODE = "filled"
     POSITIONS: list[dict] = []
 
     @classmethod
@@ -71,6 +72,9 @@ class FakeAdapter(TradingAdapter):
                 "spreadPoints": 2.0, "provider": "fake"}
 
     def order_preview(self, intent):
+        if type(self).SUBMIT_MODE == "preview_error":
+            from harness.trade.adapter import AdapterUnavailable
+            raise AdapterUnavailable("INVALID_PARAMS", "bad preview params")
         return {
             "ok": True, "symbol": intent.symbol.upper(), "side": intent.side,
             "type": intent.order_type, "volume": intent.volume, "price": 1.1002,
@@ -83,6 +87,25 @@ class FakeAdapter(TradingAdapter):
 
     def submit_order(self, intent):
         type(self).SUBMIT_CALLS += 1
+        mode = type(self).SUBMIT_MODE
+        if mode == "reject":
+            return {
+                "ok": False, "status": "REJECTED", "symbol": intent.symbol.upper(),
+                "side": intent.side, "type": intent.order_type, "volume": intent.volume,
+                "retcode": 10004, "retcodeName": "REQUOTE", "reasons": ["price moved"],
+                "account": self._account(),
+            }
+        if mode == "placed":
+            return {
+                "ok": True, "status": "PLACED", "symbol": intent.symbol.upper(),
+                "side": intent.side, "type": intent.order_type, "volume": intent.volume,
+                "price": 1.1002, "ticket": 5252, "deal": 0, "retcode": 10008,
+                "retcodeName": "PLACED", "reasons": [], "account": self._account(),
+            }
+        if mode == "unknown":
+            from harness.trade.adapter import AdapterUnavailable
+
+            raise AdapterUnavailable("IPC_FAILED", "terminal dropped after send")
         position = {
             "ticket": 4242, "symbol": intent.symbol.upper(), "side": intent.side,
             "volume": intent.volume, "price": 1.1002, "profit": 0.0,
@@ -343,3 +366,223 @@ async def test_a_live_bot_refuses_before_the_adapter_when_disarmed(tmp_path, mon
     assert result.detail["decision"]["code"] == "LIVE_NOT_ARMED"
     assert FakeAdapter.SUBMIT_CALLS == 0
     assert FakeAdapter.POSITIONS == []
+
+
+@pytest.mark.asyncio
+async def test_a_rejected_order_is_refused_not_placed_or_retried(tmp_path, monkeypatch):
+    FakeAdapter.SUBMIT_CALLS = 0
+    FakeAdapter.POSITIONS = []
+    FakeAdapter.SUBMIT_MODE = "reject"
+    try:
+        store, live, broker, connection_id, trial, dataset, last_bar = _prepared(tmp_path)
+
+        async def fake_dataset(_gateway, _strategy, **_kwargs):
+            return dataset
+
+        monkeypatch.setattr("harness.quant.live.dataset_from_strategy", fake_dataset)
+        monkeypatch.setattr(
+            trading_runner, "_now",
+            lambda: datetime.fromisoformat(last_bar.replace("Z", "+00:00"))
+            + timedelta(seconds=30),
+        )
+        result = await run_strategy(
+            _service(store, live, broker), _definition(connection_id, trial["id"]),
+            run_id="r1", execution_id="e1",
+        )
+        assert result.state == "blocked", result.output
+        decision = result.detail["decision"]
+        assert decision["outcome"] == "refused"
+        assert decision["code"] == "ORDER_REFUSED"
+        assert decision["orderStatus"] == "rejected"
+        assert FakeAdapter.SUBMIT_CALLS == 1
+        assert FakeAdapter.POSITIONS == []
+    finally:
+        FakeAdapter.SUBMIT_MODE = "filled"
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_post_send_adapter_result_is_failed_blocked_and_never_retried(
+    tmp_path, monkeypatch,
+):
+    FakeAdapter.SUBMIT_CALLS = 0
+    FakeAdapter.POSITIONS = []
+    FakeAdapter.SUBMIT_MODE = "unknown"
+    try:
+        store, live, broker, connection_id, trial, dataset, last_bar = _prepared(tmp_path)
+
+        async def fake_dataset(_gateway, _strategy, **_kwargs):
+            return dataset
+
+        monkeypatch.setattr("harness.quant.live.dataset_from_strategy", fake_dataset)
+        monkeypatch.setattr(
+            trading_runner, "_now",
+            lambda: datetime.fromisoformat(last_bar.replace("Z", "+00:00"))
+            + timedelta(seconds=30),
+        )
+        result = await run_strategy(
+            _service(store, live, broker), _definition(connection_id, trial["id"]),
+            run_id="r1", execution_id="e1",
+        )
+        assert result.state == "blocked", result.output
+        decision = result.detail["decision"]
+        assert decision["outcome"] == "failed"
+        assert decision["code"] == "ORDER_STATUS_UNKNOWN"
+        assert decision["orderStatus"] == "UNKNOWN"
+        assert FakeAdapter.SUBMIT_CALLS == 1
+        assert FakeAdapter.POSITIONS == []
+    finally:
+        FakeAdapter.SUBMIT_MODE = "filled"
+
+
+@pytest.mark.asyncio
+async def test_a_placed_pending_order_is_reported_as_working(tmp_path, monkeypatch):
+    FakeAdapter.SUBMIT_CALLS = 0
+    FakeAdapter.POSITIONS = []
+    FakeAdapter.SUBMIT_MODE = "placed"
+    try:
+        store, live, broker, connection_id, trial, dataset, last_bar = _prepared(tmp_path)
+
+        async def fake_dataset(_gateway, _strategy, **_kwargs):
+            return dataset
+
+        monkeypatch.setattr("harness.quant.live.dataset_from_strategy", fake_dataset)
+        monkeypatch.setattr(
+            trading_runner, "_now",
+            lambda: datetime.fromisoformat(last_bar.replace("Z", "+00:00"))
+            + timedelta(seconds=30),
+        )
+        result = await run_strategy(
+            _service(store, live, broker), _definition(connection_id, trial["id"]),
+            run_id="r1", execution_id="e1",
+        )
+        assert result.state == "completed", result.output
+        decision = result.detail["decision"]
+        assert decision["outcome"] == "placed"
+        assert decision["code"] is None
+        assert decision["orderStatus"] == "placed"
+        assert FakeAdapter.SUBMIT_CALLS == 1
+    finally:
+        FakeAdapter.SUBMIT_MODE = "filled"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "adapter_mode,expected_state,expected_outcome,expected_code",
+    [
+        ("reject", "blocked", "refused", "ORDER_REFUSED"),
+        ("unknown", "blocked", "failed", "ORDER_STATUS_UNKNOWN"),
+    ],
+)
+async def test_engine_persists_trading_decision_and_never_retries_a_non_sent_uncertain_order(
+    tmp_path, monkeypatch, adapter_mode, expected_state, expected_outcome, expected_code,
+):
+    from harness.automation.engine import AutomationEngine
+    from harness.automation.facts import StaticFactProvider
+    from harness.automation.model import AutomationDefinition
+    from harness.automation.store import AutomationStore
+
+    FakeAdapter.SUBMIT_CALLS = 0
+    FakeAdapter.POSITIONS = []
+    FakeAdapter.SUBMIT_MODE = adapter_mode
+    try:
+        store, live, broker, connection_id, trial, dataset, last_bar = _prepared(tmp_path)
+
+        async def fake_dataset(_gateway, _strategy, **_kwargs):
+            return dataset
+
+        monkeypatch.setattr("harness.quant.live.dataset_from_strategy", fake_dataset)
+        monkeypatch.setattr(
+            trading_runner, "_now",
+            lambda: datetime.fromisoformat(last_bar.replace("Z", "+00:00"))
+            + timedelta(seconds=30),
+        )
+
+        auto_memory = AgentMemoryStore(str(tmp_path / "engine.db"))
+        auto_store = AutomationStore(auto_memory)
+        definition = AutomationDefinition(
+            id="aut_e2e", name="Engine trading bot", state="active",
+            trigger={"type": "manual"},
+            action={"type": "run_strategy", "objective": "trade", "config": {
+                "strategyId": "e2e_bot", "strategyVersion": "1.0.0", "mode": "demo",
+                "connectionId": connection_id, "symbols": ["EURUSD"],
+                "dynamicSymbols": False, "timeframe": "M1", "volume": 0.01,
+                "stopLossPoints": 30, "takeProfitPoints": 45, "maxOrdersPerDay": 4,
+                "session": None, "trialId": trial["id"], "dryRun": False,
+                "consent": {
+                    "version": 1, "kind": "standing", "modes": ["demo"],
+                    "grantedAt": "2026-11-17T00:00:00Z",
+                    "expiresAt": "2099-01-01T00:00:00Z", "revokedAt": None,
+                    "autoRenew": True,
+                    "limits": {"symbols": ["EURUSD"], "maxOrdersPerDay": 4,
+                               "maxMarginPerOrder": 100, "maxOpenPositions": 1},
+                    "phrase": "e2e",
+                },
+            }},
+            execution={"misfire": "skip"},
+            retry={"max_attempts": 3},
+            execution_authority={
+                "tier": "l1", "appetite": "conservative", "sizing_mode": "risk_based",
+                "require_stop": True, "max_open_positions": 1, "max_margin_per_order": 100,
+                "cooldown_s": 0, "max_daily_loss_pct": 3,
+            },
+            created_at="2026-11-17T00:00:00+00:00", updated_at="2026-11-17T00:00:00+00:00",
+        )
+        auto_store.save_automation(definition)
+        branch = SimpleNamespace(
+            quant_store=store, live_strategy=live, brokers=broker,
+            server_market_gateway=lambda: None, bus=None,
+        )
+        engine = AutomationEngine(
+            branch, auto_store, fact_provider=StaticFactProvider({}),
+            tick_seconds=10_000,
+        )
+        execution_id = await engine.fire(definition.id, trigger_type="manual")
+        await engine.wait_idle()
+        execution = auto_store.get_execution(execution_id)
+        assert execution["state"] == expected_state, execution
+        decision = execution["decision"]
+        assert decision["outcome"] == expected_outcome
+        assert decision["code"] == expected_code
+        # Retry maxAttempts=3 must not re-send an order whose fate is unknown/refused.
+        assert FakeAdapter.SUBMIT_CALLS == 1
+        history = auto_store.list_executions(definition.id)
+        assert len(history) == 1
+    finally:
+        FakeAdapter.SUBMIT_MODE = "filled"
+
+
+@pytest.mark.asyncio
+async def test_a_preview_refusal_releases_the_bar_claim_for_a_safe_retry(tmp_path, monkeypatch):
+    FakeAdapter.SUBMIT_CALLS = 0
+    FakeAdapter.POSITIONS = []
+    FakeAdapter.SUBMIT_MODE = "preview_error"
+    try:
+        store, live, broker, connection_id, trial, dataset, last_bar = _prepared(tmp_path)
+
+        async def fake_dataset(_gateway, _strategy, **_kwargs):
+            return dataset
+
+        monkeypatch.setattr("harness.quant.live.dataset_from_strategy", fake_dataset)
+        monkeypatch.setattr(
+            trading_runner, "_now",
+            lambda: datetime.fromisoformat(last_bar.replace("Z", "+00:00"))
+            + timedelta(seconds=30),
+        )
+        definition = _definition(connection_id, trial["id"])
+        first = await run_strategy(
+            _service(store, live, broker), definition, run_id="r1", execution_id="e1",
+        )
+        assert first.state == "blocked", first.output
+        assert first.detail["decision"]["code"] == "ORDER_REFUSED"
+        assert FakeAdapter.SUBMIT_CALLS == 0
+        assert live.get(trial["id"])["ordersUsed"] == 0
+
+        FakeAdapter.SUBMIT_MODE = "filled"
+        second = await run_strategy(
+            _service(store, live, broker), definition, run_id="r2", execution_id="e2",
+        )
+        assert second.state == "completed", second.output
+        assert second.detail["decision"]["outcome"] in ("filled", "placed")
+        assert FakeAdapter.SUBMIT_CALLS == 1
+    finally:
+        FakeAdapter.SUBMIT_MODE = "filled"

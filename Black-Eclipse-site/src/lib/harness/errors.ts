@@ -21,6 +21,9 @@ export type HarnessErrorCode =
   | "TOOL_ERROR"
   | "MAX_STEPS_EXCEEDED"
   | "TOOL_BUDGET_EXCEEDED"
+  | "TOKEN_BUDGET_EXCEEDED"
+  | "TRUNCATED"
+  | "TRADE_NOT_ATTEMPTED"
   | "CANCELLED"
   | "PERSISTENCE_ERROR"
   // Surface guardrails (v3 P3): the finished answer broke a rule the
@@ -28,6 +31,8 @@ export type HarnessErrorCode =
   | "GUARDRAIL_TOOL_REQUIRED"
   | "GUARDRAIL_CITATION_MISSING"
   | "GUARDRAIL_ANSWER_TOO_LONG"
+  | "GUARDRAIL_FABRICATED_URL"
+  | "GUARDRAIL_NUMBER_WITHOUT_SOURCE"
   | "INTERNAL_ERROR";
 
 export interface HarnessErrorJson {

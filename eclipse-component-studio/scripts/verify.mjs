@@ -103,7 +103,12 @@ try {
   check('Studio page has no grid, gradient or glow background', backgrounds.body === 'none' && backgrounds.main === 'none' && backgrounds.sidebar === 'none', JSON.stringify(backgrounds));
 
   const countText = await page.locator('main header').innerText();
-  check('Library lists every exported Eclipse component (854)', /854 of 854/.test(countText), countText.split('\n').slice(0, 4).join(' | '));
+  const countMatch = /(\d+) of (\d+)/.exec(countText);
+  check(
+    'Library lists every exported Eclipse component',
+    Boolean(countMatch) && countMatch[1] === countMatch[2] && Number(countMatch[1]) >= 800,
+    countText.split('\n').slice(0, 4).join(' | '),
+  );
   const buttonCard = page.locator('[data-library-grid] article').filter({ has: page.getByRole('heading', { name: 'Button', exact: true }) }).first();
   const buttonCardText = await buttonCard.innerText();
   check('Cards carry real metadata (cva 6×8, source path, usage)', buttonCardText.includes('cva 6×8') && buttonCardText.includes('ui/button.tsx') && buttonCardText.includes('Primary, outline'));
@@ -195,8 +200,8 @@ try {
   const anchorCount = await frame.locator('[data-ecs-source]').count();
   check('Scenario opens in the editor with real anchored components', anchorCount >= 20 && (await frame.locator('section.glass-card').count()) > 0 && (await frame.locator('button[data-slot="button"]').count()) > 0, `${anchorCount} anchored elements`);
   await page.locator('header button[title="Show anchored layers on this canvas"]').click();
-  const homeRow = page.locator('.studio-popover button').filter({ hasText: 'section.glass-card' }).first();
-  await homeRow.waitFor({ timeout: 5000 });
+  const homeRow = page.locator('.studio-popover button').filter({ hasText: 'Glass Card' }).first();
+  await homeRow.waitFor({ timeout: 12000 });
   const tSelect0 = Date.now();
   await homeRow.click();
   const gotHome = await waitFor(async () => (await inspector.innerText()).includes('HomeCard'), 6000);

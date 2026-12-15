@@ -10,15 +10,17 @@ import {
   Hand,
   ListBullets,
   Moon,
+  Shuffle,
   Sun,
+  Trash,
 } from '@phosphor-icons/react';
 import { activeTarget, useStudio } from '../store';
 import { Badge, IconButton, Segmented, cx } from '../ui/primitives';
 
-export function BrandMark() {
+export function BrandMark({ spin = false }: { spin?: boolean }) {
   return (
     <div className="relative flex h-8 w-8 shrink-0 items-center justify-center">
-      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden>
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden className={spin ? 'brand-mark-spin' : undefined}>
         <circle cx="15" cy="15" r="10.5" fill="none" stroke="#a3ff4a" strokeWidth="2.4" strokeDasharray="49 17" strokeLinecap="round" transform="rotate(-52 15 15)" />
         <circle cx="15" cy="15" r="4.2" fill="#0b0d10" stroke="rgba(255,255,255,0.35)" strokeWidth="1" />
         <circle cx="22.2" cy="8.2" r="2.1" fill="#a3ff4a" />
@@ -47,6 +49,8 @@ export function TopBar() {
   const undo = useStudio((s) => s.undo);
   const redo = useStudio((s) => s.redo);
   const setChangesOpen = useStudio((s) => s.setChangesOpen);
+  const openRandomComponent = useStudio((s) => s.openRandomComponent);
+  const resetAllEdits = useStudio((s) => s.resetAllEdits);
   const editorReturnView = useStudio((s) => s.editorReturnView);
   const backToView = useStudio((s) => s.backToView);
   const layersOpen = useStudio((s) => s.layersOpen);
@@ -62,7 +66,7 @@ export function TopBar() {
   const statusLabel = totalEdits === 0 ? 'No changes' : status === 'blocked' ? 'Blocked' : status === 'needs-review' ? 'Review' : 'Ready';
 
   return (
-    <header className="relative z-30 flex h-[54px] shrink-0 items-center gap-3 border-b border-studio-border bg-studio-panel px-3">
+    <header className="relative z-30 grid h-[54px] shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b border-studio-border bg-studio-panel px-2">
       <div className="flex min-w-0 items-center gap-2">
         <button
           type="button"
@@ -71,13 +75,13 @@ export function TopBar() {
           className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-studio-border-soft bg-studio-panel px-2 text-[11px] font-medium text-studio-muted transition-colors hover:border-studio-border hover:bg-studio-raised hover:text-studio-text"
         >
           <ArrowLeft size={14} />
-          <span className="hidden lg:inline">{returnLabel}</span>
+          <span className="hidden min-[1500px]:inline">{returnLabel}</span>
         </button>
-        <span className="h-5 w-px shrink-0 bg-studio-border" />
-        <div className="min-w-0 leading-tight">
-          <div className="flex items-center gap-2">
-            <span className="truncate text-[13px] font-semibold text-studio-text">{componentName ?? scenario?.title ?? 'Editor'}</span>
-            <span className="hidden items-center rounded-md border border-studio-border bg-studio-panel px-1.5 py-0.5 text-[10px] font-medium text-studio-muted xl:inline-flex">
+        <span className="hidden h-5 w-px shrink-0 bg-studio-border sm:block" />
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="min-w-0 truncate text-[13px] font-semibold text-studio-text">{componentName ?? scenario?.title ?? 'Editor'}</span>
+            <span className="hidden shrink-0 items-center rounded-md border border-studio-border bg-studio-panel px-1.5 py-0.5 text-[10px] font-medium text-studio-muted xl:inline-flex">
               {componentName ? 'Component editor' : 'Scenario editor'}
             </span>
           </div>
@@ -92,7 +96,7 @@ export function TopBar() {
           aria-pressed={layersOpen}
           title="Show anchored layers on this canvas"
           className={cx(
-            'ml-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition-colors',
+            'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[11px] font-medium transition-colors',
             layersOpen ? 'border-studio-border bg-studio-raised text-studio-text' : 'border-transparent text-studio-muted hover:bg-studio-panel hover:text-studio-text',
           )}
         >
@@ -100,9 +104,12 @@ export function TopBar() {
           <span className="hidden xl:inline">Layers</span>
           <span className="font-mono-ui text-[10px] tabular-nums text-studio-dim">{layerCount}</span>
         </button>
+        <IconButton title="Open a random component" onClick={openRandomComponent}>
+          <Shuffle size={15} />
+        </IconButton>
       </div>
 
-      <div className="mx-auto flex min-w-0 items-center gap-1.5">
+      <div className="flex shrink-0 items-center justify-center gap-1.5">
         <Segmented
           ariaLabel="Canvas theme"
           value={theme}
@@ -113,12 +120,12 @@ export function TopBar() {
           ]}
         />
 
-        <div className="relative hidden sm:block">
+        <div className="relative hidden min-[1320px]:block">
           <select
             aria-label="Canvas width"
             value={width}
             onChange={(event) => setWidth(Number(event.target.value))}
-            className="studio-select h-8 rounded-lg border border-studio-border bg-studio-panel pl-2.5 text-[11px] text-studio-text outline-none hover:border-studio-border focus:border-studio-accent/50"
+            className="studio-select h-8 w-[124px] rounded-lg border border-studio-border bg-studio-panel pl-2 text-[10.5px] text-studio-text outline-none hover:border-studio-border focus:border-studio-accent/50"
           >
             <option value={390}>390 px · phone</option>
             <option value={768}>768 px · tablet</option>
@@ -127,9 +134,11 @@ export function TopBar() {
             <option value={1440}>1440 px · wide</option>
           </select>
         </div>
-        <IconButton title={fit ? 'Fit to window is on' : 'Fit to window is off'} active={fit} onClick={() => setFit(!fit)}>
-          <CornersOut size={15} />
-        </IconButton>
+        <span className="hidden min-[1320px]:inline-flex">
+          <IconButton title={fit ? 'Fit to window is on' : 'Fit to window is off'} active={fit} onClick={() => setFit(!fit)}>
+            <CornersOut size={15} />
+          </IconButton>
+        </span>
 
         <div className="mx-1 hidden h-5 w-px bg-studio-border lg:block" />
 
@@ -147,8 +156,8 @@ export function TopBar() {
         </IconButton>
       </div>
 
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        <div className="mr-1 hidden items-center gap-1 text-[10px] text-studio-dim 2xl:flex">
+      <div className="flex shrink-0 items-center justify-self-end gap-1.5">
+        <div className="mr-1 hidden items-center gap-1 text-[10px] text-studio-dim min-[1700px]:flex">
           {active?.edits.length ? (
             <>
               <span className="h-1.5 w-1.5 rounded-full bg-studio-accent" />
@@ -163,6 +172,9 @@ export function TopBar() {
         </IconButton>
         <IconButton title={session?.canRedo ? `Redo ${session.redoLabel ?? ''}` : 'Nothing to redo'} disabled={!session?.canRedo} onClick={() => void redo()}>
           <ArrowClockwise size={15} />
+        </IconButton>
+        <IconButton title={totalEdits > 0 ? 'Reset all edits in this preview' : 'No edits to reset'} disabled={totalEdits === 0} onClick={() => void resetAllEdits()}>
+          <Trash size={15} />
         </IconButton>
 
         <button

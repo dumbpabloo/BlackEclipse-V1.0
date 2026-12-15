@@ -124,3 +124,20 @@ def test_a_complete_answer_is_accepted():
     result, _events = _finish(_FULL)
     assert result["final"] == _FULL
     assert "error" not in result
+
+
+def test_terminal_failure_codes_validate_on_the_wire():
+    """Reporting a truncated/budget/guardrail failure must not fail validation.
+
+    Live GX-4 QA: a truncated answer returned `HarnessError(code='TRUNCATED')`,
+    which was absent from the schema enum, so the run history stored a pydantic
+    validation error instead of the real failure.
+    """
+    from harness.schemas import HarnessError
+
+    for code in (
+        "TRUNCATED", "TOKEN_BUDGET_EXCEEDED", "TRADE_NOT_ATTEMPTED",
+        "GUARDRAIL_FABRICATED_URL", "GUARDRAIL_NUMBER_WITHOUT_SOURCE",
+    ):
+        err = HarnessError(code=code, message="terminal failure")
+        assert err.code == code
