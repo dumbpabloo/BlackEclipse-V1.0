@@ -1,8 +1,18 @@
 import { create } from 'zustand';
 import type { ComponentSummary, IndexSummary, ScenarioSummary, SessionState, TargetState } from '../shared/types';
-import type { CanvasMode, CanvasTheme, ComputedStyle, InspectorTab, LayerNode, LeftTab } from './types';
+import type { AppView, CanvasMode, CanvasTheme, ComputedStyle, InspectorTab, LayerNode, LeftTab, LibrarySort, LibrarySource, ThumbnailMode } from './types';
 
-const API = '/api';
+// Browser/Vite dev uses the same-origin proxy. Inside a Tauri window the UI is
+// served from the embedded dist (tauri://localhost / http://tauri.localhost), so
+// API calls go straight to the loopback engine (CORS allowlists Tauri origins).
+const IS_TAURI_RUNTIME =
+  typeof window !== 'undefined' &&
+  (window.location.protocol === 'tauri:' || window.location.hostname === 'tauri.localhost' || '__TAURI_INTERNALS__' in window);
+const API = IS_TAURI_RUNTIME ? 'http://127.0.0.1:4317/api' : '/api';
+
+export function apiUrl(path: string): string {
+  return `${API}${path}`;
+}
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API}${path}`, {
@@ -47,7 +57,18 @@ export interface StudioState {
   index: IndexSummary | null;
   components: ComponentSummary[];
   scenarios: ScenarioSummary[];
+  view: AppView;
+  editorReturnView: 'library' | 'scenarios';
+  libraryQuery: string;
+  librarySection: string;
+  librarySource: LibrarySource;
+  librarySort: LibrarySort;
+  libraryLimit: number;
+  thumbnailMode: ThumbnailMode;
+  layersOpen: boolean;
   scenarioId: string;
+  componentName: string | null;
+  componentFile: string | null;
   previewBase: string;
   session: SessionState | null;
   sessionLoading: boolean;
@@ -66,13 +87,24 @@ export interface StudioState {
   checkerboard: boolean;
   changesOpen: boolean;
   copied: boolean;
+  pendingScenario: string | null;
+  pendingComponent: ComponentSummary | null;
   toast: Toast | null;
   lastCss: string;
-  lastCssKey: string;
 
   bootstrap: () => Promise<void>;
   openProject: (root?: string) => Promise<void>;
   loadScenario: (scenarioId: string) => Promise<void>;
+  loadComponent: (component: ComponentSummary) => Promise<void>;
+  openComponent: (component: ComponentSummary) => void;
+  requestScenario: (scenarioId: string) => void;
+  requestComponent: (component: ComponentSummary) => void;
+  confirmScenarioSwitch: () => void;
+  cancelScenarioSwitch: () => void;
+  setView: (view: 'library' | 'scenarios' | 'design-system') => void;
+  backToView: (view: 'library' | 'scenarios') => void;
+  updateLibrary: (patch: Partial<Pick<StudioState, 'libraryQuery' | 'librarySection' | 'librarySource' | 'librarySort' | 'libraryLimit'>>) => void;
+  setLayersOpen: (open: boolean) => void;
   attachPreviewWindow: (win: Window | null) => void;
   handlePreviewReady: (layers: LayerNode[]) => void;
   handlePreviewMessage: (data: { type: string; [key: string]: unknown }) => Promise<void>;
@@ -94,7 +126,6 @@ export interface StudioState {
   selectLayer: (instanceId: string) => void;
   copyHandoff: (text: string) => Promise<void>;
   notify: (message: string, tone?: Toast['tone']) => void;
-  setCssKey: (key: string) => void;
 }
 
 function postToPreview(win: Window | null, previewUrl: string, type: string, payload: Record<string, unknown> = {}): void {
@@ -119,7 +150,18 @@ export const useStudio = create<StudioState>((set, get) => ({
   index: null,
   components: [],
   scenarios: [],
+  view: 'library',
+  editorReturnView: 'library',
+  libraryQuery: '',
+  librarySection: 'All',
+  librarySource: 'all',
+  librarySort: 'popular',
+  libraryLimit: 24,
+  thumbnailMode: 'unknown',
+  layersOpen: false,
   scenarioId: '',
+  componentName: null,
+  componentFile: null,
   previewBase: 'http://127.0.0.1:4319',
   session: null,
   sessionLoading: false,
@@ -138,9 +180,10 @@ export const useStudio = create<StudioState>((set, get) => ({
   checkerboard: false,
   changesOpen: false,
   copied: false,
+  pendingScenario: null,
+  pendingComponent: null,
   toast: null,
   lastCss: '',
-  lastCssKey: '',
 
   notify(message, tone = 'info') {
     toastSeq += 1;
@@ -158,9 +201,9 @@ export const useStudio = create<StudioState>((set, get) => ({
     try {
       let previewBase = get().previewBase;
       try {
-        const health = await api<{ previewUrl?: string }>('/health');
+        const health = await api<{ previewUrl?: string; thumbnailMode?: ThumbnailMode }>('/health');
         if (health.previewUrl) previewBase = health.previewUrl.replace(/\/$/, '');
-        set({ previewBase });
+        set({ previewBase, thumbnailMode: health.thumbnailMode === 'playwright' ? 'playwright' : 'unavailable' });
       } catch {
         // health is best-effort; default preview origin is still tried
       }
@@ -182,10 +225,8 @@ export const useStudio = create<StudioState>((set, get) => ({
         scenarios: catalog.scenarios,
         booted: true,
         booting: false,
+        view: 'library',
       });
-      if (catalog.scenarios.length > 0 && !get().session) {
-        await get().loadScenario(catalog.scenarios[0].id);
-      }
     } catch (error) {
       set({ booted: true, booting: false });
       get().notify(error instanceof Error ? error.message : String(error), 'error');
@@ -196,7 +237,24 @@ export const useStudio = create<StudioState>((set, get) => ({
     set({ booting: true });
     try {
       await api('/project/open', { method: 'POST', body: JSON.stringify({ root: root?.trim() || undefined }) });
-      set({ session: null, sessionLoading: false, previewReady: false, layers: [], computed: {}, scenarioId: '' });
+      set({
+        session: null,
+        sessionLoading: false,
+        previewReady: false,
+        layers: [],
+        computed: {},
+        scenarioId: '',
+        componentName: null,
+        componentFile: null,
+        view: 'library',
+        pendingScenario: null,
+        pendingComponent: null,
+        layersOpen: false,
+        libraryQuery: '',
+        librarySection: 'All',
+        librarySource: 'all',
+        libraryLimit: 24,
+      });
       set({ booting: false });
       await get().bootstrap();
       get().notify('Eclipse project indexed read-only.', 'success');
@@ -206,9 +264,139 @@ export const useStudio = create<StudioState>((set, get) => ({
     }
   },
 
-  async loadScenario(scenarioId) {
+  setView(view) {
+    set({ view, changesOpen: false, layersOpen: false, pendingScenario: null, pendingComponent: null });
+  },
+
+  backToView(view) {
+    set({ view, changesOpen: false, layersOpen: false, pendingScenario: null, pendingComponent: null });
+  },
+
+  updateLibrary(patch) {
+    set(patch);
+  },
+
+  setLayersOpen(open) {
+    set({ layersOpen: open });
+  },
+
+  openComponent(component) {
+    const state = get();
+    const same = state.session && state.componentName === component.name && state.componentFile === component.file;
+    if (same) {
+      set({ view: 'editor', editorReturnView: 'library', layersOpen: false, inspectorTab: 'design' });
+      return;
+    }
+    if (state.session && state.session.totalEdits > 0) {
+      set({ pendingComponent: component, pendingScenario: null });
+      return;
+    }
+    void state.loadComponent(component);
+  },
+
+  requestComponent(component) {
+    get().openComponent(component);
+  },
+
+  requestScenario(scenarioId) {
+    const state = get();
+    const same = state.session && state.scenarioId === scenarioId && !state.componentName;
+    if (same) {
+      set({ view: 'editor', editorReturnView: 'scenarios', layersOpen: false, inspectorTab: 'design' });
+      return;
+    }
+    if (state.session && state.session.totalEdits > 0) {
+      set({ pendingScenario: scenarioId, pendingComponent: null });
+      return;
+    }
+    void state.loadScenario(scenarioId);
+  },
+
+  confirmScenarioSwitch() {
+    const { pendingScenario, pendingComponent } = get();
+    set({ pendingScenario: null, pendingComponent: null });
+    if (pendingScenario) void get().loadScenario(pendingScenario);
+    else if (pendingComponent) void get().loadComponent(pendingComponent);
+  },
+
+  cancelScenarioSwitch() {
+    set({ pendingScenario: null, pendingComponent: null });
+  },
+
+  async loadComponent(component) {
+    const index = get().index;
+    if (!index) {
+      get().notify('Open an Eclipse project first.', 'error');
+      return;
+    }
+    const scenarioId = `component:${component.file}#${component.name}`;
+    // Vite's /@fs/ URL imports the real source module. It is same-origin to the preview
+    // server, so the browser resolves it directly while lib imports go through Vite.
+    const moduleUrl = `/@fs/${index.root.replace(/\\/g, '/')}/${component.file}`;
+    const query = new URLSearchParams({
+      component: component.name,
+      file: component.file,
+      module: moduleUrl,
+      props: JSON.stringify(component.props ?? []),
+      propsInferred: component.propsInferred ? '1' : '0',
+      t: String(Date.now()),
+    });
+    const currentView = get().view;
     set({
       scenarioId,
+      view: 'editor',
+      editorReturnView: currentView === 'scenarios' ? 'scenarios' : currentView === 'library' ? 'library' : get().editorReturnView,
+      layersOpen: false,
+      componentName: component.name,
+      componentFile: component.file,
+      pendingScenario: null,
+      pendingComponent: null,
+      sessionLoading: true,
+      previewReady: false,
+      layers: [],
+      computed: {},
+      variant: '',
+      copied: false,
+    });
+    try {
+      const started = await api<{ id: string; scenarioId: string }>('/session', { method: 'POST', body: JSON.stringify({ scenarioId }) });
+      set((state) => ({
+        session: {
+          id: started.id,
+          scenarioId,
+          activeKey: null,
+          targets: [],
+          preview: [],
+          previewCss: '',
+          handoff: { markdown: '', changeSet: { status: 'clean', targetCount: 0, fileCount: 0, errors: 0, warnings: 0, files: [] } },
+          canUndo: false,
+          canRedo: false,
+          totalEdits: 0,
+          undoLabel: null,
+          redoLabel: null,
+        },
+        sessionLoading: false,
+        previewUrl: `${get().previewBase}/?${query.toString()}`,
+        lastCss: '',
+      }));
+      get().syncPreview();
+    } catch (error) {
+      set({ sessionLoading: false });
+      get().notify(error instanceof Error ? error.message : String(error), 'error');
+    }
+  },
+
+  async loadScenario(scenarioId) {
+    const currentView = get().view;
+    set({
+      scenarioId,
+      view: 'editor',
+      editorReturnView: currentView === 'library' ? 'library' : currentView === 'scenarios' ? 'scenarios' : get().editorReturnView,
+      layersOpen: false,
+      componentName: null,
+      componentFile: null,
+      pendingScenario: null,
+      pendingComponent: null,
       sessionLoading: true,
       previewReady: false,
       layers: [],
@@ -237,7 +425,6 @@ export const useStudio = create<StudioState>((set, get) => ({
         // Reload the iframe even when the same scenario is chosen again so runtime instance ids reset with the session.
         previewUrl: `${get().previewBase}/?scenario=${encodeURIComponent(scenarioId)}&t=${Date.now()}`,
         lastCss: '',
-        lastCssKey: '',
       }));
       get().syncPreview();
     } catch (error) {
@@ -247,11 +434,19 @@ export const useStudio = create<StudioState>((set, get) => ({
   },
 
   attachPreviewWindow(win) {
-    set({ previewWindow: win });
+    // A new iframe document has no injected preview CSS yet; force the next sync to send it.
+    set({ previewWindow: win, previewReady: false, lastCss: '' });
+    // The runtime's `ready` message can arrive before the iframe's load event, in which case
+    // syncPreview ran against the previous window. Sync again now that the new window exists;
+    // handlePreviewReady() also syncs when ready arrives after load.
+    if (win && get().session) get().syncPreview();
   },
 
   handlePreviewReady(layers) {
-    set({ previewReady: true, layers });
+    // Always resend the generated CSS to a freshly loaded preview document. Without the
+    // reset, returning to a cached editor session would apply classes whose utilities
+    // are missing from the baseline stylesheet.
+    set({ previewReady: true, layers, lastCss: '' });
     get().syncPreview();
   },
 
@@ -275,16 +470,14 @@ export const useStudio = create<StudioState>((set, get) => ({
   },
 
   syncPreview() {
-    const { previewWindow, previewUrl, session, theme, checkerboard, mode, lastCssKey } = get();
+    const { previewWindow, previewUrl, session, theme, checkerboard, mode, lastCss } = get();
     if (!previewWindow || !session) return;
     postToPreview(previewWindow, previewUrl, 'ecs:configure', { theme, checkerboard, mode });
-    const cssKey = `${session.id}:${session.previewCss.length}:${session.totalEdits}:${session.previewCss.slice(-200)}`;
-    if (session.previewCss && cssKey !== lastCssKey) {
+    // The preview CSS is the exact Tailwind compile of every target's current classes.
+    // Compare the whole string: a tail/length key could miss same-shape edits.
+    if (session.previewCss !== lastCss) {
       postToPreview(previewWindow, previewUrl, 'ecs:apply-css', { css: session.previewCss });
-      set({ lastCss: session.previewCss, lastCssKey: cssKey });
-    } else if (!session.previewCss && lastCssKey) {
-      postToPreview(previewWindow, previewUrl, 'ecs:apply-css', { css: '' });
-      set({ lastCss: '', lastCssKey: '' });
+      set({ lastCss: session.previewCss });
     }
     if (session.preview.length > 0) {
       postToPreview(previewWindow, previewUrl, 'ecs:apply-classes', { instructions: session.preview });
@@ -419,9 +612,6 @@ export const useStudio = create<StudioState>((set, get) => ({
     get().notify('OpenCode handoff copied to clipboard.', 'success');
     if (copyTimer) clearTimeout(copyTimer);
     copyTimer = setTimeout(() => set({ copied: false }), 2400);
-  },
-  setCssKey(key) {
-    set({ lastCssKey: key });
   },
 }));
 

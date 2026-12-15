@@ -5,6 +5,7 @@ import { Spinner, cx } from '../ui/primitives';
 
 export function Canvas() {
   const scenarioId = useStudio((s) => s.scenarioId);
+  const componentName = useStudio((s) => s.componentName);
   const scenarios = useStudio((s) => s.scenarios);
   const previewUrl = useStudio((s) => s.previewUrl);
   const previewReady = useStudio((s) => s.previewReady);
@@ -44,11 +45,11 @@ export function Canvas() {
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 p-4">
         <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-white/[0.07] bg-[rgba(12,14,17,0.78)] px-2.5 py-1.5 backdrop-blur-md">
           <span className="h-1.5 w-1.5 rounded-full bg-studio-accent" />
-          <span className="max-w-[260px] truncate text-[11px] font-medium text-studio-text">{scenario?.title ?? 'No scenario'}</span>
+          <span className="max-w-[260px] truncate text-[11px] font-medium text-studio-text">{componentName ?? scenario?.title ?? 'No scenario'}</span>
           <span className="h-3.5 w-px bg-white/10" />
           <span className="font-mono-ui text-[10px] text-studio-muted">{width} × {frameH}</span>
-          <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9.5px] text-studio-muted">{Math.round(scale * 100)}%</span>
-          <span className="rounded-md border border-[rgba(114,185,255,0.25)] bg-[rgba(114,185,255,0.08)] px-1.5 py-0.5 text-[9.5px] text-studio-blue">Preview fixture</span>
+          <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-studio-muted">{Math.round(scale * 100)}%</span>
+          <span className="rounded-md border border-studio-border bg-studio-raised px-1.5 py-0.5 text-[10px] text-studio-muted">{componentName ? 'Component source' : 'Fixture preview'}</span>
         </div>
         <div className="pointer-events-auto flex items-center gap-1.5">
           <div
@@ -76,7 +77,7 @@ export function Canvas() {
       <div className="flex min-h-0 w-full flex-1 items-center justify-center" style={{ padding: pad, minWidth: wrapperW + pad * 2 }}>
         {previewUrl ? (
           <div
-            className="relative shrink-0 overflow-hidden rounded-[18px] border border-white/[0.09] bg-[#050506] shadow-[0_30px_90px_rgba(0,0,0,0.6),0_0_0_1px_rgba(255,255,255,0.03)]"
+            className="relative shrink-0 overflow-hidden rounded-[14px] border border-white/[0.09] bg-[#070809] shadow-[0_14px_38px_rgba(0,0,0,0.42)]"
             style={{ width: wrapperW, height: wrapperH }}
           >
             <iframe
@@ -92,9 +93,9 @@ export function Canvas() {
               <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2.5 bg-[rgba(8,10,13,0.82)] backdrop-blur-[3px]">
                 <Spinner size={20} />
                 <div className="text-center">
-                  <p className="text-[12px] font-medium text-studio-text">Starting real-component preview</p>
-                  <p className="mt-1 max-w-[260px] text-[10.5px] leading-relaxed text-studio-muted">
-                    Loading Eclipse source through the Vite harness. Your checkout stays read-only.
+                  <p className="text-[12px] font-medium text-studio-text">{componentName ? `Mounting ${componentName} from Eclipse source` : 'Starting real-component preview'}</p>
+                  <p className="mt-1 max-w-[280px] text-[11px] leading-relaxed text-studio-muted">
+                    {componentName ? 'Loading the module in the isolated harness. The checkout stays read-only.' : 'Loading Eclipse source through the Vite harness. Your checkout stays read-only.'}
                   </p>
                 </div>
               </div>

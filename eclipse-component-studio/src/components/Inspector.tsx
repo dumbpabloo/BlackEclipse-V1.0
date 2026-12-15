@@ -59,6 +59,7 @@ function NumField({
         <input
           type="text"
           inputMode="decimal"
+          aria-label={label}
           disabled={disabled}
           value={draft.value}
           placeholder={placeholder ?? '—'}
@@ -97,6 +98,7 @@ function TextField({
       <FieldLabel>{label}</FieldLabel>
       <input
         type="text"
+        aria-label={label}
         disabled={disabled}
         value={draft.value}
         placeholder={placeholder ?? 'auto'}
@@ -134,6 +136,7 @@ function SelectField({
     <div className="flex items-center gap-2" title={title}>
       <FieldLabel>{label}</FieldLabel>
       <select
+        aria-label={label}
         disabled={disabled}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -327,6 +330,12 @@ function DesignPanel({ target, computed, tokens, disabled }: { target: TargetSta
   const glassClass = info.sourceClasses.find((cls) => /^glass-(card|card-subtle|card-strong|drawer|tooltip|button)$/.test(cls));
   const weightOptions = ['400', '500', '600', '700', '800', '900'].map((w) => ({ value: w, label: `${w} · ${{ 400: 'normal', 500: 'medium', 600: 'semibold', 700: 'bold', 800: 'extrabold', 900: 'black' }[w]}` }));
   const weight = editFor('fontWeight')?.value ?? (variant === '' && computed ? String(computed.fontWeight) : '');
+  const familyValue = editFor('fontFamily')?.value ?? (variant === '' && computed ? (/mono|consolas|jetbrains/i.test(computed.fontFamily) ? 'mono' : /georgia|times|palatino/i.test(computed.fontFamily) ? 'serif' : 'sans') : 'sans');
+  const lineHeightValue = editFor('lineHeight')?.value ?? (variant === '' && computed ? `${Math.round(computed.lineHeight * 100) / 100}` : '');
+  const letterSpacingValue = editFor('letterSpacing')?.value ?? (variant === '' && computed ? `${Math.round(computed.letterSpacing * 100) / 100}px` : '');
+  const textTransformRaw = computed?.textTransform ?? 'none';
+  const transformValue = editFor('textTransform')?.value ?? (variant === '' ? (textTransformRaw === 'none' ? 'normal-case' : textTransformRaw) : '');
+  const whiteSpaceValue = keywordValue('whiteSpace', computed?.whiteSpace ?? 'normal');
   const alignValue = keywordValue('textAlign', computed?.textAlign ?? 'left');
   const displayValue = keywordValue('display', computed?.display ?? 'block');
   const directionValue = keywordValue('flexDirection', computed?.flexDirection === 'column' ? 'col' : computed?.flexDirection === 'column-reverse' ? 'col-reverse' : computed?.flexDirection ?? 'row');
@@ -372,11 +381,26 @@ function DesignPanel({ target, computed, tokens, disabled }: { target: TargetSta
           <NumField label="X" value={num('paddingX', computed?.paddingLeft)} placeholder={placeholder('paddingX', computed?.paddingLeft)} disabled={disabled} onCommit={commit('paddingX')} title="px-*" />
           <NumField label="Y" value={num('paddingY', computed?.paddingTop)} placeholder={placeholder('paddingY', computed?.paddingTop)} disabled={disabled} onCommit={commit('paddingY')} title="py-*" />
         </div>
+        <div className="grid grid-cols-2 gap-2">
+          <NumField label="Top" value={num('paddingTop', computed?.paddingTop)} placeholder={placeholder('paddingTop', computed?.paddingTop)} disabled={disabled} onCommit={commit('paddingTop')} title="pt-*" />
+          <NumField label="Right" value={num('paddingRight', computed?.paddingRight)} placeholder={placeholder('paddingRight', computed?.paddingRight)} disabled={disabled} onCommit={commit('paddingRight')} title="pr-*" />
+          <NumField label="Bottom" value={num('paddingBottom', computed?.paddingBottom)} placeholder={placeholder('paddingBottom', computed?.paddingBottom)} disabled={disabled} onCommit={commit('paddingBottom')} title="pb-*" />
+          <NumField label="Left" value={num('paddingLeft', computed?.paddingLeft)} placeholder={placeholder('paddingLeft', computed?.paddingLeft)} disabled={disabled} onCommit={commit('paddingLeft')} title="pl-*" />
+        </div>
+
         <div className="mb-1 pt-1.5 text-[10px] font-medium text-studio-dim">Margin</div>
+        <NumField label="All" value={num('margin', computed?.marginTop)} placeholder={placeholder('margin', computed?.marginTop)} disabled={disabled} onCommit={commit('margin')} title="m-*" />
         <div className="grid grid-cols-2 gap-2">
           <NumField label="X" value={num('marginX', computed?.marginLeft)} placeholder={placeholder('marginX', computed?.marginLeft)} disabled={disabled} onCommit={commit('marginX')} title="mx-*" />
           <NumField label="Y" value={num('marginY', computed?.marginTop)} placeholder={placeholder('marginY', computed?.marginTop)} disabled={disabled} onCommit={commit('marginY')} title="my-*" />
         </div>
+        <div className="grid grid-cols-2 gap-2">
+          <NumField label="Top" value={num('marginTop', computed?.marginTop)} placeholder={placeholder('marginTop', computed?.marginTop)} disabled={disabled} onCommit={commit('marginTop')} title="mt-*" />
+          <NumField label="Right" value={num('marginRight', computed?.marginRight)} placeholder={placeholder('marginRight', computed?.marginRight)} disabled={disabled} onCommit={commit('marginRight')} title="mr-*" />
+          <NumField label="Bottom" value={num('marginBottom', computed?.marginBottom)} placeholder={placeholder('marginBottom', computed?.marginBottom)} disabled={disabled} onCommit={commit('marginBottom')} title="mb-*" />
+          <NumField label="Left" value={num('marginLeft', computed?.marginLeft)} placeholder={placeholder('marginLeft', computed?.marginLeft)} disabled={disabled} onCommit={commit('marginLeft')} title="ml-*" />
+        </div>
+
         <div className="mb-1 pt-1.5 text-[10px] font-medium text-studio-dim">Gap</div>
         <NumField label="All" value={num('gap', computed?.gap)} placeholder={placeholder('gap', computed?.gap)} disabled={disabled} onCommit={commit('gap')} title="gap-*" />
         <div className="grid grid-cols-2 gap-2">
@@ -388,13 +412,69 @@ function DesignPanel({ target, computed, tokens, disabled }: { target: TargetSta
       <Section title="Dimensions" hint="px or keyword">
         <TextField label="Width" value={textValue('width', computed ? `${Math.round(computed.width)}px` : '')} placeholder={variant ? 'auto' : 'auto'} disabled={disabled} onCommit={commit('width')} title="w-*" />
         <TextField label="Height" value={textValue('height', computed ? `${Math.round(computed.height)}px` : '')} placeholder={variant ? 'auto' : 'auto'} disabled={disabled} onCommit={commit('height')} title="h-*" />
-        <TextField label="Min width" value={textValue('minWidth', '')} placeholder="0 or 240px" disabled={disabled} onCommit={commit('minWidth')} title="min-w-*" />
-        <TextField label="Min height" value={textValue('minHeight', '')} placeholder="0 or 120px" disabled={disabled} onCommit={commit('minHeight')} title="min-h-*" />
+        <div className="grid grid-cols-2 gap-2">
+          <TextField label="Min width" value={textValue('minWidth', '')} placeholder="0 or 240px" disabled={disabled} onCommit={commit('minWidth')} title="min-w-*" />
+          <TextField label="Min height" value={textValue('minHeight', '')} placeholder="0 or 120px" disabled={disabled} onCommit={commit('minHeight')} title="min-h-*" />
+          <TextField label="Max width" value={textValue('maxWidth', '')} placeholder="none or 480px" disabled={disabled} onCommit={commit('maxWidth')} title="max-w-*" />
+          <TextField label="Max height" value={textValue('maxHeight', '')} placeholder="none or 320px" disabled={disabled} onCommit={commit('maxHeight')} title="max-h-*" />
+        </div>
       </Section>
 
       <Section title="Typography" hint={variant ? 'variant context' : 'computed base'}>
         <NumField label="Size" value={num('fontSize', computed?.fontSize)} placeholder={placeholder('fontSize', computed?.fontSize)} disabled={disabled} onCommit={commit('fontSize')} title="text-xs … text-[14px]; below 10px is blocked" />
         <SelectField label="Weight" value={weight} options={[{ value: '', label: 'Keep current' }, ...weightOptions]} disabled={disabled} onChange={(value) => void editActive('fontWeight', value, variant || undefined)} title="font-*" />
+        <SelectField
+          label="Family"
+          value={familyValue}
+          options={[
+            { value: 'sans', label: 'UI sans' },
+            { value: 'heading', label: 'Heading (Eclipse)' },
+            { value: 'mono', label: 'Mono (figures)' },
+            { value: 'serif', label: 'Serif' },
+          ]}
+          disabled={disabled}
+          onChange={(value) => void editActive('fontFamily', value, variant || undefined)}
+          title="font-sans / font-heading / font-mono / font-serif"
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <TextField label="Line height" value={lineHeightValue} placeholder={variant ? 'auto' : '1.4 or 20px'} disabled={disabled} onCommit={commit('lineHeight')} title="leading-[1.4], leading-[20px], leading-tight…" />
+          <TextField
+            label="Letter spacing"
+            value={letterSpacingValue}
+            placeholder={variant ? 'auto' : '0px or tight'}
+            disabled={disabled}
+            onCommit={(value) => void editActive('letterSpacing', /^-?\d*\.?\d+$/.test(value.trim()) ? `${value.trim()}px` : value.trim(), variant || undefined)}
+            title="tracking-[0.5px], tracking-tight, tracking-normal…"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <SelectField
+            label="Case"
+            value={transformValue}
+            options={[
+              { value: 'normal-case', label: 'As written' },
+              { value: 'capitalize', label: 'Capitalize' },
+              { value: 'lowercase', label: 'lowercase' },
+              { value: 'uppercase', label: 'UPPERCASE' },
+            ]}
+            disabled={disabled}
+            onChange={(value) => void editActive('textTransform', value, variant || undefined)}
+            title="Text transform. Uppercase triggers the Eclipse sentence-case warning."
+          />
+          <SelectField
+            label="Wrap"
+            value={whiteSpaceValue}
+            options={[
+              { value: 'normal', label: 'Normal' },
+              { value: 'nowrap', label: 'No wrap' },
+              { value: 'pre-wrap', label: 'Pre-wrap' },
+              { value: 'pre-line', label: 'Pre-line' },
+            ]}
+            disabled={disabled}
+            onChange={(value) => void editActive('whiteSpace', value, variant || undefined)}
+            title="whitespace-*"
+          />
+        </div>
         <div className="flex items-center gap-2">
           <FieldLabel>Align</FieldLabel>
           <div className="flex min-w-0 flex-1 items-center gap-0.5 rounded-lg border border-studio-border bg-studio-panel p-0.5">
@@ -426,9 +506,31 @@ function DesignPanel({ target, computed, tokens, disabled }: { target: TargetSta
       <Section title="Border & radius" hint="px">
         <div className="grid grid-cols-2 gap-2">
           <NumField label="Width" value={num('borderWidth', computed?.borderTopWidth)} placeholder={placeholder('borderWidth', computed?.borderTopWidth)} disabled={disabled} onCommit={commit('borderWidth')} title="border, border-2, border-[Npx]" />
-          <NumField label="Radius" value={num('borderRadius', computed?.borderRadius)} placeholder={placeholder('borderRadius', computed?.borderRadius)} disabled={disabled} onCommit={commit('borderRadius')} title="rounded-*; derived from Eclipse --radius" />
+          <SelectField
+            label="Style"
+            value={editFor('borderStyle')?.value ?? (variant === '' && computed ? computed.borderStyle || 'solid' : 'solid')}
+            options={[
+              { value: 'solid', label: 'Solid' },
+              { value: 'dashed', label: 'Dashed' },
+              { value: 'dotted', label: 'Dotted' },
+              { value: 'double', label: 'Double' },
+              { value: 'none', label: 'None' },
+              { value: 'hidden', label: 'Hidden' },
+            ]}
+            disabled={disabled}
+            onChange={(value) => void editActive('borderStyle', value, variant || undefined)}
+            title="border-solid / dashed / dotted / double / none"
+          />
         </div>
         <ColorField label="Border color" tokenValue={editFor('borderColor')?.value ?? ''} computedColor={computed?.borderColor ?? '#2a2a2e'} tokens={tokens} disabled={disabled} onToken={(name) => void editActive('borderColor', `token:${name}`, variant || undefined)} onCustom={(hex) => void editActive('borderColor', hex, variant || undefined)} />
+        <div className="mb-1 pt-1.5 text-[10px] font-medium text-studio-dim">Radius</div>
+        <NumField label="All" value={num('borderRadius', computed?.borderRadius)} placeholder={placeholder('borderRadius', computed?.borderRadius)} disabled={disabled} onCommit={commit('borderRadius')} title="rounded-*; derived from Eclipse --radius" />
+        <div className="grid grid-cols-2 gap-2">
+          <NumField label="Top" value={num('borderRadiusTop', computed?.borderRadiusTop)} placeholder={placeholder('borderRadiusTop', computed?.borderRadiusTop)} disabled={disabled} onCommit={commit('borderRadiusTop')} title="rounded-t-*" />
+          <NumField label="Right" value={num('borderRadiusRight', computed?.borderRadiusRight)} placeholder={placeholder('borderRadiusRight', computed?.borderRadiusRight)} disabled={disabled} onCommit={commit('borderRadiusRight')} title="rounded-r-*" />
+          <NumField label="Bottom" value={num('borderRadiusBottom', computed?.borderRadiusBottom)} placeholder={placeholder('borderRadiusBottom', computed?.borderRadiusBottom)} disabled={disabled} onCommit={commit('borderRadiusBottom')} title="rounded-b-*" />
+          <NumField label="Left" value={num('borderRadiusLeft', computed?.borderRadiusLeft)} placeholder={placeholder('borderRadiusLeft', computed?.borderRadiusLeft)} disabled={disabled} onCommit={commit('borderRadiusLeft')} title="rounded-l-*" />
+        </div>
       </Section>
 
       <Section title="Effects" hint="shadow · opacity">
@@ -524,6 +626,22 @@ function DesignPanel({ target, computed, tokens, disabled }: { target: TargetSta
           title="flex-wrap"
         />
         <SelectField
+          label="Grid columns"
+          value={editFor('gridTemplateColumns')?.value ?? (variant === '' && computed?.gridTemplateColumns && computed.gridTemplateColumns !== 'none' ? String(computed.gridTemplateColumns.split(' ').length) : 'none')}
+          options={[
+            { value: 'none', label: 'None' },
+            { value: '1', label: '1 column' },
+            { value: '2', label: '2 columns' },
+            { value: '3', label: '3 columns' },
+            { value: '4', label: '4 columns' },
+            { value: '5', label: '5 columns' },
+            { value: '6', label: '6 columns' },
+          ]}
+          disabled={disabled}
+          onChange={(value) => void editActive('gridTemplateColumns', value, variant || undefined)}
+          title="grid-cols-* (when display is Grid)"
+        />
+        <SelectField
           label="Overflow"
           value={overflowValue}
           options={[
@@ -597,16 +715,17 @@ function InspectorEmpty() {
       <div className="relative mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-studio-border bg-studio-panel">
         <div className="absolute inset-0 rounded-2xl bg-[radial-gradient(circle_at_50%_20%,rgba(163,255,74,0.14),transparent_70%)]" />
         <Cube size={23} className="relative text-studio-muted" />
-        <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-studio-accent text-[10px] font-bold text-studio-accent-ink">1</span>
+        <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-studio-accent text-[10px] font-bold text-[#0a1300]">1</span>
       </div>
       <p className="text-[13px] font-medium text-studio-text">Select a component</p>
-      <p className="mt-1.5 max-w-[230px] text-[11px] leading-relaxed text-studio-muted">
-        Click anything in the preview, or pick a layer on the left. Real Eclipse components map back to their exact source class string.
+      <p className="mt-1.5 max-w-[240px] text-[11px] leading-relaxed text-studio-muted">
+        Open Components on the left to mount any exported Eclipse component live, then click any element in the preview or Layers tree.
       </p>
       <div className="mt-5 w-full space-y-2 text-left">
         {[
-          ['Click', 'Select an anchored element. Buttons and cards map to their source definition.'],
-          ['Edit', 'Change spacing, size, type, color, radius, shadow or alignment. Preview updates instantly.'],
+          ['Browse', 'Components lists every export grouped like a UI system: primitives, layout, cards, charts, chat and screens.'],
+          ['Click', 'Select a real element. Its source class string, variant or cn() argument is resolved in the checkout.'],
+          ['Edit', 'Spacing per side, size, typography, colors, border, radius, effects and layout update the real preview.'],
           ['Hand off', 'Review the diff and guardrail notes, then copy the OpenCode bundle.'],
         ].map(([step, text], index) => (
           <div key={step} className="flex gap-2.5 rounded-xl border border-studio-border-soft bg-studio-panel px-2.5 py-2.5">

@@ -5,6 +5,8 @@ import { spawnSync } from 'node:child_process';
 import * as ts from 'typescript';
 import type { ComponentSummary, IndexSummary } from '../shared/types';
 import { parseCssProfile, type CssProfile } from './css-profile';
+import { inferComponentProps } from './component-props';
+import { describeComponent } from './library-meta';
 import { collectJsxElements, findCvaConfigs, parseSource } from './source';
 import { splitClasses } from './class-engine';
 
@@ -45,24 +47,25 @@ function isExported(node: ts.Node): boolean {
   return Boolean(mods?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
 }
 
-function collectComponentExports(sf: ts.SourceFile): { exports: string[]; componentDefs: string[]; hasCva: boolean; slots: string[]; classNameTargets: number; hasExportBlock: boolean } {
+function collectComponentExports(sf: ts.SourceFile): { exports: string[]; componentDefs: Array<{ name: string; line: number }>; hasCva: boolean; slots: string[]; classNameTargets: number } {
   const exportsList = new Set<string>();
-  const componentDefs: string[] = [];
+  const componentDefs: Array<{ name: string; line: number }> = [];
   const slots: string[] = [];
   let classNameTargets = 0;
   let hasCva = false;
+  const lineOf = (node: ts.Node) => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
 
   const visit = (node: ts.Node) => {
     if (ts.isFunctionDeclaration(node) && node.name) {
       const name = node.name.text;
       if (isExported(node)) exportsList.add(name);
-      if (/^[A-Z]/.test(name)) componentDefs.push(name);
+      if (/^[A-Z]/.test(name)) componentDefs.push({ name, line: lineOf(node) });
     }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
       const name = node.name.text;
       const exported = isExported(node.parent.parent) || isExported(node.parent);
       if (exported) exportsList.add(name);
-      if (/^[A-Z]/.test(name) && node.initializer && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))) componentDefs.push(name);
+      if (/^[A-Z]/.test(name) && node.initializer && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))) componentDefs.push({ name, line: lineOf(node) });
       if (node.initializer && ts.isCallExpression(node.initializer) && node.initializer.expression.getText(sf) === 'cva') hasCva = true;
     }
     if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) {
@@ -75,9 +78,22 @@ function collectComponentExports(sf: ts.SourceFile): { exports: string[]; compon
     ts.forEachChild(node, visit);
   };
   visit(sf);
-  // A file that re-exports named components from another module is still a component entry point.
-  const hasExportBlock = [...exportsList].some((name) => /^[A-Z]/.test(name));
-  return { exports: [...exportsList], componentDefs, hasCva, slots: [...new Set(slots)], classNameTargets, hasExportBlock };
+  return { exports: [...exportsList], componentDefs, hasCva, slots: [...new Set(slots)], classNameTargets };
+}
+
+/** Lightweight usage counter: only needs capitalized JSX tag names, not owners/locations. */
+function collectUsageTags(sf: ts.SourceFile): string[] {
+  const tags: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const opening = ts.isJsxElement(node) ? node.openingElement : node;
+      const raw = opening.tagName.getText(sf);
+      if (/^[A-Z]/.test(raw)) tags.push(tagName(raw));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return tags;
 }
 
 export function resolveSiteRoot(input: string): string | null {
@@ -104,46 +120,35 @@ export function indexProject(siteRootInput: string): ProjectIndex {
   const allTsx = walk(path.join(siteRoot, 'src'), (file) => /\.(tsx|jsx)$/.test(file));
   const usageByComponent: Record<string, number> = {};
   let scannedFiles = 0;
-  let guiFiles = 0;
+  let editableTargets = 0;
+  let cvaComponents = 0;
+  const components: ComponentSummary[] = [];
+  const componentFacts: Array<{ relative: string; kind: ComponentSummary['kind']; exports: string[]; defs: Array<{ name: string; line: number }>; hasCva: boolean; cvaGroups: ComponentSummary['cvaGroups']; slots: string[]; editable: number; client: boolean; propInfo: Record<string, { props: ComponentSummary['props']; inferred: boolean }> }> = [];
 
+  // One parse per file: count JSX usages everywhere and collect component facts in the
+  // same pass, so the heavy owner/location walk only runs for src/components files.
   for (const file of allTsx) {
     const text = fs.readFileSync(file, 'utf8');
     scannedFiles += 1;
     const sf = parseSource(text, file);
-    const elements = collectJsxElements(sf);
-    for (const el of elements) {
-      if (/^[A-Z]/.test(el.tag)) {
-        const name = tagName(el.tag);
-        usageByComponent[name] = (usageByComponent[name] ?? 0) + 1;
-        guiFiles += 0;
-      }
-    }
-  }
+    for (const name of collectUsageTags(sf)) usageByComponent[name] = (usageByComponent[name] ?? 0) + 1;
 
-  const componentFiles = allTsx.filter((file) => rel(siteRoot, file).startsWith('src/components/'));
-  let editableTargets = 0;
-  let cvaComponents = 0;
-  const components: ComponentSummary[] = [];
-
-  for (const file of componentFiles) {
-    const text = fs.readFileSync(file, 'utf8');
-    const sf = parseSource(text, file);
+    const relative = rel(siteRoot, file);
+    if (!relative.startsWith('src/components/')) continue;
     const info = collectComponentExports(sf);
     const cvas = findCvaConfigs(sf);
-    const relative = rel(siteRoot, file);
     const elements = collectJsxElements(sf);
     let fileEditable = 0;
     for (const el of elements) {
       const attr = el.classNameAttr;
-      if (!attr) continue;
-      if (!attr.initializer) continue;
+      if (!attr || !attr.initializer) continue;
       if (ts.isStringLiteral(attr.initializer)) fileEditable += 1;
       else if (ts.isJsxExpression(attr.initializer) && attr.initializer.expression) {
-        const exprText = attr.initializer.expression.getText(sf);
-        if (cvas.some((c) => new RegExp(`\\b${c.name}\\b`).test(exprText))) fileEditable += 1;
-        else if (/\b(cn|clsx|twMerge)\s*\(/.test(exprText)) {
-          const call = attr.initializer.expression;
-          if (ts.isCallExpression(call) && call.arguments.some((a) => ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a))) fileEditable += 1;
+        const expr = attr.initializer.expression;
+        if (ts.isCallExpression(expr)) {
+          const textExpr = expr.getText(sf);
+          if (cvas.some((c) => new RegExp(`\\b${c.name}\\b`).test(textExpr))) fileEditable += 1;
+          else if (['cn', 'clsx', 'twMerge'].includes(expr.expression.getText(sf).split('.').pop() ?? '') && expr.arguments.some((a) => ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a))) fileEditable += 1;
         }
       }
     }
@@ -151,27 +156,61 @@ export function indexProject(siteRootInput: string): ProjectIndex {
     if (cvas.length > 0) cvaComponents += 1;
     const dir = relative.split('/')[2] ?? 'other';
     const kind: ComponentSummary['kind'] = dir === 'ui' ? 'primitive' : dir === 'screens' ? 'screen' : dir === 'layout' ? 'layout' : 'other';
-    // Some primitive wrappers live outside src/components/ui (e.g. workspace). Keep the classification simple and honest.
-    for (const name of info.componentDefs) {
-      if (!info.exports.includes(name)) continue;
-      const usage = usageByComponent[name] ?? 0;
+    const propInfo: Record<string, { props: ComponentSummary['props']; inferred: boolean }> = {};
+    for (const def of info.componentDefs) {
+      if (info.exports.includes(def.name)) propInfo[def.name] = inferComponentProps(sf, def.name);
+    }
+    const firstCva = cvas[0];
+    const cvaGroups: ComponentSummary['cvaGroups'] = firstCva
+      ? Object.entries(firstCva.groups).map(([name, values]) => ({ name, values: Object.keys(values).length }))
+      : [];
+    componentFacts.push({
+      relative,
+      kind,
+      exports: info.exports,
+      defs: info.componentDefs,
+      hasCva: info.hasCva,
+      cvaGroups,
+      slots: info.slots,
+      editable: fileEditable,
+      client: /^\s*['"]use client['"]/.test(text),
+      propInfo,
+    });
+  }
+
+  for (const fact of componentFacts) {
+    for (const def of fact.defs) {
+      if (!fact.exports.includes(def.name)) continue;
       components.push({
-        name,
-        file: relative,
-        line: 1,
-        exports: info.exports,
-        kind,
-        usageCount: usage,
-        hasCva: info.hasCva,
-        slots: info.slots,
-        editableTargets: fileEditable,
-        client: /^\s*['"]use client['"]/.test(text),
+        name: def.name,
+        file: fact.relative,
+        line: def.line,
+        exports: fact.exports,
+        kind: fact.kind,
+        usageCount: usageByComponent[def.name] ?? 0,
+        hasCva: fact.hasCva,
+        slots: fact.slots,
+        editableTargets: fact.editable,
+        client: fact.client,
+        props: fact.propInfo[def.name]?.props ?? [],
+        propsInferred: fact.propInfo[def.name]?.inferred ?? false,
+        description: describeComponent({ name: def.name, kind: fact.kind, file: fact.relative, slot: fact.slots[0] }),
+        cvaGroups: fact.cvaGroups,
       });
     }
   }
 
-  // File-level re-exports (e.g. ui/index.ts or barrel files) were not scanned; they are intentionally excluded from component defs.
   components.sort((a, b) => b.usageCount - a.usageCount || a.name.localeCompare(b.name));
+  // Several screens define their own component with the same display name. Keep those
+  // real entries in `components`, but present one highest-usage row per name in topComponents.
+  const seenTop = new Set<string>();
+  const topComponents: ComponentSummary[] = [];
+  for (const component of components) {
+    if (seenTop.has(component.name)) continue;
+    seenTop.add(component.name);
+    topComponents.push(component);
+    if (topComponents.length >= 80) break;
+  }
 
   let baseRevision = 'no-git';
   const git = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' });
@@ -207,7 +246,7 @@ export function indexProject(siteRootInput: string): ProjectIndex {
     recipes: css.recipes,
     spacingPx: css.spacingPx,
     radiusPx: css.radiusPx,
-    topComponents: components.slice(0, 80),
+    topComponents,
     indexMs: Date.now() - startedAt,
   };
 

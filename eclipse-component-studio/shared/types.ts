@@ -2,9 +2,17 @@ export type PropertyKey =
   | 'padding'
   | 'paddingX'
   | 'paddingY'
+  | 'paddingTop'
+  | 'paddingRight'
+  | 'paddingBottom'
+  | 'paddingLeft'
   | 'margin'
   | 'marginX'
   | 'marginY'
+  | 'marginTop'
+  | 'marginRight'
+  | 'marginBottom'
+  | 'marginLeft'
   | 'gap'
   | 'gapX'
   | 'gapY'
@@ -12,14 +20,26 @@ export type PropertyKey =
   | 'height'
   | 'minWidth'
   | 'minHeight'
+  | 'maxWidth'
+  | 'maxHeight'
   | 'fontSize'
   | 'fontWeight'
+  | 'fontFamily'
+  | 'lineHeight'
+  | 'letterSpacing'
   | 'textColor'
   | 'textAlign'
+  | 'textTransform'
+  | 'whiteSpace'
   | 'backgroundColor'
   | 'borderWidth'
   | 'borderColor'
+  | 'borderStyle'
   | 'borderRadius'
+  | 'borderRadiusTop'
+  | 'borderRadiusRight'
+  | 'borderRadiusBottom'
+  | 'borderRadiusLeft'
   | 'boxShadow'
   | 'opacity'
   | 'overflow'
@@ -27,7 +47,8 @@ export type PropertyKey =
   | 'flexDirection'
   | 'alignItems'
   | 'justifyContent'
-  | 'flexWrap';
+  | 'flexWrap'
+  | 'gridTemplateColumns';
 
 export interface EditSpec {
   property: PropertyKey;
@@ -162,6 +183,16 @@ export interface IncomingTarget {
   ecsContext?: Record<string, string> | null;
 }
 
+export interface ComponentPropHint {
+  name: string;
+  optional: boolean;
+  hint: 'string' | 'number' | 'boolean' | 'node' | 'enum' | 'array' | 'function' | 'unknown';
+  /** Element kind for an array prop when the source type reveals it. */
+  arrayOf?: 'string' | 'number' | 'boolean' | 'object';
+  sample?: string;
+  values?: string[];
+}
+
 export interface ComponentSummary {
   name: string;
   file: string;
@@ -173,6 +204,14 @@ export interface ComponentSummary {
   slots: string[];
   editableTargets: number;
   client: boolean;
+  /** Inferred from the component's props type. Used only to seed a readable live preview. */
+  props: ComponentPropHint[];
+  /** True when ECS could not infer a props contract (DOM ComponentProps, VariantProps, untyped). */
+  propsInferred: boolean;
+  /** One-line, truthful card description (curated or fallback from name + location). */
+  description: string;
+  /** cva variant groups in this file, e.g. [{name:"variant",values:6},{name:"size",values:8}]. */
+  cvaGroups: Array<{ name: string; values: number }>;
 }
 
 export interface IndexSummary {

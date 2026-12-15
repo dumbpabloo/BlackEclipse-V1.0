@@ -1,11 +1,12 @@
 import React from 'react';
 import { ArrowClockwise, Check, FolderOpen, Info, Warning } from '@phosphor-icons/react';
 import { BrandMark } from './components/TopBar';
-import { Canvas } from './components/Canvas';
 import { ChangesDrawer } from './components/ChangesDrawer';
-import { Inspector } from './components/Inspector';
-import { LeftRail } from './components/LeftRail';
-import { TopBar } from './components/TopBar';
+import { DesignSystemPage } from './components/DesignSystemPage';
+import { EditorView } from './components/EditorView';
+import { LibraryPage } from './components/LibraryPage';
+import { ScenariosPage } from './components/ScenariosPage';
+import { Sidebar } from './components/Sidebar';
 import { useStudio } from './store';
 import { Spinner, cx } from './ui/primitives';
 
@@ -41,7 +42,7 @@ function BootScreen({ failed, onRetry }: { failed: boolean; onRetry: () => void 
             <p className="mt-2 text-[11.5px] leading-relaxed text-studio-muted">
               The local Studio engine did not answer. Start it with <span className="font-mono-ui text-studio-text">pnpm dev</span> from the Studio folder, then retry.
             </p>
-            <button type="button" onClick={onRetry} className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-studio-accent px-4 text-[12px] font-semibold text-studio-accent-ink">
+            <button type="button" onClick={onRetry} className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-studio-accent px-4 text-[12px] font-semibold text-[#0a1300]">
               <ArrowClockwise size={14} />
               Retry connection
             </button>
@@ -52,6 +53,44 @@ function BootScreen({ failed, onRetry }: { failed: boolean; onRetry: () => void 
             <p className="text-[11.5px] text-studio-muted">Indexing Eclipse UI and starting the real-component preview…</p>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+function ConfirmSwitchDialog() {
+  const pending = useStudio((s) => s.pendingScenario);
+  const pendingComponent = useStudio((s) => s.pendingComponent);
+  const scenarios = useStudio((s) => s.scenarios);
+  const session = useStudio((s) => s.session);
+  const confirm = useStudio((s) => s.confirmScenarioSwitch);
+  const cancel = useStudio((s) => s.cancelScenarioSwitch);
+  if (!pending && !pendingComponent) return null;
+  const nextTitle = pendingComponent ? pendingComponent.name : scenarios.find((s) => s.id === pending)?.title ?? pending;
+  const count = session?.totalEdits ?? 0;
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-5">
+      <button type="button" aria-label="Cancel scenario switch" onClick={cancel} className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-[2px]" />
+      <div role="alertdialog" aria-modal="true" aria-label="Switch preview scenario" className="studio-popover ecs-fade-up relative z-10 w-full max-w-[420px] rounded-2xl p-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[rgba(255,200,87,0.28)] bg-[rgba(255,200,87,0.08)] text-studio-amber">
+            <Warning size={17} />
+          </span>
+          <div>
+            <h2 className="text-[14px] font-semibold text-studio-text">Switch preview and discard {count} edit{count === 1 ? '' : 's'}?</h2>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-studio-muted">
+              Pending changes belong to the current preview. Switching to <span className="text-studio-text">{nextTitle}</span> starts a fresh session, so copy or finish your current handoff first.
+            </p>
+          </div>
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={cancel} className="h-8 rounded-lg border border-studio-border bg-studio-panel px-3 text-[11.5px] font-medium text-studio-text transition-colors hover:bg-studio-hover">
+            Keep editing
+          </button>
+          <button type="button" onClick={confirm} className="h-8 rounded-lg bg-studio-amber px-3 text-[11.5px] font-semibold text-[#1a1300] transition-colors hover:bg-[#ffd57a]">
+            Discard &amp; switch
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -90,7 +129,7 @@ function Onboarding() {
             type="button"
             disabled={booting}
             onClick={() => void openProject(root)}
-            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-studio-accent px-4 text-[12px] font-semibold text-studio-accent-ink transition-colors hover:bg-[#b6ff6a] disabled:opacity-60"
+            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-studio-accent px-4 text-[12px] font-semibold text-[#0a1300] transition-colors hover:bg-[#b6ff6a] disabled:opacity-60"
           >
             {booting ? <Spinner size={13} /> : <FolderOpen size={14} />}
             Open project
@@ -106,6 +145,7 @@ export default function App() {
   const booting = useStudio((s) => s.booting);
   const projectOpen = useStudio((s) => s.projectOpen);
   const scenarios = useStudio((s) => s.scenarios);
+  const view = useStudio((s) => s.view);
   const bootstrap = useStudio((s) => s.bootstrap);
 
   React.useEffect(() => {
@@ -133,7 +173,12 @@ export default function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+      if (event.key === 'Escape' && useStudio.getState().layersOpen) {
+        useStudio.getState().setLayersOpen(false);
+        return;
+      }
       if (typing) return;
+      if (useStudio.getState().view !== 'editor') return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         if (event.shiftKey) void useStudio.getState().redo();
@@ -151,15 +196,16 @@ export default function App() {
   }
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-studio-bg text-studio-text">
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-40 bg-[radial-gradient(ellipse_50%_100%_at_20%_0%,rgba(163,255,74,0.055),transparent_70%),radial-gradient(ellipse_40%_100%_at_80%_0%,rgba(114,185,255,0.055),transparent_70%)]" />
-      <TopBar />
-      <div className="relative z-10 flex min-h-0 flex-1">
-        <LeftRail />
-        <Canvas />
-        <Inspector />
-      </div>
+    <div className="flex h-full min-h-0 overflow-hidden bg-studio-bg text-studio-text">
+      <Sidebar />
+      <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {view === 'library' ? <LibraryPage /> : null}
+        {view === 'scenarios' ? <ScenariosPage /> : null}
+        {view === 'design-system' ? <DesignSystemPage /> : null}
+        {view === 'editor' ? <EditorView /> : null}
+      </main>
       <ChangesDrawer />
+      <ConfirmSwitchDialog />
       <Toast />
     </div>
   );

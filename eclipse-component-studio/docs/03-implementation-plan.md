@@ -1,6 +1,8 @@
 # 03 — Practical Implementation Plan
 
-**Status:** Proposal for approval. No implementation code exists yet.
+**Status:** Design record. The Phase 0/1 MVP has since been built under
+`eclipse-component-studio/` — see [IMPLEMENTATION.md](IMPLEMENTATION.md) for what
+shipped, verification evidence, and deviations from this plan.
 **Companion docs:** [Research](01-research.md) · [Eclipse UI profile](02-eclipse-ui-profile.md) · [Handoff example](04-opencode-handoff-example.md)
 
 ## 1. Product definition

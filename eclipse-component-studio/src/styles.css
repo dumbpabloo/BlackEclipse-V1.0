@@ -94,13 +94,14 @@ button:disabled {
 }
 
 .studio-canvas {
-  background-color: #080a0d;
-  background-image:
-    radial-gradient(ellipse 60% 50% at 18% 8%, rgba(120, 160, 255, 0.085), transparent 62%),
-    radial-gradient(ellipse 52% 55% at 88% 92%, rgba(163, 255, 74, 0.055), transparent 64%),
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: auto, auto, 28px 28px, 28px 28px;
+  background-color: #0b0c0e;
+}
+
+/* All 854 cards live in the gallery DOM; containment keeps offscreen cards from
+   costing layout/paint while preserving native find and real scroll height. */
+.gallery-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 292px;
 }
 
 .ecs-iframe {

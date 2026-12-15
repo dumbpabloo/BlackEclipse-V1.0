@@ -18,7 +18,12 @@ export interface ComputedStyle {
   backgroundColor: string;
   borderTopWidth: number;
   borderColor: string;
+  borderStyle: string;
   borderRadius: number;
+  borderRadiusTop: number;
+  borderRadiusRight: number;
+  borderRadiusBottom: number;
+  borderRadiusLeft: number;
   boxShadow: string;
   opacity: number;
   display: string;
@@ -26,10 +31,16 @@ export interface ComputedStyle {
   alignItems: string;
   justifyContent: string;
   flexWrap: string;
+  gridTemplateColumns: string;
   textAlign: string;
+  textTransform: string;
+  whiteSpace: string;
   overflowX: string;
-  lineHeight: string;
+  lineHeight: number;
+  letterSpacing: number;
   fontFamily: string;
+  maxWidth: string;
+  maxHeight: string;
 }
 
 export interface LayerNode {
@@ -46,3 +57,7 @@ export type LeftTab = 'scenarios' | 'components' | 'layers' | 'tokens';
 export type InspectorTab = 'design' | 'code';
 export type CanvasTheme = 'dark' | 'light';
 export type CanvasMode = 'inspect' | 'interact';
+export type AppView = 'library' | 'scenarios' | 'design-system' | 'editor';
+export type LibrarySource = 'all' | 'cva' | 'inferred' | 'open';
+export type LibrarySort = 'popular' | 'name' | 'category';
+export type ThumbnailMode = 'playwright' | 'unavailable' | 'unknown';

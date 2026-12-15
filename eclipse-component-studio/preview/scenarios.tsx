@@ -24,7 +24,7 @@ function ScenarioHeader({ title, note }: { title: string; note: string }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <p className="text-[10px] font-medium tracking-normal text-white/45">PREVIEW FIXTURE · NOT LIVE DATA</p>
+        <p className="text-[11px] font-medium tracking-normal text-white/45">Preview fixture · not live data</p>
         <h1 className="mt-1 text-xl font-medium text-foreground">{title}</h1>
       </div>
       <p className="max-w-md text-right text-xs text-muted-foreground">{note}</p>
