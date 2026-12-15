@@ -184,10 +184,10 @@ async def chart_engine_health(_: None = Depends(require_operator)) -> dict[str, 
 
 @router.get("/charts/kinds")
 async def list_chart_kinds(_: None = Depends(require_operator)) -> dict[str, Any]:
-    """The chart kinds the engine can draw, and what each one needs."""
-    from ..charts.tools import CHART_KINDS  # noqa: PLC0415
+    """The chart kinds and scene marks the engine can draw, with examples."""
+    from ..charts.catalog import catalog_payload  # noqa: PLC0415
 
-    return {"status": "OK", "kinds": list(CHART_KINDS)}
+    return {"status": "OK", **catalog_payload()}
 
 
 def _annotation_store() -> Any:
