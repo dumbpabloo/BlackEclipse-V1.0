@@ -48,7 +48,7 @@ SANDBOX_QUANT_ALLOWLIST: tuple[str, ...] = (
     "mlfinpy", "tulipy",
     # The inline notebook's model-building stack (lightgbm/xgboost load a DLL
     # through ctypes and sklearn's threadpoolctl does too, so they must preload).
-    "sklearn", "lightgbm", "xgboost", "joblib",
+    "sklearn", "lightgbm", "xgboost", "joblib", "plotly",
 )
 
 

@@ -202,6 +202,12 @@ class GoalVerdict:
     gate_results: list[dict[str, Any]] = field(default_factory=list)
     usage: dict[str, Any] = field(default_factory=dict)
     created_at: str = ""
+    #: The turn's answer, bounded by `MAX_VERDICT_OUTPUT`. `output_recorded`
+    #: distinguishes "the run wrote an empty answer" from "no answer existed";
+    #: `truncated` marks an answer the provider cut off mid-sentence.
+    output: str = ""
+    output_recorded: bool = False
+    truncated: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -210,6 +216,8 @@ class GoalVerdict:
             "evidence": list(self.evidence),
             "gateResults": list(self.gate_results),
             "usage": dict(self.usage), "createdAt": self.created_at,
+            "output": self.output, "outputRecorded": self.output_recorded,
+            "truncated": self.truncated,
         }
 
 

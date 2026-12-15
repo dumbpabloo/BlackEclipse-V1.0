@@ -60,7 +60,7 @@ export interface StartRunOptions {
    * Only set this from a STREAMING call site — the pause is surfaced live over SSE
    * and resolved by a decide route, so a synchronous caller must leave it unset.
    */
-  approvalMode?: "ask";
+  approvalMode?: "ask" | "yolo";
   /**
    * Verified identity headers (`X-Harness-Identity`) forwarded to the runtime, so
    * a run is authorized under the caller's verified tenant. Server-only; set from
@@ -93,6 +93,7 @@ export async function chatWithAgent(
   agentId?: string,
   modelProvider?: string,
   images?: import("./types").RunImageInput[],
+  yoloMode?: "on" | "off",
 ): Promise<{
   output: string;
   runId: string;
@@ -170,6 +171,7 @@ export async function chatWithAgent(
     ...(workspaceRootId ? { workspaceRootId } : {}),
     ...(forcedAutonomy ? { autonomy: forcedAutonomy } : {}),
     analysisEnabled: true,
+    ...(yoloMode === "on" ? { approvalMode: "yolo" as const } : {}),
     ...(parsedCommand ? { command: parsedCommand.command.name } : agentCommand ? { command: agentCommand.command } : {}),
     ...(identityHeaders ? { identityHeaders } : {}),
   });
@@ -328,6 +330,7 @@ export async function startChatRun(
   modelProvider?: string,
   resume = false,
   images?: import("./types").RunImageInput[],
+  yoloMode?: "on" | "off",
 ): Promise<string> {
   // A leading `/command` (e.g. `/eclipsesdk`) is a DETERMINISTIC profile switch:
   // parse it, strip it, and force the command's profile — do NOT ask the
@@ -441,8 +444,9 @@ export async function startChatRun(
     // treats a command turn as trivial and records what selected the profile.
     ...(parsedCommand ? { command: parsedCommand.command.name } : agentCommand ? { command: agentCommand.command } : {}),
     // Approval cards: chat runs pause for the operator when a step needs an
-    // approval, instead of the model retrying later.
-    approvalMode: "ask",
+    // approval, instead of the model retrying later. In YOLO mode the runtime
+    // still pauses, but auto-approves routine single-use requests in place.
+    approvalMode: yoloMode === "on" ? "yolo" : "ask",
     callbackBaseUrl: runtimeBaseUrl(),
     callbackToken: runtimeCallbackToken(),
   };

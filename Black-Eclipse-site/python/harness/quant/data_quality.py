@@ -102,21 +102,38 @@ def inspect_bars(
                 invalid_ohlc += 1
 
     gaps: list[dict[str, Any]] = []
+    cadence_mismatch: Optional[str] = None
     expected = _INTERVAL_SECONDS.get(interval)
-    if expected and len(timestamps) > 2:
+    if expected and len(timestamps) > 1:
         deltas = [(timestamps[i] - timestamps[i - 1]).total_seconds()
                   for i in range(1, len(timestamps))]
         observed = sorted(d for d in deltas if d > 0)
         step = observed[len(observed) // 2] if observed else expected
         step = step or expected
+        if step > expected * 1.5:
+            cadence_mismatch = (
+                f"bar cadence {step:g}s is coarser than interval {interval} ({expected}s)"
+            )
         for i in range(1, len(timestamps)):
             delta = (timestamps[i] - timestamps[i - 1]).total_seconds()
             if delta > step * 1.5:
                 missing = max(0, int(round(delta / step)) - 1)
-                weekend = False
+                previous, current = timestamps[i - 1], timestamps[i]
                 if interval in ("1d", "1w"):
-                    weekday = timestamps[i - 1].weekday()
-                    weekend = weekday == 4 and timestamps[i].weekday() == 0
+                    weekend = previous.weekday() == 4 and current.weekday() == 0
+                else:
+                    # Intraday FX/equity bars stop at the weekend. A gap that
+                    # spans a Saturday/Sunday is a market closure, not missing
+                    # data; a gap during the trading week is still critical.
+                    day = previous.date() + timedelta(days=1)
+                    weekend = False
+                    while day < current.date():
+                        if day.weekday() >= 5:
+                            weekend = True
+                            break
+                        day += timedelta(days=1)
+                    if not weekend and previous.weekday() == 4 and current.weekday() in (5, 6):
+                        weekend = True
                 gaps.append({
                     "from": timestamps[i - 1].isoformat(),
                     "to": timestamps[i].isoformat(),
@@ -141,6 +158,8 @@ def inspect_bars(
         critical.append(f"{missing_ts} bars without a timestamp")
     if gap_ratio > 0.02:
         critical.append(f"gap ratio {gap_ratio:.2%} is above 2%")
+    if cadence_mismatch:
+        critical.append(cadence_mismatch)
 
     canonical = json.dumps(
         [{"ts": t.isoformat(), "o": r.get("open"), "h": r.get("high"),

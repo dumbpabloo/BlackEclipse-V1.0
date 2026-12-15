@@ -22,6 +22,13 @@ from .async_timeout import await_bounded
 #: chars and the run was only settled by the stall watchdog at 6.5 minutes).
 DEFAULT_CHUNK_IDLE_TIMEOUT_S = 90.0
 
+#: Interval for durable `model.heartbeat` events while a stream is actively
+#: receiving chunks. `model.delta` is transient (never persisted to
+#: `HarnessEvent`), so without a periodic durable heartbeat the stall watchdog
+#: sees `MAX(e.at)` frozen at `model.first_token` and kills long live streams
+#: as `RUN_STALLED`.
+STREAM_HEARTBEAT_INTERVAL_S = 60.0
+
 
 def _chunk_idle_timeout_s(override: float | None = None) -> float:
     if override is not None and override > 0:
@@ -96,85 +103,96 @@ async def ainvoke_streaming(
         last_with_usage: Any = None
         first = True
         started = time.monotonic()
+        last_heartbeat = started
+        chunks_seen = 0
+        effective_first_token_s = min(
+            float(first_token_timeout_s or timeout_s), float(timeout_s)
+        )
         iterator = model.astream(messages).__aiter__()
-        while True:
-            try:
-                if first:
-                    # Wait at most the first-token budget for the FIRST chunk; a
-                    # provider that never starts is a different failure from one
-                    # that stalls mid-answer.
-                    chunk = await await_bounded(
-                        iterator.__anext__(),
-                        min(float(first_token_timeout_s or timeout_s), float(timeout_s)),
-                        on_timeout=_abandon,
-                    )
-                else:
-                    # Bound every chunk after the first. Without this, a stalled
-                    # provider stream is only noticed by the outer call deadline
-                    # (or, worse, by the stall watchdog minutes later).
-                    chunk = await await_bounded(
-                        iterator.__anext__(),
-                        min(idle_timeout_s, float(timeout_s)),
-                        on_timeout=_abandon,
-                    )
-            except StopAsyncIteration:
-                break
-            except asyncio.TimeoutError:
-                if first:
-                    try:
-                        await emitter.emit("model.first_token_timeout", {
-                            "timeoutS": float(first_token_timeout_s or timeout_s),
-                            "finalizing": finalizing,
-                        })
-                    except Exception:  # noqa: BLE001 - telemetry must not mask the timeout
-                        pass
-                else:
-                    # Persist this as a durable event: the watchdog and the UI
-                    # both need to see why a stream went quiet.
-                    try:
-                        await emitter.emit("model.stalled", {
-                            "idleTimeoutS": idle_timeout_s,
-                            "finalizing": finalizing,
-                            "partialChars": len(message_text(aggregated)) if aggregated is not None else 0,
-                        })
-                    except Exception:  # noqa: BLE001 - telemetry must not mask the timeout
-                        pass
-                raise
-            if abandoned:
-                break
-            if first:
-                first = False
+        try:
+            while True:
                 try:
-                    await emitter.emit("model.first_token", {
-                        "ttftMs": int((time.monotonic() - started) * 1000.0),
-                        "finalizing": finalizing,
-                    })
-                except Exception:  # noqa: BLE001 - telemetry must not break the stream
-                    pass
-            aggregated = chunk if aggregated is None else merge_chunks(aggregated, chunk)
-            if getattr(chunk, "tool_calls", None):
-                last_with_tools = chunk
-            if getattr(chunk, "usage_metadata", None):
-                last_with_usage = chunk
-            text = message_text(chunk) if getattr(chunk, "content", "") else ""
-            if text:
-                emitter.emit_transient(
-                    "model.delta", {"text": text, "finalizing": finalizing}
-                )
+                    if first:
+                        # Wait at most the first-token budget for the FIRST chunk; a
+                        # provider that never starts is a different failure from one
+                        # that stalls mid-answer.
+                        chunk = await await_bounded(
+                            iterator.__anext__(),
+                            effective_first_token_s,
+                            on_timeout=_abandon,
+                        )
+                    else:
+                        # Bound every chunk after the first. Without this, a stalled
+                        # provider stream is only noticed by the outer call deadline
+                        # (or, worse, by the stall watchdog minutes later).
+                        chunk = await await_bounded(
+                            iterator.__anext__(),
+                            min(idle_timeout_s, float(timeout_s)),
+                            on_timeout=_abandon,
+                        )
+                except StopAsyncIteration:
+                    break
+                except asyncio.TimeoutError:
+                    if first:
+                        try:
+                            await emitter.emit("model.first_token_timeout", {
+                                "timeoutS": effective_first_token_s,
+                                "finalizing": finalizing,
+                            })
+                        except Exception:  # noqa: BLE001 - telemetry must not mask the timeout
+                            pass
+                    else:
+                        # Persist this as a durable event: the watchdog and the UI
+                        # both need to see why a stream went quiet.
+                        try:
+                            await emitter.emit("model.stalled", {
+                                "idleTimeoutS": idle_timeout_s,
+                                "finalizing": finalizing,
+                                "partialChars": len(message_text(aggregated)) if aggregated is not None else 0,
+                            })
+                        except Exception:  # noqa: BLE001 - telemetry must not mask the timeout
+                            pass
+                    raise
+                if abandoned:
+                    break
+                if first:
+                    first = False
+                    last_heartbeat = time.monotonic()
+                    try:
+                        await emitter.emit("model.first_token", {
+                            "ttftMs": int((last_heartbeat - started) * 1000.0),
+                            "finalizing": finalizing,
+                        })
+                    except Exception:  # noqa: BLE001 - telemetry must not break the stream
+                        pass
+                else:
+                    chunks_seen += 1
+                    now = time.monotonic()
+                    if (now - last_heartbeat) >= STREAM_HEARTBEAT_INTERVAL_S:
+                        last_heartbeat = now
+                        try:
+                            await emitter.emit("model.heartbeat", {
+                                "elapsedMs": int((now - started) * 1000.0),
+                                "chunks": chunks_seen,
+                                "finalizing": finalizing,
+                            })
+                        except Exception:  # noqa: BLE001 - telemetry must not break the stream
+                            pass
+                aggregated = chunk if aggregated is None else merge_chunks(aggregated, chunk)
+                if getattr(chunk, "tool_calls", None):
+                    last_with_tools = chunk
+                if getattr(chunk, "usage_metadata", None):
+                    last_with_usage = chunk
+                text = message_text(chunk) if getattr(chunk, "content", "") else ""
+                if text:
+                    emitter.emit_transient(
+                        "model.delta", {"text": text, "finalizing": finalizing}
+                    )
+        finally:
+            await close_iterator_bounded(iterator)
         # Some providers/tests stream full AIMessage objects, whose `+` drops
         # tool_calls/usage. Carry those forward so the graph still sees them.
-        if aggregated is not None:
-            if not getattr(aggregated, "tool_calls", None) and last_with_tools is not None:
-                try:
-                    aggregated.tool_calls = last_with_tools.tool_calls
-                except Exception:  # noqa: BLE001
-                    pass
-            if not getattr(aggregated, "usage_metadata", None) and last_with_usage is not None:
-                try:
-                    aggregated.usage_metadata = last_with_usage.usage_metadata
-                except Exception:  # noqa: BLE001
-                    pass
-        return aggregated
+        return preserve_chunk_metadata(aggregated, last_with_tools, last_with_usage)
 
     def _abandon() -> None:
         nonlocal abandoned
@@ -204,6 +222,36 @@ FINALIZE_INSTRUCTION = (
     "above. Do not call tools, do not describe what you would do, and do not ask "
     "for permission. If some data was unavailable, say so plainly in the answer."
 )
+
+
+def preserve_chunk_metadata(
+    aggregated: Any, last_with_tools: Any, last_with_usage: Any,
+) -> Any:
+    """Carry forward `tool_calls` and `usage_metadata` dropped by full-AIMessage `+`."""
+    if aggregated is None:
+        return None
+    if not getattr(aggregated, "tool_calls", None) and last_with_tools is not None:
+        try:
+            aggregated.tool_calls = last_with_tools.tool_calls
+        except Exception:  # noqa: BLE001
+            pass
+    if not getattr(aggregated, "usage_metadata", None) and last_with_usage is not None:
+        try:
+            aggregated.usage_metadata = last_with_usage.usage_metadata
+        except Exception:  # noqa: BLE001
+            pass
+    return aggregated
+
+
+async def close_iterator_bounded(iterator: Any, timeout_s: float = 1.0) -> None:
+    """Best-effort, deadline-bounded `aclose()` so a hung stream cannot hang cleanup."""
+    close = getattr(iterator, "aclose", None)
+    if close is None:
+        return
+    try:
+        await await_bounded(close(), timeout_s)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def merge_chunks(a: Any, b: Any) -> Any:

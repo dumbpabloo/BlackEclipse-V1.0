@@ -501,6 +501,60 @@ class LiveStrategyService:
                 continue
         return MarketDataset(series=series, higher=higher)
 
+    def broker_dataset(self, *, connection_id: str, spec: Any,
+                       symbols: list[str], start: str | None = None,
+                       end: str | None = None, count: int = 500) -> MarketDataset:
+        """Public broker-history dataset for a strategy backtest/signal.
+
+        Uses the connected broker's OWN bars (real MT5 history), never a proxy
+        or synthetic series. `start`/`end` filter the retained bars; if they
+        leave fewer than two bars the window is honestly unavailable.
+        """
+        from .data import _parse_ts, series_from_rows  # noqa: PLC0415
+
+        trial = {"connectionId": connection_id}
+
+        def windowed(symbol: str, interval: str) -> Any:
+            series = self._broker_series(trial, symbol, interval, count=count)
+            if not start and not end:
+                return series
+            lo = _parse_ts(start) if start else None
+            hi = _parse_ts(end) if end else None
+            rows = []
+            for index, ts in enumerate(series.timestamps):
+                try:
+                    moment = _parse_ts(ts)
+                except Exception:  # noqa: BLE001
+                    continue
+                if lo is not None and moment < lo:
+                    continue
+                if hi is not None and moment > hi:
+                    continue
+                rows.append({
+                    "timestamp": ts, "open": float(series.open[index]),
+                    "high": float(series.high[index]), "low": float(series.low[index]),
+                    "close": float(series.close[index]),
+                    "volume": float(series.volume[index]),
+                })
+            if len(rows) < 2:
+                raise MissingData(
+                    f"the broker has fewer than 2 {interval} bars for {symbol} in "
+                    "the requested window",
+                    detail={"symbol": symbol, "interval": interval,
+                            "start": start, "end": end},
+                )
+            return series_from_rows(symbol, interval, rows, source=series.source)
+
+        series = {s: windowed(s, spec.timeframes.primary) for s in symbols}
+        higher: dict[tuple[str, str], Any] = {}
+        for tf in spec.timeframes.confirmation:
+            for symbol in symbols:
+                try:
+                    higher[(symbol, tf)] = windowed(symbol, tf)
+                except (MissingData, InvalidSymbol):
+                    continue
+        return MarketDataset(series=series, higher=higher)
+
     async def _resolve_dataset(self, trial: dict, target: str, spec: Any,
                                gateway: Any) -> MarketDataset:
         """Gateway first, then the broker's OWN bars.
@@ -513,6 +567,7 @@ class LiveStrategyService:
         """
         gateway_error: Exception | None = None
         gateway_dataset: MarketDataset | None = None
+        gateway_quality: dict[str, Any] | None = None
         try:
             gateway_dataset = await dataset_from_strategy(
                 gateway, spec, symbols=[target],
@@ -520,10 +575,10 @@ class LiveStrategyService:
         except (MissingData, InvalidSymbol) as exc:
             gateway_error = exc
         if gateway_dataset is not None:
-            quality = inspect_dataset(
+            gateway_quality = inspect_dataset(
                 gateway_dataset, symbols=[target], interval=spec.timeframes.primary,
             )
-            if quality["gate"]["allowed"]:
+            if gateway_quality["gate"]["allowed"]:
                 return gateway_dataset
         try:
             # MT5 IPC is blocking; never stall the harness event loop for it.
@@ -532,7 +587,15 @@ class LiveStrategyService:
             )
         except (MissingData, InvalidSymbol) as broker_error:
             if gateway_dataset is not None:
-                return gateway_dataset  # let the quality gate explain itself
+                # The gateway bars are dirty and the broker bars are missing.
+                # Name both facts instead of letting the dirty gateway series
+                # masquerade as the only source.
+                raise LiveGateError(
+                    "DATA_QUALITY_BLOCKED",
+                    f"gateway {target} bars failed the quality gate and broker "
+                    f"bars are unavailable ({broker_error})",
+                    detail={"quality": gateway_quality, "broker": str(broker_error)},
+                ) from broker_error
             raise MissingData(
                 f"no bars for {target} from the gateway or the broker "
                 f"({gateway_error}; {broker_error})",
@@ -545,7 +608,13 @@ class LiveStrategyService:
         )
         if broker_quality["gate"]["allowed"] or gateway_dataset is None:
             return broker_dataset
-        return gateway_dataset
+        # Neither source is clean: fail with both reports, never silently pick
+        # the dirty series and blame it on only one provider.
+        raise LiveGateError(
+            "DATA_QUALITY_BLOCKED",
+            "both gateway and broker bars failed the data quality gate",
+            detail={"gateway": gateway_quality, "broker": broker_quality},
+        )
 
     async def signal(self, trial_id: str, *, gateway: Any = None,
                      symbol: str | None = None,
@@ -601,10 +670,17 @@ class LiveStrategyService:
         max_open_positions: int | None = None,
         require_stop: bool | None = None,
         precomputed_signal: dict[str, Any] | None = None,
+        cooldown_s: int | None = None,
+        max_daily_loss_pct: float | None = None,
+        sizing_mode: str | None = None,
+        risk_pct: float | None = None,
     ) -> dict[str, Any]:
         trial = self.get(trial_id)
         if trial["status"] not in ("ready", "running", "paused"):
-            raise QuantError(f"live trial is {trial['status']}; it cannot run")
+            raise LiveGateError(
+                "TRADING_STOPPED",
+                f"live trial is {trial['status']}; it cannot run",
+            )
         signal = (
             precomputed_signal
             if precomputed_signal is not None
@@ -615,9 +691,40 @@ class LiveStrategyService:
         if action == "none":
             result["message"] = "No order: no signal on the last closed bar."
         elif action == "close":
-            closed = self._close_symbol(trial, signal["symbol"])
+            try:
+                closed = self._close_symbol(trial, signal["symbol"])
+            except Exception as exc:  # noqa: BLE001 - a read failure is not a close
+                result["message"] = f"No close: {exc}"
+                result["code"] = str(getattr(exc, "code", "") or "CLOSE_REFUSED")
+                self._update(trial_id, lastResultJson=_json(result))
+                return result
             result["closed"] = closed
-            result["message"] = f"Closed {len(closed)} position(s) for {signal['symbol']}."
+            failed_close = [
+                row for row in closed
+                if str(row.get("status") or "").upper() in ("ERROR", "FAILED")
+                or row.get("error")
+            ]
+            if failed_close:
+                result["code"] = "CLOSE_REFUSED"
+                result["message"] = (
+                    f"Closed {len(closed) - len(failed_close)} of {len(closed)} "
+                    f"position(s) for {signal['symbol']}; "
+                    + "; ".join(str(row.get("error") or row.get("status")) for row in failed_close)
+                )
+            else:
+                partial = [
+                    row for row in closed
+                    if row.get("partial")
+                    and float(row.get("remainingVolume") or 0) > 0
+                ]
+                if partial:
+                    result["message"] = (
+                        f"Partially closed {len(partial)} position(s) for "
+                        f"{signal['symbol']}; remaining volume stays open."
+                    )
+                else:
+                    result["message"] = (
+                        f"Closed {len(closed)} position(s) for {signal['symbol']}.")
         else:
             positions = self._open_positions(trial, signal["symbol"])
             if positions:
@@ -627,12 +734,24 @@ class LiveStrategyService:
                 )
                 result["code"] = "POSITION_ALREADY_OPEN"
             else:
+                # Per-bot leash gates that apply to DEMO too (live re-checks
+                # cooldown/positions in `authority.check_live_order`). The
+                # mandate is renewed automatically, so a per-day cap must be
+                # counted from the ledger, not inferred from remainingOrders.
+                if automation_id:
+                    gate = self._bot_entry_gate(trial, automation_id, cooldown_s=cooldown_s)
+                    if gate is not None:
+                        result["message"] = gate["message"]
+                        result["code"] = gate["code"]
+                        self._update(trial_id, lastResultJson=_json(result))
+                        return result
                 bar_ts = str(signal.get("bar") or "")
                 claim = self._runner.claim(
                     strategy_id=trial["strategyId"],
                     version=trial["strategyVersion"],
                     timeframe=str(trial.get("timeframe") or "H1"),
                     bar_ts=bar_ts,
+                    scope=trial_id,
                 )
                 if not claim.get("claimed"):
                     result["message"] = (
@@ -651,15 +770,37 @@ class LiveStrategyService:
                         raise QuantError("no broker quote for the risk check")
                     account = (self.broker.account(trial["connectionId"]).get("data")
                                or {})
-                    positions = self._open_positions(trial, signal["symbol"])
-                    risk_state = self._risk.check(trial_id, account)
+                    # Risk caps are account-wide: the same-symbol duplicate check
+                    # above stays symbol-scoped, but maxOpenPositions must count
+                    # every open position or a multi-symbol bot can exceed it.
+                    all_positions = self._all_positions(trial)
+                    limits = {
+                        **DEFAULT_LIMITS,
+                        "maxMargin": float(trial["maxMargin"]),
+                        "maxLot": max(float(trial["volume"]), 0.01),
+                        "maxOpenPositions": int(max_open_positions)
+                        if max_open_positions is not None else 2,
+                        "requireStop": bool(require_stop)
+                        if require_stop is not None else True,
+                    }
+                    if max_daily_loss_pct is not None:
+                        limits["maxDailyLossPct"] = float(max_daily_loss_pct)
+                    risk_state = self._risk.check(
+                        trial_id, account, limits=limits,
+                    )
                     result["riskState"] = risk_state
                     if risk_state["kill"]["triggered"]:
                         self._runner.release(run_id)
                         self._auto_kill(trial)
+                        reasons = risk_state["kill"]["reasons"]
                         result["message"] = (
                             "Trading stopped by the risk kill: "
-                            + "; ".join(risk_state["kill"]["reasons"]))
+                            + "; ".join(reasons))
+                        result["code"] = (
+                            "DAILY_LOSS_LIMIT"
+                            if any("DAILY_LOSS" in str(r) for r in reasons)
+                            else "RISK_REFUSED"
+                        )
                         self._update(trial_id, lastResultJson=_json(result))
                         return result
                     side = "buy" if action == "buy" else "sell"
@@ -676,25 +817,58 @@ class LiveStrategyService:
                     if take_points > 0:
                         take_profit = price + take_points * point if side == "buy" \
                             else price - take_points * point
+                    mode_sizing = str(sizing_mode or "user_fixed").strip().lower()
+                    order_volume = float(volume or trial["volume"])
+                    if mode_sizing == "risk_based" and volume is None:
+                        if stop_points <= 0:
+                            self._runner.release(run_id)
+                            result["message"] = (
+                                "No order: risk-based sizing requires a stop loss."
+                            )
+                            result["code"] = "STOP_REQUIRED"
+                            self._update(trial_id, lastResultJson=_json(result))
+                            return result
+                        from .risk_engine import position_size  # noqa: PLC0415
+
+                        sized = position_size(
+                            equity=float(account.get("equity")
+                                         or account.get("balance") or 0),
+                            risk_pct=float(risk_pct if risk_pct is not None else 0.5),
+                            stop_distance=stop_points * point,
+                            contract_size=float(quote.get("contractSize") or 100000.0),
+                            lot_step=float(quote.get("volumeStep") or 0.01),
+                            min_lot=float(quote.get("volumeMin") or 0.01),
+                            max_lot=max(float(trial["volume"]), 0.01),
+                        )
+                        if not sized.get("available") or float(sized.get("lots") or 0) <= 0:
+                            self._runner.release(run_id)
+                            result["message"] = (
+                                "No order: risk sizing unavailable ("
+                                + str(sized.get("reason") or "no size") + ")."
+                            )
+                            result["code"] = "RISK_REFUSED"
+                            self._update(trial_id, lastResultJson=_json(result))
+                            return result
+                        order_volume = float(sized["lots"])
+                        result["sizing"] = {
+                            "mode": "risk_based",
+                            "riskPct": float(risk_pct if risk_pct is not None else 0.5),
+                            "lots": order_volume,
+                            "riskCash": sized.get("riskCash"),
+                            "capped": bool(sized.get("capped")),
+                        }
                     payload = {
                         "symbol": signal["symbol"],
                         "side": side,
                         "type": "market",
-                        "volume": float(volume or trial["volume"]),
+                        "volume": order_volume,
                         "stopLoss": round(stop_loss, 8) if stop_loss else None,
                         "takeProfit": round(take_profit, 8) if take_profit else None,
                         "comment": f"strategy:{trial['strategyId']}",
                     }
-                    limits = {
-                        **DEFAULT_LIMITS,
-                        "maxMargin": float(trial["maxMargin"]),
-                        "maxLot": max(float(trial["volume"]), 0.01),
-                        "maxOpenPositions": int(max_open_positions) if max_open_positions is not None else 2,
-                        "requireStop": bool(require_stop) if require_stop is not None else True,
-                    }
                     risk = check_order(
                         intent=payload, quote=quote, account=account,
-                        positions=positions, limits=limits,
+                        positions=all_positions, limits=limits,
                         data_healthy=True, broker_healthy=True,
                     )
                     result["risk"] = risk
@@ -708,7 +882,7 @@ class LiveStrategyService:
                         self._update(trial_id, lastResultJson=_json(result))
                         return result
                     key = order_key(trial["strategyId"], trial["strategyVersion"],
-                                    trial.get("timeframe"), bar_ts)
+                                    trial.get("timeframe"), bar_ts, trial_id)
                     if dry_run:
                         # Preview only: the broker's own order_check + policy +
                         # guardrails. No send, no approval row, no mandate use.
@@ -793,8 +967,11 @@ class LiveStrategyService:
         )
         return result
 
-    def stop_by_bot(self, bot_id: str) -> list[dict[str, Any]]:
-        """Stop every trial pinned to this bot. Positions are never closed here."""
+    def stop_by_bot(self, bot_id: str, *, keep_trial_id: str = "") -> list[dict[str, Any]]:
+        """Stop every trial pinned to this bot, optionally keeping the replacement.
+
+        Positions are never closed here.
+        """
         if not bot_id:
             return []
         rows = self._db.execute(
@@ -803,21 +980,111 @@ class LiveStrategyService:
         ).fetchall()
         stopped: list[dict[str, Any]] = []
         for row in rows:
+            if keep_trial_id and str(row["id"]) == str(keep_trial_id):
+                continue
             try:
                 stopped.append(self.stop(row["id"]))
             except Exception:  # noqa: BLE001 - one bad row must not block the rest
                 continue
         return stopped
 
-    def _open_positions(self, trial: dict[str, Any], symbol: str) -> list[dict[str, Any]]:
+    def _all_positions(self, trial: dict[str, Any]) -> list[dict[str, Any]]:
+        """Every open position, failing closed when the book cannot be read.
+
+        Returning `[]` on a read failure used to make the bot believe it had no
+        open exposure and send a duplicate order. An unreadable book is now a
+        named refusal, never "flat".
+        """
         try:
             reading = self.broker.positions(trial["connectionId"])
-        except Exception:  # noqa: BLE001 - a read failure must not send an order
-            return []
-        data = reading.get("data") if isinstance(reading, dict) else None
-        rows = data if isinstance(data, list) else []
-        return [row for row in rows
-                if str(row.get("symbol") or "").upper() == symbol.upper()]
+        except Exception as exc:  # noqa: BLE001
+            raise LiveGateError(
+                "POSITIONS_UNAVAILABLE",
+                f"could not read open positions, no order was sent: {exc}",
+            ) from exc
+        if not isinstance(reading, dict) or reading.get("available") is False:
+            reason = (reading.get("reason") if isinstance(reading, dict) else None) \
+                or "positions unavailable"
+            raise LiveGateError(
+                "POSITIONS_UNAVAILABLE",
+                f"could not read open positions, no order was sent: {reason}",
+            )
+        data = reading.get("data")
+        if isinstance(data, dict):
+            rows = data.get("positions")
+        else:
+            rows = data
+        if not isinstance(rows, list):
+            raise LiveGateError(
+                "POSITIONS_UNAVAILABLE",
+                "open positions payload is unreadable, no order was sent",
+            )
+        return [row for row in rows if isinstance(row, dict)]
+
+    def _open_positions(self, trial: dict[str, Any], symbol: str) -> list[dict[str, Any]]:
+        return [
+            row for row in self._all_positions(trial)
+            if str(row.get("symbol") or "").upper() == symbol.upper()
+        ]
+
+    def _bot_entry_gate(
+        self, trial: dict[str, Any], automation_id: str, *,
+        cooldown_s: int | None = None,
+    ) -> dict[str, Any] | None:
+        """Per-bot DEMO/LIVE entry limits read from the order ledger.
+
+        `maxOrders` on the trial is the bot's orders/day cap at prepare time and
+        is deliberately counted from today's ledger rather than the mandate's
+        remainingOrders: auto-renew resets the mandate counter. Cooldown is the
+        bot's `execution_authority.cooldown_s`.
+        """
+        ledger_fn = getattr(self.broker, "ledger_orders", None)
+        if not callable(ledger_fn):
+            return None
+        try:
+            recent = list(ledger_fn(None, limit=200, automation_id=automation_id) or [])
+        except Exception as exc:  # noqa: BLE001 - fail closed: cannot verify the cap
+            raise LiveGateError(
+                "ORDER_LEDGER_UNAVAILABLE",
+                f"could not read this bot's order ledger, no order was sent: {exc}",
+            ) from exc
+        if recent and cooldown_s and int(cooldown_s) > 0:
+            raw = str(recent[0].get("createdAt") or "").strip()
+            try:
+                moment = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                if moment.tzinfo is None:
+                    moment = moment.replace(tzinfo=timezone.utc)
+                age = (datetime.now(timezone.utc) - moment).total_seconds()
+            except ValueError:
+                age = None
+            if age is not None and age < int(cooldown_s):
+                remaining = int(int(cooldown_s) - age)
+                return {
+                    "code": "COOLDOWN_ACTIVE",
+                    "message": (
+                        f"No order: cooldown active ({int(age)}s of "
+                        f"{int(cooldown_s)}s since the last order)."
+                    ),
+                    "remainingSeconds": remaining,
+                }
+        max_daily = int(trial.get("maxOrders") or 0)
+        if max_daily > 0:
+            today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            used = sum(
+                1 for row in recent
+                if str(row.get("createdAt") or "").startswith(today)
+            )
+            if used >= max_daily:
+                return {
+                    "code": "BOT_DAILY_ORDER_LIMIT",
+                    "message": (
+                        f"No order: daily order limit reached ({used}/{max_daily} "
+                        "orders today)."
+                    ),
+                    "used": used,
+                    "limit": max_daily,
+                }
+        return None
 
     def _close_symbol(self, trial: dict[str, Any], symbol: str) -> list[dict[str, Any]]:
         closed = []
@@ -826,10 +1093,29 @@ class LiveStrategyService:
             if ticket is None:
                 continue
             try:
-                closed.append(self.broker.close_position(
-                    trial["connectionId"], ticket))
+                response = self.broker.close_position(
+                    trial["connectionId"], ticket)
             except Exception as exc:  # noqa: BLE001
                 closed.append({"ticket": ticket, "status": "ERROR", "error": str(exc)})
+                continue
+            # BrokerService.close_position returns an envelope
+            # {available, closed, result}. Normalize it to the adapter result so
+            # partial closes and rejected closes are visible to the runner's
+            # decision instead of masquerading as "filled".
+            if isinstance(response, dict) and "closed" in response:
+                detail = dict(response.get("result") or {})
+                if not response.get("closed"):
+                    detail.setdefault("ticket", ticket)
+                    detail["status"] = "ERROR"
+                    detail.setdefault(
+                        "error",
+                        "; ".join(str(r) for r in (detail.get("reasons") or []))
+                        or str(detail.get("retcodeName") or "close refused"),
+                    )
+                closed.append(detail or {"ticket": ticket, "status": "ERROR",
+                                         "error": "empty close result"})
+            else:
+                closed.append(response)
         return closed
 
     # ── results + stop ───────────────────────────────────────────────────────
@@ -856,14 +1142,17 @@ class LiveStrategyService:
         }
 
     def _auto_kill(self, trial: dict[str, Any]) -> None:
-        """Stop new orders and revoke the mandate. Positions stay for the operator."""
+        """Stop this trial and revoke its mandate. Positions stay for the operator.
+
+        The kill is scoped to THIS bot's trial: pausing the strategy runner
+        globally would also stop unrelated bots that share the same strategy
+        version.
+        """
         if trial.get("mandateId"):
             try:
                 self.broker.revoke_mandate(trial["mandateId"])
             except Exception:  # noqa: BLE001
                 pass
-        self._runner.set_control(trial["strategyId"], trial["strategyVersion"],
-                                 "paused")
         self._update(trial["id"], status="stopped", stoppedAt=_now())
 
     def stop(self, trial_id: str) -> dict[str, Any]:

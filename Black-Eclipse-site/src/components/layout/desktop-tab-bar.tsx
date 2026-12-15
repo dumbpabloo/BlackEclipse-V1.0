@@ -18,29 +18,42 @@
 // while the core API is the one Tauri guarantees for remote origins.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRunningConversationIds } from '@/lib/agent/use-agent-run';
+import { useWorkingGoalSessionIds } from '@/lib/harness/use-working-sessions';
 import {
   ChartLine,
   Code,
+  Columns3,
   Cpu,
   Database,
   FileText,
   FlaskConical,
   Ghost,
   GitBranch,
+  Grid2x2,
   ListChecks,
   Minus,
   Palette,
   PanelLeft,
   PanelRight,
   Plus,
+  Rows3,
   Settings,
   Square,
-  Terminal,
   X,
   type LucideIcon,
 } from '@/lib/icons';
 import type { AppTab } from '@/lib/app-tabs';
+import { desktopTabs, useDesktopTabs } from '@/lib/desktop/tab-store';
+import { emitBrowser } from '@/lib/browser/bridge';
+import { browserViewId } from '@/lib/browser/url';
+import {
+  parseStoredSplit,
+  readStoredSplit,
+  resizeSplit,
+  saveStoredSplit,
+} from '@/lib/desktop/split-layout';
 import { DEFAULT_SIDEBAR_SECTIONS } from '@/lib/sidebar/config';
 import { navLabelKey } from '@/lib/i18n/nav';
 import { useT } from '@/lib/i18n';
@@ -50,7 +63,6 @@ import { useKeyboardShortcutsStore } from '@/hooks/use-page-shortcuts';
 import { useWindowGlass } from '@/lib/desktop/window-glass';
 import {
   appendTab,
-  createTab,
   cycleTab,
   desktopTabCommand,
   launchSessionFor,
@@ -73,6 +85,7 @@ import { useSidebarConfigStore } from '@/lib/sidebar/store';
 import { useWorkbenchStore, useHydrateWorkbench } from '@/lib/workbench/store';
 import { UpdateButton } from '@/components/layout/update-button';
 import { NotificationCenter } from '@/components/layout/notification-center';
+import { DotGrid } from '@/components/ui/ascii-loader';
 
 interface TabMeta {
   label: string;
@@ -216,23 +229,30 @@ export function DesktopTabBar({
   useWindowGlass();
   // Per-tab run indicator: the tab strip is the only place that can show which
   // conversation is still working while another tab has focus (the Agent
-  // Workspace is a single projection by design).
+  // Workspace is a single projection by design). Two sources: a live chat run
+  // from the run manager, and a `/goal` turn in the Python harness, which is a
+  // background task with no chat run of its own.
   const runningConversationIds = useRunningConversationIds();
+  const workingGoalSessionIds = useWorkingGoalSessionIds();
   const bootTab = useRef(activeTab);
   const bootId = useRef('boot');
   const [desktop, setDesktop] = useState(false);
   const [restored, setRestored] = useState(false);
-  const [tabs, setTabs] = useState<DesktopTab[]>(() => [
-    createTab(bootTab.current, bootId.current),
-  ]);
-  const [activeId, setActiveId] = useState(bootId.current);
+  const { tabs, activeId, split } = useDesktopTabs();
+  const setTabs = desktopTabs.setTabs;
+  const setActiveId = desktopTabs.setActiveId;
+  // Multi-select for the split action. Ctrl/Cmd-click toggles a tab into the
+  // selection without switching page; Shift-click selects a range.
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const selectionAnchorRef = useRef<string | null>(null);
+  // Right-click context menu for a tab (split actions live here, not in chrome).
+  const [contextMenu, setContextMenu] = useState<{ tabId: string; x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
-  // Sidebar visibility is one shared control: focus mode and the fully-hidden
-  // state both unmount it, and this title-bar button is the way back in.
+  // Sidebar visibility is one shared control: the fully-hidden state unmounts
+  // it, and this title-bar button is the way back in.
   const collapsed = useSidebarConfigStore((s) => s.collapsed);
-  const focusMode = useSidebarConfigStore((s) => s.focusMode);
   const toggleSidebar = useSidebarConfigStore((s) => s.toggleSidebar);
-  const sidebarVisible = !collapsed && !focusMode;
+  const sidebarVisible = !collapsed;
   // The Workbench launcher is the shell's right column; this button is its
   // title-bar door (Ctrl+Alt+B is the keyboard equivalent).
   useHydrateWorkbench();
@@ -290,6 +310,8 @@ export function DesktopTabBar({
     if (!hasDesktopShell()) return;
     setDesktop(true);
     const stored = readStoredTabs();
+    let nextTabs: DesktopTab[] = desktopTabs.getSnapshot().tabs;
+    let nextActive = desktopTabs.getSnapshot().activeId;
     if (stored.length > 0) {
       const lastActive = readStoredActiveId();
       const preferred = lastActive
@@ -301,15 +323,19 @@ export function DesktopTabBar({
         // with the mode this shell is already showing, then restore the mode
         // that tab had last time.
         const mode = useSidebarConfigStore.getState().mode;
-        setTabs(setTabMode(stored, boot.id, mode));
-        setActiveId(boot.id);
+        nextTabs = setTabMode(stored, boot.id, mode);
+        nextActive = boot.id;
         if (boot.mode) useSidebarConfigStore.getState().applyTabMode(boot.mode);
       } else {
         const added = appendTab(stored, bootTab.current, useSidebarConfigStore.getState().mode);
-        setTabs(added.tabs);
-        setActiveId(added.tab.id);
+        nextTabs = added.tabs;
+        nextActive = added.tab.id;
       }
     }
+    setTabs(nextTabs);
+    setActiveId(nextActive);
+    desktopTabs.setSplit(parseStoredSplit(readStoredSplit(), nextTabs, nextActive));
+    desktopTabs.markRestored();
     setRestored(true);
   }, []);
 
@@ -356,10 +382,10 @@ export function DesktopTabBar({
     setTabs((prev) => {
       const next = setTabPage(prev, activeId, activeTab);
       const live = conversationIdRef.current;
-      if (activeTab !== 'chat' || !bootSessionRef.current || live === undefined) return next;
+      if (activeTab !== 'chat' || split.kind !== 'single' || !bootSessionRef.current || live === undefined) return next;
       return setTabConversation(next, activeId, live);
     });
-  }, [activeTab, activeId, desktop]);
+  }, [activeTab, activeId, desktop, split.kind]);
 
   useEffect(() => {
     if (!desktop || !restored) return;
@@ -372,6 +398,28 @@ export function DesktopTabBar({
     if (!desktop || !restored) return;
     saveStoredActiveId(activeId);
   }, [desktop, restored, activeId]);
+
+  // Persist the pane layout alongside the tab list, so a relaunch restores the
+  // same split without re-opening conversations that are no longer bound.
+  useEffect(() => {
+    if (!desktop || !restored) return;
+    saveStoredSplit(split);
+  }, [desktop, restored, split]);
+
+  // Drop selections whose tab was closed (or moved out of the list).
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      const live = new Set(tabs.map((tab) => tab.id));
+      let changed = false;
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (live.has(id)) next.add(id);
+        else changed = true;
+      });
+      return changed ? next : prev;
+    });
+  }, [tabs]);
 
   const onSelectConversationRef = useRef(onSelectConversation);
   onSelectConversationRef.current = onSelectConversation;
@@ -396,6 +444,10 @@ export function DesktopTabBar({
   useEffect(() => {
     if (!desktop || !bootSessionRef.current || bootRestorePendingRef.current || conversationId === undefined) return;
     if (activeTab !== 'chat') return;
+    // In split view every pane's binding is maintained by the pane itself. The
+    // shell's active conversation can briefly belong to another pane, so writing
+    // it into the active tab here would corrupt that pane's transcript.
+    if (split.kind !== 'single' && split.panes.includes(activeId)) return;
     // Starting a NEW session while this tab's conversation is still running
     // must not erase the tab that is showing that run. Give the new session its
     // own tab and leave the busy tab bound to its conversation, so switching
@@ -415,7 +467,7 @@ export function DesktopTabBar({
       }
     }
     setTabs((prev) => setTabConversation(prev, activeId, conversationId));
-  }, [desktop, activeId, activeTab, conversationId, runningConversationIds]);
+  }, [desktop, activeId, activeTab, conversationId, runningConversationIds, split.kind, split.panes]);
 
   // Restore the launch tab's chat session, once. Deferred one tick so the
   // shell's own mount effects have hydrated the transcript cache first. A launch
@@ -451,6 +503,9 @@ export function DesktopTabBar({
   const captureSession = useCallback((): DesktopTab[] => {
     const live = conversationIdRef.current;
     const tabs = tabsRef.current;
+    // Split panes keep their own bindings; the single shell conversation must
+    // never be written over them.
+    if (desktopTabs.getSnapshot().split.kind !== 'single') return tabs;
     if (live === undefined) return tabs;
     const current = tabs.find((tab) => tab.id === activeIdRef.current);
     if (!current || current.page !== 'chat') return tabs;
@@ -465,21 +520,47 @@ export function DesktopTabBar({
 
   const select = useCallback(
     (tab: DesktopTab) => {
+      const liveSplit = desktopTabs.getSnapshot().split;
+      // A non-chat page cannot live in a chat pane: leave split and show it.
+      if (liveSplit.kind !== 'single' && tab.page !== 'chat') {
+        desktopTabs.unsplit(tab.id);
+        setActiveId(tab.id);
+        onSelectTab(tab.page);
+        return;
+      }
+      // A chat tab that is not already a pane opens in the focused pane.
+      if (liveSplit.kind !== 'single' && tab.page === 'chat' && !liveSplit.panes.includes(tab.id)) {
+        desktopTabs.assignFocusedPane(tab.id);
+        onSelectTab('chat');
+        return;
+      }
       const same = tab.id === activeIdRef.current;
-      if (!same) setTabs(captureSession());
+      if (liveSplit.kind === 'single' && !same) setTabs(captureSession());
       setActiveId(tab.id);
       onSelectTab(tab.page);
-      if (!same) restoreSession(tab);
+      if (liveSplit.kind === 'single' && !same) restoreSession(tab);
     },
     [captureSession, onSelectTab, restoreSession],
   );
 
   const close = useCallback(
     (id: string) => {
+      const wasSplit = desktopTabs.getSnapshot().split.kind !== 'single';
       const base = captureSession();
+      const closing = base.find((tab) => tab.id === id);
       const result = removeTab(base, id, activeIdRef.current);
       if (result.tabs === base) return;
+      if (closing?.page === 'browser') {
+        emitBrowser({ action: 'close', id: browserViewId(id) });
+      }
       setTabs(result.tabs);
+      const nextSplit = desktopTabs.getSnapshot().split;
+      if (wasSplit && nextSplit.kind !== 'single') {
+        // The store repaired the layout and picked the pane to focus.
+        setActiveId(nextSplit.focused);
+        onSelectTab('chat');
+        return;
+      }
       if (result.activeId !== activeIdRef.current) {
         const next = result.tabs.find((tab) => tab.id === result.activeId);
         setActiveId(result.activeId);
@@ -505,9 +586,32 @@ export function DesktopTabBar({
     );
     setTabs(next);
     setActiveId(tab.id);
-    onNewChatRef.current?.();
     onSelectTab('chat');
+    if (desktopTabs.getSnapshot().split.kind !== 'single') {
+      // In split view `+` is "a fresh chat in the focused pane". The previous
+      // pane's tab stays open with its own conversation and queue untouched.
+      desktopTabs.assignFocusedPane(tab.id);
+      return;
+    }
+    onNewChatRef.current?.();
   }, [captureSession, onSelectTab]);
+
+  /** Start split view from the current multi-select (or the tab you right-clicked). */
+  const startSplit = useCallback((kind: 'columns' | 'rows' | 'grid', primaryId?: string) => {
+    // Bind the live chat to the active tab BEFORE splitting. Without this the
+    // active tab can still carry an unbound/legacy conversation id, so the
+    // first pane opened blank instead of showing the chat on screen.
+    setTabs(captureSession());
+    const primary = primaryId ?? activeIdRef.current;
+    const seeds = selectedIds.size > 0
+      ? [...selectedIds]
+      : [primary, activeIdRef.current].filter((id): id is string => Boolean(id));
+    desktopTabs.split(seeds, kind, useSidebarConfigStore.getState().mode, primary);
+    setSelectedIds(new Set());
+    selectionAnchorRef.current = null;
+    setContextMenu(null);
+    onSelectTab('chat');
+  }, [captureSession, onSelectTab, selectedIds]);
 
   const labelFor = useCallback(
     (tab: AppTab) => {
@@ -633,6 +737,18 @@ export function DesktopTabBar({
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [desktop, activeId, tabs.length]);
 
+  // Escape closes the tab context menu. Declared BEFORE the `!desktop` early
+  // return: a hook after a conditional return makes React see a different hook
+  // count once the desktop shell mounts (minified React error #310).
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setContextMenu(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [contextMenu]);
+
   if (!desktop) return null;
 
   // Past ten open tabs the strip is full on any normal window, so switch to a
@@ -640,6 +756,13 @@ export function DesktopTabBar({
   // the row falls back to horizontal scrolling. Without this every tab stayed
   // at its full 220px and the last ones were pushed out of view.
   const dense = tabs.length > 10;
+  const contextTab = contextMenu ? tabs.find((tab) => tab.id === contextMenu.tabId) : undefined;
+  const contextTitle = contextTab
+    ? conversations?.find((item) => item.id === contextTab.conversationId)?.title?.trim()
+      || labelFor(contextTab.page)
+    : '';
+  const contextIsChat = contextTab?.page === 'chat';
+  const contextInSplit = Boolean(contextTab && split.kind !== 'single' && split.panes.includes(contextTab.id));
 
   return (
     <div
@@ -654,22 +777,23 @@ export function DesktopTabBar({
         windowAction('toggle-maximize');
       }}
     >
-      <button
-        type="button"
-        data-be-no-drag=""
-        onClick={toggleSidebar}
-        aria-label={sidebarVisible ? 'Hide sidebar' : 'Show sidebar'}
-        aria-pressed={sidebarVisible}
-        title={sidebarVisible ? 'Hide sidebar (Ctrl+B)' : 'Show sidebar (Ctrl+B)'}
-        className={cn(
-          'my-1 mr-0.5 grid h-8 w-9 shrink-0 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-1 focus-visible:ring-white/20',
-          sidebarVisible
-            ? 'text-foreground bg-white/[0.06]'
-            : 'text-muted-foreground hover:bg-white/[0.06] hover:text-foreground',
-        )}
-      >
-        <PanelLeft size={15} />
-      </button>
+      {/* Offered whenever the menu is NOT visible — hidden (Ctrl+B) or focus
+          mode (Ctrl+Alt+X) — so there is always a way back. An open sidebar
+          hides itself with its own header chevron, so two toggles never sit
+          side by side. */}
+      {!sidebarVisible && (
+        <button
+          type="button"
+          data-be-no-drag=""
+          onClick={toggleSidebar}
+          aria-label="Show sidebar"
+          aria-pressed={!sidebarVisible}
+          title="Show sidebar (Ctrl+B)"
+          className="my-1 mr-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-1 focus-visible:ring-white/20"
+        >
+          <PanelLeft size={15} />
+        </button>
+      )}
       <div
         ref={tabListRef}
         role="tablist"
@@ -689,7 +813,19 @@ export function DesktopTabBar({
             tab.page === 'chat' && tab.conversationId
               ? conversations?.find((item) => item.id === tab.conversationId)?.title
               : undefined;
-          const label = sessionTitle?.trim() || labelFor(tab.page);
+          const browserTitle = tab.page === 'browser' ? tab.browserTitle?.trim() : undefined;
+          const label = sessionTitle?.trim() || browserTitle || labelFor(tab.page);
+          // Busy = this tab's conversation has a live chat run OR a working
+          // `/goal` turn. Goal work is invisible to the run manager, so without
+          // the second source a `/goal` tab never showed that it was running.
+          const sessionId = tab.page === 'chat' ? tab.conversationId : undefined;
+          const working = Boolean(
+            sessionId &&
+              (runningConversationIds.includes(sessionId) ||
+                workingGoalSessionIds.includes(sessionId)),
+          );
+          const inSplitPane = split.kind !== 'single' && split.panes.includes(tab.id);
+          const selectedForSplit = selectedIds.has(tab.id);
           return (
             <div
               key={tab.id}
@@ -698,14 +834,42 @@ export function DesktopTabBar({
               tabIndex={0}
               data-be-no-drag=""
               data-tab-id={tab.id}
-              title={`${label} — drag to reorder`}
-              onClick={() => {
+              title={`${label}${inSplitPane ? ' — in split view' : ''} — Ctrl/Cmd-click to select for split, drag to reorder`}
+              onClick={(event) => {
                 // A completed drag already moved the tab; do not also activate it.
                 if (suppressClickRef.current) {
                   suppressClickRef.current = false;
                   return;
                 }
+                if (event.ctrlKey || event.metaKey) {
+                  event.preventDefault();
+                  setSelectedIds((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(tab.id)) next.delete(tab.id);
+                    else next.add(tab.id);
+                    return next;
+                  });
+                  selectionAnchorRef.current = tab.id;
+                  return;
+                }
+                if (event.shiftKey && selectionAnchorRef.current) {
+                  event.preventDefault();
+                  const ids = tabs.map((item) => item.id);
+                  const from = ids.indexOf(selectionAnchorRef.current);
+                  const to = ids.indexOf(tab.id);
+                  if (from !== -1 && to !== -1) {
+                    const [lo, hi] = from < to ? [from, to] : [to, from];
+                    setSelectedIds(new Set(ids.slice(lo, hi + 1)));
+                  }
+                  return;
+                }
+                if (selectedIds.size > 0) setSelectedIds(new Set());
                 select(tab);
+              }}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setContextMenu({ tabId: tab.id, x: event.clientX, y: event.clientY });
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
@@ -807,25 +971,45 @@ export function DesktopTabBar({
                 suppressClickRef.current = false;
               }}
               className={cn(
-                'group/tab flex h-7 max-w-[220px] shrink items-center gap-1.5 rounded-md text-[11.5px] font-medium outline-none transition-[color,background-color,box-shadow,opacity] duration-150 focus-visible:ring-1 focus-visible:ring-white/20',
-                dense ? 'min-w-[64px] pl-2 pr-0.5' : 'min-w-[88px] pl-2.5 pr-1',
+                // Equal-width tabs: `flex-1 basis-0` makes every tab share the
+                // strip evenly instead of sizing to its label, so a long session
+                // title never produces a fat tab beside a thin one. The cap keeps
+                // a couple of tabs from stretching across the whole window, and
+                // the per-mode min-width makes the row scroll once the tabs can
+                // no longer all fit (each additional tab narrows the rest).
+                'group/tab flex h-7 max-w-[180px] flex-1 basis-0 items-center gap-1.5 rounded-md text-[11.5px] font-medium outline-none transition-[color,background-color,box-shadow,opacity] duration-150 focus-visible:ring-1 focus-visible:ring-white/20',
+                dense ? 'min-w-[64px] pl-2 pr-1.5' : 'min-w-[88px] pl-2.5 pr-1.5',
                 dragging === tab.id &&
                   'z-10 bg-white/[0.10] text-foreground opacity-80 shadow-[0_6px_18px_rgba(0,0,0,0.45)] ring-1 ring-white/15',
                 active
                   ? 'bg-white/[0.08] text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]'
                   : 'text-muted-foreground hover:bg-white/[0.04] hover:text-foreground',
+                selectedForSplit && 'bg-primary/10 text-foreground ring-1 ring-inset ring-primary/55',
+                working && 'tab-working',
               )}
             >
-              <Icon size={12} className="shrink-0 opacity-80" />
-              {tab.page === 'chat' && tab.conversationId &&
-                runningConversationIds.includes(tab.conversationId) && (
-                  <span
-                    title="Run in progress"
-                    aria-label="Run in progress"
-                    className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-primary"
-                  />
-                )}
-              <span className="min-w-0 truncate">{label}</span>
+              {working ? (
+                <span
+                  className="flex shrink-0 items-center justify-center"
+                  role="status"
+                  title={t('autonomy.working')}
+                  aria-label={t('autonomy.working')}
+                >
+                  {/* The moving plus/X dot grid replaces the page icon while the
+                      tab's run is live — motion is the signal, not a badge. */}
+                  <DotGrid size={11} className="text-foreground/80" />
+                </span>
+              ) : (
+                <Icon size={12} className="shrink-0 opacity-80" />
+              )}
+              <span className="min-w-0 flex-1 truncate">{label}</span>
+              {inSplitPane && (
+                <span
+                  aria-hidden
+                  title="Shown in split view"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary/75"
+                />
+              )}
               <button
                 type="button"
                 aria-label={`Close ${label}`}
@@ -835,7 +1019,10 @@ export function DesktopTabBar({
                   close(tab.id);
                 }}
                 className={cn(
-                  'ml-0.5 grid h-4 w-4 shrink-0 place-items-center rounded text-muted-foreground/60 transition-colors hover:bg-white/10 hover:text-foreground',
+                  // Keep the close control clear of the label and anchored to the
+                  // tab's right edge: the label takes the free space, so the X is
+                  // an end-stop instead of trailing the title text.
+                  'grid h-4 w-4 shrink-0 place-items-center rounded text-muted-foreground/60 transition-colors hover:bg-white/10 hover:text-foreground',
                   active ? 'opacity-100' : 'opacity-0 group-hover/tab:opacity-100',
                 )}
               >
@@ -860,19 +1047,16 @@ export function DesktopTabBar({
       <div data-be-no-drag="" className="flex shrink-0 items-center gap-1 pr-1">
         <WorkbenchButton />
         <UpdateButton />
-        {/* Terminal shortcut — opens the Workbench Terminal view (the right
-            sidebar), matching the menu. Bottom/full placements remain available
-            from the terminal's own controls and the keyboard chord.
-            Order is fixed so the bell never shifts. Every control shares one
-            circular geometry. */}
-        <TerminalButton />
+        {/* No separate terminal button: the Workbench launcher owns the
+            Terminal view, and Ctrl/Cmd + ` still opens it directly. Order is
+            fixed so the bell never shifts. */}
         <NotificationCenter />
         <button
           type="button"
           aria-label="Minimize window"
           title="Minimize"
           onClick={() => windowAction('minimize')}
-          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground"
+          className="grid h-8 w-8 place-items-center rounded-none border border-transparent text-muted-foreground transition-colors hover:border-white/10 hover:bg-white/[0.08] hover:text-foreground"
         >
           <Minus size={14} />
         </button>
@@ -881,7 +1065,7 @@ export function DesktopTabBar({
           aria-label="Maximize or restore window"
           title="Maximize / restore"
           onClick={() => windowAction('toggle-maximize')}
-          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground"
+          className="grid h-8 w-8 place-items-center rounded-none border border-transparent text-muted-foreground transition-colors hover:border-white/10 hover:bg-white/[0.08] hover:text-foreground"
         >
           <Square size={10} />
         </button>
@@ -890,18 +1074,89 @@ export function DesktopTabBar({
           aria-label="Close window"
           title="Close"
           onClick={() => windowAction('close')}
-          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-[#e81123] hover:text-white"
+          className="grid h-8 w-8 place-items-center rounded-none border border-transparent text-muted-foreground transition-colors hover:border-[#e81123] hover:bg-[#e81123] hover:text-white"
         >
           <X size={14} />
         </button>
       </div>
+
+      {contextMenu && contextTab && createPortal(
+        <div
+          className="fixed inset-0 z-[200]"
+          onMouseDown={() => setContextMenu(null)}
+          onContextMenu={(event) => { event.preventDefault(); setContextMenu(null); }}
+        >
+          <div
+            className="glass-card-strong fixed min-w-[200px] overflow-hidden rounded-lg border border-white/10 p-1 shadow-2xl"
+            style={{
+              left: Math.max(8, Math.min(contextMenu.x, window.innerWidth - 216)),
+              top: Math.max(8, Math.min(contextMenu.y, window.innerHeight - 250)),
+            }}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="px-2.5 pb-1.5 pt-1 text-[10.5px] uppercase tracking-wide text-muted-foreground/80">
+              {contextTitle}
+            </div>
+            {contextIsChat ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => startSplit('columns', contextTab.id)}
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-white/[0.07]"
+                >
+                  <Columns3 size={13} /> Split right
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startSplit('rows', contextTab.id)}
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-white/[0.07]"
+                >
+                  <Rows3 size={13} /> Split down
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startSplit('grid', contextTab.id)}
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-white/[0.07]"
+                >
+                  <Grid2x2 size={13} /> Grid (up to 4)
+                </button>
+                {(contextInSplit || split.kind !== 'single') && <div className="my-1 h-px bg-white/10" />}
+                {contextInSplit && (
+                  <button
+                    type="button"
+                    onClick={() => { desktopTabs.removePane(contextTab.id); setContextMenu(null); }}
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-white/[0.07]"
+                  >
+                    <X size={12} /> Remove from split
+                  </button>
+                )}
+                {split.kind !== 'single' && (
+                  <button
+                    type="button"
+                    onClick={() => { desktopTabs.unsplit(contextTab.id); setContextMenu(null); }}
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-white/[0.07]"
+                  >
+                    <Square size={11} /> Single view
+                  </button>
+                )}
+              </>
+            ) : (
+              <div className="px-2.5 pb-2 pt-1 text-[11px] text-muted-foreground">
+                Split view is available for Chat tabs.
+              </div>
+            )}
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
 
 /**
  * Workbench launcher toggle, in the title bar. Opens the right sidebar on its
- * menu; Ctrl+Alt+B is the keyboard equivalent.
+ * menu; Ctrl+Alt+B is the keyboard equivalent. The icon points right in both
+ * states — only its colour marks "open".
  */
 function WorkbenchButton() {
   const open = useWorkbenchStore((s) => s.open);
@@ -914,42 +1169,12 @@ function WorkbenchButton() {
       aria-pressed={open}
       title="Workbench (Ctrl+Alt+B)"
       className={cn(
-        'grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors',
-        open
-          ? 'bg-white/[0.08] text-primary'
-          : 'text-muted-foreground hover:bg-white/[0.08] hover:text-foreground',
+        'grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground',
+        open && 'text-primary',
       )}
     >
-      <PanelRight size={14} />
+      <PanelRight size={14} className="-scale-x-100" />
     </button>
   );
 }
 
-/**
- * Terminal shortcut in the title bar: opens the Workbench's Terminal view. The
- * old right-docked terminal column is gone — the workbench IS the right dock.
- */
-function TerminalButton() {
-  const open = useWorkbenchStore((s) => s.open);
-  const view = useWorkbenchStore((s) => s.view);
-  const openView = useWorkbenchStore((s) => s.openView);
-  const setOpen = useWorkbenchStore((s) => s.setOpen);
-  const active = open && view === 'terminal';
-  return (
-    <button
-      type="button"
-      onClick={() => (active ? setOpen(false) : openView('terminal'))}
-      aria-label="Toggle terminal"
-      aria-pressed={active}
-      title="Terminal (Ctrl/Cmd + `)"
-      className={cn(
-        'grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors',
-        active
-          ? 'bg-white/[0.08] text-primary'
-          : 'text-muted-foreground hover:bg-white/[0.08] hover:text-foreground',
-      )}
-    >
-      <Terminal size={14} />
-    </button>
-  );
-}

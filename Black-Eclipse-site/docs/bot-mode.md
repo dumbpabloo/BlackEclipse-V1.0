@@ -1,7 +1,7 @@
 ---
 title: Bots Mode
 status: Current
-last-verified: 2026-12-10
+last-verified: 2026-12-14
 ---
 
 # Bots Mode
@@ -103,6 +103,19 @@ is one saved strategy version. It is created as a draft, then **prepared**: the
 server checks the approval + backtest, creates a bounded trial/mandate and stores
 the operator's standing consent on the bot. Only then is it activated.
 
+When the chat agent creates one (`bot_create` in `automation/tools.py`), the
+creation turn asks for that permission in-chat instead of leaving a dead draft
+waiting for a later approval. For `mode: "demo"` the agent passes the strategy,
+connection, symbols and a positive `maxMarginPerOrder`; `bot_create` preflights
+strategy/backtest/connection, asks for a single-use `bot_authority` approval card
+(the summary names the strategy version, L1 demo tier, mandate caps and consent),
+and only after the operator approves records the strategy approval, raises the
+bot to L1, binds the bot-pinned demo trial/mandate + standing consent and
+activates it. `mode: "shadow"` prepares a shadow trial without asking; new bots
+cannot be created `live` (L2 stays the scored-record promotion path). No approval
+store or a denied card creates nothing; a failed demo prepare rolls the draft
+back.
+
 - **Modes**: `shadow` (decide, send nothing), `demo`, `live`.
 - **Session window**: a trading window (IANA timezone + weekdays + start/end) is
   stored on the bot and enforced for **both** brains. A strategy bot checks it in
@@ -126,6 +139,24 @@ the operator's standing consent on the bot. Only then is it activated.
 - **Decisions**: every run persists a `DecisionRecord` on the execution —
   including "no signal", "session closed" and every refusal code. Run history and
   the Trading section both read it, so "why didn't it trade?" is answerable.
+- **Per-bot leash at execution**: the runner enforces the bot's cooldown and
+  daily order cap (`COOLDOWN_ACTIVE`, `BOT_DAILY_ORDER_LIMIT`) for demo *and*
+  live, counts open positions account-wide (`RISK_REFUSED` when the cap is hit),
+  and fails closed when the position book or order ledger is unreadable
+  (`POSITIONS_UNAVAILABLE`, `ORDER_LEDGER_UNAVAILABLE`). Completed-bar claims and
+  OMS keys are scoped per trial, so two bots sharing one strategy version never
+  block each other; a risk kill stops only that trial (`DAILY_LOSS_LIMIT` /
+  `RISK_REFUSED`), and a stopped trial reports `TRADING_STOPPED`. Failed closes
+  report `CLOSE_REFUSED`, never "filled"; a partial close reports `placed` with
+  `PARTIAL_CLOSE` and leaves the remainder open. The configured trading session
+  is also enforced inside `check_bot_order`, so an interactive chat turn (or any
+  agent tool call) outside the window refuses `SESSION_CLOSED`.
+- **Sizing**: `executionAuthority.sizingMode` is enforced by the runner:
+  `risk_based` (default) requires a stop even when `requireStop` is false and
+  sizes the entry from account equity, the appetite band's risk-per-trade %, and
+  the stop distance (capped at the configured volume); `user_fixed` sends the
+  configured volume unchanged. Validation rejects a risk-based bot without a
+  stop distance (`STOP_REQUIRED`).
 - **Learning**: repeated failures (same code, N times) become one concrete
   proposal in `src/lib/bots/trading/learning.ts`. The bot shows the proposal and
   waits; applying it patches config/authority and re-prepares under the standing
@@ -155,7 +186,14 @@ the same leash and a bot-pinned mandate: `prepare` takes an agent bot straight t
 `MANDATE DEMO|LIVE <label>` (no strategy trial), then stores the same standing
 consent. At L0 it proposes with `order_preview`; at L1 it may fill a demo account;
 at L2 it may fill live under the mandate. The agent still decides with its tools —
-this does not create a second order path.
+this does not create a second order path. Its `order_submit` runs the same
+`check_bot_order` leash as strategy bots for both demo and live (tier, active
+consent and mode coverage, required stop, account-wide Eclipse position cap,
+cooldown, and orders/day cap) and selects only the bot's own pinned mandate; an
+exhausted/expiring mandate is renewed under active standing consent
+(`ensure_agent_mandate`, never widening caps or resurrecting without consent),
+while a stale bot version, revoked/expired consent or exhausted daily cap refuses
+with its typed code.
 
 - **Brain is editable after creation**: an agent bot's preset and model, a
   workflow bot's workflow (with a Graph Studio link), and a strategy bot's pinned

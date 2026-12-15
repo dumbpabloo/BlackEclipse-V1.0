@@ -56,6 +56,7 @@ from .routers.charts import router as charts_router
 from .routers.notebook import router as notebook_router
 from .routers.a2a import router as a2a_router
 from .routers.team import router as team_router
+from .routers.conversations import router as conversations_router
 from .routers.advisory import router as advisory_router
 from .routers.automation import router as automation_router
 from .routers.code_intel import router as code_intel_router
@@ -137,6 +138,7 @@ app.include_router(agent_presets_router)
 app.include_router(personas_router)
 app.include_router(a2a_router)
 app.include_router(team_router)
+app.include_router(conversations_router)
 app.include_router(advisory_router)
 app.include_router(application_router)
 app.include_router(artifacts_router)

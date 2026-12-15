@@ -501,7 +501,7 @@ export function AnatomyBlock({ block, className }: AnatomyBlockProps) {
 
   return (
     <>
-      <div className={cn('be-anatomy glass-card mx-auto w-full max-w-4xl rounded-xl p-4 sm:p-5', className)}>
+      <div className={cn('be-anatomy glass-card w-full rounded-xl p-4 sm:p-5', className)}>
         <FigureBody
           block={block}
           scene={scene}

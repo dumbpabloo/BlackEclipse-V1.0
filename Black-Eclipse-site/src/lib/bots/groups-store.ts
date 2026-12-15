@@ -1,69 +1,55 @@
 // ── Bot group chat store ──────────────────────────────────────────────────────
-// Group rooms that gather 2–6 of the user's bots into one conversation. The
-// store hydrates from localStorage for an instant UI, then mirrors the document
-// to the server (`BotState`, key `groups`) so cleared browser storage or a
-// second tab recovers the rooms. Local state always remains the source of truth
-// while offline; the newest client timestamp wins. Replies still come from the
-// real harness — nothing here fabricates a bot turn.
+// The server (Python conversations service) is the source of truth for rooms,
+// membership and transcripts. This store keeps the instant local snapshot for
+// paint, maps server rows into the existing UI types, and refreshes on demand.
+// New bots never join a room silently: pendingBots is computed server-side and
+// joining is an explicit member update.
 
 'use client';
 
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import {
-  newBotStateEnvelope,
-  pullBotState,
-  queueBotStatePush,
-  readLocalEnvelope,
-  shouldAdoptRemote,
-  shouldPushLocal,
-  writeLocalEnvelope,
-  type BotStateEnvelope,
-} from '@/lib/bots/state-sync';
+import { readLocalEnvelope, writeLocalEnvelope, type BotStateEnvelope } from '@/lib/bots/state-sync';
 import {
   appendBotMessage,
   clearBotMessages,
-  decodePayload,
-  fetchBotMessages,
-  mergeMessageLog,
   replaceBotMessages,
-  type MessageLogRow,
 } from '@/lib/bots/message-log';
 import {
-  deleteBotRoom,
-  fetchBotRooms,
-  mergeRooms,
-  upsertBotRoom,
-  type RoomLogEntry,
-} from '@/lib/bots/room-log';
+  clearConversationMessages,
+  createConversation,
+  deleteConversation,
+  fetchConversation,
+  listConversations,
+  postConversationMessage,
+  setConversationMembers,
+  updateConversation,
+  type ConversationPolicy,
+  type ServerConversation,
+  type ServerConversationMessage,
+} from '@/lib/bots/conversations-client';
 
 export const BOT_GROUPS_KEY = 'be_bot_groups_v1';
 
-/** How a room turns one user message into member answers.
- *  - `parallel`: every targeted member answers independently (independent takes).
- *  - `roundtable`: members answer in order and each later member sees the replies
- *    already produced in this round, so the room can deliberate instead of
- *    repeating three separate opinions.
- */
 export type GroupMode = 'parallel' | 'roundtable';
+export type TurnPolicy = ConversationPolicy;
 
 export interface BotGroup {
   id: string;
   name: string;
-  /** Member bot ids (2–6). */
+  /** Member bot ids in room order. */
   memberIds: string[];
   /** Optional uploaded group photo (data URL). */
   image?: string;
-  /** Defaults to `parallel` for rooms created before this field existed. */
+  /** Legacy presentation mode (kept for components/tests). */
   mode?: GroupMode;
-  /** Optional chair for a roundtable: synthesizes the members' replies into one
-   *  decision after the round. Must be a member; null/undefined means no chair. */
   leadId?: string | null;
-  /** `all` = every targeted member answers; `lead` = the lead routes an
-   *  unaddressed request to the best member (or handles it itself). */
   routingMode?: 'all' | 'lead';
+  /** Server turn policy: broadcast | routed | round_robin. */
+  turnPolicy?: TurnPolicy;
+  /** Active bots that are not members (visible pending/joinable state). */
+  pendingBots?: { id: string; name: string; description?: string }[];
   createdAt: string;
-  /** Server row's last write, used to resolve a local/server merge. */
   updatedAt?: string;
 }
 
@@ -72,35 +58,25 @@ export interface GroupMessage {
   role: 'user' | 'assistant';
   content: string;
   at: string;
-  /** For assistant turns: the bot id that spoke; absent means the room itself. */
   authorId?: string;
-  /** Display name shown on the bubble. */
   authorName?: string;
   error?: boolean;
-  /** Optional thumbs feedback on an assistant turn. */
   feedback?: 'up' | 'down';
-  /** General reactions on a message (emoji → count). */
   reactions?: Record<string, number>;
-  /** Parallel fan-outs this member ran, for the live agent card. */
   delegations?: import('@/lib/agent/response-model').DelegationView[];
-  /** A blocking permission decision raised by this member's turn. */
   pendingApproval?: import('@/lib/agent/response-model').PendingApproval;
-  /** A paused `clarify` question from this member's turn. */
   pendingClarification?: import('@/lib/agent/response-model').PendingClarification;
-  /** True when this turn came from an autonomous run (schedule / Run now). */
   scheduled?: boolean;
-  /** Execution id of the autonomous run — the idempotency key. */
   runId?: string;
-  /** The root request this message belongs to (its own id for a request). */
   taskId?: string;
-  /** The member who currently owns the task. */
   taskOwnerId?: string;
   taskStatus?: 'open' | 'running' | 'done' | 'blocked' | 'cancelled';
-  /** Threaded reply target (a request or another reply). */
   replyToId?: string;
-  /** The thread root a message belongs to (normally the request id). */
   threadId?: string;
   kind?: 'request' | 'reply' | 'result' | 'note';
+  /** Server message status/sequence for ordered, paged, attributed rooms. */
+  status?: 'pending' | 'running' | 'done' | 'failed' | string;
+  seq?: number;
 }
 
 interface Persisted {
@@ -119,22 +95,69 @@ interface BotGroupsStore {
   setGroupMode: (id: string, mode: GroupMode) => void;
   setGroupLead: (id: string, leadId: string | null) => void;
   setGroupRouting: (id: string, routingMode: 'all' | 'lead') => void;
-  /** Replace the member set (clamped to 2–6). */
+  setTurnPolicy: (id: string, policy: TurnPolicy) => void;
+  /** Replace the member set (up to server limit). */
   setMembers: (id: string, memberIds: string[]) => void;
-  /** Remove a deleted bot from every room (and drop rooms left with no members). */
   removeMember: (botId: string) => void;
   deleteGroup: (id: string) => void;
   appendMessage: (groupId: string, message: GroupMessage) => void;
-  /** Append an autonomous run's answer once (deduped by execution id). */
   appendScheduled: (groupId: string, message: GroupMessage & { runId: string }) => boolean;
-  /** Replace a room's whole message list (used to truncate on edit/regenerate). */
   setMessages: (groupId: string, messages: GroupMessage[]) => void;
-  /** Patch one message in place — used to fill the live streaming reply. A
-   *  streaming caller passes `persist=false`; the terminal patch persists. */
   updateMessage: (groupId: string, id: string, patch: Partial<GroupMessage>, persist?: boolean) => void;
-  /** Bump one emoji reaction on a message (persisted with the message). */
   react: (groupId: string, id: string, emoji: string) => void;
   clearMessages: (groupId: string) => void;
+  // Server-backed room operations
+  refreshConversation: (groupId: string) => Promise<void>;
+  postTurn: (
+    groupId: string,
+    content: string,
+    input?: { policy?: TurnPolicy; targetBotId?: string | null },
+  ) => Promise<void>;
+}
+
+function mapServerMessage(message: ServerConversationMessage): GroupMessage {
+  const failed = message.status === 'failed' || Boolean(message.error);
+  const role: GroupMessage['role'] = message.role === 'operator' ? 'user' : 'assistant';
+  return {
+    id: message.id,
+    role,
+    content: message.content || '',
+    at: message.at || message.createdAt,
+    ...(message.authorId ? { authorId: message.authorId } : {}),
+    ...(message.authorName ? { authorName: message.authorName } : {}),
+    ...(failed ? { error: true } : {}),
+    ...(message.runId ? { runId: message.runId } : {}),
+    ...(message.taskId ? { taskId: message.taskId } : {}),
+    ...(message.status ? { status: message.status } : {}),
+    ...(typeof message.seq === 'number' ? { seq: message.seq } : {}),
+  };
+}
+
+function mapServerConversation(room: ServerConversation): BotGroup {
+  const policy: TurnPolicy = room.turnPolicy === 'routed' || room.turnPolicy === 'round_robin'
+    ? room.turnPolicy
+    : 'broadcast';
+  return {
+    id: room.id,
+    name: room.name,
+    memberIds: Array.isArray(room.memberIds) ? room.memberIds : [],
+    image: room.image ?? undefined,
+    mode: policy === 'broadcast' ? 'parallel' : 'roundtable',
+    routingMode: policy === 'routed' ? 'lead' : 'all',
+    turnPolicy: policy,
+    pendingBots: Array.isArray(room.pendingBots)
+      ? room.pendingBots.map((b) => ({ id: b.id, name: b.name, description: b.description }))
+      : [],
+    createdAt: room.createdAt,
+    updatedAt: room.updatedAt,
+  };
+}
+
+function mapServerMessages(messages: ServerConversationMessage[]): GroupMessage[] {
+  return messages
+    .slice()
+    .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
+    .map(mapServerMessage);
 }
 
 /** Validate a decoded document from either storage medium. */
@@ -144,7 +167,9 @@ function sanitizePersisted(input: unknown): Persisted {
     ? parsed.groups.filter(isGroup).map((g) => ({
       ...g,
       mode: g.mode === 'roundtable' ? 'roundtable' as const : 'parallel' as const,
-      leadId: g.leadId && g.memberIds.includes(g.leadId) ? g.leadId : null,
+      turnPolicy: g.turnPolicy === 'routed' || g.turnPolicy === 'round_robin'
+        ? g.turnPolicy
+        : 'broadcast' as const,
       routingMode: g.routingMode === 'lead' ? 'lead' as const : 'all' as const,
     }))
     : [];
@@ -157,15 +182,18 @@ function sanitizePersisted(input: unknown): Persisted {
   return { groups, byGroup };
 }
 
-/** Persist locally and queue the server mirror (best effort). */
-function persist(
-  groups: BotGroup[],
-  byGroup: Record<string, GroupMessage[]>,
-  envelope?: BotStateEnvelope<Persisted>,
-) {
-  const next = envelope ?? newBotStateEnvelope({ groups, byGroup });
-  writeLocalEnvelope(BOT_GROUPS_KEY, next);
-  queueBotStatePush('groups', next);
+function persistLocal(groups: BotGroup[], byGroup: Record<string, GroupMessage[]>) {
+  if (typeof window === 'undefined') return;
+  try {
+    const envelope: BotStateEnvelope<Persisted> = {
+      version: 2,
+      data: { groups, byGroup },
+      updatedAt: new Date().toISOString(),
+    };
+    writeLocalEnvelope(BOT_GROUPS_KEY, envelope);
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 function isGroup(v: unknown): v is BotGroup {
@@ -197,117 +225,101 @@ function stamp(group: BotGroup): BotGroup {
   return { ...group, updatedAt: new Date().toISOString() };
 }
 
-function roomOf(group: BotGroup): RoomLogEntry {
+function reportServerError(err: unknown): void {
+  if (typeof console !== 'undefined') {
+    console.warn('[conversations] sync failed:', err instanceof Error ? err.message : err);
+  }
+}
+
+function roomPatch(group: BotGroup) {
   return {
-    id: group.id,
     name: group.name,
-    memberIds: group.memberIds,
-    mode: group.mode === 'roundtable' ? 'roundtable' : 'parallel',
-    routingMode: group.routingMode === 'lead' ? 'lead' : 'all',
-    leadId: group.leadId ?? null,
+    turnPolicy: group.turnPolicy ?? 'broadcast',
     image: group.image ?? null,
-    createdAt: group.createdAt,
-    updatedAt: group.updatedAt,
-  };
-}
-
-function syncRoom(group: BotGroup): void {
-  void upsertBotRoom(roomOf(group));
-}
-
-/** Structured extras that are not columns of the durable log. */
-function groupMessagePayload(message: GroupMessage): Record<string, unknown> | undefined {
-  const payload: Record<string, unknown> = {};
-  if (message.delegations?.length) payload.delegations = message.delegations;
-  if (message.pendingApproval) payload.pendingApproval = message.pendingApproval;
-  if (message.pendingClarification) payload.pendingClarification = message.pendingClarification;
-  if (message.reactions && Object.keys(message.reactions).length) payload.reactions = message.reactions;
-  return Object.keys(payload).length ? payload : undefined;
-}
-
-function groupMessageFromRow(row: MessageLogRow): GroupMessage {
-  const payload = decodePayload(row.payload);
-  return {
-    id: row.id,
-    role: row.role,
-    content: row.content,
-    at: row.at,
-    ...(row.authorId ? { authorId: row.authorId } : {}),
-    ...(row.authorName ? { authorName: row.authorName } : {}),
-    ...(row.scheduled ? { scheduled: true } : {}),
-    ...(row.runId ? { runId: row.runId } : {}),
-    ...(row.error ? { error: true } : {}),
-    ...(row.feedback ? { feedback: row.feedback } : {}),
-    ...(payload?.delegations
-      ? { delegations: payload.delegations as GroupMessage['delegations'] }
-      : {}),
-    ...(payload?.pendingApproval
-      ? { pendingApproval: payload.pendingApproval as GroupMessage['pendingApproval'] }
-      : {}),
-    ...(payload?.pendingClarification
-      ? { pendingClarification: payload.pendingClarification as GroupMessage['pendingClarification'] }
-      : {}),
-    ...(payload?.reactions
-      ? { reactions: payload.reactions as Record<string, number> }
-      : {}),
   };
 }
 
 export const useBotGroupsStore = create<BotGroupsStore>((set, get) => {
-  const commit = (groups: BotGroup[], byGroup: Record<string, GroupMessage[]>, persistNow = true) => {
-    if (persistNow) persist(groups, byGroup);
+  const commit = (groups: BotGroup[], byGroup: Record<string, GroupMessage[]>) => {
+    persistLocal(groups, byGroup);
     set({ groups, byGroup });
   };
 
-  /** Reconcile with the durable mirror without ever blocking the local render.
-   *  The remote copy is adopted only when its client timestamp is newer; a
-   *  newer local copy is pushed instead. */
+  const syncRoom = (group: BotGroup): void => {
+    if (typeof window === 'undefined') return;
+    void updateConversation(group.id, roomPatch(group)).catch((err) => {
+      // A room that only exists in a stale local cache: create it on demand.
+      void createConversation({
+        id: group.id,
+        name: group.name,
+        memberIds: group.memberIds,
+        turnPolicy: group.turnPolicy ?? 'broadcast',
+        image: group.image ?? null,
+      }).catch(() => reportServerError(err));
+    });
+  };
+
+  const applyServerConversation = (room: ServerConversation, messages?: ServerConversationMessage[]) => {
+    const group = mapServerConversation(room);
+    const current = get();
+    const exists = current.groups.some((g) => g.id === group.id);
+    const groups = exists
+      ? current.groups.map((g) => (g.id === group.id ? group : g))
+      : [...current.groups, group];
+    const byGroup = { ...current.byGroup };
+    if (messages) byGroup[group.id] = mapServerMessages(messages);
+    commit(groups, byGroup);
+  };
+
   const syncFromServer = async () => {
-    const remote = await pullBotState('groups');
+    let rooms: ServerConversation[];
+    try {
+      rooms = await listConversations();
+    } catch {
+      return;
+    }
     const local = readLocalEnvelope<Persisted>(BOT_GROUPS_KEY);
-    if (!remote) {
-      // First run after the upgrade: seed the mirror with local rooms.
-      if (local) queueBotStatePush('groups', local);
-    } else if (shouldAdoptRemote(local?.updatedAt, remote.updatedAt)) {
-      try {
-        const data = sanitizePersisted(JSON.parse(remote.document) as unknown);
-        const envelope = newBotStateEnvelope(data, new Date(remote.updatedAt));
-        writeLocalEnvelope(BOT_GROUPS_KEY, envelope);
-        set({ groups: data.groups, byGroup: data.byGroup });
-      } catch {
-        /* malformed mirror — keep the local copy */
+    const localGroups = sanitizePersisted(local?.data).groups;
+    // One-time migration of legacy browser-only rooms into the server store.
+    if (rooms.length === 0 && localGroups.length > 0) {
+      for (const g of localGroups) {
+        try {
+          await createConversation({
+            id: g.id,
+            name: g.name,
+            memberIds: g.memberIds,
+            turnPolicy: g.turnPolicy ?? 'broadcast',
+            image: g.image ?? null,
+          });
+        } catch {
+          /* keep going; one invalid legacy room must not block the rest */
+        }
       }
-    } else if (local && shouldPushLocal(local.updatedAt, remote.updatedAt)) {
-      queueBotStatePush('groups', local);
+      try {
+        rooms = await listConversations();
+      } catch {
+        return;
+      }
     }
+    const groups = rooms.map(mapServerConversation);
+    const byGroup: Record<string, GroupMessage[]> = {};
+    for (const room of rooms) {
+      try {
+        const detail = await fetchConversation(room.id);
+        byGroup[room.id] = mapServerMessages(detail.messages);
+      } catch {
+        /* a room read failure leaves its history empty; never invent turns */
+      }
+    }
+    commit(groups, byGroup);
+  };
 
-    // Recover each room's transcript from the per-message log, even when the
-    // snapshot was lost or is behind. The log is the durable source of truth.
-    const rows = await fetchBotMessages('groups');
-    if (rows.length === 0) return;
-    const byGroup = { ...get().byGroup };
-    const grouped = new Map<string, GroupMessage[]>();
-    for (const row of rows) {
-      if (!row.groupId) continue;
-      const list = grouped.get(row.groupId) ?? [];
-      list.push(groupMessageFromRow(row));
-      grouped.set(row.groupId, list);
-    }
-    for (const [groupId, remoteMessages] of grouped) {
-      byGroup[groupId] = mergeMessageLog(byGroup[groupId] ?? [], remoteMessages);
-    }
-    if (grouped.size > 0) {
-      persist(get().groups, byGroup);
-      set({ byGroup });
-    }
-
-    // Room identity is a separate durable row. Without it a cleared snapshot
-    // would leave durable messages with no room to show them in.
-    const remoteRooms = await fetchBotRooms();
-    if (remoteRooms.length > 0) {
-      const mergedRooms = mergeRooms(get().groups, remoteRooms as BotGroup[]);
-      persist(mergedRooms, get().byGroup);
-      set({ groups: mergedRooms });
+  const refreshConversation = async (groupId: string) => {
+    try {
+      const detail = await fetchConversation(groupId);
+      applyServerConversation(detail.conversation, detail.messages);
+    } catch (err) {
+      reportServerError(err);
     }
   };
 
@@ -324,17 +336,30 @@ export const useBotGroupsStore = create<BotGroupsStore>((set, get) => {
     },
 
     createGroup: ({ name, memberIds, image, mode }) => {
+      const cleanName = name.trim();
       const group: BotGroup = stamp({
         id: newGroupId(),
-        name: name.trim(),
+        name: cleanName,
         memberIds: [...memberIds],
         image,
         mode: mode === 'roundtable' ? 'roundtable' : 'parallel',
         routingMode: 'all',
+        turnPolicy: 'broadcast',
+        pendingBots: [],
         createdAt: new Date().toISOString(),
       });
       commit([group, ...get().groups], get().byGroup);
-      syncRoom(group);
+      if (typeof window !== 'undefined') {
+        void createConversation({
+          id: group.id,
+          name: group.name,
+          memberIds: group.memberIds,
+          turnPolicy: group.turnPolicy,
+          image: group.image ?? null,
+        })
+          .then((room) => applyServerConversation(room, []))
+          .catch((err) => reportServerError(err));
+      }
       return group;
     },
 
@@ -359,9 +384,11 @@ export const useBotGroupsStore = create<BotGroupsStore>((set, get) => {
     },
 
     setGroupMode: (id, mode) => {
-      const next = get().groups.map((g) => (
-        g.id === id ? stamp({ ...g, mode: mode === 'roundtable' ? 'roundtable' : 'parallel' }) : g
-      ));
+      const next = get().groups.map((g) => {
+        if (g.id !== id) return g;
+        const policy: TurnPolicy = mode === 'roundtable' ? 'broadcast' : 'broadcast';
+        return stamp({ ...g, mode: mode === 'roundtable' ? 'roundtable' : 'parallel', turnPolicy: policy });
+      });
       commit(next, get().byGroup);
       const changed = next.find((g) => g.id === id);
       if (changed) syncRoom(changed);
@@ -369,7 +396,11 @@ export const useBotGroupsStore = create<BotGroupsStore>((set, get) => {
 
     setGroupRouting: (id, routingMode) => {
       const next = get().groups.map((g) => (
-        g.id === id ? stamp({ ...g, routingMode: routingMode === 'lead' ? 'lead' : 'all' }) : g
+        g.id === id ? stamp({
+          ...g,
+          routingMode: routingMode === 'lead' ? 'lead' : 'all',
+          turnPolicy: routingMode === 'lead' ? 'routed' : 'broadcast',
+        }) : g
       ));
       commit(next, get().byGroup);
       const changed = next.find((g) => g.id === id);
@@ -385,23 +416,36 @@ export const useBotGroupsStore = create<BotGroupsStore>((set, get) => {
         return room;
       });
       commit(next, get().byGroup);
+    },
+
+    setTurnPolicy: (id, policy) => {
+      const next = get().groups.map((g) => (
+        g.id === id ? stamp({ ...g, turnPolicy: policy }) : g
+      ));
+      commit(next, get().byGroup);
       const changed = next.find((g) => g.id === id);
       if (changed) syncRoom(changed);
     },
 
     setMembers: (id, memberIds) => {
-      const unique = [...new Set(memberIds)].slice(0, 6);
-      if (unique.length < 2) return;
+      const unique = [...new Set(memberIds)].slice(0, 50);
+      const previous = get().groups.find((g) => g.id === id);
       const next = get().groups.map((g) => (g.id === id ? stamp({
         ...g,
         memberIds: unique,
-        // A removed lead silently becomes no chair instead of pointing at a
-        // bot that is no longer in the room.
+        pendingBots: (g.pendingBots ?? []).filter((b) => !unique.includes(b.id)),
         ...(g.leadId && !unique.includes(g.leadId) ? { leadId: null } : {}),
       }) : g));
       commit(next, get().byGroup);
       const changed = next.find((g) => g.id === id);
-      if (changed) syncRoom(changed);
+      if (!changed || typeof window === 'undefined') return;
+      const previousIds = new Set(previous?.memberIds ?? []);
+      const nextIds = new Set(unique);
+      const add = unique.filter((mid) => !previousIds.has(mid));
+      const remove = [...previousIds].filter((mid) => !nextIds.has(mid));
+      void setConversationMembers(id, { add, remove })
+        .then((room) => applyServerConversation(room))
+        .catch((err) => reportServerError(err));
     },
 
     removeMember: (botId) => {
@@ -417,7 +461,7 @@ export const useBotGroupsStore = create<BotGroupsStore>((set, get) => {
       for (const g of all) {
         if (!groups.some((next) => next.id === g.id)) {
           delete byGroup[g.id];
-          void deleteBotRoom(g.id);
+          if (typeof window !== 'undefined') void deleteConversation(g.id).catch(() => {});
         }
       }
       commit(groups, byGroup);
@@ -430,32 +474,35 @@ export const useBotGroupsStore = create<BotGroupsStore>((set, get) => {
       const byGroup = { ...get().byGroup };
       delete byGroup[id];
       commit(get().groups.filter((g) => g.id !== id), byGroup);
-      void clearBotMessages('groups', id);
-      void deleteBotRoom(id);
+      if (typeof window !== 'undefined') {
+        void deleteConversation(id).catch((err) => reportServerError(err));
+        void clearBotMessages('groups', id);
+      }
     },
 
     appendMessage: (groupId, message) => {
       const byGroup = { ...get().byGroup, [groupId]: [...(get().byGroup[groupId] ?? []), message] };
       commit(get().groups, byGroup);
-      void appendBotMessage('groups', groupId, message, groupMessagePayload(message));
+      if (typeof window !== 'undefined') {
+        void appendBotMessage('groups', groupId, message);
+      }
     },
 
     appendScheduled: (groupId, message) => {
       const list = get().byGroup[groupId] ?? [];
       if (list.some((m) => m.runId === message.runId)) return false;
       commit(get().groups, { ...get().byGroup, [groupId]: [...list, message] });
-      void appendBotMessage('groups', groupId, message, groupMessagePayload(message));
+      if (typeof window !== 'undefined') {
+        void appendBotMessage('groups', groupId, message);
+      }
       return true;
     },
 
     setMessages: (groupId, messages) => {
       commit(get().groups, { ...get().byGroup, [groupId]: messages });
-      void replaceBotMessages(
-        'groups',
-        groupId,
-        messages,
-        (m) => groupMessagePayload(m as GroupMessage),
-      );
+      if (typeof window !== 'undefined') {
+        void replaceBotMessages('groups', groupId, messages);
+      }
     },
 
     updateMessage: (groupId, id, patch, persistNow = true) => {
@@ -463,12 +510,10 @@ export const useBotGroupsStore = create<BotGroupsStore>((set, get) => {
       if (!list) return;
       const updated = list.map((m) => (m.id === id ? { ...m, ...patch } : m));
       const byGroup = { ...get().byGroup, [groupId]: updated };
-      commit(get().groups, byGroup, persistNow);
-      if (persistNow) {
+      commit(get().groups, byGroup);
+      if (persistNow && typeof window !== 'undefined') {
         const message = updated.find((m) => m.id === id);
-        if (message) {
-          void appendBotMessage('groups', groupId, message, groupMessagePayload(message));
-        }
+        if (message) void appendBotMessage('groups', groupId, message);
       }
     },
 
@@ -476,7 +521,10 @@ export const useBotGroupsStore = create<BotGroupsStore>((set, get) => {
       const byGroup = { ...get().byGroup };
       delete byGroup[groupId];
       commit(get().groups, byGroup);
-      void clearBotMessages('groups', groupId);
+      if (typeof window !== 'undefined') {
+        void clearConversationMessages(groupId).catch(() => {});
+        void clearBotMessages('groups', groupId);
+      }
     },
 
     react: (groupId, id, emoji) => {
@@ -490,9 +538,34 @@ export const useBotGroupsStore = create<BotGroupsStore>((set, get) => {
       });
       commit(get().groups, { ...get().byGroup, [groupId]: updated });
       const message = updated.find((item) => item.id === id);
-      if (message) {
-        void appendBotMessage('groups', groupId, message, groupMessagePayload(message));
+      if (message && typeof window !== 'undefined') {
+        void appendBotMessage('groups', groupId, message);
       }
+    },
+
+    refreshConversation,
+
+    postTurn: async (groupId, content, input) => {
+      try {
+        await postConversationMessage(groupId, content, input);
+      } catch (err) {
+        const status = (err as Error & { status?: number })?.status;
+        const group = get().groups.find((g) => g.id === groupId);
+        if (status === 404 && group) {
+          // The optimistic local room had not reached the server yet.
+          await createConversation({
+            id: group.id,
+            name: group.name,
+            memberIds: group.memberIds,
+            turnPolicy: group.turnPolicy ?? 'broadcast',
+            image: group.image ?? null,
+          });
+          await postConversationMessage(groupId, content, input);
+        } else {
+          throw err;
+        }
+      }
+      await refreshConversation(groupId);
     },
   };
 });
@@ -503,8 +576,6 @@ export function useHydrateBotGroups() {
   useEffect(() => {
     if (!hydrated) hydrate();
   }, [hydrated, hydrate]);
-  // Another tab wrote a newer document — adopt it instead of waiting for a
-  // reload. The storage event only fires in OTHER tabs, so this cannot loop.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onStorage = (event: StorageEvent) => {

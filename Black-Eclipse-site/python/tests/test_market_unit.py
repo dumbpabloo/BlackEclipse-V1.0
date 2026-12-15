@@ -82,6 +82,18 @@ def test_a_brokers_bare_fx_pair_resolves_to_the_yahoo_ticker():
     assert classify_identifier("ETHUSDT")["kind"] == "crypto"
 
 
+def test_bare_xauusd_is_spot_gold_fx_never_an_equity_proxy():
+    for raw in ("XAUUSD", "xauusd", "XAU/USD", "XAUUSD=X"):
+        kind = classify_identifier(raw)
+        assert kind["kind"] == "fx", raw
+        assert (kind["base"], kind["quote"]) == ("XAU", "USD"), raw
+        assert kind["canonical"] == "XAUUSD=X", raw
+    # The silver spot pair follows the same metal rule.
+    assert classify_identifier("XAGUSD")["kind"] == "fx"
+    # A gold ETF ticker stays an equity (no silent substitution).
+    assert classify_identifier("GLD")["kind"] == "equity"
+
+
 def test_provider_symbols_from_bridge_payload():
     from harness.market.instruments import from_bridge_payload
 

@@ -176,12 +176,15 @@ export function ProviderList({
   searchable = false,
   onOpenWizard,
   title,
+  footer,
 }: {
   categories: ProviderCategory[];
   collapsible?: boolean;
   searchable?: boolean;
   onOpenWizard?: () => void;
   title?: string;
+  /** Extra provider rows (e.g. installable presets) rendered inside this card. */
+  footer?: React.ReactNode;
 }) {
   const catalog = useProviderCatalog();
   const [open, setOpen] = useState(!collapsible);
@@ -251,6 +254,7 @@ export function ProviderList({
               <p className="px-4 py-4 text-[10px] text-muted-foreground">No providers match “{filter}”.</p>
             )}
           </div>
+          {footer && <div className="border-t border-border/10">{footer}</div>}
           <p className="px-4 py-2.5 border-t border-border/10 text-[10px] text-muted-foreground flex items-center gap-1.5">
             <Check className="w-3 h-3 text-primary shrink-0" />
             Key-gated providers are set with an environment variable or the encrypted vault; this list links you to the right screen.

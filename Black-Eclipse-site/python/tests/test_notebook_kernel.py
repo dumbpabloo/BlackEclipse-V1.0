@@ -77,3 +77,32 @@ def test_restart_drops_the_namespace(pool):
     assert replacement is not None
     result = replacement.execute(_request("result = {'x': x}", persist=True))
     assert result.status != "ok"
+
+
+def test_plotly_fig_show_and_stdout_captured(pool):
+    kernel = pool.acquire("session:nb-plotly|agent:eclipse-agent")
+    assert kernel is not None
+    src = (
+        "import plotly.graph_objects as go\n"
+        "fig = go.Figure(data=[\n"
+        "    go.Scatter(x=[1, 2], y=[3, 4], mode='markers', marker=dict(color='lightyellow')),\n"
+        "    go.Contour(z=[[0.1, 0.9], [0.8, 0.2]], colorscale='RdBu', showscale=False),\n"
+        "])\n"
+        "print('Sharpe: 1.85')\n"
+        "fig.show()\n"
+    )
+    req = AnalysisRequest(
+        source=src,
+        purpose="plotly capture qa",
+        timeout_s=30,
+        persist_namespace=True,
+        extra_imports=("plotly",),
+    )
+    res = kernel.execute(req)
+    assert res.status == "ok", res.stderr
+    assert "Sharpe: 1.85" in str(res.outputs.get("stdout", ""))
+    figs = res.outputs.get("__plotly_figures__")
+    assert isinstance(figs, list) and len(figs) == 1
+    assert len(figs[0]["data"]) == 2
+    assert figs[0]["data"][0]["marker"]["color"] == "lightyellow"
+    assert figs[0]["data"][1]["colorscale"][0] == [0.0, "rgb(103,0,31)"]

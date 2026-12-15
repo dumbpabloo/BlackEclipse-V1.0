@@ -75,3 +75,75 @@ describe('bot export/import', () => {
     expect(() => importBotInput({ format: 'something.else', version: 1 })).toThrow(/Eclipse bot export/);
   });
 });
+
+describe('trading authority never travels in an export/import', () => {
+  function tradingView(): AutomationView {
+    const base = view() as unknown as Record<string, unknown>;
+    return {
+      ...base,
+      action: {
+        ...(base.action as Record<string, unknown>),
+        type: 'run_agent',
+        config: {
+          mode: 'live',
+          trialId: 'live_old',
+          connectionId: 'brk_live',
+          consent: { kind: 'standing', modes: ['live'], phrase: 'MANDATE LIVE MT5 live' },
+          consentPhrase: 'MANDATE LIVE MT5 live',
+          modelSettings: { provider: 'openai', model: 'gpt-4o' },
+          session: { timezone: 'UTC', start: '08:00', end: '20:00', weekdays: [1, 2] },
+        },
+      },
+      executionAuthority: {
+        tier: 'l2', appetite: 'aggressive', autoMode: true, autoRenew: true,
+        maxMarginPerOrder: 5000,
+      },
+    } as unknown as AutomationView;
+  }
+
+  it('strips trial, consent, connection, tier and auto-mode from the exported file', () => {
+    const document = exportBot(tradingView());
+    const action = document.bot.action as Record<string, any>;
+    const authority = document.bot.executionAuthority as Record<string, any>;
+    expect(action.config.mode).toBe('shadow');
+    expect(action.config.dryRun).toBe(true);
+    expect(action.config.trialId).toBeUndefined();
+    expect(action.config.consent).toBeUndefined();
+    expect(action.config.connectionId).toBeUndefined();
+    expect(authority.tier).toBe('l0');
+    expect(authority.autoMode).toBe(false);
+    const text = serializeBot(tradingView());
+    expect(text).not.toContain('live_old');
+    expect(text).not.toContain('MANDATE LIVE');
+    expect(text).not.toContain('"tier": "l2"');
+    // Risk preferences and the bot's non-authority config still travel.
+    expect(action.config.modelSettings).toEqual({ provider: 'openai', model: 'gpt-4o' });
+    expect(action.config.session.timezone).toBe('UTC');
+    expect(authority.maxMarginPerOrder).toBe(5000);
+  });
+
+  it('sanitizes a hand-edited import document too', () => {
+    const raw = exportBot(view());
+    const bot = raw.bot as Record<string, any>;
+    bot.action = {
+      type: 'run_strategy',
+      objective: 'trade',
+      config: {
+        strategyId: 's1', strategyVersion: '1.0.0', symbols: ['EURUSD'],
+        mode: 'demo', connectionId: 'brk_demo', trialId: 'live_x',
+        consent: { kind: 'standing', modes: ['demo'], phrase: 'MANDATE DEMO MT5 demo' },
+      },
+    };
+    bot.executionAuthority = { tier: 'l2', autoMode: true, maxMarginPerOrder: 500 };
+    const input = importBotInput(raw);
+    const action = input.action as Record<string, any>;
+    const authority = input.executionAuthority as Record<string, any>;
+    expect(input.state).toBe('draft');
+    expect(action.config.strategyId).toBe('s1');
+    expect(action.config.mode).toBe('shadow');
+    expect(action.config.trialId).toBeUndefined();
+    expect(action.config.consent).toBeUndefined();
+    expect(authority.tier).toBe('l0');
+    expect(authority.autoMode).toBe(false);
+  });
+});

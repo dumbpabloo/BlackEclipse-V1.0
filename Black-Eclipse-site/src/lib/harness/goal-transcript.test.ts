@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  GOAL_CARD_OUTPUT_CHARS,
   goalActivityMessage,
   goalMessageId,
   goalMessageTurn,
@@ -10,6 +11,8 @@ import {
   goalVerdictMessage,
   isGoalVerdictMessage,
 } from './goal-transcript';
+import type { DelegationView } from '@/lib/agent/response-model';
+
 import type { GoalTurnActivity } from './use-goal-verdict-watch';
 
 const snapshot: GoalTurnActivity = {
@@ -46,6 +49,39 @@ describe('goal transcript messages', () => {
     expect(message.status).toBe('tool_running');
     expect(message.content).toContain('turn 2');
     expect(message.activities?.map((item) => item.name)).toEqual(['analysis_run']);
+  });
+
+  it('shows the turn\'s fan-out and keeps it under the verdict', () => {
+    const delegation: DelegationView = {
+      delegationId: 'dlg_1',
+      aggregate: 'list',
+      strategy: 'split',
+      title: 'Review NVDA',
+      done: false,
+      children: [{ childIndex: 0, goal: 'read the filings', status: 'running' }],
+    };
+    const live = goalActivityMessage({ ...snapshot, delegations: [delegation] });
+    expect(live.delegations).toEqual([delegation]);
+
+    const closed = goalVerdictMessage(
+      { goalId: 'goal_1', turn: 2, verdict: 'continue', reason: 'more work' },
+      live,
+    );
+    // The verdict closes the turn, not the agents the user is watching.
+    expect(closed.delegations).toEqual([delegation]);
+  });
+
+  it('keeps a previously drawn fan-out when a poll omits it', () => {
+    const delegation: DelegationView = {
+      delegationId: 'dlg_1',
+      aggregate: 'list',
+      strategy: 'split',
+      done: false,
+      children: [],
+    };
+    const existing = goalActivityMessage({ ...snapshot, delegations: [delegation] });
+    const next = goalActivityMessage({ ...snapshot, turn: 2 }, existing);
+    expect(next.delegations).toEqual([delegation]);
   });
 
   it('maps a finished or failed turn to a terminal chat status', () => {
@@ -102,5 +138,39 @@ describe('goal transcript messages', () => {
     expect(goalObjectiveFromPrompt('/goal --parallel analyze AAPL')).toBe('analyze AAPL');
     expect(goalObjectiveFromPrompt('/goal --accept "must pass tests" fix parser --turns 6')).toBe('fix parser');
     expect(goalObjectiveFromPrompt('/goal --gate=typecheck ship widget')).toBe('ship widget');
+  });
+
+  it("shows the goal's actual output under the verdict", () => {
+    const message = goalVerdictMessage({
+      goalId: 'goal_1', turn: 3, verdict: 'done', reason: 'verified',
+      output: 'Sharpe 1.21 over 2015-2026 after costs',
+    });
+    // The answer is the product: a verdict line alone hides it.
+    expect(message.content).toContain('Sharpe 1.21');
+    expect(message.content.indexOf('verified')).toBeLessThan(
+      message.content.indexOf('Sharpe 1.21'),
+    );
+    expect(message.status).toBe('completed');
+  });
+
+  it('links the durable report and labels a cut-off answer', () => {
+    const message = goalVerdictMessage({
+      goalId: 'goal_1', turn: 3, verdict: 'blocked',
+      reason: 'the turn budget is exhausted; a final report is attached',
+      output: 'partial handoff',
+      truncated: true,
+      reportArtifact: { artifactId: 'art_9', name: 'Goal report.md', truncated: true },
+    });
+    expect(message.content).toContain('/api/artifacts/art_9/download');
+    expect(message.content).toContain('cut off');
+  });
+
+  it('clips a very long answer and says how much it showed', () => {
+    const message = goalVerdictMessage({
+      goalId: 'goal_1', turn: 3, verdict: 'continue', reason: 'more',
+      output: 'x'.repeat(GOAL_CARD_OUTPUT_CHARS + 10),
+    });
+    expect(message.content).toContain('showing the first');
+    expect(message.content.length).toBeLessThan(GOAL_CARD_OUTPUT_CHARS + 500);
   });
 });

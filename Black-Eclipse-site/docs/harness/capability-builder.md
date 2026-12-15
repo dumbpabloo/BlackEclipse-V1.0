@@ -250,19 +250,18 @@ capability drafts and their execution is sandboxed; `capability_build` still
 requires the run's analysis gate and the `analysis.execute` grant for a pure
 recipe. An effectful kind returns a hand-off without needing the sandbox.
 
-## Chat card and Settings
+## Chat record and Settings
 
 The runtime emits `capability.requested`, `capability.built`,
 `capability.activated`, `capability.verification_failed`,
 `capability.disabled` and `capability.retired`. `src/lib/agent/events.ts` maps
 them to one typed `capability` event; `src/lib/harness/capability-types.ts`
-coerces and merges the lifecycle view; `src/components/chat/capability-card.tsx`
-renders the need, surface, version, test counts, failed checks and the exact
-verification stderr. A later event updates the SAME card; it never replaces it
-with a fresh, less-informative view. The card is persisted as
-`Message.capabilityBuild`, so it survives a transcript reload. An effectful
-hand-off renders as `handoff_required` with its `nextTool` and evidence list; it
-shows no contract-test checks because the target surface owns verification.
+coerces and merges the lifecycle view into `Message.capabilityBuild`, so it
+survives a transcript reload. **The chat no longer renders a card for it**
+(removed 2026-12-13): there is no need/surface/version/test block and no
+Build / Show plan / Continue / Rebuild / Not now action row. The runtime's
+appended offer sentence remains the only in-chat hint; working an offer happens
+in Capability Studio.
 
 Settings › Capability Studio › **Generated** is a read/operator surface over the
 same records (`GET /capabilities`, `GET /capabilities/{id}`), plus the read-only
@@ -274,15 +273,10 @@ cannot call them. The UI shows version, status, scope, test status, usage counts
 and the source/test digests, and lists built-ins read-only with a built-in
 badge. It adds no second store, registry or enable path.
 
-The chat card carries the next action when the runtime recorded one: **Build it**
-and **Show plan** for a `gap`/`needs_source` proposal, **Continue** for a
-`handoff_required` (calls the named `nextTool` through the chat), **Rebuild with
-RSL** for an `unverified`/`disabled` version, and **Not now** to dismiss locally.
-Every button sends a prompt through the one chat path; nothing activates from the
-card. The Studio row offers the same **Rebuild with RSL** (opens chat with the
-rebuild prompt) and **Promote to global** for a verified workspace recipe. A
-computed result carries `recipe` (the runtime's own name for the recipe that
-ran), rendered as an ordinary provenance-adjacent line, never as evidence.
+The Studio row offers **Rebuild with RSL** (opens chat with the rebuild prompt)
+and **Promote to global** for a verified workspace recipe. A computed result
+carries `recipe` (the runtime's own name for the recipe that ran), rendered as
+an ordinary provenance-adjacent line, never as evidence.
 
 ## Read-only data tools (2026-10-19)
 

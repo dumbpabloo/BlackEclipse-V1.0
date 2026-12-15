@@ -39,6 +39,44 @@ export interface DesktopTab {
    * `null` = an explicit fresh chat, otherwise the conversation id.
    */
   conversationId?: string | null;
+  /** Last page shown by a Browser tab (restored on relaunch). */
+  browserUrl?: string;
+  /** Last document title of a Browser tab, shown in the tab strip. */
+  browserTitle?: string;
+}
+
+/** Update a Browser tab's saved address/title without disturbing other tabs. */
+export function setTabBrowser(
+  tabs: DesktopTab[],
+  id: string,
+  patch: { url?: string; title?: string },
+): DesktopTab[] {
+  const index = tabs.findIndex((tab) => tab.id === id);
+  if (index === -1) return tabs;
+  const current = tabs[index];
+  const nextUrl = patch.url !== undefined ? patch.url : current.browserUrl;
+  const nextTitle = patch.title !== undefined ? patch.title : current.browserTitle;
+  if (nextUrl === current.browserUrl && nextTitle === current.browserTitle) return tabs;
+  const next = [...tabs];
+  const record: DesktopTab = { ...current };
+  if (nextUrl) record.browserUrl = nextUrl;
+  else delete record.browserUrl;
+  if (nextTitle) record.browserTitle = nextTitle.slice(0, 200);
+  else delete record.browserTitle;
+  next[index] = record;
+  return next;
+}
+
+/** Append a Browser tab instance, optionally opening a URL immediately. */
+export function appendBrowserTab(
+  tabs: DesktopTab[],
+  url?: string,
+  mode?: NavGroup,
+): { tabs: DesktopTab[]; tab: DesktopTab } {
+  const tab: DesktopTab = { id: newId(), page: 'browser' };
+  if (mode) tab.mode = mode;
+  if (url) tab.browserUrl = url;
+  return { tabs: [...tabs, tab], tab };
 }
 
 let seq = 0;
@@ -254,11 +292,13 @@ export function parseStoredTabs(raw: string | null): DesktopTab[] {
       // Current shape: { id, page }. Legacy shape: a bare page id.
       const candidate = typeof item === 'string' ? { id: newId(), page: item } : item;
       if (!candidate || typeof candidate !== 'object') continue;
-      const { id, page, mode, conversationId } = candidate as {
+      const { id, page, mode, conversationId, browserUrl, browserTitle } = candidate as {
         id?: unknown;
         page?: unknown;
         mode?: unknown;
         conversationId?: unknown;
+        browserUrl?: unknown;
+        browserTitle?: unknown;
       };
       if (!isAppTab(page)) continue;
       const tabId = typeof id === 'string' && id.trim() ? id : newId();
@@ -270,6 +310,8 @@ export function parseStoredTabs(raw: string | null): DesktopTab[] {
       if (conversationId === null || typeof conversationId === 'string') {
         tab.conversationId = conversationId;
       }
+      if (typeof browserUrl === 'string' && browserUrl.trim()) tab.browserUrl = browserUrl;
+      if (typeof browserTitle === 'string' && browserTitle.trim()) tab.browserTitle = browserTitle.slice(0, 200);
       out.push(tab);
     }
     return out;

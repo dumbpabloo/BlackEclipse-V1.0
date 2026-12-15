@@ -551,7 +551,9 @@ async def run_regime_monte_carlo(args: dict[str, Any], ctx: Any) -> tuple[str, A
             initial_capital=float(args.get("initialCapital") or 100_000.0),
             risk_free_rate=float(args.get("riskFreeRate") or 0.0),
         )
-        result = MonteCarloEngine(strategy, dataset, config).run()
+        result = await t._run_engine(
+            lambda: MonteCarloEngine(strategy, dataset, config).run()
+        )
         exp_id = None
         if t._flag(args, "save", True):
             exp_id = store.save_experiment(
@@ -671,7 +673,9 @@ async def run_prop_firm_simulation(args: dict[str, Any], ctx: Any) -> tuple[str,
             reset_fee=float(args.get("resetFee") or 0.0),
             simulate_funded=bool(args.get("simulateFunded", True)),
         )
-        report = run_prop_firm_monte_carlo(list(trades), spec, size, config)
+        report = await t._run_engine(
+            lambda: run_prop_firm_monte_carlo(list(trades), spec, size, config)
+        )
         if not report.get("available"):
             return (f"Prop-firm simulation unavailable: {report.get('reason')}",
                     {"status": "OK", **report})

@@ -12,6 +12,7 @@ vocabulary is open-ended by design), but the type must be a well-formed name.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
@@ -142,7 +143,10 @@ def _validate_trading(
     if not trading_policy.timeframe_seconds(config.get("timeframe")):
         error("INVALID_TIMEFRAME", "action.config.timeframe",
               "choose a supported timeframe")
-    if authority.require_stop and float(config.get("stopLossPoints") or 0) <= 0:
+    sizing_mode = str(getattr(authority, "sizing_mode", "risk_based") or "risk_based").lower()
+    if (authority.require_stop or sizing_mode == "risk_based") and float(
+        config.get("stopLossPoints") or 0
+    ) <= 0:
         error("STOP_REQUIRED", "action.config.stopLossPoints",
               "this bot requires a stop loss, so set a stop distance")
 
@@ -263,6 +267,60 @@ def _validate_team_action(
               "contextAutomationId must be the id of an existing bot")
 
 
+_ROOM_TEXT_RE = re.compile(
+    r"(?:post|send|report|write|publish)[^.\n]{0,80}\bto\s+['\"]?([A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+)",
+    re.IGNORECASE,
+)
+
+
+def _validate_room_references(
+    definition: AutomationDefinition,
+    issues: list[ValidationIssue],
+    conversation_store: Any,
+) -> None:
+    """Warn/fail when an automation names a room that does not exist."""
+    if conversation_store is None or not hasattr(conversation_store, "list_conversations"):
+        return
+    action = definition.action
+    config = action.config if isinstance(action.config, dict) else {}
+    explicit: list[str] = []
+    for key in ("roomId", "conversationId", "roomName", "room"):
+        value = config.get(key)
+        if isinstance(value, str) and value.strip():
+            explicit.append(value.strip())
+    for target in definition.delivery.effective_targets():
+        destination = str(target.destination or "").strip()
+        if destination.lower().startswith("room:"):
+            explicit.append(destination.split(":", 1)[1].strip())
+    inferred: list[str] = []
+    text = f"{action.objective or ''}\n{definition.description or ''}"
+    inferred.extend(match.group(1) for match in _ROOM_TEXT_RE.finditer(text))
+
+    if not explicit and not inferred:
+        return
+    try:
+        rows = conversation_store.list_conversations() or []
+    except Exception:  # noqa: BLE001 - an unreadable store is not a missing room
+        return
+    ids = {str(row.get("id") or "").strip().lower() for row in rows}
+    names = {str(row.get("name") or "").strip().lower() for row in rows}
+    seen: set[str] = set()
+    for ref, is_explicit in (
+        [(item, True) for item in explicit] + [(item, False) for item in inferred]
+    ):
+        key = ref.strip().lower()
+        if not key or key in seen or key in ids or key in names:
+            continue
+        seen.add(key)
+        issues.append(ValidationIssue(
+            ERROR if is_explicit else WARNING,
+            "ROOM_NOT_FOUND",
+            "action.config.roomId" if is_explicit else "action.objective",
+            f"referenced room {ref!r} does not exist; create it with "
+            "conversation_create or remove the reference",
+        ))
+
+
 def validate_automation(
     definition: AutomationDefinition,
     *,
@@ -272,6 +330,7 @@ def validate_automation(
     tool_names: Optional[set[str]] = None,
     known_variables: Optional[set[str]] = None,
     strategy_lookup: Optional[Callable[[str, str], Any]] = None,
+    conversation_store: Any = None,
 ) -> list[ValidationIssue]:
     """Return every validation issue for a definition (empty ⇒ valid)."""
     issues: list[ValidationIssue] = []
@@ -465,6 +524,7 @@ def validate_automation(
                 f"{field_name} contains secret-like key {found!r}; store a credential reference instead",
             ))
 
+    _validate_room_references(definition, issues, conversation_store)
     return issues
 
 
