@@ -347,18 +347,18 @@ export function BrowserScreen({
     <div className="flex h-full min-h-0 w-full flex-col">
       <form
         onSubmit={onSubmit}
-        className="flex shrink-0 items-center gap-1.5 border-b border-white/10 bg-white/[0.03] px-2 py-1.5 backdrop-blur-xl"
+        className="flex h-11 shrink-0 items-center gap-2 border-b border-white/10 bg-white/[0.03] px-3 backdrop-blur-xl"
       >
-        <div className="flex items-center gap-0.5">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             aria-label="Back"
             title="Back"
             disabled={!currentUrl}
             onClick={() => emitBrowser({ action: 'back', id: viewId })}
-            className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground disabled:opacity-30"
+            className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/20 disabled:opacity-30"
           >
-            <ArrowLeft size={13} />
+            <ArrowLeft size={16} />
           </button>
           <button
             type="button"
@@ -366,9 +366,9 @@ export function BrowserScreen({
             title="Forward"
             disabled={!currentUrl}
             onClick={() => emitBrowser({ action: 'forward', id: viewId })}
-            className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground disabled:opacity-30"
+            className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/20 disabled:opacity-30"
           >
-            <ArrowRight size={13} />
+            <ArrowRight size={16} />
           </button>
           <button
             type="button"
@@ -376,17 +376,17 @@ export function BrowserScreen({
             title={loading ? 'Stop' : 'Reload'}
             disabled={!currentUrl}
             onClick={() => emitBrowser({ action: loading ? 'stop' : 'reload', id: viewId })}
-            className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground disabled:opacity-30"
+            className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/20 disabled:opacity-30"
           >
-            {loading ? <X size={13} /> : <RefreshCw size={13} />}
+            {loading ? <X size={16} /> : <RefreshCw size={16} />}
           </button>
         </div>
 
-        <div className="relative flex min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-white/10 bg-black/20 px-2 py-1 focus-within:border-primary/40">
+        <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2 focus-within:border-primary/40">
           {secure ? (
-            <Lock size={11} className="shrink-0 text-emerald-400/80" aria-label="Secure connection" />
+            <Lock size={16} className="shrink-0 text-muted-foreground" aria-label="Secure connection" />
           ) : (
-            <Globe size={11} className="shrink-0 text-muted-foreground/60" aria-label="Web address" />
+            <Globe size={16} className="shrink-0 text-muted-foreground" aria-label="Web address" />
           )}
           <input
             value={draft}
@@ -396,15 +396,15 @@ export function BrowserScreen({
               event.currentTarget.select();
             }}
             onBlur={() => setEditing(false)}
-            placeholder="Search or enter a web address"
+            placeholder="Search or enter address"
             aria-label="Address bar"
             spellCheck={false}
             autoComplete="off"
-            className="min-w-0 flex-1 bg-transparent font-mono text-[11.5px] text-foreground outline-none placeholder:text-muted-foreground/50"
+            className="min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60"
           />
-          {loading && <Loader2 size={11} className="shrink-0 animate-spin text-muted-foreground/60" />}
+          {loading && <Loader2 size={14} className="shrink-0 animate-spin text-muted-foreground" />}
           {title && (
-            <span className="hidden max-w-[30%] shrink-0 truncate text-[10.5px] text-muted-foreground/60 sm:block">
+            <span className="hidden max-w-[30%] shrink-0 truncate text-xs text-muted-foreground sm:block">
               {title}
             </span>
           )}
