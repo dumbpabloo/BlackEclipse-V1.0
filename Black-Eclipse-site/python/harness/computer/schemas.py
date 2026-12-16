@@ -17,8 +17,9 @@ _ACTIONS = (
     "set_value", "invoke", "focus", "press_and_hold", "wait", "wait_for", "scroll_into_view",
     "open", "close", "clipboard_get", "clipboard_set",
     "list_apps", "list_windows", "list_displays", "focus_app",
-    "note", "done", "fail",
+    "note", "done", "fail", "batch",
 )
+ACTIONS: tuple[str, ...] = _ACTIONS
 
 
 def _schema(properties: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
@@ -38,7 +39,25 @@ INPUT_SCHEMAS: dict[str, dict[str, Any]] = {
     # ── The consolidated action workhorse ───────────────────────────────────
     "computer_use": _schema({
         "action": {"type": "string", "enum": list(_ACTIONS),
-                   "description": "The action to perform. `capture` observes the desktop; the rest act on it."},
+                   "description": "The action to perform. `capture` observes the desktop; the rest act on it. `batch` runs several predictable steps in one tool call."},
+        "steps": {
+            "type": "array",
+            "description": (
+                "For action='batch': ordered steps to run (1-12), each an object like "
+                "{\"action\":\"type\",\"text\":\"hello\",\"element\":2,\"snapshot_id\":\"...\"}. "
+                "Every step is authorized separately and the batch stops on the first refusal or failed step by default."
+            ),
+            "items": {
+                "type": "object",
+                "properties": {"action": {"type": "string"}},
+                "required": ["action"],
+                "additionalProperties": True,
+            },
+        },
+        "stop_on_failure": {
+            "type": "boolean",
+            "description": "For action='batch': stop at the first refused/failed/uncertain step (default true).",
+        },
         "element": _ELEMENT,
         "snapshot_id": _SNAPSHOT,
         "identity": {"type": "string", "description": "Optional element identity from the snapshot, for strict stale detection."},
@@ -184,13 +203,14 @@ INPUT_SCHEMAS: dict[str, dict[str, Any]] = {
 # decide. The autonomy boundary is still structural: `COMPUTER_EFFECTFUL_TOOLS`
 # (in `code/policy.py`) removes the action tools at `plan_only`.
 TOOL_META: dict[str, dict[str, Any]] = {
-    "computer_use": {"risk": "medium", "timeout": 60_000, "desc":
+    "computer_use": {"risk": "medium", "timeout": 120_000, "desc":
         "Operate the real desktop: observe it and act on native applications (Excel, VS Code, terminals, "
         "PDF apps, trading terminals). Start with action='capture' to get a screenshot with numbered marks "
-        "plus the #N element list; then act with element=<number> and the returned snapshot_id. Background "
-        "delivery is the default and does NOT steal your focus; a foreground escalation is explicit. "
-        "State-changing actions attach a fresh screenshot of the result by default. A financial mutation is "
-        "routed through the finance firewall."},
+        "plus the #N element list; then act with element=<number> and the returned snapshot_id. For a short "
+        "predictable sequence use action='batch' with `steps` (1-12 step objects); each step is authorized "
+        "separately and the batch stops on refusal/failure by default. Background delivery is the default and "
+        "does NOT steal your focus; a foreground escalation is explicit. State-changing actions attach a fresh "
+        "screenshot of the result by default. A financial mutation is routed through the finance firewall."},
     "computer_capabilities": {"risk": "low", "timeout": 15_000, "desc": "Report what this machine's Computer Use runtime can do (driver, accessibility, capture, OCR, vision)."},
     "computer_status": {"risk": "low", "timeout": 15_000, "desc": "Report a desktop session's state, active app and current snapshot."},
     "computer_doctor": {"risk": "low", "timeout": 15_000, "desc": "Diagnose the Computer Use runtime: platform, driver, permissions and capability readiness."},
@@ -244,4 +264,4 @@ EFFECTFUL_TOOLS: tuple[str, ...] = (
 
 ALL_TOOL_NAMES: tuple[str, ...] = tuple(INPUT_SCHEMAS.keys())
 
-__all__ = ["ALL_TOOL_NAMES", "EFFECTFUL_TOOLS", "INPUT_SCHEMAS", "TOOL_META"]
+__all__ = ["ACTIONS", "ALL_TOOL_NAMES", "EFFECTFUL_TOOLS", "INPUT_SCHEMAS", "TOOL_META"]
