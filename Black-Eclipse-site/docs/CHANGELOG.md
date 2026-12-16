@@ -6,6 +6,8 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-15
 
+- **chore(chat): removed the chart discovery strip above the landing composer.** Dropped the "Charts · 135 Plotly types" label and example chips from `empty-state.tsx` per user request; the composer now sits alone on the landing surface. no doc change — cosmetic UI removal, contracts unchanged.
+
 - **fix(charts): label heatmap cells with contrast-aware values and add cell gaps.** `plotly_figure.py` now emits layout annotations for heatmap cells (adaptive number format, dark ink near the pale RdBu midpoint and light ink on strong cells, labels hidden above 240 cells) plus `xgap`/`ygap: 2` on both simple and scene heatmaps; the matplotlib fallback in `scene_render.py` also draws cell values. Tests added in `test_chart_figure.py` (32 passed). no doc change — visual chart fix, contract unchanged.
 
 - **fix(charts): preserve Plotly host classes so the modebar stays top-right.** `PlotlyChart` updated the host `className` when transitioning to `ready`, which stripped the `js-plotly-plot`/`plotly` classes Plotly added in `newPlot` and broke Plotly's scoped CSS (modebar fell into a plain full-width block at the left). The host className is now constant and visibility is driven by inline `opacity`; test added. no doc change — bug fix keeping the chart surface contract.
