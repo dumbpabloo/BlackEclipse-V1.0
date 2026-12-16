@@ -6,11 +6,25 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-16
 
+- **chore(tooling): regenerated the published tool registry manifest.** `docs/harness/tool-registry.json` was stale after the computer-use batch and Plotly chart catalogue commits; re-ran `npm run eval:registry` (1175 tools, digest `50c0442289e14ef9`) so `test_public_api` matches a fresh generation. docs updated: `docs/harness/tool-registry.json`, `docs/CHANGELOG.md`.
+
+- **chore(size): re-pinned harness size budgets to the measured tree.** Updated `scripts/size-budget.json` (total 622500->623001, `.` 49610->49751) and the per-module ratchets for `main.py` (1300->1303) and `persistence.py` (1604->1610) after the computer-use batch stream plus the session-scoped `/runs` and lease-stamp seams. no doc change — budget bookkeeping only.
+
 - **feat(computer-use): batched command stream with per-step safety gates and observability.** Added `computer_use(action="batch", steps=[...], stop_on_failure=true)` (up to 12 ordered actions in one call): every step re-enters the same sandbox-profile, policy/approval, money-guardrail, loop and budget checks and is refused fail-closed on the first refusal/failure with per-step results (`status: ok|partial|failed|refused`, `completed/total`, `durationMs`); intermediate steps skip extra captures while a fresh final screenshot still attaches. Tools now emit `computer.safety.started`/`computer.safety.finished` around every gated action plus `computer.batch.started`/`computer.batch`; telemetry adds `safetyChecks`, `safetyBlocks`, `batches`, `avgBatchSteps` and `batchLatency`. Desktop-agent prompt now offers batch for predictable sequences; new `test_computer_batch.py` covers ordering, dry-run, partial refusal, validation and single-action safety events. docs updated: `docs/harness/computer-use.md`, `docs/CHANGELOG.md`.
 
 - **fix(desktop,updates): stop the liveness watchdog from calling `/api/updates`.** Added a cheap local-only `GET /api/health` (`{ok, app:"black-eclipse", version}`) and pointed the Tauri watchdog probe at it; `/api/updates` can block up to 20 s on a cold manifest fetch versus the probe's 3 s timeout, so a slow GitHub response tripped three misses and replaced a healthy app with the offline screen (seen in `desktop-native.log`: "watchdog: app did not answer /api/updates"). `desktop-server.js` identity now checks `/api/health` first (legacy `/api/updates` fallback with a 22 s timeout, and the correct `dumbpabloo/BlackEclipse-V1.0` repo accepted); `desktop-doctor.js` is health-first too. Added route and Rust probe-request regression tests (`route.test.ts`, `navigation_tests::the_liveness_probe_talks_http...`). docs updated: `docs/UPDATES.md`, `docs/CHANGELOG.md`.
 
 ## 2026-12-15
+
+- **fix(stream): `client.final` no longer forwards a stale `running` status after a terminal event; relay no longer buffers the whole answer stream.** QA run6 B5–B10 showed `run.failed` frames followed by `client.final {status:"running", output:null}` when the 5 s run-record fetch beat the runtime's status write. New `src/lib/harness/sse-terminal.ts` scans terminal frames incrementally across chunks, the relay retries the record fetch briefly and falls back to the terminal frame's status/error, and the unbounded `buffer` accumulation is gone. Tests: `sse-terminal.test.ts` (4) + `transcript-reconcile.test.ts` (15) passed, `tsc --noEmit` clean. docs updated: `Black-Eclipse-site/docs/chat-ui-audit.md`, `Black-Eclipse-site/docs/CHANGELOG.md`.
+
+- **docs(qa): added the 150-prompt adversarial QA execution plan.** `docs/qa-adversarial-plan.md` defines one-fresh-chat-per-prompt execution inside the desktop app (driver `scripts/qa-adversarial-run.mjs`, concurrency 2, 360s timeout + server-side cancel, health gate, per-prompt JSON records), the PASS/FAIL/UNGRADABLE rubric, S1–S4 severity/owner seams, the break→fix→repeat loop (failing test first, live refresh, retest same chat), batching, exit criteria and a status board; linked from `docs/qa-adversarial-prompts.md`. docs updated: `Black-Eclipse-site/docs/qa-adversarial-plan.md`, `Black-Eclipse-site/docs/qa-adversarial-prompts.md`, `Black-Eclipse-site/docs/CHANGELOG.md`.
+
+- **fix(chat): repair old conversations that opened blank (zero-message transcripts).** `reconcileStuckTranscripts` skipped `messages: []`, so old chats whose transcript had lost its bodies while `HarnessRun` kept the turns rendered the empty landing state. Added a session-scoped `GET /runs?sessionId=` filter (chronological, id-validated) to the Python harness, `listRunsFromRuntime(limit, sessionId)` in the front door, and `messagesFromRuns` in `transcript-reconcile.ts` to rebuild user/assistant turns (and honest error turns for failed/cancelled runs). Repaired 2 live transcripts with `scripts/repair-empty-transcripts.mjs`. Tests: `transcript-reconcile.test.ts` (15 passed), `python/tests/test_persistence.py` (13 passed). docs updated: `Black-Eclipse-site/docs/chat-ui-audit.md`, `Black-Eclipse-site/docs/CHANGELOG.md`.
+
+- **fix(harness): transient fenced-write failures no longer kill healthy runs as `RUN_LEASE_LOST`; fresh runs get their lease stamped after row creation.** `run_lease.fenced_update_outcome` now distinguishes `ok` / `fenced` / `error`: only a genuinely expired or foreign lease raises `LeaseLost`; SQLite write errors retry with bounded backoff and `fenced_progress` logs and continues instead of ending the run. `attach_run_lease` stamps `environment`/`runtimeId`/`leaseEpoch` once `execute_run` inserts a fresh `HarnessRun` row (the claim previously ran before the row existed and matched zero rows). Regression tests cover the write-error path and fresh-row binding (`test_run_lease.py`); `graph.py` ratchet re-pinned 3101->3112 for the seam. no doc change — bug fix preserving the existing lease contract.
+
+- **docs(qa): added a 150-prompt adversarial QA suite.** New `docs/qa-adversarial-prompts.md` covers 15 scenarios (market data, risk analytics, quant, both accounting books, broker execution, money guardrails, security/injection, honesty/unavailability, memory/context, research/MCP, automation/bots, workflows, model/UI plumbing, adversarial edge cases) with per-prompt "Break if" grading rules and a fix loop. docs updated: `Black-Eclipse-site/docs/qa-adversarial-prompts.md`, `Black-Eclipse-site/docs/CHANGELOG.md`.
 
 - **style(chat): apply the airy soft shadow to graphite prompt bubbles.** `.chat-bubble-graphite` now uses the long, low downward neutral drop in both light (`0 1px 2px rgb(0 0 0 / 0.05), 0 18px 36px -24px rgb(0 0 0 / 0.18)`) and dark (`0 1px 2px rgb(0 0 0 / 0.20), 0 18px 40px -24px rgb(0 0 0 / 0.70)`) modes. no doc change — styling only.
 
@@ -1723,251 +1737,4 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
   live mood; the previous single "busiest member" room face was removed. Layout
   maths are unit-tested (`group-avatar.test.ts`). docs updated:
   `docs/bot-mode.md`, `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-## 2026-12-09
-
-- **fix(bots): feminine bot-mode characters no longer get improper hair.** A
-  random or id-derived character used to draw its hairstyle from all 31 styles
-  independently of presentation, so women could come out bald or barbered
-  (buzz/fade/combover/undercut/pompadour/slick-swept). `randomPixelSpec` now
-  draws feminine characters from `PIXEL_FEMININE_HAIR_STYLES` (18 bob/pixie/
-  long/wavy/bun/braid/twin-tail/curl/lock styles), still with one RNG draw so
-  every other part keeps its deterministic sequence; masculine and neutral
-  characters are unchanged. Added `withPixelPresentation` so choosing Feminine in
-  the wizard swaps a masculine-only cut for a bob and clears facial hair, while
-  later hair choices remain explicit overrides. Tests cover 400 random seeds,
-  every feminine role preset, and the presentation switch. docs updated:
-  `docs/bot-mode.md`, `docs/CHANGELOG.md`.
-
-- **fix(bots): bot mode avatars are true pixel characters again, and the
-  customizer shows real differences.** The 128×128 vector portrait was replaced
-  by the 64×64 grid renderer (`pixel-avatar.tsx` compiles each layer to one SVG
-  path per colour, `shapeRendering="crispEdges"`; `pixel-art.ts` is again the
-  source of truth). Added pixel-art support for all **31 hairstyles** (crown,
-  fringe, side locks, bun/ponytail/twin/braid/dreads/curls/puffs/spikes) and all
-  **30 outfits** (ten `PIXEL_OUTFIT_PRESETS` silhouettes plus their palette and
-  fabric). Hair primitives were rebuilt so the Afro Puff is one filled dome (not
-  full-width stripes), dreadlocks are continuous strands (not dots), curls have
-  no every-other-row gaps, the fringe tapers instead of alternating wide/narrow,
-  and side locks bridge into the fringe instead of floating as sideburns. Bob,
-  ponytail, wavy lob, French braid, long waves, dreadlocks and twin-tail styles
-  gained a flared side/back hair mass (with a rounded end) instead of a thin
-  cheek strand, and Curly Afro has a full ring of curl clusters. Hair now renders
-  as two layers — a solid silhouette behind the head (`hairBack`, so the face is
-  punched out of one mass) plus the crown/fringe on top. The thin `curtain` side
-  strips and the light crown-shine band were removed: they read as dangling side
-  curls and as a bald patch, especially on the feminine presets.
-  `randomPixelSpec` now picks the suit first and adopts its jacket/
-  shirt/accent/pattern, so a generated bot is never mismatched. Below 44px the
-  avatar crops to a head-only viewBox so 16/28px list and chat avatars stay
-  legible; the wizard tiles grew to 46px, preview heads for face/hair parts and
-  the full bust for outfits, and outfit tiles apply the preset palette before
-  selection. The role-preset table moved to `pixel-templates.ts` (barrel
-  re-exports it) so `pixel-model.ts` stays under the size budget. Grids and
-  compiled paths are cached by spec key so the ~60 wizard tiles stay responsive.
-  Added coverage tests (every hairstyle non-empty and unique, every outfit maps
-  to a silhouette, random palette coherence). Docs updated: `docs/bot-mode.md`,
-  `docs/CHANGELOG.md`.
-
-- **fix(quant): the strategy registry is bound on every strategy turn, and
-  `create_strategy` refuses duplicates.** `list_strategies`/`model_catalog` are
-  now added to any surface that can reach a strategy/backtest tool
-  (`tool_disclosure.bind_registry_tools`) and protected from query ranking and
-  the schema budget, so a build request sees the registry without a
-  `tool_search` round-trip. `create_strategy` scores a spec against the stored
-  latest versions (normalised name/id tokens with suffix noise stripped,
-  description, indicator/param multiset, universe, timeframe) and returns typed
-  `DUPLICATE_CANDIDATES` with named overlapping fields; `force=true` overrides.
-  Added deterministic `resolve_strategy(intent, kind?)` and
-  `archive_strategies(ids)`; version lookup accepts `v2.0.1` and `2.0.1`
-  identically. Walk-forward windows + OOS coverage now persist on
-  `QuantExperiment` and are returned by `get_experiment_status` (missing OOS is
-  `null` + `OOS_UNAVAILABLE`, never `0.00`). Backtests with >2% `DATA_GAP` or
-  <30 trades carry `metrics_qualified: false` and withhold the headline while
-  keeping the computed values. Added archive-only registry hygiene
-  (`quant/registry_hygiene.py`, `scripts/quant_registry_hygiene.py`). No change
-  to evaluation maths, fills, costs or accounting.
-  Tests: `python/tests/test_quant_strategy_registry.py` (11 cases); full Python
-  suite and `tsc --noEmit` pass. docs updated: `docs/quant-engine.md`,
-  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **feat(chat): `/subagents` runs a bounded agent swarm for one goal.** The new
-  agent-turn command (alias `/swarm`) rewrites the turn into a directive and
-  makes ONE `delegate` call: `split` for independent parts (2–4) or `best_of` for
-  competing approaches, with optional specialist ids, worktree isolation and
-  conditional `delegate_async`. It reuses the existing delegation engine and
-  parallel-agents panel — no new agent loop, no raised caps, no privilege
-  inheritance — and with no goal it returns usage and spawns nothing. The
-  delegation prompt guide now explains `split` vs `best_of` and specialist
-  routing. Tests: `command-agent.test.ts` (5 new cases) plus the full Vitest
-  suite; `tsc --noEmit` and 145 Python prompt/delegation tests pass.
-  docs updated: `docs/harness/slash-commands.md`,
-  `docs/NAVIGATION.md`, `docs/CHANGELOG.md`.
-
-- **ui(settings): Market Data is organized into tabs instead of one long
-  scroll.** The page had grown to five unrelated blocks — market/exchange
-  toggles, provider keys, the Financial Data Gateway, the price-source fallback
-  notice plus web-search providers, and custom connectors. It now has four
-  shared `TabBar` tabs (Coverage, Providers, Routing, Custom sources), and only
-  the active tab mounts, so the heavy `DataSourcesPanel` and provider registry no
-  longer load just because the section was opened. Sub-section content and the
-  saved settings are unchanged. docs updated: `docs/ARCHITECTURE.md`,
-  `docs/quant-engine.md`, `docs/tables.md`.
-
-- **chore(updates): publish v0.4.38 through the release train.** The train built
-  the release commit in **16.1 min** (Windows 11.4, macOS 5.5, including the
-  macOS queue) and `release:publish` created the tag + draft from that run,
-  uploaded the prebuilt assets, signed `win32-x64` + `darwin-arm64` locally,
-  uploaded `stable.json`, published and verified. The manifest carries
-  `builds.any` (24,435,321 bytes, buildId `SSJ7piH0-DKHDU8OEY7yj`),
-  `BlackEclipse-Setup-0.4.38.exe` (198,095,951) and
-  `BlackEclipse-mac-arm64.dmg` (251,244,383). The retry path also proved itself:
-  uploads are deduped by asset name (both platform artifacts carry
-  `packs/manifest.json`) and already-downloaded train artifacts are cached, so a
-  re-run finishes in minutes. docs updated: `docs/UPDATES.md`,
-  `docs/releases/v0.4.38.md`, `docs/CHANGELOG.md`.
-
-- **release: v0.4.38.** Version bumped in `package.json`, `package-lock.json`,
-  `pyproject.toml` and `harness.__version__`. Maintenance release for the
-  prebuilt release pipeline (train builds every `main` commit; publish creates
-  the release from those artifacts and signs locally). No product-behaviour or
-  database change from v0.4.37. docs updated: `docs/releases/v0.4.38.md`,
-  `docs/CHANGELOG.md`.
-
-- **feat(release): build on every `main` commit, publish from prebuilt artifacts.**
-  New `.github/workflows/release-train.yml` calls the reusable
-  `desktop-release.yml` to build Windows and macOS for every push to `main`
-  (superseded runs are cancelled so only HEAD builds), uploading the artifacts
-  to the run. Publishing is then `npm run release:publish -- <version>`: it finds
-  the successful train for HEAD, creates the tag + draft at that commit, uploads
-  the prebuilt assets, signs `stable.json` locally, publishes, and verifies.
-  Nothing compiles on the publish path, so a release goes from merge to live in
-  minutes. The offline `-full` installer is now opt-in (it was 17 of the Windows
-  job's 25 minutes and is not advertised in `stable.json`), and tag pushes no
-  longer trigger a build. A manual `workflow_dispatch` +
-  `--from-release` remains the backfill/emergency path.
-  docs updated: `docs/UPDATES.md`, `docs/CHANGELOG.md`.
-
-- **chore(updates): publish v0.4.37 for Windows and macOS.** Signed manifest
-  uploaded while the release was a draft, then published; it carries
-  `builds.any` (`BlackEclipse-Build-0.4.37.zip`, 24,434,880 bytes, buildId
-  `sheuAEsSKrPyYzEJvbM7i`) and installers for `win32-x64`
-  (`BlackEclipse-Setup-0.4.37.exe`, 198,042,234 bytes) and `darwin-arm64`
-  (`BlackEclipse-mac-arm64.dmg`, 114,389,807 bytes). The macOS job got a runner
-  this time and both platforms passed the packaged-Python gate; the live check
-  and the advertised download buttons were verified after publish.
-  `release:publish` also reuses already-downloaded assets and reads
-  `.next/BUILD_ID` from the archive, so a retry is seconds, not a re-download.
-  docs updated: `docs/UPDATES.md`, `docs/install.md`,
-  `docs/releases/v0.4.37.md`, `docs/CHANGELOG.md`.
-
-- **fix(release): the packaged-Python gate resolves its app path before spawning.**
-  `desktop-python-test.js --app dist/BlackEclipse/app` spawned the interpreter
-  with `cwd` set to that same relative path, so the executable resolved to
-  `dist/BlackEclipse/app/dist/...` and failed `ENOENT` — the v0.4.37 Windows job
-  died at the new gate for this reason, not because the payload was broken.
-  `APP` is now absolute, and a failed probe prints exit/signal/spawn error so a
-  future failure names the cause instead of "no result". The gate now passes
-  against the assembled payload (harness imports, 9 finance tools, 59-table
-  seeded database). no doc change — release-gate correctness.
-
-- **feat(release): one command publishes a release in the safe order.** New
-  `scripts/release-publish.js` (`npm run release:publish -- <version>`) waits
-  for the tag workflow's draft assets, downloads the exact attached files,
-  signs `stable.json` locally for Windows and macOS (merging both into one
-  manifest), uploads it while the release is a draft, warms the URL, publishes,
-  and verifies `update.js --check` reports the version. The private key never
-  leaves the machine, and the sign → upload → publish order is enforced by the
-  tool instead of by memory. docs updated: `docs/UPDATES.md`, `docs/CHANGELOG.md`.
-
-- **test(size): re-pin the `graph.py` ratchet to the measured tree.** The
-  actionable-request routing and zero-tool refusal recovery added five lines to
-  `python/harness/graph.py`; the pinned budget moves 3061 → 3066 so the size
-  gate measures the released tree instead of failing on it. no doc change —
-  budget re-pin only.
-
-- **fix(updates): a published release surfaces in ~2 minutes, not ~15.** The
-  verified-manifest cache in `src/lib/updates/core.ts` drops from 5 minutes to
-  60 seconds, and `useUpdateStatus` rechecks every ~2 minutes while the window
-  is visible instead of every 10, with ±20% jitter so a release does not wake
-  every install at once; hidden windows skip the request and focus/online still
-  revalidate immediately. Users now see the update banner and toast within a
-  couple of minutes of `stable.json` being published, without more upstream
-  traffic than four anonymous GETs per hour. docs updated: `docs/UPDATES.md`,
-  `docs/releases/v0.4.37.md`, `docs/CHANGELOG.md`.
-
-- **release: v0.4.37.** Version bumped in `package.json`, `package-lock.json`,
-  `pyproject.toml` and `harness.__version__`; the `v0.4.37` tag drives
-  `desktop-release.yml`. Ships the installable provider presets (London
-  Strategic Edge OHLCV), the pixel-character bot creator, the packaged-Python
-  and per-platform installer update gate, the removal of the browser-version
-  download buttons, and the app-wide unslop pass. The signed manifest is
-  uploaded while the release is a draft (order: sign → upload → publish), with
-  `--merge-existing` when the macOS asset is present. docs updated:
-  `docs/UPDATES.md` (release state), `docs/releases/v0.4.37.md`,
-  `docs/CHANGELOG.md`.
-
-- **docs(download): remove the misleading "Browser Version" buttons.** There is
-  no browser build — the macOS button merely opened the GitHub Releases page —
-  and the label led a Mac user (and the assistant helping them) to install the
-  only `.dmg` there, the broken-Python v0.4.34 build. The README now shows
-  **Download for Windows** and **Download for macOS** (Apple silicon, native
-  desktop), drops the Linux button because no installer is published, and
-  states the current macOS build's Python status. `site/index.html` uses the
-  same wording, the two "browser version" SVG assets are deleted, and
-  `docs/public-readme.md` records that no browser label/button may return.
-  docs updated: `docs/public-readme.md`, `docs/CHANGELOG.md`.
-
-- **fix(harness): a model can no longer dead-end an actionable request with "I
-  can't".** A user on an OpenAI/ChatGPT (GPT-5) provider asked Eclipse for a
-  backtest and for a "London Strategic Edge" API integration; both turns ended in
-  a refusal. Root cause was system-level: the deterministic chat classifier read
-  casual phrasing ("do a backtest", "backtest my strategy", "make changes in
-  eclipse") as `not_code`, so the turn never received the quant/code surface, and
-  `answer_guard.recovery_reason` deliberately ignored refusals with zero tool
-  calls — exactly the shape a literal model produces. Fixes: `do`/`perform`/
-  `produce`/`develop`/`assemble` are now directives, a leading quant verb is a
-  `data_task`, and a change verb + Eclipse/codebase target is `code_change`
-  (`code/request_intent.py`). New model-agnostic `capability_no_tool_call`
-  recovery (`answer_guard.py` + `final_answer.py`) sends a zero-tool capability
-  refusal back once with only bound routes (`tool_search` → `load_tool_schema` →
-  `analysis_run` → `capability_request` → `capability_build` → `delegate` →
-  `clarify`); advice refusals and source restrictions stay final, and a
-  capability refusal after one exploratory tool now counts as a blocked route.
-  The classifier and the guard contain no provider/model branch, refusals are
-  matched through typographic-apostrophe normalisation, and a
-  provider-parametrized test runs the same recovery on OpenAI, Anthropic,
-  Google, DeepSeek, Groq, Ollama and a custom gateway.
-  The Eclipse prompt says never decline before trying a bound tool. Tests:
-  `python/tests/test_answer_guard.py`, `python/tests/test_code_request_intent.py`
-  (+ the zero-tool capability graph integration). docs updated:
-  `docs/harness/architecture.md`, `docs/harness/no-dead-ends.md`,
-  `docs/harness/failure-recovery.md`.
-
-- **feat(connectors): a reviewed provider preset can actually be installed and
-  read as OHLCV — the London Strategic Edge `lse-data` draft is no longer a dead
-  end.** The draft existed only on disk (`POST /api/data-sources` creates
-  connectors, but nothing exposed the draft and re-creating it was refused), the
-  registry was empty, and `capability_status("lse-data")` answered NOT_FOUND.
-  The contract was re-derived from LSE's own repo (`docs/api.md` + README) and
-  recorded in `src/lib/connectors/fixtures/lse-api-contract.json`: host
-  `https://download.londonstrategicedge.com`, `GET /v3/preview` for JSON candle
-  rows, key in `X-API-Key` (the earlier `Authorization: Bearer` guess was wrong),
-  and `/v3/candles` is an export FILE alias, not a JSON route. New
-  `presets.ts` (LSE limited to `OHLCV` + `CUSTOM_DATASET`), `install.ts`
-  (re-running UPDATES, blank key keeps the stored one), `ohlcv.ts` (canonical
-  `{timestamp,open,high,low,close,volume}`; refuses tick/quote payloads),
-  routes `GET /api/data-sources/presets`, `POST /api/data-sources/install`,
-  `GET /api/data-sources/candles`, and the onboarding card
-  `data-source-presets.tsx` wired into the Data Sources panel. Connector error
-  messages now scrub the resolved secret. `capability_status` resolves an
-  adapter draft/installed plugin id and names the next step. Tests:
-  `presets.test.ts`, `install.test.ts`, `ohlcv.test.ts`,
-  `secrets-in-errors.test.ts`, `presets/route.test.ts`, live
-  `lse.live.test.ts` (skipped without `LSE_API_KEY`) + python
-  `test_capabilities_tools.py` and `test_lse_adapter_install.py`. The on-disk
-  draft under
-  `.black-eclipse/adapters/lse-data` was corrected to `X-API-Key` and the
-  preview-only limits. docs updated: `docs/ARCHITECTURE.md`,
-  `docs/NAVIGATION.md`.
 

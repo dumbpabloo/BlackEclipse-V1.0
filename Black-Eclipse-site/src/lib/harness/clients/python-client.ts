@@ -207,8 +207,9 @@ export async function getRunFromRuntime(
   }
 }
 
-export async function listRunsFromRuntime(limit = 50): Promise<RunRecord[]> {
-  const body = await request<{ runs: RunRecord[] }>(`/runs?limit=${limit}`, { method: "GET" });
+export async function listRunsFromRuntime(limit = 50, sessionId?: string): Promise<RunRecord[]> {
+  const scoped = sessionId ? `&sessionId=${encodeURIComponent(sessionId)}` : "";
+  const body = await request<{ runs: RunRecord[] }>(`/runs?limit=${limit}${scoped}`, { method: "GET" });
   return body.runs ?? [];
 }
 
