@@ -1,6 +1,12 @@
 import type { ComponentSummary } from '../shared/types';
 import { ML_CHART_DEFINITIONS, ML_CHART_GROUP, type MlChartDefinition } from '../shared/ml-charts';
-import { PYTHON_CHART_GROUPS, PYTHON_CHART_KIND_DEFINITIONS, QUANT_CHART_DEFINITIONS } from '../shared/python-charts';
+import {
+  PYTHON_CHART_GROUPS,
+  PYTHON_CHART_KIND_DEFINITIONS,
+  PYTHON_SCENE_MARK_DEFINITIONS,
+  QUANT_CHART_DEFINITIONS,
+} from '../shared/python-charts';
+import { PLOTLY_CHART_DEFINITIONS } from '../shared/plotly-charts';
 import type { LibrarySort, LibrarySource } from './types';
 
 export const GROUP_ORDER = [
@@ -11,6 +17,8 @@ export const GROUP_ORDER = [
   'Machine Learning Charts',
   'Quant Charts',
   'Python Chart Types',
+  'Python Scene Marks',
+  'Plotly Chart Types',
   'Charts & data',
   'Chat, bots & responses',
   'Other screens',
@@ -24,6 +32,8 @@ export const GROUP_CHIP: Record<string, string> = {
   'Machine Learning Charts': 'Machine Learning Charts',
   'Quant Charts': 'Quant Charts',
   'Python Chart Types': 'Python Chart Types',
+  'Python Scene Marks': 'Python Scene Marks',
+  'Plotly Chart Types': 'Plotly Chart Types',
   'Charts & data': 'Charts & tables',
   'Chat, bots & responses': 'Chat & bots',
   'Other screens': 'Screens',
@@ -153,6 +163,8 @@ export function buildPythonChartEntries(): LibraryEntry[] {
   return [
     ...pythonChartEntries(QUANT_CHART_DEFINITIONS, PYTHON_CHART_GROUPS.quant, 'python/harness/quant/visuals.py', 'quant'),
     ...pythonChartEntries(PYTHON_CHART_KIND_DEFINITIONS, PYTHON_CHART_GROUPS.kinds, 'python/harness/charts/spec.py', 'pykind'),
+    ...pythonChartEntries(PYTHON_SCENE_MARK_DEFINITIONS, PYTHON_CHART_GROUPS.marks, 'python/harness/charts/scene.py', 'pymark'),
+    ...pythonChartEntries(PLOTLY_CHART_DEFINITIONS, 'Plotly Chart Types', 'python/harness/charts/plotly_catalog.py', 'plotly'),
   ];
 }
 

@@ -89,7 +89,13 @@ async function checkChannel(channel) {
   if (agent && agent.configured) record("ok", "model provider", `${agent.provider} · ${agent.model}`);
   else record("fail", "model provider", "not configured (Settings → Models)");
 
-  const app = await json(`http://127.0.0.1:${channel.appPort}/api/updates`, 6000);
+  // Cheap local health first; an older build only answers on /api/updates,
+  // whose cold manifest fetch can take up to 20 s.
+  const health = await json(`http://127.0.0.1:${channel.appPort}/api/health`, 4000);
+  const app =
+    health && health.ok === true && health.app === "black-eclipse"
+      ? { currentVersion: health.version }
+      : await json(`http://127.0.0.1:${channel.appPort}/api/updates`, 22000);
   if (app) record("ok", "app server", `HTTP ok · v${app.currentVersion || "?"}`);
   else record("fail", "app server", `no answer on ${channel.appPort}`);
 

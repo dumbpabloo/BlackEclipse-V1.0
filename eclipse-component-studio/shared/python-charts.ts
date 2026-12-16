@@ -372,17 +372,125 @@ export const PYTHON_CHART_KIND_DEFINITIONS: MlChartDefinition[] = [
   ]),
 ];
 
+function markScenarioId(name: string): string {
+  return `python/marks/${name}`;
+}
+
+function markDef(
+  markName: string,
+  title: string,
+  description: string,
+  marks: MlChartPanel['marks'],
+  panel: Partial<MlChartPanel> = {},
+): MlChartDefinition {
+  return {
+    figure: markName,
+    scenarioId: markScenarioId(markName),
+    title,
+    task: 'scene-mark',
+    description,
+    panels: [{ title, marks, ...panel }],
+  };
+}
+
+export const PYTHON_SCENE_MARK_DEFINITIONS: MlChartDefinition[] = [
+  markDef('line', 'Line mark', 'Python scene line mark.', [
+    { type: 'line', name: 'Line', x: DAILY_LABELS, y: EQUITY, color: BLUE, width: 2 },
+  ], { xLabel: 'bar', yLabel: 'value' }),
+  markDef('area', 'Area mark', 'Python scene area mark.', [
+    { type: 'area', name: 'Area', x: DAILY_LABELS, y: EQUITY, color: BLUE, width: 2 },
+  ], { xLabel: 'bar', yLabel: 'value' }),
+  markDef('bar', 'Bar mark', 'Python scene bar mark.', [
+    { type: 'bar', name: 'Bar', x: MONTHS.slice(0, 8), y: [12, 18, 15, 24, 21, 30, 27, 36], color: BLUE },
+  ], { xLabel: 'month', yLabel: 'value' }),
+  markDef('scatter', 'Scatter mark', 'Python scene scatter mark.', [
+    { type: 'scatter', name: 'Points', x: [12, 26, 34, 41, 48, 56, 63, 72, 81, 88], y: [-1.2, 0.4, 1.1, -0.5, 2.2, 1.6, 2.9, 2.1, 3.8, 3.2], color: VIOLET },
+  ], { xLabel: 'x', yLabel: 'y' }),
+  markDef('band', 'Band mark', 'Python scene confidence band mark.', [
+    { type: 'band', name: 'Band', x: MONTHS.slice(0, 6), lower: [8, 10, 9, 12, 11, 14], upper: [16, 20, 18, 24, 22, 28], color: TEAL },
+    { type: 'line', name: 'Mean', x: MONTHS.slice(0, 6), y: [12, 15, 14, 18, 17, 21], color: BLUE, width: 2 },
+  ], { xLabel: 'month', yLabel: 'value' }),
+  markDef('rule', 'Rule mark', 'Python scene reference-line mark.', [
+    { type: 'bar', name: 'Value', x: MONTHS.slice(0, 6), y: [12, 18, 15, 24, 21, 30], color: BLUE },
+    { type: 'rule', name: 'target', y: [20], label: 'target', color: AMBER, style: 'dashed' },
+  ], { xLabel: 'month', yLabel: 'value' }),
+  markDef('label', 'Label mark', 'Python scene text-label mark.', [
+    { type: 'line', name: 'Line', x: MONTHS.slice(0, 6), y: [12, 18, 15, 24, 21, 30], color: BLUE },
+    { type: 'label', x: [4], y: [24], label: 'peak', color: AMBER },
+  ], { xLabel: 'month', yLabel: 'value' }),
+  markDef('box', 'Box mark', 'Python scene box-plot mark.', [
+    { type: 'box', name: 'Calm', values: [0.31, 0.33, 0.35, 0.37, 0.4, 0.41, 0.44], color: BLUE },
+    { type: 'box', name: 'Stress', values: [0.24, 0.26, 0.28, 0.3, 0.32, 0.33, 0.34], color: ROSE },
+  ], { yLabel: 'score' }),
+  markDef('violin', 'Violin mark', 'Python scene violin-plot mark.', [
+    { type: 'violin', name: 'Calm', values: [0.31, 0.33, 0.35, 0.37, 0.4, 0.41, 0.44], color: BLUE },
+    { type: 'violin', name: 'Stress', values: [0.24, 0.26, 0.28, 0.3, 0.32, 0.33, 0.34], color: ROSE },
+  ], { yLabel: 'score' }),
+  markDef('histogram', 'Histogram mark', 'Python scene histogram mark.', [
+    { type: 'histogram', name: 'Values', values: [-2.2, -1.8, -1.5, -1.1, -0.8, -0.4, -0.2, 0.1, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.6], bins: 7, color: TEAL },
+  ], { xLabel: 'value', yLabel: 'count' }),
+  markDef('errorbar', 'Error bar mark', 'Python scene error-bar mark.', [
+    { type: 'errorbar', name: 'Estimate', x: MONTHS.slice(0, 6), y: [12, 18, 15, 24, 21, 30], lower: [10, 15, 13, 20, 18, 26], upper: [14, 21, 17, 28, 24, 34], color: BLUE },
+  ], { xLabel: 'month', yLabel: 'value' }),
+  markDef('heatmap', 'Heatmap mark', 'Python scene heatmap mark.', [
+    { type: 'heatmap', name: 'Matrix', matrix: [[1, 0.6, -0.2], [0.6, 1, 0.4], [-0.2, 0.4, 1]], rowLabels: ['A', 'B', 'C'], colLabels: ['A', 'B', 'C'] },
+  ], { xLabel: 'col', yLabel: 'row' }),
+  markDef('pie', 'Pie mark', 'Python scene pie mark.', [
+    { type: 'pie', name: 'Allocation', labels: ['Technology', 'Financials', 'Healthcare', 'Energy', 'Other'], values: [38, 22, 16, 12, 12] },
+  ]),
+  markDef('donut', 'Donut mark', 'Python scene donut mark.', [
+    { type: 'donut', name: 'Allocation', labels: ['Technology', 'Financials', 'Healthcare', 'Energy', 'Other'], values: [38, 22, 16, 12, 12] },
+  ]),
+  markDef('candlestick', 'Candlestick mark', 'Python scene candlestick mark.', [
+    { type: 'candlestick', name: 'NVDA', x: DAILY_LABELS.slice(0, 8), matrix: CANDLES, color: BLUE },
+  ], { xLabel: 'bar', yLabel: 'price' }),
+  markDef('waterfall', 'Waterfall mark', 'Python scene waterfall mark.', [
+    { type: 'waterfall', name: 'Waterfall', x: ['Start', 'Revenue', 'Costs', 'Tax', 'Net'], y: [100, 42, -24, -9, 109], color: BLUE },
+  ], { xLabel: 'step', yLabel: 'value' }),
+  markDef('ridge', 'Ridge mark', 'Python scene ridgeline mark.', [
+    { type: 'ridge', name: 'Jan', x: [1, 2, 3, 4, 5], y: [1, 2, 3, 2, 1], width: 0, color: BLUE },
+    { type: 'ridge', name: 'Feb', x: [1, 2, 3, 4, 5], y: [1, 2.5, 3.5, 2, 1], width: 4, color: TEAL },
+  ], { xLabel: 'value', yLabel: 'group' }),
+  markDef('stem', 'Stem mark', 'Python scene stem mark.', [
+    { type: 'stem', name: 'Values', x: MONTHS.slice(0, 8), y: [12, 18, 15, 24, 21, 30, 27, 36], color: BLUE },
+  ], { xLabel: 'month', yLabel: 'value' }),
+  markDef('treemap', 'Treemap mark', 'Python scene treemap mark.', [
+    { type: 'treemap', name: 'Sectors', labels: ['Technology', 'Software', 'Semis', 'Financials', 'Banks', 'Healthcare', 'Energy'], parents: ['', 'Technology', 'Technology', '', 'Financials', '', ''], values: [38, 20, 18, 22, 22, 16, 12], colors: [BLUE, TEAL, VIOLET, AMBER, ROSE, BLUE, TEAL] },
+  ]),
+  markDef('sunburst', 'Sunburst mark', 'Python scene sunburst mark.', [
+    { type: 'sunburst', name: 'Energy', labels: ['Fossil', 'Nuclear', 'Renewables', 'Coal', 'Gas', 'Solar', 'Wind'], parents: ['', '', '', 'Fossil', 'Fossil', 'Renewables', 'Renewables'], values: [60, 15, 25, 25, 35, 12, 13], colors: [BLUE, VIOLET, TEAL, AMBER, ROSE, BLUE, TEAL] },
+  ]),
+  markDef('funnel', 'Funnel mark', 'Python scene funnel mark.', [
+    { type: 'funnel', name: 'Pipeline', labels: ['Leads', 'Qualified', 'Proposal', 'Won'], values: [120, 84, 52, 31], color: BLUE },
+  ]),
+  markDef('sankey', 'Sankey mark', 'Python scene sankey mark.', [
+    { type: 'sankey', name: 'Flows', labels: ['Source', 'A', 'B', 'Sink'], sources: [0, 0, 1, 2], targets: [1, 2, 3, 3], weights: [10, 6, 8, 4], color: BLUE },
+  ]),
+  markDef('scatter3d', '3D scatter mark', 'Python scene 3D scatter mark.', [
+    { type: 'scatter3d', name: 'Points', x: [1, 2, 3, 4, 5, 6], y: [2, 4, 3, 6, 5, 7], z: [3, 6, 4, 8, 7, 9], color: BLUE },
+  ]),
+  markDef('surface', 'Surface mark', 'Python scene 3D surface mark.', [
+    { type: 'surface', name: 'Score', matrix: [[0.31, 0.42, 0.55, 0.44, 0.3], [0.4, 0.58, 0.72, 0.61, 0.42], [0.52, 0.74, 0.89, 0.76, 0.55], [0.38, 0.56, 0.7, 0.6, 0.44], [0.29, 0.4, 0.52, 0.46, 0.32]], x: [0, 1, 2, 3, 4], y: [0, 1, 2, 3, 4], color: BLUE },
+  ]),
+  markDef('regression', 'Regression mark', 'Python scene least-squares regression mark.', [
+    { type: 'regression', name: 'Observations', x: [12, 26, 34, 41, 48, 56, 63, 72, 81, 88], y: [1.2, 2.4, 3.1, 4.5, 5.2, 6.6, 7.9, 8.1, 10.8, 11.2], color: BLUE },
+  ], { xLabel: 'x', yLabel: 'y' }),
+];
+
 export const PYTHON_CHART_GROUPS = {
   quant: 'Quant Charts',
   kinds: 'Python Chart Types',
+  marks: 'Python Scene Marks',
 } as const;
 
 const quantByScenario = new Map(QUANT_CHART_DEFINITIONS.map((d) => [d.scenarioId, d]));
 const kindByScenario = new Map(PYTHON_CHART_KIND_DEFINITIONS.map((d) => [d.scenarioId, d]));
+const markByScenario = new Map(PYTHON_SCENE_MARK_DEFINITIONS.map((d) => [d.scenarioId, d]));
 
 export const PYTHON_CHART_DEFINITION_BY_SCENARIO = new Map<string, MlChartDefinition>([
   ...quantByScenario.entries(),
   ...kindByScenario.entries(),
+  ...markByScenario.entries(),
 ]);
 
 void AMBER;

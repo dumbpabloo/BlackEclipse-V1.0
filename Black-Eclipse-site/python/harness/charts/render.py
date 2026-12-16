@@ -706,7 +706,10 @@ def _render_scene(spec: ChartSpec, theme: ChartTheme, plt: Any) -> bytes:
     # not a blank pair of flat axes under the live Plotly scene.
     axes = []
     for index, panel in enumerate(panels):
-        is_3d = any(mark.type in ("scatter3d", "surface") for mark in panel.marks)
+        is_3d = any(
+            mark.type in ("scatter3d", "surface", "mesh3d", "isosurface", "volume")
+            for mark in panel.marks
+        )
         axes.append(
             figure.add_subplot(grid[index], projection="3d") if is_3d
             else figure.add_subplot(grid[index])
@@ -725,7 +728,12 @@ def _render_scene(spec: ChartSpec, theme: ChartTheme, plt: Any) -> bytes:
         owns_axis = any(
             mark.type in (
                 "heatmap", "pie", "donut", "candlestick", "waterfall",
-                "treemap", "sunburst", "funnel", "sankey",
+                "treemap", "sunburst", "funnel", "sankey", "icicle",
+                "funnelarea", "venn", "image", "contour", "isosurface",
+                "volume", "choropleth", "scattergeo", "densitymap",
+                "histogram2d", "hexbin", "splom", "parcoords", "parcats",
+                "chord", "network", "ternary", "gantt", "kpi", "barpolar",
+                "quiver", "carpet", "mesh3d",
             )
             for mark in panel.marks
         )

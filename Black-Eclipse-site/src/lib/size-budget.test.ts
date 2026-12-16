@@ -295,7 +295,14 @@ const RATCHET: Record<string, number> = {
   // Re-pinned 1452->1455 for the `interactive` block (a model-authored mini-app
   // in a sandboxed iframe): one schema import, one union member, one type
   // export. The schema itself lives in blocks/interactive.ts. May only shrink.
-  "src/lib/response/contract.ts": 1455,
+  // Re-pinned 1455->1468 for the chart catalogue preset/source fields and the
+  // extended Plotly scene marks. May only shrink from here.
+  "src/lib/response/contract.ts": 1468,
+  // Generated mirror of the 135 Plotly chart recipes in
+  // `python/harness/charts/plotly_catalog.py`; data, not hand-written logic.
+  // Regenerated from the Python source, so it grows only when the catalogue
+  // does. May only shrink by trimming the catalogue.
+  "src/lib/response/plotly-catalog.ts": 5424,
   // Pinned at the measured tree (2026-12-12): this screen was already 42 lines
   // over the hard ceiling when the composer-queue fix landed (it is 1242 at
   // HEAD too, so the failure predates that work). The standing split candidate
