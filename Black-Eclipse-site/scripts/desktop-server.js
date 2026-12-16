@@ -559,18 +559,40 @@ async function probeLiveness(port, timeoutMs = 2000) {
   }
 }
 
-// Identity: who is this, and which version? `/api/updates` is anonymous,
-// read-only and reports the installed version plus the repository slug, so it
-// answers that without adding a route to the app.
+// Identity: who is this, and which version?
 //
-// It can block up to ~8 s on a cold, offline manifest cache, so it is only ever
+// `/api/health` is the cheap local-only identity route (no remote manifest
+// fetch). Older builds only answer on `/api/updates`, which can block for up to
+// ~20 s on a cold/offline update check; that fallback therefore gets a matching
+// timeout and is only used when `/api/health` reports 404. It is only ever
 // called when a server ALREADY exists (the attach path) or once in the
-// background after our own server is ready. Never on the hot boot path.
-async function probeIdentity(port, timeoutMs = 9000) {
+// background after our own server is ready �?" never on the hot boot path.
+async function probeFastIdentity(port, timeoutMs = 3000) {
+  try {
+    const res = await fetch(`http://${HOST}:${port}/api/health`, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (res.status !== 200) return { kind: "miss" };
+    const body = await res.json().catch(() => null);
+    if (body && body.ok === true && body.app === "black-eclipse" && typeof body.version === "string") {
+      return { kind: "ours", version: body.version };
+    }
+    return { kind: "miss" };
+  } catch (err) {
+    return { kind: "unknown", detail: err && err.message ? err.message : "health probe failed" };
+  }
+}
+
+async function probeIdentity(port, timeoutMs = 22000) {
+  const fast = await probeFastIdentity(port, Math.min(3000, timeoutMs));
+  if (fast.kind === "ours" || fast.kind === "unknown") return fast;
+  // Legacy build without /api/health: fall back to the update-status shape.
+  // The manifest fetch inside that route can take up to 20 s when cold.
   try {
     const res = await fetch(`http://${HOST}:${port}/api/updates`, {
       redirect: "manual",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(Math.max(timeoutMs, 22000)),
     });
     if (res.status !== 200) {
       return { kind: "other", detail: `/api/updates answered HTTP ${res.status}` };
@@ -578,10 +600,12 @@ async function probeIdentity(port, timeoutMs = 9000) {
     const body = await res.json().catch(() => null);
     if (body) {
       // `repository` is the strongest signal, but it degrades to "unknown" when
-      // the update config cannot be read — a legitimate install must not look
+      // the update config cannot be read �?" a legitimate install must not look
       // foreign because of an unrelated config problem. Fall back to the
       // response shape, which is specific to this app.
-      const namedRepo = body.repository === "black-eclipse/black-eclipse";
+      const namedRepo =
+        body.repository === "black-eclipse/black-eclipse" ||
+        body.repository === "dumbpabloo/BlackEclipse-V1.0";
       const shaped =
         typeof body.currentVersion === "string" &&
         typeof body.channel === "string" &&
