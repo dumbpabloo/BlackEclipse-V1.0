@@ -5,7 +5,7 @@ import path from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import type { ProjectIndex } from './indexer';
 
-const THUMB_VERSION = '18';
+const THUMB_VERSION = '19';
 const VIEWPORT = { width: 560, height: 350 };
 const MAX_CONCURRENT = Math.min(8, Math.max(1, Number(process.env.ECS_THUMB_CONCURRENCY || 4)));
 

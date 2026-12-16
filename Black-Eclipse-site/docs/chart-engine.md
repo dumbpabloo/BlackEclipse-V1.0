@@ -1,6 +1,6 @@
 # The chart engine — Eclipse draws its charts with Python
 
-**Status:** Active. **Last verified:** 2026-12-13.
+**Status:** Active. **Last verified:** 2026-12-15.
 
 Eclipse renders every chart with the Python runtime's chart engine: a validated
 **chart spec** goes in, `matplotlib` draws a transparent PNG, and the picture is
@@ -65,7 +65,24 @@ invented for it.
 `line` · `area` · `bar` · `scatter` · `band` · `rule` · `label` · `box` ·
 `violin` · `histogram` · `errorbar` · `heatmap` · `pie` · `donut` ·
 `candlestick` · `waterfall` · `ridge` · `stem` · `treemap` · `sunburst` ·
-`funnel` · `sankey` · `scatter3d` · `surface` · `regression`
+`funnel` · `sankey` · `scatter3d` · `surface` · `regression` ·
+`icicle` · `funnelarea` · `venn` · `density` · `ecdf` · `histogram2d` ·
+`contour` · `hexbin` · `splom` · `parcoords` · `gantt` · `streamgraph` ·
+`image` · `isosurface` · `volume` · `choropleth` · `scattergeo` ·
+`densitymap` · `quiver` · `barpolar` · `parcats` · `chord` · `network` ·
+`carpet` · `ternary` · `mesh3d` · `kpi`
+
+The engine also ships **135 named Plotly chart recipes**
+(`python/harness/charts/plotly_catalog.py`) covering the 12 groups in Plotly's
+types-of-charts guide. A recipe expands to a validated scene spec; consumers can
+draw one with `python_chart` as `kind: "preset"` + `preset: "<id>"`, or with a
+chat `chart` block carrying `preset`. `GET /charts/kinds` and
+`GET /charts/catalog` return the kinds, marks and all 135 recipes with examples;
+the chat UI mirrors this catalogue (`src/lib/response/chart-catalog.ts`,
+`src/lib/response/plotly-catalog.ts`) so discovery, validation and the agent
+prompt cannot drift. Every extended primitive has a Plotly trace and an honest
+matplotlib PNG fallback; missing/unknown mark data refuses by name instead of
+drawing an empty chart.
 
 **A mark may name its series instead of carrying it.** A mark (or a whole
 chart block) may set a `dataSource` — `{symbol, market?, interval?, start?,
@@ -465,6 +482,8 @@ crosshair and zoom.
 | Piece | Path |
 |---|---|
 | The spec | `python/harness/charts/spec.py` |
+| The 135-chart catalogue | `python/harness/charts/plotly_catalog.py` + `catalog.py` |
+| The chat catalogue mirror | `src/lib/response/chart-catalog.ts` + `plotly-catalog.ts` |
 | The theme | `python/harness/charts/theme.py` |
 | The renderer | `python/harness/charts/render.py` |
 | The service (artifact) | `python/harness/charts/service.py` |
@@ -480,7 +499,7 @@ crosshair and zoom.
 | The live figure | `python/harness/charts/plotly_figure.py` |
 | The chart library route | `src/app/api/harness/charts/plotly/route.ts` |
 | The live chart component | `src/components/charts/plotly-chart.tsx` |
-| Tests | `python/tests/test_charts.py`, `python/tests/test_chart_scene.py`, `python/tests/test_chart_figure.py`, `src/lib/harness/charts.test.ts`, `src/lib/harness/runtime-config.test.ts`, `src/app/api/harness/charts/route.test.ts`, `src/lib/response/chart-spec.test.ts` |
+| Tests | `python/tests/test_charts.py`, `python/tests/test_chart_scene.py`, `python/tests/test_chart_figure.py`, `python/tests/test_plotly_catalog.py`, `src/lib/harness/charts.test.ts`, `src/lib/harness/runtime-config.test.ts`, `src/app/api/harness/charts/route.test.ts`, `src/lib/response/chart-spec.test.ts`, `src/lib/response/chart-catalog.test.ts` |
 
 The decision itself is **ADR-050** (`skills/ARCHITECT.md`, mirrored in
 `docs/DECISIONS.md`).

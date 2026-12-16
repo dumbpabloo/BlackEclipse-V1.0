@@ -182,12 +182,23 @@ async def chart_engine_health(_: None = Depends(require_operator)) -> dict[str, 
     return chart_health()
 
 
+async def _chart_catalog_payload() -> dict[str, Any]:
+    from ..charts.catalog import catalog_payload  # noqa: PLC0415
+    from ..charts.plotly_catalog import catalog_payload as plotly_catalog_payload  # noqa: PLC0415
+
+    return {"status": "OK", **catalog_payload(), **plotly_catalog_payload()}
+
+
 @router.get("/charts/kinds")
 async def list_chart_kinds(_: None = Depends(require_operator)) -> dict[str, Any]:
-    """The chart kinds and scene marks the engine can draw, with examples."""
-    from ..charts.catalog import catalog_payload  # noqa: PLC0415
+    """The chart kinds, scene marks and 135 Plotly recipes the engine can draw."""
+    return await _chart_catalog_payload()
 
-    return {"status": "OK", **catalog_payload()}
+
+@router.get("/charts/catalog")
+async def list_chart_catalog(_: None = Depends(require_operator)) -> dict[str, Any]:
+    """Alias for the complete chart discovery catalogue."""
+    return await _chart_catalog_payload()
 
 
 def _annotation_store() -> Any:

@@ -1,6 +1,12 @@
 import type { ScenarioSummary } from './types';
 import { ML_CHART_DEFINITIONS } from './ml-charts';
-import { PYTHON_CHART_GROUPS, PYTHON_CHART_KIND_DEFINITIONS, QUANT_CHART_DEFINITIONS } from './python-charts';
+import {
+  PYTHON_CHART_GROUPS,
+  PYTHON_CHART_KIND_DEFINITIONS,
+  PYTHON_SCENE_MARK_DEFINITIONS,
+  QUANT_CHART_DEFINITIONS,
+} from './python-charts';
+import { PLOTLY_CHART_DEFINITIONS } from './plotly-charts';
 
 export const SCENARIOS: ScenarioSummary[] = [
   {
@@ -58,6 +64,20 @@ export const SCENARIOS: ScenarioSummary[] = [
     group: PYTHON_CHART_GROUPS.kinds,
     description: definition.description,
     components: ['ResponseChart', 'PythonChart'],
+  })),
+  ...PYTHON_SCENE_MARK_DEFINITIONS.map((definition) => ({
+    id: definition.scenarioId,
+    title: definition.title,
+    group: PYTHON_CHART_GROUPS.marks,
+    description: definition.description,
+    components: ['ResponseChart', 'PythonChart'],
+  })),
+  ...PLOTLY_CHART_DEFINITIONS.map((definition) => ({
+    id: definition.scenarioId,
+    title: definition.title,
+    group: 'Plotly Chart Types',
+    description: definition.description,
+    components: ['ResponseChart', 'PlotlyChart'],
   })),
 ];
 

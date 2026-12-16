@@ -118,9 +118,16 @@ The default view is a real UI-system gallery, not a sidebar list:
   figures (`python/harness/quant/visuals.py`). **Python Chart Types** lists the
   14 Python chart engine kinds (`python/harness/charts/spec.py`: line, area,
   bar, stackedBar, pie, donut, scatter, histogram, heatmap, candlestick,
-  waterfall, radar, gauge, treemap). Each card opens the real
-  `ResponseChart`/Plotly surface with a labelled Python-compatible preview
-  fixture. Tables, orderflow panels and full chart screens stay in Charts & data.
+  waterfall, radar, gauge, treemap). **Python Scene Marks** lists all 25 Python
+  scene mark primitives (`python/harness/charts/scene.py`: line, area, bar,
+  scatter, band, rule, label, box, violin, histogram, errorbar, heatmap, pie,
+  donut, candlestick, waterfall, ridge, stem, treemap, sunburst, funnel, sankey,
+  scatter3d, surface, regression). **Plotly Chart Types** lists all 135 Plotly
+  chart recipes (`python/harness/charts/plotly_catalog.py`), across the 12
+  Plotly groups; the Python chart card total is **201** (15 + 12 + 14 + 25 +
+  135). Each card opens the real `ResponseChart`/Plotly surface with a labelled
+  Python-compatible preview fixture. Tables, orderflow panels and full chart
+  screens stay in Charts & data.
 - **Descriptions** are curated for common Eclipse primitives and fall back to a
   quiet, truthful "Name — kind in path" line. No generated marketing claims.
 
@@ -142,12 +149,21 @@ The gallery uses cached screenshots of the actual harness:
 3. One gentle background worker walks the whole catalogue after the UI boots
    (keeping the other slots free for visible on-demand requests) so the first
    full pass fills the cache once and later launches are instant.
-4. **Python ML charts have their own scenarios and fixtures.** `shared/ml-charts.ts`
-   mirrors `FIGURE_CATALOG` from `python/harness/ml/figures.py` and supplies
-   labelled preview scene specs; `preview/ml-chart-scenarios.tsx` mounts each one
-   through the real `ResponseChart`/`PlotlyChart` surface, and the harness shim
-   converts scene marks (`regression`, `scatter`, `line`, `rule`, `bar`,
-   `histogram`, `heatmap`) into live Plotly traces.
+4. **Python charts have their own scenarios and fixtures.** `shared/ml-charts.ts`
+   mirrors `FIGURE_CATALOG` from `python/harness/ml/figures.py`,
+   `shared/python-charts.ts` covers the Quant figures, chart kinds and 25 scene
+   marks, and `shared/plotly-charts.ts` covers all 135 Plotly chart recipes.
+   `preview/ml-chart-scenarios.tsx` mounts each one through the real
+   `ResponseChart`/`PlotlyChart` surface, and the harness shim converts every
+   scene mark (`line`, `area`, `bar`, `scatter`, `band`, `rule`, `label`, `box`,
+   `violin`, `histogram`, `errorbar`, `heatmap`, `pie`, `donut`, `candlestick`,
+   `waterfall`, `ridge`, `stem`, `treemap`, `sunburst`, `funnel`, `sankey`,
+   `scatter3d`, `surface`, `regression`, and the extended Plotly primitives:
+   `icicle`, `funnelarea`, `venn`, `density`, `ecdf`, `histogram2d`, `contour`,
+   `hexbin`, `splom`, `parcoords`, `gantt`, `streamgraph`, `image`,
+   `isosurface`, `volume`, `choropleth`, `scattergeo`, `densitymap`, `quiver`,
+   `barpolar`, `parcats`, `chord`, `network`, `carpet`, `ternary`, `mesh3d`,
+   `kpi`) into live Plotly traces. The Scenarios page now has 206 scenarios.
 5. **Chart previews render real charts from labelled fixtures.** `preview/chart-stories.tsx`
    mounts the real chart components with synthetic preview data (always marked
    "Preview fixture"), `preview/shims/harness-charts.ts` and
