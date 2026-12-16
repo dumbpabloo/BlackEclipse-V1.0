@@ -102,10 +102,31 @@ export function layoutWithSceneOrbit(
   };
 }
 
+/**
+ * Plotly's modebar background defaults to `paper_bgcolor` at 50% opacity. A
+ * transparent paper therefore turns into a translucent black bar behind the
+ * hover toolbar at the top of the chart. Force it transparent and give the
+ * icons a readable ink while keeping any author-set modebar overrides.
+ */
+export function layoutWithTransparentModebar(
+  layout: Record<string, unknown>,
+): Record<string, unknown> {
+  const modebar = (layout.modebar as Record<string, unknown> | undefined) ?? {};
+  return {
+    ...layout,
+    modebar: {
+      color: 'rgba(229,231,235,0.55)',
+      activecolor: '#e5e7eb',
+      ...modebar,
+      bgcolor: 'rgba(0,0,0,0)',
+    },
+  };
+}
+
 const PLOTLY_CONFIG = {
-  // Native Plotly interactive modebar on hover (Box Zoom, Pan, Zoom In/Out,
-  // Autoscale, Reset Axes, Download PNG) — reliable across every trace type.
-  displayModeBar: 'hover',
+  // Native Plotly interactive modebar (Box Zoom, Pan, Zoom In/Out, Autoscale,
+  // Reset Axes, Download PNG) — always visible at the top-right of every chart.
+  displayModeBar: true,
   displaylogo: false,
   responsive: true,
   scrollZoom: false,
@@ -244,12 +265,12 @@ export function PlotlyChart({
           // `responsive: true` own the width so the chart never locks or clips.
           const { width: _ignoredWidth, ...restLayout } = baseLayout;
           const layout = layoutWithSceneOrbit(
-            {
+            layoutWithTransparentModebar({
               ...restLayout,
               autosize: true,
               height,
               dragmode: restLayout.dragmode ?? 'zoom',
-            },
+            }),
             styled.data,
           );
           try {
@@ -436,8 +457,8 @@ export function PlotlyChart({
     );
   }
 
-  // Never paint a background PNG behind a live Plotly figure.
-  const showPicture = false;
+  // The Python-drawn PNG is the honest fallback when plotly.js cannot load.
+  const showPicture = state === 'unavailable' && Boolean(fallbackSrc);
 
   return (
     <div className={cn('w-full', className)}>
@@ -450,10 +471,15 @@ export function PlotlyChart({
       >
         <div
           ref={hostRef}
-          className={cn(
-            'h-full w-full transition-opacity duration-300',
-            state === 'ready' ? 'opacity-100' : 'opacity-0',
-          )}
+          // Keep this className CONSTANT. Plotly adds `js-plotly-plot` /
+          // `plotly` classes to the host and scopes its CSS (including
+          // `.modebar { position: absolute; top: 2px; right: 2px }`) to them.
+          // Re-rendering with a changing `opacity-*` class replaced the class
+          // attribute after `newPlot` and stripped Plotly's classes, which
+          // dropped the modebar styling (icons fell to the left as a plain
+          // block) and the plot classes. Opacity is an inline style instead.
+          className="h-full w-full transition-opacity duration-300"
+          style={{ opacity: state === 'ready' ? 1 : 0 }}
           data-testid="plotly-chart"
         />
         {(state === 'loading' || state === 'idle') && !showPicture && (
@@ -471,7 +497,7 @@ export function PlotlyChart({
             className="pointer-events-none absolute inset-0 h-full w-full object-contain"
           />
         )}
-        {state === 'unavailable' && (
+        {state === 'unavailable' && fallbackSrc && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-end p-1">
             <p className="rounded bg-background/70 px-1.5 py-0.5 text-[10px] text-muted-foreground/70">
               The interactive chart library is unavailable — showing the picture.

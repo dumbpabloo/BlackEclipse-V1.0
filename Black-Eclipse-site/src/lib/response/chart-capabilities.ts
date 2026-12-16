@@ -14,6 +14,11 @@ export const CHART_KINDS = new Set<ChartSpec['kind']>([
   'heatmap', 'candlestick', 'waterfall', 'radar', 'gauge', 'treemap', 'scene',
 ]);
 
+export const PYTHON_SIMPLE_KINDS = [
+  'line', 'area', 'bar', 'stackedBar', 'pie', 'donut', 'scatter', 'histogram',
+  'heatmap', 'candlestick', 'waterfall', 'radar', 'gauge', 'treemap',
+] as const;
+
 // Derived from the contract's own vocabulary so the two can never drift.
 export const CHART_MARKS = new Set<string>(CHART_MARK_TYPES);
 
@@ -45,6 +50,10 @@ export function chartSpecWarning(spec: ChartSpec): string | null {
           const missing = missingRegressionData(mark);
           if (missing) return `${missing} (panel ${panelIndex + 1})`;
         }
+        const coreMissing = missingCoreMarkData(mark);
+        if (coreMissing) return `${coreMissing} (panel ${panelIndex + 1})`;
+        const extendedMissing = missingExtendedMarkData(mark);
+        if (extendedMissing) return `${extendedMissing} (panel ${panelIndex + 1})`;
       }
     }
     return null;
@@ -68,6 +77,61 @@ export function chartSpecWarning(spec: ChartSpec): string | null {
     return (spec.matrix?.length ?? 0) > 0 ? null : 'a heatmap needs a matrix';
   }
   if ((spec.series?.length ?? 0) === 0) return `a ${spec.kind} chart needs at least one series`;
+  return null;
+}
+
+/** Missing data reasons for the simple 25 marks (named, never an empty chart). */
+function missingCoreMarkData(mark: ChartMark): string | null {
+  const type = String(mark.type);
+  const m = mark as unknown as Record<string, unknown>;
+  const values = (m.values ?? m.y ?? m.data) as unknown;
+  const labels = (m.labels ?? []) as unknown[];
+  if (['line', 'area', 'bar', 'scatter', 'ridge', 'stem', 'waterfall', 'label', 'density', 'ecdf'].includes(type)) {
+    if (!hasNumeric(values)) return `a ${type} mark needs numeric values`;
+    return null;
+  }
+  if (type === 'band') {
+    if (!hasNumeric(m.lower) || !hasNumeric(m.upper)) return 'a band mark needs lower and upper edges';
+    return null;
+  }
+  if (type === 'rule') {
+    if (!hasNumeric(m.y)) return 'a rule mark needs a numeric y value';
+    return null;
+  }
+  if (['box', 'violin', 'histogram'].includes(type)) {
+    if (!hasNumeric(m.values ?? m.y ?? m.data)) return `a ${type} mark needs values`;
+    return null;
+  }
+  if (type === 'errorbar') {
+    if (!hasNumeric(m.y) || !hasNumeric(m.lower) || !hasNumeric(m.upper)) return 'an errorbar mark needs y, lower and upper';
+    return null;
+  }
+  if (type === 'heatmap') {
+    if (!Array.isArray(m.matrix) || (m.matrix as unknown[]).length === 0) return 'a heatmap mark needs a matrix';
+    return null;
+  }
+  if (type === 'pie' || type === 'donut') {
+    if (!hasNumeric(m.values ?? m.y ?? m.data)) return `a ${type} mark needs values`;
+    return null;
+  }
+  if (type === 'candlestick') {
+    if (!Array.isArray(m.matrix) || (m.matrix as unknown[]).length === 0) return 'a candlestick mark needs OHLC matrix rows';
+    return null;
+  }
+  if (['treemap', 'sunburst'].includes(type)) {
+    if (!labels.length || !hasNumeric(m.values ?? m.y ?? m.data)) return `a ${type} mark needs labels and values`;
+    return null;
+  }
+  if (type === 'funnel') {
+    if (!hasNumeric(m.values ?? m.y ?? m.data)) return 'a funnel mark needs values';
+    return null;
+  }
+  if (type === 'sankey') {
+    if (!labels.length || !((m.sources as unknown[])?.length) || !((m.targets as unknown[])?.length) || !((m.weights as unknown[])?.length)) {
+      return 'a sankey mark needs labels, sources, targets and weights';
+    }
+    return null;
+  }
   return null;
 }
 
@@ -128,6 +192,70 @@ function missingRegressionData(mark: ChartMark): string | null {
   return null;
 }
 
+function hasNumeric(list: unknown): boolean {
+  if (!Array.isArray(list)) return false;
+  return list.some((value) => (typeof value === 'number' && Number.isFinite(value))
+    || (Array.isArray(value) && value.some((v) => typeof v === 'number' && Number.isFinite(v))));
+}
+
+/** Missing-data reasons for the extended Plotly primitives (generous but honest). */
+function missingExtendedMarkData(mark: ChartMark): string | null {
+  const type = String(mark.type);
+  const m = mark as unknown as Record<string, unknown>;
+  const values = (m.values ?? m.y ?? m.data) as unknown;
+  const labels = (m.labels ?? []) as unknown[];
+  const matrix = (m.matrix ?? []) as unknown[];
+  if (['icicle', 'funnelarea'].includes(type)) {
+    if (!labels.length || !hasNumeric(values)) return `a ${type} mark needs labels and values`;
+    return null;
+  }
+  if (type === 'venn') {
+    if (!labels.length || !hasNumeric(values)) return 'a venn mark needs labels and values';
+    return null;
+  }
+  if (['density', 'ecdf', 'streamgraph', 'carpet', 'densitymap', 'gantt', 'kpi'].includes(type)) {
+    if (!hasNumeric(values) && !((m.x as unknown[])?.length)) return `a ${type} mark needs values`;
+    return null;
+  }
+  if (['histogram2d', 'hexbin'].includes(type)) {
+    if (matrix.length || hasNumeric(m.x) || hasNumeric(m.y)) return null;
+    return `a ${type} mark needs x/y observations or a matrix`;
+  }
+  if (['contour', 'image', 'isosurface', 'volume', 'splom', 'parcoords', 'ternary', 'mesh3d'].includes(type)) {
+    if (matrix.length || hasNumeric(m.z)) return null;
+    return `a ${type} mark needs matrix or z data`;
+  }
+  if (type === 'choropleth') {
+    if (!labels.length || !(hasNumeric(values) || matrix.length)) return 'a choropleth mark needs labels and values';
+    return null;
+  }
+  if (type === 'scattergeo') {
+    if (!hasNumeric(m.x) || !hasNumeric(m.y)) return 'a scattergeo mark needs x and y coordinates';
+    return null;
+  }
+  if (type === 'quiver') {
+    if (!hasNumeric(m.x) || !hasNumeric(m.y) || !hasNumeric(m.lower) || !hasNumeric(m.upper)) {
+      return 'a quiver mark needs x, y, lower and upper';
+    }
+    return null;
+  }
+  if (type === 'barpolar') {
+    if (!hasNumeric(values)) return 'a barpolar mark needs values';
+    return null;
+  }
+  if (type === 'parcats') {
+    if (!labels.length && !matrix.length) return 'a parcats mark needs labels or matrix';
+    return null;
+  }
+  if (['chord', 'network'].includes(type)) {
+    if (!labels.length || !((m.sources as unknown[])?.length) || !((m.targets as unknown[])?.length)) {
+      return `a ${type} mark needs labels, sources and targets`;
+    }
+    return null;
+  }
+  return null;
+}
+
 /**
  * The drawability check for a raw block, before any data is fetched.
  *
@@ -140,6 +268,11 @@ export function chartBlockWarning(block: ChartBlock): string | null {
   // mapped spec exists, so the raw block is accepted here; the resolved spec is
   // checked by `chartSpecWarning` once the data arrives.
   if (block.dataSource || block.quant || block.ml) return null;
+  if (block.preset) {
+    const plan = chartBlockToSpec(block);
+    if (!plan) return `unknown Plotly chart preset "${block.preset}"`;
+    return chartSpecWarning(plan.spec);
+  }
   if (block.panels && block.panels.length > 0) {
     if (block.panels.every((panel) => panel.marks.length === 0)) return 'the chart has no marks to draw';
     for (const [panelIndex, panel] of block.panels.entries()) {

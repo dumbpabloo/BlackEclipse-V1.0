@@ -1,7 +1,7 @@
 ---
 title: Computer Use Engine
 status: Current
-last-verified: 2026-11-22
+last-verified: 2026-12-16
 ---
 
 # Computer Use Engine
@@ -202,6 +202,38 @@ workarounds:
 accessibility text (not a digest). `allow_coordinates` + `confirm_coordinates`
 are the documented override for a critical coordinate target, and both are now
 reachable from the schema.
+
+## Batched command stream (predictable multi-step work)
+
+`computer_use(action="batch", steps=[...], stop_on_failure=true)` runs up to **12
+ordered actions in one model call** for sequences that do not need a new visual
+decision between steps (for example focus/type → press Enter → wait). It is the
+bounded, safe precursor to realtime command streaming: the desktop prompt offers
+it for predictable sequences, while one-action turns remain the default when the
+UI may change unpredictably.
+
+- Each step is a normal `computer_use` action object (`{"action":"type",
+  "text":"...","capture_after":false}`), never a nested `batch`.
+- **Every step re-enters the same gate**: configured sandbox profile, computer
+  permission/approval, money guardrails, loop guard and action budget. A batch is
+  never pre-approved as a block; an approval request or refusal stops the batch
+  at that step and returns the results that already ran (fail-closed).
+- `stop_on_failure` defaults to true. A failed/`uncertain` step (verdict
+  `recapture`, etc.) is not treated as success and stops the batch; the tool
+  reports `status: ok | partial | failed | refused`, `completed/total`, per-step
+  results, and total `durationMs`.
+- Intermediate steps skip the extra post-action screenshot (`capture_after` forced
+  false unless explicitly set) so one batch pays for fewer captures; the final
+  step keeps its normal capture default. A fresh final screenshot is attached to
+  the result when the last executed step produced one.
+- Events: `computer.safety.started` / `computer.safety.finished` fire around
+  **each** gated action with `{sessionId, action, dryRun, outcome}`, plus
+  `computer.batch.started` / `computer.batch` for the batch itself. Telemetry
+  records `safetyChecks`, `safetyBlocks`, `batches`, `avgBatchSteps` and
+  `batchLatency`.
+- `computer_use(action="batch", steps=..., dry_run=true)` (or a per-step
+  `dry_run:true`, or global `computer_mode=dry_run`) describes every step without
+  input injection.
 
 ## Best-of-N (a brittle task, several rollouts)
 
@@ -439,11 +471,12 @@ OS). Isolated desktops are covered above. Remaining honest gaps:
 adversarial matrix), `test_computer_hardening.py` (the defects found by the
 production stress test — background child-control delivery, occlusion refusal,
 semantic verification, sensitive wiring, action allowlist, recovery plan,
-bounded `set_value`, cross-session snapshot ids, memory source) and
+bounded `set_value`, cross-session snapshot ids, memory source),
 `test_computer_state_of_art.py` (annotated SOM, media attachment, grounding
 coordinate scaling, the drag schema regression, loop guard, notes, expectation
 verification, recovery execution, clipboard honesty, wait_for, bounded image
-history).
+history) and `test_computer_batch.py` (batched command stream, per-step safety
+events, partial refusal reporting and batch telemetry).
 
 The **live stress rig** (`python/tests/computer_stress_rig.py`,
 `computer_stress_target.py`, `computer_stress_focus.py`) drives the REAL Windows

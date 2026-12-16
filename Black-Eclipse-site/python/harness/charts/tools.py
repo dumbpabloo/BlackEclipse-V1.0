@@ -27,6 +27,7 @@ from .render import (
 )
 from .service import register_chart_artifact, render_spec
 from .catalog import CHART_KINDS, MARK_ORDER
+from .plotly_catalog import RECIPE_BY_ID, recipe_spec
 from .spec import ChartSpec
 
 #: A mark value: a scalar, a missing reading, or an `[x, y]` pair. A pair is the
@@ -45,13 +46,22 @@ def chart_schema() -> dict[str, Any]:
         "properties": {
             "kind": {
                 "type": "string",
-                "enum": list(CHART_KINDS),
+                "enum": list(CHART_KINDS) + ["preset"],
                 "description": (
                     "What to draw: line, area, bar, stackedBar, pie, donut, scatter, histogram, "
-                    "heatmap, candlestick, waterfall, radar, gauge or treemap. Use `regression` "
+                    "heatmap, candlestick, waterfall, radar, gauge, treemap, scene, regression, or "
+                    "`preset` with `preset: \"<id>\"` for any of the 135 Plotly chart recipes "
+                    "(fetched from `GET /charts/kinds` or `GET /charts/catalog`). Use `regression` "
                     "with `points` (`[{x, y}, …]`) for a least-squares fit — the engine draws the "
                     "points and the line and prints R². Use `scene` with `panels` for anything "
                     "composed of marks: " + ", ".join(MARK_ORDER) + "."
+                ),
+            },
+            "preset": {
+                "type": "string",
+                "description": (
+                    "A Plotly chart catalogue recipe id (e.g. pareto, sankey, volcano-plot, "
+                    "yield-curve, ternary-plot). Use with `kind: \"preset\"`."
                 ),
             },
             "title": {"type": "string", "description": "A short title."},
@@ -337,6 +347,17 @@ async def python_chart(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any
         payload, regression_error = _regression_scene(payload)
         if regression_error is not None:
             return _refusal(CHART_SPEC_INVALID, regression_error)
+    preset = payload.pop("preset", None)
+    if preset is not None or str(payload.get("kind") or "").strip().lower() == "preset":
+        key = str(preset or "").strip().lower()
+        if not key or key not in RECIPE_BY_ID:
+            return _refusal(
+                CHART_SPEC_INVALID,
+                f"unknown Plotly chart preset {preset!r}; pass one of the 135 recipe ids from /charts/kinds",
+            )
+        base = recipe_spec(key)
+        base.update({k: v for k, v in payload.items() if k not in ("kind", "preset")})
+        payload = base
     try:
         spec = ChartSpec(**payload)
     except Exception as exc:  # noqa: BLE001 - a malformed spec is a refusal
