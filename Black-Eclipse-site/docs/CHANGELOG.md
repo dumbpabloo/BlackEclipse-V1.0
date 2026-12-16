@@ -4,6 +4,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 — one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-16
+
+- **feat(computer-use): batched command stream with per-step safety gates and observability.** Added `computer_use(action="batch", steps=[...], stop_on_failure=true)` (up to 12 ordered actions in one call): every step re-enters the same sandbox-profile, policy/approval, money-guardrail, loop and budget checks and is refused fail-closed on the first refusal/failure with per-step results (`status: ok|partial|failed|refused`, `completed/total`, `durationMs`); intermediate steps skip extra captures while a fresh final screenshot still attaches. Tools now emit `computer.safety.started`/`computer.safety.finished` around every gated action plus `computer.batch.started`/`computer.batch`; telemetry adds `safetyChecks`, `safetyBlocks`, `batches`, `avgBatchSteps` and `batchLatency`. Desktop-agent prompt now offers batch for predictable sequences; new `test_computer_batch.py` covers ordering, dry-run, partial refusal, validation and single-action safety events. docs updated: `docs/harness/computer-use.md`, `docs/CHANGELOG.md`.
+
 ## 2026-12-15
 
 - **style(chat): apply the airy soft shadow to graphite prompt bubbles.** `.chat-bubble-graphite` now uses the long, low downward neutral drop in both light (`0 1px 2px rgb(0 0 0 / 0.05), 0 18px 36px -24px rgb(0 0 0 / 0.18)`) and dark (`0 1px 2px rgb(0 0 0 / 0.20), 0 18px 40px -24px rgb(0 0 0 / 0.70)`) modes. no doc change — styling only.
