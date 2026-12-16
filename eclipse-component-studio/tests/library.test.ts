@@ -33,9 +33,19 @@ describe('library helpers', () => {
   it('dedupes by file::name and groups into the UI-system sections', () => {
     const all = buildLibrary(components);
     expect(all).toHaveLength(5 + buildMlChartEntries().length + buildPythonChartEntries().length);
+    expect(buildMlChartEntries()).toHaveLength(15);
+    expect(buildPythonChartEntries()).toHaveLength(12 + 14 + 25 + 135);
     expect(all.every((entry) => entry.key.includes('::'))).toBe(true);
     const groups = groupLibrary(all);
-    expect(groups.map(([name]) => name)).toEqual(['UI primitives', 'Dashboard & cards', 'Machine Learning Charts', 'Quant Charts', 'Python Chart Types']);
+    expect(groups.map(([name]) => name)).toEqual([
+      'UI primitives',
+      'Dashboard & cards',
+      'Machine Learning Charts',
+      'Quant Charts',
+      'Python Chart Types',
+      'Python Scene Marks',
+      'Plotly Chart Types',
+    ]);
     expect(groups.find(([name]) => name === 'UI primitives')?.[1].map((e) => e.name).sort()).toEqual(['Button', 'Label', 'TabBar']);
   });
 
@@ -94,6 +104,20 @@ describe('library helpers', () => {
       'area', 'bar', 'candlestick', 'donut', 'gauge', 'heatmap', 'histogram',
       'line', 'pie', 'radar', 'scatter', 'stackedBar', 'treemap', 'waterfall',
     ]);
+    const marks = filterLibrary(all, { query: '', section: 'Python Scene Marks', source: 'all', sort: 'name' });
+    expect(marks).toHaveLength(25);
+    expect(marks.every((entry) => entry.file === 'python/harness/charts/scene.py' && entry.mlScenarioId?.startsWith('python/marks/'))).toBe(true);
+    expect(marks.map((entry) => entry.mlFigure).sort()).toEqual([
+      'area', 'band', 'bar', 'box', 'candlestick', 'donut', 'errorbar', 'funnel',
+      'heatmap', 'histogram', 'label', 'line', 'pie', 'regression', 'ridge', 'rule',
+      'sankey', 'scatter', 'scatter3d', 'stem', 'sunburst', 'surface', 'treemap',
+      'violin', 'waterfall',
+    ]);
+    const plotly = filterLibrary(all, { query: '', section: 'Plotly Chart Types', source: 'all', sort: 'name' });
+    expect(plotly).toHaveLength(135);
+    expect(plotly.every((entry) => entry.file === 'python/harness/charts/plotly_catalog.py' && entry.mlScenarioId?.startsWith('plotly/charts/'))).toBe(true);
+    // Total Python chart cards: 15 ML + 12 Quant + 14 kinds + 25 marks + 135 Plotly recipes.
+    expect(ml.length + quant.length + kinds.length + marks.length + plotly.length).toBe(201);
     // Component contract filters do not mix the synthetic Python cards into component results.
     expect(filterLibrary(all, { query: '', section: 'Machine Learning Charts', source: 'open', sort: 'name' })).toHaveLength(0);
     expect(filterLibrary(all, { query: '', section: 'Charts', source: 'all', sort: 'name' }).every((entry) => !entry.mlFigure)).toBe(true);
