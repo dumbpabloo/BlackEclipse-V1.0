@@ -1,7 +1,7 @@
 ---
 title: Updates & Release Signing
 status: Current
-last-verified: 2026-12-10
+last-verified: 2026-12-16
 ---
 
 # Updates & Release Signing
@@ -87,6 +87,18 @@ The signed payload:
 Signing the exact payload bytes (rather than re-canonicalising JSON) removes all
 key-order/whitespace ambiguity: change one byte and verification fails.
 
+## Liveness vs update checking
+
+The desktop shell's watchdog probes the local app every 15 s with a 3 s HTTP
+read timeout. That probe must use `GET /api/health` (a local-only identity
+response with no network call). **Never use `/api/updates` as a liveness probe**:
+when its manifest cache is cold it can wait up to 20 s for GitHub, so a slow or
+offline update check used to count as three missed probes and replace a healthy
+app with the offline screen. `scripts/desktop-server.js` probes `/api/health`
+first for instance identity and only falls back to `/api/updates` for older
+builds that lack the health route (with a timeout matching the 20 s manifest
+fetch). `scripts/desktop-doctor.js` follows the same health-first order.
+
 ## File map
 
 | Concern | File |
@@ -103,6 +115,7 @@ key-order/whitespace ambiguity: change one byte and verification fails.
 | Sign a release manifest | `scripts/update-sign.js` (`npm run update:sign`) |
 | `black update` / `npm run update` | `scripts/update.js`, wired in `bin/black.js` |
 | Local status endpoint | `src/app/api/updates/route.ts` |
+| Cheap local identity/liveness endpoint (never fetches the manifest) | `src/app/api/health/route.ts` |
 | In-app notice | `src/components/layout/update-banner.tsx` (mounted in `src/app/layout.tsx`) |
 | Title-bar update button + panel | `src/components/layout/update-button.tsx` (mounted by `desktop-tab-bar.tsx`) |
 | Update status hook (shared) | `src/lib/updates/use-update-status.ts` |

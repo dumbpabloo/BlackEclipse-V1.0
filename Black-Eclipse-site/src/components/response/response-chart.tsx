@@ -213,7 +213,7 @@ export function ResponseChart({ block, height = 260, className, focusable = true
           {/* The LIVE chart: vector, zoomable, pannable. */}
           <PlotlyChart
             figure={state.chart}
-            fallbackSrc={state.chart ? null : state.src}
+            fallbackSrc={state.src}
             preserveColors
             height={
               focused
@@ -234,6 +234,12 @@ export function ResponseChart({ block, height = 260, className, focusable = true
             <p className="text-[10px] text-muted-foreground/60">
               {block.quant.caption
                 || `Computed by the quant engine from ${block.quant.experimentId} · ${block.quant.figure}`}
+            </p>
+          )}
+          {block.ml && (
+            <p className="text-[10px] text-muted-foreground/60">
+              {block.ml.caption
+                || `Computed by the ML figure kit from ${block.ml.runId} · ${block.ml.figure}`}
             </p>
           )}
         </div>

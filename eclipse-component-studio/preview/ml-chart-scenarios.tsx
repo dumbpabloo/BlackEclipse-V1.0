@@ -23,7 +23,11 @@ export function MlChartScenario({ definition }: { definition: MlChartDefinition 
       ? 'Preview fixture · Python Quant Figure Kit · not live backtest data'
       : definition.task === 'chart-kind'
         ? 'Preview fixture · Python chart engine kind · synthetic values'
-        : 'Preview fixture · Python ML Figure Kit · not live model data';
+        : definition.task === 'scene-mark'
+          ? 'Preview fixture · Python scene mark · synthetic values'
+          : definition.task === 'plotly-recipe'
+            ? 'Preview fixture · Plotly chart catalogue · synthetic values'
+            : 'Preview fixture · Python ML Figure Kit · not live model data';
 
   if (isThumb) {
     // Gallery thumbnail: the graph alone, sized to fit the 560×350 capture card.

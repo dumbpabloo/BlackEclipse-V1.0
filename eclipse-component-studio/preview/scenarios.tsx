@@ -20,7 +20,12 @@ import {
   StatTile,
 } from '@/components/screens/dashboard/home-primitives';
 import { ML_CHART_DEFINITIONS } from '../shared/ml-charts';
-import { PYTHON_CHART_KIND_DEFINITIONS, QUANT_CHART_DEFINITIONS } from '../shared/python-charts';
+import {
+  PYTHON_CHART_KIND_DEFINITIONS,
+  PYTHON_SCENE_MARK_DEFINITIONS,
+  QUANT_CHART_DEFINITIONS,
+} from '../shared/python-charts';
+import { PLOTLY_CHART_DEFINITIONS } from '../shared/plotly-charts';
 import { MlChartScenario } from './ml-chart-scenarios';
 
 function ScenarioHeader({ title, note }: { title: string; note: string }) {
@@ -292,7 +297,13 @@ export const SCENARIO_COMPONENTS: Record<string, React.ComponentType> = {
   'primitives/cards-tabs': CardsAndTabs,
   'primitives/inputs': InputsAndActions,
   ...Object.fromEntries(
-    [...ML_CHART_DEFINITIONS, ...QUANT_CHART_DEFINITIONS, ...PYTHON_CHART_KIND_DEFINITIONS].map((definition) => [
+    [
+      ...ML_CHART_DEFINITIONS,
+      ...QUANT_CHART_DEFINITIONS,
+      ...PYTHON_CHART_KIND_DEFINITIONS,
+      ...PYTHON_SCENE_MARK_DEFINITIONS,
+      ...PLOTLY_CHART_DEFINITIONS,
+    ].map((definition) => [
       definition.scenarioId,
       function MlChartScenarioRoute() {
         return <MlChartScenario definition={definition} />;

@@ -31,6 +31,11 @@ MARK_ORDER: tuple[str, ...] = (
     "histogram", "errorbar", "heatmap", "pie", "donut", "candlestick",
     "waterfall", "ridge", "stem", "treemap", "sunburst", "funnel", "sankey",
     "scatter3d", "surface", "regression",
+    "icicle", "funnelarea", "venn", "density", "ecdf", "histogram2d",
+    "contour", "hexbin", "splom", "parcoords", "gantt", "streamgraph",
+    "image", "isosurface", "volume", "choropleth", "scattergeo",
+    "densitymap", "quiver", "barpolar", "parcats", "chord", "network",
+    "carpet", "ternary", "mesh3d", "kpi",
 )
 assert set(MARK_ORDER) == set(MARK_TYPES), "catalog marks drifted from scene.MARK_TYPES"
 
@@ -61,6 +66,33 @@ MARK_REQUIREMENTS: dict[str, str] = {
     "scatter3d": "`x`, `y` and `z`",
     "surface": "`matrix` (or `x` + `y` + flat row-major `z`)",
     "regression": "numeric `[x, y]` points (`x` and `y`, or pairs)",
+    "icicle": "`labels`, `parents`, `values` (hierarchy)",
+    "funnelarea": "`labels` and `values`",
+    "venn": "set `labels` and `values`",
+    "density": "`y` density values (optional `x`)",
+    "ecdf": "`y` values to accumulate",
+    "histogram2d": "`x` and `y` observations (or `matrix`)",
+    "contour": "`matrix` z grid",
+    "hexbin": "`x` and `y` observations (or `matrix`)",
+    "splom": "`matrix` columns (or `x`/`y` series)",
+    "parcoords": "`matrix` columns",
+    "gantt": "task `y` durations and optional `lower` starts",
+    "streamgraph": "`y` values (stacked area recipe)",
+    "image": "`matrix` pixel/value grid",
+    "isosurface": "`matrix` scalar field",
+    "volume": "`matrix` volume field",
+    "choropleth": "region `labels` and `values`",
+    "scattergeo": "longitude `x` and latitude `y`",
+    "densitymap": "longitude `x`, latitude `y` and optional `values`",
+    "quiver": "`x`, `y`, `lower` (dx), `upper` (dy)",
+    "barpolar": "radial `values` and optional `labels`",
+    "parcats": "dimension `labels` or `matrix` columns",
+    "chord": "node `labels`, `sources`, `targets`, optional `weights`",
+    "network": "node `labels`, `sources`, `targets`, optional `weights`",
+    "carpet": "`x` and `y` surface coordinates",
+    "ternary": "`matrix` rows [a, b, c]",
+    "mesh3d": "`matrix` or `z` grid",
+    "kpi": "a numeric `value` in `y`",
 }
 
 #: A tiny human description per simple kind.
@@ -137,8 +169,17 @@ def chart_guide_text() -> str:
         "`ml: {runId, figure}`; computed quant `quant: {experimentId, figure}`. A figure is always "
         "`computed`, never evidence. Missing data is refused with a named reason — never draw an "
         "empty chart.\n"
-        "- Mark data: " + "; ".join(f"{name}: {MARK_REQUIREMENTS[name]}" for name in MARK_ORDER) + "."
+        "- Mark data: " + "; ".join(f"{name}: {MARK_REQUIREMENTS[name]}" for name in MARK_ORDER) + ".\n"
+        "- 135 ready-made Plotly chart recipes (bar, pareto, treemap, volcano-plot, yield-curve, "
+        "ternary-plot, sankey, network-graph, …) are accepted as `kind: \"preset\"` + "
+        "`preset: \"<id>\"`; `GET /charts/kinds` returns the full recipe list."
     )
+
+
+def plotly_catalog_payload() -> dict[str, Any]:
+    from .plotly_catalog import catalog_payload  # noqa: PLC0415
+
+    return catalog_payload()
 
 
 __all__ = [
