@@ -230,8 +230,11 @@ fn install_offline_guard(app: &AppHandle, win: &WebviewWindow) {
 ///
 /// A TCP connect alone is not enough: a hung event loop still accepts the
 /// socket. The status line is read with a timeout, and only 2xx/3xx counts.
-/// `/api/updates` is the same identity endpoint the bootstrap uses, so the
-/// probe cannot disagree with startup about what "alive" means.
+/// `/api/health` is a local-only, no-network identity route. Do NOT probe
+/// `/api/updates` here: that route may fetch the remote signed manifest for up
+/// to 20 s on a cold cache, far beyond this 3 s read timeout, so a slow GitHub
+/// response used to trip three watchdog misses and replace a healthy app with
+/// the offline screen.
 fn probe_app_health() -> bool {
     probe_app_health_at(app_port())
 }
@@ -245,7 +248,7 @@ fn probe_app_health_at(port: u16) -> bool {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
     let request = format!(
-        "GET /api/updates HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+        "GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
     );
     if stream.write_all(request.as_bytes()).is_err() {
         return false;
@@ -316,7 +319,7 @@ fn start_watchdog(app: &AppHandle) {
             show_offline_screen(
                 &handle,
                 OfflineReason::LocalService,
-                "watchdog: app did not answer /api/updates",
+                "watchdog: app did not answer /api/health",
             );
             emit_status(
                 &handle,
@@ -2991,15 +2994,23 @@ mod navigation_tests {
 
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
         let port = listener.local_addr().expect("addr").port();
+        let (tx, rx) = std::sync::mpsc::channel();
         let server = std::thread::spawn(move || {
             if let Ok((mut socket, _)) = listener.accept() {
                 let mut buf = [0u8; 256];
-                let _ = socket.read(&mut buf);
+                let n = socket.read(&mut buf).unwrap_or(0);
+                let request = String::from_utf8_lossy(&buf[..n]).to_string();
+                let _ = tx.send(request);
                 let _ = socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
             }
         });
         assert!(probe_app_health_at(port));
         server.join().expect("server thread");
+        let request = rx.recv().expect("captured request");
+        assert!(
+            request.starts_with("GET /api/health "),
+            "watchdog must probe the cheap health route, not /api/updates: {request}"
+        );
 
         // Nothing is listening on this port any more.
         assert!(!probe_app_health_at(port));
