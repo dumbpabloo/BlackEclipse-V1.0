@@ -40,6 +40,39 @@ def test_the_figure_has_NO_background():
     layout = _figure(spec)["layout"]
     assert layout["paper_bgcolor"] == "rgba(0,0,0,0)"
     assert layout["plot_bgcolor"] == "rgba(0,0,0,0)"
+    assert layout["modebar"]["bgcolor"] == "rgba(0,0,0,0)"
+
+
+def test_a_heatmap_labels_cells_with_values_and_gaps():
+    spec = ChartSpec(
+        kind="heatmap",
+        matrix=[[1.4, -2.2], [0.05, 3.0]],
+        row_labels=["2024", "2025"],
+        col_labels=["Jan", "Feb"],
+    )
+    figure = _figure(spec)
+    trace = figure["data"][0]
+    assert trace["xgap"] == 2 and trace["ygap"] == 2
+    cells = figure["layout"]["annotations"]
+    assert [cell["text"] for cell in cells] == ["1.4", "-2.2", "0.1", "3.0"]
+    # Strong values get light ink; near-zero values get dark ink.
+    assert cells[0]["font"]["color"] != cells[2]["font"]["color"]
+    # String labels are a category axis: annotations use integer positions.
+    assert cells[0]["x"] == 0 and cells[0]["y"] == 0
+
+
+def test_a_numeric_heatmap_uses_numeric_annotation_positions():
+    spec = ChartSpec(
+        kind="scene",
+        panels=[{"marks": [{
+            "type": "heatmap",
+            "matrix": [[1.0, 2.0], [3.0, 4.0]],
+            "col_labels": ["0.001", "0.010"],
+            "row_labels": ["0.5", "1.5"],
+        }]}],
+    )
+    cells = _figure(spec)["layout"]["annotations"]
+    assert cells[0]["x"] == 0.001 and cells[0]["y"] == 0.5
 
 
 def test_a_candlestick_keeps_its_ohlc():

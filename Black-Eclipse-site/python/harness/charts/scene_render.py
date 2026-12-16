@@ -70,6 +70,7 @@ def panel_categories(panel: ChartPanel) -> list[str]:
 
 
 def _x_series(mark: ChartMark, categories: Optional[list[str]] = None) -> list[float]:
+    values_count = len(mark.y or mark.data or mark.values or [])
     if mark.x:
         out: list[float] = []
         for value in mark.x:
@@ -86,8 +87,13 @@ def _x_series(mark: ChartMark, categories: Optional[list[str]] = None) -> list[f
                     out.append(float(value))
                 except (TypeError, ValueError):
                     out.append(float("nan"))
+        if values_count:
+            if len(out) > values_count:
+                out = out[:values_count]
+            elif len(out) < values_count:
+                out = out + [float(i) for i in range(len(out), values_count)]
         return out
-    return [float(i) for i in range(len(mark.y or mark.values))]
+    return [float(i) for i in range(values_count)]
 
 
 def _color(mark: ChartMark, theme: ChartTheme, index: int) -> str:
@@ -352,6 +358,24 @@ def draw_mark(ax: Any, mark: ChartMark, theme: ChartTheme, index: int, panel: Ch
             ax.figure.colorbar(image, ax=ax, fraction=0.046, pad=0.03)
         except Exception:  # noqa: BLE001
             pass
+        numeric = [
+            float(v) for row in mark.matrix for v in row
+            if isinstance(v, (int, float)) and abs(float(v)) != float("inf")
+        ]
+        max_abs = max((abs(v) for v in numeric), default=0.0)
+        if numeric and len(mark.matrix) * len(mark.matrix[0]) <= 240:
+            fmt = "{:,.0f}" if max_abs >= 100 else ("{:.1f}" if max_abs >= 1 else ("{:.2f}" if max_abs >= 0.01 else "{:.3g}"))
+            for row_index, row in enumerate(mark.matrix):
+                for col_index, value in enumerate(row):
+                    if not isinstance(value, (int, float)) or abs(float(value)) == float("inf"):
+                        continue
+                    number = float(value)
+                    intensity = abs(number) / max_abs if max_abs else 0.0
+                    ax.text(
+                        col_index, row_index, fmt.format(number),
+                        ha="center", va="center", fontsize=7,
+                        color="#f8fafc" if intensity >= 0.45 else "#0f172a",
+                    )
         if mark.row_labels:
             ax.set_yticks(range(len(mark.row_labels)))
             ax.set_yticklabels(mark.row_labels)
@@ -633,6 +657,256 @@ def draw_mark(ax: Any, mark: ChartMark, theme: ChartTheme, index: int, panel: Ch
                     color=color, alpha=0.28, linewidth=max(1.0, thickness * 140))
         ax.set_xlim(0, 1)
         ax.set_ylim(0, 1)
+        ax.axis("off")
+        return
+
+    # ── Extended Plotly-135 primitives (honest matplotlib fallback) ─────────
+    if mark.type in ("icicle", "funnelarea"):
+        from matplotlib.patches import Rectangle  # noqa: PLC0415
+
+        labels = list(mark.labels or [])
+        vals = [max(0.0, v) for v in (mark.values or _values(mark))]
+        if not vals:
+            return
+        total = sum(vals) or 1.0
+        cursor = 0.0
+        for i, val in enumerate(vals):
+            width = val / total
+            fill = color if i == 0 else theme.series_color(i)
+            ax.add_patch(Rectangle((cursor + 0.003, 0.1), max(width - 0.006, 0.0), 0.8,
+                                   facecolor=fill, alpha=0.8, edgecolor="none"))
+            if width > 0.06:
+                ax.text(cursor + width / 2, 0.5, labels[i] if i < len(labels) else str(i + 1),
+                        ha="center", va="center", color="#0b0b0d", fontsize=7, clip_on=True)
+            cursor += width
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.axis("off")
+        return
+
+    if mark.type == "venn":
+        from matplotlib.patches import Circle  # noqa: PLC0415
+
+        labels = list(mark.labels or [])
+        vals = [max(1.0, v) for v in (mark.values or _values(mark))]
+        offsets = [(-0.35, 0.0), (0.35, 0.0), (0.0, 0.45)]
+        for i, val in enumerate(vals[:3]):
+            ox, oy = offsets[i]
+            ax.add_patch(Circle((ox, oy), 0.45 + 0.04 * val / max(vals), color=theme.series_color(i),
+                                alpha=0.35, edgecolor=theme.series_color(i)))
+            if i < len(labels):
+                ax.text(ox, oy, labels[i], ha="center", va="center", color=theme.ink, fontsize=9)
+        ax.set_xlim(-1, 1)
+        ax.set_ylim(-0.8, 1.1)
+        ax.set_aspect("equal")
+        ax.axis("off")
+        return
+
+    if mark.type in ("density", "ecdf"):
+        ys = _values(mark)
+        if not ys:
+            return
+        if mark.type == "ecdf":
+            ordered = sorted(ys)
+            xs = ordered
+            ys = [(i + 1) / len(ordered) for i in range(len(ordered))]
+            ax.step(xs, ys, where="post", color=color, linewidth=1.6)
+        else:
+            xs = _x_series(mark, categories)
+            ax.plot(xs, ys, color=color, alpha=alpha, linewidth=width or 1.6)
+            if len(ys) > 1:
+                ax.fill_between(xs[:len(ys)], ys, alpha=0.18 * alpha, color=color)
+        return
+
+    if mark.type in ("histogram2d", "hexbin"):
+        try:
+            import numpy as np  # noqa: PLC0415
+            import matplotlib.pyplot as plt  # noqa: F401, PLC0415
+        except Exception:  # noqa: BLE001
+            return
+        if mark.matrix:
+            ax.imshow(np.asarray(mark.matrix, dtype=float), cmap="viridis", aspect="auto")
+            return
+        xs = [float(v) for v in (mark.x or []) if isinstance(v, (int, float))]
+        ys = _values(mark)
+        count = min(len(xs), len(ys))
+        if count:
+            if mark.type == "hexbin":
+                ax.hexbin(xs[:count], ys[:count], gridsize=12, cmap="viridis")
+            else:
+                ax.hist2d(xs[:count], ys[:count], bins=10, cmap="viridis")
+        return
+
+    if mark.type in ("contour", "image", "isosurface", "volume"):
+        try:
+            import numpy as np  # noqa: PLC0415
+        except Exception:  # noqa: BLE001
+            return
+        matrix = mark.matrix or []
+        if not matrix:
+            if mark.z:
+                side = max(2, int(len(mark.z) ** 0.5))
+                vals = [float(v) if v is not None else 0.0 for v in mark.z]
+                while len(vals) < side * side:
+                    vals.append(0.0)
+                matrix = [vals[i * side:(i + 1) * side] for i in range(side)]
+        if not matrix:
+            return
+        z = np.asarray(matrix, dtype=float)
+        if mark.type == "contour":
+            ax.contour(z, cmap="coolwarm")
+        elif mark.type in ("isosurface", "volume") and hasattr(ax, "plot_surface"):
+            gx, gy = np.meshgrid(np.arange(z.shape[1]), np.arange(z.shape[0]))
+            ax.plot_surface(gx, gy, z, cmap="viridis")
+        else:
+            ax.imshow(z, cmap="viridis" if mark.type == "image" else "coolwarm", aspect="auto")
+        return
+
+    if mark.type in ("splom", "parcoords", "parcats"):
+        try:
+            import numpy as np  # noqa: PLC0415
+        except Exception:  # noqa: BLE001
+            return
+        matrix = mark.matrix or []
+        if not matrix:
+            vals = _values(mark)
+            if vals:
+                matrix = [[v] for v in vals]
+        if not matrix:
+            return
+        cols = list(zip(*matrix)) if matrix else []
+        if mark.type == "splom":
+            if len(cols) >= 2:
+                ax.scatter(cols[0], cols[1], color=color, s=18, alpha=0.85)
+        else:
+            transposed = cols if mark.type == "parcoords" else [[row[i] if i < len(row) else 0 for i in range(max(len(r) for r in matrix))] for row in matrix[:8]]
+            for i, row in enumerate(transposed[:10]):
+                ax.plot(range(len(row)), row, color=theme.series_color(i), alpha=0.65, linewidth=1.2)
+        return
+
+    if mark.type == "gantt":
+        ys = _values(mark)
+        if not ys:
+            return
+        starts = [float(v) if v is not None else 0.0 for v in (mark.lower or [0.0] * len(ys))]
+        labels = list(mark.labels or [])
+        for i, (start, dur) in enumerate(zip(starts, ys)):
+            ax.barh(i, dur, left=start, height=0.6, color=theme.series_color(i), alpha=0.8)
+            if i < len(labels):
+                ax.text(start + dur / 2, i, labels[i], ha="center", va="center", color="#0b0b0d", fontsize=7)
+        return
+
+    if mark.type == "streamgraph":
+        ys = _values(mark)
+        if not ys:
+            return
+        xs = _x_series(mark, categories)
+        ax.fill_between(xs[:len(ys)], ys, alpha=0.5 * alpha, color=color)
+        ax.plot(xs[:len(ys)], ys, color=color, linewidth=1.2)
+        return
+
+    if mark.type in ("choropleth", "scattergeo", "densitymap"):
+        flat = _values(mark) or [float(v) for v in (mark.values or []) if isinstance(v, (int, float))]
+        labels = list(mark.labels or [])
+        has_geo = bool(mark.x and mark.y and mark.type in ("scattergeo", "densitymap"))
+        if flat and not has_geo:
+            xs = list(range(len(flat)))
+            ax.bar(xs, flat, color=color, alpha=0.78)
+            if labels:
+                shown = min(len(labels), len(flat))
+                step = max(1, shown // 8)
+                ax.set_xticks(xs[:shown][::step])
+                ax.set_xticklabels(labels[:shown][::step], rotation=35, ha="right")
+        else:
+            xs = [float(v) for v in (mark.x or []) if isinstance(v, (int, float))]
+            ys = [float(v) for v in (mark.y or []) if isinstance(v, (int, float))]
+            count = min(len(xs), len(ys))
+            if count:
+                ax.scatter(xs[:count], ys[:count], color=color, s=28, alpha=0.8)
+                ax.set_xlim(min(xs[:count]) - 1, max(xs[:count]) + 1)
+                ax.set_ylim(min(ys[:count]) - 1, max(ys[:count]) + 1)
+        return
+
+    if mark.type == "quiver":
+        ys = _series(mark)
+        xs = _x_series(mark, categories)
+        dx = [float(v) if v is not None else 0.0 for v in (mark.lower or [])]
+        dy = [float(v) if v is not None else 0.0 for v in (mark.upper or [])]
+        count = min(len(xs), len(ys), len(dx), len(dy))
+        if count:
+            ax.quiver(xs[:count], ys[:count], dx[:count], dy[:count], color=color)
+        return
+
+    if mark.type == "barpolar":
+        vals = _values(mark) or [float(v) for v in (mark.values or []) if isinstance(v, (int, float))]
+        if vals:
+            labels = list(mark.labels or [])
+            ax.bar(range(len(vals)), vals, color=color, alpha=0.8)
+            if labels:
+                ax.set_xticks(range(len(labels)))
+                ax.set_xticklabels(labels, rotation=35, ha="right")
+        return
+
+    if mark.type in ("chord", "network"):
+        import math as _math
+
+        labels = list(mark.labels or [])
+        n = max(1, len(labels))
+        positions = {
+            i: (0.5 + 0.38 * _math.cos(2 * _math.pi * i / n),
+                0.5 + 0.38 * _math.sin(2 * _math.pi * i / n))
+            for i in range(n)
+        }
+        for s, t in zip(mark.sources or [], mark.targets or []):
+            if s in positions and t in positions:
+                ax.plot([positions[s][0], positions[t][0]], [positions[s][1], positions[t][1]],
+                        color=color, alpha=0.3, linewidth=1.0)
+        for i, (px, py) in positions.items():
+            ax.scatter([px], [py], s=160, color=theme.series_color(i), zorder=3)
+            ax.text(px, py, labels[i] if i < len(labels) else str(i + 1),
+                    ha="center", va="center", color="#0b0b0d", fontsize=7, zorder=4)
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.axis("off")
+        return
+
+    if mark.type == "carpet":
+        ys = _series(mark)
+        xs = _x_series(mark, categories)
+        if ys:
+            ax.plot(xs[:len(ys)], ys, color=color, linewidth=1.4)
+        return
+
+    if mark.type == "ternary":
+        matrix = mark.matrix or []
+        if matrix:
+            a = [row[0] if len(row) > 0 else 0 for row in matrix]
+            b = [row[1] if len(row) > 1 else 0 for row in matrix]
+            ax.scatter(a, b, color=color, s=24)
+            ax.set_xlabel("a")
+            ax.set_ylabel("b")
+        return
+
+    if mark.type == "mesh3d":
+        if hasattr(ax, "plot_surface"):
+            try:
+                import numpy as np  # noqa: PLC0415
+            except Exception:  # noqa: BLE001
+                return
+            matrix = mark.matrix or []
+            if matrix:
+                z = np.asarray(matrix, dtype=float)
+                gx, gy = np.meshgrid(np.arange(z.shape[1]), np.arange(z.shape[0]))
+                ax.plot_surface(gx, gy, z, color=color, alpha=alpha)
+        return
+
+    if mark.type == "kpi":
+        vals = _values(mark) or [float(v) for v in (mark.values or []) if isinstance(v, (int, float))]
+        if vals:
+            ax.text(0.5, 0.55, f"{vals[0]:,.4g}", ha="center", va="center",
+                    transform=ax.transAxes, color=theme.ink, fontsize=26, fontweight="bold")
+            ax.text(0.5, 0.34, mark.label or mark.name or "", ha="center", va="center",
+                    transform=ax.transAxes, color=theme.muted, fontsize=10)
         ax.axis("off")
         return
 

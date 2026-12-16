@@ -14,6 +14,7 @@ frosted surface without hiding the frost.
 from __future__ import annotations
 
 import json
+import math
 from typing import Any, Optional
 
 from .regression import linear_fit
@@ -47,6 +48,91 @@ def _dash(style: Optional[str]) -> Optional[str]:
 def _heat_scale(theme: ChartTheme) -> str:
     """Use authentic Plotly scientific RdBu colorscale for heatmaps/contours."""
     return "RdBu"
+
+
+def _heatmap_positions(labels: Optional[list[Any]], count: int) -> list[Any]:
+    """Coordinates matching the heatmap trace's own axis type.
+
+    Numeric axes (scene heatmaps coerce numeric labels to floats) use the
+    numbers; category axes (string labels) use the integer positions. Using the
+    category NAME in an annotation is parsed as a number by Plotly and blows up
+    the y range, so indices are required there.
+    """
+    if not labels:
+        return list(range(count))
+    values = list(labels)
+    if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values):
+        return values
+    return list(range(len(values)))
+
+
+def _heatmap_cell_annotations(
+    matrix: Optional[list[list[Any]]],
+    x_values: Optional[list[Any]] = None,
+    y_values: Optional[list[Any]] = None,
+) -> list[dict[str, Any]]:
+    """Cell labels for a readable heatmap: value text + contrast-aware ink.
+
+    Plotly's heatmap textfont colour is a single colour, so per-cell contrast
+    is expressed with layout annotations (which accept a colour each). Dense
+    matrices (more than 240 cells) stay unlabelled so the cells remain
+    readable; normal business heatmaps (months × years, correlation grids) get
+    their values printed. RdBu's midpoint is pale, so near-zero cells take dark
+    ink and strong cells take light ink.
+    """
+    rows = matrix or []
+    if not rows:
+        return []
+    cols = len(rows[0]) if isinstance(rows[0], (list, tuple)) else 0
+    if cols == 0 or any(not isinstance(row, (list, tuple)) or len(row) != cols for row in rows):
+        return []
+    if len(rows) * cols > 240:
+        return []
+    numeric = [
+        float(v)
+        for row in rows for v in row
+        if isinstance(v, (int, float, bool)) and math.isfinite(float(v))
+    ]
+    if not numeric:
+        return []
+    max_abs = max((abs(v) for v in numeric), default=0.0)
+    if max_abs == 0:
+        fmt = "{:.1f}"
+    elif max_abs >= 100:
+        fmt = "{:,.0f}"
+    elif max_abs >= 1:
+        fmt = "{:.1f}"
+    elif max_abs >= 0.01:
+        fmt = "{:.2f}"
+    else:
+        fmt = "{:.3g}"
+
+    xs = _heatmap_positions(x_values, cols)
+    ys = _heatmap_positions(y_values, len(rows))
+    size = 10 if cols <= 16 else (8 if cols <= 24 else 6)
+    annotations: list[dict[str, Any]] = []
+    for row_index, row in enumerate(rows):
+        for col_index, value in enumerate(row):
+            if not isinstance(value, (int, float, bool)) or not math.isfinite(float(value)):
+                continue
+            number = float(value)
+            intensity = abs(number) / max_abs if max_abs else 0.0
+            annotations.append({
+                "x": xs[col_index] if col_index < len(xs) else col_index,
+                "y": ys[row_index] if row_index < len(ys) else row_index,
+                "xref": "x",
+                "yref": "y",
+                "text": fmt.format(number),
+                "showarrow": False,
+                "align": "center",
+                "valign": "middle",
+                "font": {
+                    "size": size,
+                    "family": "ui-monospace, SFMono-Regular, Menlo, monospace",
+                    "color": "#f8fafc" if intensity >= 0.45 else "#0f172a",
+                },
+            })
+    return annotations
 
 
 def _maybe_numeric_axis(labels: Optional[list[Any]]) -> Optional[list[Any]]:
@@ -130,6 +216,15 @@ def _base_layout(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
             "bgcolor": "rgba(18,18,20,0.92)",
             "bordercolor": "rgba(255,255,255,0.14)",
             "font": {"color": INK, "size": 12},
+        },
+        # Plotly derives a default modebar background from `paper_bgcolor` at
+        # 50% opacity. With a transparent paper that becomes a translucent
+        # black strip behind the hover toolbar on top of the chart — remove it
+        # explicitly and keep the icons legible on the frosted surface.
+        "modebar": {
+            "bgcolor": "rgba(0,0,0,0)",
+            "color": "rgba(229,231,235,0.55)",
+            "activecolor": INK,
         },
         # A point cloud (a scatter, a regression, a bubble chart) is read
         # point-by-point: "x unified" would fuse every point at that x into one
@@ -328,7 +423,7 @@ def _mark_traces(
             "error_y": {
                 "type": "data", "symmetric": False,
                 "arrayminus": [max(0.0, (ys[i] or 0.0) - (lower[i] or 0.0)) for i in range(count)],
-                "arrayplus": [max(0.0, (upper[i] or 0.0) - (ys[i] or 0.0)) for i in range(count)],
+                "array": [max(0.0, (upper[i] or 0.0) - (ys[i] or 0.0)) for i in range(count)],
             },
         })
         return traces
@@ -343,6 +438,8 @@ def _mark_traces(
             "colorscale": _heat_scale(theme),
             "opacity": mark.alpha if mark.alpha is not None else 0.9,
             "hoverongaps": False,
+            "xgap": 2,
+            "ygap": 2,
         })
         return traces
 
@@ -442,10 +539,21 @@ def _mark_traces(
     if mark.type == "sankey":
         traces.append({
             "type": "sankey", "name": name,
-            "labels": mark.labels or [],
-            "source": mark.sources or [], "target": mark.targets or [], "value": mark.weights or [],
+            "node": {"label": mark.labels or []},
+            "link": {
+                "source": mark.sources or [],
+                "target": mark.targets or [],
+                "value": mark.weights or [],
+            },
         })
         return traces
+
+    from .plotly_extended import extended_mark_traces
+
+    extended = extended_mark_traces(mark, theme, index, color, name)
+    if extended is not None:
+        return extended
+    return traces
 
     return traces
 
@@ -548,6 +656,7 @@ def _simple_traces(spec: ChartSpec, theme: ChartTheme) -> list[dict[str, Any]]:
             "type": "heatmap", "z": spec.matrix or [],
             "x": spec.col_labels or None, "y": spec.row_labels or None,
             "colorscale": _heat_scale(theme), "hoverongaps": False,
+            "xgap": 2, "ygap": 2,
         })
         return traces
 
@@ -730,7 +839,12 @@ def _scene3d_layout(spec: ChartSpec) -> dict[str, Any]:
     }
 
 
-_DOMAIN_TRACES = frozenset({"pie", "sunburst", "treemap", "funnel", "sankey", "indicator"})
+_DOMAIN_TRACES = frozenset({
+    "pie", "sunburst", "treemap", "icicle", "funnel", "funnelarea",
+    "sankey", "indicator", "parcoords", "parcats", "splom",
+})
+_GEO_TRACES = frozenset({"choropleth", "scattergeo", "densitymapbox"})
+_POLAR_TRACES = frozenset({"scatterpolar", "barpolar"})
 
 
 def _apply_special_layout(
@@ -738,9 +852,9 @@ def _apply_special_layout(
     traces: list[dict[str, Any]],
     spec: ChartSpec,
 ) -> dict[str, Any]:
-    """Give domain, polar and 3D figures the layout their trace type expects."""
+    """Give domain, geo, polar and 3D figures the layout their trace type expects."""
     types = {str(trace.get("type") or "") for trace in traces}
-    if types & {"scatter3d", "surface"}:
+    if types & {"scatter3d", "surface", "mesh3d", "isosurface", "volume"}:
         layout.pop("xaxis", None)
         layout.pop("yaxis", None)
         layout.update(_scene3d_layout(spec))
@@ -754,7 +868,21 @@ def _apply_special_layout(
             "b": 16,
         }
         return layout
-    if types == {"scatterpolar"}:
+    if types and types <= _GEO_TRACES:
+        layout.pop("xaxis", None)
+        layout.pop("yaxis", None)
+        layout["geo"] = {
+            "bgcolor": "rgba(0,0,0,0)",
+            "showland": True,
+            "landcolor": "#1e293b",
+            "showocean": True,
+            "oceancolor": "#0f172a",
+            "showcoastlines": True,
+            "coastlinecolor": "#475569",
+            "projection": {"type": "natural earth"},
+        }
+        return layout
+    if types and types <= _POLAR_TRACES:
         layout.pop("xaxis", None)
         layout.pop("yaxis", None)
         layout["polar"] = {
@@ -770,6 +898,16 @@ def _apply_special_layout(
                 "linecolor": GRID,
                 "tickfont": {"color": INK, "size": 11},
             },
+        }
+        return layout
+    if "scatterternary" in types:
+        layout.pop("xaxis", None)
+        layout.pop("yaxis", None)
+        layout["ternary"] = {
+            "bgcolor": "rgba(0,0,0,0)",
+            "aaxis": {"gridcolor": GRID, "linecolor": GRID},
+            "baxis": {"gridcolor": GRID, "linecolor": GRID},
+            "caxis": {"gridcolor": GRID, "linecolor": GRID},
         }
         return layout
     return layout
@@ -849,6 +987,7 @@ def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
         traces: list[dict[str, Any]] = []
         shapes: list[dict[str, Any]] = []
         rule_annotations: list[dict[str, Any]] = []
+        cell_annotations: list[dict[str, Any]] = []
         # `(thumbprint, trace indices)` for the single-panel scale check below.
         mark_traces: list[tuple[dict[str, Any], list[int]]] = []
         for panel_index, panel in enumerate(panels):
@@ -887,6 +1026,12 @@ def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
                         })
                     continue
                 built = _mark_traces(mark, theme, mark_index, panel)
+                if mark.type == "heatmap":
+                    cell_annotations.extend(_heatmap_cell_annotations(
+                        mark.matrix,
+                        _maybe_numeric_axis(mark.col_labels),
+                        _maybe_numeric_axis(mark.row_labels),
+                    ))
                 start = len(traces)
                 for trace in built:
                     trace = dict(trace)
@@ -934,8 +1079,10 @@ def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
             layout["barmode"] = "stack"
         if shapes:
             layout["shapes"] = list(layout.get("shapes") or []) + shapes
-        if rule_annotations:
-            layout["annotations"] = list(layout.get("annotations") or []) + rule_annotations
+        if rule_annotations or cell_annotations:
+            layout["annotations"] = (
+                list(layout.get("annotations") or []) + rule_annotations + cell_annotations
+            )
         layout["hovermode"] = _hover_mode(traces)
         if any(trace.get("type") in ("heatmap", "contour", "surface") for trace in traces):
             layout["margin"]["r"] = max(layout["margin"]["r"], 72)
@@ -967,6 +1114,10 @@ def build_figure(spec: ChartSpec, theme: ChartTheme) -> dict[str, Any]:
     layout["hovermode"] = _hover_mode(traces)
     if any(trace.get("type") in ("heatmap", "contour", "surface") for trace in traces):
         layout["margin"]["r"] = max(layout["margin"]["r"], 72)
+    if spec.kind == "heatmap":
+        cell_annotations = _heatmap_cell_annotations(spec.matrix, spec.col_labels, spec.row_labels)
+        if cell_annotations:
+            layout["annotations"] = list(layout.get("annotations") or []) + cell_annotations
     if spec.subtitle:
         layout["title"] = {
             "text": f"{spec.title}<br><sup>{spec.subtitle}</sup>" if spec.title else spec.subtitle,

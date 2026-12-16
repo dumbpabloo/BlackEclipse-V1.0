@@ -1,6 +1,7 @@
 'use client';
 
 import { ChatInput, type AttachmentChip } from './chat-input';
+import { CHART_EXAMPLES, PLOTLY_CHART_COUNT, PYTHON_CHART_KINDS, PYTHON_SCENE_MARKS } from '@/lib/response/chart-catalog';
 import type { ChatModelState } from '@/lib/agent/use-chat-model';
 import type { ReasoningEffortState } from '@/lib/agent/use-reasoning-effort';
 import type { MentionTarget } from '@/lib/bots/mentions';
@@ -54,6 +55,25 @@ export function EmptyState({ query, setQuery, onSend, onRunShell, onAttach, onAt
         className="animate-fade-in-up w-full mx-auto max-w-full md:max-w-[80%]"
         data-chat-composer
       >
+        <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5" data-chart-discovery>
+          <span
+            className="text-[10px] text-muted-foreground/55"
+            title={`${PYTHON_CHART_KINDS.length} chart kinds · ${PYTHON_SCENE_MARKS.length} scene marks · ${PLOTLY_CHART_COUNT} Plotly recipes`}
+          >
+            Charts · {PLOTLY_CHART_COUNT} Plotly types
+          </span>
+          {CHART_EXAMPLES.slice(0, 6).map((example) => (
+            <button
+              key={example.label}
+              type="button"
+              onClick={() => setQuery(example.prompt)}
+              className="rounded-full border border-border/40 px-2 py-0.5 text-[10px] text-muted-foreground/70 transition-colors hover:bg-accent hover:text-foreground"
+              title={`Try: ${example.prompt}`}
+            >
+              {example.label}
+            </button>
+          ))}
+        </div>
         <ChatInput
           query={query}
           setQuery={setQuery}
