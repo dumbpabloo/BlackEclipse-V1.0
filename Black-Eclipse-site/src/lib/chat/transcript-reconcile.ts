@@ -111,14 +111,81 @@ export function withRunApplied(messages: Message[], turnIndex: number, run: RunR
 }
 
 /**
- * Fill every stuck conversation from the run store. Returns the (possibly
- * updated) list. Never throws: a dead runtime or an unwritable file leaves the
- * conversation exactly as it was.
+ * Rebuild a conversation that lost its message bodies from the runs recorded
+ * for its session. The run store keeps each turn's input query and output /
+ * error, so an empty transcript is recoverable — not a dead row.
+ *
+ * Runs arrive oldest-first for a session query. Terminal failed/cancelled runs
+ * become an error turn so the user still sees the prompt and what went wrong.
+ */
+export function messagesFromRuns(runs: RunRecord[]): Message[] {
+  const ordered = [...runs]
+    .filter((run) => {
+      const q = (run.input as { query?: unknown } | undefined)?.query;
+      return typeof q === "string" && q.trim().length > 0;
+    })
+    .sort((a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0));
+  const seen = new Set<string>();
+  const idFor = (base: number, suffix: string) => {
+    let id = `${base}${suffix}`;
+    let n = 0;
+    while (seen.has(id)) id = `${base}${suffix}-${++n}`;
+    seen.add(id);
+    return id;
+  };
+  const messages: Message[] = [];
+  for (const run of ordered) {
+    const query = String((run.input as { query?: unknown }).query).trim();
+    const at = Date.parse(run.createdAt) || 0;
+    const started = Date.parse(run.startedAt ?? "");
+    const finished = Date.parse(run.finishedAt ?? "");
+    const durationMs = Number.isFinite(started) && Number.isFinite(finished) ? Math.max(0, finished - started) : undefined;
+    messages.push({ id: idFor(at, "-u"), role: "user", content: query });
+    const output = String(run.output ?? "").trim();
+    if (run.status === "completed" && output) {
+      messages.push({
+        id: idFor(at, "-a"),
+        role: "assistant",
+        content: output,
+        status: "completed",
+        runId: run.id,
+        ...(durationMs !== undefined ? { durationMs } : {}),
+      });
+      continue;
+    }
+    const runStatus = String(run.status);
+    if (runStatus === "failed" || runStatus === "cancelled" || runStatus === "interrupted") {
+      const err = run.error as { message?: unknown } | null;
+      const reason =
+        typeof err === "object" && err && typeof err.message === "string" && err.message.trim()
+          ? err.message.trim()
+          : `The run was ${runStatus} before an answer was produced.`;
+      messages.push({
+        id: idFor(at, "-a"),
+        role: "assistant",
+        content: "",
+        status: "error",
+        runId: run.id,
+        error: { code: runStatus === "failed" ? "RUN_FAILED" : "RUN_INTERRUPTED", message: reason },
+      });
+    }
+  }
+  return messages.slice(-MAX_REBUILT_MESSAGES);
+}
+
+const MAX_REBUILT_MESSAGES = 400;
+
+/**
+ * Fill every stuck or empty conversation from the run store. Returns the
+ * (possibly updated) list. Never throws: a dead runtime or an unwritable file
+ * leaves the conversation exactly as it was.
  */
 export async function reconcileStuckTranscripts(
   transcripts: StoredTranscript[],
 ): Promise<StoredTranscript[]> {
-  const stuck = transcripts.filter((entry) => indexOfStuckTurn(entry.messages) !== null);
+  const stuck = transcripts.filter(
+    (entry) => entry.messages.length === 0 || indexOfStuckTurn(entry.messages) !== null,
+  );
   if (stuck.length === 0) return transcripts;
   const now = Date.now();
   if (now - lastAttemptMs < RECONCILE_INTERVAL_MS) return transcripts;
@@ -144,6 +211,29 @@ export async function reconcileStuckTranscripts(
 
   const updated: StoredTranscript[] = [];
   for (const entry of transcripts) {
+    if (entry.messages.length === 0) {
+      // The transcript lost its bodies (or was never written) while the run
+      // store kept the turns. Rebuild from this session's own runs only.
+      let sessionRuns: RunRecord[] = [];
+      try {
+        sessionRuns = await listRunsFromRuntime(200, entry.id);
+      } catch {
+        sessionRuns = [];
+      }
+      const rebuilt = messagesFromRuns(sessionRuns);
+      if (rebuilt.length === 0) {
+        updated.push(entry);
+        continue;
+      }
+      try {
+        await writeTranscript(entry.id, { ...entry, messages: rebuilt });
+      } catch {
+        updated.push(entry);
+        continue;
+      }
+      updated.push({ ...entry, messages: rebuilt });
+      continue;
+    }
     const turnIndex = indexOfStuckTurn(entry.messages);
     if (turnIndex === null) {
       updated.push(entry);
