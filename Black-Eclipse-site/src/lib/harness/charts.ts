@@ -102,7 +102,13 @@ export interface ChartMark {
     // The 3D family.
     | "scatter3d" | "surface"
     // The points, the least-squares line through them, and its R-squared.
-    | "regression";
+    | "regression"
+    // Extended Plotly-135 primitive vocabulary.
+    | "icicle" | "funnelarea" | "venn" | "density" | "ecdf" | "histogram2d"
+    | "contour" | "hexbin" | "splom" | "parcoords" | "gantt" | "streamgraph"
+    | "image" | "isosurface" | "volume" | "choropleth" | "scattergeo"
+    | "densitymap" | "quiver" | "barpolar" | "parcats" | "chord" | "network"
+    | "carpet" | "ternary" | "mesh3d" | "kpi";
   name?: string;
   /** The series to fetch instead of carrying the values. */
   dataSource?: ChartDataSource;

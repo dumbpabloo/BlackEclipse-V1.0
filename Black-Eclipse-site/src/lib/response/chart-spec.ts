@@ -21,6 +21,7 @@
 
 import type { ChartBlock } from './contract';
 import type { ChartSpec, ChartTheme } from '@/lib/harness/charts';
+import { presetChartSpec } from './plotly-catalog';
 
 // ── Point helpers ───────────────────────────────────────────────────────────
 
@@ -130,7 +131,7 @@ export function chartHasData(block: ChartBlock): boolean {
   if (block.panels && block.panels.length > 0) return true;
   // A NAMED series is data too: the engine fetches it. A computed ML figure is
   // resolved before the mapped spec exists, exactly like a quant figure.
-  if (block.dataSource || block.ml || block.quant) return true;
+  if (block.dataSource || block.ml || block.quant || block.preset) return true;
   return (block.series ?? []).some((s) => Array.isArray(s.data) && s.data.some((p) => p != null));
 }
 
@@ -163,6 +164,10 @@ const KIND_BY_BLOCK_TYPE: Record<
   // A regression is drawn as a SCENE (the points, the fitted line, the R²),
   // so it is handled before this record is consulted.
   regression: { kind: 'scatter' },
+  donut: { kind: 'donut' },
+  stackedBar: { kind: 'stackedBar' },
+  scene: { kind: 'line' },
+  preset: { kind: 'line' },
 };
 
 /**
@@ -358,6 +363,12 @@ export function chartBlockToSpec(
     return { spec: sceneSpec(block, options), kind: 'scene', notes: [] };
   }
 
+  if (block.preset) {
+    const spec = presetChartSpec(block.preset, options);
+    if (!spec) return null;
+    return { spec, kind: 'scene', notes: [] };
+  }
+
   if (!chartHasData(block)) return null;
 
   const blockType = resolveChartType(block);
@@ -535,7 +546,8 @@ export function chartBlockToSpec(
   const first = (block.series ?? [])[0];
 
   // ── pie / donut ───────────────────────────────────────────────────────────
-  if (kind === 'pie') {
+  if (kind === 'pie' || kind === 'donut') {
+    if (!first) return null;
     const values = first.data.map(pointValue);
     const labels = categoryNames(block, values.length);
     spec.labels = labels;
@@ -658,7 +670,7 @@ export function chartBlockToSpec(
     return entry;
   });
   spec.series = series;
-  if (blockType === 'stacked_bar' || block.stacked) spec.stacked = true;
+  if (blockType === 'stacked_bar' || blockType === 'stackedBar' || block.stacked) spec.stacked = true;
   if (block.smooth) spec.smooth = true;
   if (blockType === 'histogram') spec.smooth = false;
   return { spec, kind, notes };
