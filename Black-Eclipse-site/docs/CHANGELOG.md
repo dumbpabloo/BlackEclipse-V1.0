@@ -6,6 +6,8 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-15
 
+- **chore(desktop): quieted the "service stopped" splash screen.** Applied the unslop variant A: removed the uppercase red `SERVICE STOPPED` pill and red progress bar, replaced the three equal buttons with one lime `Try again` primary plus a quiet `Open log folder` link, and moved the log path and `Copy details` into a collapsed `Details` disclosure. The green orbit loader stays on all states. `COPY` entries now carry sentence-case titles instead of kickers; behavior and reason handling unchanged. no doc change — cosmetic UI change, contracts unchanged.
+
 - **chore(chat): removed the chart discovery strip above the landing composer.** Dropped the "Charts · 135 Plotly types" label and example chips from `empty-state.tsx` per user request; the composer now sits alone on the landing surface. no doc change — cosmetic UI removal, contracts unchanged.
 
 - **fix(charts): label heatmap cells with contrast-aware values and add cell gaps.** `plotly_figure.py` now emits layout annotations for heatmap cells (adaptive number format, dark ink near the pale RdBu midpoint and light ink on strong cells, labels hidden above 240 cells) plus `xgap`/`ygap: 2` on both simple and scene heatmaps; the matplotlib fallback in `scene_render.py` also draws cell values. Tests added in `test_chart_figure.py` (32 passed). no doc change — visual chart fix, contract unchanged.
