@@ -561,8 +561,11 @@ async def start_run(http_request: Request, request: RunRequest, background: bool
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 @app.get("/runs")
-def list_runs(limit: int = 50) -> dict[str, Any]:
-    return {"success": True, "runs": service.list_runs(limit)}
+def list_runs(limit: int = 50, sessionId: Optional[str] = None) -> dict[str, Any]:
+    session = (sessionId or "").strip() or None
+    if session is not None and (len(session) > 80 or not all(c.isalnum() or c in "_-" for c in session)):
+        raise HTTPException(status_code=400, detail="invalid sessionId")
+    return {"success": True, "runs": service.list_runs(limit, session_id=session)}
 
 @app.get("/runs/{run_id}")
 def get_run(run_id: str) -> dict[str, Any]:

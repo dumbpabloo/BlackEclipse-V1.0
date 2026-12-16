@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 import tempfile
 
 import pytest
@@ -198,4 +199,80 @@ def test_fenced_progress_allows_an_unleased_run(store):
     store.create_run("run_free", "eclipse-agent", {"query": "x"})
     fenced_progress(store, "run_free", modelSteps=3)
     assert store.get_run("run_free")["modelSteps"] == 3
+
+
+def test_fenced_progress_treats_a_write_error_as_transient_not_lease_lost(store):
+    """Regression: a SQLite write failure on a live lease killed healthy runs.
+
+    `fenced_update_run` used to return False for any exception, and
+    `fenced_progress` turned that into LeaseLost -> RUN_LEASE_LOST even while the
+    heartbeat was healthy (observed 2026-12-16, step 17 of a 24-min chat).
+    """
+    from harness.run_lease import fenced_progress, fenced_update_outcome
+
+    a = _manager(store, "rt-a")
+    store.create_run("run_flaky", "eclipse-agent", {"query": "x"})
+    store.update_run("run_flaky", status="running")
+    assert a.claim("run_flaky") == 1
+
+    class _FailProgressUpdate:
+        def __init__(self, db):
+            self._inner = db
+
+        def execute(self, sql, *args, **kwargs):
+            upper = str(sql).lstrip().upper()
+            if upper.startswith("UPDATE HARNESSRUN SET MODELSTEPS"):
+                raise sqlite3.OperationalError("database is locked")
+            return self._inner.execute(sql, *args, **kwargs)
+
+        def __getattr__(self, name):
+            return getattr(self._inner, name)
+
+    class _FlakyStore:
+        def __init__(self, inner):
+            self._inner = inner
+            self._db = _FailProgressUpdate(inner._db)
+
+        def __getattr__(self, name):
+            return getattr(self._inner, name)
+
+    flaky = _FlakyStore(store)
+    assert fenced_update_outcome(
+        flaky, "run_flaky", runtime_id="rt-a", modelSteps=2
+    ) == "error"
+    # Must not raise LeaseLost, and must not crash the run.
+    fenced_progress(flaky, "run_flaky", runtime_id="rt-a", modelSteps=2)
+    assert store.get_run("run_flaky")["modelSteps"] == 0
+    # The real owner can still write afterwards.
+    fenced_progress(store, "run_flaky", runtime_id="rt-a", modelSteps=2)
+    assert store.get_run("run_flaky")["modelSteps"] == 2
+
+
+def test_lease_is_attached_after_a_fresh_run_row_is_created(store):
+    from harness.run_lease import LeaseLost, RunLeaseGuard, attach_run_lease, fenced_progress
+
+    with RunLeaseGuard(store, "run_fresh", runtime_id="rt-a") as guard:
+        assert guard.owned is True
+        # The guard claimed before execute_run inserted the row: claim's UPDATE
+        # could not stamp it.
+        store.create_run("run_fresh", "eclipse-agent", {"query": "x"})
+        before = store._db.execute(
+            "SELECT leaseEpoch FROM HarnessRun WHERE id=?", ("run_fresh",)
+        ).fetchone()
+        assert before["leaseEpoch"] is None
+
+        assert attach_run_lease(store, "run_fresh", runtime_id="rt-a") is True
+        row = store._db.execute(
+            "SELECT environment, runtimeId, leaseEpoch FROM HarnessRun WHERE id=?",
+            ("run_fresh",),
+        ).fetchone()
+        assert row["environment"] == guard.manager.environment
+        assert row["runtimeId"] == "rt-a"
+        assert row["leaseEpoch"] == 1
+
+        fenced_progress(store, "run_fresh", runtime_id="rt-a", modelSteps=1)
+        assert store.get_run("run_fresh")["modelSteps"] == 1
+        with pytest.raises(LeaseLost):
+            fenced_progress(store, "run_fresh", runtime_id="rt-b", modelSteps=9)
+        assert store.get_run("run_fresh")["modelSteps"] == 1
 

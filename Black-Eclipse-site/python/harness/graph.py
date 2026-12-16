@@ -1573,7 +1573,12 @@ async def execute_run(
     except Exception:  # noqa: BLE001 - plan wiring must never break a run
         plan_runtime = None
     lineage = RunLineage(store)
-    from .run_lease import LeaseLost, fenced_progress, fenced_update_run  # noqa: PLC0415
+    from .run_lease import (  # noqa: PLC0415
+        LeaseLost,
+        attach_run_lease,
+        fenced_progress,
+        fenced_update_run,
+    )
 
     def _owner_write(**fields: Any) -> bool:
         """Fence a run mutation to the live lease; False means we lost the run."""
@@ -1653,6 +1658,8 @@ async def execute_run(
         resume_from = checkpoint
         # Re-enter the SAME run: keep its identity, re-mark it running, and clear
         # the previous attempt's terminal error so the row reflects live work.
+        if runtime_id:
+            attach_run_lease(store, request.runId, runtime_id=runtime_id)
         lineage.set_run_parent(request.runId, request.parentRunId)
         if not _owner_write(
             status="running", startedAt=started, error=None, finishedAt=None,
@@ -1681,6 +1688,10 @@ async def execute_run(
             raise RuntimeError(
                 f"run {request.runId!r} already exists in status {prior_status!r}"
             )
+        # The lease was claimed before this row existed, so claim()'s UPDATE
+        # matched nothing on a fresh run. Stamp ownership now that it exists.
+        if runtime_id:
+            attach_run_lease(store, request.runId, runtime_id=runtime_id)
         # Record lineage AFTER the row exists (columns owned by the lineage module).
         lineage.set_run_parent(request.runId, request.parentRunId, request.workflowId)
         await emitter.emit("run.created", {"agentId": agent.id})

@@ -264,6 +264,113 @@ class RunLeaseManager:
 # writer and `AgentMemoryStore.update_run` cannot drift apart again.
 
 
+def _classify_zero_row(store: Any, run_id: str, runtime_id: str) -> str:
+    """Classify why the fenced UPDATE matched no row.
+
+    Only a genuinely absent/expired/foreign lease is `"fenced"`. A live lease we
+    own plus a row we cannot update (missing row, stale epoch bookkeeping, a
+    transient read error) is `"error"` and must NOT be reported as lease loss.
+    """
+    try:
+        db = store._db
+        run_row = db.execute(
+            "SELECT leaseEpoch FROM HarnessRun WHERE id = ?", (run_id,)
+        ).fetchone()
+        if run_row is None:
+            return "error"
+        lease = db.execute(
+            "SELECT runtimeId, epoch, expiresAtMs FROM RunLease WHERE runId = ?",
+            (run_id,),
+        ).fetchone()
+    except Exception:  # noqa: BLE001 - cannot prove a fence from a failed read
+        return "error"
+    if lease is None:
+        return "error"
+    if str(lease["runtimeId"]) != str(runtime_id):
+        return "fenced"
+    if int(lease["expiresAtMs"] or 0) < _now_ms():
+        return "fenced"
+    row_epoch = run_row["leaseEpoch"]
+    if row_epoch is not None and int(row_epoch) != int(lease["epoch"]):
+        return "error"
+    return "error"
+
+
+def fenced_update_outcome(store: Any, run_id: str, *, runtime_id: Optional[str] = None,
+                          **patch: Any) -> str:
+    """Write a run field iff this runtime owns the lease; return the outcome.
+
+    Outcomes:
+      * ``"ok"``      - the row was updated;
+      * ``"fenced"``  - this runtime no longer owns a live lease for the run;
+      * ``"error"``   - the write failed (transient lock, bad binding, missing
+        row, ...); ownership is unknown/unchanged and callers must NOT treat
+        this as a lost lease.
+
+    Keeping ``"fenced"`` separate from ``"error"`` is deliberate: collapsing a
+    transient SQLite write failure into ``False`` made a live run fail with
+    ``RUN_LEASE_LOST`` mid-chat even though the heartbeat was healthy.
+    """
+    if not hasattr(store, "_db"):
+        try:
+            store.update_run(run_id, **patch)
+            return "ok"
+        except Exception:  # noqa: BLE001
+            log.error("run update failed for %s (fields=%s)", run_id, sorted(patch), exc_info=True)
+            return "error"
+    db = store._db
+    try:
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(HarnessRun)").fetchall()}
+    except Exception:  # noqa: BLE001 - an unusual store: fall back
+        try:
+            store.update_run(run_id, **patch)
+            return "ok"
+        except Exception:  # noqa: BLE001
+            return "error"
+    if "leaseEpoch" not in columns:
+        try:
+            store.update_run(run_id, **patch)
+            return "ok"
+        except Exception:  # noqa: BLE001
+            return "error"
+
+    sets, params = run_patch_sql(patch)
+    if not sets:
+        log.error("fenced update for %s had no writable fields", run_id)
+        return "error"
+    owner = runtime_id or default_runtime_id()
+    sql = (
+        f"UPDATE HarnessRun SET {', '.join(sets)} WHERE id = ? AND ("
+        "leaseEpoch IS NULL OR leaseEpoch = ("
+        "SELECT epoch FROM RunLease WHERE runId = ? AND runtimeId = ? AND expiresAtMs >= ?))"
+    )
+    params.extend([run_id, run_id, owner, _now_ms()])
+    for attempt in range(3):
+        try:
+            cur = db.execute(sql, params)
+            db.commit()
+            if cur.rowcount > 0:
+                return "ok"
+            return _classify_zero_row(store, run_id, owner)
+        except sqlite3.OperationalError:  # locked/busy/snapshot: bounded backoff
+            if attempt < 2:
+                try:
+                    db.rollback()
+                except Exception:  # noqa: BLE001
+                    pass
+                time.sleep(0.05 * (2 ** attempt))
+                continue
+            log.error("fenced update hit a persistent lock for %s", run_id, exc_info=True)
+            return "error"
+        except Exception:  # noqa: BLE001 - fencing must not crash the run path
+            log.error(
+                "fenced update failed for %s (fields=%s); the run status may be stale",
+                run_id, sorted(patch), exc_info=True,
+            )
+            return "error"
+    return "error"
+
+
 def fenced_update_run(store: Any, run_id: str, *, runtime_id: Optional[str] = None,
                       **patch: Any) -> bool:
     """Write a run field ONLY if this process still owns the lease epoch.
@@ -271,50 +378,48 @@ def fenced_update_run(store: Any, run_id: str, *, runtime_id: Optional[str] = No
     A stale worker that lost its lease must not be able to write a terminal
     status over the new owner's run. Runs created before leasing (or executed
     directly in tests without a lease) have `leaseEpoch IS NULL` and are allowed.
-    Returns False when the write was fenced (no row changed).
+    Returns True only when the write landed; a transient write failure also
+    returns False (use `fenced_update_outcome` when the distinction matters).
     """
-    if not hasattr(store, "_db"):
-        store.update_run(run_id, **patch)
-        return True
+    return fenced_update_outcome(store, run_id, runtime_id=runtime_id, **patch) == "ok"
+
+
+def attach_run_lease(store: Any, run_id: str, *, runtime_id: Optional[str] = None) -> bool:
+    """Stamp a freshly-created run row with the lease this runtime already holds.
+
+    The lease is claimed before `execute_run` inserts the HarnessRun row, so the
+    claim's own UPDATE can match zero rows on a brand-new run. Stamping the row
+    once it exists makes the fencing token real instead of leaving the row in
+    the `leaseEpoch IS NULL` compatibility path. Best-effort: a failure must not
+    break run creation; the unleased compatibility path still allows progress.
+    """
+    if not hasattr(store, "_db") or not run_id:
+        return False
     db = store._db
+    owner = runtime_id or default_runtime_id()
     try:
         columns = {row["name"] for row in db.execute("PRAGMA table_info(HarnessRun)").fetchall()}
-    except Exception:  # noqa: BLE001 - an unusual store: fall back
-        store.update_run(run_id, **patch)
-        return True
-    if "leaseEpoch" not in columns:
-        store.update_run(run_id, **patch)
-        return True
-
-    sets, params = run_patch_sql(patch)
-    if not sets:
-        return False
-    sql = (
-        f"UPDATE HarnessRun SET {', '.join(sets)} WHERE id = ? AND ("
-        "leaseEpoch IS NULL OR leaseEpoch = ("
-        "SELECT epoch FROM RunLease WHERE runId = ? AND runtimeId = ? AND expiresAtMs >= ?))"
-    )
-    params.extend([run_id, run_id, runtime_id or default_runtime_id(), _now_ms()])
-    # A transient write lock gets one retry. Anything else is a real defect and
-    # must be LOUD: silently returning False once left every run non-terminal,
-    # so the stall watchdog overwrote completed runs with RUN_STALLED.
-    for attempt in (1, 2):
+        if "leaseEpoch" not in columns or "environment" not in columns:
+            return False
+        now = _now_ms()
+        cur = db.execute(
+            "UPDATE HarnessRun SET "
+            "environment=(SELECT environment FROM RunLease WHERE runId=? AND runtimeId=? AND expiresAtMs>=?), "
+            "runtimeId=?, "
+            "leaseEpoch=(SELECT epoch FROM RunLease WHERE runId=? AND runtimeId=? AND expiresAtMs>=?) "
+            "WHERE id=? AND EXISTS (SELECT 1 FROM RunLease WHERE runId=? AND runtimeId=? AND expiresAtMs>=?)",
+            (run_id, owner, now, owner, run_id, owner, now, run_id,
+             run_id, owner, now),
+        )
+        db.commit()
+        return cur.rowcount > 0
+    except Exception:  # noqa: BLE001 - run creation must not fail on bookkeeping
+        log.warning("could not attach lease to run %s", run_id, exc_info=True)
         try:
-            cur = db.execute(sql, params)
-            db.commit()
-            return cur.rowcount > 0
-        except sqlite3.OperationalError:  # locked/busy: worth one retry
-            if attempt == 1:
-                continue
-            log.error("fenced update hit a persistent lock for %s", run_id, exc_info=True)
-            return False
-        except Exception:  # noqa: BLE001 - fencing must not crash the run path
-            log.error(
-                "fenced update failed for %s (fields=%s); the run status may be stale",
-                run_id, sorted(patch), exc_info=True,
-            )
-            return False
-    return False
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+        return False
 
 
 class LeaseLost(RuntimeError):
@@ -345,9 +450,17 @@ def fenced_progress(store: Any, run_id: str, *, runtime_id: Optional[str] = None
     if not get_bool("HARNESS_FENCED_PROGRESS"):
         store.update_run(run_id, **patch)
         return
-    if not fenced_update_run(store, run_id, runtime_id=runtime_id, **patch):
+    outcome = fenced_update_outcome(store, run_id, runtime_id=runtime_id, **patch)
+    if outcome == "fenced":
         raise LeaseLost(
             f"run {run_id!r} is no longer owned by this runtime (lease fenced)"
+        )
+    if outcome == "error":
+        # Progress counters are advisory; a transient DB error must not end a
+        # healthy run as RUN_LEASE_LOST. The next step's write can catch up.
+        log.warning(
+            "progress write for run %s failed transiently (fields=%s); continuing",
+            run_id, sorted(patch),
         )
 
 
@@ -450,7 +563,9 @@ __all__ = [
     "LeaseLost",
     "RunLeaseGuard",
     "RunLeaseManager",
+    "attach_run_lease",
     "default_runtime_id",
     "fenced_progress",
+    "fenced_update_outcome",
     "fenced_update_run",
 ]

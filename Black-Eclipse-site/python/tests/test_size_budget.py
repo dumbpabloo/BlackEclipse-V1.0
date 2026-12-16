@@ -49,7 +49,7 @@ RATCHET_PY: dict[str, int] = {
     # include_router, paid for by joining the four stdlib imports. May only shrink.
     # +2 (2026-11-25): the presentations router import + include (the deck
     # subsystem's only main.py seam). Split candidate remains the setup routes.
-    "main.py": 1300,  # +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers; +2 conversations router
+    "main.py": 1303,  # +3 (2026-12-16) session-scoped GET /runs filter; +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers; +2 conversations router
     # +11 (2026-12-12): the credential-reset route, so a fixed key is usable
     # immediately instead of after the pool's parked hour. Split candidate
     # remains the setup routes. May only shrink from here.
@@ -280,7 +280,7 @@ RATCHET_PY: dict[str, int] = {
     # computed-value seam, case-context wiring and the value-fidelity event all
     # ride this graph. Split candidate remains the subsystem-wiring block.
     # 3070->3074 (2026-12-12): measured shared-tree growth. May only shrink.
-    "graph.py": 3101,  # re-pinned 3074->3082->3088->3101 (2026-12-14): automation-run intent bypass, budget context, stopAfterTools; +3 shared-tree trading permission seam  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing; +4 (2026-12-10) shared-tree quant seams; +4 (2026-12-12) shared-tree
+    "graph.py": 3112,  # re-pinned 3074->3082->3088->3101->3112 (2026-12-15): lease stamp after fresh run-create (attach_run_lease seams); prior: automation-run intent bypass, budget context, stopAfterTools; +3 shared-tree trading permission seam  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing; +4 (2026-12-10) shared-tree quant seams; +4 (2026-12-12) shared-tree
     # Grew with the approval-card pause path in `make_code_authorizer` (the code
     # write now blocks on a decision instead of refusing immediately). May only
     # shrink from here; the code-write pause is a split candidate.
@@ -363,7 +363,7 @@ RATCHET_PY: dict[str, int] = {
     # Re-pinned 1603->1604 (2026-11-15 audit) for tool-output redaction before
     # persistence; the redaction helper itself lives in observability/redaction.py.
     # May only shrink.
-    "persistence.py": 1604,
+    "persistence.py": 1610,  # +6 (2026-12-16) session-scoped list_runs filter for transcript rebuild
     # Pre-existing and unratcheted: the memory tool surface (inventory,
     # consolidation, review handlers). SPLIT CANDIDATE: the inventory handlers
     # belong beside `eclipse_memory/service.py`.
