@@ -229,6 +229,11 @@ export const CHART_TYPES = [
   'ohlc',
   // The points, the least-squares line through them, and its R-squared.
   'regression',
+  // Python simple-kind spellings + compositional/preset doors.
+  'donut',
+  'stackedBar',
+  'scene',
+  'preset',
 ] as const;
 
 const chartBandSchema = z.object({
@@ -270,6 +275,12 @@ export const CHART_MARK_TYPES = [
   'scatter3d', 'surface',
   // The points, the least-squares line through them, and its R-squared.
   'regression',
+  // Extended Plotly-135 primitive vocabulary.
+  'icicle', 'funnelarea', 'venn', 'density', 'ecdf', 'histogram2d',
+  'contour', 'hexbin', 'splom', 'parcoords', 'gantt', 'streamgraph',
+  'image', 'isosurface', 'volume', 'choropleth', 'scattergeo',
+  'densitymap', 'quiver', 'barpolar', 'parcats', 'chord', 'network',
+  'carpet', 'ternary', 'mesh3d', 'kpi',
 ] as const;
 
 /**
@@ -399,6 +410,8 @@ const chartBlock = z.object({
    * chart the user asks for.
    */
   panels: z.array(chartPanelSchema).min(1).max(6).optional(),
+  /** A named recipe from the 135-chart Plotly catalogue. */
+  preset: shortString.optional(),
   legend: z.boolean().default(true),
   zoom: z.boolean().default(false),
   smooth: z.boolean().default(false),
@@ -412,7 +425,8 @@ const chartBlock = z.object({
     (block.panels?.length ?? 0) > 0 ||
     block.dataSource !== undefined ||
     block.quant !== undefined ||
-    block.ml !== undefined,
+    block.ml !== undefined ||
+    block.preset !== undefined,
   { message: 'a chart needs series, panels, a dataSource or a quant figure' },
 );
 

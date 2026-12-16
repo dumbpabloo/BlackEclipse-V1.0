@@ -31,6 +31,12 @@ MARK_TYPES = frozenset({
     "scatter3d", "surface",
     # The points, the least-squares line through them, and its R-squared.
     "regression",
+    # The extended Plotly 135-chart primitive layer.
+    "icicle", "funnelarea", "venn", "density", "ecdf", "histogram2d",
+    "contour", "hexbin", "splom", "parcoords", "gantt", "streamgraph",
+    "image", "isosurface", "volume", "choropleth", "scattergeo",
+    "densitymap", "quiver", "barpolar", "parcats", "chord", "network",
+    "carpet", "ternary", "mesh3d", "kpi",
 })
 
 MarkType = Literal[
@@ -60,6 +66,33 @@ MarkType = Literal[
     "scatter3d",
     "surface",
     "regression",
+    "icicle",
+    "funnelarea",
+    "venn",
+    "density",
+    "ecdf",
+    "histogram2d",
+    "contour",
+    "hexbin",
+    "splom",
+    "parcoords",
+    "gantt",
+    "streamgraph",
+    "image",
+    "isosurface",
+    "volume",
+    "choropleth",
+    "scattergeo",
+    "densitymap",
+    "quiver",
+    "barpolar",
+    "parcats",
+    "chord",
+    "network",
+    "carpet",
+    "ternary",
+    "mesh3d",
+    "kpi",
 ]
 
 
@@ -484,6 +517,70 @@ def mark_problem(mark: ChartMark) -> Optional[str]:
         ]
         if not pairs:
             return "a regression mark needs numeric `[x, y]` points"
+        return None
+    if kind in ("icicle", "funnelarea"):
+        samples = values or series_values
+        if not mark.labels or not samples:
+            return f"a {kind} mark needs `labels` and `values`"
+        if len(mark.labels) != len(samples):
+            return f"a {kind} mark needs one label per value"
+        return None
+    if kind in ("density", "ecdf", "streamgraph", "carpet", "densitymap"):
+        if not series_values and not values and not (mark.x or []):
+            return f"a {kind} mark needs numeric values"
+        return None
+    if kind in ("histogram2d", "hexbin", "parcoords", "splom", "image", "contour", "isosurface", "volume"):
+        if mark.matrix:
+            return None
+        if kind in ("histogram2d", "hexbin", "quiver") or (mark.x and mark.the_values):
+            if mark.x and (mark.the_values or mark.y):
+                return None
+        return f"a {kind} mark needs `matrix` or `x`/`y` data"
+    if kind == "venn":
+        if not mark.labels or (not values and not series_values):
+            return "a venn mark needs set `labels` and `values`"
+        return None
+    if kind == "gantt":
+        if not series_values and not values:
+            return "a gantt mark needs task durations in `y`"
+        return None
+    if kind in ("choropleth", "scattergeo"):
+        if kind == "scattergeo":
+            if not mark.x or not mark.y:
+                return "a scattergeo mark needs longitude `x` and latitude `y`"
+            return None
+        if not mark.labels or (not values and not series_values and not mark.matrix):
+            return "a choropleth mark needs region `labels` and `values`"
+        return None
+    if kind == "quiver":
+        if not mark.x or not mark.y or not mark.lower or not mark.upper:
+            return "a quiver mark needs `x`, `y`, `lower` (dx) and `upper` (dy)"
+        return None
+    if kind == "barpolar":
+        if not values and not series_values:
+            return "a barpolar mark needs radial `values`"
+        return None
+    if kind == "parcats":
+        if not mark.labels and not mark.matrix:
+            return "a parcats mark needs `labels` or `matrix` categories"
+        return None
+    if kind in ("chord", "network"):
+        if not mark.labels:
+            return f"a {kind} mark needs node `labels`"
+        if not mark.sources or not mark.targets:
+            return f"a {kind} mark needs `sources` and `targets` links"
+        return None
+    if kind == "ternary":
+        if not mark.matrix:
+            return "a ternary mark needs `matrix` rows [a, b, c]"
+        return None
+    if kind == "mesh3d":
+        if not (mark.matrix or mark.z):
+            return "a mesh3d mark needs `matrix` or `z` grid"
+        return None
+    if kind == "kpi":
+        if not series_values and not values:
+            return "a kpi mark needs a numeric value"
         return None
     return None
 
