@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import time
 from typing import Any, Optional
 
 from ..tools import ToolContext, ToolDefinition, ToolRegistry
@@ -27,7 +28,7 @@ from .errors import ApprovalRequired, ComputerError, PolicyBlocked
 from .finance.firewall import build_firewall_from_config
 from .runtime import get_computer_manager
 from .session import SessionState
-from .schemas import EFFECTFUL_TOOLS, INPUT_SCHEMAS, TOOL_META
+from .schemas import ACTIONS, EFFECTFUL_TOOLS, INPUT_SCHEMAS, TOOL_META
 
 log = logging.getLogger("harness.computer.tools")
 
@@ -253,130 +254,203 @@ def _ok(action: str, text: str, data: dict[str, Any]) -> tuple[str, Any]:
 # ── the workhorse ────────────────────────────────────────────────────────────
 
 
+BATCH_MAX_STEPS = 12
+_BATCH_ACTIONS = frozenset(a for a in ACTIONS if a != "batch")
+
+
+def _outcome_for_refusal(payload: Optional[dict[str, Any]]) -> str:
+    code = str((payload or {}).get("code") or "")
+    if code in ("COMPUTER_APPROVAL_REQUIRED", "COMPUTER_FINANCE_APPROVAL") or "CONFIRM" in code:
+        return "approval_required"
+    if code == "SANDBOX_UNAVAILABLE":
+        return "unavailable"
+    return "blocked"
+
+
+async def _sandbox_refusal(ctx: ToolContext, action: str) -> Optional[tuple[str, Any]]:
+    # C6: UI input injection is execution too. A configured profile this host
+    # cannot enforce is refused here, not only at the authorization seam.
+    from ..security.profiles import executor_guard  # noqa: PLC0415
+
+    profile_refusal, profile_plan = executor_guard()
+    if not profile_refusal:
+        return None
+    await _emit(ctx, "sandbox.profile.blocked", {
+        "action": action,
+        "profile": profile_plan.profile.value if profile_plan else None,
+        "missing": list(profile_plan.missing) if profile_plan else [],
+        "reason": profile_refusal,
+    })
+    return (
+        f"UNAVAILABLE (SANDBOX_UNAVAILABLE): {profile_refusal}",
+        {"status": "unavailable", "code": "SANDBOX_UNAVAILABLE",
+         "reason": profile_refusal,
+         "profile": profile_plan.profile.value if profile_plan else None},
+    )
+
+
+async def _permission_refusal(ctx: ToolContext, session: Any, action: str, args: dict[str, Any]) -> Optional[tuple[str, Any]]:
+    permission: Optional[str] = None
+    detail = ""
+    perm_action = action
+    if action in ("click", "double_click", "right_click", "middle_click", "invoke"):
+        permission = "click"
+    elif action == "type":
+        permission = "type"
+        detail = str(args.get("text", ""))[:40]
+    elif action in ("key", "hotkey"):
+        permission = "key"
+        perm_action = "key"
+    elif action == "set_value":
+        permission = "set_value"
+    elif action in ("drag", "press_and_hold"):
+        permission = "drag"
+    elif action == "open":
+        permission = "launch_app"
+    elif action == "close":
+        permission = "close_app"
+    elif action == "clipboard_get":
+        permission = "clipboard_read"
+    elif action == "clipboard_set":
+        permission = "clipboard_write"
+    elif action == "wait_for":
+        permission = "observe"
+    elif action in ("focus", "focus_app"):
+        permission = "window_control"
+    if permission is None:
+        return None
+    ok, refusal = await _require_permission(
+        ctx, session, permission, action=perm_action, detail=detail, tool="computer_use",
+    )
+    return None if ok else refusal
+
+
+async def _money_refusal(ctx: ToolContext, action: str, args: dict[str, Any]) -> Optional[tuple[str, Any]]:
+    # A click/type that names a money action (Buy, Sell, Withdraw, …) must pass
+    # the money guardrails BEFORE the delivery reaches the terminal. This is the
+    # enforcement that a prompt alone could not provide.
+    try:
+        from ..finance_guardrails import get_service as _guardrails  # noqa: PLC0415
+        from ..finance_guardrails.intent import intent_from_tool  # noqa: PLC0415
+
+        guard = _guardrails()
+        if guard is None:
+            return None
+        money_intent = intent_from_tool(
+            "computer_use", {**args, "action": action},
+            run_id=str(getattr(ctx, "run_id", "")),
+        )
+        if money_intent is None:
+            return None
+        allowed, verdict = await guard.enforce(money_intent, ctx)
+        if allowed:
+            return None
+        await _emit(ctx, "money_guardrail.blocked", {
+            "action": money_intent.action, "decision": verdict.decision,
+            "reasons": verdict.reasons, "rules": verdict.rules,
+        })
+        return (
+            f"REFUSED (MONEY_GUARDRAIL_{verdict.decision.upper()}): "
+            + (" ".join(verdict.reasons) or "this money movement is not approved."),
+            {"status": "refused", "code": f"MONEY_GUARDRAIL_{verdict.decision.upper()}",
+             "guardrail": verdict.to_dict()},
+        )
+    except Exception:  # noqa: BLE001 - fail closed for money actions
+        return (
+            "REFUSED (MONEY_GUARDRAIL_ERROR): the money guardrails could not be evaluated.",
+            {"status": "refused", "code": "MONEY_GUARDRAIL_ERROR"},
+        )
+
+
+async def _execute_computer_action(
+    ctx: ToolContext, session: Any, core: ComputerCore, action: str, params: dict[str, Any], *,
+    dry_run: bool, args_for_money: Optional[dict[str, Any]] = None, emit_action: bool = True,
+) -> tuple[Any, Optional[tuple[str, Any]]]:
+    """Gate then execute one action; emit started/finished safety events around it.
+
+    Returns ``(result, None)`` on execution (including dry-run) or
+    ``(None, refusal)`` when a guard refuses. Every step in a batch goes through
+    this same gate, so batching can never pre-approve a block of input.
+    """
+    telemetry = getattr(session, "telemetry", None)
+    session_id = getattr(session, "id", None)
+    await _emit(ctx, "computer.safety.started", {
+        "sessionId": session_id, "action": action, "dryRun": dry_run,
+    })
+    outcome = "error"
+    allowed = False
+    try:
+        if dry_run:
+            # A dry run describes the action without executing it, so it is
+            # never gated on an approval (the core still reports the verdict).
+            dry_params = {**params, "dry_run": True}
+            result = await core.act(action, **dry_params)
+            if emit_action:
+                await _emit(ctx, "computer.action", {"action": action, "verdict": result.verdict, "dryRun": True})
+            outcome = "dry_run"
+            allowed = True
+            return result, None
+        refusal = await _sandbox_refusal(ctx, action)
+        if refusal is not None:
+            outcome = "unavailable"
+            return None, refusal
+        refusal = await _permission_refusal(ctx, session, action, params)
+        if refusal is not None:
+            outcome = _outcome_for_refusal(refusal[1])
+            return None, refusal
+        refusal = await _money_refusal(
+            ctx, action, {**(args_for_money or {}), **params, "action": action},
+        )
+        if refusal is not None:
+            outcome = _outcome_for_refusal(refusal[1])
+            return None, refusal
+        try:
+            result = await core.act(action, **params)
+        except ApprovalRequired as exc:
+            outcome = "approval_required"
+            return None, _refusal(exc, "computer_use")
+        except PolicyBlocked as exc:
+            outcome = "blocked"
+            return None, _refusal(exc, "computer_use")
+        except ComputerError as exc:
+            await _emit(ctx, "computer.action.failed", {"action": action, **exc.to_dict()})
+            outcome = "error"
+            return None, _refusal(exc, "computer_use")
+        if emit_action:
+            await _emit(ctx, "computer.action", {
+                "action": action, "verdict": result.verdict, "deliveryMode": result.delivery_mode,
+            })
+        outcome = "allowed"
+        allowed = True
+        return result, None
+    finally:
+        if telemetry is not None and hasattr(telemetry, "record_safety_check"):
+            telemetry.record_safety_check(allowed=allowed)
+        await _emit(ctx, "computer.safety.finished", {
+            "sessionId": session_id, "action": action, "outcome": outcome, "dryRun": dry_run,
+        })
+
+
+def _batch_refusal(code: str, message: str) -> tuple[str, dict[str, Any]]:
+    return (f"REFUSED ({code}): {message}", {"status": "refused", "code": code, "message": message})
+
+
 async def _computer_use(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
     session, error = _session_of(args, ctx)
     if error:
         return error
     action = str(args.get("action") or "")
+    if action == "batch":
+        return await _computer_batch(args, ctx, session)
     core = _core(session)
     params = {k: v for k, v in args.items() if k != "action" and v is not None}
     dry_run = bool(args.get("dry_run")) or config_mod.computer_config().computer_mode == "dry_run"
-
-    try:
-        # A dry run describes the action without executing it, so it is never
-        # gated on an approval (the core still reports the policy verdict).
-        if dry_run:
-            result = await core.act(action, **params)
-            await _emit(ctx, "computer.action", {"action": action, "verdict": result.verdict, "dryRun": True})
-            return _ok(action, _render_result(result), result.to_dict())
-        # C6: UI input injection is execution too. A configured profile this host
-        # cannot enforce is refused here, not only at the authorization seam.
-        from ..security.profiles import executor_guard  # noqa: PLC0415
-
-        profile_refusal, profile_plan = executor_guard()
-        if profile_refusal:
-            await _emit(ctx, "sandbox.profile.blocked", {
-                "action": action,
-                "profile": profile_plan.profile.value if profile_plan else None,
-                "missing": list(profile_plan.missing) if profile_plan else [],
-                "reason": profile_refusal,
-            })
-            return (
-                f"UNAVAILABLE (SANDBOX_UNAVAILABLE): {profile_refusal}",
-                {"status": "unavailable", "code": "SANDBOX_UNAVAILABLE",
-                 "reason": profile_refusal,
-                 "profile": profile_plan.profile.value if profile_plan else None},
-            )
-        if action in ("click", "double_click", "right_click", "middle_click", "invoke"):
-            ok, refusal = await _require_permission(ctx, session, "click", action=action, tool="computer_use")
-            if not ok:
-                return refusal
-        elif action in ("type",):
-            ok, refusal = await _require_permission(ctx, session, "type", action="type", detail=str(args.get("text", ""))[:40], tool="computer_use")
-            if not ok:
-                return refusal
-        elif action in ("key", "hotkey"):
-            ok, refusal = await _require_permission(ctx, session, "key", action="key", tool="computer_use")
-            if not ok:
-                return refusal
-        elif action == "set_value":
-            ok, refusal = await _require_permission(ctx, session, "set_value", action="set_value", tool="computer_use")
-            if not ok:
-                return refusal
-        elif action in ("drag", "press_and_hold"):
-            ok, refusal = await _require_permission(ctx, session, "drag", action=action, tool="computer_use")
-            if not ok:
-                return refusal
-        elif action == "open":
-            ok, refusal = await _require_permission(ctx, session, "launch_app", action="open", tool="computer_use")
-            if not ok:
-                return refusal
-        elif action == "close":
-            ok, refusal = await _require_permission(ctx, session, "close_app", action="close", tool="computer_use")
-            if not ok:
-                return refusal
-        elif action == "clipboard_get":
-            ok, refusal = await _require_permission(ctx, session, "clipboard_read", action=action, tool="computer_use")
-            if not ok:
-                return refusal
-        elif action == "clipboard_set":
-            ok, refusal = await _require_permission(ctx, session, "clipboard_write", action=action, tool="computer_use")
-            if not ok:
-                return refusal
-        elif action == "wait_for":
-            ok, refusal = await _require_permission(ctx, session, "observe", action=action, tool="computer_use")
-            if not ok:
-                return refusal
-        elif action == "focus":
-            ok, refusal = await _require_permission(ctx, session, "window_control", action="focus", tool="computer_use")
-            if not ok:
-                return refusal
-        elif action == "focus_app":
-            ok, refusal = await _require_permission(ctx, session, "window_control", action="focus_app", tool="computer_use")
-            if not ok:
-                return refusal
-        # A click/type that names a money action (Buy, Sell, Withdraw, …) must
-        # pass the money guardrails BEFORE the delivery reaches the terminal.
-        # This is the enforcement that a prompt alone could not provide.
-        try:
-            from ..finance_guardrails import get_service as _guardrails  # noqa: PLC0415
-            from ..finance_guardrails.intent import intent_from_tool  # noqa: PLC0415
-
-            guard = _guardrails()
-            if guard is not None:
-                money_intent = intent_from_tool(
-                    "computer_use", {**args, "action": action},
-                    run_id=str(getattr(ctx, "run_id", "")),
-                )
-                if money_intent is not None:
-                    allowed, verdict = await guard.enforce(money_intent, ctx)
-                    if not allowed:
-                        await _emit(ctx, "money_guardrail.blocked", {
-                            "action": money_intent.action, "decision": verdict.decision,
-                            "reasons": verdict.reasons, "rules": verdict.rules,
-                        })
-                        return (
-                            f"REFUSED (MONEY_GUARDRAIL_{verdict.decision.upper()}): "
-                            + (" ".join(verdict.reasons) or "this money movement is not approved."),
-                            {"status": "refused", "code": f"MONEY_GUARDRAIL_{verdict.decision.upper()}",
-                             "guardrail": verdict.to_dict()},
-                        )
-        except Exception:  # noqa: BLE001 - fail closed for money actions
-            return (
-                "REFUSED (MONEY_GUARDRAIL_ERROR): the money guardrails could not be evaluated.",
-                {"status": "refused", "code": "MONEY_GUARDRAIL_ERROR"},
-            )
-        result = await core.act(action, **params)
-    except ApprovalRequired as exc:
-        return _refusal(exc, "computer_use")
-    except PolicyBlocked as exc:
-        return _refusal(exc, "computer_use")
-    except ComputerError as exc:
-        await _emit(ctx, "computer.action.failed", {"action": action, **exc.to_dict()})
-        return _refusal(exc, "computer_use")
-
+    result, refusal = await _execute_computer_action(
+        ctx, session, core, action, params, dry_run=dry_run, args_for_money=args,
+    )
+    if refusal is not None:
+        return refusal
     data = result.to_dict()
-    await _emit(ctx, "computer.action", {"action": action, "verdict": result.verdict, "deliveryMode": result.delivery_mode})
     text = _render_result(result)
     snapshot = session.latest_snapshot
     if action == "capture" and result.snapshot:
@@ -399,6 +473,130 @@ async def _computer_use(args: dict[str, Any], ctx: ToolContext) -> tuple[str, An
         if rendered:
             text = f"{text}\n{rendered}"
     return _ok(action, text, data)
+
+
+async def _computer_batch(args: dict[str, Any], ctx: ToolContext, session: Any) -> tuple[str, Any]:
+    """Run a bounded list of predictable actions in ONE model call.
+
+    Each step still goes through the full gate (sandbox profile, computer
+    policy/approval, money guardrails, loop/budget guards) and emits its own
+    safety events. The batch stops by default at the first refusal or failed
+    step; it never treats a batch as pre-approved input.
+    """
+    raw_steps = args.get("steps")
+    if not isinstance(raw_steps, list) or not raw_steps:
+        return _batch_refusal("COMPUTER_BATCH_INVALID", "action='batch' needs a non-empty `steps` list.")
+    if len(raw_steps) > BATCH_MAX_STEPS:
+        return _batch_refusal(
+            "COMPUTER_BATCH_TOO_LARGE",
+            f"a batch may contain at most {BATCH_MAX_STEPS} steps (got {len(raw_steps)}).",
+        )
+    specs: list[dict[str, Any]] = []
+    for index, raw in enumerate(raw_steps):
+        if not isinstance(raw, dict):
+            return _batch_refusal("COMPUTER_BATCH_INVALID", f"step {index + 1} must be an object like {{\"action\":\"click\"}}.")
+        action = str(raw.get("action") or "").strip()
+        if action not in _BATCH_ACTIONS:
+            return _batch_refusal(
+                "COMPUTER_BATCH_INVALID",
+                f"step {index + 1} has an invalid or nested action {action!r}.",
+            )
+        specs.append(dict(raw))
+    step_dry_top = bool(args.get("dry_run")) or config_mod.computer_config().computer_mode == "dry_run"
+    stop_raw = args.get("stop_on_failure")
+    stop_on_failure = True if stop_raw is None else bool(stop_raw)
+    core = _core(session)
+    started = time.monotonic()
+    results: list[dict[str, Any]] = []
+    completed = 0
+    failed_index: Optional[int] = None
+    last_result = None
+    last_snapshot_result = None
+    await _emit(ctx, "computer.batch.started", {
+        "sessionId": session.id, "steps": len(specs), "dryRun": step_dry_top,
+    })
+    for index, step in enumerate(specs):
+        action = str(step.get("action") or "").strip()
+        step_dry = step_dry_top or bool(step.get("dry_run", False))
+        params = {
+            k: v for k, v in step.items()
+            if k not in ("action", "dry_run", "session_id", "steps", "stop_on_failure") and v is not None
+        }
+        is_last = index == len(specs) - 1
+        # Intermediate steps do not pay for an extra capture; the final step keeps
+        # the normal handler default (or an explicit per-step `capture_after`).
+        if "capture_after" not in params and not is_last:
+            params["capture_after"] = False
+        result, refusal = await _execute_computer_action(
+            ctx, session, core, action, params, dry_run=step_dry, args_for_money=step,
+        )
+        if refusal is not None:
+            refusal_text, refusal_data = refusal
+            results.append({
+                "index": index, "action": action, "status": "refused",
+                "text": refusal_text, "data": refusal_data,
+            })
+            failed_index = index
+            if stop_on_failure:
+                break
+            continue
+        last_result = result
+        if result.snapshot is not None:
+            last_snapshot_result = result
+        results.append({
+            "index": index, "action": action,
+            "status": "ok" if result.success else "failed",
+            "result": result.to_dict(), "text": _render_result(result),
+        })
+        if result.success:
+            completed += 1
+        else:
+            failed_index = index
+            if stop_on_failure:
+                break
+    duration_ms = int((time.monotonic() - started) * 1000)
+    successes = sum(1 for entry in results if entry.get("status") == "ok")
+    refused_any = any(entry.get("status") == "refused" for entry in results)
+    failed_any = any(entry.get("status") == "failed" for entry in results)
+    if not refused_any and not failed_any:
+        status = "ok"
+    elif successes == 0:
+        status = "refused" if refused_any and not failed_any else "failed"
+    else:
+        status = "partial"
+    telemetry = getattr(session, "telemetry", None)
+    if telemetry is not None and hasattr(telemetry, "record_batch"):
+        telemetry.record_batch(steps=len(specs), completed=completed, duration_ms=duration_ms)
+    lines = [f"Batch: {completed}/{len(specs)} step(s) completed in {duration_ms}ms — {status}."]
+    for entry in results:
+        if "result" in entry:
+            res = entry["result"]
+            lines.append(
+                f"{entry['index'] + 1}. {entry['action']}: {'OK' if res.get('success') else 'FAILED'} — "
+                f"{res.get('summary', '')} (verdict: {res.get('verdict', '')})"
+            )
+        else:
+            lines.append(f"{entry['index'] + 1}. {entry['action']}: REFUSED — {entry.get('text', '')}")
+    if failed_index is not None and stop_on_failure:
+        lines.append(f"Stopped at step {failed_index + 1}.")
+    data: dict[str, Any] = {
+        "status": status, "action": "batch", "total": len(specs), "completed": completed,
+        "durationMs": duration_ms, "stopOnFailure": stop_on_failure, "steps": results,
+    }
+    snapshot = session.latest_snapshot
+    if last_snapshot_result is not None and snapshot is not None:
+        media = _attach_media(data, snapshot)
+        if media is not None:
+            lines.append("[The screenshot is attached to this result; numbered marks match the #N list.]")
+    if last_result is not None and last_result.action == "capture" and last_result.snapshot is not None and snapshot is not None:
+        lines.append("")
+        lines.append(_wrap_untrusted(snapshot.text, source=snapshot.window_title or "screen"))
+        data["elements"] = [e.to_dict() for e in snapshot.elements]
+        data["snapshotId"] = snapshot.snapshot_id
+    await _emit(ctx, "computer.batch", {
+        "status": status, "steps": len(specs), "completed": completed, "durationMs": duration_ms,
+    })
+    return _ok("batch", "\n".join(lines), data)
 
 
 async def _computer_run(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
