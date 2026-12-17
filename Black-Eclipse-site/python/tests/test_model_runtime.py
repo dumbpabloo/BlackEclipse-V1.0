@@ -310,6 +310,21 @@ def test_circuit_ignores_non_provider_faults() -> None:
     assert cb.allow("m")
 
 
+def test_circuit_reports_retry_after_seconds_until_cooldown_elapses() -> None:
+    # QA O6: "circuit open" gave the caller no hint, so retries burned into the
+    # still-open breaker. The breaker now reports the remaining cooldown.
+    now = {"t": 0.0}
+    cb = CircuitBreaker(failure_threshold=1, cooldown_s=30, now=lambda: now["t"])
+    assert cb.retry_after_s("m") == 0
+    cb.record_failure("m")
+    assert cb.state("m") == CircuitState.OPEN
+    assert cb.retry_after_s("m") == pytest.approx(30.0)
+    now["t"] = 12.5
+    assert cb.retry_after_s("m") == pytest.approx(17.5)
+    now["t"] = 31.0
+    assert cb.retry_after_s("m") == 0
+
+
 def test_rate_limit_declared_and_observed() -> None:
     now = {"t": 0.0}
     rl = RateLimitManager(now=lambda: now["t"], backoff_s=30)

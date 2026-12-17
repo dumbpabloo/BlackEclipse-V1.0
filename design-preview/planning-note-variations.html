@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Reasoning trace — design variations</title>
+<style>
+  :root {
+    --bg: #090909;
+    --fg: #ececec;
+    --fg-2: rgba(236,236,236,.72);
+    --fg-3: rgba(236,236,236,.48);
+    --fg-4: rgba(236,236,236,.30);
+    --line: rgba(236,236,236,.10);
+    --accent: #e6c07b;
+    --rose: #fda4af;
+    --mono: ui-monospace, "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  body { padding: 56px 32px 96px; }
+  .wrap { max-width: 980px; margin: 0 auto; }
+
+  /* page chrome */
+  .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--fg-3); }
+  h1 { font-size: 28px; letter-spacing: -.02em; font-weight: 620; margin: 10px 0 8px; }
+  .lede { font-size: 14px; line-height: 1.6; color: var(--fg-2); max-width: 66ch; margin: 0 0 12px; }
+  .lede code { font-family: var(--mono); font-size: 12.5px; color: var(--accent); }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--fg-3); margin: 18px 0 44px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+  .legend b { color: var(--fg-2); font-weight: 500; }
+
+  /* shared prompt bubble */
+  .prompt-row { display: flex; justify-content: flex-end; margin-bottom: 28px; }
+  .prompt {
+    max-width: 78%; padding: 11px 18px; border-radius: 16px;
+    background: #1b1b1b; border: 1px solid rgba(255,255,255,.07);
+    font-size: 14.5px; color: var(--fg);
+  }
+
+  /* variation frame */
+  .var { padding: 28px 0 34px; border-top: 1px solid var(--line); }
+  .var:first-of-type { border-top: 0; padding-top: 0; }
+  .var-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+  .var-key { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: .08em; }
+  .var-name { font-size: 15.5px; font-weight: 600; letter-spacing: -.01em; }
+  .var-tag { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
+  .var-note { font-size: 12.5px; color: var(--fg-3); margin: 0 0 20px; max-width: 74ch; line-height: 1.55; }
+  .stage { padding-left: 2px; }
+
+  /* error status line — plain, no box */
+  .status-error { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; color: var(--rose); margin-bottom: 14px; }
+  .status-error svg { width: 12px; height: 12px; }
+
+  /* shared pieces */
+  .trace { font-size: 13px; line-height: 1.65; }
+  .trace p { margin: 0; }
+  .showbtn {
+    appearance: none; background: none; border: 0; padding: 0; margin-top: 10px;
+    font: inherit; font-family: var(--mono); font-size: 10.5px; letter-spacing: .04em;
+    color: var(--fg-3); cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .showbtn:hover { color: var(--fg); }
+  .showbtn svg { transition: transform .18s ease; }
+  .showbtn[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+  /* A — quiet rail */
+  .rail { border-left: 1px solid rgba(236,236,236,.14); padding-left: 16px; max-width: 74ch; }
+  .rail .step { position: relative; margin: 0 0 10px; color: var(--fg-2); }
+  .rail .step:last-of-type { margin-bottom: 0; }
+  .rail .step::before {
+    content: ""; position: absolute; left: -20.5px; top: .58em;
+    width: 8px; height: 1px; background: rgba(236,236,236,.22);
+  }
+  .rail .step.now { color: var(--fg); }
+  .rail-wrap[data-open="false"] .step.extra { display: none; }
+
+  /* B — summary first */
+  .summary { max-width: 74ch; }
+  .sumline {
+    appearance: none; background: none; border: 0; padding: 0; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px; font: inherit;
+    font-family: var(--mono); font-size: 11px; letter-spacing: .04em; color: var(--fg-3);
+  }
+  .sumline:hover { color: var(--fg-2); }
+  .sumline svg { transition: transform .18s ease; }
+  .sumline[aria-expanded="true"] svg { transform: rotate(90deg); }
+  .sumline b { font-weight: 500; color: var(--fg-2); }
+  .numbered { list-style: none; counter-reset: s; margin: 14px 0 0; padding: 0; max-width: 74ch; counter-reset: step; }
+  .numbered li {
+    counter-increment: step; position: relative; padding-left: 28px;
+    margin-bottom: 8px; font-size: 13px; line-height: 1.6; color: var(--fg-2);
+  }
+  .numbered li::before {
+    content: counter(step, decimal-leading-zero);
+    position: absolute; left: 0; top: 1px;
+    font-family: var(--mono); font-size: 10px; color: var(--fg-4); letter-spacing: .04em;
+  }
+  .numbered li:last-child { margin-bottom: 0; }
+
+  /* C — bullets */
+  .bullets { margin: 0; padding: 0; list-style: none; max-width: 74ch; }
+  .bullets li { position: relative; padding-left: 16px; margin-bottom: 6px; font-size: 13px; line-height: 1.6; color: var(--fg-2); }
+  .bullets li::before { content: "–"; position: absolute; left: 0; color: var(--fg-4); }
+  .bullets li.done { color: var(--fg-3); }
+  .bullets li.now { color: var(--fg); }
+  .bullets li.now::before { content: "›"; color: var(--accent); }
+
+  /* D — timeline */
+  .timeline { max-width: 74ch; }
+  .trow { display: grid; grid-template-columns: 16px 62px 1fr auto; align-items: baseline; gap: 10px; padding: 5px 0; font-size: 12.5px; }
+  .trow .ic { font-family: var(--mono); font-size: 11px; color: var(--fg-3); }
+  .trow.ok .ic { color: #86efac; }
+  .trow.now .ic { color: var(--accent); }
+  .trow.fail .ic { color: var(--rose); }
+  .trow .verb { font-family: var(--mono); font-size: 10px; letter-spacing: .07em; text-transform: uppercase; color: var(--fg-3); }
+  .trow .desc { color: var(--fg-2); }
+  .trow.now .desc { color: var(--fg); }
+  .trow .dur { font-family: var(--mono); font-size: 10px; color: var(--fg-4); font-variant-numeric: tabular-nums; }
+
+  /* E — marginalia */
+  .marg { max-width: 68ch; }
+  .marg p { margin: 0 0 9px; font-size: 12.5px; line-height: 1.65; color: var(--fg-3); }
+  .marg p:last-of-type { margin-bottom: 0; }
+  .marg p.cur { color: var(--fg-2); }
+
+  .rule { height: 1px; background: var(--line); margin: 10px 0 30px; }
+  .foot { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 12px; color: var(--fg-3); line-height: 1.6; }
+  .foot code { font-family: var(--mono); font-size: 11.5px; color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Chat · reasoning trace</div>
+  <h1>Same trace, five quiet treatments.</h1>
+  <p class="lede">
+    What you circled is the model's <b>reasoning trace</b> (chain-of-thought / planning narration), rendered today by
+    <code>PlanningNote</code> as a background card with a character clamp. Every variation below removes the card,
+    keeps plain text, and breaks the run into readable steps. A live trace uses the same component while the run is working.
+  </p>
+  <div class="legend">
+    <span><b>No</b> background</span>
+    <span><b>No</b> border card</span>
+    <span><b>Plain</b> text, secondary tone</span>
+    <span><b>One</b> step per line</span>
+    <span>Interactive — click “Show …”</span>
+  </div>
+
+  <div class="prompt-row">
+    <div class="prompt">Backtest a momentum strategy on today's S&amp;P 500 constituents from 2005 to 2015.</div>
+  </div>
+
+  <!-- A -->
+  <section class="var">
+    <div class="var-head">
+      <span class="var-key">A</span>
+      <span class="var-name">Quiet rail</span>
+      <span class="var-tag">recommended</span>
+    </div>
+    <p class="var-note">No container. A single hairline rail groups the steps; each sentence is its own line. The newest step stays bright, the rest recede. “Show less” is plain text, not a pill.</p>
+    <div class="stage trace">
+      <div class="status-error">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/></svg>
+        Something went wrong
+      </div>
+      <div class="rail-wrap" data-open="false">
+        <div class="rail">
+          <p class="step">Checking registered strategies and existing universe / constituent tooling.</p>
+          <p class="step">The request has a bias trap — today's members ≠ 2005–2015 — worth quantifying, not glossing over.</p>
+          <p class="step">Web research is returning junk; checking for a built-in constituent list or cached universe.</p>
+          <p class="step">Wikipedia current-constituent page fetched cleanly. Looking up the historical-membership page next.</p>
+          <p class="step extra">Both Wikipedia pages are retrievable — parsing into ticker lists and reading the factor grammar.</p>
+          <p class="step extra">Extractor caps pages at 6,000 chars, too short for a 503-name table. Probing a fuller route.</p>
+          <p class="step extra now">GitHub constituent CSV fetched with a “Date added” column — parsing the full list.</p>
+        </div>
+        <button type="button" class="showbtn" aria-expanded="false" data-toggle="rail">
+          <span data-label>Show full plan</span>
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- B -->
+  <section class="var">
+    <div class="var-head">
+      <span class="var-key">B</span>
+      <span class="var-name">Summary first, steps on demand</span>
+    </div>
+    <p class="var-note">Folded to one mono line — count, sources, elapsed time. No prose competes with the answer until the operator asks. Expanding reveals numbered steps.</p>
+    <div class="stage">
+      <div class="status-error">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/></svg>
+        Something went wrong
+      </div>
+      <div class="summary">
+        <button type="button" class="sumline" aria-expanded="false" data-toggle="summary">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
+          <span><b>Planning</b> · 7 notes · 2 sources · 12.4s</span>
+        </button>
+        <ol class="numbered" data-panel="summary" hidden>
+          <li>Checked registered strategies and universe / constituent tooling.</li>
+          <li>Flagged survivorship bias: today's members ≠ 2005–2015 members.</li>
+          <li>Web research returned junk; fell back to built-in constituent lists.</li>
+          <li>Wikipedia current-constituent page fetched; history page still needed.</li>
+          <li>Extractor truncates at 6,000 chars — looked for a fuller extraction route.</li>
+          <li>Checked stored datasets and native constituent-list tools.</li>
+          <li>GitHub constituent CSV fetched with “Date added”; parsing full list.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- C -->
+  <section class="var">
+    <div class="var-head">
+      <span class="var-key">C</span>
+      <span class="var-name">Bullet trace</span>
+    </div>
+    <p class="var-note">Every step is a quiet dash-bullet with no container. Finished steps dim; the active line gets a single accent tick so the eye lands on progress.</p>
+    <div class="stage trace">
+      <div class="status-error">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/></svg>
+        Something went wrong
+      </div>
+      <ul class="bullets">
+        <li class="done">Checked registered strategies and existing universe tooling</li>
+        <li class="done">Flagged survivorship bias: today's members ≠ 2005–2015</li>
+        <li class="done">Web research junk → checking built-in constituent lists</li>
+        <li class="done">Wikipedia current page fetched; history page needed next</li>
+        <li class="done">Extractor caps at 6,000 chars → need fuller extraction route</li>
+        <li class="done">Checked stored datasets and native constituent tools</li>
+        <li class="now">GitHub CSV fetched with “Date added” → parsing full list</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- D -->
+  <section class="var">
+    <div class="var-head">
+      <span class="var-key">D</span>
+      <span class="var-name">Timeline log</span>
+      <span class="var-tag">needs activity data</span>
+    </div>
+    <p class="var-note">Uses the structured steps the runtime already emits (activity feed) instead of prose. Verb + description + duration on one row; no card, no wall of text.</p>
+    <div class="stage">
+      <div class="status-error">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/></svg>
+        Something went wrong
+      </div>
+      <div class="timeline">
+        <div class="trow ok"><span class="ic">✓</span><span class="verb">Plan</span><span class="desc">Checked registered strategies and universe tooling</span><span class="dur">0.4s</span></div>
+        <div class="trow ok"><span class="ic">✓</span><span class="verb">Validate</span><span class="desc">Flagged survivorship bias in the request</span><span class="dur">0.1s</span></div>
+        <div class="trow ok"><span class="ic">✓</span><span class="verb">Search</span><span class="desc">Web research returned junk — fallback to built-ins</span><span class="dur">1.9s</span></div>
+        <div class="trow ok"><span class="ic">✓</span><span class="verb">Fetch</span><span class="desc">Wikipedia current constituents (truncated at 6,000 chars)</span><span class="dur">0.8s</span></div>
+        <div class="trow ok"><span class="ic">✓</span><span class="verb">Fetch</span><span class="desc">GitHub constituent CSV with “Date added” column</span><span class="dur">0.6s</span></div>
+        <div class="trow now"><span class="ic">›</span><span class="verb">Parse</span><span class="desc">Building full constituent ticker list</span><span class="dur">running</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- E -->
+  <section class="var">
+    <div class="var-head">
+      <span class="var-key">E</span>
+      <span class="var-name">Marginalia</span>
+      <span class="var-tag">lightest</span>
+    </div>
+    <p class="var-note">Just small muted paragraphs with breathing room — no rail, no bullets, no controls. The calmest option if the trace is mostly for debugging and should stay out of the way.</p>
+    <div class="stage">
+      <div class="status-error">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/></svg>
+        Something went wrong
+      </div>
+      <div class="marg">
+        <p>Checking registered strategies and existing universe / constituent tooling.</p>
+        <p>The request has a known bias trap — today's members ≠ 2005–2015 members — worth quantifying rather than glossing over.</p>
+        <p>Web research is returning junk, so checking built-in constituent lists and cached universes.</p>
+        <p>Wikipedia current-constituent page fetched cleanly; historical-membership page next.</p>
+        <p class="cur">GitHub constituent CSV fetched with a “Date added” column — parsing the full list.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="foot">
+    <b style="color:var(--fg-2);font-weight:500">Proper method (shared by all five):</b>
+    keep the source text, but split the trace into a step list before rendering —
+    split on paragraph breaks and sentence boundaries, then rejoin so punctuation and spacing are
+    preserved (<code>gloss over.The web…</code> → two steps). Render steps as text; use the existing
+    <code>activity</code> steps for D. Clamp by <em>step count</em> (e.g. first 4 + “Show full plan”)
+    instead of <code>CLAMP_CHARS</code> + gradient.
+  </div>
+</div>
+
+<script>
+  const words = { rail: ['Show full plan', 'Show less'] };
+  document.querySelectorAll('[data-toggle="rail"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const wrap = btn.closest('.rail-wrap');
+      const open = wrap.dataset.open === 'true';
+      wrap.dataset.open = String(!open);
+      btn.setAttribute('aria-expanded', String(!open));
+      btn.querySelector('[data-label]').textContent = words.rail[open ? 0 : 1];
+    });
+  });
+  document.querySelectorAll('[data-toggle="summary"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const panel = btn.parentElement.querySelector('[data-panel="summary"]');
+      const open = btn.getAttribute('aria-expanded') === 'true';
+      btn.setAttribute('aria-expanded', String(!open));
+      panel.hidden = open;
+    });
+  });
+</script>
+</body>
+</html>

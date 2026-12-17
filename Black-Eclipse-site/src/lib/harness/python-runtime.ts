@@ -69,6 +69,8 @@ interface RuntimeGlobal {
   __harnessPyEnsure?: Promise<boolean>;
   /** Consecutive readiness misses for a listening-but-silent runtime. */
   __harnessPyMisses?: number;
+  /** Active+parked runs reported by the last healthy liveness probe. */
+  __harnessPyLastActiveRuns?: number;
   /** When the current readiness-miss streak began (ms). */
   __harnessPyFirstMissAt?: number;
   /** Last chart-engine capability probe. Short TTL: a pip install must become
@@ -643,6 +645,9 @@ async function ensurePythonRuntimeUncached(): Promise<boolean> {
   // staleness policy needs — without the diagnostic endpoint's subsystem probes.
   const health = await getLiveness();
   if (health) {
+    // Remember whether the runtime last reported busy work; a silent streak
+    // while runs are active gets a much longer grace window before any kill.
+    g.__harnessPyLastActiveRuns = Number(health.activeRuns ?? 0) + Number((health as { parkedRuns?: number }).parkedRuns ?? 0);
     // A healthy runtime that started before our source was last edited is an
     // orphan serving stale code (e.g. one left by a previous `npm run dev`).
     // Replace it so code changes actually take effect — but NEVER while it is
@@ -709,6 +714,7 @@ async function ensurePythonRuntimeUncached(): Promise<boolean> {
       misses: g.__harnessPyMisses,
       firstMissAt: g.__harnessPyFirstMissAt,
       lastHealthyAt: g.__harnessPyHealthyAt,
+      lastActiveRuns: g.__harnessPyLastActiveRuns,
       now,
     })) {
       console.warn(

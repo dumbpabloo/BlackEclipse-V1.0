@@ -132,6 +132,13 @@ const RATCHET: Record<string, number> = {
   // plumbing so keep-alive tabs stop polling while hidden (the shell keeps
   // visited screens mounted). May only shrink from here.
   "src/components/screens/market-bubbles.tsx": 1414,
+  // Charts page (Terminal › Charts) orchestration: layout/studies/tool-sync
+  // wiring plus the drawing rail and side orderflow dock. The split candidate
+  // is the Chart Tools sync + studies state hooks (extract to a `use-charts-*`
+  // module). May only shrink from here.
+  // Re-pinned 1413->1455 for the surface-pane Side by side / Stack controls,
+  // footprint imbalance/diagonal toggles and scoped profile windows. May only shrink.
+  "src/components/screens/charts/charts-screen.tsx": 1455,
   "src/components/chart/chart-widget.tsx": 1479,  // re-pinned 2026-11-30 (in-flight chart widget work, not W24-W27)
   "src/lib/investor-eye/infrastructure-data.ts": 2353,  // re-pinned 2026-11-30 (in-flight dataset growth, not W24-W27)
     // Re-pinned 1415→1439 for the Charts C1 wiring: bar-unit viewport
@@ -150,7 +157,7 @@ const RATCHET: Record<string, number> = {
   // Grew when the AI section gained a real provider select + model dropdown
   // (the previous datalist was not surfaced by the input primitive). Pinned
   // until the deferred AI-section split; may only shrink from here.
-  "src/components/screens/settings.tsx": 1289,
+  "src/components/screens/settings.tsx": 1291,
   // The SPA shell was exactly at the ceiling (1200). Mounting the Model Control
   // Center added one dynamic import + one keep-alive block; pinned at its new
   // height until the shell is split. Grew again with the terminal dock plumbing

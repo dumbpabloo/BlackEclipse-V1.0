@@ -33,6 +33,74 @@ export interface FootprintFeed {
   derived: boolean;
   columns: FootprintColumnData[];
   truncated?: boolean;
+  /** Optional render diagnostics (imbalance ratio, diagonal marks, scaling). */
+  options?: Partial<FootprintRenderOptions>;
+}
+
+/** Footprint v3 render diagnostics. */
+export interface FootprintRenderOptions {
+  /** Buy/sell ratio that qualifies a level as imbalanced. */
+  imbalanceRatio: number;
+  /** Compare each level against its diagonal neighbour. */
+  diagonalImbalance: boolean;
+  /** Scale cell widths against the visible range or each column. */
+  scale: 'visible' | 'column';
+  showPoc: boolean;
+  showDelta: boolean;
+}
+
+export const DEFAULT_FOOTPRINT_OPTIONS: FootprintRenderOptions = {
+  imbalanceRatio: 3,
+  diagonalImbalance: true,
+  scale: 'visible',
+  showPoc: true,
+  showDelta: true,
+};
+
+export interface FootprintRowAnalysis {
+  price: number;
+  buy: number;
+  sell: number;
+  buyImbalance: boolean;
+  sellImbalance: boolean;
+  /** Buy dominated against the level below (diagonal imbalance). */
+  diagonalBuy: boolean;
+  /** Sell dominated against the level above (diagonal imbalance). */
+  diagonalSell: boolean;
+  isPoc: boolean;
+}
+
+/**
+ * Analyse one column's price levels (ascending price) for footprint v3:
+ * horizontal buy/sell imbalance (`1:ratio`), diagonal imbalance against the
+ * neighbouring level, and POC. Pure so the renderer and tests agree.
+ */
+export function analyzeFootprintLevels(
+  column: FootprintColumnData,
+  options: Partial<FootprintRenderOptions> = {}
+): FootprintRowAnalysis[] {
+  const ratio = Math.max(1.5, options.imbalanceRatio ?? DEFAULT_FOOTPRINT_OPTIONS.imbalanceRatio);
+  const levels = column.levels;
+  const step = Math.abs(levels.length > 1 ? levels[1].price - levels[0].price : 1);
+  const pocTolerance = (step || 1e-9) * 0.51;
+  return levels.map((level, i) => {
+    const below = levels[i - 1];
+    const above = levels[i + 1];
+    const buyImbalance = level.buy > 0 && level.buy >= Math.max(1e-9, level.sell) * ratio;
+    const sellImbalance = level.sell > 0 && level.sell >= Math.max(1e-9, level.buy) * ratio;
+    const diagonalBuy = level.buy > 0 && below != null && level.buy >= Math.max(1e-9, below.sell) * ratio;
+    const diagonalSell = level.sell > 0 && above != null && level.sell >= Math.max(1e-9, above.buy) * ratio;
+    return {
+      price: level.price,
+      buy: level.buy,
+      sell: level.sell,
+      buyImbalance,
+      sellImbalance,
+      diagonalBuy,
+      diagonalSell,
+      isPoc: column.poc != null && Math.abs(level.price - column.poc) <= pocTolerance,
+    };
+  });
 }
 
 /** The feed that covers a bar bucket start, or null. */

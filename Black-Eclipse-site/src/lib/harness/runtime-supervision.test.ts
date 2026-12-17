@@ -8,6 +8,7 @@ import {
   resolveRequestWaitMs,
   resolveStartTimeoutMs,
   shouldClearSilentRuntime,
+  ACTIVE_RUNS_SILENT_KILL_WINDOW_MS,
   SILENT_KILL_WINDOW_MS,
   SILENT_MISSES_BEFORE_KILL,
   shouldReplaceStaleRuntime,
@@ -48,6 +49,20 @@ describe("shouldReplaceStaleRuntime", () => {
 });
 
 describe("isRecentlyHealthy", () => {
+  it("keeps a silent runtime alive far longer when it last reported active runs", () => {
+    // QA observed repeated RUN_INTERRUPTED / RUN_ORPHANED while a busy harness
+    // (agent runs + bots on one event loop) missed readiness probes for minutes.
+    const now = 10_000_000;
+    const base = { misses: SILENT_MISSES_BEFORE_KILL, firstMissAt: now - SILENT_KILL_WINDOW_MS - 1, now };
+    expect(shouldClearSilentRuntime({ ...base, lastActiveRuns: 0 })).toBe(true);
+    expect(shouldClearSilentRuntime({ ...base, lastActiveRuns: 2 })).toBe(false);
+    expect(shouldClearSilentRuntime({
+      ...base,
+      lastActiveRuns: 2,
+      firstMissAt: now - ACTIVE_RUNS_SILENT_KILL_WINDOW_MS,
+    })).toBe(true);
+  });
+
   it("treats a runtime that answered inside the grace window as busy, not hung", () => {
     const now = 1_000_000;
     expect(isRecentlyHealthy(now - 1, now)).toBe(true);

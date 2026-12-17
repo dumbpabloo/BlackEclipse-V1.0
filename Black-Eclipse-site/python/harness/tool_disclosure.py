@@ -66,6 +66,19 @@ DELEGATION_TOOLS = frozenset({
 #: budget (see `_fit_bound_budget`).
 REGISTRY_TOOLS = frozenset({"list_strategies", "model_catalog"})
 
+#: Read-only tools that dominate real run traffic (counted from
+#: HarnessEvent.tool.requested invokedTool across the QA/chat database: tool_code
+#: 3294, broker_* ~4000, get_ohlcv 359, get_market_data 202, get_quote 197,
+#: get_historical_prices 182, portfolio_get 175, finance_calc 113, analysis_run
+#: 476, web_search 132, web_extract 215). Binding them eagerly removes a
+#: tool_search round-trip from ordinary finance questions (QA O1 latency).
+HOT_TOOLS = frozenset({
+    "tool_code", "analysis_run", "finance_calc", "get_quote", "get_market_data",
+    "get_market_snapshot", "get_historical_prices", "get_ohlcv", "portfolio_get",
+    "web_search", "web_extract", "broker_quote", "broker_bars", "broker_account",
+    "broker_positions", "broker_symbol_info",
+})
+
 #: Any one of these on the surface means the turn can reach the strategy
 #: registry, so the registry reads above are bound unconditionally.
 STRATEGY_REACH_TOOLS = frozenset({
@@ -340,6 +353,7 @@ def _fit_bound_budget(
     protected = (
         must
         | (CORE_TOOLS & allowed)
+        | (HOT_TOOLS & allowed)
         | (REGISTRY_TOOLS & allowed)
         | (DELEGATION_TOOLS & allowed)
     )
@@ -498,6 +512,7 @@ def resolve_disclosure(
         readable.append(tool)
 
     kept |= CORE_TOOLS & set(allowed)
+    kept |= HOT_TOOLS & set(allowed)
     kept |= FOCUS_READ_TOOLS & set(allowed)
     kept |= CODE_FOCUS_READ_TOOLS & set(allowed)
     kept |= intent_specialist_tools(query) & set(allowed)

@@ -200,6 +200,29 @@ def test_non_numeric_and_internal_computed_outputs_are_skipped():
     assert any("sharpe" in d.lower() for d in verdict.value_mismatches)
 
 
+def test_a_stated_value_in_prose_still_trips_the_computed_check_next_to_a_render_block():
+    answer = 'The spread is 2.5.\n\n```eclipse-response\n{"blocks":[]}\n```'
+    analyses = {"records": [{"outputs": {"spread": 0.0}}]}
+    verdict = enforce_finance_answer(answer, None, analyses)
+    assert any("spread" in d for d in verdict.value_mismatches)
+
+
+def test_a_label_inside_a_fenced_render_block_is_not_a_value_claim():
+    # QA O9: a table row label inside the ```eclipse-response JSON block says
+    # "spread over par"; the computed output key `spread: 0.0` must not turn
+    # that into a false "the stated value does not match the computed result".
+    answer = (
+        "The bond price is 104.644138 per 100 of face value.\n\n"
+        "```eclipse-response\n"
+        '{"blocks":[{"type":"data_table","rows":[{"method":"Par-plus-premium (spread over par)",'
+        '"formula":"100 + (3.00 - 2.60)*[1-1.026^-14]/0.026","price":"104.644138"}]}]}\n'
+        "```"
+    )
+    analyses = {"records": [{"outputs": {"m1": 104.644138, "spread": 0.0}}]}
+    verdict = enforce_finance_answer(answer, None, analyses)
+    assert verdict.value_mismatches == []
+
+
 def test_attach_value_mismatches_keeps_the_record_for_task_verification():
     assert attach_value_mismatches(None, []) is None
     original = {"financeAnalysis": {"facts": [{"metric": "price"}]}, "other": 1}
@@ -261,6 +284,42 @@ def test_a_market_fact_failing_another_gate_is_not_exempted():
         ),
     )
     assert any("low" in d for d in verdict.required_disclosures)
+
+
+def test_a_drawdown_stated_as_a_positive_magnitude_matches_a_negative_computed_value():
+    # QA B8: engine stores -0.3571 for a 140→90 peak-to-trough; the answer says
+    # "max drawdown is 35.71%, not 30%". That is correct and owes no caveat.
+    analyses = {"records": [{"outputs": {"max_drawdown": -0.3571}}]}
+    verdict = enforce_finance_answer(
+        "The max drawdown is 35.71%, not 30% (peak 140 → trough 90: 90 ÷ 140 − 1 = -0.3571).",
+        None, analyses,
+    )
+    assert verdict.value_mismatches == []
+    # A genuinely different drawdown figure is still flagged.
+    wrong = enforce_finance_answer("The max drawdown is 20%.", None, analyses)
+    assert any("max_drawdown" in d for d in wrong.value_mismatches)
+
+
+def test_generic_ohlc_bar_labels_do_not_trip_the_value_check():
+    # QA C6: an OHLC fact labelled "open" flagged the phrase "next-open fills"
+    # with a false "Data caveat: open: the stated value does not match…".
+    analysis = _analysis(facts=[_fact("open", 123.45)])
+    verdict = enforce_finance_answer(
+        "Swing entry/exit with next-open fills; GLD.US daily bars are missing.",
+        analysis,
+    )
+    assert verdict.value_mismatches == []
+
+
+def test_a_one_character_computed_key_does_not_trip_the_value_check():
+    # QA A6: a sandbox record's `n` count made every sentence containing the
+    # letter n read as a contradicted metric ("Data caveat: n: ...").
+    analyses = {"records": [{"outputs": {"n": 992, "price_return": 3.188}}]}
+    verdict = enforce_finance_answer(
+        "The five-year price return was +318.8%, from USD 28.387 to USD 118.886 on 16 December 2026.",
+        None, analyses,
+    )
+    assert verdict.value_mismatches == []
 
 
 def test_disclosure_note_is_a_plain_sentence():

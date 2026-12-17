@@ -27,6 +27,8 @@ This document is three things at once:
    must be re-implemented.
 
 Related: `docs/chart-engine.md` (the Python chat-chart engine),
+`docs/charts-improvement-and-ai-tools-plan.md` (pane/layer registry, orderflow
+data plane and AI-authored Chart Tool SDK),
 `docs/DATA-FLOW.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` (ADR-050).
 
 ---

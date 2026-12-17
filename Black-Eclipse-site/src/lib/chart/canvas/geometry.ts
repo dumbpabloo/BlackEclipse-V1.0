@@ -17,6 +17,9 @@ export interface PaneRect extends Rect {
   id: string;
   type: ChartPaneLayout['type'];
   indicatorId?: string;
+  toolId?: string;
+  surface?: string;
+  collapsed?: boolean;
 }
 
 export interface ChartInsets {
@@ -62,22 +65,49 @@ export function computeLayout(
   };
   if (panes.length === 0) return { width, height, plot, panes: [], insets };
 
-  const totalGap = insets.gap * Math.max(0, panes.length - 1);
+  // Panes that share a `row` id sit side by side; rows stack top to bottom.
+  const rows: ChartPaneLayout[][] = [];
+  const rowIndex = new Map<string, number>();
+  for (const pane of panes) {
+    const key = pane.row ?? `__pane_${pane.id}`;
+    let index = rowIndex.get(key);
+    if (index == null) {
+      index = rows.length;
+      rowIndex.set(key, index);
+      rows.push([]);
+    }
+    rows[index].push(pane);
+  }
+
+  const totalGap = insets.gap * Math.max(0, rows.length - 1);
   const usable = Math.max(1, plot.height - totalGap);
   const rects: PaneRect[] = [];
   let y = plot.y;
-  panes.forEach((pane) => {
-    const paneHeight = Math.max(1, usable * pane.height);
-    rects.push({
-      id: pane.id,
-      type: pane.type,
-      indicatorId: pane.indicatorId,
-      x: plot.x,
-      y,
-      width: plot.width,
-      height: paneHeight,
+  rows.forEach((row) => {
+    const allCollapsed = row.every((pane) => pane.collapsed === true);
+    const rowHeight = allCollapsed ? 22 : Math.max(1, usable * Math.max(...row.map((pane) => pane.height)));
+    const gapX = insets.gap;
+    const usableWidth = Math.max(1, plot.width - gapX * Math.max(0, row.length - 1));
+    const weights = row.map((pane) => (pane.width != null && Number.isFinite(pane.width) && pane.width > 0 ? pane.width : 1));
+    const weightSum = weights.reduce((sum, w) => sum + w, 0) || 1;
+    let x = plot.x;
+    row.forEach((pane, index) => {
+      const cellWidth = Math.max(1, usableWidth * (weights[index] / weightSum));
+      rects.push({
+        id: pane.id,
+        type: pane.type,
+        indicatorId: pane.indicatorId,
+        toolId: pane.toolId,
+        surface: pane.surface,
+        collapsed: pane.collapsed,
+        x,
+        y,
+        width: cellWidth,
+        height: rowHeight,
+      });
+      x += cellWidth + gapX;
     });
-    y += paneHeight + insets.gap;
+    y += rowHeight + insets.gap;
   });
   return { width, height, plot, panes: rects, insets };
 }

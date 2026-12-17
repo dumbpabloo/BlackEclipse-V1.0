@@ -10,7 +10,7 @@ import React, { useState } from 'react';
 import { Plus, Star, Trash2, X } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { getAllIndicators } from '@/lib/chart/indicators/registry';
-import type { ChartsStudies } from '@/lib/charts/layout';
+import { flattenPaneTree, type ChartPaneNode, type ChartsStudies } from '@/lib/charts/layout';
 
 export interface SymbolRailProps {
   items: Array<{ symbol: string; favorite?: boolean; price?: number | null; changePercent?: number; currency?: string }>;
@@ -144,9 +144,21 @@ export function SymbolRail({
 export interface OrderflowCapability {
   trades: boolean;
   depth: boolean;
+  reason?: string | null;
 }
 
 export interface StudiesRailProps {
+  /** Public orderflow venue used by live tape/depth (default binance). */
+  venue?: string;
+  onVenueChange?: (venue: string) => void;
+  /** Surface pane tree with reorder/collapse/remove controls. */
+  paneTree?: ChartPaneNode[];
+  onMovePane?: (id: string, direction: -1 | 1) => void;
+  onTogglePane?: (id: string) => void;
+  onRemovePane?: (id: string) => void;
+  onReorderPane?: (sourceId: string, targetId: string) => void;
+  onSideBySidePanes?: () => void;
+  onStackPanes?: () => void;
   activeIndicators: string[];
   /** Current settings per active indicator id. */
   indicatorSettings?: Record<string, Record<string, number | string | boolean>>;
@@ -162,7 +174,12 @@ export interface StudiesRailProps {
 export function StudiesRail({
   activeIndicators, indicatorSettings = {}, studies, capability,
   onToggleIndicator, onUpdateIndicator, onToggleStudy, onClose,
+  venue = 'binance', onVenueChange,
+  paneTree = [], onMovePane, onTogglePane, onRemovePane, onReorderPane,
+  onSideBySidePanes, onStackPanes,
 }: StudiesRailProps) {
+  const surfaceLeaves = flattenPaneTree(paneTree);
+  const [draggedPane, setDraggedPane] = useState<string | null>(null);
   const active = new Set(activeIndicators);
   const indicators = getAllIndicators();
 
@@ -232,6 +249,21 @@ export function StudiesRail({
         <p className="mt-3 px-2 pb-1 text-[10px] font-semibold tracking-normal text-muted-foreground/60">
           Orderflow
         </p>
+        {onVenueChange ? (
+          <label className="mx-2 mb-2 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+            <span>Live venue</span>
+            <select
+              value={venue}
+              onChange={(e) => onVenueChange(e.target.value)}
+              aria-label="Orderflow live venue"
+              className="rounded-md border border-border/30 bg-background/60 px-1.5 py-0.5 font-mono text-[10px] outline-none focus:border-border"
+            >
+              {['binance', 'bybit', 'okx', 'mexc', 'hyperliquid'].map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         {capability?.trades || capability?.depth ? (
           <>
             <StudyToggle label="Footprint" disabled={!capability.trades} on={studies.footprint} onClick={() => onToggleStudy('footprint')} />
@@ -241,6 +273,7 @@ export function StudiesRail({
             <StudyToggle label="DOM ladder" disabled={!capability.depth} on={studies.dom} onClick={() => onToggleStudy('dom')} />
             <StudyToggle label="Time & sales" disabled={!capability.trades} on={studies.tape} onClick={() => onToggleStudy('tape')} />
             <StudyToggle label="Depth heatmap" disabled={!capability.depth} on={studies.heatmap} onClick={() => onToggleStudy('heatmap')} />
+            <StudyToggle label="Liquidations" disabled={false} on={studies.liquidations} onClick={() => onToggleStudy('liquidations')} />
           </>
         ) : (
           <p className="px-2 pb-2 text-[10px] leading-relaxed text-muted-foreground/70">
@@ -248,6 +281,98 @@ export function StudiesRail({
             Price, volume and indicators work on every chart.
           </p>
         )}
+        {surfaceLeaves.length > 0 ? (
+          <div className="border-t border-border/20 px-2 py-2">
+            <p className="mb-1 flex items-center justify-between gap-1 text-[10px] font-medium tracking-normal text-muted-foreground">
+              <span>Surface panes</span>
+              <span className="flex items-center gap-0.5">
+                {onSideBySidePanes && (
+                  <button
+                    type="button"
+                    onClick={onSideBySidePanes}
+                    disabled={surfaceLeaves.length < 2}
+                    title="Lay all surface panes side by side (horizontal split)"
+                    aria-label="Side by side panes"
+                    className="rounded px-1 text-[9px] text-muted-foreground hover:bg-accent/60 hover:text-foreground disabled:opacity-30"
+                  >
+                    Side by side
+                  </button>
+                )}
+                {onStackPanes && (
+                  <button
+                    type="button"
+                    onClick={onStackPanes}
+                    title="Stack surface panes vertically"
+                    aria-label="Stack panes"
+                    className="rounded px-1 text-[9px] text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                  >
+                    Stack
+                  </button>
+                )}
+              </span>
+            </p>
+            <div className="space-y-1">
+              {surfaceLeaves.map((leaf, index) => (
+                <div
+                  key={leaf.id}
+                  draggable={Boolean(onReorderPane)}
+                  onDragStart={(e) => {
+                    setDraggedPane(leaf.id);
+                    try { e.dataTransfer.setData('text/plain', leaf.id); e.dataTransfer.effectAllowed = 'move'; } catch { /* synthetic */ }
+                  }}
+                  onDragOver={(e) => { if (onReorderPane) e.preventDefault(); }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const source = draggedPane || e.dataTransfer.getData('text/plain');
+                    if (source && source !== leaf.id) onReorderPane?.(source, leaf.id);
+                    setDraggedPane(null);
+                  }}
+                  onDragEnd={() => setDraggedPane(null)}
+                  title={onReorderPane ? 'Drag to reorder pane' : undefined}
+                  className={cn(
+                    'flex items-center gap-1 rounded-lg bg-white/[0.03] px-1.5 py-1',
+                    draggedPane === leaf.id && 'opacity-60 ring-1 ring-white/20',
+                  )}
+                >
+                  <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-foreground/80">
+                    {leaf.title || leaf.surface || leaf.id}
+                  </span>
+                  <button
+                    type="button"
+                    title="Move pane up"
+                    aria-label={`Move ${leaf.title || leaf.id} up`}
+                    disabled={index === 0}
+                    onClick={() => onMovePane?.(leaf.id, -1)}
+                    className="rounded px-1 text-[10px] text-muted-foreground hover:bg-accent/60 hover:text-foreground disabled:opacity-30"
+                  >↑</button>
+                  <button
+                    type="button"
+                    title="Move pane down"
+                    aria-label={`Move ${leaf.title || leaf.id} down`}
+                    disabled={index === surfaceLeaves.length - 1}
+                    onClick={() => onMovePane?.(leaf.id, 1)}
+                    className="rounded px-1 text-[10px] text-muted-foreground hover:bg-accent/60 hover:text-foreground disabled:opacity-30"
+                  >↓</button>
+                  <button
+                    type="button"
+                    title={leaf.collapsed ? 'Expand pane' : 'Collapse pane'}
+                    aria-label={leaf.collapsed ? `Expand ${leaf.title || leaf.id}` : `Collapse ${leaf.title || leaf.id}`}
+                    aria-pressed={Boolean(leaf.collapsed)}
+                    onClick={() => onTogglePane?.(leaf.id)}
+                    className="rounded px-1 text-[10px] text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                  >{leaf.collapsed ? '▸' : '▾'}</button>
+                  <button
+                    type="button"
+                    title="Remove pane"
+                    aria-label={`Remove ${leaf.title || leaf.id}`}
+                    onClick={() => onRemovePane?.(leaf.id)}
+                    className="rounded px-1 text-[10px] text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                  >×</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
     </aside>
   );

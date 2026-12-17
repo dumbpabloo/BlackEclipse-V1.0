@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Search, SearchX, RefreshCw, LineChart, X, PenTool, MousePointer2, Undo2, Redo2, Trash2, Lock, Eye, EyeOff, ZoomIn, ZoomOut, Maximize2, ChevronLeft, ChevronRight, Plus,
   TrendingUp, TrendingDown, Minus, MoveVertical, Square, GitBranch, Type, ArrowUpRight, Ruler, MoveDiagonal, ArrowLeftRight, Spline, Waypoints, Pipette,
+  Circle, Triangle, Hexagon, Pentagon, Octagon, Diamond, Star, Heart, Brush, Highlighter, Rectangle,
   type LucideIcon,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
@@ -1242,9 +1243,13 @@ function CompareMenu({
 
 const TOOL_GROUPS: Array<{ label: string; tools: DrawingToolMode[] }> = [
   { label: 'Cursor', tools: ['cursor'] },
-  { label: 'Lines', tools: ['trendline', 'ray', 'horizontal', 'vertical'] },
-  { label: 'Shapes', tools: ['rectangle', 'text', 'arrow'] },
-  { label: 'Analysis', tools: ['fibonacci', 'measure', 'long-position', 'short-position'] },
+  { label: 'Lines', tools: ['trendline', 'ray', 'horizontal', 'horizontal-ray', 'vertical', 'parallel-channel'] },
+  {
+    label: 'Shapes',
+    tools: ['rectangle', 'square', 'circle', 'oval', 'triangle', 'free-triangle', 'parallelogram', 'octagon', 'diamond', 'pentagon', 'hexagon', 'star', 'cross', 'arrow-block', 'wedge', 'heart'],
+  },
+  { label: 'Annotations', tools: ['text', 'arrow', 'brush', 'highlighter'] },
+  { label: 'Analysis', tools: ['fibonacci', 'fib-extension', 'measure', 'long-position', 'short-position'] },
 ];
 
 /**
@@ -1268,6 +1273,18 @@ const TOOL_ICON: Record<string, LucideIcon> = {
   spline: Spline,
   waypoints: Waypoints,
   pipette: Pipette,
+  circle: Circle,
+  triangle: Triangle,
+  hexagon: Hexagon,
+  pentagon: Pentagon,
+  octagon: Octagon,
+  diamond: Diamond,
+  star: Star,
+  heart: Heart,
+  brush: Brush,
+  highlighter: Highlighter,
+  cross: Plus,
+  rectangle: Rectangle,
 };
 
 function toolIcon(t: DrawingToolMode): LucideIcon {

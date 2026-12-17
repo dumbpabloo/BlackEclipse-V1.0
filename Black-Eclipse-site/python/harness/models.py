@@ -543,6 +543,19 @@ def build_chat_model(settings: ModelSettings) -> Any:
             # The real key travels in the chosen header, not as a Bearer token.
             kwargs["api_key"] = "not-used"
             request_headers.update(header_overrides)
+        # Extra non-secret headers for a named custom connection (a gateway
+        # session header, tenant id, …). Applied after auth so they cannot
+        # weaken the credential header.
+        if settings.extra_headers:
+            for key, value in settings.extra_headers.items():
+                name = str(key).strip().lower()
+                if (
+                    name
+                    and name not in ("authorization", "host", "content-length", "cookie")
+                    and isinstance(value, str)
+                    and value.strip()
+                ):
+                    request_headers[name] = value.strip()
         if request_headers:
             kwargs["default_headers"] = request_headers
         if temperature is not None:
