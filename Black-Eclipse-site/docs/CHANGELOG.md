@@ -6,6 +6,8 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-17
 
+- **style(chat): composer gets its frosted-glass blur back.** Dark `.chat-composer.glass-composer` now uses `rgb(18 18 18 / 0.55)` instead of solid `#121212` with `backdrop-filter: blur(28px) saturate(1.6)` so the page behind reads through the composer frost (previewed live in the browser tab). docs updated: `Black-Eclipse-site/docs/CHANGELOG.md` (style-only, no contract change).
+
 - **fix(effort-slider): tick dots aligned to the thumb stops and passed stops hidden.** `EffortControl` in `effort-control.tsx` now positions each resting dot at its stop percentage (`left: i/(n-1)*100%`, centered with `-translate-x-1/2`) instead of a `px-3` flex row, and only renders dots for stops after the current index so dots covered by the fill/thumb disappear (previewed live in the open browser tab). docs updated: `Black-Eclipse-site/docs/CHANGELOG.md` (rendering alignment fix, no contract change).
 
 - **style(chat): composer fill `#121212`; send button darker with visible hover.** Added dark-only `.chat-composer.glass-composer` background override, and exempted the send button from the global dark pill rule (which hid hover with `!important`). `.composer-send-btn` in `globals.css` now renders `#0a0a0a` at rest and lightens to `#262626` with a slight `scale(1.06)` on hover (no glow), `scale(0.94)` active; pointer-events/cursor-pointer are forced on even in the empty/disabled state so the hover and finger cursor always show; `chat-input.tsx` adds the class plus `Send` title/aria-label. docs updated: `Black-Eclipse-site/docs/CHANGELOG.md` (style-only, no contract change).
