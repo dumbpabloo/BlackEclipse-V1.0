@@ -1334,9 +1334,11 @@ html:not(.dark) .glass-command-popover {
      A tight, low shadow keeps it a panel and lets the transcript read. */
   box-shadow:    0 8px 24px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
 }
-/* Chat composer fill override: user-requested solid #121212 in dark mode. */
+/* Chat composer fill: #121212 tint at 0.55 so the frosted blur reads through. */
 html.dark .chat-composer.glass-composer {
-  background: #121212;
+  background: rgb(18 18 18 / 0.55) !important;
+  backdrop-filter: blur(28px) saturate(1.6);
+  -webkit-backdrop-filter: blur(28px) saturate(1.6);
 }
 /* Send button: beats the global dark pill rule (which uses !important and hid
  * the hover state). Base is a touch darker than the composer; enabled hover
