@@ -6,6 +6,8 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-16
 
+- **style(chat): planning trace is now a quiet left-rail step list, not a carded paragraph wall.** `PlanningNote` (`src/components/chat/planning-note.tsx`) drops the glass card, clamp height and fade gradient; it renders the interim narration as plain text steps on a hairline rail (latest step brighter), clamped to four steps with a plain `Show full plan · N steps` text toggle. New `splitTraceSteps` (`src/lib/chat/trace-steps.ts`) splits welded narration on paragraph/sentence boundaries while preserving initials, abbreviations and fenced code. `chat-history.tsx` now keeps the trace below the error card for failed turns as well as live runs. Tests: `trace-steps.test.ts` (5 passed). no doc change — visual/rendering refactor; no contract, data shape or architecture change.
+
 - **chore(tooling): regenerated the published tool registry manifest.** `docs/harness/tool-registry.json` was stale after the computer-use batch and Plotly chart catalogue commits; re-ran `npm run eval:registry` (1175 tools, digest `50c0442289e14ef9`) so `test_public_api` matches a fresh generation. docs updated: `docs/harness/tool-registry.json`, `docs/CHANGELOG.md`.
 
 - **chore(size): re-pinned harness size budgets to the measured tree.** Updated `scripts/size-budget.json` (total 622500->623001, `.` 49610->49751) and the per-module ratchets for `main.py` (1300->1303) and `persistence.py` (1604->1610) after the computer-use batch stream plus the session-scoped `/runs` and lease-stamp seams. no doc change — budget bookkeeping only.
