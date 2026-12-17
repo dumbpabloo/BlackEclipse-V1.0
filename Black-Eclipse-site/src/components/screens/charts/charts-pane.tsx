@@ -29,6 +29,8 @@ export interface ChartPaneProps {
   primary?: boolean;
   livePrice?: number | null;
   tool?: DrawingToolMode;
+  magnet?: boolean;
+  marquee?: boolean;
   drawings?: ChartDrawing[];
   onDrawingsChange?: (drawings: ChartDrawing[]) => void;
   showProfile?: boolean;
@@ -47,7 +49,7 @@ function fmtPrice(price: number | null): string {
 
 export function ChartPane({
   symbol, market, currency, timeframe, chartType, indicators = [], primary = false,
-  livePrice = null, tool = 'cursor', drawings = [], onDrawingsChange,
+  livePrice = null, tool = 'cursor', magnet = false, marquee = false, drawings = [], onDrawingsChange,
   showProfile = true, footprint = null, showFootprint = false,
   onReady, onViewport, onTimeframe,
 }: ChartPaneProps) {
@@ -92,6 +94,8 @@ export function ChartPane({
           onViewport={onViewport}
           onReady={onReady}
           tool={tool}
+          magnet={magnet}
+          marquee={marquee}
           showProfile={showProfile}
           footprint={footprint}
           showFootprint={showFootprint}

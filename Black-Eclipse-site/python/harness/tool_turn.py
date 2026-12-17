@@ -711,15 +711,24 @@ class ToolTurn:
             "unavailable_tools": unavailable_tools,
         }
         if halted is not None:
-            tool_done["guardrail_halt"] = {
-                "rule": halted.rule, "count": halted.count, "message": halted.message,
-            }
-            tool_done["final"] = (
+            notice = (
                 "Stopped to avoid a tool loop. "
                 f"{halted.message}\n\n"
                 "No further tool calls were run. Continue from the evidence "
                 "already gathered, or change the approach before retrying."
             )
+            already_halted = bool(state.get("guardrail_halt"))
+            tool_done["guardrail_halt"] = {
+                "rule": halted.rule, "count": halted.count, "message": halted.message,
+            }
+            # The deterministic notice is already in the halted slot's
+            # ToolMessage, so the model sees the stop. Do NOT make that notice
+            # the answer: the graph routes back to a forced tool-less final
+            # turn so the user gets an answer from the evidence gathered. Only
+            # if that final turn still insists on calling a tool (second halt)
+            # does the notice become the terminating output.
+            if already_halted:
+                tool_done["final"] = notice
         await d.write_checkpoint("tool_results", tool_done)
         await d.emit_step_completed(
             step_index,

@@ -124,6 +124,15 @@ export const SILENT_KILL_WINDOW_MS = 120_000;
 /** Consecutive probe misses required before a silent listener is cleared. */
 export const SILENT_MISSES_BEFORE_KILL = 3;
 
+/**
+ * Much longer silence window while the last liveness answer reported active or
+ * parked runs. Under load (several agent runs + bots sharing one event loop) the
+ * readiness probe can miss for minutes while the runtime is genuinely working;
+ * clearing the port then kills every in-flight run and restarts the loop (QA
+ * observed repeated RUN_INTERRUPTED / RUN_ORPHANED while the harness was busy).
+ */
+export const ACTIVE_RUNS_SILENT_KILL_WINDOW_MS = 15 * 60_000;
+
 export interface SilentProbeState {
   /** Consecutive readiness misses since the last successful answer. */
   misses: number;
@@ -131,6 +140,8 @@ export interface SilentProbeState {
   firstMissAt?: number;
   /** Last confirmed-healthy probe (ms), or undefined if never seen. */
   lastHealthyAt?: number;
+  /** Active+parked runs reported by the last successful liveness probe. */
+  lastActiveRuns?: number;
   /** Now, in ms. */
   now: number;
 }
@@ -152,10 +163,12 @@ export interface SilentProbeState {
  * Never returns true before the first miss is recorded.
  */
 export function shouldClearSilentRuntime(state: SilentProbeState): boolean {
-  const { misses, firstMissAt, lastHealthyAt, now } = state;
+  const { misses, firstMissAt, lastHealthyAt, lastActiveRuns, now } = state;
   if (misses < SILENT_MISSES_BEFORE_KILL || firstMissAt === undefined) return false;
   if (isRecentlyHealthy(lastHealthyAt, now)) return false;
-  return now - firstMissAt >= SILENT_KILL_WINDOW_MS;
+  const windowMs =
+    (lastActiveRuns ?? 0) > 0 ? ACTIVE_RUNS_SILENT_KILL_WINDOW_MS : SILENT_KILL_WINDOW_MS;
+  return now - firstMissAt >= windowMs;
 }
 
 /**

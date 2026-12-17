@@ -668,6 +668,20 @@ All helpers (`isNumericText`, `isNegativeValue`, `isUnavailableText`,
   (`messagesFromRuns`, empty rebuild, no-runs no-op) and
   `python/tests/test_persistence.py` (`list_runs` session scope).
 
+- **Pending turns outside the recent-50 window self-heal too (2026-12-16).** A
+  conversation whose last message was the user prompt, or an empty
+  `queued`/`planning`/`tool_running`/`streaming`/`awaiting_approval`
+  placeholder, could stay unanswered forever when its run was older than the
+  runtime's last 50 runs (`listRunsFromRuntime(50)`). The reconcile pass now
+  falls back to `listRunsFromRuntime(200, entry.id)` (that session's runs,
+  chronological) and fills the newest completed answer belonging to the pending
+  turn. One-off repair for existing files:
+  `scripts/repair-stuck-transcripts.mjs [--prune-qa]` — fills/annotates stuck
+  old turns from `agent-memory.db` (12 converted to honest error cards, 1
+  filled) and prunes never-run QA placeholder conversations. Test:
+  "heals an old pending turn from the session-scoped run list…" in
+  `transcript-reconcile.test.ts` (16 passed).
+
 ### Accessibility
 
 - **Error turns announce.** The error block is now `role="alert"` so it is read

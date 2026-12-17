@@ -15,6 +15,7 @@
 import { useEffect, useState } from 'react';
 import type { ChartData, PriceBar, Timeframe } from '@/lib/chart/types';
 import { timeframeToYahoo } from '@/lib/chart/types';
+import { resampleForTimeframe } from '@/lib/chart/resample-bars';
 import { ttlForInterval } from '@/lib/chart/price-history-ttl';
 export type DataSource = 'LIVE' | 'DELAYED' | 'DEMO' | 'CLOSED' | 'UNAVAILABLE';
 
@@ -83,9 +84,16 @@ export function barsTtl(timeframe: Timeframe): number {
  */
 export function barsRefreshMs(timeframe: Timeframe): number {
   switch (timeframe) {
+    case '1s': return 10_000;
+    case '5s':
+    case '10s':
+    case '15s':
+    case '30s': return 20_000;
     case '1m':
+    case '2m':
     case '3m': return 60_000;
-    case '5m': return 2 * 60_000;
+    case '5m':
+    case '10m': return 2 * 60_000;
     case '15m':
     case '30m': return 5 * 60_000;
     case '1H':
@@ -246,7 +254,7 @@ export class DataSubscriptionManager {
         const res = await fetch(`/api/price-history?${params.toString()}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = (await res.json()) as PriceHistoryResponse;
-        const bars = json.series ?? [];
+        const bars = resampleForTimeframe(timeframe, json.series ?? []);
         if (bars.length === 0) {
           this.setBars(key, { data: null, loading: false, error: null, source: 'UNAVAILABLE', updatedAt: Date.now() });
           return;

@@ -281,7 +281,11 @@ async def test_budget_refusals_happen_in_order_without_dispatch():
 
 
 @pytest.mark.asyncio
-async def test_guardrail_halt_stops_the_turn_with_a_controlled_final():
+async def test_guardrail_halt_stops_tools_but_leaves_the_answer_to_the_model():
+    # 2026-12-16 QA B5/C3/C7: the halt notice used to BE the completed answer.
+    # A halt must stop the offending call, hand the notice back to the model as
+    # that call's tool result, and leave `final` unset so the graph routes to a
+    # forced tool-less final turn that answers from the evidence gathered.
     reg = ToolRegistry()
 
     async def handler(_args, _ctx):
@@ -296,11 +300,21 @@ async def test_guardrail_halt_stops_the_turn_with_a_controlled_final():
 
     third = await ToolTurn(deps).run(_state(("read_same", {"x": 1}, "c9")))
     assert third["guardrail_halt"]["rule"] == "identical_call"
-    assert "Stopped to avoid a tool loop" in third["final"]
+    assert "final" not in third
+    assert "Tool loop stopped by a guardrail" in "\n".join(_message_texts(third))
     assert not any(
         name == "tool.completed" and payload.get("toolCallId") == "c9"
         for name, payload in deps.emitter.events
     )
+
+    # Fallback: if the forced final turn still tries a tool (a second halt in a
+    # state that already carries guardrail_halt), the notice terminates the run
+    # rather than looping forever.
+    second = await ToolTurn(deps).run({
+        **_state(("read_same", {"x": 1}, "c10")),
+        "guardrail_halt": third["guardrail_halt"],
+    })
+    assert "Stopped to avoid a tool loop" in second.get("final", "")
 
 
 @pytest.mark.asyncio
