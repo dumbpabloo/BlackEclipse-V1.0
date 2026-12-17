@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import {
   PanelLeft, GripVertical, ArrowUp, ArrowDown, RotateCcw, Keyboard, EyeOff,
-  BrainCircuit, Ghost, GitBranch, SquareTerminal,
+  BrainCircuit, Ghost, GitBranch, ChartCandlestick,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { SectionHeader } from './settings-ui';
@@ -103,7 +103,7 @@ export function SidebarSettingsPanel() {
             { id: 'agentic' as NavGroup, label: 'Agentic', desc: 'Harness, Skills, Memory & Chat History', icon: BrainCircuit },
             { id: 'bots' as NavGroup, label: 'Bots', desc: 'Scheduled autonomous & trading bots', icon: Ghost },
             { id: 'graph' as NavGroup, label: 'Graph Studio', desc: 'Visual workflow editor & tables', icon: GitBranch },
-            { id: 'terminal' as NavGroup, label: 'Terminal', desc: 'Charts, Order Blocks, Portfolio & Quant', icon: SquareTerminal },
+            { id: 'terminal' as NavGroup, label: 'Terminal', desc: 'Charts, Order Blocks, Portfolio & Quant', icon: ChartCandlestick },
           ]).map(({ id, label, desc, icon: Icon }) => (
             <div
               key={id}

@@ -29,9 +29,14 @@ import {
 } from './scales';
 import { timeTicks } from './time-axis';
 import { timeToX, type DrawingFrame } from './drawings';
-import { buildCandleVolumeProfile } from './volume-profile';
+import { shapePolygon } from '@/lib/chart/drawings/shape-geometry';
+import { buildRenkoBars } from './renko';
 import { columnForBucket, type FootprintFeed } from './footprint';
 import type { CanvasTheme } from './theme';
+import type { ToolRenderOutput } from '@/lib/chart/tools/types';
+import { listLayers, listPaneLayers, type LayerContext, type SurfaceHelpers } from './registry';
+import type { ChartSurfaces } from './surfaces';
+import './builtins';
 
 export interface CrosshairState {
   /** Canvas-space x/y. */
@@ -62,12 +67,22 @@ export interface RenderInput {
   /** The object being dragged out, drawn dashed until committed. */
   draft?: ChartDrawing | null;
   selectedId?: string | null;
+  /** Multi-selection ids (marquee / select-all); falls back to selectedId. */
+  selectedIds?: string[];
+  /** Live marquee rectangle in canvas pixels. */
+  marquee?: { x0: number; y0: number; x1: number; y1: number } | null;
   /** Visible-range profile from candle volume (labelled "candles"). */
   showProfile?: boolean;
   profileValueAreaPercent?: number;
   /** Stored trade footprint; rendered over the candles when enabled. */
   footprint?: FootprintFeed | null;
   showFootprint?: boolean;
+  /** Chart Tool outputs rendered over the main price pane. */
+  toolOverlays?: ToolRenderOutput[];
+  /** Chart Tool outputs rendered in their own auxiliary panes, keyed by instanceId. */
+  toolPanes?: Map<string, ToolRenderOutput>;
+  /** Built-in orderflow surface data (profile, TPO, depth heatmap, bubbles, liquidations). */
+  surfaces?: ChartSurfaces;
 }
 
 export interface RenderResult {
@@ -75,7 +90,7 @@ export interface RenderResult {
   /** Bar index under the crosshair (for the React legend). */
   hoveredIndex: number | null;
   /** Pane domains, reused by the engine for drawing hit tests. */
-  panes: Array<{ id: string; type: PaneRect['type']; indicatorId?: string; rect: PaneRect; domain: PriceDomain }>;
+  panes: Array<{ id: string; type: PaneRect['type']; indicatorId?: string; toolId?: string; surface?: string; rect: PaneRect; domain: PriceDomain }>;
 }
 
 interface PaneDraw {
@@ -156,7 +171,10 @@ function formatPriceSmart(value: number): string {
 
 /** Compute the domains and draw the grid + axes for every pane. */
 export function drawChart(ctx: CanvasRenderingContext2D, input: RenderInput): RenderResult {
-  const { width, height, bars, theme } = input;
+  const { width, height, theme } = input;
+  // Renko packs wick-less bricks instead of calendar bars; everything below
+  // (layout, scales, legend, crosshair) works on the brick series.
+  const bars = input.chartType === 'renko' ? buildRenkoBars(input.bars) : input.bars;
   const layout = computeLayout(width, height, input.panes, input.compact);
   const range = visibleIndices(bars.length, layout.plot, input.spacing, input.offset);
   const draws: PaneDraw[] = [];
@@ -186,6 +204,17 @@ export function drawChart(ctx: CanvasRenderingContext2D, input: RenderInput): Re
       let max = 0;
       for (let i = range.first; i <= range.last; i++) max = Math.max(max, bars[i]?.volume ?? 0);
       domain = { min: 0, max: max > 0 ? max * 1.12 : 1, mode: 'linear' };
+    } else if (pane.type === 'tool' || pane.type === 'surface') {
+      let found: { min: number; max: number } | null = null;
+      for (const layer of listPaneLayers()) {
+        if (layer.matchesPane?.(pane, input)) {
+          found = layer.domain?.(input, pane) ?? null;
+          break;
+        }
+      }
+      domain = found && Number.isFinite(found.min) && Number.isFinite(found.max) && found.max > found.min
+        ? { ...found, mode: 'linear' }
+        : { min: 0, max: 1, mode: 'linear' };
     } else {
       const result = pane.indicatorId ? input.results.get(pane.indicatorId) : undefined;
       const seriesRange = result ? visibleSeriesRange(result.series, range.first, range.last) : null;
@@ -276,6 +305,29 @@ export function drawChart(ctx: CanvasRenderingContext2D, input: RenderInput): Re
     drawText(ctx, 'Volume', volumePane.rect.x + 6, volumePane.rect.y + 10, theme.textDim);
   }
 
+  const helpers: SurfaceHelpers = {
+    drawText, setFont, crisp, formatCompact, formatPriceSmart, roundRect, barTime,
+  };
+
+  // ── registered pane layers (tool panes, built-in orderflow surfaces) ─────
+  const paneLayers = listPaneLayers();
+  for (const pane of draws) {
+    if (pane.rect.type !== 'tool' && pane.rect.type !== 'surface') continue;
+    for (const layer of paneLayers) {
+      if (!layer.matchesPane?.(pane.rect, input)) continue;
+      const context: LayerContext = {
+        ctx,
+        input,
+        pane,
+        range: { first: range.first, last: range.last },
+        xFor,
+        yFor: (value) => yFor(pane, value),
+        helpers,
+      };
+      layer.render(context);
+    }
+  }
+
   // ── indicator panes ────────────────────────────────────────────────────────
   for (const pane of draws) {
     if (pane.rect.type !== 'indicator' || !pane.rect.indicatorId) continue;
@@ -300,10 +352,19 @@ export function drawChart(ctx: CanvasRenderingContext2D, input: RenderInput): Re
       if (result.pane !== 'overlay') continue;
       drawSeries(ctx, result, main, range.first, range.last, xFor, yFor, input.theme, true);
     }
-    if (input.showFootprint && input.footprint) {
-      drawFootprint(ctx, input, main, bars, range.first, range.last, xFor, yFor);
+    for (const layer of listLayers('main-over')) {
+      if (layer.enabled && !layer.enabled(input)) continue;
+      const context: LayerContext = {
+        ctx,
+        input,
+        pane: main,
+        range: { first: range.first, last: range.last },
+        xFor,
+        yFor: (value) => yFor(main, value),
+        helpers,
+      };
+      layer.render(context);
     }
-    if (input.showProfile !== false) drawVolumeProfile(ctx, input, main, bars, range.first, range.last, yFor);
     drawLivePrice(ctx, input, main, yFor);
     drawDrawings(ctx, input, main, bars, xFor, yFor);
     drawLegend(ctx, input, main, range.first, range.last);
@@ -324,6 +385,8 @@ export function drawChart(ctx: CanvasRenderingContext2D, input: RenderInput): Re
       id: pane.rect.id,
       type: pane.rect.type,
       indicatorId: pane.rect.indicatorId,
+      toolId: pane.rect.toolId,
+      surface: pane.rect.surface,
       rect: pane.rect,
       domain: pane.domain,
     })),
@@ -405,7 +468,11 @@ function drawPrice(
     const yOpen = yFor(pane, open);
     const yClose = yFor(pane, close);
     const up = close >= open;
-    const color = up ? theme.up : theme.down;
+    const priceColor = up ? theme.up : theme.down;
+    const flowColumn = input.chartType === 'orderflow' && input.footprint
+      ? columnForBucket(input.footprint, barTimestamp(bar))
+      : null;
+    const color = flowColumn ? (flowColumn.delta >= 0 ? theme.up : theme.down) : priceColor;
 
     if (input.chartType === 'ohlc') {
       ctx.strokeStyle = color;
@@ -439,9 +506,10 @@ function drawPrice(
     // Footprint mode keeps the body as a faint context behind the clusters,
     // but only on bars that actually have a matching footprint column.
     const hasFootprintCol = Boolean(
-      input.showFootprint && input.footprint && columnForBucket(input.footprint, barTimestamp(bar))
+      (input.showFootprint || input.chartType === 'orderflow') && input.footprint
+        && columnForBucket(input.footprint, barTimestamp(bar))
     );
-    ctx.globalAlpha = hasFootprintCol ? 0.18 : 1;
+    ctx.globalAlpha = hasFootprintCol ? (input.chartType === 'orderflow' ? 0.32 : 0.18) : 1;
     ctx.fillRect(
       Math.round(x - widths.body / 2),
       Math.round(bodyTop),
@@ -449,6 +517,41 @@ function drawPrice(
       Math.round(bodyHeight)
     );
     ctx.globalAlpha = 1;
+    if (input.chartType === 'orderflow') {
+      // Outline follows price direction while the body fill follows delta.
+      if (flowColumn) {
+        ctx.strokeStyle = priceColor;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(
+          Math.round(x - widths.body / 2) + 0.5,
+          Math.round(bodyTop) + 0.5,
+          Math.max(1, Math.round(widths.body)) - 1,
+          Math.max(1, Math.round(bodyHeight)) - 1
+        );
+      }
+      if (flowColumn && !input.showFootprint && widths.body >= 28) {
+        const deltaText = `${flowColumn.delta >= 0 ? '+' : ''}${formatCompact(flowColumn.delta)}`;
+        setFont(ctx, theme, 8, 600);
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(deltaText, x, Math.min(pane.rect.y + pane.rect.height - 8, Math.max(pane.rect.y + 10, (yHigh + yLow) / 2)));
+      }
+      if (flowColumn) {
+        // Buy/sell split strip at the bottom of the candle body.
+        const total = flowColumn.buy + flowColumn.sell;
+        if (total > 0) {
+          const barW = Math.max(2, widths.body + 2);
+          const left = Math.round(x - barW / 2);
+          const stripY = Math.round(Math.max(yOpen, yClose)) + 2;
+          const buyW = Math.max(1, Math.min(barW - 1, Math.round((flowColumn.buy / total) * barW)));
+          ctx.fillStyle = theme.up;
+          ctx.fillRect(left, stripY, Math.min(barW, buyW), 2);
+          ctx.fillStyle = theme.down;
+          ctx.fillRect(left + buyW, stripY, Math.max(1, barW - buyW), 2);
+        }
+      }
+    }
   }
 }
 
@@ -511,186 +614,6 @@ function barTimestamp(bar: PriceBar): number {
     : Date.parse(`${bar.date}T00:00:00Z`);
 }
 
-function drawFootprint(
-  ctx: CanvasRenderingContext2D,
-  input: RenderInput,
-  pane: PaneDraw,
-  bars: PriceBar[],
-  first: number,
-  last: number,
-  xFor: (index: number) => number,
-  yFor: (pane: PaneDraw, value: number) => number
-): void {
-  const feed = input.footprint;
-  if (!feed || feed.columns.length === 0) return;
-
-  // Match each visible bar to its bucket by time (daily bars share the bucket
-  // start; intraday bars align to the minute).
-  const pairs: Array<{ index: number; column: NonNullable<ReturnType<typeof columnForBucket>> }> = [];
-  for (let i = first; i <= last; i++) {
-    const bar = bars[i];
-    if (!bar) continue;
-    const time = barTimestamp(bar);
-    if (!Number.isFinite(time)) continue;
-    const column = columnForBucket(feed, time);
-    if (column) pairs.push({ index: i, column });
-  }
-  if (pairs.length === 0) return;
-
-  const columnWidth = Math.max(2, input.spacing - 3);
-  const half = columnWidth / 2;
-  const wantText = columnWidth >= 44;
-  // Coalesce sub-pixel price rows so bid×ask numbers never overlap when zoomed
-  // in and dense ticks stay readable when zoomed out.
-  const coalescePx = wantText ? 10.5 : 5.5;
-
-  type CoalescedRow = { y: number; buy: number; sell: number; isPoc: boolean };
-  const built: Array<{ index: number; column: NonNullable<ReturnType<typeof columnForBucket>>; rows: CoalescedRow[] }> = [];
-  let maxCell = 1;
-
-  for (const { index, column } of pairs) {
-    const rows: CoalescedRow[] = [];
-    for (const level of column.levels) {
-      const y = yFor(pane, level.price);
-      const isPoc = column.poc != null && Math.abs(level.price - column.poc) < (feed.step || 1e-6) * 0.51;
-      const lastRow = rows[rows.length - 1];
-      if (lastRow && Math.abs(lastRow.y - y) < coalescePx) {
-        lastRow.buy += level.buy;
-        lastRow.sell += level.sell;
-        if (isPoc) lastRow.isPoc = true;
-      } else {
-        rows.push({ y, buy: level.buy, sell: level.sell, isPoc });
-      }
-    }
-    for (const row of rows) {
-      maxCell = Math.max(maxCell, row.buy, row.sell);
-    }
-    built.push({ index, column, rows });
-  }
-
-  for (const { index, column, rows } of built) {
-    const x = xFor(index);
-    const left = x - half;
-    const right = x + half;
-    const rowHeight = Math.max(2, Math.min(wantText ? 9.5 : 6, coalescePx - 1));
-
-    for (const row of rows) {
-      const sellWidth = row.sell > 0 ? Math.max(1, Math.min(1, row.sell / maxCell) * (half - 1)) : 0;
-      const buyWidth = row.buy > 0 ? Math.max(1, Math.min(1, row.buy / maxCell) * (half - 1)) : 0;
-      const sellImbalance = row.sell > 0 && row.sell >= Math.max(1e-9, row.buy) * 3;
-      const buyImbalance = row.buy > 0 && row.buy >= Math.max(1e-9, row.sell) * 3;
-
-      if (row.sell > 0) {
-        ctx.globalAlpha = sellImbalance ? 0.88 : 0.55;
-        ctx.fillStyle = input.theme.down;
-        ctx.fillRect(
-          Math.round(left + half - 1 - sellWidth),
-          Math.round(row.y - rowHeight / 2),
-          Math.max(1, Math.round(sellWidth)),
-          Math.max(1, Math.round(rowHeight))
-        );
-      }
-      if (row.buy > 0) {
-        ctx.globalAlpha = buyImbalance ? 0.88 : 0.55;
-        ctx.fillStyle = input.theme.up;
-        ctx.fillRect(
-          Math.round(right - half + 1),
-          Math.round(row.y - rowHeight / 2),
-          Math.max(1, Math.round(buyWidth)),
-          Math.max(1, Math.round(rowHeight))
-        );
-      }
-      if (row.isPoc) {
-        ctx.globalAlpha = 0.9;
-        ctx.strokeStyle = input.theme.series[1];
-        ctx.lineWidth = 1;
-        ctx.strokeRect(
-          crisp(left),
-          crisp(row.y - rowHeight / 2),
-          Math.max(2, Math.round(columnWidth)),
-          Math.max(2, Math.round(rowHeight))
-        );
-      }
-      ctx.globalAlpha = 1;
-      if (wantText) {
-        setFont(ctx, input.theme, 7.5, sellImbalance ? 700 : 500);
-        drawText(ctx, formatCompact(row.sell), x - 2, row.y, sellImbalance ? input.theme.text : input.theme.textDim, 'right');
-        setFont(ctx, input.theme, 7.5, buyImbalance ? 700 : 500);
-        drawText(ctx, formatCompact(row.buy), x + 2, row.y, buyImbalance ? input.theme.text : input.theme.textDim, 'left');
-      }
-    }
-
-    // Per-candle delta footer when zoomed in enough to read.
-    if (wantText && rows.length > 0) {
-      const bottomY = Math.min(pane.rect.y + pane.rect.height - 8, Math.max(...rows.map((r) => r.y)) + rowHeight + 5);
-      const deltaSign = column.delta > 0 ? '+' : '';
-      const deltaColor = column.delta > 0 ? input.theme.up : column.delta < 0 ? input.theme.down : input.theme.textDim;
-      setFont(ctx, input.theme, 7.5, 600);
-      drawText(ctx, `Δ ${deltaSign}${formatCompact(column.delta)}`, x, bottomY, deltaColor, 'center');
-    }
-  }
-}
-
-function drawVolumeProfile(
-  ctx: CanvasRenderingContext2D,
-  input: RenderInput,
-  pane: PaneDraw,
-  bars: PriceBar[],
-  first: number,
-  last: number,
-  yFor: (pane: PaneDraw, value: number) => number
-): void {
-  const profile = buildCandleVolumeProfile(bars, first, last, {
-    bins: Math.max(20, Math.min(120, Math.round(pane.rect.height / 5))),
-    valueAreaPercent: input.profileValueAreaPercent ?? 70,
-  });
-  if (!profile || profile.levels.length < 2) return;
-
-  const maxTotal = Math.max(...profile.levels.map((level) => level.total));
-  if (maxTotal <= 0) return;
-  const width = Math.min(140, Math.max(60, pane.rect.width * 0.18));
-  const right = pane.rect.x + pane.rect.width - 6;
-  const x0 = right - width;
-  const rowHeight = Math.max(1, pane.rect.height / profile.levels.length);
-
-  ctx.save();
-  for (const level of profile.levels) {
-    const total = level.total / maxTotal;
-    const barWidth = Math.max(1, total * width);
-    const y = yFor(pane, level.price);
-    const isPoc = level.price === profile.poc;
-    // Buy/sell split is an approximation (candle direction), so it is drawn as
-    // one translucent mass with a slightly stronger POC row.
-    ctx.fillStyle = isPoc ? input.theme.series[1] : input.theme.line;
-    ctx.globalAlpha = isPoc ? 0.34 : 0.14;
-    ctx.fillRect(x0 + width - barWidth, y - rowHeight / 2, barWidth, Math.max(1, rowHeight - 0.5));
-  }
-  ctx.globalAlpha = 1;
-
-  // POC / VAH / VAL lines, with compact labels at the profile's edge.
-  const line = (price: number, color: string, label: string, dashed: boolean) => {
-    const y = crisp(yFor(pane, price));
-    ctx.save();
-    ctx.setLineDash(dashed ? [4, 4] : []);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(pane.rect.x, y);
-    ctx.lineTo(right, y);
-    ctx.stroke();
-    ctx.restore();
-    setFont(ctx, input.theme, 9, 600);
-    drawText(ctx, label, x0 + 2, y - 6, color, 'left');
-  };
-  if (profile.poc != null) line(profile.poc, input.theme.series[1], `POC ${formatPriceSmart(profile.poc)}`, false);
-  if (profile.vah != null) line(profile.vah, input.theme.textDim, 'VAH', true);
-  if (profile.val != null) line(profile.val, input.theme.textDim, 'VAL', true);
-
-  setFont(ctx, input.theme, 9, 600);
-  drawText(ctx, 'VP · candles', x0, pane.rect.y + 22, input.theme.textDim, 'left');
-  ctx.restore();
-}
-
 function drawDrawings(
   ctx: CanvasRenderingContext2D,
   input: RenderInput,
@@ -708,11 +631,28 @@ function drawDrawings(
     yForPrice: (price) => yFor(pane, price),
     priceForY: (y) => pane.domain.max + (pane.domain.min - pane.domain.max) * ((y - pane.rect.y) / pane.rect.height),
   };
+  const selected = new Set(input.selectedIds ?? (input.selectedId ? [input.selectedId] : []));
   for (const drawing of drawings) {
-    drawOneDrawing(ctx, drawing, frame, pane, input, drawing.id === input.selectedId, false);
+    drawOneDrawing(ctx, drawing, frame, pane, input, selected.has(drawing.id), false);
   }
   if (input.draft) {
     drawOneDrawing(ctx, input.draft, frame, pane, input, false, true);
+  }
+  if (input.marquee) {
+    const x = Math.min(input.marquee.x0, input.marquee.x1);
+    const y = Math.min(input.marquee.y0, input.marquee.y1);
+    const w = Math.abs(input.marquee.x1 - input.marquee.x0);
+    const h = Math.abs(input.marquee.y1 - input.marquee.y0);
+    ctx.save();
+    ctx.fillStyle = input.theme.series[0] ?? input.theme.line;
+    ctx.globalAlpha = 0.1;
+    ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = input.theme.series[0] ?? input.theme.line;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(crisp(x), crisp(y), w, h);
+    ctx.restore();
   }
 }
 
@@ -870,6 +810,122 @@ function drawOneDrawing(
       ctx.beginPath();
       ctx.moveTo(x1, crisp(entry));
       ctx.lineTo(right, crisp(entry));
+      ctx.stroke();
+      break;
+    }
+    case 'horizontal-ray': {
+      const y = crisp(yOf(drawing.start.price));
+      const x = xOf(drawing.start.time);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(right, y);
+      ctx.stroke();
+      label(formatPriceSmart(drawing.start.price), right - Math.min(80, ctx.measureText(formatPriceSmart(drawing.start.price)).width + 12), y);
+      break;
+    }
+    case 'parallel-channel': {
+      const x1 = xOf(drawing.start.time);
+      const y1 = yOf(drawing.start.price);
+      const x2 = xOf(drawing.end.time);
+      const y2 = yOf(drawing.end.price);
+      const slope = x2 !== x1 ? (y2 - y1) / (x2 - x1) : 0;
+      const offset = -Math.min(80, Math.max(18, Math.abs(y2 - y1) * 0.6));
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(right, y1 + (right - x1) * slope);
+      ctx.moveTo(x1, y1 + offset);
+      ctx.lineTo(right, y1 + offset + (right - x1) * slope);
+      ctx.stroke();
+      ctx.save();
+      ctx.globalAlpha = 0.1;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(right, y1 + (right - x1) * slope);
+      ctx.lineTo(right, y1 + offset + (right - x1) * slope);
+      ctx.lineTo(x1, y1 + offset);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      break;
+    }
+    case 'fib-extension': {
+      const x1 = xOf(drawing.start.time);
+      const y1 = yOf(drawing.start.price);
+      const x2 = xOf(drawing.end.time);
+      const y2 = yOf(drawing.end.price);
+      const levels = drawing.levels ?? [0, 0.618, 1, 1.272, 1.618, 2, 2.618];
+      const base = y1 + (y2 - y1);
+      for (const level of levels) {
+        const y = crisp(level <= 1 ? y1 + (y2 - y1) * level : base + (y2 - y1) * (level - 1));
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(Math.min(x1, x2), y);
+        ctx.lineTo(right, y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        const price = drawing.start.price + (drawing.end.price - drawing.start.price) * level;
+        label(`${(level * 100).toFixed(1)}%  ${formatPriceSmart(price)}`, Math.min(x1, x2) + 2, y);
+      }
+      break;
+    }
+    case 'brush':
+    case 'highlighter': {
+      const pts = drawing.points.length > 1 ? drawing.points : [drawing.start, drawing.end];
+      ctx.lineWidth = drawing.type === 'highlighter' ? Math.max(10, lineWidth * 5) : Math.max(1.5, lineWidth * 1.5);
+      ctx.globalAlpha = drawing.type === 'highlighter' ? 0.35 : (draft ? 0.7 : 1);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const x = xOf(pts[i].time);
+        const y = yOf(pts[i].price);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      break;
+    }
+    case 'square':
+    case 'circle':
+    case 'oval':
+    case 'triangle':
+    case 'free-triangle':
+    case 'parallelogram':
+    case 'octagon':
+    case 'diamond':
+    case 'pentagon':
+    case 'hexagon':
+    case 'star':
+    case 'cross':
+    case 'arrow-block':
+    case 'wedge':
+    case 'heart': {
+      const x1 = xOf(drawing.start.time);
+      const y1 = yOf(drawing.start.price);
+      const x2 = xOf(drawing.end.time);
+      const y2 = yOf(drawing.end.price);
+      const cx = (x1 + x2) / 2;
+      const cy = (y1 + y2) / 2;
+      const rx = Math.abs(x2 - x1) / 2;
+      const ry = Math.abs(y2 - y1) / 2;
+      ctx.beginPath();
+      if (drawing.type === 'circle') {
+        ctx.arc(cx, cy, Math.max(1, Math.min(rx, ry)), 0, Math.PI * 2);
+      } else if (drawing.type === 'oval') {
+        ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+      } else if (drawing.type === 'square') {
+        const side = Math.min(rx, ry) * 2;
+        ctx.rect(cx - side / 2, cy - side / 2, side, side);
+      } else {
+        const polygon = shapePolygon(drawing.type, cx, cy, rx, ry);
+        ctx.moveTo(polygon[0][0], polygon[0][1]);
+        for (let i = 1; i < polygon.length; i++) ctx.lineTo(polygon[i][0], polygon[i][1]);
+        ctx.closePath();
+      }
+      ctx.save();
+      ctx.globalAlpha = drawing.fillOpacity ?? 0.08;
+      ctx.fill();
+      ctx.restore();
       ctx.stroke();
       break;
     }

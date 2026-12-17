@@ -6,24 +6,26 @@
 // the page, which owns the layout document. Menus use the portal-based
 // `ToolbarMenu` so their frost samples the page (not the toolbar).
 
-import React from 'react';
+import React, { useState } from 'react';
 import { ChevronRight, RotateCcw, SlidersHorizontal } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { SymbolSelector } from '@/components/chart/symbol-selector';
 import { ToolbarMenu } from '@/components/chart/toolbar-menu';
 import { getAllIndicators } from '@/lib/chart/indicators/registry';
 import type { ChartType, Timeframe } from '@/lib/chart/types';
-import { CHARTS_TEMPLATES, type ChartsLayout, type ChartsPaneCount } from '@/lib/charts/layout';
+import { CHARTS_TEMPLATES, type ChartsLayout, type ChartsPaneCount, type ChartsTemplate } from '@/lib/charts/layout';
 
 /** Only the styles the Eclipse provider actually renders (see priceSeries). */
 const RENDERED_TYPES: Array<{ id: ChartType; label: string }> = [
   { id: 'candlestick', label: 'Candles' },
   { id: 'ohlc', label: 'OHLC' },
+  { id: 'orderflow', label: 'Orderflow candles' },
+  { id: 'renko', label: 'Renko' },
   { id: 'line', label: 'Line' },
   { id: 'area', label: 'Area' },
 ];
 
-const HEADER_TIMEFRAMES: Timeframe[] = ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
+const HEADER_TIMEFRAMES: Timeframe[] = ['1s', '5s', '10s', '15s', '30s', '1m', '2m', '3m', '5m', '10m', '15m', '30m', '1H', '2H', '4H', '1D', '1W', '1M'];
 
 export interface ChartsHeaderProps {
   layout: ChartsLayout;
@@ -37,6 +39,12 @@ export interface ChartsHeaderProps {
   onChartType: (chartType: ChartType) => void;
   onToggleIndicator: (id: string) => void;
   onTemplate: (id: string) => void;
+  /** Built-in + user-saved templates. Defaults to the built-ins. */
+  templates?: ChartsTemplate[];
+  onSaveTemplate?: (name: string) => void;
+  onDeleteTemplate?: (id: string) => void;
+  onExportPng?: () => void;
+  onExportCsv?: () => void;
   onReset: () => void;
   onToggleLeft: () => void;
   onToggleRight: () => void;
@@ -61,8 +69,10 @@ const optionCls =
 export function ChartsHeader({
   layout, price, changePercent, currency, leftOpen, rightOpen,
   onPickSymbol, onTimeframe, onChartType, onToggleIndicator, onTemplate,
+  templates = CHARTS_TEMPLATES, onSaveTemplate, onDeleteTemplate, onExportPng, onExportCsv,
   onReset, onToggleLeft, onToggleRight, onPanes, onLive, onZoomIn, onZoomOut, isLive, visibleBars = null,
 }: ChartsHeaderProps) {
+  const [templateName, setTemplateName] = useState('');
   const active = new Set(layout.indicators.map((i) => i.id));
   const indicators = getAllIndicators();
   const up = changePercent >= 0;
@@ -179,19 +189,59 @@ export function ChartsHeader({
       <ToolbarMenu label="Templates" width={240} title="Chart templates">
         {(close) => (
           <div className="space-y-0.5">
-            {CHARTS_TEMPLATES.map((template) => (
-              <button
-                key={template.id}
-                type="button"
-                className={optionCls}
-                onClick={() => { onTemplate(template.id); close(); }}
-              >
-                <span className="min-w-0">
-                  <span className="block text-foreground">{template.label}</span>
-                  <span className="block truncate text-[10px] text-muted-foreground/70">{template.description}</span>
-                </span>
-              </button>
+            {templates.map((template) => (
+              <div key={template.id} className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className={cn(optionCls, 'min-w-0 flex-1')}
+                  onClick={() => { onTemplate(template.id); close(); }}
+                >
+                  <span className="min-w-0">
+                    <span className="block text-foreground">
+                      {template.label}
+                      {layout.templateId === template.id ? ' ·' : ''}
+                    </span>
+                    <span className="block truncate text-[10px] text-muted-foreground/70">{template.description}</span>
+                  </span>
+                </button>
+                {template.custom && onDeleteTemplate ? (
+                  <button
+                    type="button"
+                    title={`Delete template ${template.label}`}
+                    aria-label={`Delete template ${template.label}`}
+                    onClick={() => onDeleteTemplate(template.id)}
+                    className="rounded px-1 py-0.5 text-[11px] text-muted-foreground/60 hover:bg-accent/70 hover:text-foreground"
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
             ))}
+            {onSaveTemplate ? (
+              <div className="mt-1 flex items-center gap-1 border-t border-border/30 pt-1">
+                <input
+                  value={templateName}
+                  onChange={(e) => setTemplateName(e.target.value)}
+                  placeholder="Save current as…"
+                  aria-label="Template name"
+                  className="min-w-0 flex-1 rounded-md border border-border/30 bg-background/60 px-1.5 py-1 text-[10px] outline-none focus:border-border"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && templateName.trim()) {
+                      onSaveTemplate(templateName.trim());
+                      setTemplateName('');
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={!templateName.trim()}
+                  onClick={() => { onSaveTemplate(templateName.trim()); setTemplateName(''); }}
+                  className="rounded-md border border-border/30 px-1.5 py-1 text-[10px] text-muted-foreground hover:bg-accent/70 hover:text-foreground disabled:opacity-40"
+                >
+                  Save
+                </button>
+              </div>
+            ) : null}
           </div>
         )}
       </ToolbarMenu>
@@ -254,6 +304,26 @@ export function ChartsHeader({
         >
           {isLive ? 'Live' : 'Go live'}
         </button>
+        {onExportPng ? (
+          <button
+            type="button"
+            onClick={onExportPng}
+            title="Export chart canvas as PNG"
+            className="flex h-7 items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
+          >
+            PNG
+          </button>
+        ) : null}
+        {onExportCsv ? (
+          <button
+            type="button"
+            onClick={onExportCsv}
+            title="Export visible dataset bars as CSV"
+            className="flex h-7 items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
+          >
+            CSV
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onReset}

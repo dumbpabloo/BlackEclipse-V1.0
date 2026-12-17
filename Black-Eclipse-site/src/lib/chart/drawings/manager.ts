@@ -223,5 +223,30 @@ export function makeDrawing(type: DrawingType, color = '#b4ff42'): ChartDrawing 
     case 'long-position':
     case 'short-position':
       return { ...base, type, entry: { time: 0, price: 0 }, stop: { time: 0, price: 0 }, takeProfit: { time: 0, price: 0 } };
+    case 'fib-extension':
+      return { ...base, type, start: { time: 0, price: 0 }, end: { time: 0, price: 0 }, levels: [0, 0.618, 1, 1.272, 1.618, 2, 2.618] };
+    case 'brush':
+    case 'highlighter': {
+      const p = { time: 0, price: 0 };
+      return { ...base, type, start: p, end: p, points: [p] };
+    }
+    case 'horizontal-ray':
+    case 'parallel-channel':
+    case 'square':
+    case 'circle':
+    case 'oval':
+    case 'triangle':
+    case 'free-triangle':
+    case 'parallelogram':
+    case 'octagon':
+    case 'diamond':
+    case 'pentagon':
+    case 'hexagon':
+    case 'star':
+    case 'cross':
+    case 'arrow-block':
+    case 'wedge':
+    case 'heart':
+      return { ...base, type, start: { time: 0, price: 0 }, end: { time: 0, price: 0 } };
   }
 }

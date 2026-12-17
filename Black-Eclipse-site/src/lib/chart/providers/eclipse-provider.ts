@@ -85,8 +85,10 @@ function chartChrome(): ChartChrome {
 
 interface Pane {
   id: string;
-  type: 'main' | 'volume' | 'indicator';
+  type: 'main' | 'volume' | 'indicator' | 'tool' | 'surface';
   indicatorId?: string;
+  toolId?: string;
+  surface?: string;
   height: number; // fraction of chart height
 }
 
@@ -520,6 +522,8 @@ export class EclipseChartProvider implements ChartProvider {
       id: pane.id,
       type: pane.type,
       indicatorId: pane.indicatorId,
+      toolId: pane.toolId,
+      surface: pane.surface,
       height: pane.height,
     }));
   }
@@ -568,6 +572,8 @@ export class EclipseChartProvider implements ChartProvider {
         id: pane.id,
         type: pane.type,
         indicatorId: pane.indicatorId,
+        toolId: pane.toolId,
+        surface: pane.surface,
         height: pane.height,
       }))
     );

@@ -691,6 +691,11 @@ class AgenticService:
         from .sdk.bootstrap import install_sdk_layer  # noqa: PLC0415
 
         install_sdk_layer(self)
+        # Chart Tool SDK: AI-authored chart overlays, panes, dock tools and
+        # studies, on the ONE agent-memory connection and tool registry.
+        from .chart_tools.bootstrap import install_chart_tools_layer  # noqa: PLC0415
+
+        install_chart_tools_layer(self)
         # The Plugin Platform: ONE process-wide manager owning the registry, the
         # runtime instances, the event bridge, the hook registry, per-plugin
         # config/secrets/storage and health. Boot wiring lives in
@@ -2125,10 +2130,10 @@ class AgenticService:
 
         return with_cost(run, self.store)
 
-    def list_runs(self, limit: int = 50) -> list[dict[str, Any]]:
+    def list_runs(self, limit: int = 50, session_id: Optional[str] = None) -> list[dict[str, Any]]:
         from .run_cost import with_cost  # noqa: PLC0415
 
-        return [with_cost(run, self.store) for run in self.store.list_runs(limit)]
+        return [with_cost(run, self.store) for run in self.store.list_runs(limit, session_id=session_id)]
 
     def list_events(self, run_id: str, since: int = 0) -> list[dict[str, Any]]:
         return self.store.list_events(run_id, since=since)
