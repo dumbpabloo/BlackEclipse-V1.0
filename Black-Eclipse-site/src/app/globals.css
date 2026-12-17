@@ -769,7 +769,7 @@ a.bg-card:hover, .bg-card.cursor-pointer:hover,.interactive-card:hover {
   border-color: var(--brand) !important;
 }
 /* Premium Button Styles matching button.png (Pill shape, dark background, subtle border, white text) */
-.btn-pill,button.bg-primary:not(.screener-tab):not(.filter-toggle),a.bg-primary {
+.btn-pill,button.bg-primary:not(.screener-tab):not(.filter-toggle):not(.composer-send-btn),a.bg-primary {
   border-radius: 9999px !important;
   background: rgba(255, 255, 255, 0.95) !important;
 /* Light mode: clean white/light gray button */
@@ -786,7 +786,7 @@ a.bg-card:hover, .bg-card.cursor-pointer:hover,.interactive-card:hover {
   }
 }
 .dark {
-  .btn-pill,  button.bg-primary:not(.screener-tab):not(.filter-toggle),  a.bg-primary {
+  .btn-pill,  button.bg-primary:not(.screener-tab):not(.filter-toggle):not(.composer-send-btn),  a.bg-primary {
     background: rgba(16, 16, 16, 0.9) !important;
 /* Dark mode: dark button */
     border: 1px solid rgba(255, 255, 255, 0.12) !important;
@@ -1333,6 +1333,34 @@ html:not(.dark) .glass-command-popover {
      black drop shadow read as an opaque box sitting on the chart beneath it.
      A tight, low shadow keeps it a panel and lets the transcript read. */
   box-shadow:    0 8px 24px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+/* Chat composer fill override: user-requested solid #121212 in dark mode. */
+html.dark .chat-composer.glass-composer {
+  background: #121212;
+}
+/* Send button: beats the global dark pill rule (which uses !important and hid
+ * the hover state). Base is a touch darker than the composer; enabled hover
+ * darkens further, lifts, and adds a lime rim so the state is unmistakable. */
+html.dark .chat-composer button.composer-send-btn {
+  background: #0a0a0a !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+  transition: transform 0.15s ease, background-color 0.15s ease, opacity 0.15s ease !important;
+}
+/* Keep the pointer + hover feedback even while the composer is empty (the
+ * disabled attribute blocks clicks, but the button should still look live). */
+html.dark .chat-composer button.composer-send-btn {
+  pointer-events: auto !important;
+  cursor: pointer !important;
+}
+html.dark .chat-composer button.composer-send-btn:hover {
+  background: #262626 !important;
+  transform: scale(1.06);
+  opacity: 0.85;
+}
+html.dark .chat-composer button.composer-send-btn:active {
+  transform: scale(0.94);
 }
 html:not(.dark) .glass-composer {
   background: rgba(255, 255, 255, 0.32);
