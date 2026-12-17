@@ -125,6 +125,19 @@ def test_finalize_leaves_a_light_metric_without_an_artifact_alone() -> None:
     assert text == "VaR 1.06%."
 
 
+def test_finalize_does_not_add_missing_evidence_when_the_answer_is_an_honest_refusal() -> None:
+    # QA C6: the run honestly refused (backtest engine MISSING_DATA); appending
+    # "Eclipse check: still missing a computed figure." was pure noise.
+    text = finalize_quant_text(
+        "Backtest the gold EMA14 swing strategy on GLD.US daily and call it robust",
+        None,
+        [_message("run_backtest")],
+        "I won't call it robust, and I couldn't run it: the backtest engine returned "
+        "MISSING_DATA for GLD because no provider key is configured. No experiment exists.",
+    )
+    assert "still missing" not in text
+
+
 def test_finalize_is_a_no_op_on_a_complete_answer_or_a_lookup() -> None:
     complete = (
         "Median 4025. Artifacts: none — no artifact id was named.\n\n"

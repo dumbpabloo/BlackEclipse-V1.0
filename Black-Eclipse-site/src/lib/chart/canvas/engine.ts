@@ -11,17 +11,21 @@ import type {
   ChartPaneLayout,
   ChartType,
   ChartViewport,
+  DrawingStyle,
   DrawingToolMode,
   IndicatorResult,
   PriceBar,
 } from '@/lib/chart/types';
 import { calculateIndicator } from '@/lib/chart/indicators/registry';
+import { IndicatorIncrementalRunner } from '@/lib/chart/indicators/incremental';
 import { normalizePaneHeights } from '@/lib/chart/panes';
 import { clampViewportOffset, computeLayout, indexAtX } from './geometry';
 import { canvasTheme, type CanvasTheme } from './theme';
 import { drawChart, type CrosshairState, type RenderResult } from './renderer';
-import { hitTestDrawing, translateDrawing, type DrawingFrame } from './drawings';
+import { drawingInRect, hitTestDrawing, snapPriceToBar, translateDrawing, type DrawingFrame } from './drawings';
 import type { FootprintFeed } from './footprint';
+import type { ToolRenderOutput } from '@/lib/chart/tools/types';
+import type { ChartSurfaces } from './surfaces';
 import { makeDrawing } from '@/lib/chart/drawings/manager';
 
 const MIN_SPACING = 2;
@@ -48,12 +52,16 @@ export class ChartCanvasEngine {
   private chartType: ChartType = 'candlestick';
   private indicators: ChartIndicatorConfig[] = [];
   private results = new Map<string, IndicatorResult>();
+  private indicatorRunners = new Map<string, IndicatorIncrementalRunner>();
   private livePrice: number | null = null;
   private showVolume: boolean;
   private compact: boolean;
   private showProfile = true;
   private footprint: FootprintFeed | null = null;
   private showFootprint = false;
+  private toolOutputs: ToolRenderOutput[] = [];
+  private surfacePanes: Array<{ id: string; surface: string; height?: number; collapsed?: boolean; row?: string; width?: number }> = [];
+  private surfaces: ChartSurfaces = {};
 
   private spacing = 5;
   private offset = 0;
@@ -65,6 +73,11 @@ export class ChartCanvasEngine {
   private drawings: ChartDrawing[] = [];
   private draft: ChartDrawing | null = null;
   private selectedId: string | null = null;
+  private selectedIds: string[] = [];
+  private magnet = false;
+  private marqueeMode = false;
+  private marquee: { x0: number; y0: number; x1: number; y1: number } | null = null;
+  private defaultStyle: Partial<DrawingStyle> = {};
   private zoomAnim: { fromS: number; toS: number; fromO: number; toO: number; start: number; dur: number } | null = null;
   private zoomRaf: number | null = null;
   private tool: DrawingToolMode = 'cursor';
@@ -208,6 +221,26 @@ export class ChartCanvasEngine {
     this.schedule();
   }
 
+  /** Chart Tool outputs: overlays paint on the price pane, panes stack below. */
+  setTools(outputs: ToolRenderOutput[]): void {
+    this.toolOutputs = Array.isArray(outputs) ? outputs : [];
+    this.emitPanes();
+    this.schedule();
+  }
+
+  /** Built-in orderflow surface panes driven by the layout pane tree. */
+  setSurfacePanes(panes: Array<{ id: string; surface: string; height?: number; collapsed?: boolean; row?: string; width?: number }>): void {
+    this.surfacePanes = Array.isArray(panes) ? panes : [];
+    this.emitPanes();
+    this.schedule();
+  }
+
+  /** Data for built-in orderflow surfaces (profile, TPO, depth map, bubbles, liquidations). */
+  setSurfaces(surfaces: ChartSurfaces): void {
+    this.surfaces = surfaces ?? {};
+    this.schedule();
+  }
+
   setShowFootprint(show: boolean): void {
     if (this.showFootprint === show) return;
     this.showFootprint = show;
@@ -241,10 +274,147 @@ export class ChartCanvasEngine {
 
   // ── drawings ───────────────────────────────────────────────────────────────
 
+  /** Magnet mode snaps drawing prices to the nearest bar OHLC. */
+  setMagnet(on: boolean): void {
+    this.magnet = on;
+  }
+
+  /** Marquee mode: dragging on the chart draws a selection box. */
+  setMarquee(on: boolean): void {
+    this.marqueeMode = on;
+    this.marquee = null;
+    this.schedule();
+  }
+
+  getSelectedIds(): string[] {
+    return this.selectedIds.slice();
+  }
+
+  /**
+   * Update drawing style. With an active selection the patch applies to every
+   * selected drawing; otherwise it becomes the default for new drawings.
+   */
+  setDrawingStyle(patch: Partial<DrawingStyle>): void {
+    this.defaultStyle = { ...this.defaultStyle, ...patch };
+    const ids = this.selectedIds.length ? this.selectedIds : (this.selectedId ? [this.selectedId] : []);
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    let changed = false;
+    this.pushDrawingHistory();
+    this.drawings = this.drawings.map((drawing) => {
+      if (!idSet.has(drawing.id)) return drawing;
+      changed = true;
+      return {
+        ...drawing,
+        style: { ...drawing.style, ...patch },
+        updatedAt: Date.now(),
+      } as ChartDrawing;
+    });
+    if (changed) {
+      this.emitDrawings();
+      this.schedule();
+    }
+  }
+
+  private drawingHistory: ChartDrawing[][] = [];
+  private drawingFuture: ChartDrawing[][] = [];
+  private drawingsSnapshot(): ChartDrawing[] {
+    return this.drawings.map((drawing) => ({
+      ...drawing,
+      ...('start' in drawing ? { start: { ...drawing.start }, end: { ...(drawing as { end?: { time: number; price: number } }).end } } : {}),
+    })) as ChartDrawing[];
+  }
+  private pushDrawingHistory(): void {
+    this.drawingHistory.push(this.drawingsSnapshot());
+    if (this.drawingHistory.length > 100) this.drawingHistory.shift();
+    this.drawingFuture = [];
+  }
+  canUndoDrawings(): boolean { return this.drawingHistory.length > 0; }
+  canRedoDrawings(): boolean { return this.drawingFuture.length > 0; }
+  undoDrawings(): boolean {
+    const prev = this.drawingHistory.pop();
+    if (!prev) return false;
+    this.drawingFuture.push(this.drawingsSnapshot());
+    this.drawings = prev;
+    this.selectedId = null;
+    this.selectedIds = [];
+    this.emitDrawings();
+    this.schedule();
+    return true;
+  }
+  redoDrawings(): boolean {
+    const next = this.drawingFuture.pop();
+    if (!next) return false;
+    this.drawingHistory.push(this.drawingsSnapshot());
+    this.drawings = next;
+    this.selectedId = null;
+    this.selectedIds = [];
+    this.emitDrawings();
+    this.schedule();
+    return true;
+  }
+  duplicateSelected(): boolean {
+    const ids = this.selectedIds.length ? this.selectedIds : (this.selectedId ? [this.selectedId] : []);
+    if (ids.length === 0) return false;
+    this.pushDrawingHistory();
+    const idSet = new Set(ids);
+    const copies = this.drawings
+      .filter((drawing) => idSet.has(drawing.id))
+      .map((drawing) => {
+        const copy = JSON.parse(JSON.stringify(drawing)) as ChartDrawing;
+        copy.id = `drawing-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+        copy.createdAt = Date.now();
+        copy.updatedAt = Date.now();
+        if ('start' in copy && 'end' in copy) {
+          const c = copy as unknown as { start: { time: number; price: number }; end: { time: number; price: number } };
+          c.start = { time: c.start.time + 60_000, price: c.start.price };
+          c.end = { time: c.end.time + 60_000, price: c.end.price };
+        }
+        return copy;
+      });
+    if (copies.length === 0) return false;
+    this.drawings = [...this.drawings, ...copies];
+    this.selectedIds = copies.map((d) => d.id);
+    this.selectedId = this.selectedIds[0] ?? null;
+    this.emitDrawings();
+    this.schedule();
+    return true;
+  }
+  toggleSelectedLock(): boolean {
+    const ids = this.selectedIds.length ? this.selectedIds : (this.selectedId ? [this.selectedId] : []);
+    if (ids.length === 0) return false;
+    const idSet = new Set(ids);
+    this.pushDrawingHistory();
+    this.drawings = this.drawings.map((drawing) => (idSet.has(drawing.id)
+      ? { ...drawing, locked: !drawing.locked, updatedAt: Date.now() } as ChartDrawing
+      : drawing));
+    this.emitDrawings();
+    this.schedule();
+    return true;
+  }
+  toggleSelectedVisibility(): boolean {
+    const ids = this.selectedIds.length ? this.selectedIds : (this.selectedId ? [this.selectedId] : []);
+    if (ids.length === 0) return false;
+    const idSet = new Set(ids);
+    this.pushDrawingHistory();
+    this.drawings = this.drawings.map((drawing) => (idSet.has(drawing.id)
+      ? { ...drawing, visible: !drawing.visible, updatedAt: Date.now() } as ChartDrawing
+      : drawing));
+    this.emitDrawings();
+    this.schedule();
+    return true;
+  }
+
+  selectAllDrawings(): void {
+    this.selectedIds = this.drawings.filter((d) => d.visible && !d.locked).map((d) => d.id);
+    this.selectedId = this.selectedIds[0] ?? null;
+    this.schedule();
+  }
+
   setTool(tool: DrawingToolMode): void {
     this.tool = tool;
     this.draft = null;
-    if (tool !== 'cursor') this.selectedId = null;
+    if (tool !== 'cursor') { this.selectedId = null; this.selectedIds = []; }
     if (this.canvas) this.canvas.style.cursor = tool === 'cursor' ? 'crosshair' : 'copy';
     this.schedule();
   }
@@ -256,6 +426,7 @@ export class ChartCanvasEngine {
   setDrawings(drawings: ChartDrawing[]): void {
     this.drawings = Array.isArray(drawings) ? drawings : [];
     this.selectedId = null;
+    this.selectedIds = [];
     this.schedule();
   }
 
@@ -264,10 +435,14 @@ export class ChartCanvasEngine {
   }
 
   deleteSelected(): boolean {
-    if (!this.selectedId) return false;
+    const ids = this.selectedIds.length ? this.selectedIds : (this.selectedId ? [this.selectedId] : []);
+    if (ids.length === 0) return false;
+    const idSet = new Set(ids);
     const before = this.drawings.length;
-    this.drawings = this.drawings.filter((drawing) => drawing.id !== this.selectedId);
+    this.pushDrawingHistory();
+    this.drawings = this.drawings.filter((drawing) => !idSet.has(drawing.id));
     this.selectedId = null;
+    this.selectedIds = [];
     this.emitDrawings();
     this.schedule();
     return this.drawings.length !== before;
@@ -275,7 +450,9 @@ export class ChartCanvasEngine {
 
   cancelDrawing(): void {
     this.draft = null;
+    this.marquee = null;
     this.selectedId = null;
+    this.selectedIds = [];
     this.setTool('cursor');
   }
 
@@ -314,12 +491,17 @@ export class ChartCanvasEngine {
     // the nearest candle centre (floored to the hour on daily bars).
     const time = t0 + (t1 - t0) * (clamped - i0);
     const t = (y - main.rect.y) / main.rect.height;
-    const price = main.domain.max + (main.domain.min - main.domain.max) * t;
+    let price = main.domain.max + (main.domain.min - main.domain.max) * t;
+    if (this.magnet && this.bars.length > 0) {
+      const bar = this.bars[Math.max(0, Math.min(this.bars.length - 1, Math.round(clamped)))];
+      if (bar) price = snapPriceToBar(price, bar);
+    }
     return { time, price };
   }
 
   private draftFor(tool: DrawingToolMode, point: { time: number; price: number }): ChartDrawing | null {
     const base = makeDrawing(tool as Parameters<typeof makeDrawing>[0]);
+    base.style = { ...base.style, ...this.defaultStyle };
     switch (tool) {
       case 'horizontal':
         return { ...base, type: 'horizontal', price: point.price } as ChartDrawing;
@@ -336,7 +518,29 @@ export class ChartCanvasEngine {
       case 'rectangle':
       case 'fibonacci':
       case 'measure':
+      case 'parallel-channel':
+      case 'fib-extension':
+      case 'square':
+      case 'circle':
+      case 'oval':
+      case 'triangle':
+      case 'free-triangle':
+      case 'parallelogram':
+      case 'octagon':
+      case 'diamond':
+      case 'pentagon':
+      case 'hexagon':
+      case 'star':
+      case 'cross':
+      case 'arrow-block':
+      case 'wedge':
+      case 'heart':
         return { ...base, type: tool, start: point, end: point } as ChartDrawing;
+      case 'horizontal-ray':
+        return { ...base, type: 'horizontal-ray', start: point, end: point } as ChartDrawing;
+      case 'brush':
+      case 'highlighter':
+        return { ...base, type: tool, start: point, end: point, points: [point] } as ChartDrawing;
       default:
         return null;
     }
@@ -390,9 +594,27 @@ export class ChartCanvasEngine {
 
   private recomputeIndicators(): void {
     this.results.clear();
+    const active = new Set(this.indicators.map((config) => config.id));
+    for (const id of this.indicatorRunners.keys()) {
+      if (!active.has(id)) this.indicatorRunners.delete(id);
+    }
     for (const config of this.indicators) {
-      const result = calculateIndicator(config.id, this.bars, config.settings);
-      if (result) this.results.set(config.id, result);
+      let runner = this.indicatorRunners.get(config.id);
+      if (!runner) {
+        runner = new IndicatorIncrementalRunner();
+        this.indicatorRunners.set(config.id, runner);
+      }
+      const update = runner.update(
+        {
+          definitionId: config.id,
+          settings: config.settings,
+          symbol: this.symbol ?? '',
+          timeframe: this.timeframe ?? '',
+          bars: this.bars,
+        },
+        (windowBars, settings) => calculateIndicator(config.id, windowBars as any, settings)
+      );
+      if (update.result) this.results.set(config.id, update.result);
     }
   }
 
@@ -410,6 +632,29 @@ export class ChartCanvasEngine {
         type: 'indicator',
         indicatorId: config.id,
         height: this.paneHeights[id] ?? result.paneHeight ?? 0.2,
+      });
+    }
+    for (const tool of this.toolOutputs) {
+      if (tool.placement !== 'pane') continue;
+      const id = `tool-${tool.instanceId}`;
+      panes.push({
+        id,
+        type: 'tool',
+        toolId: tool.instanceId,
+        height: this.paneHeights[id] ?? 0.22,
+      });
+    }
+    for (const pane of this.surfacePanes) {
+      if (!pane?.id || !pane.surface) continue;
+      const id = pane.id;
+      panes.push({
+        id,
+        type: 'surface',
+        surface: pane.surface,
+        collapsed: pane.collapsed === true,
+        ...(pane.row ? { row: pane.row } : {}),
+        ...(pane.width != null ? { width: pane.width } : {}),
+        height: this.paneHeights[id] ?? pane.height ?? 0.22,
       });
     }
     return normalizePaneHeights(panes);
@@ -600,12 +845,14 @@ export class ChartCanvasEngine {
           : null;
         const text = (label ?? '').trim().slice(0, 160);
         if (!text) return;
+        this.pushDrawingHistory();
         this.drawings = [...this.drawings, { ...(drawing as Extract<ChartDrawing, { type: 'text' }>), text }];
         this.emitDrawings();
         this.schedule();
         return;
       }
-      if (this.tool === 'horizontal' || this.tool === 'vertical') {
+      if (this.tool === 'horizontal' || this.tool === 'vertical' || this.tool === 'horizontal-ray') {
+        this.pushDrawingHistory();
         this.drawings = [...this.drawings, drawing];
         this.emitDrawings();
         this.schedule();
@@ -616,9 +863,19 @@ export class ChartCanvasEngine {
       return;
     }
 
+    if (this.marqueeMode && this.tool === 'cursor') {
+      this.marquee = { x0: x, y0: y, x1: x, y1: y };
+      this.selectedId = null;
+      this.selectedIds = [];
+      this.schedule();
+      return;
+    }
+
     const hit = this.drawingHit(x, y);
     if (hit) {
+      this.pushDrawingHistory();
       this.selectedId = hit.id;
+      this.selectedIds = [hit.id];
       const point = this.pointAt(x, y);
       this.moving = {
         drawing: hit,
@@ -630,6 +887,7 @@ export class ChartCanvasEngine {
     }
 
     this.selectedId = null;
+    this.selectedIds = [];
     this.dragging = true;
     this.dragStartX = event.clientX;
     this.dragStartOffset = this.offset;
@@ -641,6 +899,12 @@ export class ChartCanvasEngine {
     if (!rect) return;
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
+
+    if (this.marquee) {
+      this.marquee = { ...this.marquee, x1: x, y1: y };
+      this.schedule();
+      return;
+    }
 
     if (this.draft) {
       const point = this.pointAt(x, y);
@@ -655,6 +919,16 @@ export class ChartCanvasEngine {
           stop: { time: point.time, price: point.price },
           takeProfit: { time: point.time, price: target },
         } as ChartDrawing;
+        this.schedule();
+      } else if (point && this.draft.type === 'brush') {
+        const stroke = this.draft as Extract<ChartDrawing, { type: 'brush' | 'highlighter' }>;
+        const points = stroke.points.length < 2000 ? [...stroke.points, point] : stroke.points;
+        this.draft = { ...stroke, end: point, points } as ChartDrawing;
+        this.schedule();
+      } else if (point && this.draft.type === 'highlighter') {
+        const stroke = this.draft as Extract<ChartDrawing, { type: 'brush' | 'highlighter' }>;
+        const points = stroke.points.length < 2000 ? [...stroke.points, point] : stroke.points;
+        this.draft = { ...stroke, end: point, points } as ChartDrawing;
         this.schedule();
       } else if (point && 'end' in this.draft) {
         this.draft = { ...this.draft, end: point } as ChartDrawing;
@@ -689,12 +963,28 @@ export class ChartCanvasEngine {
   };
 
   private handlePointerUp = (event: PointerEvent): void => {
+    if (this.marquee) {
+      const frame = this.frameForHitTest();
+      const rect = this.marquee;
+      this.marquee = null;
+      if (frame) {
+        const times = frame.times;
+        const ids = this.drawings
+          .filter((drawing) => !drawing.locked && drawingInRect(drawing, frame, times, rect))
+          .map((drawing) => drawing.id);
+        this.selectedIds = ids;
+        this.selectedId = ids[0] ?? null;
+      }
+      this.schedule();
+      return;
+    }
     if (this.draft) {
       // A zero-length draft is a click, not a shape: drop it rather than saving
       // an invisible object.
       if ('entry' in this.draft) {
         const position = this.draft as Extract<ChartDrawing, { type: 'long-position' | 'short-position' }>;
         if (Math.abs(position.stop.price - position.entry.price) > 0) {
+          this.pushDrawingHistory();
           this.drawings = [...this.drawings, position];
           this.emitDrawings();
         }
@@ -704,6 +994,7 @@ export class ChartCanvasEngine {
           Math.abs(shape.end.time - shape.start.time) > 0 ||
           Math.abs(shape.end.price - shape.start.price) > 0
         ) {
+          this.pushDrawingHistory();
           this.drawings = [...this.drawings, this.draft];
           this.emitDrawings();
         }
@@ -797,10 +1088,25 @@ export class ChartCanvasEngine {
       drawings: this.drawings,
       draft: this.draft,
       selectedId: this.selectedId,
+      selectedIds: this.selectedIds,
+      marquee: this.marquee,
       showProfile: this.showProfile,
       footprint: this.footprint,
       showFootprint: this.showFootprint && Boolean(this.footprint),
+      toolOverlays: this.toolOutputs.filter((tool) => tool.placement === 'overlay'),
+      toolPanes: new Map(
+        this.toolOutputs
+          .filter((tool) => tool.placement === 'pane')
+          .map((tool) => [tool.instanceId, tool] as const)
+      ),
+      surfaces: this.surfaces,
     });
+  }
+
+  /** PNG snapshot of the current chart canvas (null when unavailable). */
+  exportPng(): string | null {
+    if (!this.canvas) return null;
+    try { return this.canvas.toDataURL('image/png'); } catch { return null; }
   }
 
   /** Set by the host so the legend names the instrument. */
@@ -808,8 +1114,11 @@ export class ChartCanvasEngine {
   timeframe = '';
 
   setIdentity(symbol: string, timeframe: string): void {
+    if (this.symbol === symbol && this.timeframe === timeframe) return;
     this.symbol = symbol;
     this.timeframe = timeframe;
+    if (this.bars.length) this.recomputeIndicators();
+    this.emitPanes();
     this.schedule();
   }
 }

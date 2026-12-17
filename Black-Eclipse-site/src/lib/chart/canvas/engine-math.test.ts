@@ -103,6 +103,22 @@ describe('chart geometry', () => {
     expect(used).toBeGreaterThan(layout.plot.height * 0.9);
   });
 
+  it('lays out panes sharing a row side by side horizontally', () => {
+    const horizontal = [
+      { id: 'main', type: 'main' as const, height: 0.66 },
+      { id: 'a', type: 'surface' as const, row: 'r1', width: 0.6, height: 0.2 },
+      { id: 'b', type: 'surface' as const, row: 'r1', width: 0.4, height: 0.2 },
+    ];
+    const layout = computeLayout(1000, 600, horizontal);
+    const a = layout.panes.find((p) => p.id === 'a')!;
+    const b = layout.panes.find((p) => p.id === 'b')!;
+    expect(a.y).toBeCloseTo(b.y, 6);
+    expect(a.height).toBeCloseTo(b.height, 6);
+    expect(a.x).toBeLessThan(b.x);
+    expect(a.width / b.width).toBeCloseTo(0.6 / 0.4, 3);
+    expect(a.width + b.width + layout.insets.gap).toBeCloseTo(layout.plot.width, 3);
+  });
+
   it('places the newest bar at the right edge and maps back', () => {
     const plot = { x: 0, y: 0, width: 500, height: 300 };
     const spacing = 10;

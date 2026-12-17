@@ -65,6 +65,9 @@ export async function POST(request: Request) {
       authStyle: asAuthStyle(body.authStyle),
       apiKeyHeader: typeof body.apiKeyHeader === "string" ? body.apiKeyHeader : undefined,
       apiKeyPrefix: typeof body.apiKeyPrefix === "string" ? body.apiKeyPrefix : undefined,
+      ...(body.extraHeaders && typeof body.extraHeaders === "object" && !Array.isArray(body.extraHeaders)
+        ? { extraHeaders: body.extraHeaders as Record<string, string> }
+        : {}),
     });
 
     const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";

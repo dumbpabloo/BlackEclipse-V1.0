@@ -24,8 +24,9 @@ import {
   type Liquidation,
   type LiquidationSummary,
 } from '@/lib/orderflow/liquidations';
+import { L3BookPanel } from './charts-l3';
 
-export type OrderflowTab = 'tape' | 'ladder' | 'tpo' | 'big' | 'values' | 'liq' | 'depth';
+export type OrderflowTab = 'tape' | 'ladder' | 'tpo' | 'big' | 'values' | 'liq' | 'depth' | 'l3';
 
 export interface DepthLevel { price: number; qty: number }
 export interface DepthFeed {
@@ -63,6 +64,7 @@ const TAB_LABELS: Array<{ id: OrderflowTab; label: string }> = [
   { id: 'values', label: 'Values' },
   { id: 'liq', label: 'Liq' },
   { id: 'depth', label: 'Depth' },
+  { id: 'l3', label: 'L3' },
 ];
 
 function fmtPrice(price: number): string {
@@ -175,7 +177,9 @@ export function OrderflowPanel({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
-        {!capability?.trades ? (
+        {tab === 'l3' ? (
+          <L3BookPanel symbol={symbol} />
+        ) : !capability?.trades ? (
           <Unavailable text={reason ?? 'No stored prints for this symbol. Enable the orderflow collector to fill this panel.'} />
         ) : loading && trades.length === 0 ? (
           <p className="px-2 py-3 text-[10px] text-muted-foreground/70">Loading prints…</p>

@@ -22,6 +22,31 @@ def test_ordinary_prose_has_no_claims():
     assert extract_claims("Apple reported strong revenue growth this quarter.") == []
 
 
+def test_cost_basis_prose_is_not_a_recommendation():
+    # QA B6: "the second buy" + FX/FIFO/LIFO produced "buy FX FIFO LIFO".
+    text = (
+        "Realized P&L is 1,750 (no fees, no FX given) under FIFO, LIFO and "
+        "average cost, because the first lot is fully closed before the second buy."
+    )
+    assert extract_claims(text) == []
+
+
+def test_econometric_test_names_are_not_tickers():
+    # QA C9: "exit ADF" was surfaced as an unverified recommendation.
+    assert extract_claims("Exit ADF: the unit-root test does not reject a unit root.") == []
+
+
+def test_mechanical_entry_exit_language_is_not_a_recommendation():
+    # QA C6: "swing entry/exit" + symbol GLD.US produced "exit GLD.US".
+    text = (
+        "Strategy gold_ema14_swing3 on GLD.US, 1d, EMA14 trend filter with "
+        "3-candle swing entry/exit, next-open fills."
+    )
+    assert extract_claims(text) == []
+    # A real imperative recommendation is still extracted.
+    assert [c.action for c in extract_claims("I would sell AAPL here.")] == ["sell"]
+
+
 def test_a_named_concept_without_a_directive_is_not_a_claim():
     # "revenue" has no actionable verb.
     assert extract_claims("Revenue was 2.7 trillion TRY in FY2025.") == []

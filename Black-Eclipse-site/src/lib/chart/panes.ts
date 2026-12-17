@@ -28,12 +28,21 @@ export function normalizePaneHeights(panes: ChartPaneLayout[]): ChartPaneLayout[
   if (panes.length === 0) return [];
   const [main, ...rest] = panes;
   const aux = rest.map((pane) => ({ ...pane, height: clampPaneHeight(pane.height) }));
-  const fixed = aux.reduce((sum, pane) => sum + pane.height, 0);
+  // Side-by-side panes in one horizontal row share a single height budget.
+  const rowGroups = new Map<string, ChartPaneLayout[]>();
+  for (const pane of aux) {
+    const key = pane.row ?? `__pane_${pane.id}`;
+    const group = rowGroups.get(key) ?? [];
+    group.push(pane);
+    rowGroups.set(key, group);
+  }
+  const groups = [...rowGroups.values()];
+  const fixed = groups.reduce((sum, group) => sum + Math.max(...group.map((pane) => pane.height)), 0);
   if (fixed > 1 - MIN_MAIN_PANE_HEIGHT && fixed > 0) {
     const scale = (1 - MIN_MAIN_PANE_HEIGHT) / fixed;
-    for (const pane of aux) pane.height *= scale;
+    for (const group of groups) for (const pane of group) pane.height *= scale;
   }
-  const used = aux.reduce((sum, pane) => sum + pane.height, 0);
+  const used = groups.reduce((sum, group) => sum + Math.max(...group.map((pane) => pane.height)), 0);
   return [{ ...main, height: Math.max(MIN_MAIN_PANE_HEIGHT, 1 - used) }, ...aux];
 }
 

@@ -33,8 +33,33 @@ export interface CustomConnection {
   apiKeyHeader?: string;
   /** Optional value prefix, e.g. "Token " (the key is appended). */
   apiKeyPrefix?: string;
+  /**
+   * Extra non-secret request headers for gateways that need more than auth
+   * (e.g. OpenCode's `x-opencode-session`). Keys are lowercased; auth/host
+   * headers are rejected. Values are not secrets but are still kept server-side.
+   */
+  extraHeaders?: Record<string, string>;
   createdAt: string;
   updatedAt: string;
+}
+
+const EXTRA_HEADER_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const EXTRA_HEADER_FORBIDDEN = new Set(["host", "content-length", "authorization", "cookie"]);
+
+/** Normalise optional extra request headers; drops unsafe names and empties. */
+export function sanitizeExtraHeaders(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const key = String(k).trim().toLowerCase();
+    if (!EXTRA_HEADER_NAME.test(key) || EXTRA_HEADER_FORBIDDEN.has(key)) continue;
+    if (typeof v !== "string") continue;
+    const value = v.trim().slice(0, 1024);
+    if (!value) continue;
+    out[key] = value;
+    if (Object.keys(out).length >= 12) break;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 export interface CustomConnectionPublic extends CustomConnection {
@@ -124,6 +149,7 @@ export interface SaveCustomConnectionInput {
   authStyle?: CustomAuthStyle;
   apiKeyHeader?: string;
   apiKeyPrefix?: string;
+  extraHeaders?: Record<string, string>;
 }
 
 export async function saveCustomConnection(
@@ -145,6 +171,10 @@ export async function saveCustomConnection(
       authStyle: input.authStyle ?? current.authStyle,
       apiKeyHeader: input.apiKeyHeader?.trim() || current.apiKeyHeader,
       apiKeyPrefix: input.apiKeyPrefix ?? current.apiKeyPrefix,
+      extraHeaders:
+        input.extraHeaders !== undefined
+          ? sanitizeExtraHeaders(input.extraHeaders)
+          : current.extraHeaders,
       updatedAt: now,
     };
     store.connections[existingIndex] = next;
@@ -161,6 +191,7 @@ export async function saveCustomConnection(
     authStyle: input.authStyle ?? "bearer",
     apiKeyHeader: input.apiKeyHeader?.trim() || undefined,
     apiKeyPrefix: input.apiKeyPrefix,
+    extraHeaders: sanitizeExtraHeaders(input.extraHeaders),
     createdAt: now,
     updatedAt: now,
   };

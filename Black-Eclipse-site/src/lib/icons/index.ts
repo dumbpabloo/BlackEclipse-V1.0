@@ -142,6 +142,7 @@ import { ListChecks as Phosphor_ListChecks } from '@phosphor-icons/react/dist/cs
 import { Lock as Phosphor_Lock } from '@phosphor-icons/react/dist/csr/Lock';
 import { MagicWand as Phosphor_MagicWand } from '@phosphor-icons/react/dist/csr/MagicWand';
 import { MagnifyingGlass as Phosphor_MagnifyingGlass } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+import { Magnet as Phosphor_Magnet } from '@phosphor-icons/react/dist/csr/Magnet';
 import { MagnifyingGlassMinus as Phosphor_MagnifyingGlassMinus } from '@phosphor-icons/react/dist/csr/MagnifyingGlassMinus';
 import { MagnifyingGlassPlus as Phosphor_MagnifyingGlassPlus } from '@phosphor-icons/react/dist/csr/MagnifyingGlassPlus';
 import { MapPin as Phosphor_MapPin } from '@phosphor-icons/react/dist/csr/MapPin';
@@ -236,6 +237,14 @@ import { WhatsappLogo as Phosphor_WhatsappLogo } from '@phosphor-icons/react/dis
 import { Wrench as Phosphor_Wrench } from '@phosphor-icons/react/dist/csr/Wrench';
 import { X as Phosphor_X } from '@phosphor-icons/react/dist/csr/X';
 import { XCircle as Phosphor_XCircle } from '@phosphor-icons/react/dist/csr/XCircle';
+import { Triangle as Phosphor_Triangle } from '@phosphor-icons/react/dist/csr/Triangle';
+import { Hexagon as Phosphor_Hexagon } from '@phosphor-icons/react/dist/csr/Hexagon';
+import { Pentagon as Phosphor_Pentagon } from '@phosphor-icons/react/dist/csr/Pentagon';
+import { Octagon as Phosphor_Octagon } from '@phosphor-icons/react/dist/csr/Octagon';
+import { PaintBrush as Phosphor_PaintBrush } from '@phosphor-icons/react/dist/csr/PaintBrush';
+import { Highlighter as Phosphor_Highlighter } from '@phosphor-icons/react/dist/csr/Highlighter';
+import { Rectangle as Phosphor_Rectangle } from '@phosphor-icons/react/dist/csr/Rectangle';
+import { Selection as Phosphor_Selection } from '@phosphor-icons/react/dist/csr/Selection';
 
 export {
   Phosphor_Person as Accessibility,
@@ -485,4 +494,14 @@ export {
   Phosphor_Lightning as Zap,
   Phosphor_MagnifyingGlassPlus as ZoomIn,
   Phosphor_MagnifyingGlassMinus as ZoomOut,
+  Phosphor_Diamond as Diamond,
+  Phosphor_Triangle as Triangle,
+  Phosphor_Hexagon as Hexagon,
+  Phosphor_Pentagon as Pentagon,
+  Phosphor_Octagon as Octagon,
+  Phosphor_PaintBrush as Brush,
+  Phosphor_Highlighter as Highlighter,
+  Phosphor_Rectangle as Rectangle,
+  Phosphor_Magnet as Magnet,
+  Phosphor_Selection as Marquee,
 };

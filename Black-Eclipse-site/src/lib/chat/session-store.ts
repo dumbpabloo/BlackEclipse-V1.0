@@ -519,6 +519,11 @@ export async function writeTranscript(
   const incoming = Array.isArray(data.messages) ? data.messages : [];
   const messages = mergeStoredMessages(existing?.messages ?? [], incoming)
     .slice(-MAX_TRANSCRIPT_MESSAGES);
+  // Only a NEW turn advances `timestamp`. A metadata-only save (title refresh,
+  // reconciliation, mirror of an unchanged transcript) used to stamp `Date.now()`
+  // on every conversation, collapsing the whole history onto one ordering time.
+  const existingIds = new Set((existing?.messages ?? []).map((m) => m.id));
+  const hasNewTurn = !existing || incoming.some((m) => !existingIds.has(m.id));
   const stored: StoredTranscript = {
     id: chatId,
     title:
@@ -526,11 +531,16 @@ export async function writeTranscript(
         ? data.title
         : existing?.title ?? "",
     messages,
-    timestamp: Math.max(
-      typeof data.timestamp === "number" ? data.timestamp : 0,
-      existing?.timestamp ?? 0,
-      Date.now(),
-    ),
+    timestamp: hasNewTurn
+      ? Math.max(
+          typeof data.timestamp === "number" ? data.timestamp : 0,
+          existing?.timestamp ?? 0,
+          Date.now(),
+        )
+      : Math.max(
+          typeof data.timestamp === "number" ? data.timestamp : 0,
+          existing?.timestamp ?? 0,
+        ),
     createdAt:
       typeof data.createdAt === "number"
         ? Math.min(data.createdAt, existing?.createdAt ?? data.createdAt)

@@ -183,6 +183,49 @@ def rename_root(
     return {"success": True, "root": renamed.to_dict()}
 
 
+_DEFAULT_GIT_ID = "__default__"
+
+
+@router.get("/workspace/roots/{root_id}/git")
+def root_git(root_id: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
+    """Read-only branch + dirty flag for one project (footer status strip).
+
+    Accepts an approved root id, or `__default__` for the server-resolved default
+    folder (the implicit first row in the switcher). Only the fixed git probes
+    from `code.workspace` run; a non-repo or missing git is an honest
+    `available: false`, never a guessed branch.
+    """
+    from ..code.workspace import default_root, git_probe_kind  # noqa: PLC0415
+
+    if root_id == _DEFAULT_GIT_ID:
+        folder = default_root()
+        if folder is None:
+            return {"success": True, "available": False, "branch": None, "dirty": False,
+                    "changes": 0, "reason": "No workspace folder is selected."}
+    else:
+        root = service.trusted_root_store().get(root_id)
+        if root is None:
+            raise HTTPException(status_code=404, detail="That folder is not approved.")
+        folder = Path(root.path)
+        if not folder.is_dir():
+            return {"success": True, "available": False, "branch": None, "dirty": False,
+                    "changes": 0, "reason": "That folder is no longer on disk."}
+
+    branch_probe = git_probe_kind(folder, "branch")
+    if not branch_probe.get("available"):
+        return {"success": True, "available": False, "branch": None, "dirty": False,
+                "changes": 0, "reason": branch_probe.get("reason")}
+    branch = str(branch_probe.get("branch") or "").strip() or None
+    status_probe = git_probe_kind(folder, "status")
+    # `dirty` is the bounded porcelain entry list; its length is the real number
+    # of changed/untracked files (capped by MAX_LIST_ENTRIES, so the UI adds "+"
+    # at the cap instead of claiming an exact count beyond it).
+    entries = status_probe.get("dirty") if status_probe.get("available") else []
+    changes = len(entries) if isinstance(entries, list) else 0
+    return {"success": True, "available": True, "branch": branch, "dirty": changes > 0,
+            "changes": changes, "reason": None}
+
+
 # ── Editor: file tree + read + write inside the active root ─────────────────
 
 _MAX_EDITOR_BYTES = 1_500_000

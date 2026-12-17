@@ -10,6 +10,7 @@ export const DAILY_HISTORY_TTL_MS = 10 * 60 * 1000;
 /** Cache lifetime for a Yahoo chart interval. Unknown intervals get the daily TTL. */
 export function ttlForInterval(interval: string): number {
   switch (interval) {
+    case "1s": return 5 * 1000;
     case "1m": return 30 * 1000;
     case "5m": return 60 * 1000;
     case "15m":

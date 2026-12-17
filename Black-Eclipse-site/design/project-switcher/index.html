@@ -1,0 +1,1353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Black Eclipse — Project switcher concepts</title>
+<style>
+  :root {
+    --bg: #070708;
+    --panel: #111113;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-soft: rgba(255, 255, 255, 0.055);
+    --text: #f2f2f3;
+    --muted: rgba(255, 255, 255, 0.62);
+    --dim: rgba(255, 255, 255, 0.42);
+    --faint: rgba(255, 255, 255, 0.28);
+    --lime: #b4ff42;
+    --lime-soft: rgba(180, 255, 66, 0.1);
+    --lime-line: rgba(180, 255, 66, 0.3);
+    --mono: "Cascadia Code", "JetBrains Mono", Consolas, "SFMono-Regular", monospace;
+    --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(1050px 460px at 50% -10%, #1a1b1f 0%, #0b0b0d 52%, #060607 100%);
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  ::selection { background: rgba(180, 255, 66, 0.24); }
+  .mono { font-family: var(--mono); }
+
+  /* ── Review chrome ─────────────────────────────────────────────────────── */
+  .review-bar {
+    position: sticky; top: 0; z-index: 80;
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    padding: 12px 28px;
+    border-bottom: 1px solid var(--line-soft);
+    background: rgba(8, 8, 10, 0.74);
+    backdrop-filter: blur(18px) saturate(1.3);
+  }
+  .review-brand { display: flex; align-items: center; gap: 10px; padding-right: 8px; min-width: 0; }
+  .review-brand .ring-icon { width: 18px; height: 18px; }
+  .review-brand strong { font-size: 13px; font-weight: 500; letter-spacing: 0.01em; white-space: nowrap; }
+  .review-brand span { color: var(--faint); font-size: 11.5px; white-space: nowrap; }
+  .version-tabs {
+    display: flex; gap: 3px; padding: 3px;
+    border: 1px solid var(--line-soft); border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .version-tab {
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 31px; padding: 0 12px; border: 0; border-radius: 9px;
+    background: transparent; color: var(--muted); font-size: 12.5px;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .version-tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.045); }
+  .version-tab.is-active { color: #fff; background: rgba(255, 255, 255, 0.095); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+  .version-tab .tag {
+    font-size: 10px; padding: 2px 6px; border-radius: 5px;
+    color: var(--lime); background: rgba(180, 255, 66, 0.09);
+    border: 1px solid rgba(180, 255, 66, 0.18);
+  }
+  .review-hint { margin-left: auto; font-size: 11.5px; color: var(--faint); white-space: nowrap; }
+  kbd {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.04em;
+    color: var(--dim); padding: 2px 6px; border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.035);
+  }
+
+  .stage {
+    display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 18px;
+    align-items: start; max-width: 1340px; margin: 0 auto; padding: 16px 22px 28px;
+  }
+
+  /* ── Mock app frame ────────────────────────────────────────────────────── */
+  .app-frame {
+    position: relative; isolation: isolate; overflow: hidden;
+    display: flex; flex-direction: column; height: clamp(490px, calc(100vh - 104px), 600px);
+    border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.075);
+    background: linear-gradient(180deg, rgba(19, 19, 22, 0.9) 0%, rgba(10, 10, 12, 0.94) 100%);
+    box-shadow: 0 34px 90px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .app-frame::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(520px 280px at 12% 0%, rgba(180, 255, 66, 0.045), transparent 70%),
+      radial-gradient(520px 300px at 88% 8%, rgba(120, 140, 255, 0.05), transparent 72%);
+  }
+  .app-top {
+    display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 14px;
+    border-bottom: 1px solid var(--line-soft); color: var(--faint); font-size: 11.5px;
+  }
+  .app-tab {
+    display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px;
+    border-radius: 8px; background: rgba(255, 255, 255, 0.055); color: rgba(255, 255, 255, 0.7);
+  }
+  .app-tab-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 8px rgba(180, 255, 66, 0.55); }
+  .app-top-spacer { flex: 1; }
+  .app-top-meta { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; }
+  .chat-body {
+    position: relative; flex: 1; display: flex; flex-direction: column;
+    justify-content: space-between; gap: 18px; padding: 20px 24px 16px; min-height: 0;
+  }
+  .welcome { max-width: 600px; margin: 6px auto 0; text-align: center; }
+  .welcome-eyebrow { margin: 0 0 8px; font-size: 11.5px; color: var(--dim); letter-spacing: 0.01em; }
+  .welcome h1 { margin: 0; font-size: 27px; line-height: 1.15; font-weight: 500; letter-spacing: -0.02em; color: rgba(255, 255, 255, 0.93); }
+  .welcome p { margin: 10px 0 0; font-size: 12.5px; color: var(--dim); }
+  .welcome p .inline-code { font-family: var(--mono); font-size: 11px; color: var(--muted); background: rgba(255, 255, 255, 0.05); padding: 2px 5px; border-radius: 5px; }
+
+  .dock { position: relative; width: 100%; max-width: 790px; margin: 0 auto; --footer-h: 38px; }
+  .composer {
+    padding: 15px 15px 11px; border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    background: rgba(20, 20, 23, 0.74);
+    backdrop-filter: blur(18px) saturate(1.25);
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  }
+  .composer-input { min-height: 46px; font-size: 14.5px; color: rgba(255, 255, 255, 0.34); padding: 0 2px; }
+  .composer-tools { display: flex; align-items: center; gap: 7px; margin-top: 8px; }
+  .tool-icon {
+    display: grid; place-items: center; width: 28px; height: 28px;
+    border: 0; border-radius: 8px; background: transparent; color: var(--dim);
+  }
+  .tool-icon:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+  .composer-tools .spacer { flex: 1; }
+  .tool-pill {
+    display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px;
+    border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.045);
+    color: rgba(255, 255, 255, 0.62); font-size: 11.5px; white-space: nowrap;
+  }
+  .tool-pill svg { flex: none; }
+  .tool-pill .pill-name { max-width: 118px; overflow: hidden; text-overflow: ellipsis; }
+  .tool-pill--auto svg { color: var(--lime); }
+  .send-btn {
+    display: grid; place-items: center; width: 28px; height: 28px; margin-left: 2px;
+    border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.9); color: #0b0b0d;
+  }
+
+  /* ── Shared project identity ───────────────────────────────────────────── */
+  .ring-icon { position: relative; display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; }
+  .ring-icon::before {
+    content: ""; position: absolute; inset: 1px; border-radius: 50%;
+    border: 1.9px solid var(--lime); border-right-color: rgba(180, 255, 66, 0.2);
+    transform: rotate(-38deg); filter: drop-shadow(0 0 3px rgba(180, 255, 66, 0.35));
+  }
+  .ring-icon::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--lime); }
+  .avatar {
+    display: inline-grid; place-items: center; flex: none;
+    width: 19px; height: 19px; border-radius: 5.5px; border: 1px solid;
+    font-size: 10px; font-weight: 600; line-height: 1;
+  }
+  .avatar.lg { width: 36px; height: 36px; border-radius: 10px; font-size: 15.5px; }
+  .hue-amber { color: #ffc66d; background: rgba(255, 198, 109, 0.09); border-color: rgba(255, 198, 109, 0.24); }
+  .hue-sky { color: #7cc7ff; background: rgba(124, 199, 255, 0.09); border-color: rgba(124, 199, 255, 0.24); }
+  .hue-violet { color: #c6a6ff; background: rgba(198, 166, 255, 0.09); border-color: rgba(198, 166, 255, 0.24); }
+  .hue-rose { color: #ff9cb4; background: rgba(255, 156, 180, 0.09); border-color: rgba(255, 156, 180, 0.24); }
+  .hue-teal { color: #67e0cf; background: rgba(103, 224, 207, 0.09); border-color: rgba(103, 224, 207, 0.24); }
+  .hue-orange { color: #ffac75; background: rgba(255, 172, 117, 0.09); border-color: rgba(255, 172, 117, 0.24); }
+  .hue-indigo { color: #9faeff; background: rgba(159, 174, 255, 0.09); border-color: rgba(159, 174, 255, 0.24); }
+
+  /* ── Footer strip (A + B) ──────────────────────────────────────────────── */
+  .pf-row { display: flex; align-items: center; gap: 9px; min-height: var(--footer-h); padding: 8px 2px 0; font-size: 12.5px; }
+  .pf-project {
+    display: inline-flex; align-items: center; gap: 7px; min-width: 0;
+    height: 29px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--text);
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .pf-project:hover, .pf-project[aria-expanded="true"] { background: rgba(255, 255, 255, 0.06); }
+  .pf-name { font-weight: 500; letter-spacing: 0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+  .pf-chevron { display: inline-grid; place-items: center; color: var(--dim); transition: transform 0.16s ease; flex: none; }
+  .pf-project[aria-expanded="true"] .pf-chevron { transform: rotate(180deg); }
+  .pf-divider { width: 1px; height: 14px; background: rgba(255, 255, 255, 0.09); flex: none; }
+  .pf-branch { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: rgba(255, 255, 255, 0.62); font-size: 12px; }
+  .pf-branch svg { color: var(--dim); flex: none; }
+  .pf-branch-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dirty-dot { width: 6px; height: 6px; border-radius: 50%; background: #8fa8ff; box-shadow: 0 0 8px rgba(143, 168, 255, 0.55); flex: none; }
+  .pf-spacer { flex: 1 1 12px; min-width: 6px; }
+  .pf-path { min-width: 0; color: rgba(255, 255, 255, 0.38); font-size: 12px; letter-spacing: 0.003em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+
+  /* ── Footer bar (C) ────────────────────────────────────────────────────── */
+  .pf-bar {
+    display: flex; align-items: center; gap: 8px; height: 44px; margin-top: 10px; padding: 0 7px;
+    border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.075);
+    background: rgba(18, 18, 21, 0.6);
+    backdrop-filter: blur(14px) saturate(1.25);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+  .pf-bar .pf-project { margin-left: 0; padding: 0 9px; background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.055); }
+  .pf-bar .pf-project:hover, .pf-bar .pf-project[aria-expanded="true"] { background: rgba(255, 255, 255, 0.085); }
+  .pf-bar .pf-divider { display: none; }
+  .pf-bar .pf-branch { padding: 0 2px; }
+  .pf-bar .pf-path { font-size: 11.5px; }
+  .pf-bar .pf-add {
+    display: grid; place-items: center; width: 27px; height: 27px; flex: none;
+    border: 0; border-radius: 8px; background: transparent; color: var(--dim);
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .pf-bar .pf-add:hover { background: rgba(255, 255, 255, 0.065); color: var(--text); }
+
+  /* ── Popovers ──────────────────────────────────────────────────────────── */
+  .popover {
+    position: absolute; left: 0; bottom: calc(var(--footer-h) + 10px); z-index: 30;
+    border-radius: var(--radius); border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(17, 17, 20, 0.88);
+    backdrop-filter: blur(24px) saturate(1.35);
+    box-shadow: 0 28px 76px rgba(0, 0, 0, 0.66), 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.065);
+    color: var(--text);
+    animation: pop-in 0.16s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .popover-a { width: 472px; max-width: 100%; }
+  @keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  .pop-head { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 13px; border-bottom: 1px solid var(--line-soft); }
+  .pop-head svg { flex: none; color: var(--dim); }
+  .pop-search { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: #fff; font-size: 13px; }
+  .pop-search::placeholder { color: rgba(255, 255, 255, 0.42); }
+  .pop-head kbd { flex: none; }
+  .pop-scroll { max-height: 296px; overflow-y: auto; padding: 6px 0; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.12) transparent; }
+  .prow {
+    position: relative; display: flex; align-items: center; gap: 10px;
+    min-height: 42px; margin: 1px 6px; padding: 5px 7px 5px 10px; border-radius: 10px;
+    cursor: pointer; transition: background 0.13s ease;
+  }
+  .prow:hover { background: rgba(255, 255, 255, 0.05); }
+  .prow.is-active { background: rgba(255, 255, 255, 0.065); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035); }
+  .prow-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0; border: 0; background: transparent; text-align: left; }
+  .prow-name { flex: 0 1 auto; min-width: 0; max-width: 46%; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow-path { flex: 1; min-width: 0; font-size: 12px; color: rgba(255, 255, 255, 0.42); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow.is-active .prow-path { color: rgba(255, 255, 255, 0.5); }
+  .row-more {
+    display: grid; place-items: center; width: 24px; height: 24px; flex: none;
+    border: 0; border-radius: 6px; background: transparent; color: var(--dim);
+    opacity: 0; transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+  }
+  .prow:hover .row-more, .prow:focus-within .row-more, .row-more[aria-expanded="true"] { opacity: 1; }
+  .row-more:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+  .prow-trail { display: inline-grid; place-items: center; width: 16px; flex: none; color: var(--faint); }
+  .prow-editing, .prow-confirm { cursor: default; background: rgba(255, 255, 255, 0.055); }
+  .rename-input {
+    flex: 1; min-width: 0; height: 29px; padding: 0 8px; border-radius: 7px;
+    border: 1px solid rgba(180, 255, 66, 0.45); background: rgba(0, 0, 0, 0.25);
+    outline: 0; font-size: 12.5px; color: #fff;
+  }
+  .mini-btn { height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: rgba(255, 255, 255, 0.055); color: var(--muted); font-size: 11px; }
+  .mini-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+  .mini-btn--danger { background: rgba(255, 92, 112, 0.1); color: #ff9aa8; }
+  .mini-btn--danger:hover { background: rgba(255, 92, 112, 0.18); color: #ffc0c8; }
+  .mini-icon { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--dim); }
+  .mini-icon:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+  .confirm-text { flex: 1; min-width: 0; font-size: 11.5px; color: #ffb1bc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pop-empty { padding: 24px 16px; text-align: center; font-size: 12px; color: var(--dim); }
+  .pop-empty strong { color: var(--muted); font-weight: 500; }
+  .others-row {
+    display: flex; align-items: center; gap: 9px; width: calc(100% - 12px); height: 36px; margin: 2px 6px 0; padding: 0 9px;
+    border: 0; border-radius: 10px; background: transparent; color: rgba(255, 255, 255, 0.68); font-size: 12.5px; text-align: left;
+    transition: background 0.13s ease, color 0.13s ease;
+  }
+  .others-row:hover { background: rgba(255, 255, 255, 0.045); color: var(--text); }
+  .others-row .count { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .others-row .chev { margin-left: auto; display: inline-grid; place-items: center; color: var(--faint); transition: transform 0.15s ease; }
+  .others-row[aria-expanded="true"] .chev { transform: rotate(90deg); }
+  .others-wrap { border-top: 1px solid var(--line-soft); margin-top: 5px; padding-top: 4px; }
+  .pop-foot { border-top: 1px solid var(--line-soft); padding: 5px 6px 6px; }
+  .pop-foot-btn {
+    display: flex; align-items: center; gap: 9px; width: 100%; height: 37px; padding: 0 9px;
+    border: 0; border-radius: 10px; background: transparent; color: rgba(255, 255, 255, 0.88);
+    font-size: 13px; text-align: left; transition: background 0.13s ease;
+  }
+  .pop-foot-btn:hover { background: rgba(255, 255, 255, 0.055); }
+  .pop-foot-btn .plus-tile { display: grid; place-items: center; width: 19px; height: 19px; flex: none; color: var(--dim); }
+  .pop-foot-btn kbd { margin-left: auto; }
+  .row-menu {
+    position: absolute; z-index: 5; min-width: 146px; padding: 4px;
+    border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(24, 24, 28, 0.96); backdrop-filter: blur(18px) saturate(1.3);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    animation: pop-in 0.12s ease backwards;
+  }
+  .row-menu button {
+    display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px;
+    border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12px; text-align: left;
+  }
+  .row-menu button:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+  .row-menu button.danger { color: #ff9aa8; }
+  .row-menu button.danger:hover { background: rgba(255, 92, 112, 0.1); }
+
+  /* ── Version B: project hub ────────────────────────────────────────────── */
+  .popover-b { width: 676px; max-width: 100%; display: flex; height: 364px; }
+  .hub-list { width: 316px; flex: none; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line-soft); }
+  .hub-list .pop-scroll { flex: 1; max-height: none; padding: 6px 0; }
+  .hub-list .prow { min-height: 40px; }
+  .hub-list .prow-main { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; height: 36px; }
+  .hub-list .prow-name { max-width: 100%; font-size: 12.5px; }
+  .hub-list .prow-path { flex: none; width: 100%; font-size: 10.5px; }
+  .hub-list .prow-trail { display: none; }
+  .hub-detail {
+    flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 11px; padding: 16px 15px 13px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.028), transparent 52%);
+  }
+  .detail-head { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .detail-title { min-width: 0; flex: 1; }
+  .detail-title h3 { margin: 0; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .detail-badge { display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 10.5px; color: var(--lime); }
+  .detail-badge i { width: 4px; height: 4px; border-radius: 50%; background: var(--lime); }
+  .close-x { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border: 0; border-radius: 7px; background: transparent; color: var(--dim); }
+  .close-x:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+  .meta-list { display: flex; flex-direction: column; gap: 5px; }
+  .meta-row {
+    display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 8px 6px 10px;
+    border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.055); background: rgba(255, 255, 255, 0.026);
+    font-size: 11.5px;
+  }
+  .meta-label { width: 54px; flex: none; color: var(--faint); font-size: 10.5px; }
+  .meta-value { flex: 1; min-width: 0; color: rgba(255, 255, 255, 0.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta-value.mono { font-size: 10.5px; color: rgba(255, 255, 255, 0.66); }
+  .meta-value.branch { display: inline-flex; align-items: center; gap: 6px; }
+  .meta-value.branch svg { color: var(--dim); flex: none; }
+  .meta-value.is-muted { color: var(--faint); }
+  .meta-copy { display: grid; place-items: center; width: 23px; height: 23px; flex: none; border: 0; border-radius: 6px; background: transparent; color: var(--faint); }
+  .meta-copy:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+  .detail-note { margin-top: auto; padding-left: 9px; border-left: 2px solid rgba(180, 255, 66, 0.36); color: rgba(255, 255, 255, 0.4); font-size: 11px; line-height: 1.5; }
+  .detail-actions { display: flex; align-items: center; gap: 5px; }
+  .ghost-btn { display: inline-flex; align-items: center; gap: 6px; height: 29px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--dim); font-size: 11.5px; }
+  .ghost-btn:hover { background: rgba(255, 255, 255, 0.055); color: var(--text); }
+  .ghost-btn.danger:hover { background: rgba(255, 92, 112, 0.09); color: #ff9aa8; }
+
+  /* ── Version C: workspace bar + project sheet ──────────────────────────── */
+  .popover-c {
+    left: 50%; transform: translateX(-50%); bottom: calc(var(--footer-h) + 10px);
+    width: min(728px, 100%); border-radius: 20px;
+    background: rgba(16, 16, 19, 0.9);
+    animation: sheet-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  @keyframes sheet-in {
+    from { opacity: 0; transform: translate(-50%, 8px) scale(0.985); }
+    to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  }
+  .sheet-head { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px 10px; }
+  .sheet-kicker { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 3px; font-size: 10.5px; color: rgba(180, 255, 66, 0.8); }
+  .sheet-kicker i { width: 4px; height: 4px; border-radius: 50%; background: var(--lime); }
+  .sheet-head h3 { margin: 0; font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
+  .sheet-head .close-x { margin-left: auto; margin-top: -2px; }
+  .sheet-search {
+    display: flex; align-items: center; gap: 9px; height: 38px; margin: 0 14px 10px; padding: 0 11px;
+    border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.07); background: rgba(255, 255, 255, 0.035);
+  }
+  .sheet-search svg { color: var(--dim); flex: none; }
+  .sheet-search:focus-within { border-color: rgba(180, 255, 66, 0.34); box-shadow: 0 0 0 2px rgba(180, 255, 66, 0.07); }
+  .sheet-scroll { max-height: 372px; overflow-y: auto; padding: 0 0 6px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.12) transparent; }
+  .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 0 14px 8px; }
+  .pcard {
+    position: relative; display: flex; align-items: flex-start; gap: 10px; min-width: 0;
+    padding: 11px 32px 11px 11px; border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.065); background: rgba(255, 255, 255, 0.024);
+    text-align: left; transition: background 0.14s ease, border-color 0.14s ease;
+  }
+  .pcard:hover { background: rgba(255, 255, 255, 0.045); border-color: rgba(255, 255, 255, 0.1); }
+  .pcard.is-active {
+    border-color: rgba(180, 255, 66, 0.34);
+    background: linear-gradient(180deg, rgba(180, 255, 66, 0.085), rgba(180, 255, 66, 0.022));
+    box-shadow: inset 0 1px 0 rgba(180, 255, 66, 0.08);
+  }
+  .pcard-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .pcard-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pcard-path { font-size: 11px; color: rgba(255, 255, 255, 0.4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pcard-meta { display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; font-size: 10.5px; color: rgba(255, 255, 255, 0.42); min-width: 0; }
+  .pcard-meta svg { flex: none; color: rgba(255, 255, 255, 0.3); }
+  .pcard-meta .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pcard-check {
+    position: absolute; top: 10px; right: 10px; display: grid; place-items: center;
+    width: 17px; height: 17px; border-radius: 50%; background: rgba(180, 255, 66, 0.15); color: var(--lime);
+  }
+  .pcard .row-more { position: absolute; top: 8px; right: 8px; }
+  .sheet-others { padding: 2px 14px 0; }
+  .sheet-others .others-row { width: 100%; margin: 0; padding: 0 8px; }
+  .other-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 4px 0 2px; }
+  .prow--mini { min-height: 36px; margin: 0; padding: 4px 7px; gap: 8px; border-radius: 9px; }
+  .prow--mini .prow-main { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; height: 30px; }
+  .prow--mini .prow-name { max-width: 100%; font-size: 12px; }
+  .prow--mini .prow-path { flex: none; width: 100%; font-size: 10px; }
+  .sheet-foot { display: flex; align-items: center; gap: 10px; padding: 7px 8px 8px; border-top: 1px solid var(--line-soft); }
+  .sheet-foot .pop-foot-btn { width: auto; padding: 0 9px; flex: none; }
+  .sheet-foot .pop-foot-btn kbd { margin-left: 12px; }
+  .sheet-foot-note { margin-left: auto; padding-right: 8px; font-size: 11px; color: var(--faint); text-align: right; }
+
+  /* ── Notes column ──────────────────────────────────────────────────────── */
+  .notes {
+    position: sticky; top: 70px; border-radius: 16px; border: 1px solid var(--line-soft);
+    background: rgba(255, 255, 255, 0.024); padding: 15px 15px 13px;
+  }
+  .notes-kicker { margin: 0 0 7px; font-size: 10.5px; color: var(--dim); }
+  .notes h2 { margin: 0; font-size: 17px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.25; }
+  .notes-badge { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(180, 255, 66, 0.2); background: rgba(180, 255, 66, 0.08); color: var(--lime); font-size: 10.5px; }
+  .notes-summary { margin: 11px 0 0; font-size: 12px; line-height: 1.55; color: rgba(255, 255, 255, 0.58); }
+  .notes-section { margin-top: 15px; padding-top: 13px; border-top: 1px solid var(--line-soft); }
+  .notes-section h3 { margin: 0 0 7px; font-size: 10.5px; font-weight: 500; color: var(--dim); letter-spacing: 0.01em; }
+  .notes-list { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+  .notes-list li { position: relative; padding-left: 12px; font-size: 11.5px; line-height: 1.48; color: rgba(255, 255, 255, 0.68); }
+  .notes-list li::before { content: ""; position: absolute; left: 1px; top: 6.5px; width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, 0.25); }
+  .notes-list li.plus::before { background: rgba(180, 255, 66, 0.65); }
+  .notes-list li.minus::before { background: rgba(255, 160, 120, 0.65); }
+  .notes-foot { margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--line-soft); font-size: 11px; line-height: 1.5; color: var(--faint); }
+  .notes-foot kbd { font-size: 9.5px; padding: 1px 5px; }
+
+  /* ── Add-project modal ─────────────────────────────────────────────────── */
+  .scrim {
+    position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center;
+    padding: 22px; background: rgba(0, 0, 0, 0.6);
+    animation: fade-in 0.15s ease backwards;
+  }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    display: flex; flex-direction: column; width: min(684px, 100%); max-height: min(86vh, 720px);
+    border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(16, 16, 19, 0.95);
+    backdrop-filter: blur(26px) saturate(1.3);
+    box-shadow: 0 42px 110px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    overflow: hidden; animation: modal-in 0.19s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  @keyframes modal-in { from { opacity: 0; transform: translateY(10px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  .modal-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 18px 13px; }
+  .modal-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 11px; border: 1px solid rgba(180, 255, 66, 0.18); background: rgba(180, 255, 66, 0.09); color: var(--lime); }
+  .modal-head-text { flex: 1; min-width: 0; padding-top: 1px; }
+  .modal-head h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.005em; }
+  .modal-head p { margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.48); }
+  .modal-tabs-wrap { padding: 0 18px 13px; }
+  .segmented { display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px; border: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.032); }
+  .seg-btn { display: inline-flex; align-items: center; gap: 6px; height: 29px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: var(--dim); font-size: 12px; transition: background 0.14s ease, color 0.14s ease; }
+  .seg-btn:hover { color: var(--text); }
+  .seg-btn.is-active { background: rgba(255, 255, 255, 0.09); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+  .modal-body { padding: 0 18px 14px; min-height: 0; overflow-y: auto; }
+  .pathbar { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+  .path-input-wrap { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.075); background: rgba(0, 0, 0, 0.24); }
+  .path-input-wrap:focus-within { border-color: rgba(180, 255, 66, 0.38); box-shadow: 0 0 0 2px rgba(180, 255, 66, 0.07); }
+  .path-input-wrap svg { color: var(--dim); flex: none; }
+  .path-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-family: var(--mono); font-size: 11px; color: rgba(255, 255, 255, 0.82); }
+  .btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 11px; flex: none; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.075); background: rgba(255, 255, 255, 0.025); color: rgba(255, 255, 255, 0.7); font-size: 11.5px; white-space: nowrap; transition: background 0.14s ease, color 0.14s ease; }
+  .btn-ghost:hover { background: rgba(255, 255, 255, 0.065); color: #fff; }
+  .quick-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .quick-label { width: 52px; flex: none; font-size: 10.5px; color: var(--faint); }
+  .chip { height: 24px; max-width: 170px; padding: 0 8px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.065); background: rgba(255, 255, 255, 0.028); color: rgba(255, 255, 255, 0.58); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background 0.13s ease, color 0.13s ease, border-color 0.13s ease; }
+  .chip:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+  .chip.is-active { border-color: rgba(180, 255, 66, 0.28); background: rgba(180, 255, 66, 0.08); color: var(--lime); }
+  .flist { border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.065); background: rgba(0, 0, 0, 0.15); overflow: hidden; max-height: 204px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.12) transparent; }
+  .frow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 43px; padding: 7px 11px; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.045); background: transparent; text-align: left; transition: background 0.12s ease; }
+  .frow:last-child { border-bottom: 0; }
+  .frow:hover { background: rgba(255, 255, 255, 0.035); }
+  .frow.is-active { background: rgba(180, 255, 66, 0.055); }
+  .folder-tile { display: grid; place-items: center; width: 27px; height: 27px; flex: none; border-radius: 8px; background: rgba(255, 255, 255, 0.045); color: var(--dim); }
+  .frow.is-active .folder-tile { background: rgba(180, 255, 66, 0.1); color: var(--lime); }
+  .frow-name { flex: 1; min-width: 0; font-size: 12.5px; color: rgba(255, 255, 255, 0.88); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .frow-tag { flex: none; padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.06); background: rgba(255, 255, 255, 0.03); color: var(--dim); font-size: 10px; }
+  .frow-check { color: var(--lime); flex: none; display: inline-grid; place-items: center; }
+  .create-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.065); background: rgba(255, 255, 255, 0.024); }
+  .field-label { display: block; margin-bottom: 5px; font-size: 10.5px; color: var(--dim); }
+  .text-input { width: 100%; height: 37px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(0, 0, 0, 0.24); outline: 0; font-size: 12.5px; color: #fff; }
+  .text-input::placeholder { color: rgba(255, 255, 255, 0.28); }
+  .text-input:focus { border-color: rgba(180, 255, 66, 0.4); box-shadow: 0 0 0 2px rgba(180, 255, 66, 0.07); }
+  .preview-path { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.055); background: rgba(0, 0, 0, 0.2); color: rgba(255, 255, 255, 0.68); font-family: var(--mono); font-size: 10.5px; overflow: hidden; }
+  .preview-path span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preview-path svg { color: var(--lime); flex: none; }
+  .create-note { display: flex; align-items: flex-start; gap: 7px; margin: 0; font-size: 11.5px; line-height: 1.5; color: rgba(255, 255, 255, 0.45); }
+  .create-note svg { flex: none; margin-top: 2px; color: var(--lime); }
+  .modal-foot { display: flex; align-items: center; gap: 8px; padding: 11px 18px 12px; border-top: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.014); }
+  .foot-label { flex: none; font-size: 10.5px; color: var(--dim); }
+  .foot-name { flex: 1; min-width: 0; height: 36px; }
+  .foot-note { flex: 1; min-width: 0; font-size: 11.5px; color: var(--faint); line-height: 1.4; }
+  .btn-subtle { height: 36px; padding: 0 11px; flex: none; border: 0; border-radius: 10px; background: transparent; color: var(--dim); font-size: 12px; }
+  .btn-subtle:hover { background: rgba(255, 255, 255, 0.055); color: var(--text); }
+  .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; flex: none; border: 0; border-radius: 10px; background: var(--lime); color: #0b1005; font-size: 12px; font-weight: 600; letter-spacing: 0.005em; transition: filter 0.14s ease, transform 0.14s ease; }
+  .btn-primary:hover { filter: brightness(1.07); }
+  .btn-primary:active { transform: translateY(1px); }
+  .btn-primary:disabled { opacity: 0.35; cursor: not-allowed; filter: none; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; z-index: 400; transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 8px; max-width: min(90vw, 520px);
+    padding: 9px 13px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(22, 22, 26, 0.92); backdrop-filter: blur(18px) saturate(1.3);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.86); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    animation: toast-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .toast i { width: 5px; height: 5px; border-radius: 50%; background: var(--lime); flex: none; }
+  @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+  @media (max-width: 980px) {
+    .stage { grid-template-columns: 1fr; padding-top: 12px; }
+    .notes { position: static; }
+    .review-hint { display: none; }
+    .app-frame { height: clamp(470px, calc(100vh - 96px), 600px); }
+    .welcome { margin-top: 0; }
+    .welcome p { display: none; }
+  }
+  @media (max-width: 760px) {
+    .review-bar { padding: 10px 14px; gap: 10px; }
+    .stage { padding: 14px 12px 30px; }
+    .app-frame { min-height: 600px; }
+    .chat-body { padding: 20px 14px 16px; }
+    .welcome h1 { font-size: 22px; }
+    .pf-path { display: none; }
+    .popover-a, .popover-b { width: 100%; }
+    .popover-b { height: auto; flex-direction: column; }
+    .hub-list { width: 100%; border-right: 0; border-bottom: 1px solid var(--line-soft); }
+    .card-grid, .other-grid { grid-template-columns: 1fr; }
+    .review-brand span { display: none; }
+    .version-tab .tag { display: none; }
+    .modal-foot { flex-wrap: wrap; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+</style>
+</head>
+<body>
+  <header class="review-bar">
+    <div class="review-brand">
+      <span class="ring-icon" aria-hidden="true"></span>
+      <strong>Project switcher</strong>
+      <span>Black Eclipse · design preview</span>
+    </div>
+    <div class="version-tabs" role="tablist" aria-label="Design versions" id="versionTabs"></div>
+    <div class="review-hint">Click the project name · <kbd>Ctrl</kbd> <kbd>O</kbd> opens Add project</div>
+  </header>
+
+  <main class="stage">
+    <section class="app-frame" aria-label="Eclipse chat mockup">
+      <div class="app-top">
+        <span class="app-tab"><i class="app-tab-dot"></i> New chat</span>
+        <span>Chat</span>
+        <span class="app-top-spacer"></span>
+        <span class="app-top-meta"><span class="ring-icon" style="width:12px;height:12px"></span> Eclipse</span>
+      </div>
+      <div class="chat-body">
+        <div class="welcome">
+          <p class="welcome-eyebrow">New chat</p>
+          <h1>What are we working on?</h1>
+          <p>Ask about a stock, sector, or market trend — I’ll use the project you pick below as the workspace.</p>
+        </div>
+        <div class="dock" id="dock">
+          <div class="composer" aria-hidden="true">
+            <div class="composer-input">Ask about a stock, sector, or market trend...</div>
+            <div class="composer-tools">
+              <button class="tool-icon" type="button" tabindex="-1" aria-label="Attach">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+              <span class="spacer"></span>
+              <span class="tool-pill"><span class="pill-name">deepseek-v4.1-flash</span>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+              <span class="tool-pill tool-pill--auto">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5c.6 4.7 2.3 6.4 7 7-4.7.6-6.4 2.3-7 7-.6-4.7-2.3-6.4-7-7 4.7-.6 6.4-2.3 7-7Z"/><path d="M19 15.5c.3 2.2 1 2.9 3.2 3.2-2.2.3-2.9 1-3.2 3.2-.3-2.2-1-2.9-3.2-3.2 2.2-.3 2.9-1 3.2-3.2Z" opacity=".75"/></svg>
+                Auto
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+              <span class="tool-icon" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+              </span>
+              <span class="send-btn" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+              </span>
+            </div>
+          </div>
+          <div id="footerHost"></div>
+          <div id="popoverHost"></div>
+        </div>
+      </div>
+    </section>
+    <aside class="notes" id="notes" aria-live="polite"></aside>
+  </main>
+
+  <div id="modalHost"></div>
+  <div id="toastHost"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ── Data (mocked from the real TrustedRoot store) ────────────────────────
+  // label = TrustedRoot.label | folder name; path = TrustedRoot.path;
+  // branch/dirty would come from a read-only git probe of the selected root.
+  const PROJECTS = [
+    { id: "be", name: "black eclipse", path: "C:\\Users\\MSI\\Documents\\Default Project\\black eclipse", branch: "feat/charts-plotly-modebar", dirty: true, letter: "B", hue: "amber", lastUsed: "Just now", other: false },
+    { id: "msi", name: "MSI", path: "C:\\Users\\MSI", branch: null, dirty: false, letter: "M", hue: "amber", lastUsed: "2 hours ago", other: false },
+    { id: "temp", name: "Temp", path: "C:\\Users\\MSI\\AppData\\Local\\Temp", branch: null, dirty: false, letter: "T", hue: "sky", lastUsed: "Yesterday", other: false },
+    { id: "root", name: "/", path: "/", branch: null, dirty: false, letter: "/", hue: "violet", lastUsed: "3 days ago", other: false },
+    { id: "studio", name: "eclipse-component-studio", path: "C:\\Users\\MSI\\Documents\\Default Project\\eclipse-component-studio", branch: "main", dirty: false, letter: "E", hue: "rose", lastUsed: "5 days ago", other: true },
+    { id: "launch", name: "blackeclipse-launch", path: "C:\\Users\\MSI\\Documents\\Default Project\\media\\blackeclipse-launch", branch: "main", dirty: false, letter: "B", hue: "teal", lastUsed: "Last week", other: true },
+    { id: "research", name: "research-notes", path: "C:\\Users\\MSI\\Documents\\research-notes", branch: null, dirty: false, letter: "R", hue: "indigo", lastUsed: "Last week", other: true },
+    { id: "tax", name: "tax-2026", path: "C:\\Users\\MSI\\Documents\\tax-2026", branch: null, dirty: false, letter: "T", hue: "orange", lastUsed: "2 weeks ago", other: true },
+    { id: "quant", name: "quant-lab", path: "C:\\Users\\MSI\\Documents\\quant-lab", branch: "exp/factor-model", dirty: true, letter: "Q", hue: "amber", lastUsed: "3 weeks ago", other: true }
+  ];
+
+  const FOLDERS = [
+    { name: "black eclipse", path: "C:\\Users\\MSI\\Documents\\Default Project\\black eclipse", tag: "Current project", approved: true },
+    { name: "eclipse-component-studio", path: "C:\\Users\\MSI\\Documents\\Default Project\\eclipse-component-studio", tag: "Approved", approved: true },
+    { name: "media", path: "C:\\Users\\MSI\\Documents\\Default Project\\media", tag: "", approved: false },
+    { name: "docs", path: "C:\\Users\\MSI\\Documents\\Default Project\\docs", tag: "", approved: false },
+    { name: "releases", path: "C:\\Users\\MSI\\Documents\\Default Project\\releases", tag: "", approved: false }
+  ];
+
+  const QUICK = [
+    { label: "black eclipse", path: FOLDERS[0].path },
+    { label: "eclipse-component-studio", path: FOLDERS[1].path },
+    { label: "research-notes", path: "C:\\Users\\MSI\\Documents\\research-notes" },
+    { label: "quant-lab", path: "C:\\Users\\MSI\\Documents\\quant-lab" }
+  ];
+
+  const VERSIONS = {
+    a: {
+      tab: "A · OpenCode match",
+      tag: "Recommended",
+      name: "Version A — OpenCode match",
+      recommended: true,
+      summary: "Same compact strip and single-column popover as your reference, dressed in Eclipse’s glass + lime language.",
+      plus: [
+        "Footer strip: project name + chevron on the left, git branch + dirty dot, full path on the right.",
+        "Popover: search, active project highlighted with the lime ring, recent projects, “Other projects N” collapsed, “Add project” footer with Ctrl O.",
+        "Add project is one tabbed dialog: Use a folder / Create a folder — the existing FolderPicker capabilities, re-headed.",
+        "Hover ⋯ on a row keeps Rename and Remove, so no management features are lost."
+      ],
+      minus: [
+        "Path hides below ~620px pane width; works best in the normal single-pane chat.",
+        "With dozens of projects you lean on search and the Other projects group."
+      ],
+      foot: "Closest to your reference and the smallest change to the current ProjectChip / ProjectSwitcher pair."
+    },
+    b: {
+      tab: "B · Project hub",
+      tag: "",
+      name: "Version B — Project hub",
+      recommended: false,
+      summary: "The same slim strip, but the popover is a two-pane hub: pick a project on the left, see its path, branch, last use and actions on the right.",
+      plus: [
+        "Everything from A still fits in one popover, with room for path, branch, last used and Rename / Remove without hover menus.",
+        "Good when you juggle many projects and want to check where you are before switching.",
+        "“Add project” stays in the left footer; the dialog is the same tabbed picker."
+      ],
+      minus: [
+        "676px popover covers more of the composer than the reference.",
+        "Detail pane is wasted space if you only switch between two or three projects."
+      ],
+      foot: "Most informative, slightly heavier than OpenCode. Best if project management is a daily action."
+    },
+    c: {
+      tab: "C · Workspace bar",
+      tag: "",
+      name: "Version C — Workspace bar",
+      recommended: false,
+      summary: "A full-width glass bar under the composer, plus a centred project sheet with two-column project cards and a prominent Add project.",
+      plus: [
+        "Strongest “this is a project workspace” signal — branch, path and a quick + live in one bar.",
+        "Cards show name, path, branch and dirty state at a glance; ideal for 10+ projects.",
+        "Search, Other projects and Add project all stay in the sheet."
+      ],
+      minus: [
+        "Least like the reference: a centred sheet instead of an anchored popover.",
+        "More new chrome than A/B and more visual weight under the composer."
+      ],
+      foot: "Most distinctive and most work. Pick this only if you want the project system to be a headline feature."
+    }
+  };
+
+  const ICON = {
+    chevronDown: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+    chevronRight: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
+    branch: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6M18 9.2c0 4-4.2 4-8.4 4.4-2 .2-3.6 1-3.6 3.2"/></svg>',
+    search: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>',
+    plus: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    folder: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.5Z"/></svg>',
+    folderPlus: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.5Z"/><path d="M12 11v5M9.5 13.5h5"/></svg>',
+    x: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    check: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+    checkSmall: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+    ellipsis: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>',
+    list: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8.5 7h11M8.5 12h11M8.5 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/></svg>',
+    copy: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>',
+    pencil: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m14.5 7.5 2 2"/></svg>',
+    trash: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.8 12.2h9.4L17.5 7M10 11v5M14 11v5"/></svg>',
+    monitor: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg>',
+    arrowRight: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    info: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>'
+  };
+
+  const state = {
+    version: "a",
+    selectedId: "be",
+    popover: false,
+    otherOpen: false,
+    query: "",
+    menuForId: null,
+    menuPos: null,
+    renamingId: null,
+    confirmRemoveId: null,
+    modal: false,
+    modalTab: "existing",
+    modalFolder: FOLDERS[0].path,
+    existingName: "black eclipse",
+    createParent: "C:\\Users\\MSI\\Documents\\Default Project",
+    createName: "market-dashboard"
+  };
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  const basename = (path) => { const parts = String(path || "").replace(/\\/g, "/").split("/").filter(Boolean); return parts[parts.length - 1] || "/"; };
+
+  function byId(id) { return PROJECTS.find((p) => p.id === id) || null; }
+  function active() { return byId(state.selectedId) || PROJECTS[0] || null; }
+  function topProjects() { return PROJECTS.filter((p) => !p.other).slice(0, 4); }
+  function otherProjects() { return PROJECTS.filter((p) => p.other); }
+  function matches(p, q) { return !q || p.name.toLowerCase().includes(q) || p.path.toLowerCase().includes(q); }
+
+  function mark(p, isActive, large) {
+    if (isActive) return '<span class="ring-icon' + (large ? ' ring-lg' : '') + '" aria-hidden="true"></span>';
+    return '<span class="avatar ' + p.hue + (large ? ' lg' : '') + '" aria-hidden="true">' + esc(p.letter) + '</span>';
+  }
+
+  // ── Footer strip ─────────────────────────────────────────────────────────
+  function renderFooter() {
+    const host = $("#footerHost");
+    const p = active();
+    if (!p) {
+      host.innerHTML = '<div class="pf-row"><span class="pf-name" style="color:var(--dim)">No project selected</span></div>';
+      return;
+    }
+    const branch = p.branch
+      ? '<span class="pf-divider"></span><span class="pf-branch" title="Current git branch">' + ICON.branch + '<span class="pf-branch-name">' + esc(p.branch) + '</span>' + (p.dirty ? '<span class="dirty-dot" title="Uncommitted changes"></span>' : '') + '</span>'
+      : '';
+    const expanded = state.popover ? 'true' : 'false';
+    if (state.version === 'c') {
+      host.innerHTML =
+        '<div class="pf-bar">' +
+          '<button type="button" class="pf-project" data-action="toggle-popover" aria-haspopup="dialog" aria-expanded="' + expanded + '">' +
+            '<span class="ring-icon" aria-hidden="true"></span><span class="pf-name">' + esc(p.name) + '</span><span class="pf-chevron">' + ICON.chevronDown + '</span>' +
+          '</button>' +
+          branch +
+          '<span class="pf-spacer"></span>' +
+          '<span class="pf-path" title="' + esc(p.path) + '">' + esc(p.path) + '</span>' +
+          '<button type="button" class="pf-add" data-action="open-add" title="Add project" aria-label="Add project">' + ICON.plus + '</button>' +
+        '</div>';
+    } else {
+      host.innerHTML =
+        '<div class="pf-row">' +
+          '<button type="button" class="pf-project" data-action="toggle-popover" aria-haspopup="dialog" aria-expanded="' + expanded + '">' +
+            '<span class="ring-icon" aria-hidden="true"></span><span class="pf-name">' + esc(p.name) + '</span><span class="pf-chevron">' + ICON.chevronDown + '</span>' +
+          '</button>' +
+          branch +
+          '<span class="pf-spacer"></span>' +
+          '<span class="pf-path" title="' + esc(p.path) + '">' + esc(p.path) + '</span>' +
+        '</div>';
+    }
+    $("#dock").style.setProperty("--footer-h", state.version === 'c' ? "54px" : "38px");
+  }
+
+  // ── Rows ─────────────────────────────────────────────────────────────────
+  function rowHTML(p, opts) {
+    const o = opts || {};
+    const isActive = p.id === state.selectedId;
+    if (state.renamingId === p.id) {
+      return '<div class="prow prow-editing" data-project="' + p.id + '">' +
+        mark(p, isActive) +
+        '<input class="rename-input" value="' + esc(p.name) + '" aria-label="Rename ' + esc(p.name) + '" spellcheck="false" />' +
+        '<button type="button" class="mini-btn" data-action="commit-rename" title="Save name">Save</button>' +
+        '<button type="button" class="mini-icon" data-action="cancel-rename" aria-label="Cancel rename">' + ICON.x + '</button>' +
+      '</div>';
+    }
+    if (state.confirmRemoveId === p.id) {
+      return '<div class="prow prow-confirm" data-project="' + p.id + '">' +
+        mark(p, isActive) +
+        '<span class="confirm-text">Remove “' + esc(p.name) + '” from the list?</span>' +
+        '<button type="button" class="mini-btn mini-btn--danger" data-action="confirm-remove" data-id="' + p.id + '">Remove</button>' +
+        '<button type="button" class="mini-btn" data-action="cancel-remove">Cancel</button>' +
+      '</div>';
+    }
+    const menuOpen = state.menuForId === p.id;
+    return '<div class="prow' + (isActive ? ' is-active' : '') + (o.mini ? ' prow--mini' : '') + '" data-project="' + p.id + '">' +
+      mark(p, isActive) +
+      '<button type="button" class="prow-main" data-action="select-project" data-id="' + p.id + '" role="menuitemradio" aria-checked="' + isActive + '">' +
+        '<span class="prow-name">' + esc(p.name) + '</span>' +
+        '<span class="prow-path" title="' + esc(p.path) + '">' + esc(p.path) + '</span>' +
+      '</button>' +
+      '<button type="button" class="row-more" data-action="open-menu" data-id="' + p.id + '" aria-haspopup="menu" aria-expanded="' + menuOpen + '" aria-label="Actions for ' + esc(p.name) + '" title="Project actions">' + ICON.ellipsis + '</button>' +
+      (o.noTrail ? '' : '<span class="prow-trail">' + (isActive ? ICON.chevronRight : '') + '</span>') +
+    '</div>';
+  }
+
+  function menuHTML() {
+    if (!state.menuForId || !state.menuPos) return '';
+    const p = byId(state.menuForId);
+    if (!p) return '';
+    return '<div class="row-menu" role="menu" style="top:' + state.menuPos.top + 'px;left:' + state.menuPos.left + 'px">' +
+      '<button type="button" role="menuitem" data-action="rename-project" data-id="' + p.id + '">' + ICON.pencil + ' Rename…</button>' +
+      '<button type="button" role="menuitem" class="danger" data-action="ask-remove" data-id="' + p.id + '">' + ICON.trash + ' Remove from list</button>' +
+    '</div>';
+  }
+
+  function otherRowsHTML() {
+    return otherProjects().map((p) => rowHTML(p, { noTrail: true })).join('');
+  }
+
+  function searchHeadHTML(placeholder, extraKbd) {
+    return '<div class="pop-head">' + ICON.search +
+      '<input class="pop-search" data-search-input type="text" placeholder="' + placeholder + '" aria-label="Search projects" spellcheck="false" autocomplete="off" value="' + esc(state.query) + '" />' +
+      (extraKbd ? '<kbd>Esc</kbd>' : '') +
+    '</div>';
+  }
+
+  function addFootHTML() {
+    return '<div class="pop-foot"><button type="button" class="pop-foot-btn" data-action="open-add">' +
+      '<span class="plus-tile">' + ICON.plus + '</span><span>Add project</span><kbd>Ctrl O</kbd>' +
+    '</button></div>';
+  }
+
+  // ── Version A: single-column popover ─────────────────────────────────────
+  function popoverA() {
+    const q = state.query.trim().toLowerCase();
+    const filtered = PROJECTS.filter((p) => matches(p, q));
+    const top = q ? filtered : topProjects();
+    const hasOthers = !q && otherProjects().length > 0;
+    let list = '';
+    if (top.length === 0 && !hasOthers) {
+      list = '<div class="pop-empty"><strong>No project matches “' + esc(state.query.trim()) + '”.</strong><br />Try a folder name or path, or add a new project below.</div>';
+    } else {
+      list += top.map((p) => rowHTML(p)).join('');
+      if (hasOthers) {
+        list += '<button type="button" class="others-row" data-action="toggle-others" aria-expanded="' + (state.otherOpen ? 'true' : 'false') + '">' +
+          ICON.list + '<span>Other projects</span><span class="count">' + otherProjects().length + '</span><span class="chev">' + ICON.chevronRight + '</span>' +
+        '</button>';
+        if (state.otherOpen) {
+          list += '<div class="others-wrap">' + otherRowsHTML() + '</div>';
+        }
+      }
+    }
+    return '<div class="popover popover-a" role="dialog" aria-label="Projects">' +
+      searchHeadHTML("Search projects", true) +
+      '<div class="pop-scroll">' + list + '</div>' +
+      addFootHTML() +
+      menuHTML() +
+    '</div>';
+  }
+
+  // ── Version B: two-pane project hub ──────────────────────────────────────
+  function popoverB() {
+    const q = state.query.trim().toLowerCase();
+    const filtered = PROJECTS.filter((p) => matches(p, q));
+    const top = q ? filtered : topProjects();
+    const hasOthers = !q && otherProjects().length > 0;
+    const p = active();
+    let list = '';
+    if (top.length === 0 && !hasOthers) {
+      list = '<div class="pop-empty"><strong>No project matches “' + esc(state.query.trim()) + '”.</strong><br />Try a folder name or path.</div>';
+    } else {
+      list += top.map((row) => rowHTML(row)).join('');
+      if (hasOthers) {
+        list += '<button type="button" class="others-row" data-action="toggle-others" aria-expanded="' + (state.otherOpen ? 'true' : 'false') + '">' +
+          ICON.list + '<span>Other projects</span><span class="count">' + otherProjects().length + '</span><span class="chev">' + ICON.chevronRight + '</span>' +
+        '</button>';
+        if (state.otherOpen) list += '<div class="others-wrap">' + otherRowsHTML() + '</div>';
+      }
+    }
+    let detail = '<div class="pop-empty" style="margin:auto">Select a project to see its details.</div>';
+    if (p) {
+      const branchVal = p.branch
+        ? '<span class="meta-value branch">' + ICON.branch + '<span class="mono" style="overflow:hidden;text-overflow:ellipsis">' + esc(p.branch) + '</span>' + (p.dirty ? '<span class="dirty-dot" title="Uncommitted changes"></span>' : '') + '</span>'
+        : '<span class="meta-value is-muted">Not a git repository</span>';
+      detail =
+        '<div class="detail-head">' +
+          mark(p, true, true) +
+          '<div class="detail-title"><h3>' + esc(p.name) + '</h3><span class="detail-badge"><i></i> Active in this chat</span></div>' +
+          '<button type="button" class="close-x" data-action="close-popover" aria-label="Close projects">' + ICON.x + '</button>' +
+        '</div>' +
+        '<div class="meta-list">' +
+          '<div class="meta-row"><span class="meta-label">Path</span><span class="meta-value mono" title="' + esc(p.path) + '">' + esc(p.path) + '</span>' +
+            '<button type="button" class="meta-copy" data-action="copy-path" title="Copy path" aria-label="Copy path">' + ICON.copy + '</button></div>' +
+          '<div class="meta-row"><span class="meta-label">Branch</span>' + branchVal + '</div>' +
+          '<div class="meta-row"><span class="meta-label">Last used</span><span class="meta-value">' + esc(p.lastUsed) + '</span></div>' +
+        '</div>' +
+        '<p class="detail-note">New messages in this chat will use this folder. Each chat keeps its own binding; the project you pick here also becomes the default for new chats.</p>' +
+        '<div class="detail-actions">' +
+          '<button type="button" class="ghost-btn" data-action="rename-project" data-id="' + p.id + '">' + ICON.pencil + ' Rename</button>' +
+          '<button type="button" class="ghost-btn danger" data-action="ask-remove" data-id="' + p.id + '">' + ICON.trash + ' Remove</button>' +
+        '</div>';
+    }
+    return '<div class="popover popover-b" role="dialog" aria-label="Projects">' +
+      '<div class="hub-list">' + searchHeadHTML("Search projects", false) + '<div class="pop-scroll">' + list + '</div>' + addFootHTML() + '</div>' +
+      '<div class="hub-detail">' + detail + '</div>' +
+      menuHTML() +
+    '</div>';
+  }
+
+  // ── Version C: centred project sheet ─────────────────────────────────────
+  function cardHTML(p) {
+    const isActive = p.id === state.selectedId;
+    const meta = p.branch
+      ? '<span class="pcard-meta">' + ICON.branch + '<span class="t">' + esc(p.branch) + '</span>' + (p.dirty ? '<span class="dirty-dot"></span>' : '') + '</span>'
+      : '<span class="pcard-meta"><span class="t">Not a git repository</span></span>';
+    return '<button type="button" class="pcard' + (isActive ? ' is-active' : '') + '" data-action="select-project" data-id="' + p.id + '" role="menuitemradio" aria-checked="' + isActive + '">' +
+      mark(p, isActive, true) +
+      '<span class="pcard-body"><span class="pcard-name">' + esc(p.name) + '</span><span class="pcard-path" title="' + esc(p.path) + '">' + esc(p.path) + '</span>' + meta + '</span>' +
+      (isActive ? '<span class="pcard-check" aria-hidden="true">' + ICON.checkSmall + '</span>' : '') +
+    '</button>';
+  }
+
+  function popoverC() {
+    const q = state.query.trim().toLowerCase();
+    const filtered = PROJECTS.filter((p) => matches(p, q));
+    const top = q ? filtered : topProjects();
+    const others = otherProjects();
+    const hasOthers = !q && others.length > 0;
+    let body = '';
+    if (top.length === 0 && !hasOthers) {
+      body = '<div class="pop-empty"><strong>No project matches “' + esc(state.query.trim()) + '”.</strong><br />Try a folder name or path, or add a new project.</div>';
+    } else {
+      if (top.length) body += '<div class="card-grid">' + top.map(cardHTML).join('') + '</div>';
+      if (hasOthers) {
+        body += '<div class="sheet-others">' +
+          '<button type="button" class="others-row" data-action="toggle-others" aria-expanded="' + (state.otherOpen ? 'true' : 'false') + '">' +
+            ICON.list + '<span>Other projects</span><span class="count">' + others.length + '</span><span class="chev">' + ICON.chevronRight + '</span>' +
+          '</button>' +
+          (state.otherOpen
+            ? '<div class="other-grid">' + others.map((p) => '<div class="prow prow--mini' + (p.id === state.selectedId ? ' is-active' : '') + '" data-project="' + p.id + '">' +
+                mark(p, p.id === state.selectedId) +
+                '<button type="button" class="prow-main" data-action="select-project" data-id="' + p.id + '"><span class="prow-name">' + esc(p.name) + '</span><span class="prow-path">' + esc(p.path) + '</span></button>' +
+              '</div>').join('') + '</div>'
+            : '') +
+        '</div>';
+      }
+    }
+    return '<div class="popover popover-c" role="dialog" aria-label="Switch project">' +
+      '<div class="sheet-head"><div><p class="sheet-kicker"><i></i> Project workspace</p><h3>Switch project</h3></div>' +
+        '<button type="button" class="close-x" data-action="close-popover" aria-label="Close project sheet">' + ICON.x + '</button></div>' +
+      '<div class="sheet-search">' + ICON.search +
+        '<input class="pop-search" data-search-input type="text" placeholder="Search projects by name or path" aria-label="Search projects" spellcheck="false" autocomplete="off" value="' + esc(state.query) + '" />' +
+        '<kbd>Esc</kbd>' +
+      '</div>' +
+      '<div class="sheet-scroll">' + body + '</div>' +
+      '<div class="sheet-foot">' +
+        '<button type="button" class="pop-foot-btn" data-action="open-add"><span class="plus-tile">' + ICON.plus + '</span><span>Add project</span><kbd>Ctrl O</kbd></button>' +
+        '<span class="sheet-foot-note">Existing folder or a new one — the picker does both.</span>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderPopover() {
+    const host = $("#popoverHost");
+    if (!state.popover) { host.innerHTML = ''; return; }
+    host.innerHTML = state.version === 'b' ? popoverB() : state.version === 'c' ? popoverC() : popoverA();
+  }
+
+  // ── Add-project modal ────────────────────────────────────────────────────
+  function folderForPath(path) {
+    return PROJECTS.find((p) => p.path === path) || null;
+  }
+
+  function modalBodyExisting() {
+    const chips = QUICK.map((q) => '<button type="button" class="chip' + (state.modalFolder === q.path ? ' is-active' : '') + '" data-action="pick-folder" data-path="' + esc(q.path) + '" title="' + esc(q.path) + '">' + esc(q.label) + '</button>').join('');
+    const rows = FOLDERS.map((f) => {
+      const on = state.modalFolder === f.path;
+      return '<button type="button" class="frow' + (on ? ' is-active' : '') + '" data-action="pick-folder" data-path="' + esc(f.path) + '">' +
+        '<span class="folder-tile">' + ICON.folder + '</span>' +
+        '<span class="frow-name">' + esc(f.name) + '</span>' +
+        (f.tag ? '<span class="frow-tag">' + esc(f.tag) + '</span>' : '') +
+        (on ? '<span class="frow-check">' + ICON.check + '</span>' : '') +
+      '</button>';
+    }).join('');
+    return '<div class="pathbar">' +
+        '<div class="path-input-wrap">' + ICON.folder +
+          '<input class="path-input" value="C:\\Users\\MSI\\Documents\\Default Project" aria-label="Current folder" spellcheck="false" />' +
+        '</div>' +
+        '<button type="button" class="btn-ghost" data-action="toast" data-message="Folder list refreshed (preview).">Go</button>' +
+        '<button type="button" class="btn-ghost" data-toast="The real dialog opens the Windows “Select Folder” window.">' + ICON.monitor + ' Windows…</button>' +
+      '</div>' +
+      '<div class="quick-row"><span class="quick-label">Recent</span>' + chips + '</div>' +
+      '<div class="flist" role="listbox" aria-label="Folders in this location">' + rows + '</div>';
+  }
+
+  function modalBodyCreate() {
+    return '<div class="pathbar">' +
+        '<div class="path-input-wrap">' + ICON.folder +
+          '<input class="path-input" value="' + esc(state.createParent) + '" aria-label="Parent folder" spellcheck="false" />' +
+        '</div>' +
+        '<button type="button" class="btn-ghost" data-toast="The real dialog lets you browse for a parent folder.">Browse…</button>' +
+      '</div>' +
+      '<div class="create-card">' +
+        '<div><label class="field-label" for="create-name">Project name</label>' +
+          '<input id="create-name" class="text-input" data-create-name type="text" placeholder="e.g. market-dashboard" spellcheck="false" autocomplete="off" value="' + esc(state.createName) + '" /></div>' +
+        '<div><span class="field-label">Folder to create</span>' +
+          '<div class="preview-path">' + ICON.arrowRight + '<span data-create-preview>' + esc(state.createParent + "\\" + (state.createName.trim() || "new-project")) + '</span></div></div>' +
+        '<p class="create-note">' + ICON.info + '<span>Eclipse creates the folder, approves it as a workspace project, and switches this chat to it. Existing files are never touched.</span></p>' +
+      '</div>';
+  }
+
+  function renderModal() {
+    const host = $("#modalHost");
+    if (!state.modal) { host.innerHTML = ''; return; }
+    const existing = state.modalTab === 'existing';
+    const canAdd = existing ? Boolean(state.modalFolder) : Boolean(state.createName.trim());
+    const foot = existing
+      ? '<span class="foot-label">Project name</span>' +
+        '<input class="text-input foot-name" data-existing-name type="text" value="' + esc(state.existingName) + '" aria-label="Project name" maxlength="120" spellcheck="false" />' +
+        '<button type="button" class="btn-subtle" data-action="close-modal">Cancel</button>' +
+        '<button type="button" class="btn-primary" data-action="add-existing">Add project</button>'
+      : '<span class="foot-note">Will be added to your projects and selected.</span>' +
+        '<button type="button" class="btn-subtle" data-action="close-modal">Cancel</button>' +
+        '<button type="button" class="btn-primary" data-action="create-project"' + (canAdd ? '' : ' disabled') + '>' + ICON.plus + ' Create &amp; open</button>';
+    host.innerHTML =
+      '<div class="scrim">' +
+        '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="add-project-title">' +
+          '<div class="modal-head">' +
+            '<span class="modal-icon">' + ICON.folderPlus + '</span>' +
+            '<div class="modal-head-text"><h3 id="add-project-title">Add a project</h3>' +
+              '<p>Choose an existing folder or create a new one. Eclipse remembers it as a project, with a name you’ll recognise in the switcher.</p></div>' +
+            '<button type="button" class="close-x" data-action="close-modal" aria-label="Close add project">' + ICON.x + '</button>' +
+          '</div>' +
+          '<div class="modal-tabs-wrap"><div class="segmented" role="tablist" aria-label="Add project method">' +
+            '<button type="button" class="seg-btn' + (existing ? ' is-active' : '') + '" data-action="modal-tab" data-tab="existing" role="tab" aria-selected="' + existing + '">' + ICON.folder + ' Use a folder</button>' +
+            '<button type="button" class="seg-btn' + (!existing ? ' is-active' : '') + '" data-action="modal-tab" data-tab="create" role="tab" aria-selected="' + !existing + '">' + ICON.plus + ' Create a folder</button>' +
+          '</div></div>' +
+          '<div class="modal-body">' + (existing ? modalBodyExisting() : modalBodyCreate()) + '</div>' +
+          '<div class="modal-foot">' + foot + '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  // ── Notes + tabs ─────────────────────────────────────────────────────────
+  function renderTabs() {
+    $("#versionTabs").innerHTML = Object.keys(VERSIONS).map((key) => {
+      const v = VERSIONS[key];
+      return '<button type="button" role="tab" class="version-tab' + (state.version === key ? ' is-active' : '') + '" aria-selected="' + (state.version === key) + '" data-action="set-version" data-version="' + key + '">' +
+        v.tab + (v.tag ? '<span class="tag">' + v.tag + '</span>' : '') + '</button>';
+    }).join('');
+  }
+
+  function renderNotes() {
+    const v = VERSIONS[state.version];
+    const list = (items, cls) => items.map((item) => '<li class="' + (cls || '') + '">' + esc(item) + '</li>').join('');
+    $("#notes").innerHTML =
+      '<p class="notes-kicker">' + (v.recommended ? 'Design direction · recommended' : 'Design direction') + '</p>' +
+      '<h2>' + esc(v.name) + '</h2>' +
+      (v.recommended ? '<span class="notes-badge"><span class="ring-icon" style="width:10px;height:10px"></span> Best match for your reference</span>' : '') +
+      '<p class="notes-summary">' + esc(v.summary) + '</p>' +
+      '<div class="notes-section"><h3>What you get</h3><ul class="notes-list">' + list(v.plus, 'plus') + '</ul></div>' +
+      '<div class="notes-section"><h3>Trade-offs</h3><ul class="notes-list">' + list(v.minus, 'minus') + '</ul></div>' +
+      '<div class="notes-foot">' + esc(v.foot) + '<br /><br />Try it: click the project name in the mockup, type in search, expand <em>Other projects</em>, hover a row for <kbd>⋯</kbd>, then open <kbd>Add project</kbd>. All versions use the same footer/branch data from the selected <span class="mono">TrustedRoot</span>.</div>';
+  }
+
+  function render() {
+    renderTabs();
+    renderFooter();
+    renderPopover();
+    renderNotes();
+    renderModal();
+    if (state.renamingId) {
+      const input = $(".rename-input");
+      if (input) { input.focus(); input.select(); }
+    }
+  }
+
+  function focusSearch() {
+    window.setTimeout(function () {
+      const input = $("[data-search-input]");
+      if (input) { input.focus(); const len = input.value.length; try { input.setSelectionRange(len, len); } catch (e) {} }
+    }, 0);
+  }
+
+  let toastTimer = null;
+  function showToast(message) {
+    const host = $("#toastHost");
+    host.innerHTML = '<div class="toast" role="status"><i></i><span>' + esc(message) + '</span></div>';
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { host.innerHTML = ''; }, 2600);
+  }
+
+  // ── State transitions ────────────────────────────────────────────────────
+  function closePopover() {
+    state.popover = false;
+    state.query = "";
+    state.menuForId = null;
+    state.menuPos = null;
+    state.renamingId = null;
+    state.confirmRemoveId = null;
+  }
+
+  function openPopover() {
+    state.popover = true;
+    state.query = "";
+    state.menuForId = null;
+    state.menuPos = null;
+    state.renamingId = null;
+    state.confirmRemoveId = null;
+    render();
+    focusSearch();
+  }
+
+  function selectProject(id) {
+    const p = byId(id);
+    if (!p) return;
+    state.selectedId = id;
+    state.otherOpen = false;
+    closePopover();
+    render();
+    showToast('Switched to “' + p.name + '”');
+  }
+
+  function openModal(tab) {
+    closePopover();
+    state.modal = true;
+    state.modalTab = tab || (state.modalTab === 'create' ? 'create' : 'existing');
+    const p = active();
+    if (p && folderForPath(p.path)) { state.modalFolder = p.path; state.existingName = p.name; }
+    else { state.modalFolder = FOLDERS[0].path; state.existingName = "black eclipse"; }
+    render();
+  }
+
+  function closeModal() { state.modal = false; render(); }
+
+  function addToTop(project) {
+    const top = topProjects();
+    if (top.length >= 4) {
+      const bumped = top[top.length - 1];
+      if (bumped) bumped.other = true;
+    }
+    project.other = false;
+    PROJECTS.unshift(project);
+  }
+
+  function addExisting() {
+    const folder = FOLDERS.find((f) => f.path === state.modalFolder);
+    const path = state.modalFolder;
+    const name = (state.existingName || "").trim() || basename(path);
+    let p = folderForPath(path);
+    if (p) {
+      p.name = name;
+      if (p.other) {
+        const top = topProjects();
+        if (top.length >= 4) top[top.length - 1].other = true;
+        p.other = false;
+      }
+    } else {
+      p = { id: "p" + Date.now(), name: name, path: path, branch: null, dirty: false, letter: name.charAt(0).toUpperCase(), hue: "teal", lastUsed: "Just now", other: false };
+      addToTop(p);
+    }
+    state.selectedId = p.id;
+    state.modal = false;
+    render();
+    showToast('Added “' + p.name + '” and switched to it');
+  }
+
+  function createProject() {
+    const name = state.createName.trim();
+    if (!name) return;
+    const path = state.createParent.replace(/[\\/]$/, "") + "\\" + name;
+    const p = { id: "p" + Date.now(), name: name, path: path, branch: null, dirty: false, letter: name.charAt(0).toUpperCase(), hue: "lime", lastUsed: "Just now", other: false };
+    addToTop(p);
+    state.selectedId = p.id;
+    state.modal = false;
+    state.createName = "market-dashboard";
+    render();
+    showToast('Created “' + name + '” and switched to it');
+  }
+
+  function commitRename(value) {
+    const p = byId(state.renamingId);
+    const next = String(value || "").trim();
+    if (p && next) p.name = next;
+    state.renamingId = null;
+    render();
+    if (p && next) showToast('Renamed to “' + next + '”');
+  }
+
+  function confirmRemove(id) {
+    const p = byId(id);
+    if (!p) return;
+    const idx = PROJECTS.findIndex((x) => x.id === id);
+    PROJECTS.splice(idx, 1);
+    state.confirmRemoveId = null;
+    if (state.menuForId === id) { state.menuForId = null; state.menuPos = null; }
+    if (state.selectedId === id) state.selectedId = PROJECTS[0] ? PROJECTS[0].id : null;
+    if (!PROJECTS.some((x) => x.other)) state.otherOpen = false;
+    render();
+    showToast('Removed “' + p.name + '” from the list');
+  }
+
+  function updateCreatePreview() {
+    const preview = $("[data-create-preview]");
+    if (preview) preview.textContent = state.createParent + "\\" + (state.createName.trim() || "new-project");
+    const btn = $('[data-action="create-project"]');
+    if (btn) btn.disabled = !state.createName.trim();
+  }
+
+  // ── Events ───────────────────────────────────────────────────────────────
+  document.addEventListener("click", function (event) {
+    const target = event.target;
+
+    // Clicking the dim scrim (not the dialog) closes the modal.
+    const scrim = target.closest && target.closest(".scrim");
+    if (scrim && target === scrim) { closeModal(); return; }
+
+    const actionEl = target.closest ? target.closest("[data-action]") : null;
+    if (actionEl) {
+      const action = actionEl.dataset.action;
+      if (action === "set-version") {
+        state.version = actionEl.dataset.version;
+        closePopover();
+        state.modal = false;
+        state.otherOpen = false;
+        render();
+        return;
+      }
+      if (action === "toggle-popover") {
+        if (state.popover) { closePopover(); render(); } else { openPopover(); }
+        return;
+      }
+      if (action === "close-popover") { closePopover(); render(); return; }
+      if (action === "select-project") { selectProject(actionEl.dataset.id); return; }
+      if (action === "open-add") { openModal(); return; }
+      if (action === "toggle-others") { state.otherOpen = !state.otherOpen; render(); focusSearch(); return; }
+      if (action === "open-menu") {
+        event.stopPropagation();
+        const id = actionEl.dataset.id;
+        if (state.menuForId === id) { state.menuForId = null; state.menuPos = null; }
+        else {
+          const pop = $(".popover");
+          const popRect = pop ? pop.getBoundingClientRect() : { right: 0, top: 0 };
+          const rect = actionEl.getBoundingClientRect();
+          state.menuForId = id;
+          state.menuPos = { top: Math.round(rect.bottom - popRect.top + 4), left: Math.max(8, Math.round(rect.right - popRect.left - 150)) };
+        }
+        render();
+        return;
+      }
+      if (action === "rename-project") {
+        state.renamingId = actionEl.dataset.id;
+        state.menuForId = null; state.menuPos = null; state.confirmRemoveId = null;
+        render(); return;
+      }
+      if (action === "cancel-rename") { state.renamingId = null; render(); focusSearch(); return; }
+      if (action === "commit-rename") {
+        const input = $(".rename-input");
+        commitRename(input ? input.value : "");
+        return;
+      }
+      if (action === "ask-remove") {
+        state.confirmRemoveId = actionEl.dataset.id;
+        state.renamingId = null; state.menuForId = null; state.menuPos = null;
+        render(); return;
+      }
+      if (action === "cancel-remove") { state.confirmRemoveId = null; render(); return; }
+      if (action === "confirm-remove") { confirmRemove(actionEl.dataset.id); return; }
+      if (action === "copy-path") { showToast("Path copied (preview)"); return; }
+      if (action === "toast") { showToast(actionEl.dataset.message); return; }
+      if (action === "close-modal") { closeModal(); return; }
+      if (action === "modal-tab") {
+        state.modalTab = actionEl.dataset.tab;
+        render();
+        if (state.modalTab === "create") window.setTimeout(function () { const inp = $("[data-create-name]"); if (inp) { inp.focus(); inp.select(); } }, 0);
+        return;
+      }
+      if (action === "pick-folder") {
+        state.modalFolder = actionEl.dataset.path;
+        state.existingName = basename(state.modalFolder);
+        render(); return;
+      }
+      if (action === "add-existing") { addExisting(); return; }
+      if (action === "create-project") { createProject(); return; }
+    }
+
+    // Inline toast opt-in (buttons that only explain what the real OS dialog does).
+    const toastOnly = target.closest ? target.closest("[data-toast]") : null;
+    if (toastOnly) { showToast(toastOnly.dataset.toast); return; }
+
+    // Click anywhere on a project row (not just the text button) selects it.
+    const row = target.closest ? target.closest(".prow[data-project]") : null;
+    if (row && !target.closest("button") && !target.closest("input")) {
+      selectProject(row.dataset.project);
+      return;
+    }
+
+    // Click outside closes transient surfaces.
+    if (state.menuForId && !target.closest(".row-menu")) {
+      state.menuForId = null; state.menuPos = null; render(); return;
+    }
+    if (state.popover && !target.closest(".popover") && !target.closest("#footerHost")) {
+      closePopover(); render();
+    }
+  });
+
+  document.addEventListener("input", function (event) {
+    const target = event.target;
+    if (!target || !target.matches) return;
+    if (target.matches("[data-search-input]")) {
+      state.query = target.value;
+      // Re-render the popover only; restore focus/caret in the same field.
+      renderPopover();
+      const input = $("[data-search-input]");
+      if (input) { input.focus(); const len = input.value.length; try { input.setSelectionRange(len, len); } catch (e) {} }
+      return;
+    }
+    if (target.matches("[data-create-name]")) {
+      state.createName = target.value;
+      updateCreatePreview();
+      return;
+    }
+    if (target.matches("[data-existing-name]")) {
+      state.existingName = target.value;
+      return;
+    }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    const target = event.target;
+    if (target && target.matches && target.matches(".rename-input")) {
+      if (event.key === "Enter") { event.preventDefault(); commitRename(target.value); }
+      else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); state.renamingId = null; render(); focusSearch(); }
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === "o") {
+      event.preventDefault();
+      if (!state.modal) openModal();
+      return;
+    }
+    if (event.key === "Escape") {
+      if (state.modal) { closeModal(); return; }
+      if (state.menuForId) { state.menuForId = null; state.menuPos = null; render(); return; }
+      if (state.popover) {
+        if (state.renamingId) { state.renamingId = null; render(); focusSearch(); return; }
+        if (state.confirmRemoveId) { state.confirmRemoveId = null; render(); return; }
+        if (state.query) { state.query = ""; renderPopover(); focusSearch(); return; }
+        closePopover(); render();
+      }
+    }
+    if (event.key === "Enter" && state.popover && target && target.matches && target.matches("[data-search-input]")) {
+      const q = state.query.trim().toLowerCase();
+      const filtered = PROJECTS.filter((p) => matches(p, q));
+      if (filtered.length) selectProject(filtered[0].id);
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
