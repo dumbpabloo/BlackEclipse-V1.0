@@ -296,6 +296,16 @@ export async function saveProviderKey(envVar: string, plaintext: string): Promis
     // process variable too, otherwise the key keeps working and keeps showing as
     // configured until a restart.
     if (!trimmed) clearAppliedKey(envVar, decryptVaultPayload(previous));
+    // Rotating a key must take effect in THIS process immediately. `vaultApplied`
+    // is per module instance and Next can load this module more than once, so a
+    // fresh instance handling the save sees the boot-applied old value in
+    // process.env and `applyStoredKeysToEnv` (which never overwrites a var it did
+    // not apply) would keep serving the old key until a restart. The operator
+    // explicitly saved this value, so write it live.
+    else {
+      process.env[envVar] = trimmed;
+      vaultApplied.add(envVar);
+    }
     await applyStoredKeysToEnv();
   });
 }

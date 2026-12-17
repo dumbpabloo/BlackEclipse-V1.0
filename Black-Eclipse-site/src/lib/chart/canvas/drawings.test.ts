@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChartDrawing } from '@/lib/chart/types';
-import { distanceToSegment, hitTestDrawing, timeToIndex, translateDrawing, type DrawingFrame } from './drawings';
+import { distanceToSegment, drawingInRect, hitTestDrawing, snapPriceToBar, timeToIndex, translateDrawing, type DrawingFrame } from './drawings';
 
 const times = [1000, 2000, 3000, 4000];
 const frame: DrawingFrame = {
@@ -78,5 +78,36 @@ describe('drawing geometry', () => {
     };
     expect(moved.start).toEqual({ time: 2000, price: 105 });
     expect(moved.end).toEqual({ time: 5000, price: 165 });
+  });
+
+  it('snaps a price to the nearest bar OHLC (magnet)', () => {
+    const bar = { open: 100, high: 105, low: 99, close: 102 };
+    expect(snapPriceToBar(104.4, bar)).toBe(105);
+    expect(snapPriceToBar(101.8, bar)).toBe(102);
+    expect(snapPriceToBar(99.2, bar)).toBe(99);
+    expect(snapPriceToBar(100.3, bar)).toBe(100);
+  });
+
+  it('marquee-selects drawings by anchors and reference lines', () => {
+    const line = trend();
+    // End anchor (30,40) is inside this rect.
+    expect(drawingInRect(line, frame, times, { x0: 20, y0: 30, x1: 40, y1: 50 })).toBe(true);
+    // Rect on the segment but containing no anchor still misses (anchors rule).
+    expect(drawingInRect(line, frame, times, { x0: 10, y0: 60, x1: 25, y1: 80 })).toBe(false);
+    // Rect far to the right of both anchors.
+    expect(drawingInRect(line, frame, times, { x0: 200, y0: 0, x1: 260, y1: 100 })).toBe(false);
+    const level: ChartDrawing = {
+      id: 'h', type: 'horizontal', visible: true, locked: false,
+      style: { color: '#fff', width: 1 }, createdAt: 1, updatedAt: 1, price: 120,
+    };
+    // Horizontal lines span the full width: any rect covering their price selects them.
+    expect(drawingInRect(level, frame, times, { x0: 500, y0: 70, x1: 520, y1: 90 })).toBe(true);
+    expect(drawingInRect(level, frame, times, { x0: 500, y0: 0, x1: 520, y1: 40 })).toBe(false);
+    const vertical: ChartDrawing = {
+      id: 'v', type: 'vertical', visible: true, locked: false,
+      style: { color: '#fff', width: 1 }, createdAt: 1, updatedAt: 1, time: 3000,
+    };
+    expect(drawingInRect(vertical, frame, times, { x0: 15, y0: 500, x1: 25, y1: 520 })).toBe(true);
+    expect(drawingInRect(vertical, frame, times, { x0: 0, y0: 500, x1: 5, y1: 520 })).toBe(false);
   });
 });

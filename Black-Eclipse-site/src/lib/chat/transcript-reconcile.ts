@@ -249,6 +249,20 @@ export async function reconcileStuckTranscripts(
       }
     }
     if (!run) run = bySession.get(entry.id);
+    if (!run) {
+      // Old conversations fall outside the newest-50 runtime window. Ask for
+      // this session's own runs (chronological) and take the newest completed
+      // answer that belongs to the pending turn.
+      try {
+        const sessionRuns = await listRunsFromRuntime(200, entry.id);
+        const promptAt = lastUserEpochMs(entry.messages);
+        run = [...sessionRuns]
+          .reverse()
+          .find((candidate) => runAnswersTurn(candidate, promptAt));
+      } catch {
+        run = undefined;
+      }
+    }
     if (!run || !runAnswersTurn(run, lastUserEpochMs(entry.messages))) {
       updated.push(entry);
       continue;

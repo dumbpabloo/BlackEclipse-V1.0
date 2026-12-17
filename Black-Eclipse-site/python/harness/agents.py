@@ -35,6 +35,7 @@ from .orchestration.tools import TOOL_NAMES as ORCHESTRATION_TOOLS
 # registry; imported here as the ONE canonical list so the allowlist cannot drift.
 from .ui.tools import UI_TOOLS
 from .sdk.tools import SDK_TOOLS
+from .chart_tools.tools import CHART_TOOLS
 # The Quant Engine tools (`run_backtest`, `optimize_parameters`, â€¦). Registered by
 # `quant/bootstrap.py`; imported as the ONE canonical list so the allowlist cannot
 # drift from what is registered.
@@ -683,6 +684,7 @@ ECLIPSE_AGENT = AgentConfig(
         # network, shell or secret access.
         *UI_TOOLS,
         *SDK_TOOLS,
+        *CHART_TOOLS,
         # Native video generation: create/validate a video project, render a
         # draft, inspect the frames, render the final MP4 (registered in the
         # Artifact Center) and manage the queued Fabric jobs. The only project

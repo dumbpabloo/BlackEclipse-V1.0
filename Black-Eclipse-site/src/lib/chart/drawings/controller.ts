@@ -218,8 +218,31 @@ export class DrawingController {
       case 'rectangle':
       case 'fibonacci':
       case 'measure':
+      case 'parallel-channel':
+      case 'fib-extension':
+      case 'square':
+      case 'circle':
+      case 'oval':
+      case 'triangle':
+      case 'free-triangle':
+      case 'parallelogram':
+      case 'octagon':
+      case 'diamond':
+      case 'pentagon':
+      case 'hexagon':
+      case 'star':
+      case 'cross':
+      case 'arrow-block':
+      case 'wedge':
+      case 'heart':
+      case 'horizontal-ray':
+      case 'brush':
+      case 'highlighter':
         patch.start = points[0];
-        patch.end = points[1];
+        patch.end = points[1] ?? points[0];
+        if (drawing.type === 'brush' || drawing.type === 'highlighter') {
+          patch.points = [points[0], points[1] ?? points[0]];
+        }
         break;
       case 'horizontal':
         patch.price = points[0].price;

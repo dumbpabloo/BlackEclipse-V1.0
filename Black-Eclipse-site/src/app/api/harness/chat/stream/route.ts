@@ -15,6 +15,11 @@ import { parseCommandInvocation } from "@/lib/harness/commands/command-parser";
 import { executeCommandFromText, isRoutedCommand } from "@/lib/harness/commands/command-router";
 import { isOperatorRequest } from "@/lib/harness/clients/skills-client";
 import { newRunId } from "@/lib/harness/ids";
+import {
+  createSseTerminalScanner,
+  TERMINAL_RUN_STATUSES,
+  type TerminalFrame,
+} from "@/lib/harness/sse-terminal";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -270,6 +275,7 @@ export async function POST(request: Request) {
       send("client.run", { runId: id, documentsUsed: documents.map((d) => d.name) });
 
       let finished = false;
+      let terminal: TerminalFrame | null = null;
       try {
         // Talk to the runtime directly: a relative fetch has no base URL on the
         // server. The runtime owns the event bus; this relays its frames.
@@ -279,6 +285,9 @@ export async function POST(request: Request) {
         // sat on a dead stream until the client-side idle watchdog noticed.
         let lastSeq = 0;
         const idPattern = /^id: (\d+)$/gm;
+        // Scan terminal frames incrementally instead of accumulating the whole
+        // (minutes-long) answer stream in `buffer` just to look for it.
+        const terminalScanner = createSseTerminalScanner();
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const upstreamUrl = new URL(`${HARNESS_PY_URL}/runs/${encodeURIComponent(id)}/stream`);
           if (lastSeq > 0) upstreamUrl.searchParams.set("after", String(lastSeq));
@@ -289,21 +298,26 @@ export async function POST(request: Request) {
           if (!upstream.ok || !upstream.body) break;
           const reader = upstream.body.getReader();
           const decoder = new TextDecoder();
-          let buffer = "";
           try {
             while (true) {
               const { done, value } = await reader.read();
               if (done) break;
               const text = decoder.decode(value, { stream: true });
               controller.enqueue(encoder.encode(text));
-              buffer += text;
-              if (buffer.includes("event: run.completed") || buffer.includes("event: run.failed")) {
+              const frame = terminalScanner.push(text);
+              if (frame) {
                 finished = true;
+                terminal = frame;
               }
               for (const match of text.matchAll(idPattern)) {
                 const seq = Number(match[1]);
                 if (Number.isFinite(seq) && seq > lastSeq) lastSeq = seq;
               }
+            }
+            const tail = terminalScanner.flush();
+            if (tail) {
+              finished = true;
+              terminal = tail;
             }
             break;
           } catch (err) {
@@ -324,13 +338,28 @@ export async function POST(request: Request) {
 
       // Fetch the terminal result so the answer bubble has the final text.
       try {
-        const run = await getRunFromRuntime(id, FINAL_FETCH_TIMEOUT_MS);
+        let run = await getRunFromRuntime(id, FINAL_FETCH_TIMEOUT_MS);
+        // The run record's terminal status can land a beat AFTER the terminal
+        // event reached us. Do not report a settled stream as `running`: wait
+        // briefly for the record, then fall back to the terminal frame itself.
+        if (run && terminal && !TERMINAL_RUN_STATUSES.has(String(run.status))) {
+          for (let attempt = 0; attempt < 4; attempt += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 200 * (attempt + 1)));
+            const again = await getRunFromRuntime(id, FINAL_FETCH_TIMEOUT_MS).catch(() => null);
+            if (!again) continue;
+            run = again;
+            if (TERMINAL_RUN_STATUSES.has(String(again.status))) break;
+          }
+        }
         if (run) {
+          const staleRunning = Boolean(terminal && !TERMINAL_RUN_STATUSES.has(String(run.status)));
+          const finalStatus = staleRunning && terminal ? terminal.status : run.status;
+          const finalError = staleRunning && terminal?.error !== undefined ? terminal.error : run.error;
           send("client.final", {
             runId: id,
-            status: run.status,
+            status: finalStatus,
             output: run.output,
-            error: run.error,
+            error: finalError,
             provider: run.provider ?? null,
             model: run.model ?? null,
             // Authoritative usage/steps so the Agent Workspace Context panel can
@@ -354,7 +383,7 @@ export async function POST(request: Request) {
             images: run.images ?? null,
             video: run.video ?? null,
           });
-          if (chatId && run.output && run.status === "completed") {
+          if (chatId && run.output && finalStatus === "completed") {
             const stamp = new Date().toISOString().replace(/[:.]/g, "-");
             await writeSessionFile(chatId, {
               name: `answer-${stamp}.md`,
