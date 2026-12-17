@@ -793,11 +793,12 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                       <ResponseRuntimeProvider
                         value={{ figureResolver: buildFigureResolver({ analysis: msg.analysis }), stateKey: msg.id }}
                       >
-                        {working && !hasResponseFence(msg.content) ? (
-                          // A live run narrates its steps. Keep that in a bounded,
-                          // secondary surface instead of answer prose at full
-                          // prominence; the settled answer replaces it.
-                          <PlanningNote content={msg.content} compact={compact} />
+                        {(working || Boolean(msg.error)) && !hasResponseFence(msg.content) ? (
+                          // A live run narrates its steps, and a failed run keeps
+                          // its trace below the error so the operator can see
+                          // where it stopped. Both render on the quiet rail
+                          // instead of answer prose; the settled answer replaces it.
+                          <PlanningNote content={msg.content} compact={compact} streaming={working} />
                         ) : (
                           <AssistantContent content={msg.content} compact={compact} streaming={working} onFollowup={onFollowup} />
                         )}

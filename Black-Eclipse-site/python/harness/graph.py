@@ -1145,7 +1145,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
             isinstance(m, ToolMessage) and str(getattr(m, "tool_call_id", "") or "") in stop_ids
             for m in recent
         )
-        finalizing = step >= max_steps or budget_spent or token_budget_spent or stopped_after
+        from .turn_finalization import should_finalize_turn  # noqa: PLC0415
+        finalizing = should_finalize_turn(step=step, max_steps=max_steps, budget_spent=budget_spent, token_budget_spent=token_budget_spent, stopped_after=stopped_after, guardrail_halt=bool(state.get("guardrail_halt")), deadline=deadline)
         active_model = model if finalizing else model_with_tools
         # A local model often ignores an empty tool list and keeps emitting tool
         # calls from the conversation's momentum (observed hallucinating a
@@ -1372,7 +1373,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
         # W3.2: a guardrail halt is a controlled stop; the tools node already
         # wrote the deterministic `final`, so do not run verify/repair or replan.
         if state.get("guardrail_halt"):
-            return END
+            # Halt stops tools, not the answer: forced tool-less final turn next.
+            return "exhausted" if state.get("step", 0) >= max_steps else "agent"
         if state.get("step", 0) >= max_steps:
             return "exhausted"
         # Phase 11: only when the flag wired a replan node AND a bounded replan
@@ -1384,11 +1386,7 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
             stalled=bool(state.get("stalled")),
         ):
             return "replan"
-        # Round 3 / W1 (ADR-H281): every tool turn passes the verify-and-repair
-        # node, so a check that the project pins runs after a change and a
-        # failure is handed back to the model. The node is a no-op when the
-        # turn changed nothing, when no check is pinned, or when the profile
-        # does not permit a repair.
+        # Round 3 / W1 (ADR-H281): verify-and-repair after every tool turn (no-op unless a pinned check ran).
         return "verify_repair"
 
     def route_after_repair(state: GraphState) -> str:
@@ -1573,7 +1571,12 @@ async def execute_run(
     except Exception:  # noqa: BLE001 - plan wiring must never break a run
         plan_runtime = None
     lineage = RunLineage(store)
-    from .run_lease import LeaseLost, fenced_progress, fenced_update_run  # noqa: PLC0415
+    from .run_lease import (  # noqa: PLC0415
+        LeaseLost,
+        attach_run_lease,
+        fenced_progress,
+        fenced_update_run,
+    )
 
     def _owner_write(**fields: Any) -> bool:
         """Fence a run mutation to the live lease; False means we lost the run."""
@@ -1653,6 +1656,8 @@ async def execute_run(
         resume_from = checkpoint
         # Re-enter the SAME run: keep its identity, re-mark it running, and clear
         # the previous attempt's terminal error so the row reflects live work.
+        if runtime_id:
+            attach_run_lease(store, request.runId, runtime_id=runtime_id)
         lineage.set_run_parent(request.runId, request.parentRunId)
         if not _owner_write(
             status="running", startedAt=started, error=None, finishedAt=None,
@@ -1681,6 +1686,10 @@ async def execute_run(
             raise RuntimeError(
                 f"run {request.runId!r} already exists in status {prior_status!r}"
             )
+        # The lease was claimed before this row existed, so claim()'s UPDATE
+        # matched nothing on a fresh run. Stamp ownership now that it exists.
+        if runtime_id:
+            attach_run_lease(store, request.runId, runtime_id=runtime_id)
         # Record lineage AFTER the row exists (columns owned by the lineage module).
         lineage.set_run_parent(request.runId, request.parentRunId, request.workflowId)
         await emitter.emit("run.created", {"agentId": agent.id})

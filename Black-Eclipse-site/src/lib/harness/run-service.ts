@@ -245,6 +245,7 @@ async function resolveModelSettings(
     // ChatOpenAI's `default_headers`.
     ...(cfg.apiKeyHeader ? { apiKeyHeader: cfg.apiKeyHeader } : {}),
     ...(cfg.apiKeyPrefix ? { apiKeyPrefix: cfg.apiKeyPrefix } : {}),
+    ...(cfg.extraHeaders ? { extraHeaders: cfg.extraHeaders } : {}),
     // OpenCode Go needs a stable id per conversation (`x-opencode-session`).
     // The runtime falls back to a process-stable id when a surface omits it.
     ...(sessionId ? { sessionId } : {}),

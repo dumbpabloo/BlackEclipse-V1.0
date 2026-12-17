@@ -169,6 +169,13 @@ export function useWorkspaceProjects(options: {
           const value = { rootId, path: root?.path ?? '' };
           writePending(value);
           setPending(value);
+          // Sticky default before the chat exists: the first message will bind
+          // the pending root, and new chats / Builds should already start there.
+          await callJson('/api/workspace/roots/select', {
+            method: 'POST',
+            body: JSON.stringify({ rootId }),
+          });
+          await load();
         } else {
           writePending(null);
           setPending(null);

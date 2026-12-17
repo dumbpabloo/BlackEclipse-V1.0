@@ -118,6 +118,8 @@ export interface TpoLevel {
   count: number;
   buy: number;
   sell: number;
+  /** Period letters (A, B, C…), one per period that touched this price. */
+  letters?: string;
 }
 
 export interface TpoProfile {
@@ -129,6 +131,16 @@ export interface TpoProfile {
   valueLow: number | null;
   valueHigh: number | null;
   total: number;
+  /** First period's price range. */
+  initialBalance: { low: number; high: number } | null;
+  /** Prices touched by exactly one period. */
+  singlePrints: number[];
+}
+
+function periodLetter(index: number): string {
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  if (index < letters.length) return letters[index];
+  return letters[index % letters.length] + String(Math.floor(index / letters.length));
 }
 
 /**
@@ -144,7 +156,10 @@ export function buildTpo(
   const valid = trades.filter((t) => Number.isFinite(t.ts) && Number.isFinite(t.price) && t.qty > 0);
   const step = options.step && options.step > 0 ? options.step : derivePriceStep(valid);
   if (valid.length === 0) {
-    return { levels: [], step, bucketMs, periods: 0, poc: null, valueLow: null, valueHigh: null, total: 0 };
+    return {
+      levels: [], step, bucketMs, periods: 0, poc: null, valueLow: null, valueHigh: null,
+      total: 0, initialBalance: null, singlePrints: [],
+    };
   }
 
   // period -> set of price bins touched
@@ -170,14 +185,35 @@ export function buildTpo(
     for (const price of touched) counts.set(price, (counts.get(price) ?? 0) + 1);
   }
 
+  const periodKeys = [...periods.keys()].sort((a, b) => a - b);
+  const lettersByPrice = new Map<number, string[]>();
+  periodKeys.forEach((key, periodIndex) => {
+    const letter = periodLetter(periodIndex);
+    for (const price of periods.get(key) ?? []) {
+      const list = lettersByPrice.get(price) ?? [];
+      list.push(letter);
+      lettersByPrice.set(price, list);
+    }
+  });
+
+  const firstPeriod = periodKeys.length > 0 ? periods.get(periodKeys[0]) : undefined;
+  let initialBalance: { low: number; high: number } | null = null;
+  if (firstPeriod && firstPeriod.size > 0) {
+    let ibLow = Infinity, ibHigh = -Infinity;
+    for (const price of firstPeriod) { ibLow = Math.min(ibLow, price); ibHigh = Math.max(ibHigh, price); }
+    initialBalance = { low: ibLow, high: ibHigh };
+  }
+
   let levels: TpoLevel[] = [...counts.entries()]
     .map(([price, count]) => ({
       price,
       count,
       buy: volume.get(price)?.buy ?? 0,
       sell: volume.get(price)?.sell ?? 0,
+      letters: (lettersByPrice.get(price) ?? []).join(''),
     }))
     .sort((a, b) => b.price - a.price);
+  const singlePrints = levels.filter((level) => level.count === 1).map((level) => level.price);
 
   const total = levels.reduce((sum, level) => sum + level.count, 0);
   const poc = levels.reduce<TpoLevel | null>(
@@ -216,7 +252,10 @@ export function buildTpo(
     levels = levels.slice(start, start + options.maxLevels);
   }
 
-  return { levels, step, bucketMs, periods: periods.size, poc, valueLow, valueHigh, total };
+  return {
+    levels, step, bucketMs, periods: periods.size, poc, valueLow, valueHigh, total,
+    initialBalance, singlePrints,
+  };
 }
 
 export interface BigPrint extends TapeRow {

@@ -16,6 +16,7 @@ import type { Message } from "@/types/chat";
 import {
   indexOfStuckTurn,
   lastUserEpochMs,
+  messagesFromRuns,
   reconcileStuckTranscripts,
   resetReconcileThrottle,
   runAnswersTurn,
@@ -141,6 +142,20 @@ describe("reconcileStuckTranscripts", () => {
     expect(healed[0].messages[1].content).toBe("The answer.");
   });
 
+  it("heals an old pending turn from the session-scoped run list when the recent window misses it", async () => {
+    vi.mocked(listRunsFromRuntime).mockImplementation(async (limit?: number, sessionId?: string) => {
+      if (sessionId === "chat_old") return [run({ id: "run_old", sessionId: "chat_old" })];
+      return limit === 50 ? [] : [];
+    });
+    const healed = await reconcileStuckTranscripts([
+      transcript("chat_old", [user(String(NOW - 1_000))]),
+    ]);
+    expect(listRunsFromRuntime).toHaveBeenCalledWith(200, "chat_old");
+    expect(healed[0].messages).toHaveLength(2);
+    expect(healed[0].messages[1].content).toBe("The answer.");
+    expect(writeTranscript).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves a conversation alone when no run proves an answer", async () => {
     vi.mocked(listRunsFromRuntime).mockResolvedValue([run({ status: "failed", output: null })]);
     const conversations = [transcript("chat_1", [user(), placeholder()])];
@@ -155,5 +170,58 @@ describe("reconcileStuckTranscripts", () => {
     const healed = await reconcileStuckTranscripts([transcript("chat_1", [user(), { id: "a", role: "assistant", content: "done", status: "completed" }])]);
     expect(healed).toHaveLength(1);
     expect(listRunsFromRuntime).not.toHaveBeenCalled();
+  });
+
+  it("rebuilds a conversation with zero messages from its session's runs", async () => {
+    vi.mocked(listRunsFromRuntime).mockResolvedValue([
+      run({ id: "run_old", input: { query: "first question" }, output: "first answer" }),
+      run({ id: "run_new", sessionId: "chat_1", input: { query: "second question" }, output: "second answer" }),
+    ]);
+    const healed = await reconcileStuckTranscripts([transcript("chat_1", [])]);
+
+    expect(listRunsFromRuntime).toHaveBeenCalledWith(200, "chat_1");
+    expect(healed[0].messages.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant"]);
+    expect(healed[0].messages.map((m) => m.content)).toEqual([
+      "first question",
+      "first answer",
+      "second question",
+      "second answer",
+    ]);
+    expect(writeTranscript).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves an empty conversation alone when the session has no runs", async () => {
+    vi.mocked(listRunsFromRuntime).mockResolvedValue([]);
+    const healed = await reconcileStuckTranscripts([transcript("chat_empty", [])]);
+    expect(healed[0].messages).toEqual([]);
+    expect(writeTranscript).not.toHaveBeenCalled();
+  });
+});
+
+describe("messagesFromRuns", () => {
+  it("rebuilds prompts in chronological order and records failed runs as errors", () => {
+    const rebuilt = messagesFromRuns([
+      run({
+        id: "run_2",
+        status: "failed",
+        output: null,
+        error: { code: "PROVIDER_ERROR", message: "provider down" },
+        input: { query: "second" },
+        createdAt: new Date(NOW + 60_000).toISOString(),
+      }),
+      run({ id: "run_1", status: "completed", output: "answer one", input: { query: "first" } }),
+    ]);
+    expect(rebuilt.map((m) => [m.role, m.content, m.status])).toEqual([
+      ["user", "first", undefined],
+      ["assistant", "answer one", "completed"],
+      ["user", "second", undefined],
+      ["assistant", "", "error"],
+    ]);
+    expect(rebuilt[3].error?.message).toBe("provider down");
+    expect(rebuilt[3].runId).toBe("run_2");
+  });
+
+  it("ignores runs with no query text", () => {
+    expect(messagesFromRuns([run({ input: { query: "   " } })])).toEqual([]);
   });
 });

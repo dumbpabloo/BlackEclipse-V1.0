@@ -206,6 +206,19 @@ class CircuitBreaker:
             return False
         return True
 
+    def retry_after_s(self, key: str) -> float:
+        """Seconds until an open circuit's cooldown elapses (0 when not open).
+
+        Surfaced to callers as `retryAfterMs` so a client can wait for the probe
+        window instead of burning retries against an open breaker.
+        """
+        circuit = self._circuit(key)
+        self._advance(key, circuit)
+        if circuit.state not in (CircuitState.OPEN, CircuitState.COOLDOWN):
+            return 0.0
+        remaining = self._cooldown_s - (self._now() - circuit.opened_at)
+        return max(0.0, remaining)
+
     def record_success(self, key: str) -> None:
         circuit = self._circuit(key)
         was = circuit.state

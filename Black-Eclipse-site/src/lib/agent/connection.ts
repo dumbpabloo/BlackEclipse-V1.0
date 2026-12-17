@@ -69,6 +69,8 @@ interface Target {
   auth?: { header: string; prefix: string };
   /** Stable per-probe session id for gateways that require one. */
   sessionId?: string;
+  /** Extra non-secret request headers (named custom connections). */
+  extraHeaders?: Record<string, string>;
 }
 
 /** A stable-enough opaque id for a single probe/test action. */
@@ -89,6 +91,7 @@ function resolveTarget(input: {
   authStyle?: CustomAuthStyle;
   apiKeyHeader?: string;
   apiKeyPrefix?: string;
+  extraHeaders?: Record<string, string>;
 }): Target | null {
   const fallback = input.baseUrl ? providerForBaseUrl(input.baseUrl) : undefined;
   const provider = (input.providerId ? getProvider(input.providerId) : undefined) ?? fallback;
@@ -102,6 +105,7 @@ function resolveTarget(input: {
         apiKeyPrefix: input.apiKeyPrefix,
       })
     : undefined;
+  const extraHeaders = input.extraHeaders ? { ...input.extraHeaders } : undefined;
   return {
     provider,
     baseUrl,
@@ -110,6 +114,7 @@ function resolveTarget(input: {
     model: (input.model ?? "").trim(),
     ...(auth ? { auth } : {}),
     ...(provider.sessionHeader ? { sessionId: newSessionId() } : {}),
+    ...(extraHeaders ? { extraHeaders } : {}),
   };
 }
 
@@ -122,6 +127,7 @@ function authHeadersForTarget(target: Target, apiKey: string): Record<string, st
   if (target.provider.sessionHeader) {
     headers[target.provider.sessionHeader] = target.sessionId ?? newSessionId();
   }
+  if (target.extraHeaders) Object.assign(headers, target.extraHeaders);
   if (!apiKey) return headers;
   if (target.auth) {
     headers[target.auth.header.toLowerCase()] = `${target.auth.prefix}${apiKey}`;
@@ -532,6 +538,7 @@ export interface TestConnectionInput {
   authStyle?: CustomAuthStyle;
   apiKeyHeader?: string;
   apiKeyPrefix?: string;
+  extraHeaders?: Record<string, string>;
   /** Also send one tiny chat request. Default true — a model list alone is not
    * proof that the selected model works. */
   verifyChat?: boolean;
@@ -646,6 +653,7 @@ export interface ConnectInput {
   authStyle?: CustomAuthStyle;
   apiKeyHeader?: string;
   apiKeyPrefix?: string;
+  extraHeaders?: Record<string, string>;
 }
 
 export interface ConnectResult extends ProbeResult {
@@ -670,6 +678,7 @@ export async function connectProvider(input: ConnectInput): Promise<ConnectResul
   const authStyle = input.authStyle ?? existing?.authStyle;
   const apiKeyHeader = input.apiKeyHeader ?? existing?.apiKeyHeader;
   const apiKeyPrefix = input.apiKeyPrefix ?? existing?.apiKeyPrefix;
+  const extraHeaders = input.extraHeaders ?? existing?.extraHeaders;
 
   // Editing a named connection without re-entering its key: reuse the stored one.
   let apiKey = normalizeApiKey(input.apiKey ?? "");
@@ -685,6 +694,7 @@ export async function connectProvider(input: ConnectInput): Promise<ConnectResul
     authStyle,
     apiKeyHeader,
     apiKeyPrefix,
+    ...(extraHeaders ? { extraHeaders } : {}),
   });
   if (!target) {
     return {
@@ -703,6 +713,7 @@ export async function connectProvider(input: ConnectInput): Promise<ConnectResul
     ...(authStyle ? { authStyle } : {}),
     ...(apiKeyHeader ? { apiKeyHeader } : {}),
     ...(apiKeyPrefix ? { apiKeyPrefix } : {}),
+    ...(extraHeaders ? { extraHeaders } : {}),
     verifyChat: true,
   });
   if (!probe.ok) {
@@ -748,6 +759,7 @@ export async function connectProvider(input: ConnectInput): Promise<ConnectResul
         authStyle: authStyle ?? "bearer",
         apiKeyHeader,
         apiKeyPrefix,
+        ...(extraHeaders ? { extraHeaders } : {}),
       });
       const envVar = customConnectionKeyEnvVar(saved.id);
       if (target.apiKey) await saveProviderKey(envVar, target.apiKey);

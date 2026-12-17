@@ -17,7 +17,8 @@ export interface PriceBar {
 
 /** Supported timeframes. Architecture allows more to be added later. */
 export type Timeframe =
-  | '1m' | '3m' | '5m' | '15m' | '30m'
+  | '1s' | '5s' | '10s' | '15s' | '30s'
+  | '1m' | '2m' | '3m' | '5m' | '10m' | '15m' | '30m'
   | '1H' | '2H' | '4H'
   | '1D' | '1W' | '1M';
 
@@ -29,7 +30,11 @@ export type ChartType =
   | 'area'
   | 'baseline'
   | 'heikin-ashi'
-  | 'histogram';
+  | 'histogram'
+  /** Delta-coloured candles + footprint clusters (needs trade prints). */
+  | 'orderflow'
+  /** Renko bricks derived from the price series (no extra feed). */
+  | 'renko';
 
 /** A chart provider - Eclipse (native). */
 export type ChartProviderId = 'eclipse';
@@ -51,8 +56,17 @@ export interface ChartViewport {
 /** A pane as the renderer lays it out (fractions of the plot area). */
 export interface ChartPaneLayout {
   id: string;
-  type: 'main' | 'volume' | 'indicator';
+  type: 'main' | 'volume' | 'indicator' | 'tool' | 'surface';
   indicatorId?: string;
+  /** Tool render instance id for a `tool` pane. */
+  toolId?: string;
+  /** Registered surface id for a `surface` pane (e.g. builtin.depth-heatmap). */
+  surface?: string;
+  collapsed?: boolean;
+  /** Panes sharing a `row` are laid out side by side horizontally. */
+  row?: string;
+  /** Width fraction within its horizontal row (defaults to equal shares). */
+  width?: number;
   height: number;
 }
 
@@ -170,13 +184,19 @@ export interface IndicatorDefinition {
   description: string;
   category: 'trend' | 'momentum' | 'volatility' | 'volume' | 'black-eclipse';
   inputs: IndicatorInput[];
+  /**
+   * Bars of history needed before the open bar for incremental preview
+   * computations. A number or a function of settings; omitted uses the
+   * registry's derived default (max numeric input × 5, clamped 16..512).
+   */
+  warmup?: number | ((settings: Record<string, number | string | boolean>) => number);
   /** Compute the indicator over candles. */
   calculate(candles: PriceBar[], settings: Record<string, number | string | boolean>): IndicatorResult;
 }
 
 // ── Drawing engine (Phase 3) ──────────────────────────────────────────────────
 
-/** Supported drawing tool types. */
+/** Supported drawing tool types. Covers the LSE Terminal 33-tool set. */
 export type DrawingType =
   | 'trendline'
   | 'ray'
@@ -188,7 +208,50 @@ export type DrawingType =
   | 'arrow'
   | 'measure'
   | 'long-position'
-  | 'short-position';
+  | 'short-position'
+  | 'parallel-channel'
+  | 'horizontal-ray'
+  | 'fib-extension'
+  | 'square'
+  | 'circle'
+  | 'oval'
+  | 'triangle'
+  | 'free-triangle'
+  | 'parallelogram'
+  | 'octagon'
+  | 'diamond'
+  | 'pentagon'
+  | 'hexagon'
+  | 'star'
+  | 'cross'
+  | 'arrow-block'
+  | 'wedge'
+  | 'heart'
+  | 'brush'
+  | 'highlighter';
+
+/** Two-anchor geometric drawing (channels, extensions, shapes). */
+export interface ShapeDrawing extends BaseDrawing {
+  type:
+    | 'parallel-channel' | 'horizontal-ray' | 'fib-extension'
+    | 'square' | 'circle' | 'oval' | 'triangle' | 'free-triangle'
+    | 'parallelogram' | 'octagon' | 'diamond' | 'pentagon' | 'hexagon'
+    | 'star' | 'cross' | 'arrow-block' | 'wedge' | 'heart';
+  start: ChartPoint;
+  end: ChartPoint;
+  fill?: string;
+  fillOpacity?: number;
+  /** Fibonacci extension levels (multiples of the start→end range). */
+  levels?: number[];
+}
+
+/** Freehand brush/highlighter stroke. */
+export interface BrushDrawing extends BaseDrawing {
+  type: 'brush' | 'highlighter';
+  start: ChartPoint;
+  end: ChartPoint;
+  points: ChartPoint[];
+}
 
 /** A market-coordinate point — the ONLY source of truth for drawing anchors. */
 export interface ChartPoint {
@@ -287,7 +350,9 @@ export type ChartDrawing =
   | FibonacciDrawing
   | TextDrawing
   | MeasureDrawing
-  | PositionDrawing;
+  | PositionDrawing
+  | ShapeDrawing
+  | BrushDrawing;
 
 /** A registered drawing tool definition. */
 export interface DrawingDefinition {
@@ -517,8 +582,15 @@ export function defaultChartState(overrides: Partial<ChartState> = {}): ChartSta
 /** Map a timeframe to the Yahoo chart interval + a sensible default range. */
 export function timeframeToYahoo(timeframe: Timeframe): { interval: string; range: string } {
   switch (timeframe) {
+    case '1s':
+    case '5s':
+    case '10s':
+    case '15s':
+    case '30s': return { interval: '1s', range: '1d' };
     case '1m': return { interval: '1m', range: '1d' };
-    case '3m': return { interval: '1m', range: '1d' };
+    case '2m':
+    case '10m': return { interval: '1m', range: '5d' };
+    case '3m': return { interval: '3m', range: '1d' };
     case '5m': return { interval: '5m', range: '5d' };
     case '15m': return { interval: '15m', range: '1mo' };
     case '30m': return { interval: '30m', range: '1mo' };
@@ -533,7 +605,8 @@ export function timeframeToYahoo(timeframe: Timeframe): { interval: string; rang
 
 /** All supported timeframes, in display order. */
 export const TIMEFRAMES: Timeframe[] = [
-  '1m', '3m', '5m', '15m', '30m', '1H', '2H', '4H', '1D', '1W', '1M',
+  '1s', '5s', '10s', '15s', '30s', '1m', '2m', '3m', '5m', '10m', '15m', '30m',
+  '1H', '2H', '4H', '1D', '1W', '1M',
 ];
 
 /** Chart types implemented in Phase 1. */

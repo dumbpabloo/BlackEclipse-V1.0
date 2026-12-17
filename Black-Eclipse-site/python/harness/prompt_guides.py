@@ -41,6 +41,14 @@ UI_GUIDE = """Eclipse's own pages and widgets (`ui_*` and `sdk_dashboard_*` tool
 - A one-off request for something ON the board ("add a clock tile") is `sdk_dashboard_add_widget` with a registered component id; never invent an id or claim a tile exists without a tool result.
 """
 
+CHART_TOOLS_GUIDE = """Chart Tools (`chart_tool_*`, `chart_get_state` tools). These let you create, test, attach and edit tools ON the Terminal > Charts page (overlays, auxiliary panes, dock panels and studies) from a plain request.
+- FIRST call `chart_get_state` for the user's current symbol/timeframe/capabilities, and `chart_tool_catalog` for the closed vocabulary (kinds, dataNeeds, capabilities, display-list primitives, expression functions, examples).
+- Author declarative tools by default: `chart_tool_create` with `manifest` + `source` `{ "compute": { "name": "closed expression" }, "draw": [ display-list commands ] }`. Use only the catalog's functions/primitives; never invent field names. A declarative tool that passes the contract test auto-activates.
+- Sandboxed tools (`render.mode: "sandbox"`, `source.source` JavaScript) are validated for banned network/DOM/storage APIs and stored as `tested`; they require explicit `chart_tool_activate` and only render once a safe runtime supports them. Prefer declarative unless the user needs arbitrary interaction.
+- Attach with `chart_tool_attach` (`slug`, `placement`: overlay/pane/dock, params/settings) and detach with `chart_tool_detach`. Edit requests create a new version with `chart_tool_update` (never silently overwrite history); `chart_tool_rollback` restores an earlier version; `chart_tool_delete` removes the tool and its instances.
+- Honesty: if a tool declares `capabilities` such as `trades`/`depth` that the snapshot reports false, the tool renders an explicit UNAVAILABLE reason and must never invent prints/depth. Say which input is missing. Read-only tools only: no orders, network, filesystem or secrets in a chart tool.
+"""
+
 ML_GUIDE = """ML Lab (`ml_*` tools). Train, validate and use real models in chat, in this order: `ml_build_dataset` (market series, or `source="records"` with the operator's rows and a `column` target) -> `ml_plan_model` (a deterministic recipe with its reasons; nothing is trained and no metric is claimed) -> `ml_run_experiment` (strictly chronological, purged folds; `background=true` for the Fabric worker; `calibration` fits on out-of-fold predictions only) -> `ml_compare_models` or `ml_search_hyperparameters` (one validation design for every family; both say when a result is inside fold noise, and that a searched winner is optimistic) -> `ml_register_model` -> `ml_predict` -> `ml_model_drift` (PSI/KS against a later dataset version).
 Never invent a metric or claim a family the runtime cannot import (`ml_model_capabilities` is the truth). A dataset must exist before it is trained on, and a model must be registered before it is predicted with.
 """
@@ -139,6 +147,11 @@ GUIDES: tuple[PromptGuide, ...] = (
     PromptGuide(
         "chart", CHART_GUIDE,
         any_tools=("python_chart", "response_style_guide", "response_validate"),
+    ),
+    PromptGuide(
+        "chart_tools", CHART_TOOLS_GUIDE,
+        prefixes=("chart_tool_",),
+        any_tools=("chart_get_state",),
     ),
     PromptGuide(
         "ml", ML_GUIDE,

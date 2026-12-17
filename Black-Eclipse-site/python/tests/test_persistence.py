@@ -23,6 +23,22 @@ def test_creates_separate_database_file(store):
     assert store.path.endswith("agent-memory.db")
 
 
+def test_list_runs_scoped_to_session_is_chronological(store):
+    # Three runs on two sessions; the session-scoped list must return only that
+    # session's turns, oldest first, so a lost transcript can be rebuilt in order.
+    store.create_run("run_a", "eclipse-agent", {"query": "first"}, session_id="chat_x")
+    store.create_run("run_b", "eclipse-agent", {"query": "other"}, session_id="chat_y")
+    store.create_run("run_c", "eclipse-agent", {"query": "second"}, session_id="chat_x")
+
+    scoped = store.list_runs(session_id="chat_x")
+    assert [r["id"] for r in scoped] == ["run_a", "run_c"]
+
+    newest_first = store.list_runs(limit=2)
+    assert len(newest_first) == 2
+    # A session with no runs yields nothing rather than falling back to all runs.
+    assert store.list_runs(session_id="chat_missing") == []
+
+
 def test_run_round_trip_and_update(store):
     store.create_run("run_1", "financial-analyst", {"query": "hi"})
     run = store.get_run("run_1")

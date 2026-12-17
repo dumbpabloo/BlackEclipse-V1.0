@@ -31,9 +31,11 @@ def _iso(epoch: float) -> str:
 def test_threshold_scales_with_the_agent_model_budget():
     # One model call may run up to the gateway ceiling (300s) even when the agent
     # declares 120s; a shorter budget killed healthy calls mid-flight.
-    assert stall_threshold_s("eclipse-agent") == 360.0
-    assert stall_threshold_s("code-agent") == 660.0
-    assert stall_threshold_s(None) == 360.0  # default 120s, raised to the ceiling
+    # QA: slow provider calls were marked RUN_STALLED at ~425 s; the grace is
+    # now 180 s beyond the 300 s per-call ceiling (480 s / 780 s).
+    assert stall_threshold_s("eclipse-agent") == 480.0
+    assert stall_threshold_s("code-agent") == 780.0
+    assert stall_threshold_s(None) == 480.0  # default 120s, raised to the ceiling
 
 
 def test_find_stalled_flags_only_silent_runs_and_exempts_approval_waits():
@@ -41,12 +43,12 @@ def test_find_stalled_flags_only_silent_runs_and_exempts_approval_waits():
     rows = [
         # Healthy: recent event.
         {"id": "fresh", "agentId": "eclipse-agent", "started": _iso(now - 10), "lastEventAt": _iso(now - 5), "lastEventType": "model.requested"},
-        # Stalled: silent for 400s > 180s budget.
-        {"id": "old", "agentId": "eclipse-agent", "started": _iso(now - 500), "lastEventAt": _iso(now - 400), "lastEventType": "model.requested"},
+        # Stalled: silent for 600s > 300s call ceiling + 180s grace (480s).
+        {"id": "old", "agentId": "eclipse-agent", "started": _iso(now - 700), "lastEventAt": _iso(now - 600), "lastEventType": "model.requested"},
         # Waiting on the user's approval decision: exempt.
         {"id": "approval", "agentId": "eclipse-agent", "started": _iso(now - 10_000), "lastEventAt": _iso(now - 10_000), "lastEventType": "approval.requested"},
         # No events at all: age measured from `started`.
-        {"id": "never_started", "agentId": "eclipse-agent", "started": _iso(now - 500), "lastEventAt": None, "lastEventType": None},
+        {"id": "never_started", "agentId": "eclipse-agent", "started": _iso(now - 700), "lastEventAt": None, "lastEventType": None},
         # A Code Agent run silent 400s is still healthy (600s budget + 60s).
         {"id": "code_long", "agentId": "code-agent", "started": _iso(now - 400), "lastEventAt": _iso(now - 400), "lastEventType": "model.requested"},
     ]
@@ -323,8 +325,8 @@ def test_sweep_skips_a_run_with_a_live_lease(store):
 def test_find_stalled_accepts_a_live_set():
     now = 1_000_000.0
     rows = [
-        {"id": "old", "agentId": "eclipse-agent", "started": _iso(now - 500),
-         "lastEventAt": _iso(now - 400), "lastEventType": "model.requested"},
+        {"id": "old", "agentId": "eclipse-agent", "started": _iso(now - 700),
+         "lastEventAt": _iso(now - 600), "lastEventType": "model.requested"},
     ]
     assert find_stalled(rows, now, live_run_ids={"old"}) == []
     assert find_stalled(rows, now, live_run_ids=set()) == ["old"]

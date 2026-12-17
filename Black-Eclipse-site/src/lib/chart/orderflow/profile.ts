@@ -225,3 +225,32 @@ export function profileRanges(
     poc: column.poc,
   }));
 }
+
+export interface ProfileNodes {
+  /** High-volume nodes: levels at/above `highRatio` of the peak volume. */
+  hvn: ProfileLevel[];
+  /** Low-volume nodes: levels in the bottom `lowRatio` band of traded volume. */
+  lvn: ProfileLevel[];
+}
+
+/**
+ * Split profile rows into HVN and LVN sets. HVN marks acceptance shelves;
+ * LVN marks rejection valleys between them. Pure and deterministic.
+ */
+export function profileNodes(
+  levels: readonly ProfileLevel[],
+  highRatio = 0.7,
+  lowRatio = 0.3
+): ProfileNodes {
+  const traded = levels.filter((level) => level.total > 0);
+  if (traded.length === 0) return { hvn: [], lvn: [] };
+  const totals = traded.map((level) => level.total);
+  const max = Math.max(...totals);
+  const min = Math.min(...totals);
+  const highCut = max * Math.min(1, Math.max(0.05, highRatio));
+  const lowCut = min + (max - min) * Math.min(1, Math.max(0, lowRatio));
+  return {
+    hvn: traded.filter((level) => level.total >= highCut),
+    lvn: traded.filter((level) => level.total <= lowCut && level.total < highCut),
+  };
+}

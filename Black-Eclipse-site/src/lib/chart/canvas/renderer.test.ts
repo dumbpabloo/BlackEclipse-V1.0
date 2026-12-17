@@ -195,4 +195,22 @@ describe('canvas renderer', () => {
     expect(result.layout.panes).toHaveLength(3);
     expect(calls.filter((call) => call === 'fillRect').length).toBeGreaterThan(0);
   });
+
+  it('draws orderflow candles with delta colouring and automatic footprint', () => {
+    const feed = {
+      symbol: 'AAPL', timeframe: '1d', bucketMs: 86_400_000, step: 1, trades: 6, derived: false,
+      columns: [{
+        start: Date.UTC(2026, 0, 10), end: Date.UTC(2026, 0, 11),
+        buy: 4, sell: 8, delta: -4, poc: 100, high: 102, low: 99,
+        levels: [
+          { price: 100, buy: 2, sell: 4, buyCount: 1, sellCount: 1 },
+          { price: 101, buy: 2, sell: 4, buyCount: 1, sellCount: 1 },
+        ],
+      }],
+    };
+    const { result, calls } = render({ chartType: 'orderflow', footprint: feed, showFootprint: false });
+    expect(result.layout.panes).toHaveLength(3);
+    expect(calls.filter((call) => call === 'fillRect').length).toBeGreaterThan(0);
+    expect(calls.filter((call) => call === 'strokeRect').length).toBeGreaterThan(0);
+  });
 });

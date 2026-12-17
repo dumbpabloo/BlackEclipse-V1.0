@@ -37,7 +37,12 @@ from .run_recovery import APPROVAL_WAIT_EVENTS
 log = logging.getLogger("harness.watchdog")
 
 DEFAULT_MODEL_BUDGET_S = 120.0
-STALL_GRACE_S = 60.0
+#: Grace after the per-call ceiling before a silent run is marked RUN_STALLED.
+#: QA observed a slow-provider run (1 step / 3 tools) marked RUN_STALLED at ~425 s
+#: while a model call/retry was still in flight; 60 s grace left only 60 s beyond
+#: the 300 s call ceiling. 180 s gives the timeout/retry path room to emit its
+#: own terminal event before the watchdog intervenes.
+STALL_GRACE_S = 180.0
 #: Fallback for the per-ONE-model-call ceiling (`step.MODEL_CALL_TIMEOUT_CEILING_S`)
 #: when it cannot be imported. A healthy run can legitimately be silent for a
 #: whole model call, and the gateway allows that call up to the ceiling — a

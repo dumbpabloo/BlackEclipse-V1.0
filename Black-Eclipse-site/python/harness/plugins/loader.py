@@ -13,8 +13,10 @@ Built-in reference plugins live under `bundled/`; installed plugins under
 from __future__ import annotations
 
 import hashlib
+import importlib.machinery
 import importlib.util
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import Any, Optional
@@ -128,6 +130,19 @@ def instantiate(manifest: PluginManifest, root: Path) -> Any:
         raise LoadError("PLUGIN_CONSTRUCT_FAILED", f"constructing plugin failed: {exc}") from exc
 
 
+class _FreshSourceLoader(importlib.machinery.SourceFileLoader):
+    """Compile from source on every load, never from a stale ``.pyc``.
+
+    ``SourceFileLoader`` trusts the bytecode cache when the mtime (whole
+    seconds) and size match. A hot-reload edit made within the same second
+    and of the same size would therefore silently re-run the old code.
+    """
+
+    def get_code(self, fullname: str) -> Any:
+        source_path = self.get_filename(fullname)
+        return self.source_to_code(self.get_data(source_path), source_path)
+
+
 def _import_from_path(plugin_id: str, path: Path, *, name: str) -> Any:
     safe = "".join(c if c.isalnum() else "_" for c in plugin_id)
     mod_name = f"eclipse_plugin_{safe}_{abs(hash(str(path))) & 0xFFFF:x}"
@@ -140,7 +155,8 @@ def _import_from_path(plugin_id: str, path: Path, *, name: str) -> Any:
         sys.path.insert(0, root_str)
         added = True
     try:
-        spec = importlib.util.spec_from_file_location(mod_name, str(path))
+        loader = _FreshSourceLoader(mod_name, str(path))
+        spec = importlib.util.spec_from_file_location(mod_name, str(path), loader=loader)
         if spec is None or spec.loader is None:
             raise LoadError("PLUGIN_IMPORT_FAILED", f"cannot load {path}")
         module = importlib.util.module_from_spec(spec)
@@ -191,6 +207,13 @@ def evict_modules(root: Path) -> list[str]:
     removed = module_names_under(root)
     for name in removed:
         sys.modules.pop(name, None)
+    # Bytecode caches key on whole-second mtimes + size; drop them so a rapid
+    # edit to a sibling module cannot reload stale code.
+    resolved = Path(root).resolve()
+    if resolved.is_dir():
+        for cache in resolved.rglob("__pycache__"):
+            if cache.is_dir():
+                shutil.rmtree(cache, ignore_errors=True)
     importlib.invalidate_caches()
     return removed
 

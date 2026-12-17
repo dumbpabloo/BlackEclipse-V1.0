@@ -42,6 +42,25 @@ describe('session-store chat id guard', () => {
   });
 });
 
+describe('session-store transcript timestamps', () => {
+  it('advances timestamp only when a new turn is saved, not on metadata rewrites', async () => {
+    const base = { id: 'chat_ts', title: 'T', messages: [{ id: 'm1', role: 'user' as const, content: 'hi' }], timestamp: 1000, createdAt: 1000 };
+    const first = await writeTranscript('chat_ts', base);
+    const t1 = first.timestamp;
+    await new Promise((r) => setTimeout(r, 15));
+    // Same messages, different title (mirror / rename): timestamp must not move.
+    const renamed = await writeTranscript('chat_ts', { ...base, title: 'Renamed' });
+    expect(renamed.timestamp).toBe(t1);
+    expect(renamed.title).toBe('Renamed');
+    // A new message is a new turn and does advance the timestamp.
+    const grown = await writeTranscript('chat_ts', {
+      ...base,
+      messages: [...base.messages, { id: 'm2', role: 'assistant' as const, content: 'hello', status: 'completed' as const }],
+    });
+    expect(grown.timestamp).toBeGreaterThan(t1);
+  });
+});
+
 describe('session-store file handling', () => {
   it('reports context characters available for injection', async () => {
     await writeSessionFile('c1', { name: 'a.md', bytes: Buffer.from('# hi'), kind: 'context' });

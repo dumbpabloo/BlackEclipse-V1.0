@@ -19,6 +19,8 @@ import { ChartCanvasEngine } from '@/lib/chart/canvas/engine';
 import type { FootprintFeed } from '@/lib/chart/canvas/footprint';
 import { subscribeChartPalette } from '@/lib/chart-palette-store';
 import { PaneSplitters } from '@/components/chart/pane-splitters';
+import type { ToolRenderOutput } from '@/lib/chart/tools/types';
+import type { ChartSurfaces } from '@/lib/chart/canvas/surfaces';
 
 export interface CanvasChartProps {
   symbol: string;
@@ -42,6 +44,10 @@ export interface CanvasChartProps {
   onReady?: (engine: ChartCanvasEngine | null) => void;
   /** Active drawing tool (cursor = pan/select). */
   tool?: DrawingToolMode;
+  /** Snap drawing anchors to the nearest bar OHLC. */
+  magnet?: boolean;
+  /** Marquee selection mode (drag a box to select drawings). */
+  marquee?: boolean;
   /** Show the candle-derived visible-range volume profile. */
   showProfile?: boolean;
   /** Stored-print footprint for the symbol/window, and whether to draw it. */
@@ -51,6 +57,12 @@ export interface CanvasChartProps {
   drawings?: ChartDrawing[];
   /** Fires when a drawing is created, moved or deleted. */
   onDrawingsChange?: (drawings: ChartDrawing[]) => void;
+  /** Chart Tool render outputs (overlays on the price pane, panes below). */
+  tools?: ToolRenderOutput[];
+  /** Built-in orderflow surface panes from the layout pane tree. */
+  surfacePanes?: Array<{ id: string; surface: string; height?: number; collapsed?: boolean; row?: string; width?: number }>;
+  /** Data for built-in orderflow surfaces (profile, TPO, depth heatmap, bubbles, liquidations). */
+  surfaces?: ChartSurfaces;
 }
 
 export function CanvasChart({
@@ -70,11 +82,16 @@ export function CanvasChart({
   onCrosshair,
   onReady,
   tool = 'cursor',
+  magnet = false,
+  marquee = false,
   showProfile = true,
   footprint = null,
   showFootprint = false,
   drawings = [],
   onDrawingsChange,
+  tools = [],
+  surfacePanes = [],
+  surfaces = {},
 }: CanvasChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -165,6 +182,14 @@ export function CanvasChart({
   }, [tool]);
 
   useEffect(() => {
+    engineRef.current?.setMagnet(magnet);
+  }, [magnet]);
+
+  useEffect(() => {
+    engineRef.current?.setMarquee(marquee);
+  }, [marquee]);
+
+  useEffect(() => {
     engineRef.current?.setShowProfile(showProfile);
   }, [showProfile]);
 
@@ -175,6 +200,18 @@ export function CanvasChart({
   useEffect(() => {
     engineRef.current?.setShowFootprint(showFootprint);
   }, [showFootprint]);
+
+  useEffect(() => {
+    engineRef.current?.setTools(tools);
+  }, [tools]);
+
+  useEffect(() => {
+    engineRef.current?.setSurfacePanes(surfacePanes);
+  }, [surfacePanes]);
+
+  useEffect(() => {
+    engineRef.current?.setSurfaces(surfaces);
+  }, [surfaces]);
 
   useEffect(() => {
     engineRef.current?.setDrawings(drawings);

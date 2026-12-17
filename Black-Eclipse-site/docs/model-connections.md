@@ -120,6 +120,20 @@ is not also sent as a Bearer token to a gateway that rejects it. An
 `authorization` header is always treated as standard Bearer; a non-Bearer
 Authorization prefix is not supported by ChatOpenAI's public API.
 
+### Extra request headers (multiple accounts for session-header gateways)
+
+A named connection may also carry `extraHeaders` (max 12; lowercase names;
+`authorization`, `host`, `content-length` and `cookie` are rejected by
+`sanitizeExtraHeaders`). They are accepted by `POST /api/llm/connections` /
+`POST /api/llm/connect`, used by the probe, stored on the non-secret connection
+record, resolved in `getLLMConfig()`, and sent to the Python runtime as
+`ModelSettings.extraHeaders` → `ChatOpenAI(default_headers=…)`. This lets a
+second OpenCode Go/Zen account be added as a **named custom connection** by
+setting `baseUrl=https://opencode.ai/inference/go/openai/v1` and
+`extraHeaders: {"x-opencode-session": "<any stable id>"}` (the built-in
+provider keeps one vault key; the custom connection gets its own
+`CUSTOM_LLM_KEY_<ID>`).
+
 ### OpenCode Go and Zen are separate connections
 
 They are different gateways with different catalogs and limits. Go uses

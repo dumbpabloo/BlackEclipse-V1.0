@@ -53,6 +53,7 @@ from .routers.artifacts import router as artifacts_router
 from .routers.canvas import router as canvas_router                      
 from .routers.presentations import router as presentations_router
 from .routers.charts import router as charts_router
+from .routers.chart_tools import router as chart_tools_router
 from .routers.notebook import router as notebook_router
 from .routers.a2a import router as a2a_router
 from .routers.team import router as team_router
@@ -145,6 +146,7 @@ app.include_router(artifacts_router)
 app.include_router(canvas_router)
 app.include_router(presentations_router)
 app.include_router(charts_router)
+app.include_router(chart_tools_router)
 app.include_router(notebook_router)
 app.include_router(automation_router)
 app.include_router(bot_trading_router)
@@ -561,8 +563,11 @@ async def start_run(http_request: Request, request: RunRequest, background: bool
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 @app.get("/runs")
-def list_runs(limit: int = 50) -> dict[str, Any]:
-    return {"success": True, "runs": service.list_runs(limit)}
+def list_runs(limit: int = 50, sessionId: Optional[str] = None) -> dict[str, Any]:
+    session = (sessionId or "").strip() or None
+    if session is not None and (len(session) > 80 or not all(c.isalnum() or c in "_-" for c in session)):
+        raise HTTPException(status_code=400, detail="invalid sessionId")
+    return {"success": True, "runs": service.list_runs(limit, session_id=session)}
 
 @app.get("/runs/{run_id}")
 def get_run(run_id: str) -> dict[str, Any]:

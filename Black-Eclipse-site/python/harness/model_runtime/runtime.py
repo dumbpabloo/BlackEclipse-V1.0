@@ -613,11 +613,21 @@ class ModelRuntime:
             if credential_id:
                 key = f"{key}#{credential_id}"
             if not self.circuit.allow(key) or not self.circuit.allow(provider_id or ""):
+                wait_s = max(
+                    self.circuit.retry_after_s(key),
+                    self.circuit.retry_after_s(provider_id or ""),
+                )
+                retry_ms = int(wait_s * 1000)
                 last_error = ModelError(
                     error_class=ErrorClass.PROVIDER_UNAVAILABLE,
-                    message="circuit open",
+                    message=(
+                        f"circuit open (retry in {int(wait_s + 0.999)}s)"
+                        if retry_ms > 0
+                        else "circuit open"
+                    ),
                     provider_id=provider_id,
                     model_id=model_id,
+                    metadata={"retryAfterMs": retry_ms},
                 )
                 continue
             wait_s = self.rate_limits.seconds_until_available(key)

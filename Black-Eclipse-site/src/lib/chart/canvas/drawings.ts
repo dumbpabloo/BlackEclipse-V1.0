@@ -69,6 +69,26 @@ export function drawingStart(drawing: ChartDrawing): ChartPoint | null {
     case 'rectangle':
     case 'fibonacci':
     case 'measure':
+    case 'parallel-channel':
+    case 'horizontal-ray':
+    case 'fib-extension':
+    case 'square':
+    case 'circle':
+    case 'oval':
+    case 'triangle':
+    case 'free-triangle':
+    case 'parallelogram':
+    case 'octagon':
+    case 'diamond':
+    case 'pentagon':
+    case 'hexagon':
+    case 'star':
+    case 'cross':
+    case 'arrow-block':
+    case 'wedge':
+    case 'heart':
+    case 'brush':
+    case 'highlighter':
       return drawing.start;
     case 'long-position':
     case 'short-position':
@@ -88,7 +108,28 @@ export function drawingEnd(drawing: ChartDrawing): ChartPoint | null {
     case 'rectangle':
     case 'fibonacci':
     case 'measure':
+    case 'parallel-channel':
+    case 'fib-extension':
+    case 'square':
+    case 'circle':
+    case 'oval':
+    case 'triangle':
+    case 'free-triangle':
+    case 'parallelogram':
+    case 'octagon':
+    case 'diamond':
+    case 'pentagon':
+    case 'hexagon':
+    case 'star':
+    case 'cross':
+    case 'arrow-block':
+    case 'wedge':
+    case 'heart':
+    case 'brush':
+    case 'highlighter':
       return drawing.end;
+    case 'horizontal-ray':
+      return drawing.start;
     default:
       return null;
   }
@@ -121,12 +162,49 @@ export function hitTestDrawing(
       const py = frame.yForPrice(drawing.point.price);
       return Math.abs(x - px) <= 40 && Math.abs(y - py) <= 14;
     }
+    case 'horizontal-ray': {
+      const x1 = timeToX(times, drawing.start.time, frame);
+      const y1 = frame.yForPrice(drawing.start.price);
+      return Math.abs(y - y1) <= tolerance && x >= x1 - tolerance;
+    }
     case 'trendline':
     case 'ray':
     case 'arrow':
     case 'measure':
     case 'rectangle':
-    case 'fibonacci': {
+    case 'fibonacci':
+    case 'parallel-channel':
+    case 'fib-extension':
+    case 'square':
+    case 'circle':
+    case 'oval':
+    case 'triangle':
+    case 'free-triangle':
+    case 'parallelogram':
+    case 'octagon':
+    case 'diamond':
+    case 'pentagon':
+    case 'hexagon':
+    case 'star':
+    case 'cross':
+    case 'arrow-block':
+    case 'wedge':
+    case 'heart':
+    case 'brush':
+    case 'highlighter': {
+      if (drawing.type === 'brush' || drawing.type === 'highlighter') {
+        const pts = drawing.points.length > 1 ? drawing.points : [drawing.start, drawing.end];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i];
+          const b = pts[i + 1];
+          if (distanceToSegment(
+            x, y,
+            timeToX(times, a.time, frame), frame.yForPrice(a.price),
+            timeToX(times, b.time, frame), frame.yForPrice(b.price),
+          ) <= tolerance + 4) return true;
+        }
+        return false;
+      }
       if (!start || !end) return false;
       const x1 = timeToX(times, start.time, frame);
       const y1 = frame.yForPrice(start.price);
@@ -152,11 +230,136 @@ export function hitTestDrawing(
           return y >= Math.min(y1, y2) - tolerance && y <= Math.max(y1, y2) + tolerance && Math.abs(y - ly) <= tolerance + 2;
         });
       }
+      if (drawing.type === 'fib-extension' || drawing.type === 'parallel-channel') {
+        // Bound by the anchor box plus the extension to the right edge.
+        const left = Math.min(x1, x2);
+        const top = Math.min(y1, y2) - tolerance * 3;
+        const bottom = Math.max(y1, y2) + tolerance * 3;
+        return x >= left && x <= frame.xForIndex(times.length - 1) && y >= top && y <= bottom;
+      }
+      if (drawing.type === 'square' || drawing.type === 'circle' || drawing.type === 'oval'
+        || drawing.type === 'triangle' || drawing.type === 'free-triangle' || drawing.type === 'parallelogram'
+        || drawing.type === 'octagon' || drawing.type === 'diamond' || drawing.type === 'pentagon'
+        || drawing.type === 'hexagon' || drawing.type === 'star' || drawing.type === 'cross'
+        || drawing.type === 'arrow-block' || drawing.type === 'wedge' || drawing.type === 'heart') {
+        const left = Math.min(x1, x2);
+        const right = Math.max(x1, x2);
+        const top = Math.min(y1, y2);
+        const bottom = Math.max(y1, y2);
+        return x >= left - tolerance && x <= right + tolerance && y >= top - tolerance && y <= bottom + tolerance;
+      }
       return distanceToSegment(x, y, x1, y1, x2, y2) <= tolerance;
     }
     default:
       return false;
   }
+}
+
+/** All market anchors of a drawing (for marquee selection). */
+export function drawingAnchors(drawing: ChartDrawing): ChartPoint[] {
+  switch (drawing.type) {
+    case 'trendline':
+    case 'ray':
+    case 'arrow':
+    case 'rectangle':
+    case 'fibonacci':
+    case 'measure':
+    case 'parallel-channel':
+    case 'fib-extension':
+    case 'square':
+    case 'circle':
+    case 'oval':
+    case 'triangle':
+    case 'free-triangle':
+    case 'parallelogram':
+    case 'octagon':
+    case 'diamond':
+    case 'pentagon':
+    case 'hexagon':
+    case 'star':
+    case 'cross':
+    case 'arrow-block':
+    case 'wedge':
+    case 'heart':
+    case 'horizontal-ray':
+      return [drawing.start, drawing.end];
+    case 'brush':
+    case 'highlighter':
+      return drawing.points.length > 0 ? drawing.points : [drawing.start, drawing.end];
+    case 'long-position':
+    case 'short-position':
+      return [drawing.entry, drawing.stop, drawing.takeProfit];
+    case 'horizontal':
+      return [{ time: 0, price: drawing.price }];
+    case 'vertical':
+      return [{ time: drawing.time, price: 0 }];
+    case 'text':
+      return [drawing.point];
+    default:
+      return [];
+  }
+}
+
+export interface ScreenRect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/**
+ * True when a drawing is hit by a screen-space marquee rectangle: any anchor
+ * inside the box, or (for full-width/full-height reference lines) the line
+ * crosses the box.
+ */
+export function drawingInRect(
+  drawing: ChartDrawing,
+  frame: DrawingFrame,
+  times: number[],
+  rect: ScreenRect
+): boolean {
+  if (!drawing.visible) return false;
+  const minX = Math.min(rect.x0, rect.x1);
+  const maxX = Math.max(rect.x0, rect.x1);
+  const minY = Math.min(rect.y0, rect.y1);
+  const maxY = Math.max(rect.y0, rect.y1);
+  if (drawing.type === 'horizontal') {
+    const y = frame.yForPrice(drawing.price);
+    return y >= minY && y <= maxY;
+  }
+  if (drawing.type === 'vertical') {
+    const x = timeToX(times, drawing.time, frame);
+    return x >= minX && x <= maxX;
+  }
+  if (drawing.type === 'horizontal-ray') {
+    const y = frame.yForPrice(drawing.start.price);
+    const x = timeToX(times, drawing.start.time, frame);
+    return y >= minY && y <= maxY && maxX >= x;
+  }
+  for (const anchor of drawingAnchors(drawing)) {
+    const x = timeToX(times, anchor.time, frame);
+    const y = frame.yForPrice(anchor.price);
+    if (x >= minX && x <= maxX && y >= minY && y <= maxY) return true;
+  }
+  return false;
+}
+
+/** Snap a raw price to the nearest OHLC of a bar (magnet drawing mode). */
+export function snapPriceToBar(
+  price: number,
+  bar: { open: number | null; high: number | null; low: number | null; close: number }
+): number {
+  const candidates = [bar.open, bar.high, bar.low, bar.close].filter(
+    (value): value is number => value != null && Number.isFinite(value)
+  );
+  if (candidates.length === 0) return price;
+  let best = candidates[0];
+  let bestDist = Math.abs(best - price);
+  for (const candidate of candidates) {
+    const dist = Math.abs(candidate - price);
+    if (dist < bestDist) { best = candidate; bestDist = dist; }
+  }
+  return best;
 }
 
 /** Move every anchor by a bar delta and a price delta. */
@@ -169,7 +372,28 @@ export function translateDrawing(drawing: ChartDrawing, dTimeMs: number, dPrice:
     case 'rectangle':
     case 'fibonacci':
     case 'measure':
+    case 'parallel-channel':
+    case 'horizontal-ray':
+    case 'fib-extension':
+    case 'square':
+    case 'circle':
+    case 'oval':
+    case 'triangle':
+    case 'free-triangle':
+    case 'parallelogram':
+    case 'octagon':
+    case 'diamond':
+    case 'pentagon':
+    case 'hexagon':
+    case 'star':
+    case 'cross':
+    case 'arrow-block':
+    case 'wedge':
+    case 'heart':
       return { ...drawing, start: move(drawing.start), end: move(drawing.end) };
+    case 'brush':
+    case 'highlighter':
+      return { ...drawing, start: move(drawing.start), end: move(drawing.end), points: drawing.points.map(move) };
     case 'long-position':
     case 'short-position':
       return { ...drawing, entry: move(drawing.entry), stop: move(drawing.stop), takeProfit: move(drawing.takeProfit) };

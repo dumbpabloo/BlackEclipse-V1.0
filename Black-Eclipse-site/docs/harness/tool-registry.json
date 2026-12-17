@@ -1,7 +1,7 @@
 {
-  "digest": "237f3ef9e1e44a32",
+  "digest": "abf091d2a0951ed2",
   "manifestVersion": "1",
-  "toolCount": 1175,
+  "toolCount": 1189,
   "tools": [
     {
       "deprecated": false,
@@ -6565,6 +6565,335 @@
     },
     {
       "deprecated": false,
+      "description": "Read the current Terminal > Charts state: symbol, market, timeframe, chart type, capabilities, active indicators, attached tools and visible range.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "chart_get_state",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Read the current Charts page state, attached tools and any pending layout patch.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "chart_layout_get",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Queue a chart layout patch for the Charts page: symbol, market, timeframe (1m/3m/5m/15m/30m/1H/2H/4H/1D/1W/1M), chartType, panes (1|2|4), indicators [{id,settings}], studies, or tools instances. The page applies it on its next poll and acknowledges it.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "chartType": {
+            "type": "string"
+          },
+          "indicators": {
+            "type": "array"
+          },
+          "market": {
+            "type": "string"
+          },
+          "panes": {
+            "type": "integer"
+          },
+          "patch": {
+            "type": "object"
+          },
+          "studies": {
+            "type": "object"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "timeframe": {
+            "type": "string"
+          },
+          "tools": {
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "name": "chart_layout_update",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Activate a tested chart tool version so it can be attached to the chart.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "name": "chart_tool_activate",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Attach an active chart tool to the Charts page. placement: overlay (main price pane), pane (auxiliary pane sharing x-axis) or dock (right panel). params/settings are optional; instanceId updates an existing instance.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "instanceId": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object"
+          },
+          "placement": {
+            "enum": [
+              "overlay",
+              "pane",
+              "dock"
+            ],
+            "type": "string"
+          },
+          "settings": {
+            "type": "object"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "name": "chart_tool_attach",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Read the Chart Tool authoring catalog: tool kinds, placements, data needs, capabilities, display-list primitives, expression functions and working examples.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "chart_tool_catalog",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Create a chart tool. Pass manifest (id/name/version/kind/params/dataNeeds/capabilities/render) and source (declarative {compute,draw} or sandbox {source} JavaScript). Declarative tools are contract-tested and auto-activated; sandboxed tools are tested and require chart_tool_activate.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "manifest": {
+            "type": "object"
+          },
+          "source": {
+            "type": [
+              "object",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "manifest",
+          "source"
+        ],
+        "type": "object"
+      },
+      "name": "chart_tool_create",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Delete a user chart tool and detach its instances.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "name": "chart_tool_delete",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Detach a chart tool instance from the Charts page by instanceId.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "instanceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "instanceId"
+        ],
+        "type": "object"
+      },
+      "name": "chart_tool_detach",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Read one chart tool's manifest, source and version history.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "chart_tool_get",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "List user chart tools and tools currently attached to the Charts page.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "chart_tool_list",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Inspect a chart tool's contract test, versions, current attachments and whether its declared capabilities fit the active chart (with the missing inputs named).",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "name": "chart_tool_preview",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Re-activate an earlier version of a chart tool.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "name": "chart_tool_rollback",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Create a new version of an existing chart tool from a manifest and/or source. Re-runs validation and contract tests.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "manifest": {
+            "type": "object"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "object",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "name": "chart_tool_update",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Show what changed since a file snapshot, or between snapshots. Read-only.",
       "effect": null,
       "inputSchema": {
@@ -8953,13 +9282,13 @@
     },
     {
       "deprecated": false,
-      "description": "Operate the real desktop: observe it and act on native applications (Excel, VS Code, terminals, PDF apps, trading terminals). Start with action='capture' to get a screenshot with numbered marks plus the #N element list; then act with element=<number> and the returned snapshot_id. Background delivery is the default and does NOT steal your focus; a foreground escalation is explicit. State-changing actions attach a fresh screenshot of the result by default. A financial mutation is routed through the finance firewall.",
+      "description": "Operate the real desktop: observe it and act on native applications (Excel, VS Code, terminals, PDF apps, trading terminals). Start with action='capture' to get a screenshot with numbered marks plus the #N element list; then act with element=<number> and the returned snapshot_id. For a short predictable sequence use action='batch' with `steps` (1-12 step objects); each step is authorized separately and the batch stops on refusal/failure by default. Background delivery is the default and does NOT steal your focus; a foreground escalation is explicit. State-changing actions attach a fresh screenshot of the result by default. A financial mutation is routed through the finance firewall.",
       "effect": null,
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "The action to perform. `capture` observes the desktop; the rest act on it.",
+            "description": "The action to perform. `capture` observes the desktop; the rest act on it. `batch` runs several predictable steps in one tool call.",
             "enum": [
               "capture",
               "click",
@@ -8990,7 +9319,8 @@
               "focus_app",
               "note",
               "done",
-              "fail"
+              "fail",
+              "batch"
             ],
             "type": "string"
           },
@@ -9155,6 +9485,26 @@
           "snapshot_id": {
             "description": "The snapshot_id the element number came from. Required with `element` so a stale handle is refused.",
             "type": "string"
+          },
+          "steps": {
+            "description": "For action='batch': ordered steps to run (1-12), each an object like {\"action\":\"type\",\"text\":\"hello\",\"element\":2,\"snapshot_id\":\"...\"}. Every step is authorized separately and the batch stops on the first refusal or failed step by default.",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "action": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "stop_on_failure": {
+            "description": "For action='batch': stop at the first refused/failed/uncertain step (default true).",
+            "type": "boolean"
           },
           "target": {
             "description": "A description of the target when no element number is available (grounded accessibility → OCR → vision).",
@@ -25705,7 +26055,7 @@
     },
     {
       "deprecated": false,
-      "description": "Draw a chart from the numbers you have. Give the chart's kind and its data — the engine does the rest. For a linear regression use `kind: \"regression\"` with `points: [{x, y}, …]`: the engine draws the points, fits the least-squares line and prints its R-squared. Use `kind: \"scene\"` with `panels` for anything composed (a violin/box plot, a ridgeline, an error-bar chart, a dual-axis chart). A chart is always labelled as worked out by Eclipse, never as a source. If the data is missing, ask for it — never invent a point.",
+      "description": "Draw a chart from the numbers you have. Give the chart's kind and its data — the engine does the rest (Plotly live figure + matplotlib PNG fallback). Simple kinds: line, area, bar, stackedBar, pie, donut, scatter, histogram, heatmap, candlestick, waterfall, radar, gauge, treemap, scene, regression. For a linear regression use `kind: \"regression\"` with `points: [{x, y}, …]`: the engine draws the points, fits the least-squares line and prints its R-squared. Use `kind: \"scene\"` with `panels` for composed marks: line, area, bar, scatter, band, rule, label, box, violin, histogram, errorbar, heatmap, pie, donut, candlestick, waterfall, ridge, stem, treemap, sunburst, funnel, sankey, scatter3d, surface, regression, icicle, funnelarea, venn, density, ecdf, histogram2d, contour, hexbin, splom, parcoords, gantt, streamgraph, image, isosurface, volume, choropleth, scattergeo, densitymap, quiver, barpolar, parcats, chord, network, carpet, ternary, mesh3d, kpi. A chart is always labelled as worked out by Eclipse, never as a source. If the data is missing, ask for it — never invent a point.",
       "effect": null,
       "inputSchema": {
         "additionalProperties": false,
@@ -25752,16 +26102,31 @@
             },
             "type": "array"
           },
+          "currency_symbol": {
+            "description": "The currency symbol for value_format=currency.",
+            "type": "string"
+          },
           "footnote": {
             "description": "A note under the chart (for example: 'what-if, not a forecast').",
             "type": "string"
+          },
+          "gauge_max": {
+            "description": "A gauge's maximum scale (100 by default).",
+            "type": "number"
           },
           "height": {
             "description": "The picture height in pixels (240-2400).",
             "type": "integer"
           },
+          "highlights": {
+            "description": "Shaded category spans: {start, end, color?, label?}.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
           "kind": {
-            "description": "What to draw: a line/area/bar/stackedBar trend, a pie/donut split, a scatter, a histogram, a heatmap, a candlestick chart, a waterfall, a radar profile or a treemap. Use `regression` with `points` (`[{x, y}, …]`) for a least-squares fit — the engine draws the points and the line and prints R². Use `scene` with `panels` for anything else composed: a box/violin plot, a ridgeline, an error-bar chart or a dual-axis chart.",
+            "description": "What to draw: line, area, bar, stackedBar, pie, donut, scatter, histogram, heatmap, candlestick, waterfall, radar, gauge, treemap, scene, regression, or `preset` with `preset: \"<id>\"` for any of the 135 Plotly chart recipes (fetched from `GET /charts/kinds` or `GET /charts/catalog`). Use `regression` with `points` (`[{x, y}, …]`) for a least-squares fit — the engine draws the points and the line and prints R². Use `scene` with `panels` for anything composed of marks: line, area, bar, scatter, band, rule, label, box, violin, histogram, errorbar, heatmap, pie, donut, candlestick, waterfall, ridge, stem, treemap, sunburst, funnel, sankey, scatter3d, surface, regression, icicle, funnelarea, venn, density, ecdf, histogram2d, contour, hexbin, splom, parcoords, gantt, streamgraph, image, isosurface, volume, choropleth, scattergeo, densitymap, quiver, barpolar, parcats, chord, network, carpet, ternary, mesh3d, kpi.",
             "enum": [
               "line",
               "area",
@@ -25775,9 +26140,11 @@
               "candlestick",
               "waterfall",
               "radar",
+              "gauge",
               "treemap",
               "scene",
-              "regression"
+              "regression",
+              "preset"
             ],
             "type": "string"
           },
@@ -25787,6 +26154,14 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "legend": {
+            "description": "Draw the legend for a multi-series chart.",
+            "type": "boolean"
+          },
+          "log_scale": {
+            "description": "Draw the value axis on a log scale.",
+            "type": "boolean"
           },
           "matrix": {
             "description": "The cells of a heatmap — rows of numbers.",
@@ -25837,6 +26212,16 @@
                       "color": {
                         "description": "#rrggbb.",
                         "type": "string"
+                      },
+                      "colors": {
+                        "description": "Per-item #rrggbb colours.",
+                        "items": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "type": "array"
                       },
                       "data": {
                         "description": "The same values under a series' name (an alias for `y`).",
@@ -25910,7 +26295,7 @@
                         "type": "string"
                       },
                       "labels": {
-                        "description": "The slice labels (a pie/donut).",
+                        "description": "Slice/node labels (pie/donut/treemap/sunburst/funnel/sankey).",
                         "items": {
                           "type": "string"
                         },
@@ -25927,7 +26312,7 @@
                         "type": "array"
                       },
                       "matrix": {
-                        "description": "The cells (a heatmap) or the OHLC rows (a candlestick).",
+                        "description": "The cells (a heatmap), OHLC rows (candlestick) or surface z grid.",
                         "items": {
                           "items": {
                             "type": "number"
@@ -25939,6 +26324,13 @@
                       "name": {
                         "description": "The series name (the legend).",
                         "type": "string"
+                      },
+                      "parents": {
+                        "description": "Hierarchy parents (treemap/sunburst; \"\" is root).",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
                       },
                       "rowLabels": {
                         "items": {
@@ -25956,6 +26348,13 @@
                         },
                         "type": "array"
                       },
+                      "sources": {
+                        "description": "Sankey link source node indices.",
+                        "items": {
+                          "type": "integer"
+                        },
+                        "type": "array"
+                      },
                       "stack": {
                         "description": "The stack the mark joins.",
                         "type": "string"
@@ -25967,6 +26366,13 @@
                           "dotted"
                         ],
                         "type": "string"
+                      },
+                      "targets": {
+                        "description": "Sankey link target node indices.",
+                        "items": {
+                          "type": "integer"
+                        },
+                        "type": "array"
                       },
                       "type": {
                         "description": "The primitive to draw.",
@@ -25995,7 +26401,34 @@
                           "sankey",
                           "scatter3d",
                           "surface",
-                          "regression"
+                          "regression",
+                          "icicle",
+                          "funnelarea",
+                          "venn",
+                          "density",
+                          "ecdf",
+                          "histogram2d",
+                          "contour",
+                          "hexbin",
+                          "splom",
+                          "parcoords",
+                          "gantt",
+                          "streamgraph",
+                          "image",
+                          "isosurface",
+                          "volume",
+                          "choropleth",
+                          "scattergeo",
+                          "densitymap",
+                          "quiver",
+                          "barpolar",
+                          "parcats",
+                          "chord",
+                          "network",
+                          "carpet",
+                          "ternary",
+                          "mesh3d",
+                          "kpi"
                         ],
                         "type": "string"
                       },
@@ -26016,6 +26449,13 @@
                             "number",
                             "null"
                           ]
+                        },
+                        "type": "array"
+                      },
+                      "weights": {
+                        "description": "Sankey link weights.",
+                        "items": {
+                          "type": "number"
                         },
                         "type": "array"
                       },
@@ -26058,6 +26498,16 @@
                           "right"
                         ],
                         "type": "string"
+                      },
+                      "z": {
+                        "description": "The third dimension (a scatter3d/surface mark).",
+                        "items": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "type": "array"
                       }
                     },
                     "required": [
@@ -26120,6 +26570,17 @@
                 "x",
                 "y"
               ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "preset": {
+            "description": "A Plotly chart catalogue recipe id (e.g. pareto, sankey, volcano-plot, yield-curve, ternary-plot). Use with `kind: \"preset\"`.",
+            "type": "string"
+          },
+          "reference_lines": {
+            "description": "Named horizontal lines: {label, value, color?, dashed?}.",
+            "items": {
               "type": "object"
             },
             "type": "array"
@@ -26199,14 +26660,45 @@
             ],
             "type": "string"
           },
+          "tiles": {
+            "description": "A treemap's tiles: name, value, optional color/label and nested children.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
           "title": {
             "description": "A short title.",
+            "type": "string"
+          },
+          "value": {
+            "description": "A gauge's reading.",
+            "type": "number"
+          },
+          "value_format": {
+            "description": "How the value axis is written.",
+            "enum": [
+              "percent",
+              "currency",
+              "compact",
+              "r",
+              "number"
+            ],
             "type": "string"
           },
           "values": {
             "description": "The values for a pie/donut chart, a waterfall or a radar chart.",
             "items": {
               "type": "number"
+            },
+            "type": "array"
+          },
+          "volume_data": {
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
             },
             "type": "array"
           },

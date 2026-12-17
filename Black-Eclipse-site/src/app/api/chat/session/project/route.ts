@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getWorkspaceRoots, listTrustedRoots } from "@/lib/harness/clients/code-client";
+import { getWorkspaceRoots, listTrustedRoots, selectTrustedRoot } from "@/lib/harness/clients/code-client";
 import { HarnessRuntimeUnavailable } from "@/lib/harness";
 import {
   readSessionProject,
@@ -71,6 +71,16 @@ export async function POST(request: Request) {
   }
   const root = roots.find((item) => item.id === rootId);
   if (!root) return bad("That folder is not approved for Eclipse.", 404);
+
+  // Sticky default: the project picked in a chat is also the global selection,
+  // so new chats and Builds start there. It runs first because it also touches
+  // lastUsedAt (the switcher's recents order). If this secondary write fails the
+  // chat binding below still stands; the old default simply remains.
+  try {
+    await selectTrustedRoot(root.id);
+  } catch {
+    /* non-fatal: the per-chat binding is the durable part */
+  }
 
   const project = await writeSessionProject(chatId, {
     workspaceRootId: root.id,
