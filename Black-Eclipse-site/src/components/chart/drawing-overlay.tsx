@@ -201,7 +201,29 @@ export function DrawingOverlay({ getChart, manager, controller, tool }: DrawingO
       case 'rectangle':
       case 'fibonacci':
       case 'measure':
+      case 'parallel-channel':
+      case 'fib-extension':
+      case 'square':
+      case 'circle':
+      case 'oval':
+      case 'triangle':
+      case 'free-triangle':
+      case 'parallelogram':
+      case 'octagon':
+      case 'diamond':
+      case 'pentagon':
+      case 'hexagon':
+      case 'star':
+      case 'cross':
+      case 'arrow-block':
+      case 'wedge':
+      case 'heart':
         return { ...base, start: points[0], end: p1 } as ChartDrawing;
+      case 'horizontal-ray':
+        return { ...base, start: points[0], end: { time: points[0].time, price: points[0].price } } as ChartDrawing;
+      case 'brush':
+      case 'highlighter':
+        return { ...base, start: points[0], end: p1, points: [points[0], p1] } as ChartDrawing;
       case 'horizontal':
         return { ...base, price: points[0].price } as ChartDrawing;
       case 'vertical':

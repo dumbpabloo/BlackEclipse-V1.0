@@ -8,6 +8,7 @@
 
 import type { ChartDrawing, ChartPoint } from '@/lib/chart/types';
 import type { CoordinateTransformer } from './coordinate';
+import { shapePolygon } from './shape-geometry';
 
 export interface RenderContext {
   ctx: CanvasRenderingContext2D;
@@ -147,9 +148,114 @@ export function drawDrawing(ctx: RenderContext, drawing: ChartDrawing): void {
       c.setLineDash([]);
       break;
     }
+    case 'horizontal-ray': {
+      const p = transform.marketToScreen(drawing.start);
+      if (!p) break;
+      c.beginPath();
+      c.moveTo(p.x, p.y);
+      c.lineTo(ctx.width, p.y);
+      c.stroke();
+      break;
+    }
+    case 'parallel-channel': {
+      const a = transform.marketToScreen(drawing.start);
+      const b = transform.marketToScreen(drawing.end);
+      if (!a || !b) break;
+      const slope = b.x !== a.x ? (b.y - a.y) / (b.x - a.x) : 0;
+      const offset = Math.min(80, Math.max(18, Math.abs(b.y - a.y) * 0.6)) * -1;
+      c.beginPath();
+      c.moveTo(a.x, a.y);
+      c.lineTo(ctx.width, a.y + (ctx.width - a.x) * (b.x !== a.x ? slope : 0));
+      c.moveTo(a.x, a.y + offset);
+      c.lineTo(ctx.width, a.y + offset + (ctx.width - a.x) * (b.x !== a.x ? slope : 0));
+      c.stroke();
+      c.globalAlpha = (drawing.style.opacity ?? 1) * 0.1;
+      c.beginPath();
+      c.moveTo(a.x, a.y);
+      c.lineTo(ctx.width, a.y + (ctx.width - a.x) * (b.x !== a.x ? slope : 0));
+      c.lineTo(ctx.width, a.y + offset + (ctx.width - a.x) * (b.x !== a.x ? slope : 0));
+      c.lineTo(a.x, a.y + offset);
+      c.closePath();
+      c.fill();
+      break;
+    }
+    case 'fib-extension': {
+      const a = transform.marketToScreen(drawing.start);
+      const b = transform.marketToScreen(drawing.end);
+      if (!a || !b) break;
+      const levels = drawing.levels ?? [0, 0.618, 1, 1.272, 1.618, 2, 2.618];
+      for (const level of levels) {
+        const y = a.y + (b.y - a.y) * level;
+        c.beginPath();
+        c.moveTo(a.x, y);
+        c.lineTo(ctx.width, y);
+        c.stroke();
+        c.font = '10px monospace';
+        c.fillStyle = color;
+        c.fillText(`${(level * 100).toFixed(1)}%`, 4, y - 2);
+      }
+      break;
+    }
+    case 'brush':
+    case 'highlighter': {
+      const pts = drawing.points.length > 1 ? drawing.points : [drawing.start, drawing.end];
+      c.lineWidth = drawing.type === 'highlighter' ? Math.max(8, width * 4) : width;
+      c.globalAlpha = drawing.type === 'highlighter' ? 0.35 : (drawing.style.opacity ?? 1);
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
+      c.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const s = transform.marketToScreen(pts[i]);
+        if (!s) continue;
+        if (i === 0) c.moveTo(s.x, s.y);
+        else c.lineTo(s.x, s.y);
+      }
+      c.stroke();
+      break;
+    }
+    case 'square':
+    case 'circle':
+    case 'oval':
+    case 'triangle':
+    case 'free-triangle':
+    case 'parallelogram':
+    case 'octagon':
+    case 'diamond':
+    case 'pentagon':
+    case 'hexagon':
+    case 'star':
+    case 'cross':
+    case 'arrow-block':
+    case 'wedge':
+    case 'heart': {
+      const a = transform.marketToScreen(drawing.start);
+      const b = transform.marketToScreen(drawing.end);
+      if (!a || !b) break;
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+      const rx = Math.abs(b.x - a.x) / 2;
+      const ry = Math.abs(b.y - a.y) / 2;
+      c.beginPath();
+      if (drawing.type === 'circle') c.arc(cx, cy, Math.min(rx, ry), 0, Math.PI * 2);
+      else if (drawing.type === 'oval') c.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+      else if (drawing.type === 'square') {
+        const side = Math.min(rx, ry) * 2;
+        c.rect(cx - side / 2, cy - side / 2, side, side);
+      } else {
+        const points = shapePolygon(drawing.type, cx, cy, rx, ry);
+        c.moveTo(points[0][0], points[0][1]);
+        for (let i = 1; i < points.length; i++) c.lineTo(points[i][0], points[i][1]);
+        c.closePath();
+      }
+      c.stroke();
+      break;
+    }
   }
   c.restore();
 }
+
+/** Shape outline points (re-exported from the shared geometry module). */
+export { shapePolygon } from './shape-geometry';
 
 /** Draw selection handles for a drawing. */
 export function drawHandles(ctx: RenderContext, drawing: ChartDrawing): void {
@@ -189,7 +295,30 @@ export function anchorPoints(drawing: ChartDrawing): ChartPoint[] {
     case 'long-position':
     case 'short-position':
       return [drawing.entry, drawing.stop, drawing.takeProfit];
+    case 'parallel-channel':
+    case 'fib-extension':
+    case 'square':
+    case 'circle':
+    case 'oval':
+    case 'triangle':
+    case 'free-triangle':
+    case 'parallelogram':
+    case 'octagon':
+    case 'diamond':
+    case 'pentagon':
+    case 'hexagon':
+    case 'star':
+    case 'cross':
+    case 'arrow-block':
+    case 'wedge':
+    case 'heart':
+    case 'horizontal-ray':
+      return [drawing.start, drawing.end];
+    case 'brush':
+    case 'highlighter':
+      return drawing.points.length > 0 ? drawing.points : [drawing.start, drawing.end];
   }
+  return [];
 }
 
 /** Hit-test a drawing at a screen point. Returns the drawing id or null. */
@@ -261,6 +390,47 @@ function hitDrawing(d: ChartDrawing, x: number, y: number, t: CoordinateTransfor
       if (!e || !s || !tp) return false;
       return Math.abs(y - e.y) <= tol || Math.abs(y - s.y) <= tol || Math.abs(y - tp.y) <= tol;
     }
+    case 'horizontal-ray': {
+      const p = t.marketToScreen(d.start);
+      return p ? Math.abs(y - p.y) <= tol && x >= p.x - tol : false;
+    }
+    case 'brush':
+    case 'highlighter': {
+      const pts = d.points.length > 1 ? d.points : [d.start, d.end];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = t.marketToScreen(pts[i]);
+        const b = t.marketToScreen(pts[i + 1]);
+        if (a && b && distToSegment(x, y, a, b) <= tol + 4) return true;
+      }
+      return false;
+    }
+    case 'parallel-channel':
+    case 'fib-extension':
+    case 'square':
+    case 'circle':
+    case 'oval':
+    case 'triangle':
+    case 'free-triangle':
+    case 'parallelogram':
+    case 'octagon':
+    case 'diamond':
+    case 'pentagon':
+    case 'hexagon':
+    case 'star':
+    case 'cross':
+    case 'arrow-block':
+    case 'wedge':
+    case 'heart': {
+      const a = t.marketToScreen(d.start);
+      const b = t.marketToScreen(d.end);
+      if (!a || !b) return false;
+      return (
+        x >= Math.min(a.x, b.x) - tol && x <= Math.max(a.x, b.x) + tol &&
+        y >= Math.min(a.y, b.y) - tol * 3 && y <= Math.max(a.y, b.y) + tol * 3
+      );
+    }
+    default:
+      return false;
   }
 }
 

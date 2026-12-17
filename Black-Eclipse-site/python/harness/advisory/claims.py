@@ -71,6 +71,19 @@ _SYMBOL_STOP = frozenset({
     "YTM", "OAS", "DV01", "BP", "BPS", "AUM", "ADV", "TV", "PV", "FV", "PMT",
     "APR", "APY", "LLM", "ML", "RAG", "ETL", "ROA", "ROI",
     "AUC", "ROC", "RMSE", "MAE", "MSE", "SHAP", "F1", "PR", "PNL", "KS",
+    # Accounting-method / FX vocabulary, not tickers: "buy FX FIFO LIFO" was
+    # flagged as a recommendation from a cost-basis explanation (QA B6).
+    "FIFO", "LIFO", "AVCO", "FX",
+    # Econometric test vocabulary, not tickers: "exit ADF" was flagged from a
+    # cointegration answer (QA C9).
+    "ADF", "KPSS", "EG", "PP", "VECM", "GARCH",
+})
+
+# A directive used as a noun ("entry/exit", "the second buy", "a sell-off")
+# is a report about mechanics, not an imperative recommendation.
+_NON_IMPERATIVE_PRECEDERS = frozenset({
+    "the", "a", "an", "this", "that", "these", "those", "second", "third",
+    "first", "next", "each", "any", "no", "one", "its", "their", "your",
 })
 
 # A number-only directive ("trim 5%") is advice only in a position context.
@@ -174,7 +187,21 @@ def extract_claims(answer: str) -> list[AdvisoryClaim]:
     for sentence in _sentences(_prose_only(answer)):
         if _is_table_row(sentence):
             continue
-        directive = _DIRECTIVE_RE.search(sentence)
+        directive = None
+        for candidate in _DIRECTIVE_RE.finditer(sentence):
+            start, end = candidate.span()
+            # "entry/exit", "take-profit", "buy/sell" are compound labels.
+            if (start > 0 and sentence[start - 1] in "/-") or (
+                end < len(sentence) and sentence[end] == "/"
+            ):
+                continue
+            before = re.findall(r"[A-Za-z']+", sentence[:start])
+            if before and before[-1].lower() in _NON_IMPERATIVE_PRECEDERS and (
+                candidate.group(1).lower() in ("buy", "sell", "add", "exit", "short", "run")
+            ):
+                continue
+            directive = candidate
+            break
         if directive is None:
             continue
         action = _DIRECTIVE_MAP[directive.group(1).lower()]

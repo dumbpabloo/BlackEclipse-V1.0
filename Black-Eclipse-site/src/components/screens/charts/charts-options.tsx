@@ -7,9 +7,10 @@
 // Never fabricates live OPRA flow: when no options-chain feed is connected,
 // analytics are explicitly labeled as derived from chart realized volatility.
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { PriceBar } from '@/lib/chart/types';
 import { cn } from '@/lib/utils';
+import type { OptionsChainPayload } from '@/lib/orderflow/options-free';
 
 interface ChartsOptionsPanelProps {
   symbol: string;
@@ -71,6 +72,51 @@ const EXPIRIES = [
 export function ChartsOptionsPanel({ symbol, spot, currency, bars }: ChartsOptionsPanelProps) {
   const [expiryDays, setExpiryDays] = useState(30);
   const [ivOffsetPct, setIvOffsetPct] = useState(0);
+  const [chainData, setChainData] = useState<OptionsChainPayload | null>(null);
+  const [chainExpiry, setChainExpiry] = useState<string | null>(null);
+
+  // Free options chain + flow: Deribit public REST for crypto, CBOE public
+  // delayed quotes for US equities. Failures stay explicitly unavailable.
+  useEffect(() => {
+    let cancelled = false;
+    setChainData(null);
+    setChainExpiry(null);
+    fetch(`/api/orderflow/options?symbol=${encodeURIComponent(symbol)}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((data: OptionsChainPayload) => {
+        if (cancelled) return;
+        setChainData(data);
+        setChainExpiry(data.expiries[0] ?? null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setChainData({
+          available: false,
+          source: 'none',
+          underlying: symbol,
+          currency,
+          spot: null,
+          expiries: [],
+          chain: [],
+          flow: [],
+          reason: err instanceof Error ? err.message : 'options feed unavailable',
+        });
+      });
+    return () => { cancelled = true; };
+  }, [symbol, currency]);
+
+  const chainRows = useMemo(() => {
+    if (!chainData?.available) return [];
+    const expiry = chainExpiry ?? chainData.expiries[0] ?? null;
+    const ref = chainData.spot ?? spot ?? null;
+    return chainData.chain
+      .filter((row) => row.expiry === expiry)
+      .filter((row) => (ref == null ? true : row.strike >= ref * 0.7 && row.strike <= ref * 1.3))
+      .slice(0, 80);
+  }, [chainData, chainExpiry, spot]);
+  const liveLabel = chainData?.available
+    ? chainData.source === 'deribit-public' ? 'Deribit live' : 'CBOE delayed'
+    : null;
 
   const hv = useMemo(() => {
     const hv10 = calcRealizedVol(bars, 10);
@@ -106,12 +152,93 @@ export function ChartsOptionsPanel({ symbol, spot, currency, bars }: ChartsOptio
     <div className="glass-card flex h-full min-h-0 flex-col overflow-hidden border border-[var(--ct-line)]">
       <div className="flex shrink-0 items-center justify-between border-b border-[var(--ct-line)] px-2 py-1.5">
         <span className="text-[10px] font-semibold text-[var(--ct-text)]">Options &amp; Vol · {symbol}</span>
-        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-medium text-amber-300">
-          HV-Derived
+        <span className={cn(
+          'rounded px-1.5 py-0.5 text-[9px] font-medium',
+          liveLabel ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300',
+        )}>
+          {liveLabel ?? 'HV-Derived'}
         </span>
       </div>
 
       <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-2 text-[10px]">
+        {/* Free live options chain + flow (Deribit public / CBOE delayed) */}
+        {liveLabel && chainData?.available ? (
+          <div className="space-y-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] p-1.5" data-options-chain>
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[9px] font-semibold text-emerald-300">
+                {chainData.source === 'deribit-public' ? 'Live chain' : 'Delayed chain'} · {chainData.underlying}
+              </span>
+              <select
+                aria-label="Options expiry"
+                value={chainExpiry ?? ''}
+                onChange={(e) => setChainExpiry(e.target.value)}
+                className="rounded border border-white/10 bg-background/60 px-1 py-0.5 font-mono text-[9px] text-[var(--ct-text)] outline-none"
+              >
+                {chainData.expiries.map((expiry) => (
+                  <option key={expiry} value={expiry}>{expiry}</option>
+                ))}
+              </select>
+            </div>
+            <div className="max-h-40 overflow-y-auto rounded border border-white/[0.06]">
+              <table className="w-full text-right font-mono text-[9px]">
+                <thead className="sticky top-0 bg-white/[0.04] text-[var(--ct-dim)]">
+                  <tr>
+                    <th className="px-1 py-0.5 text-left">Type</th>
+                    <th className="px-1 py-0.5">Strike</th>
+                    <th className="px-1 py-0.5">Bid</th>
+                    <th className="px-1 py-0.5">Ask</th>
+                    <th className="px-1 py-0.5">Mark</th>
+                    <th className="px-1 py-0.5">IV</th>
+                    <th className="px-1 py-0.5">OI</th>
+                    <th className="px-1 py-0.5">Vol</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.04]">
+                  {chainRows.map((row) => (
+                    <tr key={row.contract}>
+                      <td className={cn('px-1 py-0.5 text-left', row.type === 'call' ? 'text-emerald-400' : 'text-rose-400')}>
+                        {row.type === 'call' ? 'C' : 'P'}
+                      </td>
+                      <td className="px-1 py-0.5 text-[var(--ct-text)]">{row.strike}</td>
+                      <td className="px-1 py-0.5">{row.bid != null ? row.bid.toFixed(4) : '—'}</td>
+                      <td className="px-1 py-0.5">{row.ask != null ? row.ask.toFixed(4) : '—'}</td>
+                      <td className="px-1 py-0.5">{row.mark != null ? row.mark.toFixed(4) : '—'}</td>
+                      <td className="px-1 py-0.5 text-amber-300">{row.iv != null ? `${(row.iv * 100).toFixed(1)}%` : '—'}</td>
+                      <td className="px-1 py-0.5">{row.openInterest != null ? Math.round(row.openInterest) : '—'}</td>
+                      <td className="px-1 py-0.5">{row.volume != null ? Math.round(row.volume) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {chainData.flow.length > 0 && (
+              <div>
+                <div className="mb-0.5 text-[9px] text-[var(--ct-dim)]">Option flow · last {Math.min(chainData.flow.length, 12)} prints</div>
+                <div className="max-h-28 space-y-0.5 overflow-y-auto font-mono text-[9px]">
+                  {chainData.flow.slice(0, 12).map((trade, i) => (
+                    <div key={`${trade.ts}-${i}`} className="flex items-center justify-between gap-1 rounded bg-white/[0.02] px-1 py-0.5">
+                      <span className={cn(trade.side === 'buy' ? 'text-emerald-400' : trade.side === 'sell' ? 'text-rose-400' : 'text-[var(--ct-dim)]')}>
+                        {trade.side === 'buy' ? 'B' : trade.side === 'sell' ? 'S' : '·'}
+                      </span>
+                      <span className="flex-1 truncate text-[var(--ct-text)]">
+                        {trade.strike} {trade.type === 'call' ? 'C' : 'P'} {trade.expiry.slice(5)}
+                      </span>
+                      <span>{trade.price.toFixed(4)}</span>
+                      <span className="text-[var(--ct-dim)]">×{trade.qty}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-lg border border-white/[0.06] px-2 py-1 text-[9px] leading-relaxed text-[var(--ct-dim)]" data-options-chain-unavailable>
+            {chainData && !chainData.available
+              ? `Options feed unavailable: ${chainData.reason ?? 'no source responded'}`
+              : 'Loading free options chain (Deribit public / CBOE delayed)…'}
+          </div>
+        )}
+
         {/* Realized Volatility Strip */}
         <div className="grid grid-cols-3 gap-1">
           {[
@@ -218,7 +345,8 @@ export function ChartsOptionsPanel({ symbol, spot, currency, bars }: ChartsOptio
         )}
 
         <p className="text-[9px] leading-relaxed text-[var(--ct-dim)]">
-          Live OPRA options flow is not connected. Surface &amp; Greeks are calculated deterministically from {symbol}&apos;s real chart volatility.
+          Surface &amp; Greeks below are calculated deterministically from {symbol}&apos;s real chart volatility
+          {liveLabel ? `; the chain/flow above comes from ${liveLabel}.` : '. Live options chain is not available for this symbol.'}
         </p>
       </div>
     </div>

@@ -18,6 +18,8 @@ describe('DOM panel', () => {
     expect(html).toContain('100.50');
     expect(html).toContain('no book');
     expect(html).toContain('Spread');
+    expect(html).toContain('DEMO PAPER');
+    expect(html).toContain('Paper Buy');
   });
 
   it('says when there are no prints instead of inventing rows', () => {

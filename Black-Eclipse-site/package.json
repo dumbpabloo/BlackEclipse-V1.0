@@ -63,6 +63,7 @@
     "verify": "node scripts/verify.js",
     "test:py": "node scripts/test-python.js",
     "memory:prune": "node scripts/prune-agent-memory.js",
+    "orderflow:retention": "tsx scripts/orderflow-retention.ts",
     "bots:headless": "node scripts/bots-headless.js",
     "test:quant-bench": "node scripts/quant-bench.js",
     "rotate:changelog": "node scripts/rotate-changelog.js",

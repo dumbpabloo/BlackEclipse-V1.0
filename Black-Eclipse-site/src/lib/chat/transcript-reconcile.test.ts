@@ -142,6 +142,20 @@ describe("reconcileStuckTranscripts", () => {
     expect(healed[0].messages[1].content).toBe("The answer.");
   });
 
+  it("heals an old pending turn from the session-scoped run list when the recent window misses it", async () => {
+    vi.mocked(listRunsFromRuntime).mockImplementation(async (limit?: number, sessionId?: string) => {
+      if (sessionId === "chat_old") return [run({ id: "run_old", sessionId: "chat_old" })];
+      return limit === 50 ? [] : [];
+    });
+    const healed = await reconcileStuckTranscripts([
+      transcript("chat_old", [user(String(NOW - 1_000))]),
+    ]);
+    expect(listRunsFromRuntime).toHaveBeenCalledWith(200, "chat_old");
+    expect(healed[0].messages).toHaveLength(2);
+    expect(healed[0].messages[1].content).toBe("The answer.");
+    expect(writeTranscript).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves a conversation alone when no run proves an answer", async () => {
     vi.mocked(listRunsFromRuntime).mockResolvedValue([run({ status: "failed", output: null })]);
     const conversations = [transcript("chat_1", [user(), placeholder()])];

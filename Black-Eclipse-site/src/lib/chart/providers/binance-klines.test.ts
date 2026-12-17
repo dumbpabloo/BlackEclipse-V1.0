@@ -29,6 +29,8 @@ describe('binanceInterval', () => {
     expect(binanceInterval('60m')).toBe('1h');
     expect(binanceInterval('1D')).toBe('1d');
     expect(binanceInterval('1W')).toBe('1w');
+    expect(binanceInterval('1s')).toBe('1s');
+    expect(binanceInterval('2m')).toBeNull();
     expect(binanceInterval('nope')).toBeNull();
   });
 });

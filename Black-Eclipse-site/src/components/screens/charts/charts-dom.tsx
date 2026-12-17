@@ -9,11 +9,15 @@
 // streams one, the latest book from /api/orderflow/depth. A missing book says
 // so; it is never synthesised from trades.
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import type { StoredTrade } from '@/lib/orderflow/footprints';
-import { buildLadder, buildTape, summarizeFlow } from '@/lib/orderflow/tape';
+import { buildLadder, buildTape, summarizeFlow, type TapeRow } from '@/lib/orderflow/tape';
 import type { DepthFeed } from './charts-orderflow';
+import {
+  createPaperAccount, executePaperOrder, loadPaperAccount, paperEquity, paperPositionPnl,
+  savePaperAccount, type PaperAccount, type PaperSide,
+} from '@/lib/trading/paper-account';
 
 const ROW = 'h-4'; // 16px rows, like the terminal
 const HEAD = 'h-[18px]';
@@ -54,6 +58,11 @@ export interface DomPanelProps {
 export function DomPanel({ symbol, timeframe, trades, depth, loading = false, onStudies }: DomPanelProps) {
   const ladder = useMemo(() => buildLadder(trades), [trades]);
   const flow = useMemo(() => summarizeFlow(trades), [trades]);
+  const [paper, setPaper] = useState<PaperAccount>(() => createPaperAccount());
+  const [paperSide, setPaperSide] = useState<PaperSide>('buy');
+  const [paperQty, setPaperQty] = useState('0.01');
+  const [paperMsg, setPaperMsg] = useState<string | null>(null);
+  useEffect(() => { setPaper(loadPaperAccount()); }, []);
 
   const rows = useMemo(() => {
     const step = ladder.step > 0 ? ladder.step : 0.01;
@@ -99,6 +108,21 @@ export function DomPanel({ symbol, timeframe, trades, depth, loading = false, on
   const bestBid = depth?.bids?.length ? Math.max(...depth.bids.map((l) => l.price)) : null;
   const bestAsk = depth?.asks?.length ? Math.min(...depth.asks.map((l) => l.price)) : null;
   const range = rows.length ? { low: rows[rows.length - 1].price, high: rows[0].price } : null;
+  const paperMark = paperSide === 'buy' ? (bestAsk ?? lastPrice) : (bestBid ?? lastPrice);
+  const paperPosition = paperPositionPnl(paper, symbol, lastPrice);
+  const paperValue = paperEquity(paper, lastPrice != null ? { [symbol.toUpperCase()]: lastPrice } : {});
+  const executePaper = () => {
+    const result = executePaperOrder(paper, {
+      symbol, side: paperSide, qty: Number(paperQty), price: paperMark ?? Number.NaN,
+    });
+    if (result.error || !result.order) {
+      setPaperMsg(result.error ?? 'Paper order rejected');
+      return;
+    }
+    setPaper(result.account);
+    savePaperAccount(result.account);
+    setPaperMsg(`Paper ${result.order.side} ${result.order.qty} ${symbol} @ ${fmtPrice(result.order.price)} (simulated)`);
+  };
 
   return (
     <section className="flex h-full min-h-0 flex-col border-b border-[var(--ct-line)] bg-transparent" aria-label="Depth of market">
@@ -108,6 +132,69 @@ export function DomPanel({ symbol, timeframe, trades, depth, loading = false, on
         <span className="flex-1" />
         {!depth?.available && <span className="text-[10px] text-[var(--ct-dim)]" title="The venue stores no book snapshot; only traded volume is shown">no book</span>}
         <button type="button" onClick={onStudies} className="px-1 text-[10px] tracking-wide text-[var(--ct-dim)] hover:text-[var(--ct-text)]">studies</button>
+      </div>
+
+      {/* Demo paper-trading ticket: simulated fills at the live book, no broker. */}
+      <div className="shrink-0 border-b border-[var(--ct-line)] px-1.5 py-1" data-paper-ticket>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[9px] text-[var(--ct-dim)]">
+          <span className="rounded bg-amber-500/15 px-1 py-0.5 font-medium text-amber-300">DEMO PAPER</span>
+          <span>Cash {fmtPrice(paper.cash)}</span>
+          <span>Pos {paperPosition.qty > 0 ? `${paperPosition.qty} @ ${fmtPrice(paperPosition.avgPrice)}` : '—'}</span>
+          {paperPosition.pnl != null && (
+            <span className={paperPosition.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+              {paperPosition.pnl >= 0 ? '+' : ''}{fmtPrice(paperPosition.pnl)}
+            </span>
+          )}
+          <span>Eq {fmtPrice(paperValue)}</span>
+        </div>
+        <div className="mt-1 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setPaperSide('buy')}
+            aria-pressed={paperSide === 'buy'}
+            className={cn(
+              'rounded px-1.5 py-0.5 text-[9px] font-semibold transition-colors',
+              paperSide === 'buy' ? 'bg-emerald-500/20 text-emerald-300' : 'text-[var(--ct-dim)] hover:text-[var(--ct-text)]',
+            )}
+          >
+            Buy
+          </button>
+          <button
+            type="button"
+            onClick={() => setPaperSide('sell')}
+            aria-pressed={paperSide === 'sell'}
+            className={cn(
+              'rounded px-1.5 py-0.5 text-[9px] font-semibold transition-colors',
+              paperSide === 'sell' ? 'bg-rose-500/20 text-rose-300' : 'text-[var(--ct-dim)] hover:text-[var(--ct-text)]',
+            )}
+          >
+            Sell
+          </button>
+          <input
+            aria-label="Paper quantity"
+            type="number"
+            min="0"
+            step="0.001"
+            value={paperQty}
+            onChange={(event) => setPaperQty(event.target.value)}
+            className="w-14 rounded border border-white/10 bg-background/60 px-1 py-0.5 font-mono text-[9px] text-[var(--ct-text)] outline-none focus:border-white/25"
+          />
+          <button
+            type="button"
+            onClick={executePaper}
+            disabled={paperMark == null}
+            title={paperMark == null ? 'Waiting for a live price' : `Paper ${paperSide} at ${fmtPrice(paperMark)} (simulated)`}
+            className={cn(
+              'rounded border border-white/10 px-1.5 py-0.5 text-[9px] font-medium transition-colors disabled:opacity-40',
+              paperSide === 'buy' ? 'text-emerald-300 hover:bg-emerald-500/15' : 'text-rose-300 hover:bg-rose-500/15',
+            )}
+          >
+            Paper {paperSide === 'buy' ? 'Buy' : 'Sell'}
+          </button>
+          <span className="min-w-0 flex-1 truncate text-[9px] text-[var(--ct-dim)]" title={paperMsg ?? undefined}>
+            {paperMsg ?? 'simulated fill at live book · no broker'}
+          </span>
+        </div>
       </div>
 
       <div className={cn('grid shrink-0 items-center border-b border-[var(--ct-line)] px-1 text-[10px] tracking-wide text-[var(--ct-dim)]', HEAD)}
@@ -170,15 +257,54 @@ export interface TapePanelProps {
 }
 
 export function TapePanel({ symbol, trades }: TapePanelProps) {
-  const rows = useMemo(() => buildTape(trades, 200), [trades]);
+  const [paused, setPaused] = useState(false);
+  const [sideFilter, setSideFilter] = useState<'all' | 'buy' | 'sell'>('all');
+  const [minTier, setMinTier] = useState(0);
+  const frozenRef = useRef<TapeRow[] | null>(null);
+  const liveRows = useMemo(() => buildTape(trades, 200), [trades]);
+  // Pausing freezes the visible window; resuming returns to the live buffer.
+  if (paused && frozenRef.current === null) frozenRef.current = liveRows.slice();
+  if (!paused && frozenRef.current !== null) frozenRef.current = null;
+  const baseRows = paused && frozenRef.current ? frozenRef.current : liveRows;
+  const minNotional = [0, 10_000, 100_000, 1_000_000][minTier] ?? 0;
+  const rows = useMemo(
+    () => baseRows.filter((row) => (sideFilter === 'all' || row.side === sideFilter) && row.notional >= minNotional),
+    [baseRows, sideFilter, minNotional]
+  );
   const maxNotional = rows.reduce((m, r) => Math.max(m, r.notional), 0);
+  const filterLabel = minNotional === 0 ? 'Min $' : minNotional >= 1_000_000 ? 'Min $1M' : `Min $${minNotional / 1000}k`;
   return (
     <section className="flex h-full min-h-0 flex-col bg-transparent" aria-label="Time and sales">
       <div className="flex h-[22px] shrink-0 items-center gap-1 border-b border-[var(--ct-line)] px-1.5">
         <span className="font-mono text-[10px] font-medium text-[var(--ct-text)]">{symbol}</span>
         <span className="text-[10px] tracking-wide text-[var(--ct-dim)]">tape</span>
         <span className="flex-1" />
-        <span className="font-mono text-[10px] text-[var(--ct-dim)]">{rows.length ? `${rows.length} prints` : '—'}</span>
+        <button
+          type="button"
+          onClick={() => setPaused((p) => !p)}
+          aria-pressed={paused}
+          title={paused ? 'Resume live tape' : 'Pause tape'}
+          className={cn('rounded px-1 text-[9px]', paused ? 'bg-amber-500/20 text-amber-300' : 'text-[var(--ct-dim)] hover:text-[var(--ct-text)]')}
+        >
+          {paused ? 'Paused' : 'Live'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSideFilter((s) => (s === 'all' ? 'buy' : s === 'buy' ? 'sell' : 'all'))}
+          title="Filter by aggressor side"
+          className="rounded px-1 text-[9px] text-[var(--ct-dim)] hover:text-[var(--ct-text)]"
+        >
+          {sideFilter === 'all' ? 'All' : sideFilter === 'buy' ? 'Buy' : 'Sell'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMinTier((tier) => (tier + 1) % 4)}
+          title="Minimum print notional filter"
+          className="rounded px-1 text-[9px] text-[var(--ct-dim)] hover:text-[var(--ct-text)]"
+        >
+          {filterLabel}
+        </button>
+        <span className="font-mono text-[10px] text-[var(--ct-dim)]">{rows.length ? `${rows.length} prints` : '-'}</span>
       </div>
       <div className={cn('grid shrink-0 grid-cols-[1fr_1fr_.8fr] items-center border-b border-[var(--ct-line)] px-1 text-[10px] tracking-wide text-[var(--ct-dim)]', HEAD)}>
         <span>Time</span>
@@ -187,7 +313,9 @@ export function TapePanel({ symbol, trades }: TapePanelProps) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {rows.length === 0 ? (
-          <p className="px-2 py-3 text-[10px] text-[var(--ct-dim)]">Waiting for the next print.</p>
+          <p className="px-2 py-3 text-[10px] text-[var(--ct-dim)]">
+            {baseRows.length === 0 ? 'Waiting for the next print.' : 'No prints match the tape filter.'}
+          </p>
         ) : rows.map((row, i) => {
           const tier = maxNotional > 0 ? row.notional / maxNotional : 0;
           return (

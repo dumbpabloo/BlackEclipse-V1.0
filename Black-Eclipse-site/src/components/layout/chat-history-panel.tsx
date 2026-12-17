@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmDialog } from '@/lib/ui/confirm-dialog';
+import { isRowDragMove, rowDragOutcome } from '@/lib/ui/row-drag';
 import {
   Check,
   ChevronDown,
@@ -272,9 +273,8 @@ export function ChatHistoryPanel({
       const st = dragRef.current;
       if (!st) return;
       if (!st.active) {
-        if (Math.hypot(ev.clientX - st.startX, ev.clientY - st.startY) < 6) return;
+        if (!isRowDragMove(st.startX, st.startY, ev.clientX, ev.clientY)) return;
         st.active = true;
-        didDragRef.current = true;
         document.body.style.userSelect = 'none';
       }
       setGhost({ x: ev.clientX, y: ev.clientY, label: st.label });
@@ -292,8 +292,14 @@ export function ChatHistoryPanel({
       const key = el?.closest('[data-droppable]')?.getAttribute('data-drop-key') ?? null;
       setGhost(null);
       setDropKey(null);
-      if (st?.active && key) performDrop(st.kind, st.id, key);
-      setTimeout(() => { didDragRef.current = false; }, 0);
+      const outcome = rowDragOutcome(Boolean(st?.active), key);
+      if (outcome.drop && st) performDrop(st.kind, st.id, key as string);
+      // Suppress the follow-up click ONLY after a real drop; a pointer move that
+      // released over nothing must not swallow the row click (QA O3).
+      if (outcome.suppressClick) {
+        didDragRef.current = true;
+        setTimeout(() => { didDragRef.current = false; }, 0);
+      }
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', finish);

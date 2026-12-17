@@ -9,8 +9,9 @@ last-verified: 2026-12-16
 How the suite in `docs/qa-adversarial-prompts.md` is run **inside the Eclipse
 desktop app**, how each output is judged, and how every failure becomes a fix
 with a regression test. Companion docs: `docs/qa-adversarial-prompts.md` (the
-prompts + **Break if** bars), `docs/environments.md` (desktop channels),
-`docs/chat-ui-audit.md` (chat persistence / transcript reconcile).
+prompts + **Break if** bars), `docs/qa-adversarial-postmortem.md` (every issue
+found, root cause and ordered fix plan), `docs/environments.md` (desktop
+channels), `docs/chat-ui-audit.md` (chat persistence / transcript reconcile).
 
 ## 1. What "run the QA" means
 

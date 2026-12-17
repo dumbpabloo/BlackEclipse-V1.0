@@ -192,6 +192,10 @@ class ModelSettings(BaseModel):
     # header so the gateway receives the credential exactly as it expects.
     api_key_header: Optional[str] = None
     api_key_prefix: Optional[str] = None
+    # Extra non-secret request headers for a named custom connection (e.g. a
+    # gateway session header such as `x-opencode-session`). Header names are
+    # normalised; Authorization/host/cookie are rejected on the TS side.
+    extra_headers: Optional[dict[str, str]] = None
     # Stable per-conversation id for gateways that require one (OpenCode Go's
     # `x-opencode-session`). Absent = a process-stable fallback id.
     session_id: Optional[str] = None

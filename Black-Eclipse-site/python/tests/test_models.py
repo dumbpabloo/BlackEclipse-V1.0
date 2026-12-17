@@ -41,6 +41,20 @@ def test_unknown_provider_raises():
         models.build_chat_model(ModelSettings(provider="does-not-exist", model="x"))
 
 
+def test_extra_headers_reach_the_openai_client_but_never_override_auth():
+    # Named custom connections can carry extra headers (e.g. OpenCode's
+    # x-opencode-session) so a second account can be added as a connection.
+    settings = ModelSettings(
+        provider="custom", model="m", api_key="k", base_url="https://example.test/v1",
+        extra_headers={"x-opencode-session": "sess-1", "X-Tenant": "qa", "authorization": "evil"},
+    )
+    model = models.build_chat_model(settings)
+    headers = {str(k).lower(): v for k, v in (model.default_headers or {}).items()}
+    assert headers.get("x-opencode-session") == "sess-1"
+    assert headers.get("x-tenant") == "qa"
+    assert headers.get("authorization") != "evil"
+
+
 def test_missing_key_raises_for_remote_provider():
     with pytest.raises(ValueError):
         models.build_chat_model(ModelSettings(provider="openai", model="gpt-4o-mini", api_key=None))

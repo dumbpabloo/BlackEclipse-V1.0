@@ -53,6 +53,7 @@ const AlertNotificationsPanel = dynamic(() => import("./alert-notifications-sett
 const AnalyticsSettingsPanel = dynamic(() => import("./analytics-settings").then((m) => m.AnalyticsSettingsPanel), { ssr: false, loading: PanelFallback });
 const SidebarSettingsPanel = dynamic(() => import("./sidebar-settings").then((m) => m.SidebarSettingsPanel), { ssr: false, loading: PanelFallback });
 const DataSourcesPanel = dynamic(() => import("./data-sources-panel").then((m) => m.DataSourcesPanel), { ssr: false, loading: PanelFallback });
+const ChartsDataConnectionsPanel = dynamic(() => import("./charts-data-connections").then((m) => m.ChartsDataConnectionsPanel), { ssr: false, loading: PanelFallback });
 const SetupDangerZone = dynamic(() => import("./setup-danger-zone").then((m) => m.SetupDangerZone), { ssr: false, loading: PanelFallback });
 const FeaturePacksSettings = dynamic(() => import("@/components/settings/feature-packs-settings").then((m) => m.FeaturePacksSettings), { ssr: false, loading: PanelFallback });
 const FinancialDataConsole = dynamic(() => import("./financial-data-console").then((m) => m.FinancialDataConsole), { ssr: false, loading: PanelFallback });
@@ -82,7 +83,7 @@ const UpdatesSettingsPanel = dynamic(() => import("./updates-settings").then((m)
 // ─── Types ──────────────────────────────────────────────────────────────
 
 /** Tabs inside Settings › Market Data. */
-type MarketSettingsTab = "coverage" | "providers" | "routing" | "sources";
+type MarketSettingsTab = "coverage" | "providers" | "routing" | "sources" | "orderflow";
 
 // Matches the Python runtime's `PROVIDER_CATALOG` ids exactly, so provider-
 // specific construction (Anthropic, Google, Mistral, Groq) is honoured instead
@@ -982,6 +983,7 @@ export function Settings({
                     { id: "providers", label: "Providers", icon: Plug },
                     { id: "routing", label: "Routing", icon: Activity },
                     { id: "sources", label: "Custom sources", icon: Database },
+                    { id: "orderflow", label: "Charts & Orderflow", icon: Activity },
                   ]}
                   activeId={marketTab}
                   onChange={(id) => setMarketTab(id as MarketSettingsTab)}
@@ -1105,6 +1107,16 @@ export function Settings({
                     description="Your own REST connectors plus reviewed presets such as London Strategic Edge. A source installed here feeds datasets; it does not write JDDS prices."
                   >
                     <DataSourcesPanel />
+                  </SubSection>
+                )}
+
+                {marketTab === "orderflow" && (
+                  <SubSection
+                    icon={Activity}
+                    title="Charts & Orderflow data connections"
+                    description="Free, no-key public sources powering the Charts page: live crypto venues, Deribit/CBOE options, Coinbase L3 full book and chart OHLCV feeds. Test each connection live here."
+                  >
+                    <ChartsDataConnectionsPanel />
                   </SubSection>
                 )}
               </div>

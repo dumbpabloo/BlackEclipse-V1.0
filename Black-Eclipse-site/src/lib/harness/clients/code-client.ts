@@ -678,6 +678,8 @@ export interface TrustedRoot {
   createdAt: string;
   lastUsedAt: string | null;
   selected: boolean;
+  /** Optional artwork when the runtime can resolve a project favicon. */
+  faviconUrl?: string | null;
 }
 
 export async function browseFolders(path?: string): Promise<BrowseResult> {
@@ -754,6 +756,31 @@ export async function renameTrustedRoot(rootId: string, label: string): Promise<
     { method: "PATCH", body: JSON.stringify({ label }) },
   );
   return body.root;
+}
+
+/** Read-only git state for one project (`__default__` = the fallback folder). */
+export interface ProjectGitState {
+  available: boolean;
+  branch: string | null;
+  dirty: boolean;
+  /** Real count of changed/untracked files (bounded by the runtime probe). */
+  changes: number;
+  reason?: string | null;
+}
+
+export async function getProjectGit(rootId: string): Promise<ProjectGitState> {
+  const body = await request<ProjectGitState & { success?: boolean }>(
+    `/workspace/roots/${encodeURIComponent(rootId)}/git`,
+    { method: "GET", timeoutMs: 20_000 },
+  );
+  const changes = Number(body.changes);
+  return {
+    available: Boolean(body.available),
+    branch: body.available && typeof body.branch === "string" ? body.branch : null,
+    dirty: Boolean(body.available && body.dirty),
+    changes: body.available && Number.isFinite(changes) && changes > 0 ? Math.floor(changes) : 0,
+    reason: typeof body.reason === "string" ? body.reason : null,
+  };
 }
 
 // ─── Editor: file tree + read + write ───────────────────────────────────────

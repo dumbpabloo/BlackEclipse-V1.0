@@ -62,6 +62,17 @@ _RATE_HINTS = (
     "drawdown", "volatility", "cagr", "wacc",
 )
 
+# Metrics conventionally quoted as a positive magnitude while the computation
+# stores a signed value (max drawdown is -0.3571, prose says "35.71% drawdown").
+_MAGNITUDE_HINTS = ("drawdown",)
+
+# Generic OHLC bar-field labels. Their names are ordinary words ("open",
+# "high", "low", "close", "volume") that appear in almost any market prose
+# ("next-open fills", "low-before-high sessions"). Using them as substring
+# metric triggers produced a false "Data caveat: open: the stated value does
+# not match the retrieved figure" on a correct answer (QA C6).
+_GENERIC_BAR_LABELS = frozenset({"open", "high", "low", "close", "volume", "adj close"})
+
 # Relative tolerance for "the answer states the retrieved figure". A source may
 # round (383.3 vs 383.29); 2% is inside that and far outside a different figure.
 _VALUE_TOLERANCE = 0.02
@@ -143,6 +154,20 @@ def _computed_facts(analyses: Optional[dict[str, Any]]) -> Optional[dict[str, An
     return {"facts": facts} if facts else None
 
 
+_FENCED_BLOCK_RE = re.compile(r"```.*?```", re.DOTALL)
+
+
+def _strip_fenced_blocks(text: str) -> str:
+    """Drop fenced render/code blocks before reading prose claims.
+
+    A structured render payload (```eclipse-response JSON with table row labels
+    such as "Par-plus-premium (spread over par)") is not a prose claim about a
+    metric; scanning it matched the word "spread" against an unrelated computed
+    output key `spread: 0.0` and appended a false caveat (QA O9).
+    """
+    return _FENCED_BLOCK_RE.sub(" ", text or "")
+
+
 def _value_mismatches(
     answer: str, analysis: dict[str, Any], *, source: str = "retrieved figure",
 ) -> list[str]:
@@ -154,6 +179,7 @@ def _value_mismatches(
     12%") is not compared against a level fact. One matching quantity is enough:
     the prose may legitimately carry derived values beside the retrieved level.
     """
+    answer = _strip_fenced_blocks(answer)
     expected: dict[str, list[float]] = {}
     labels: dict[str, str] = {}
     for fact in analysis.get("facts") or []:
@@ -161,7 +187,12 @@ def _value_mismatches(
             continue
         metric = str(fact.get("metric") or "").strip()
         numbers = _fact_quantities(fact.get("value"))
-        if not metric or not numbers:
+        # A one-character output key (e.g. a sandbox record's `n` count) cannot
+        # be tied to prose reliably — `_metric_named("n")` would match almost
+        # any sentence and emit a false "does not match the computed result".
+        if len(metric.replace("_", "").replace("-", "").strip()) < 2 or not numbers:
+            continue
+        if metric.replace("_", " ").replace("-", " ").strip().lower() in _GENERIC_BAR_LABELS:
             continue
         key = metric.lower()
         expected.setdefault(key, []).extend(q.value for q in numbers)
@@ -185,10 +216,14 @@ def _value_mismatches(
                 continue  # only a percentage change; not a level assertion
             # A rate/margin may be written as a percentage (60) or a decimal
             # (0.60). Both are the same figure; flagging the decimal form would
-            # be a false correction.
+            # be a false correction. A drawdown is conventionally reported as a
+            # positive magnitude ("a 35.71% drawdown") while the computation may
+            # store -0.3571, so compare magnitudes for those metrics.
+            magnitude_only = any(hint in label.lower() for hint in _MAGNITUDE_HINTS)
             if any(
                 _close(stated, expected_value)
                 or (rate_like and _close(stated, expected_value / 100.0))
+                or (magnitude_only and _close(abs(stated), abs(expected_value)))
                 for stated in pool
                 for expected_value in values
             ):

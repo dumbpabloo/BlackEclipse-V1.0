@@ -16,8 +16,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '@/lib/i18n/use-t';
-import { Check, ChevronRight, Folder, FolderOpen, Loader2, Plus, X } from '@/lib/icons';
+import { Check, ChevronRight, Folder, FolderOpen, FolderPlus, Loader2, Plus, X } from '@/lib/icons';
 import { folderBasename } from '@/lib/projects/display';
+import { cn } from '@/lib/utils';
 import {
   approveTrustedRoot,
   browseFolders,
@@ -83,6 +84,18 @@ export interface FolderPickerProps {
    */
   selectGlobally?: boolean;
   approveLabel?: string;
+  /**
+   * 'folder' (default) keeps the Editor's folder picker unchanged.
+   * 'project' is the project switcher's "Add a project" dialog: a Use a folder /
+   * Create a folder segmented control, with create-and-approve in one step.
+   */
+  variant?: 'folder' | 'project';
+}
+
+/** Join a parent folder and a new child name with the platform's separator. */
+function joinFolderPath(parent: string, name: string): string {
+  const sep = parent.includes('\\') || /^[A-Za-z]:/.test(parent) ? '\\' : '/';
+  return `${parent.replace(/[\\/]+$/, '')}${sep}${name}`;
 }
 
 /** A cancelled/timed-out browse must say what happened, not spin forever. */
@@ -102,9 +115,13 @@ export function FolderPicker({
   onApproved,
   selectGlobally = false,
   approveLabel,
+  variant = 'folder',
 }: FolderPickerProps) {
   const t = useT();
+  const isProject = variant === 'project';
   const [mounted, setMounted] = useState(false);
+  const [mode, setMode] = useState<'existing' | 'create'>('existing');
+  const [createName, setCreateName] = useState('');
   const [path, setPath] = useState<string | null>(null);
   const [pathInput, setPathInput] = useState('');
   const [entries, setEntries] = useState<BrowseEntry[]>([]);
@@ -211,7 +228,9 @@ export function FolderPicker({
     try {
       const root = await approveTrustedRoot(path, projectName.trim() || undefined);
       setRecent(rememberRecent(path));
-      setRoots((prev) => (prev.some((r) => r.id === root.id) ? prev : [...prev, root]));
+      setRoots((prev) => (prev.some((r) => r.id === root.id)
+        ? prev.map((r) => (r.id === root.id ? root : r))
+        : [...prev, root]));
       if (selectGlobally) await selectTrustedRoot(root.id);
       onApproved(root);
     } catch (err) {
@@ -244,6 +263,28 @@ export function FolderPicker({
       setCreating(false);
     }
   }, [newName, path, load]);
+
+  // Project variant, Create a folder tab: create the child, approve it as a
+  // trusted root and hand it straight to the caller (one step, no second click).
+  const createAndApprove = useCallback(async () => {
+    const name = createName.trim();
+    if (!path || !name || creating) return;
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const folder = await createBrowsedFolder(path, name);
+      const root = await approveTrustedRoot(folder.path, name);
+      setRecent(rememberRecent(folder.path));
+      setRoots((prev) => (prev.some((r) => r.id === root.id)
+        ? prev.map((r) => (r.id === root.id ? root : r))
+        : [...prev, root]));
+      if (selectGlobally) await selectTrustedRoot(root.id);
+      onApproved(root);
+    } catch (err) {
+      setCreateError(err instanceof Error && err.message ? err.message : 'That project folder could not be created.');
+      setCreating(false);
+    }
+  }, [createName, creating, path, selectGlobally, onApproved]);
 
   const openWindows = useCallback(async () => {
     if (nativeBusy) return;
@@ -280,25 +321,62 @@ export function FolderPicker({
         {/* Header */}
         <div className="flex items-start gap-3 border-b border-border/30 px-4 py-3">
           <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
-            <FolderOpen size={18} />
+            {isProject ? <FolderPlus size={18} /> : <FolderOpen size={18} />}
           </span>
           <div className="min-w-0 flex-1">
             <h2 id="folder-picker-title" className="text-[15px] font-semibold text-foreground">
-              {t('editor.chooseFolder')}
+              {isProject ? 'Add a project' : t('editor.chooseFolder')}
             </h2>
-            <p className="mt-0.5 text-[11.5px] text-muted-foreground">
-              Pick a folder on this computer, or create a new one. Give it a name you will recognise in the project switcher.
+            <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">
+              {isProject
+                ? 'Choose an existing folder or create a new one. Eclipse remembers it as a project, with a name you’ll recognise in the switcher.'
+                : 'Pick a folder on this computer, or create a new one. Give it a name you will recognise in the project switcher.'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close folder picker"
+            aria-label={isProject ? 'Close add project' : 'Close folder picker'}
             className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
           >
             <X size={16} />
           </button>
         </div>
+
+        {isProject ? (
+          <div className="border-b border-border/30 px-4 py-2">
+            <div
+              role="tablist"
+              aria-label="Add project method"
+              className="inline-flex gap-0.5 rounded-[10px] border border-border/40 bg-white/[0.03] p-0.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'existing'}
+                onClick={() => { setMode('existing'); setCreateError(null); }}
+                className={cn(
+                  'inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[11.5px] transition-colors',
+                  mode === 'existing' ? 'bg-accent text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Folder size={13} /> Use a folder
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'create'}
+                onClick={() => { setMode('create'); setCreateError(null); }}
+                className={cn(
+                  'inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[11.5px] transition-colors',
+                  mode === 'create' ? 'bg-accent text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Plus size={13} /> Create a folder
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         {/* Navigation */}
         <div className="flex flex-wrap items-center gap-1.5 border-b border-border/30 px-4 py-2">
@@ -409,6 +487,52 @@ export function FolderPicker({
           )}
         </div>
 
+        {isProject && mode === 'existing' && (nativeNote || createError) ? (
+          <p className="border-b border-border/30 px-4 py-1.5 text-[10.5px] text-amber-300/90" role="alert">
+            {createError ?? nativeNote}
+          </p>
+        ) : null}
+
+        {isProject && mode === 'create' ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+            <div className="flex flex-col gap-3 rounded-[13px] border border-border/40 bg-white/[0.025] p-3.5">
+              <div>
+                <label htmlFor="folder-create-name" className="mb-1.5 block text-[10.5px] text-muted-foreground/70">
+                  Project name
+                </label>
+                <input
+                  id="folder-create-name"
+                  value={createName}
+                  onChange={(event) => { setCreateName(event.target.value); setCreateError(null); }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') { event.preventDefault(); void createAndApprove(); }
+                  }}
+                  autoFocus
+                  maxLength={120}
+                  placeholder="e.g. market-dashboard"
+                  spellCheck={false}
+                  className="h-9 w-full rounded-[10px] border border-border/40 bg-black/25 px-2.5 text-[12.5px] text-foreground outline-none placeholder:text-muted-foreground/40 focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30"
+                />
+              </div>
+              <div>
+                <span className="mb-1.5 block text-[10.5px] text-muted-foreground/70">Folder to create</span>
+                <div className="flex items-center gap-2 overflow-hidden rounded-[9px] border border-border/40 bg-black/20 px-2.5 py-2 font-mono text-[10.5px] text-muted-foreground/80">
+                  <span className="min-w-0 truncate">
+                    {path ? joinFolderPath(path, createName.trim() || 'new-project') : 'Choose a parent folder first'}
+                  </span>
+                </div>
+              </div>
+              <p className="flex items-start gap-1.5 text-[11.5px] leading-relaxed text-muted-foreground/70">
+                <FolderPlus size={13} className="mt-0.5 shrink-0 text-primary" />
+                <span>Eclipse creates the folder, approves it as a workspace project, and switches this chat to it. Existing files are never touched.</span>
+              </p>
+            </div>
+            {createError ? <p className="mt-2 text-[10.5px] text-amber-300/90" role="alert">{createError}</p> : null}
+          </div>
+        ) : null}
+
+        {!isProject ? (
+        <>
         {/* New folder */}
         <div className="border-b border-border/30 px-4 py-2">
           {showNew ? (
@@ -461,8 +585,11 @@ export function FolderPicker({
           )}
           {createError && <p className="mt-1.5 text-[10.5px] text-amber-300/90" role="alert">{createError}</p>}
         </div>
+        </>
+        ) : null}
 
-        {/* Folder list */}
+        {/* Folder list (hidden in the project Create a folder tab) */}
+        {!(isProject && mode === 'create') ? (
         <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2" aria-live="polite">
           {busy && folders.length === 0 && (
             <div className="flex items-center justify-center gap-2 py-10 text-[12px] text-muted-foreground">
@@ -503,9 +630,34 @@ export function FolderPicker({
             ))}
           </div>
         </div>
+        ) : null}
 
         {/* Footer */}
         <div className="space-y-2 border-t border-border/30 px-4 py-2.5">
+          {isProject && mode === 'create' ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 flex-1 text-[11.5px] text-muted-foreground/70">
+                Will be added to your projects and selected.
+              </span>
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-8 items-center rounded-lg px-3 text-[12px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                {t('editor.cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={!path || !createName.trim() || creating}
+                onClick={() => void createAndApprove()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
+              >
+                {creating ? <Loader2 size={12} className="animate-spin" /> : <Plus size={13} />}
+                {creating ? 'Creating…' : 'Create & open'}
+              </button>
+            </div>
+          ) : (
+          <>
           <div className="flex items-center gap-2">
             <label
               htmlFor="folder-project-name"
@@ -546,6 +698,8 @@ export function FolderPicker({
               {approveLabel ?? t('editor.approve')}
             </button>
           </div>
+          </>
+          )}
         </div>
       </div>
     </div>

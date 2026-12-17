@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { X, Check, ChevronDown, ChevronLeft, Settings, SquareTerminal, BrainCircuit, Ghost, Network, ChatsCircle, GitBranch, type LucideIcon } from '@/lib/icons';
+import { X, Check, ChevronDown, ChevronLeft, Settings, ChartCandlestick, BrainCircuit, Ghost, Network, ChatsCircle, GitBranch, type LucideIcon } from '@/lib/icons';
 import { useSidebarConfigStore, useHydrateSidebarConfig } from '@/lib/sidebar/store';
 import { DEFAULT_SIDEBAR_SECTIONS, configMap, modeForTab, type NavGroup } from '@/lib/sidebar/config';
 import { MODE_SHORTCUTS } from '@/hooks/use-sidebar-keybinds';
@@ -59,7 +59,7 @@ const NAV_MODES: Array<{
   { id: 'agentic', labelKey: 'sidebar.agentic', icon: BrainCircuit },
   { id: 'bots', labelKey: 'nav.bots', icon: Ghost, opens: 'bots' },
   { id: 'graph', labelKey: 'sidebar.graphStudio', icon: GitBranch, opens: 'overview' },
-  { id: 'terminal', labelKey: 'sidebar.terminal', icon: SquareTerminal },
+  { id: 'terminal', labelKey: 'sidebar.terminal', icon: ChartCandlestick },
 ];
 
 /** Display labels for the mode hotkeys, shown on each switcher entry so the

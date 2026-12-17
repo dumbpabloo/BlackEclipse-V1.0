@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // ── Indicator Registry (Phase 2) ──────────────────────────────────────────────
 // Registry-driven indicator engine. Each indicator is a plugin with an id, name,
@@ -11,164 +11,10 @@ import { getChartPalette } from '@/lib/chart-palette-store';
 import { analyzeMarketStructure } from '@/lib/chart/structure/engine';
 import { structureToMarks } from '@/lib/chart/structure/registry';
 
-// ── Pure math helpers (deterministic, no external deps) ──────────────────────
+import { sma, ema, wma, rsi, macd, atr, bollinger, vwap, obv } from './math';
+import { registerClassicIndicators } from './classic';
 
-export function sma(values: number[], period: number): (number | null)[] {
-  const out: (number | null)[] = [];
-  let sum = 0;
-  for (let i = 0; i < values.length; i++) {
-    sum += values[i];
-    if (i >= period) sum -= values[i - period];
-    out.push(i >= period - 1 ? sum / period : null);
-  }
-  return out;
-}
-
-export function ema(values: number[], period: number): (number | null)[] {
-  const k = 2 / (period + 1);
-  const out: (number | null)[] = [];
-  let prev: number | null = null;
-  for (let i = 0; i < values.length; i++) {
-    if (i < period - 1) { out.push(null); continue; }
-    if (prev === null) {
-      const sum = values.slice(i - period + 1, i + 1).reduce((a, b) => a + b, 0);
-      prev = sum / period;
-    } else {
-      prev = values[i] * k + prev * (1 - k);
-    }
-    out.push(prev);
-  }
-  return out;
-}
-
-export function wma(values: number[], period: number): (number | null)[] {
-  const out: (number | null)[] = [];
-  const weightSum = (period * (period + 1)) / 2;
-  for (let i = 0; i < values.length; i++) {
-    if (i < period - 1) { out.push(null); continue; }
-    let sum = 0;
-    for (let j = 0; j < period; j++) {
-      sum += values[i - j] * (period - j);
-    }
-    out.push(sum / weightSum);
-  }
-  return out;
-}
-
-export function rsi(values: number[], period = 14): (number | null)[] {
-  const out: (number | null)[] = [];
-  let avgGain = 0, avgLoss = 0;
-  for (let i = 0; i < values.length; i++) {
-    if (i === 0) { out.push(null); continue; }
-    const change = values[i] - values[i - 1];
-    const gain = Math.max(0, change);
-    const loss = Math.max(0, -change);
-    if (i <= period) {
-      avgGain += gain; avgLoss += loss;
-      if (i === period) { avgGain /= period; avgLoss /= period; }
-      out.push(null);
-      continue;
-    }
-    avgGain = (avgGain * (period - 1) + gain) / period;
-    avgLoss = (avgLoss * (period - 1) + loss) / period;
-    if (avgLoss === 0) { out.push(100); continue; }
-    const rs = avgGain / avgLoss;
-    out.push(100 - 100 / (1 + rs));
-  }
-  return out;
-}
-
-export function macd(values: number[], fast = 12, slow = 26, signal = 9): {
-  macd: (number | null)[]; signal: (number | null)[]; hist: (number | null)[];
-} {
-  const emaFast = ema(values, fast);
-  const emaSlow = ema(values, slow);
-  const macdLine: (number | null)[] = values.map((_, i) =>
-    emaFast[i] != null && emaSlow[i] != null ? (emaFast[i] as number) - (emaSlow[i] as number) : null
-  );
-  // Signal = EMA of the MACD line (only over valid region).
-  const valid = macdLine.map((v) => (v == null ? null : v));
-  const signalLine = ema(valid.filter((v): v is number => v != null), signal);
-  // Re-align signal to full length.
-  const signalFull: (number | null)[] = new Array(values.length).fill(null);
-  const startIdx = values.length - signalLine.length;
-  for (let i = 0; i < signalLine.length; i++) signalFull[startIdx + i] = signalLine[i];
-  const hist: (number | null)[] = macdLine.map((v, i) =>
-    v != null && signalFull[i] != null ? v - (signalFull[i] as number) : null
-  );
-  return { macd: macdLine, signal: signalFull, hist };
-}
-
-export function atr(candles: PriceBar[], period = 14): (number | null)[] {
-  const out: (number | null)[] = [];
-  const trs: number[] = [];
-  for (let i = 0; i < candles.length; i++) {
-    const c = candles[i];
-    if (i === 0) { trs.push(c.high != null && c.low != null ? c.high - c.low : 0); out.push(null); continue; }
-    const prev = candles[i - 1];
-    const prevClose = prev.close;
-    const high = c.high ?? prevClose;
-    const low = c.low ?? prevClose;
-    const tr = Math.max(high - low, Math.abs(high - prevClose), Math.abs(low - prevClose));
-    trs.push(tr);
-    if (i < period) { out.push(null); continue; }
-    if (i === period) {
-      const avg = trs.slice(1, period + 1).reduce((a, b) => a + b, 0) / period;
-      out.push(avg);
-    } else {
-      const prevAtr = out[i - 1] as number;
-      out.push((prevAtr * (period - 1) + tr) / period);
-    }
-  }
-  return out;
-}
-
-export function bollinger(values: number[], period = 20, mult = 2): {
-  mid: (number | null)[]; upper: (number | null)[]; lower: (number | null)[];
-} {
-  const mid = sma(values, period);
-  const upper: (number | null)[] = [];
-  const lower: (number | null)[] = [];
-  for (let i = 0; i < values.length; i++) {
-    if (mid[i] == null) { upper.push(null); lower.push(null); continue; }
-    const slice = values.slice(i - period + 1, i + 1);
-    const mean = mid[i] as number;
-    const variance = slice.reduce((a, b) => a + (b - mean) ** 2, 0) / period;
-    const sd = Math.sqrt(variance);
-    upper.push(mean + mult * sd);
-    lower.push(mean - mult * sd);
-  }
-  return { mid, upper, lower };
-}
-
-export function vwap(candles: PriceBar[]): (number | null)[] {
-  const out: (number | null)[] = [];
-  let cumPV = 0, cumVol = 0;
-  for (let i = 0; i < candles.length; i++) {
-    const c = candles[i];
-    const vol = c.volume ?? 0;
-    const typical = (c.high ?? c.close) + (c.low ?? c.close) + c.close;
-    cumPV += (typical / 3) * vol;
-    cumVol += vol;
-    out.push(cumVol > 0 ? cumPV / cumVol : null);
-  }
-  return out;
-}
-
-export function obv(candles: PriceBar[]): (number | null)[] {
-  const out: (number | null)[] = [];
-  let prev = 0;
-  for (let i = 0; i < candles.length; i++) {
-    const c = candles[i];
-    const vol = c.volume ?? 0;
-    if (i === 0) { out.push(vol); prev = vol; continue; }
-    const prevClose = candles[i - 1].close;
-    if (c.close > prevClose) prev += vol;
-    else if (c.close < prevClose) prev -= vol;
-    out.push(prev);
-  }
-  return out;
-}
+export { sma, ema, wma, rma, stdev, rsi, macd, atr, bollinger, vwap, obv, trueRange } from './math';
 
 // ── Registry ──────────────────────────────────────────────────────────────────
 
@@ -187,6 +33,7 @@ register({
     { key: 'period', label: 'Period', type: 'number', default: 20, min: 1, max: 500, step: 1 },
     { key: 'source', label: 'Source', type: 'select', default: 'close', options: [{ value: 'close', label: 'Close' }, { value: 'high', label: 'High' }, { value: 'low', label: 'Low' }, { value: 'open', label: 'Open' }] },
   ],
+  warmup: (settings) => Math.max(32, Math.ceil(Number(settings.period ?? 20) * 5)),
   calculate(candles, settings) {
     const period = Number(settings.period ?? 20);
     const source = String(settings.source ?? 'close') as 'close' | 'high' | 'low' | 'open';
@@ -204,6 +51,7 @@ register({
     { key: 'period', label: 'Period', type: 'number', default: 20, min: 1, max: 500, step: 1 },
     { key: 'source', label: 'Source', type: 'select', default: 'close', options: [{ value: 'close', label: 'Close' }, { value: 'high', label: 'High' }, { value: 'low', label: 'Low' }, { value: 'open', label: 'Open' }] },
   ],
+  warmup: (settings) => Math.max(1, Math.ceil(Number(settings.period ?? 20))),
   calculate(candles, settings) {
     const period = Number(settings.period ?? 20);
     const source = String(settings.source ?? 'close') as 'close' | 'high' | 'low' | 'open';
@@ -235,6 +83,7 @@ register({
   inputs: [
     { key: 'period', label: 'Period', type: 'number', default: 14, min: 1, max: 100, step: 1 },
   ],
+  warmup: (settings) => Math.max(32, Math.ceil(Number(settings.period ?? 14) * 5)),
   calculate(candles, settings) {
     const period = Number(settings.period ?? 14);
     const values = candles.map((c) => c.close);
@@ -392,6 +241,10 @@ register(structureIndicator('be-fvg', 'Fair Value Gaps', 'Black Eclipse — pric
 register(structureIndicator('be-liquidity', 'Liquidity Levels', 'Black Eclipse — equal highs/lows.', 'liquidity'));
 register(structureIndicator('be-sessions', 'Session High/Low', 'Black Eclipse — daily session levels.', 'sessions'));
 register(structureIndicator('be-opening-range', 'Opening Range', 'Black Eclipse — first 3 candles of a session.', 'openingRanges'));
+
+// Classic technical-analysis pack (~60 indicators ported from the LSE
+// Terminal catalogue). Kept in its own module so this file stays readable.
+registerClassicIndicators(register);
 
 /** Get a registered indicator by id. */
 export function getIndicator(id: string): IndicatorDefinition | undefined {
