@@ -574,11 +574,23 @@ class AgentMemoryStore:
         row = self._db.execute("SELECT * FROM HarnessRun WHERE id = ?", (run_id,)).fetchone()
         return _run_row(row) if row else None
 
-    def list_runs(self, limit: int = 50) -> list[dict[str, Any]]:
+    def list_runs(self, limit: int = 50, session_id: Optional[str] = None) -> list[dict[str, Any]]:
+        """Recent runs, newest first — or one session's runs, oldest first.
+
+        The per-session form is intentionally chronological so callers can
+        rebuild a conversation that lost its transcript (matching each run's
+        input query to its output/error) from the run store alone.
+        """
         limit = max(1, min(int(limit), 200))
-        rows = self._db.execute(
-            "SELECT * FROM HarnessRun ORDER BY createdAt DESC LIMIT ?", (limit,)
-        ).fetchall()
+        if session_id:
+            rows = self._db.execute(
+                "SELECT * FROM HarnessRun WHERE sessionId = ? ORDER BY createdAt ASC LIMIT ?",
+                (session_id, limit),
+            ).fetchall()
+        else:
+            rows = self._db.execute(
+                "SELECT * FROM HarnessRun ORDER BY createdAt DESC LIMIT ?", (limit,)
+            ).fetchall()
         return [_run_row(r) for r in rows]
 
     def unindexed_completed_runs(self, limit: int = 200) -> list[dict[str, Any]]:

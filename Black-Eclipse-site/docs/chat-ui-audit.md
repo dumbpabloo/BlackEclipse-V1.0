@@ -95,6 +95,17 @@ Front-door frames (added by the TS relay, top-level fields, no envelope):
 | `client.error` | `message` |
 | `stream.end` | `{}` |
 
+**`client.final.status` must never say `running` once a terminal event was relayed.**
+The relay's 5 s run-record fetch can beat the runtime's run-row status write:
+the SSE stream has already delivered `run.failed` / `run.completed` /
+`run.cancelled`, the record still reads `running`, and `client.final` used to
+forward that stale status (observable in QA run6 B5–B10: `run.failed` frame,
+`client.final { status: "running", output: null }`). `sse-terminal.ts` scans
+terminal frames incrementally (also removing the relay's unbounded whole-stream
+`buffer`), retries the record fetch briefly when it is still non-terminal, and
+falls back to the terminal frame's status/error if the record never catches up.
+Tests: `src/lib/harness/sse-terminal.test.ts`.
+
 ### What the client consumes today
 
 `registry.ts` maps only five events to a coarse status via `statusFromEvent`:
@@ -640,6 +651,36 @@ All helpers (`isNumericText`, `isNegativeValue`, `isUnavailableText`,
   fuller/terminal copy). It is throttled to one pass per five minutes, needs no
   client change, is a no-op when nothing is stuck, and never touches a failed,
   cancelled, or non-empty turn.
+
+- **A transcript with zero messages is rebuilt from its runs (fixed 2026-12-15).**
+  Two older conversations opened blank: `transcript.json` held `messages: []`
+  while the session's `output/answer-*.md` files and `HarnessRun` rows still had
+  every turn. `indexOfStuckTurn` deliberately returned `null` for an empty list,
+  so the reconcile pass skipped them. Now an empty transcript is rebuilt from
+  the session's own runs — `GET /runs?sessionId=…` (new optional filter on the
+  harness, chronological order, validated id) returns that conversation's runs,
+  and `messagesFromRuns` maps each run's `input.query` to a user turn plus either
+  the completed `output` or an honest error turn for failed/cancelled runs.
+  Non-empty conversations keep the original stuck-last-turn rule. Repaired
+  transcripts are written back through `writeTranscript`; the one-off
+  `scripts/repair-empty-transcripts.mjs` applies the same rebuild to files on
+  disk without waiting for a rebuild. Tests: `transcript-reconcile.test.ts`
+  (`messagesFromRuns`, empty rebuild, no-runs no-op) and
+  `python/tests/test_persistence.py` (`list_runs` session scope).
+
+- **Pending turns outside the recent-50 window self-heal too (2026-12-16).** A
+  conversation whose last message was the user prompt, or an empty
+  `queued`/`planning`/`tool_running`/`streaming`/`awaiting_approval`
+  placeholder, could stay unanswered forever when its run was older than the
+  runtime's last 50 runs (`listRunsFromRuntime(50)`). The reconcile pass now
+  falls back to `listRunsFromRuntime(200, entry.id)` (that session's runs,
+  chronological) and fills the newest completed answer belonging to the pending
+  turn. One-off repair for existing files:
+  `scripts/repair-stuck-transcripts.mjs [--prune-qa]` — fills/annotates stuck
+  old turns from `agent-memory.db` (12 converted to honest error cards, 1
+  filled) and prunes never-run QA placeholder conversations. Test:
+  "heals an old pending turn from the session-scoped run list…" in
+  `transcript-reconcile.test.ts` (16 passed).
 
 ### Accessibility
 

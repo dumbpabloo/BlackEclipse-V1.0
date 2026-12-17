@@ -1491,3 +1491,47 @@ model DepthSnapshot {
 
   @@index([symbol, venue, ts])
 }
+
+// Persisted depth-history segments: compact normalized DepthSnapshot batches
+// keyed by (symbol, venue, resMs, aligned segment start ts). The depth-map
+// route reads these segments (lazily ingesting stored raw snapshots when the
+// store has none yet) and the retention job writes them before pruning raw
+// DepthSnapshot rows. `payload` is the versioned compact JSON/binary-friendly
+// segment encoding from src/lib/orderflow/depth-history.ts.
+model DepthHistorySegment {
+  id         Int      @id @default(autoincrement())
+  symbol     String
+  venue      String
+  ts         DateTime // segment start aligned to segmentSpanMs(resMs)
+  resMs      Int
+  priceStep  Float    @default(0)
+  knownUntil DateTime
+  format     String   @default("lsdm-json-v1")
+  payload    String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([symbol, venue, resMs, ts])
+  @@index([symbol, venue, resMs, ts])
+  @@index([ts])
+}
+
+// Minute (or configurable bucket) trade aggregates kept after raw TradeTick
+// rows are pruned by scripts/orderflow-retention.js. Derived orderflow panels
+// built from rollups must be labelled `derived: true`.
+model OrderflowRollup {
+  id       Int      @id @default(autoincrement())
+  symbol   String
+  venue    String
+  ts       DateTime
+  bucketMs Int
+  buyQty   Float    @default(0)
+  sellQty  Float    @default(0)
+  count    Int      @default(0)
+  vwap     Float    @default(0)
+  high     Float    @default(0)
+  low      Float    @default(0)
+
+  @@unique([symbol, venue, bucketMs, ts])
+  @@index([symbol, venue, ts])
+}

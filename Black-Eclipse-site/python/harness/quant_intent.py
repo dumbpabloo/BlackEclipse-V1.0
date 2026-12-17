@@ -1528,14 +1528,14 @@ def finalize_quant_text(
             additions.append(
                 "Artifacts: none — no artifact id was named in the answer (Eclipse check)."
             )
+    from .turn_finalization import looks_like_honest_unavailability  # noqa: PLC0415
     if outcome is not None and not outcome["complete"]:
         remaining = [item for item in outcome["missing"] if item != "a named artifact"]
-        if remaining:
+        if remaining and not looks_like_honest_unavailability(body):
             additions.append("Eclipse check: still missing " + ", ".join(remaining) + ".")
     if not additions:
         return body
     return body.rstrip() + "\n\n" + "\n".join(additions)
-
 
 async def apply_quant_context(
     request: Any,

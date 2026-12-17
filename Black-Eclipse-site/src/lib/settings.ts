@@ -126,6 +126,8 @@ export interface LLMConfig {
    */
   apiKeyHeader?: string;
   apiKeyPrefix?: string;
+  /** Extra non-secret headers for a named custom connection (e.g. gateway session header). */
+  extraHeaders?: Record<string, string>;
   /**
    * Optional operator-declared context window (tokens) for the selected model.
    * Used ONLY when the runtime catalog cannot resolve one (a local server, a
@@ -275,6 +277,7 @@ export async function getLLMConfig(): Promise<LLMConfig> {
       const auth = authForConnection(connection);
       resolved.apiKeyHeader = auth.header;
       resolved.apiKeyPrefix = auth.prefix;
+      if (connection.extraHeaders) resolved.extraHeaders = connection.extraHeaders;
     }
   }
   return resolved;
@@ -290,11 +293,17 @@ export async function getLLMConfig(): Promise<LLMConfig> {
  *   instead of the operator's saved choice (`Settings › AI › Privacy`).
  */
 export function modelAuthFields(
-  llm: Pick<LLMConfig, "apiKeyHeader" | "apiKeyPrefix">,
-): { apiKeyHeader?: string; apiKeyPrefix?: string; privacyMode: ReturnType<typeof currentPrivacyMode> } {
+  llm: Pick<LLMConfig, "apiKeyHeader" | "apiKeyPrefix" | "extraHeaders">,
+): {
+  apiKeyHeader?: string;
+  apiKeyPrefix?: string;
+  extraHeaders?: Record<string, string>;
+  privacyMode: ReturnType<typeof currentPrivacyMode>;
+} {
   return {
     ...(llm.apiKeyHeader ? { apiKeyHeader: llm.apiKeyHeader } : {}),
     ...(llm.apiKeyPrefix ? { apiKeyPrefix: llm.apiKeyPrefix } : {}),
+    ...(llm.extraHeaders ? { extraHeaders: llm.extraHeaders } : {}),
     // Always sent (including "off") so an explicit choice overrides a stale
     // ECLIPSE_PRIVACY default in the long-lived Python process.
     privacyMode: currentPrivacyMode(),
