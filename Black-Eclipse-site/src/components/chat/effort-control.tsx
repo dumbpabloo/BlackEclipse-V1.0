@@ -150,17 +150,19 @@ export function EffortControl({ value, index, onIndexChange, disabled = false }:
             >
               <SliderPrimitive.Control className="flex h-9 w-full touch-none items-center select-none">
                 <SliderPrimitive.Track className={cn("relative h-8 w-full rounded-full", tint.track)}>
-                  {/* Resting tick dots for each stop. */}
-                  <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-between px-3">
-                    {EFFORT_STOPS.map((s, i) => (
-                      <span
-                        key={s.label}
-                        className={cn(
-                          "h-1 w-1 rounded-full",
-                          i <= index ? "bg-foreground/50" : "bg-foreground/20",
-                        )}
-                      />
-                    ))}
+                  {/* Remaining tick dots for unreached stops only, centered on
+                      the same percentage positions the thumb travels to.
+                      Passed stops are dropped so the fill stays clean. */}
+                  <div aria-hidden className="pointer-events-none absolute inset-0">
+                    {EFFORT_STOPS.map((s, i) =>
+                      i <= index ? null : (
+                        <span
+                          key={s.label}
+                          style={{ left: `${(i / (EFFORT_STOPS.length - 1)) * 100}%` }}
+                          className="absolute top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/20"
+                        />
+                      ),
+                    )}
                   </div>
                   {/* Fill. On Ultra it also carries a laser beam sweeping the
                       full bar (Ultra is the last stop, so the fill spans it). */}

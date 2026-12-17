@@ -1082,8 +1082,10 @@ export function ChatInput({
               <Button 
                 type="submit" 
                 size="icon" 
+                title="Send"
+                aria-label="Send"
                 disabled={!query.trim() && !quote && !(attachments && attachments.length > 0)}
-                className="p-1.5 bg-primary text-primary-foreground hover:bg-primary/90 rounded-full shrink-0 h-8 w-8 cursor-pointer disabled:opacity-40 disabled:hover:bg-primary transition-opacity flex items-center justify-center focus-visible:ring-0 focus-visible:outline-none"
+                className="composer-send-btn p-1.5 bg-primary text-primary-foreground rounded-full shrink-0 h-8 w-8 cursor-pointer transition-all duration-150 flex items-center justify-center focus-visible:ring-0 focus-visible:outline-none"
               >
                 <ArrowUp size={17} />
               </Button>
