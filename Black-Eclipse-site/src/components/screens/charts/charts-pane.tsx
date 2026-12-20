@@ -21,7 +21,7 @@ import type { FootprintFeed } from '@/lib/chart/canvas/footprint';
 import type { ChartSurfaces } from '@/lib/chart/canvas/surfaces';
 import type { ToolRenderOutput } from '@/lib/chart/tools/types';
 import type { CanvasChartProps } from '@/components/chart/canvas-chart';
-
+import type { FootprintRenderOptions } from '@/lib/chart/canvas/renderer';
 export interface ChartPaneProps {
   symbol: string;
   market: string;
@@ -42,6 +42,7 @@ export interface ChartPaneProps {
   tools?: ToolRenderOutput[];
   surfacePanes?: CanvasChartProps['surfacePanes'];
   surfaces?: ChartSurfaces;
+  footprintOptions?: FootprintRenderOptions;
   onReady?: (engine: ChartCanvasEngine | null) => void;
   onViewport?: (viewport: { spacing: number; offset: number; live: boolean; visibleBars: number }) => void;
   onTimeframe?: (timeframe: Timeframe) => void;
@@ -56,7 +57,7 @@ function fmtPrice(price: number | null): string {
 export function ChartPane({
   symbol, market, currency, timeframe, chartType, indicators = [], primary = false,
   livePrice = null, tool = 'cursor', magnet = false, marquee = false, drawings = [], onDrawingsChange,
-  showProfile = true, footprint = null, showFootprint = false,
+  showProfile = true, footprint = null, showFootprint = false, footprintOptions,
   tools, surfacePanes, surfaces,
   onReady, onViewport, onTimeframe,
 }: ChartPaneProps) {
@@ -109,6 +110,7 @@ export function ChartPane({
           tools={tools}
           surfacePanes={surfacePanes}
           surfaces={surfaces}
+          footprintOptions={footprintOptions}
           drawings={drawings}
           onDrawingsChange={onDrawingsChange}
           className="h-full w-full"

@@ -141,7 +141,13 @@ const RATCHET: Record<string, number> = {
   // Re-pinned 1455->1633: docked AI Copilot tab + Quant Python model inspector /
   // tools panel sync and drawing-mutation wiring. Split candidate remains the
   // Chart Tools sync hook. May only shrink.
-  "src/components/screens/charts/charts-screen.tsx": 1633,
+  // Re-pinned 1633->1653 for the footprint display-mode selector (Bid | Ask /
+  // Stacked / Delta) added by feat/charts-footprint-ux.
+  "src/components/screens/charts/charts-screen.tsx": 1653,
+  // New ratchet: inertial pan/fling, wheel-zoom maths and footprint display
+  // options added to the canvas engine (from feat/charts-footprint-ux). Split
+  // candidate: gesture/wheel wiring into a canvas-input helper. May only shrink.
+  "src/lib/chart/canvas/engine.ts": 1218,
   "src/components/chart/chart-widget.tsx": 1479,  // re-pinned 2026-11-30 (in-flight chart widget work, not W24-W27)
   "src/lib/investor-eye/infrastructure-data.ts": 2353,  // re-pinned 2026-11-30 (in-flight dataset growth, not W24-W27)
     // Re-pinned 1415→1439 for the Charts C1 wiring: bar-unit viewport
