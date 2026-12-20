@@ -27,6 +27,8 @@ const TWO_POINT_SHAPES: DrawingType[] = [
   'parallel-channel', 'fib-extension', 'square', 'circle', 'oval', 'triangle',
   'free-triangle', 'parallelogram', 'octagon', 'diamond', 'pentagon', 'hexagon',
   'star', 'cross', 'arrow-block', 'wedge', 'heart',
+  'extended-line', 'info-line', 'price-range', 'date-range',
+  'callout', 'price-label', 'anchored-vwap', 'pitchfork',
 ];
 
 register({ type: 'long-position', name: 'Long Position', description: 'Entry / stop / take-profit.', icon: 'trending-up', points: 3 });
@@ -51,6 +53,14 @@ register({ type: 'wedge', name: 'Wedge', description: 'Rising/falling wedge.', i
 register({ type: 'heart', name: 'Heart', description: 'Heart outline.', icon: 'heart', points: 2 });
 register({ type: 'brush', name: 'Brush', description: 'Freehand brush stroke.', icon: 'brush', points: 2 });
 register({ type: 'highlighter', name: 'Highlighter', description: 'Translucent highlighter stroke.', icon: 'highlighter', points: 2 });
+register({ type: 'extended-line', name: 'Extended Line', description: 'Line extending infinitely in both directions.', icon: 'trending-up', points: 2 });
+register({ type: 'info-line', name: 'Info Line', description: 'Trend line with delta, % and bar count readout.', icon: 'ruler', points: 2 });
+register({ type: 'price-range', name: 'Price Range', description: 'Vertical price delta and percentage box.', icon: 'ruler', points: 2 });
+register({ type: 'date-range', name: 'Date Range', description: 'Horizontal bar count and elapsed time box.', icon: 'ruler', points: 2 });
+register({ type: 'callout', name: 'Callout', description: 'Anchored callout note pointing to a bar.', icon: 'type', points: 2 });
+register({ type: 'price-label', name: 'Price Label', description: 'Price tag anchored to a level.', icon: 'minus', points: 2 });
+register({ type: 'anchored-vwap', name: 'Anchored VWAP', description: 'Volume-weighted average price from anchor bar.', icon: 'chart-line', points: 2 });
+register({ type: 'pitchfork', name: 'Pitchfork', description: 'Andrew’s pitchfork channel.', icon: 'spline', points: 2 });
 
 export function getDrawingDef(type: DrawingType): DrawingDefinition | undefined {
   return registry.get(type);
