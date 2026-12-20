@@ -287,3 +287,21 @@ def filter_system_prompt(
             continue
         kept.append(paragraph)
     return "\n\n".join(kept)
+
+
+CHART_QUANT_COPILOT_GUIDE = """## Terminal › Charts — QuantPad-Style Quantitative Models
+When the user asks on Terminal › Charts to build a quantitative model, statistical indicator, volatility/regime model, or backtested strategy:
+1. Call `chart_get_state` first to read the active symbol, market, timeframe, indicators, tools, and drawings.
+2. Prefer **built-in indicators** via `chart_layout_update` for standard TA (EMA/RSI/MACD/BB).
+3. Use `chart_tool_create` (declarative) for simple bar-math expressions.
+4. Use `chart_model_create` (`kind: 'model'`, `render.mode: 'python'`) for full quantitative models (Kalman filter, GARCH, HMM/regimes, OLS/cointegration, ML signals, strategy backtests).
+   Define a top-level `def run(ctx):` using the injected `eclipse_quant` SDK:
+   - `df = ctx.bars_df()` (columns: `time, open, high, low, close, volume`)
+   - `ctx.params` (validated typed params from `manifest.params`)
+   - `ctx.overlay.line/band/regime/markers/rule/zone/text`
+   - `p = ctx.pane(title, height=0.20, domain=None)` then `p.line/band/histogram/bars/regime/rule/markers`
+   - `ctx.monitor.kpis({...})`, `ctx.monitor.table(title, columns, rows)`, `ctx.monitor.gauge(label, val, min, max)`, `ctx.monitor.text(msg)`
+   - `bt = ctx.backtest(signals, fee_bps=5.0, slippage_bps=2.0)` -> cost-aware next-bar fill equity, drawdown, markers, metrics.
+5. Quantitative hygiene: include fees & slippage in backtests, never peek into future bars (`shift(-N)` is flagged), handle small samples honestly with `ctx.overlay.unavailable(...)`, and label simulated/backtest results clearly. Never fabricate unavailable data.
+6. Use `chart_drawings_patch` to plot AI support/resistance levels, trendlines, and zones directly on the chart.
+"""

@@ -123,31 +123,213 @@ export function drawToolOutput(
         ctx.fillRect(Math.round(x - width / 2), Math.round(top), Math.max(1, Math.round(width)), Math.round(height));
       }
       ctx.globalAlpha = 1;
+    } else if (cmd.t === 'regime') {
+      const states = cmd.states ?? [];
+      if (!states.length) continue;
+      const start = Math.max(0, first);
+      const end = Math.min(states.length - 1, last);
+      const alpha = Math.max(0.02, Math.min(0.45, cmd.opacity ?? 0.1));
+      const halfStep = Math.max(1, spacing / 2);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      let runStart = start;
+      let runState = states[start];
+      const flushSpan = (sIdx: number, eIdx: number, state: string | number | null) => {
+        if (state == null) return;
+        const hex = cmd.palette?.[String(state)];
+        if (!hex) return;
+        const x1 = xFor(sIdx) - halfStep;
+        const x2 = xFor(eIdx) + halfStep;
+        ctx.fillStyle = colorOf(hex, theme.neutral);
+        ctx.fillRect(x1, rect.y, Math.max(1, x2 - x1), rect.height);
+      };
+      for (let i = start + 1; i <= end; i += 1) {
+        if (states[i] !== runState) {
+          flushSpan(runStart, i - 1, runState);
+          runStart = i;
+          runState = states[i];
+        }
+      }
+      flushSpan(runStart, end, runState);
+      ctx.restore();
+    } else if (cmd.t === 'band') {
+      const upper = cmd.upper ?? [];
+      const lower = cmd.lower ?? [];
+      const end = Math.min(Math.max(upper.length, lower.length) - 1, last);
+      const start = Math.max(0, first);
+      if (end < start) continue;
+      let segStart = -1;
+      const fillSegment = (s: number, e: number) => {
+        if (e < s) return;
+        ctx.save();
+        ctx.beginPath();
+        for (let i = s; i <= e; i += 1) {
+          const u = numberAt(upper, i)!;
+          const x = xFor(i);
+          const y = clampY(yFor(u));
+          if (i === s) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        for (let i = e; i >= s; i -= 1) {
+          const l = numberAt(lower, i)!;
+          ctx.lineTo(xFor(i), clampY(yFor(l)));
+        }
+        ctx.closePath();
+        ctx.fillStyle = cmd.fill ?? 'rgba(96,165,250,0.14)';
+        ctx.fill();
+        if (cmd.upperColor) {
+          ctx.beginPath();
+          for (let i = s; i <= e; i += 1) {
+            const x = xFor(i);
+            const y = clampY(yFor(numberAt(upper, i)!));
+            if (i === s) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = colorOf(cmd.upperColor, theme.line);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        if (cmd.lowerColor) {
+          ctx.beginPath();
+          for (let i = s; i <= e; i += 1) {
+            const x = xFor(i);
+            const y = clampY(yFor(numberAt(lower, i)!));
+            if (i === s) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = colorOf(cmd.lowerColor, theme.line);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+      for (let i = start; i <= end; i += 1) {
+        const ok = numberAt(upper, i) != null && numberAt(lower, i) != null;
+        if (ok && segStart < 0) segStart = i;
+        else if (!ok && segStart >= 0) { fillSegment(segStart, i - 1); segStart = -1; }
+      }
+      if (segStart >= 0) fillSegment(segStart, end);
     } else if (cmd.t === 'markers') {
       const points = cmd.points ?? [];
       if (!points.length) continue;
       let maxSize = 1;
       for (const p of points) maxSize = Math.max(maxSize, p.size ?? 1);
+      const fontFamily = theme.font.replace(/^\d+px /, '');
       for (const point of points) {
         const index = timeToBarIndex(bars, point.time);
-        if (index < 0) continue;
-        if (index < first || index > last) continue;
+        if (index < 0 || index < first || index > last) continue;
         const x = xFor(index);
-        const y = clampY(yFor(point.price));
+        const bar = bars[index];
+        let baseY = yFor(point.price);
+        if (point.position === 'aboveBar' && bar?.high != null) baseY = Math.min(baseY, yFor(bar.high)) - 10;
+        else if (point.position === 'belowBar' && bar?.low != null) baseY = Math.max(baseY, yFor(bar.low)) + 10;
+        const y = clampY(baseY);
         const scale = Math.min(1, Math.max(0.08, Math.sqrt((point.size ?? 1) / maxSize)));
-        const radius = 2 + scale * 7;
-        const color = point.side === 'up' ? theme.up : point.side === 'down' ? theme.down : theme.neutral;
-        ctx.globalAlpha = 0.58;
+        const radius = point.shape && point.shape !== 'circle' ? 5 : 2 + scale * 7;
+        const color = colorOf(
+          point.color,
+          point.side === 'up' ? theme.up : point.side === 'down' ? theme.down : theme.neutral,
+        );
         ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(x, y, radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 0.85;
         ctx.strokeStyle = color;
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        ctx.lineWidth = 1.25;
+        ctx.globalAlpha = point.shape && point.shape !== 'circle' ? 0.92 : 0.62;
+        ctx.beginPath();
+        if (point.shape === 'arrowUp' || point.shape === 'triangleUp') {
+          ctx.moveTo(x, y - radius);
+          ctx.lineTo(x - radius * 0.85, y + radius * 0.75);
+          ctx.lineTo(x + radius * 0.85, y + radius * 0.75);
+          ctx.closePath();
+          ctx.fill();
+        } else if (point.shape === 'arrowDown' || point.shape === 'triangleDown') {
+          ctx.moveTo(x, y + radius);
+          ctx.lineTo(x - radius * 0.85, y - radius * 0.75);
+          ctx.lineTo(x + radius * 0.85, y - radius * 0.75);
+          ctx.closePath();
+          ctx.fill();
+        } else if (point.shape === 'diamond') {
+          ctx.moveTo(x, y - radius);
+          ctx.lineTo(x + radius, y);
+          ctx.lineTo(x, y + radius);
+          ctx.lineTo(x - radius, y);
+          ctx.closePath();
+          ctx.fill();
+        } else if (point.shape === 'flag') {
+          ctx.moveTo(x, y + radius);
+          ctx.lineTo(x, y - radius);
+          ctx.stroke();
+          ctx.fillRect(x, y - radius, radius * 1.4, radius * 0.9);
+        } else {
+          ctx.arc(x, y, radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.85;
+          ctx.stroke();
+        }
+        if (point.label && spacing >= 4) {
+          ctx.globalAlpha = 0.95;
+          ctx.font = `600 9px ${fontFamily}`;
+          const tw = ctx.measureText(point.label).width;
+          const px = Math.max(rect.x + 2, Math.min(rect.x + rect.width - tw - 6, x - tw / 2 - 3));
+          const py = point.position === 'belowBar' ? y + radius + 3 : y - radius - 13;
+          ctx.fillStyle = theme.dark ? 'rgba(9,9,11,0.82)' : 'rgba(255,255,255,0.9)';
+          ctx.fillRect(px, py, tw + 6, 11);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 0.75;
+          ctx.strokeRect(px + 0.5, py + 0.5, tw + 5, 10);
+          ctx.fillStyle = color;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(point.label, px + 3, py + 5.5);
+        }
       }
       ctx.globalAlpha = 1;
+    } else if (cmd.t === 'heatmap' && Array.isArray(cmd.data) && cmd.data.length > 0) {
+      const rows = cmd.data.length;
+      const cols = cmd.data[0]?.length ?? 0;
+      if (cols > 0) {
+        let minV = Infinity;
+        let maxV = -Infinity;
+        for (const r of cmd.data) for (const v of r) { if (Number.isFinite(v)) { if (v < minV) minV = v; if (v > maxV) maxV = v; } }
+        const span = Math.max(1e-9, maxV - minV);
+        const cw = rect.width / cols;
+        const ch = rect.height / rows;
+        for (let r = 0; r < rows; r += 1) {
+          for (let c = 0; c < cols; c += 1) {
+            const v = cmd.data[r]?.[c];
+            if (!Number.isFinite(v)) continue;
+            const norm = Math.max(0, Math.min(1, (v - minV) / span));
+            ctx.fillStyle = `rgba(96,165,250,${(0.08 + norm * 0.75).toFixed(3)})`;
+            ctx.fillRect(rect.x + c * cw, rect.y + r * ch, Math.ceil(cw), Math.ceil(ch));
+          }
+        }
+      }
+    } else if (cmd.t === 'gauge') {
+      const minV = cmd.min ?? 0;
+      const maxV = cmd.max ?? 100;
+      const ratio = Math.max(0, Math.min(1, (cmd.value - minV) / Math.max(1e-9, maxV - minV)));
+      const r = Math.min(28, Math.max(14, Math.min(rect.width, rect.height) * 0.34));
+      const cx = rect.x + rect.width - r - 18;
+      const cy = rect.y + r + 18;
+      ctx.save();
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = theme.gridMajor;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = ratio > 0.75 ? theme.down : ratio > 0.45 ? '#eab308' : theme.up;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, Math.PI, Math.PI + ratio * Math.PI);
+      ctx.stroke();
+      ctx.fillStyle = theme.text;
+      ctx.font = `600 10px ${theme.font.replace(/^\d+px /, '')}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(`${cmd.value.toFixed(1)}${cmd.format ?? ''}`, cx, cy + 2);
+      if (cmd.label) {
+        ctx.fillStyle = theme.textDim;
+        ctx.font = `9px ${theme.font.replace(/^\d+px /, '')}`;
+        ctx.textBaseline = 'top';
+        ctx.fillText(cmd.label, cx, cy + 4);
+      }
+      ctx.restore();
     } else if (cmd.t === 'rule') {
       const color = colorOf(cmd.color, theme.textDim);
       ctx.strokeStyle = color;

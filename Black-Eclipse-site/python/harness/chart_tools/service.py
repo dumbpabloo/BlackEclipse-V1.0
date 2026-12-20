@@ -6,7 +6,10 @@ from typing import Any, Optional
 
 from .examples import EXAMPLES, catalog as build_catalog
 from .manifest import KINDS, PLACEMENTS, validate_tool
+from .model_examples import MODEL_EXAMPLES
 from .store import ChartToolStore
+
+_BUILTIN_MODELS = {m["slug"]: m for m in MODEL_EXAMPLES}
 
 VERSION = "1.0.0"
 
@@ -32,6 +35,7 @@ class ChartToolService:
             "kinds": KINDS,
             "placements": PLACEMENTS,
             "examples": len(EXAMPLES),
+            "models": len(MODEL_EXAMPLES),
             "userTools": len(self._store.list_tools()),
             "attachments": len(self._store.list_attachments()),
         }
@@ -44,6 +48,8 @@ class ChartToolService:
 
     def get_tool(self, slug: str, version: Optional[str] = None) -> dict[str, Any]:
         row = self._store.get_tool(slug, version)
+        if not row and slug in _BUILTIN_MODELS:
+            return dict(_BUILTIN_MODELS[slug])
         if not row:
             raise ChartToolError("TOOL_NOT_FOUND", f"no chart tool named {slug}", status_code=404)
         return row
@@ -73,6 +79,23 @@ class ChartToolService:
                 "detail": "host renders the named UNAVAILABLE state when a declared capability is missing"
                 + ("; tool defines its own" if has_unavailable else ""),
             })
+        elif mode == "python":
+            from .python_runner import validate_python_model  # noqa: PLC0415
+
+            _, py_errors, py_warnings = validate_python_model(source)
+            checks.append({
+                "name": "python-static-safety",
+                "ok": len(py_errors) == 0,
+                "detail": "; ".join(py_errors[:3]) if py_errors else (
+                    "AST import guard passed; runs in isolated sandbox"
+                    + (f" ({len(py_warnings)} warning(s))" if py_warnings else "")
+                ),
+            })
+            checks.append({
+                "name": "limits",
+                "ok": True,
+                "detail": f"timeout {manifest['limits']['timeoutMs']}ms, maxPoints {manifest['limits']['maxPoints']}",
+            })
         else:
             checks.append({
                 "name": "sandbox-static-safety",
@@ -97,9 +120,50 @@ class ChartToolService:
         test = self._contract_test(manifest, source, mode)
         if not test["ok"]:
             raise ChartToolError("CONTRACT_TEST_FAILED", "chart tool contract test failed", issues=[c["name"] for c in test["checks"] if not c["ok"]])
-        status = "active" if mode == "declarative" else "tested"
+        status = "active" if mode in ("declarative", "python") else "tested"
         row = self._store.put_tool(slug=slug, version=version, manifest=manifest, source=source, status=status)
         return {"tool": row, "test": test}
+
+    def compute_model(self, slug: str, payload: dict[str, Any]) -> dict[str, Any]:
+        from .python_runner import run_python_model  # noqa: PLC0415
+
+        version = payload.get("version") if isinstance(payload.get("version"), str) else None
+        tool = self.get_tool(slug, version)
+        mode = (tool.get("manifest") or {}).get("render", {}).get("mode", "declarative")
+        if mode != "python":
+            raise ChartToolError("NOT_A_PYTHON_MODEL", f"{slug} uses render.mode='{mode}', not 'python'", status_code=400)
+        bars = payload.get("bars") if isinstance(payload.get("bars"), list) else []
+        if not bars:
+            raise ChartToolError("MISSING_BARS", "compute requires non-empty bars array", status_code=400)
+        state = self._store.get_state() or {}
+        inner_state = state.get("state") if isinstance(state.get("state"), dict) else state
+        symbol = str(payload.get("symbol") or inner_state.get("symbol") or "")
+        market = str(payload.get("market") or inner_state.get("market") or "")
+        timeframe = str(payload.get("timeframe") or inner_state.get("timeframe") or "1D")
+        res = run_python_model(
+            slug=tool["slug"],
+            version=tool["version"],
+            manifest=tool["manifest"],
+            source=tool["source"],
+            symbol=symbol,
+            market=market,
+            timeframe=timeframe,
+            bars=bars,
+            orderflow=payload.get("orderflow") if isinstance(payload.get("orderflow"), dict) else None,
+            params=payload.get("params") if isinstance(payload.get("params"), dict) else None,
+            instance_id=str(payload.get("instanceId") or slug),
+            use_cache=payload.get("useCache", True) is not False,
+            freshness=str(payload.get("freshness") or "live"),
+            data_source=str(payload.get("source") or "chart"),
+        )
+        if not res.get("ok"):
+            raise ChartToolError(
+                str(res.get("error") or "MODEL_COMPUTE_FAILED"),
+                str(res.get("message") or "Model compute failed"),
+                status_code=422,
+                issues=res.get("issues") if isinstance(res.get("issues"), list) else [],
+            )
+        return {"bundle": res}
 
     def update(self, slug: str, payload: dict[str, Any]) -> dict[str, Any]:
         current = self.get_tool(slug)
@@ -141,6 +205,7 @@ class ChartToolService:
             "tools": self._store.list_tools(),
             "attachments": self._store.list_attachments(),
             "examples": EXAMPLES,
+            "models": MODEL_EXAMPLES,
             "catalog": build_catalog(),
             "state": state,
             "layoutPatch": self._store.get_layout_patch(),
@@ -206,8 +271,17 @@ class ChartToolService:
                 for i, item in enumerate(payload["tools"][:12])
                 if isinstance(item, dict) and item.get("slug")
             ]
+        if isinstance(payload.get("drawingsPatch"), dict):
+            dp = payload["drawingsPatch"]
+            op = str(dp.get("op") or "add").strip().lower()
+            if op in ("add", "update", "remove", "clear_ai"):
+                patch["drawingsPatch"] = {
+                    "op": op,
+                    "drawings": dp.get("drawings")[:60] if isinstance(dp.get("drawings"), list) else [],
+                    "ids": [str(i)[:64] for i in dp.get("ids", [])[:60]] if isinstance(dp.get("ids"), list) else [],
+                }
         if not patch:
-            raise ChartToolError("INVALID_LAYOUT", "supply at least one chart layout field (symbol, market, timeframe, chartType, panes, indicators, studies or tools)")
+            raise ChartToolError("INVALID_LAYOUT", "supply at least one chart layout field (symbol, market, timeframe, chartType, panes, indicators, studies, tools or drawingsPatch)")
         saved = self._store.set_layout_patch(patch)
         return {"layoutPatch": saved}
 
@@ -258,7 +332,9 @@ class ChartToolService:
             "capabilities": state.get("capabilities") if isinstance(state.get("capabilities"), dict) else {},
             "tools": state.get("tools") if isinstance(state.get("tools"), list) else [],
             "indicators": state.get("indicators") if isinstance(state.get("indicators"), list) else [],
+            "drawings": state.get("drawings")[:200] if isinstance(state.get("drawings"), list) else [],
             "visibleRange": state.get("visibleRange") if isinstance(state.get("visibleRange"), dict) else {},
+            "barCount": int(state["barCount"]) if isinstance(state.get("barCount"), (int, float)) else None,
             "updatedAt": state.get("updatedAt"),
         }
         return self._store.set_state(small)
