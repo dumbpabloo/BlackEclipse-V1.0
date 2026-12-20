@@ -12,9 +12,10 @@
 
 import { cn } from '@/lib/utils';
 import { UsersThree } from '@/lib/icons';
+import { GhostAvatar } from './ghost-avatar';
 import { PixelAvatar } from './pixel-avatar';
 import { LivePixelAvatar } from './live-pixel-avatar';
-import { avatarFor, useBotAvatarStore } from '@/lib/bots/avatar-store';
+import { avatarFor, avatarModeFor, ghostFor, useBotAvatarStore } from '@/lib/bots/avatar-store';
 import type { GhostMood } from '@/lib/bots/ghost-mood';
 import {
   groupAvatarLayout,
@@ -51,6 +52,8 @@ export function GroupAvatar({
   title,
 }: GroupAvatarProps) {
   const avatars = useBotAvatarStore((s) => s.avatars);
+  const ghosts = useBotAvatarStore((s) => s.ghosts);
+  const modes = useBotAvatarStore((s) => s.modes);
   const images = useBotAvatarStore((s) => s.images);
   const label = title ?? name;
 
@@ -113,6 +116,7 @@ export function GroupAvatar({
         const photo = images[id];
         const mood = moods?.[id];
         const spec = avatarFor(avatars, id);
+        const isGhost = avatarModeFor(modes, id) === 'ghost';
         return (
           <span
             key={id}
@@ -128,6 +132,8 @@ export function GroupAvatar({
           >
             {photo ? (
               <img src={photo} alt="" className="h-full w-full object-cover" />
+            ) : isGhost ? (
+              <GhostAvatar spec={ghostFor(ghosts, id)} size={layout.avatarSize} mood={mood ?? 'idle'} crop="head" />
             ) : mood ? (
               <LivePixelAvatar spec={spec} size={layout.avatarSize} mood={mood} crop="head" />
             ) : (

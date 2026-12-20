@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
-import { ChevronDown, ImagePlus, Loader2, Sparkles, Upload } from '@/lib/icons';
+import { ChevronDown, ImagePlus, Loader2, Sparkles, Upload, XIcon } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -34,6 +34,10 @@ import { fileToAvatarDataUrl } from '@/lib/bots/image';
 import { importBotInput } from '@/lib/bots/transfer';
 import { useAgentChoices } from '@/lib/agent-presets/use-agent-choices';
 import {
+  DEFAULT_GHOST_SPEC, randomGhostSpec, type GhostSpec,
+} from '@/lib/bots/ghost';
+import { GhostCustomizer } from '@/components/bots/ghost-customizer';
+import {
   DEFAULT_PIXEL_SPEC, createRng, randomPixelSpec, type PixelSpec,
 } from '@/lib/bots/pixel';
 import { PixelCustomizer } from '@/components/bots/pixel-customizer';
@@ -42,10 +46,11 @@ import {
   validateDraft, type BotDraft, type DraftIssue,
 } from '@/lib/bots/state';
 
-type Tab = 'character' | 'upload';
+type Tab = 'ghost' | 'character' | 'upload';
 
-const TABS: ReadonlyArray<{ id: Tab; labelKey: string }> = [
-  { id: 'character', labelKey: 'bots.dialog.tab.bot' },
+const TABS: ReadonlyArray<{ id: Tab; labelKey?: string; label?: string }> = [
+  { id: 'ghost', label: 'Ghost' },
+  { id: 'character', label: 'Pixel' },
   { id: 'upload', labelKey: 'bots.dialog.tab.upload' },
 ];
 
@@ -63,10 +68,13 @@ export function CreateBotDialog({
 }: CreateBotDialogProps) {
   const t = useT();
   const setAvatar = useBotAvatarStore((s) => s.setAvatar);
+  const setGhost = useBotAvatarStore((s) => s.setGhost);
+  const setAvatarMode = useBotAvatarStore((s) => s.setMode);
   const setAvatarImage = useBotAvatarStore((s) => s.setImage);
 
-  const [tab, setTab] = useState<Tab>('character');
+  const [tab, setTab] = useState<Tab>('ghost');
   const [spec, setSpec] = useState<PixelSpec>(() => randomPixelSpec(createRng()));
+  const [ghostSpec, setGhostSpec] = useState<GhostSpec>(() => randomGhostSpec(createRng()));
   const [image, setImage] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [title, setTitle] = useState('');
@@ -116,8 +124,9 @@ export function CreateBotDialog({
   useEffect(() => {
     if (!open) return;
     const nextSeed = Math.floor(Math.random() * 1e9);
-    setTab('character');
+    setTab('ghost');
     setSpec(randomPixelSpec(createRng(nextSeed)));
+    setGhostSpec(randomGhostSpec(createRng(nextSeed + 17)));
     setImage(null);
     setName('');
     setTitle('');
@@ -222,6 +231,9 @@ export function CreateBotDialog({
     const avatarState = useBotAvatarStore.getState();
     const face = avatarState.avatars[id];
     if (face) setSpec(face);
+    const ghost = avatarState.ghosts[id];
+    if (ghost) setGhostSpec(ghost);
+    setTab(avatarState.modes[id] === 'pixel' ? 'character' : 'ghost');
     setImage(avatarState.images[id] ?? null);
   };
 
@@ -389,6 +401,8 @@ export function CreateBotDialog({
           // The bot exists as a draft; say exactly that. No half-prepared bot is
           // ever activated, and the operator can retry from its panel.
           setAvatar(bot.id, spec);
+          setGhost(bot.id, ghostSpec);
+          setAvatarMode(bot.id, tab === 'character' ? 'pixel' : 'ghost');
           setAvatarImage(bot.id, image);
           onCreated(bot);
           setError(
@@ -401,6 +415,8 @@ export function CreateBotDialog({
       }
 
       setAvatar(bot.id, spec);
+      setGhost(bot.id, ghostSpec);
+      setAvatarMode(bot.id, tab === 'character' ? 'pixel' : 'ghost');
       setAvatarImage(bot.id, image);
       onCreated(bot);
       onOpenChange(false);
@@ -409,14 +425,27 @@ export function CreateBotDialog({
     } finally {
       setSaving(false);
     }
-  }, [saving, draft, name, description, title, nameKey, existingNames, t, spec, image, workflows, onCreated, onOpenChange, setAvatar, setAvatarImage, agentChoices, agentChoicesError, reuseSource, tradingCheck, tradingConsent]);
+  }, [saving, draft, name, description, title, nameKey, existingNames, t, spec, ghostSpec, tab, image, workflows, onCreated, onOpenChange, setAvatar, setGhost, setAvatarMode, setAvatarImage, agentChoices, agentChoicesError, reuseSource, tradingCheck, tradingConsent]);
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
-      <DialogContent className="glass-card-strong flex max-h-[92vh] flex-col gap-4 overflow-hidden rounded-2xl border border-white/15 p-0 dark:border-white/10 sm:max-w-2xl">
-        <DialogHeader className="shrink-0 px-4 pt-4 pr-12">
+      <DialogContent
+        showCloseButton={false}
+        className="glass-card-strong flex max-h-[92vh] w-[95vw] flex-col gap-4 overflow-hidden rounded-2xl border border-white/15 p-0 dark:border-white/10 sm:max-w-4xl lg:max-w-5xl"
+      >
+        <DialogHeader className="relative shrink-0 px-4 pt-4 pr-12">
           <DialogTitle>{t('bots.dialog.title')}</DialogTitle>
           <DialogDescription>{t('bots.dialog.subtitle')}</DialogDescription>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Close"
+            onClick={() => onOpenChange(false)}
+            className="absolute top-3 right-3 z-20 cursor-pointer"
+          >
+            <XIcon />
+          </Button>
         </DialogHeader>
 
         {/* Only the body scrolls: a fixed header/footer keeps the close button and
@@ -479,9 +508,9 @@ export function CreateBotDialog({
           </div>
         )}
 
-        {/* Character / upload */}
-        <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl glass-card-subtle p-1">
-          {TABS.map(({ id, labelKey }) => (
+        {/* Character / ghost / upload */}
+        <div role="tablist" className="grid grid-cols-3 gap-1 rounded-xl glass-card-subtle p-1">
+          {TABS.map(({ id, labelKey, label }) => (
             <button
               key={id}
               type="button"
@@ -493,7 +522,7 @@ export function CreateBotDialog({
                 tab === id ? 'bg-white/[0.09] text-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {t(labelKey as never)}
+              {label ?? t(labelKey as never)}
             </button>
           ))}
         </div>
@@ -521,6 +550,13 @@ export function CreateBotDialog({
               </div>
             )}
           </div>
+        ) : tab === 'ghost' ? (
+          <GhostCustomizer
+            spec={ghostSpec}
+            onChange={setGhostSpec}
+            onRandomize={() => setGhostSpec(randomGhostSpec(createRng()))}
+            onReset={() => setGhostSpec({ ...DEFAULT_GHOST_SPEC })}
+          />
         ) : (
           <PixelCustomizer
             spec={spec}
@@ -834,7 +870,7 @@ export function CreateBotDialog({
         </div>
 
         <DialogFooter className="mx-0 mb-0 shrink-0 gap-2 rounded-b-2xl border-white/10 bg-white/[0.02] px-4 py-3">
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
             {t('bots.dialog.cancel')}
           </Button>
           <Button
