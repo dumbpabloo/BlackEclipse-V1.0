@@ -77,7 +77,46 @@ registerOnce('builtin.tool-pane', {
   domain: (input, pane) => {
     const output = pane.toolId ? input.toolPanes?.get(pane.toolId) : undefined;
     const d = output?.domain;
-    return d && Number.isFinite(d.min) && Number.isFinite(d.max) && d.max > d.min ? d : null;
+    if (d && Number.isFinite(d.min) && Number.isFinite(d.max) && d.max > d.min) return d;
+    if (!output?.display?.length) return null;
+    let min = Infinity;
+    let max = -Infinity;
+    const push = (v: unknown) => {
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+    };
+    const first = Math.max(0, input.range?.first ?? 0);
+    const last = input.range?.last ?? input.bars.length - 1;
+    for (const cmd of output.display) {
+      if (cmd.t === 'line' || cmd.t === 'histogram' || cmd.t === 'bars') {
+        if (Array.isArray(cmd.values)) {
+          const end = Math.min(cmd.values.length - 1, last);
+          for (let i = first; i <= end; i += 1) {
+            const v = cmd.values[i];
+            if (cmd.t === 'bars' && cmd.negative && typeof v === 'number') push(-Math.abs(v));
+            else push(v);
+          }
+          if (cmd.t === 'histogram' || cmd.t === 'bars') push(0);
+        }
+      } else if (cmd.t === 'band') {
+        const end = Math.min(Math.max(cmd.upper.length, cmd.lower.length) - 1, last);
+        for (let i = first; i <= end; i += 1) {
+          push(cmd.upper[i]);
+          push(cmd.lower[i]);
+        }
+      } else if (cmd.t === 'rule' && typeof cmd.price === 'number') {
+        push(cmd.price);
+      }
+    }
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
+    if (max <= min) {
+      const pad = Math.max(Math.abs(min) * 0.05, 1);
+      return { min: min - pad, max: max + pad };
+    }
+    const pad = (max - min) * 0.1;
+    return { min: min - pad, max: max + pad };
   },
   render: renderToolPaneSurface,
 });
