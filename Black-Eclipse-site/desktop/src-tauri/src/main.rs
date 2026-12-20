@@ -1042,14 +1042,47 @@ fn message_box(text: &str) {
     }
 }
 
+/// Bounded automatic restarts of an owned server that exits after readiness
+/// (QA O4). Backoff is 1/2/4/8/16 s; a long healthy run resets the budget.
+const MAX_SERVER_RESPAWNS: u32 = 5;
+
 /// Thread: run one supervision attempt, then allow the splash's retry button to
 /// start another. A stuck `supervising` flag would make "Try again" dead.
+/// When an OWNED server exits after readiness, respawn it with bounded backoff
+/// instead of immediately replacing the app with the offline overlay; the
+/// overlay is shown only after the retry budget is exhausted.
 fn start_supervisor(app: AppHandle) {
     std::thread::spawn(move || {
         if app.state::<AppState>().supervising.swap(true, Ordering::SeqCst) {
             return;
         }
-        supervise(app.clone());
+        let mut attempt: u32 = 0;
+        loop {
+            let started = Instant::now();
+            supervise(app.clone(), attempt);
+            let state = app.state::<AppState>();
+            if state.quitting.load(Ordering::SeqCst) || !state.owns_server.load(Ordering::SeqCst) {
+                break;
+            }
+            if started.elapsed() >= Duration::from_secs(60) {
+                attempt = 0;
+            }
+            attempt += 1;
+            if attempt > MAX_SERVER_RESPAWNS {
+                break;
+            }
+            let backoff = Duration::from_secs(1u64 << (attempt - 1).min(4));
+            log_line(&format!(
+                "[shell] owned server exited; respawn {attempt}/{MAX_SERVER_RESPAWNS} in {}s",
+                backoff.as_secs()
+            ));
+            state.recovering.store(true, Ordering::SeqCst);
+            emit_status(&app, "info", "Restarting the local server...");
+            std::thread::sleep(backoff);
+            if app.state::<AppState>().quitting.load(Ordering::SeqCst) {
+                break;
+            }
+        }
         app.state::<AppState>()
             .supervising
             .store(false, Ordering::SeqCst);
@@ -1058,7 +1091,7 @@ fn start_supervisor(app: AppHandle) {
 
 /// Spawn the bootstrap, stream its output to the log, and translate the
 /// `@@BE:*@@` markers into splash events.
-fn supervise(app: AppHandle) {
+fn supervise(app: AppHandle, attempt: u32) {
     let state = app.state::<AppState>();
     let root = state.root.clone();
 
@@ -1190,6 +1223,7 @@ fn supervise(app: AppHandle) {
                             }
                             "READY" => {
                                 state.owns_server.store(true, Ordering::SeqCst);
+                                state.recovering.store(false, Ordering::SeqCst);
                                 emit_status(&app, "ready", "Opening...");
                                 navigate_to_app(&app);
                                 ready = true;
@@ -1214,19 +1248,22 @@ fn supervise(app: AppHandle) {
         }
 
         if ready && state.owns_server.load(Ordering::SeqCst) {
-            // The server died AFTER the app was showing. Swap the page for an
-            // in-place failure panel rather than leaving a dead UI that silently
-            // swallows every click.
+            // The server died AFTER the app was showing. While the retry budget
+            // remains, start_supervisor respawns it; only the final failure
+            // replaces the window with the branded failure panel (O4).
             log_line("[shell] owned server exited after readiness");
-            show_failure_overlay(
-                &app,
-                "The local server stopped. Your data is safe — nothing was deleted. Click Reload to start it again. If this keeps happening, open the log folder from the start screen to see the first error.",
-            );
-            emit_status(
-                &app,
-                "error",
-                "The local server stopped. Click Try again. Your data is safe.",
-            );
+            if attempt >= MAX_SERVER_RESPAWNS || state.quitting.load(Ordering::SeqCst) {
+                state.recovering.store(false, Ordering::SeqCst);
+                show_failure_overlay(
+                    &app,
+                    "The local server stopped after several restart attempts. Your data is safe - nothing was deleted. Click Reload to try again; if this keeps happening, open the log folder from the start screen to see the first error.",
+                );
+                emit_status(
+                    &app,
+                    "error",
+                    "The local server stopped. Click Try again. Your data is safe.",
+                );
+            }
         } else if !ready {
             emit_status(
                 &app,
