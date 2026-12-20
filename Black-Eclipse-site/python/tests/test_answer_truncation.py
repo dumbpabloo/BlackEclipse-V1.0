@@ -29,7 +29,7 @@ async def _noop(*_args, **_kwargs):
     return None
 
 
-def _finish(text, *, metadata=None, finalizing=False, state=None):
+def _finish(text, *, metadata=None, finalizing=False, state=None, step=1, max_steps=24):
     events: list[tuple[str, dict]] = []
 
     async def emit(name, payload):
@@ -42,12 +42,12 @@ def _finish(text, *, metadata=None, finalizing=False, state=None):
             emitter=SimpleNamespace(emit=emit),
             state=state or {"messages": [], "tool_calls": 0, "tool_errors": 0},
             response=response,
-            step=1,
+            step=step,
             final_text=text,
             usage_state={},
             plan=None,
             checks=None,
-            max_steps=24,
+            max_steps=max_steps,
             max_tool_calls=48,
             token_budget=None,
             budget_spent=False,
@@ -109,6 +109,15 @@ def test_a_forced_final_turn_cannot_complete_a_truncated_answer():
     assert result["error"]["code"] == "TRUNCATED"
     assert "final" not in result
     assert any(name == "run.failed" for name, _ in events)
+
+
+def test_a_forced_final_turn_at_the_step_budget_may_continue_a_cut_answer():
+    result, events = _finish(_CUT, finalizing=True, step=36, max_steps=36)
+    assert result.get("error") is None
+    assert result["answer_truncation_continuations"] == 1
+    assert result["recovery_pending"] is True
+    assert result["final"] is None
+    assert any(name == "answer.truncated" for name, _ in events)
 
 
 def test_the_continuation_budget_is_bounded_and_then_fails_honestly():

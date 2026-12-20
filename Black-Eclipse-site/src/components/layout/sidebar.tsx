@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { X, Check, ChevronDown, ChevronLeft, Settings, ChartCandlestick, BrainCircuit, Ghost, Network, ChatsCircle, GitBranch, type LucideIcon } from '@/lib/icons';
+import { X, Check, ChevronDown, ChevronLeft, Settings, ChartCandlestick, BrainCircuit, Ghost, Network, GitBranch, type LucideIcon } from '@/lib/icons';
 import { useSidebarConfigStore, useHydrateSidebarConfig } from '@/lib/sidebar/store';
 import { DEFAULT_SIDEBAR_SECTIONS, configMap, modeForTab, type NavGroup } from '@/lib/sidebar/config';
 import { MODE_SHORTCUTS } from '@/hooks/use-sidebar-keybinds';
@@ -35,10 +35,6 @@ export type { ChatFolder, Conversation } from '@/lib/chat/chat-organization';
 // them out of the shell's first-load bundle; each loads on first open.
 const SidebarGraphDialog = dynamic(
   () => import('@/components/layout/sidebar-graph-dialog').then((m) => m.SidebarGraphDialog),
-  { ssr: false },
-);
-const SidebarGatewayDialog = dynamic(
-  () => import('@/components/layout/sidebar-gateway-dialog').then((m) => m.SidebarGatewayDialog),
   { ssr: false },
 );
 
@@ -110,9 +106,7 @@ export function Sidebar({
   queuedCounts,
 }: SidebarProps) {
   const prefetchSettings = useSettingsPrefetch();
-  // Quick launchers below the mode switcher: the Channel Gateway (Telegram,
-  // Discord, WhatsApp, …) and the learning-journey graph browser.
-  const [gatewayOpen, setGatewayOpen] = useState(false);
+  // Quick launcher below the mode switcher: the relation/skills graph browser.
   const [graphOpen, setGraphOpen] = useState(false);
   // The collapse/expand affordance is a DESKTOP preference: the mobile drawer is
   // always full-width (expanded) and is dismissed with its own close (X) button,
@@ -274,12 +268,14 @@ export function Sidebar({
                   type="button"
                   aria-label={t('sidebar.modeSwitcher')}
                   title={t('sidebar.modeSwitcher')}
-                  className="shrink-0 flex w-full items-center justify-between gap-2 rounded-xl glass-card-subtle border border-border/20 px-3 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-white/[0.04] outline-none focus-visible:border-border/40 cursor-pointer"
+                  className="nav-mode-trigger shrink-0 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium text-foreground outline-none cursor-pointer"
                 />
               }
             >
-              <span className="flex items-center gap-2 min-w-0">
-                <ActiveModeIcon size={15} className="shrink-0" />
+              <span className="flex items-center gap-2.5 min-w-0">
+                <span className="nav-mode-trigger-well">
+                  <ActiveModeIcon size={15} className="shrink-0" />
+                </span>
                 <span className="truncate">{t(activeMode.labelKey)}</span>
               </span>
               <span className="flex items-center gap-2 shrink-0">
@@ -291,15 +287,19 @@ export function Sidebar({
                     {hiddenUnread > 9 ? '9+' : hiddenUnread}
                   </span>
                 )}
-                <ChevronDown size={15} className="shrink-0 opacity-70" />
+                <ChevronDown size={15} className="nav-mode-chev shrink-0 opacity-70" />
               </span>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-(--anchor-width) nav-menu-glass">
+            <DropdownMenuContent align="start" className="w-(--anchor-width) nav-menu-glass nav-mode-menu">
+              <div className="nav-mode-eyebrow" aria-hidden="true">
+                <span>{t('sidebar.modeSwitcher')}</span>
+              </div>
               {visibleModes.map(({ id, labelKey, icon: Icon }) => {
                 const isActive = navMode === id;
                 return (
                   <DropdownMenuItem
                     key={id}
+                    data-active={isActive ? 'true' : undefined}
                     onClick={() => {
                       // Bots / Graph Studio are dedicated modes; also open their
                       // workspace so the panel and the page never disagree.
@@ -314,35 +314,30 @@ export function Sidebar({
                       }
                       if (navMode !== id) onChangeTab(id === 'agentic' ? 'chat' : 'home');
                     }}
-                    className="gap-2"
+                    className="nav-mode-row"
                   >
-                    <Icon size={14} className="shrink-0" />
-                    <span className="flex-1">{t(labelKey)}</span>
-                    {MODE_SHORTCUT_LABELS.has(id) && (
-                      <span className="shrink-0 rounded-md border border-border/40 px-1 py-0.5 text-[10px] font-mono font-medium leading-none text-muted-foreground">
-                        {MODE_SHORTCUT_LABELS.get(id)}
+                    <span className="nav-mode-well">
+                      <Icon size={14} className="shrink-0" />
+                    </span>
+                    <span className="nav-mode-label">{t(labelKey)}</span>
+                    {!isActive && MODE_SHORTCUT_LABELS.has(id) && (
+                      <span className="nav-mode-kbd">{MODE_SHORTCUT_LABELS.get(id)}</span>
+                    )}
+                    {isActive && (
+                      <span className="nav-mode-check" aria-hidden="true">
+                        <Check size={10} strokeWidth={2.4} className="shrink-0" />
                       </span>
                     )}
-                    {isActive && <Check size={13} className="shrink-0 opacity-70" />}
                   </DropdownMenuItem>
                 );
               })}
             </DropdownMenuContent>
           </DropdownMenu>
 
-        {/* Quick launchers — the Channel Gateway (connect Eclipse to Telegram,
-            Discord, WhatsApp, …) and the relation/skills graph browser. Shares
-            the control-strip tier and the same subtle border as the switcher. */}
+        {/* Quick launcher below the mode switcher — the relation/skills graph
+            browser. Shares the control-strip tier and the same subtle border
+            as the switcher. */}
         <div className="-mt-3 flex items-center justify-start gap-1.5">
-            <button
-              type="button"
-              onClick={() => setGatewayOpen(true)}
-              title={t('sidebar.gatewayHint')}
-              aria-label={t('sidebar.gateway')}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/50 cursor-pointer"
-            >
-              <ChatsCircle size={15} className="shrink-0" />
-            </button>
             <button
               type="button"
               onClick={() => setGraphOpen(true)}
@@ -466,7 +461,6 @@ export function Sidebar({
         </div>
       </div>
 
-      {gatewayOpen && <SidebarGatewayDialog open onOpenChange={setGatewayOpen} />}
       {graphOpen && <SidebarGraphDialog open onOpenChange={setGraphOpen} />}
     </div>
   );

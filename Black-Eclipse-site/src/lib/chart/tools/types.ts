@@ -2,7 +2,7 @@
 // Kept framework-free so the chart engine, the sandboxed runtime and pure tests
 // import the same vocabulary.
 
-export type ChartToolKind = 'overlay' | 'pane' | 'dock' | 'study';
+export type ChartToolKind = 'overlay' | 'pane' | 'dock' | 'study' | 'model';
 export type ChartToolPlacement = 'overlay' | 'pane' | 'dock';
 export type ChartToolDataNeed =
   | 'bars' | 'quote' | 'trades' | 'footprint' | 'profile'
@@ -27,7 +27,7 @@ export interface ChartToolManifest {
   params: Record<string, ChartToolParamSpec>;
   dataNeeds: ChartToolDataNeed[];
   capabilities: ChartToolCapability[];
-  render: { mode: 'declarative' | 'sandbox'; paneHeight?: number };
+  render: { mode: 'declarative' | 'sandbox' | 'python'; paneHeight?: number };
   settingsSchema: Record<string, unknown>;
   limits: { timeoutMs: number; maxPoints: number; maxCells: number };
 }
@@ -113,12 +113,17 @@ export interface MarkerPoint {
   time: number;
   price: number;
   side?: 'up' | 'down' | 'neutral';
+  shape?: 'circle' | 'arrowUp' | 'arrowDown' | 'triangleUp' | 'triangleDown' | 'diamond' | 'flag';
+  position?: 'aboveBar' | 'belowBar' | 'inBar';
+  color?: string;
   size?: number;
   label?: string;
 }
 
 export type DisplayCommand =
   | { t: 'line'; values: string | Array<number | null>; color?: string; width?: number; dashed?: boolean; label?: string; showIf?: string }
+  | { t: 'band'; upper: Array<number | null>; lower: Array<number | null>; fill?: string; upperColor?: string; lowerColor?: string; label?: string; showIf?: string }
+  | { t: 'regime'; states: Array<string | number | null>; palette: Record<string, string>; labels?: Record<string, string>; opacity?: number; label?: string; showIf?: string }
   | { t: 'histogram'; values: string | Array<number | null>; color?: string; upColor?: string; downColor?: string; label?: string; showIf?: string }
   | { t: 'bars'; values: string | Array<number | null>; color?: string; negative?: boolean; label?: string; showIf?: string }
   | { t: 'candles'; values?: unknown; showIf?: string }
@@ -152,3 +157,32 @@ export interface ToolRenderOutput {
 }
 
 export type ChartToolRenderInstance = ToolRenderOutput;
+
+export interface ModelBundleDiagnostics {
+  computeMs: number;
+  barCount: number;
+  warnings: string[];
+  provenance: {
+    symbol: string;
+    market?: string;
+    timeframe: string;
+    source: string;
+    freshness: string;
+    isEvidence: false;
+  };
+}
+
+export interface ModelBundleOutput {
+  ok: boolean;
+  instanceId: string;
+  toolId: string;
+  title: string;
+  version: string;
+  params?: Record<string, unknown>;
+  overlay?: ToolRenderOutput;
+  panes?: ToolRenderOutput[];
+  monitor?: ToolRenderOutput;
+  metrics?: Record<string, number | string>;
+  diagnostics: ModelBundleDiagnostics;
+  cached?: boolean;
+}

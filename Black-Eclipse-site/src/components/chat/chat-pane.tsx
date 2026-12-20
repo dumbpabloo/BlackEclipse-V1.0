@@ -133,6 +133,8 @@ export function ChatPane({
   // composer sit on top of the last chart: the bottom of the answer could never
   // be scrolled clear of it.
   const [composerHeight, setComposerHeight] = useState(132);
+  const [draggingFiles, setDraggingFiles] = useState(false);
+  const dragDepthRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const conversationIdRef = useRef<string | null>(conversationId);
@@ -387,13 +389,61 @@ export function ChatPane({
 
   const scopeKey = conversationId ?? `__pane__${paneId}`;
 
+  const hasDraggedFiles = (event: React.DragEvent) =>
+    Array.from(event.dataTransfer?.types ?? []).includes('Files');
+
+  const handleDragEnter = (event: React.DragEvent) => {
+    if (!hasDraggedFiles(event)) return;
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setDraggingFiles(true);
+  };
+
+  const handleDragOver = (event: React.DragEvent) => {
+    if (!hasDraggedFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handleDragLeave = (event: React.DragEvent) => {
+    if (!hasDraggedFiles(event)) return;
+    event.preventDefault();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setDraggingFiles(false);
+  };
+
+  const handleDrop = (event: React.DragEvent) => {
+    if (!hasDraggedFiles(event)) return;
+    event.preventDefault();
+    dragDepthRef.current = 0;
+    setDraggingFiles(false);
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0) {
+      void sessionController.uploadFiles(files);
+    }
+  };
+
   return (
     <div
       data-pane-id={paneId}
       data-keyboard-scope={focused ? 'Chat' : undefined}
       onPointerDownCapture={() => { if (!focused) onFocus(); }}
-      className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden"
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className="relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden"
     >
+      {draggingFiles && (
+        <div
+          aria-live="polite"
+          className="pointer-events-none absolute inset-3 z-50 flex items-center justify-center rounded-3xl border-2 border-dashed border-primary/60 glass-card-subtle"
+        >
+          <span className="rounded-full bg-primary/15 px-4 py-2 text-xs font-medium text-primary">
+            Drop files to attach to this chat
+          </span>
+        </div>
+      )}
       {chrome && (
         <div className="flex h-8 shrink-0 items-center gap-2 border-b border-white/[0.06] bg-white/[0.015] px-3">
           <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-muted-foreground">

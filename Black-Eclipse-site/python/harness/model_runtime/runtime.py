@@ -150,8 +150,8 @@ class ModelRuntime:
             # sessions queue here instead of all hitting the provider at once.
             # `HARNESS_MODEL_CONCURRENCY=0` restores the old unbounded mode.
             try:
-                raw_concurrency = (os.environ.get("HARNESS_MODEL_CONCURRENCY") or "2").strip()
-                concurrency = max(0, min(64, int(raw_concurrency or "2")))
+                raw_concurrency = (os.environ.get("HARNESS_MODEL_CONCURRENCY") or "8").strip()
+                concurrency = max(0, min(64, int(raw_concurrency or "8")))
             except (TypeError, ValueError):
                 concurrency = 2
             rate_limits = RateLimitManager(
@@ -570,6 +570,16 @@ class ModelRuntime:
             # A remote provider with no credential is NOT reachable and is
             # skipped, never faked (spec A31/A45).
 
+        if credential_pool is not None and run_provider and credential_pool.all_rejected(run_provider):
+            credential = next((c for c in credential_pool.credentials(run_provider) if c.rejected), None)
+            raise ModelError(
+                error_class=(ErrorClass.AUTHORIZATION_ERROR if getattr(credential, "rejected_status", None) == 403 else ErrorClass.AUTHENTICATION_ERROR),
+                message=credential_pool.rejection_message(run_provider),
+                provider_id=run_provider,
+                model_id=getattr(resolution.settings, "model", None),
+                status_code=getattr(credential, "rejected_status", None),
+                retryable=False,
+            )
         if not candidates:
             # A refused credential (401/403) is a hard failure with a remedy —
             # never a "cooling" key with a fabricated wake time. Say what the
@@ -1159,6 +1169,31 @@ class ModelRuntime:
                 for p in self.providers.list_providers()
             ]
         }
+
+    def quota_status(self) -> list[dict[str, Any]]:
+        """Honest per-provider quota status.
+
+        The runtime does not scrape vendor billing consoles; a provider that
+        exposes no quota signal is reported as UNAVAILABLE, never as a
+        fabricated remaining number. Rows are data-only and carry no secrets.
+        """
+        rows: list[dict[str, Any]] = []
+        for provider in self.providers.list_providers():
+            enabled = bool(getattr(provider, "enabled", True))
+            label = getattr(provider, "label", None) or getattr(provider, "id", "") or ""
+            rows.append({
+                "providerId": getattr(provider, "id", ""),
+                "label": str(label),
+                "enabled": enabled,
+                "status": "unavailable" if enabled else "disabled",
+                "detail": (
+                    "This provider does not report remaining quota to Eclipse."
+                    if enabled else "This provider is turned off."
+                ),
+                "remaining": None,
+                "limit": None,
+            })
+        return rows
 
     def usage_summary(self) -> dict[str, Any]:
         return {**self.usage.summary(), "cost": self.costs.total(), "budgets": self.budgets.snapshot()}

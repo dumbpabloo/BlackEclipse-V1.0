@@ -7,10 +7,13 @@
 // customized character can never render inconsistently between the list, chat
 // and sidebar.
 
+import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
+import { GhostAvatar } from '@/components/bots/ghost-avatar';
 import { PixelAvatar } from '@/components/bots/pixel-avatar';
 import { LivePixelAvatar } from '@/components/bots/live-pixel-avatar';
-import { useBotAvatarStore } from '@/lib/bots/avatar-store';
+import { avatarModeFor, useBotAvatarStore } from '@/lib/bots/avatar-store';
+import { ghostSpecFromId } from '@/lib/bots/ghost';
 import type { PixelSpec } from '@/lib/bots/pixel';
 import type { GhostMood } from '@/lib/bots/ghost-mood';
 
@@ -34,6 +37,10 @@ export interface BotAvatarProps {
   inViewOnly?: boolean;
   /** Expression (only meaningful with `live`). */
   mood?: GhostMood;
+  /** External hover state (e.g. hovering a sidebar row). */
+  hovered?: boolean;
+  /** Attentive lean-in while the user is actively typing to this bot. */
+  listening?: boolean;
 }
 
 export function BotAvatar({
@@ -46,8 +53,13 @@ export function BotAvatar({
   interactive = false,
   inViewOnly = true,
   mood,
+  hovered = false,
+  listening = false,
 }: BotAvatarProps) {
   const image = useBotAvatarStore((s) => s.images[botId]);
+  const mode = useBotAvatarStore((s) => avatarModeFor(s.modes, botId));
+  const savedGhost = useBotAvatarStore((s) => s.ghosts[botId]);
+  const ghostSpec = useMemo(() => savedGhost ?? ghostSpecFromId(botId), [savedGhost, botId]);
   if (image) {
     return (
       <img
@@ -60,6 +72,20 @@ export function BotAvatar({
       />
     );
   }
+  if (mode === 'ghost') {
+    return (
+      <GhostAvatar
+        spec={ghostSpec}
+        size={size}
+        className={className}
+        title={title}
+        mood={mood}
+        live
+        interactive={interactive}
+        hovered={hovered}
+      />
+    );
+  }
   if (live || interactive) {
     return (
       <LivePixelAvatar
@@ -69,6 +95,8 @@ export function BotAvatar({
         title={title}
         mood={mood}
         interactive={interactive}
+        hovered={hovered}
+        listening={listening}
         inViewOnly={inViewOnly}
       />
     );

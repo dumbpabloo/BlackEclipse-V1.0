@@ -51,7 +51,16 @@ def _period_key(fact) -> Optional[str]:
     if period is None:
         return None
     try:
-        return period.key()
+        key = period.key()
+        # A dated serial observation (daily bar/document date) has no period
+        # start, so FinancialPeriod.key() collapses to the bare type "daily".
+        # Two bars on DIFFERENT dates are different observations, never a
+        # conflict; include the end date when the key carries none.
+        end = getattr(period, "period_end", None)
+        ptype = getattr(period, "period_type", None)
+        if end and ptype in ("daily", "date"):
+            return f"{ptype}:{end}"
+        return key
     except Exception:  # noqa: BLE001 - a malformed period is not a comparison key
         return None
 

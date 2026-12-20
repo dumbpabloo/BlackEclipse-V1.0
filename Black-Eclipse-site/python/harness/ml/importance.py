@@ -78,4 +78,66 @@ def permutation_importance(
     }
 
 
-__all__ = ["MIN_ROWS", "permutation_importance"]
+def compute_shap_summary(
+    model: Any,
+    X: np.ndarray,
+    *,
+    feature_names: Optional[list[str]] = None,
+    max_rows: int = 250,
+    seed: int = 42,
+) -> Optional[dict[str, Any]]:
+    """Bounded holdout SHAP summary (mean |SHAP| per feature).
+
+    Uses ``TreeExplainer`` when supported (GBDT/RF), falling back to a model-
+    agnostic ``Explainer`` on a deterministic subsample. Returns ``None`` when
+    ``shap`` is not installed or the holdout is too small — never fabricates.
+    """
+    try:
+        import shap  # noqa: PLC0415
+    except Exception:  # noqa: BLE001
+        return None
+    X = np.asarray(X, dtype=float)
+    if X.ndim != 2 or X.shape[0] < MIN_ROWS or X.shape[1] == 0:
+        return None
+    names = feature_names or [f"f{i}" for i in range(X.shape[1])]
+    if len(names) != X.shape[1]:
+        names = [f"f{i}" for i in range(X.shape[1])]
+    estimator = getattr(model, "_est", model)
+    n_take = min(int(max(1, max_rows)), int(X.shape[0]))
+    if n_take < X.shape[0]:
+        rng = np.random.default_rng(seed)
+        idx = np.sort(rng.choice(X.shape[0], size=n_take, replace=False))
+        sample = X[idx]
+    else:
+        sample = X
+    try:
+        try:
+            explainer = shap.TreeExplainer(estimator)
+            raw = explainer.shap_values(sample)
+        except Exception:  # noqa: BLE001
+            explainer = shap.Explainer(model.predict, sample[: min(50, sample.shape[0])])
+            raw = explainer(sample).values
+        arr = np.asarray(raw, dtype=float)
+        if arr.ndim == 3:
+            mean_abs = np.mean(np.abs(arr), axis=(0, 2))
+        elif arr.ndim == 2:
+            mean_abs = np.mean(np.abs(arr), axis=0)
+        else:
+            mean_abs = np.mean(np.abs(arr), axis=0).ravel()
+        if mean_abs.size != len(names) or not np.all(np.isfinite(mean_abs)):
+            return None
+        ranked = sorted(
+            ((str(name), float(val)) for name, val in zip(names, mean_abs)),
+            key=lambda item: -item[1],
+        )
+        return {
+            "method": "shap",
+            "explainer": type(explainer).__name__,
+            "sampleRows": int(sample.shape[0]),
+            "meanAbs": dict(ranked),
+        }
+    except Exception:  # noqa: BLE001
+        return None
+
+
+__all__ = ["MIN_ROWS", "compute_shap_summary", "permutation_importance"]

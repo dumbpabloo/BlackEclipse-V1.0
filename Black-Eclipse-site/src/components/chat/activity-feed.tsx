@@ -103,12 +103,21 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
     [activities, changes],
   );
 
-  // Expanded by default (the steps stay visible). While the agent works we keep
-  // it open; a user who collapses it keeps that choice for the turn.
+  // Expanded by default while working (every step stays visible). Once a live
+  // run transitions to `completed` with no failures or inline diffs to review,
+  // auto-collapse so long past tool logs do not crowd the transcript — unless
+  // the user manually toggled it.
+  const wasWorkingRef = useRef(working);
   useEffect(() => {
+    const prevWorking = wasWorkingRef.current;
+    wasWorkingRef.current = working;
     if (!autoExpand || userToggled.current) return;
-    if (working && activities.length > 0) setOpen(true);
-  }, [working, activities.length, autoExpand]);
+    if (working && activities.length > 0) {
+      setOpen(true);
+    } else if (prevWorking && !working && status === 'completed' && failures === 0 && changes.length === 0) {
+      setOpen(false);
+    }
+  }, [working, status, activities.length, failures, changes.length, autoExpand]);
 
   // No tool activity means there is nothing to show; the capability card that
   // used to fill this branch was removed from the transcript as noise.

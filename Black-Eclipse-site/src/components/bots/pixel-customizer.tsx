@@ -21,13 +21,16 @@ import {
   Gem,
   Grid3x3,
   Palette,
+  PenTool,
   Redo2,
   RotateCcw,
   Scissors,
   Search,
   Shuffle,
   Sparkles,
+  Star,
   Undo2,
+  Upload,
   User,
   WandSparkles,
 } from '@/lib/icons';
@@ -35,7 +38,12 @@ import { useT } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/i18n';
 import type { GhostMood } from '@/lib/bots/ghost-mood';
 import { PixelAvatar } from './pixel-avatar';
-import { LivePixelAvatar } from './live-pixel-avatar';
+import { LivePixelAvatar, type LivePixelAvatarHandle } from './live-pixel-avatar';
+import { InvestorGallery, SavedFacesPanel } from './pixel-investor-gallery';
+import { PixelPaintOverlay } from './pixel-paint-overlay';
+import { getHdPortraitBundle } from '@/lib/bots/pixel-engine/pixel-hd-composer';
+import type { PixelEmote } from '@/lib/bots/pixel-engine/pixel-mood-params';
+import { useBotAvatarStore } from '@/lib/bots/avatar-store';
 import {
   PIXEL_ACCENT_COLORS,
   PIXEL_AGE_COUNT,
@@ -46,6 +54,8 @@ import {
   PIXEL_BUILD_LABELS,
   PIXEL_CHEST_COUNT,
   PIXEL_CHEST_LABELS,
+  PIXEL_DETAIL_COUNT,
+  PIXEL_DETAIL_LABELS,
   PIXEL_EYE_COLORS,
   PIXEL_EYE_COUNT,
   PIXEL_EYE_LABELS,
@@ -63,6 +73,8 @@ import {
   PIXEL_HEADSET_LABELS,
   PIXEL_JEWELRY_COUNT,
   PIXEL_JEWELRY_LABELS,
+  PIXEL_MOTION_LABELS,
+  PIXEL_MOTION_STYLES,
   PIXEL_MOUTH_COUNT,
   PIXEL_MOUTH_LABELS,
   PIXEL_NOSE_COUNT,
@@ -80,6 +92,7 @@ import {
   PIXEL_SHIRT_COLORS,
   PIXEL_SKIN_TONES,
   PIXEL_TEMPLATES,
+  normalizePixelSpec,
   pixelRoleGroup,
   pixelSpecKey,
   withPixelPresentation,
@@ -98,17 +111,20 @@ export interface PixelCustomizerProps {
 
 type PartKey =
   | 'build' | 'age' | 'presentation' | 'face' | 'hair' | 'brows' | 'eyes' | 'nose' | 'mouth'
-  | 'facialHair' | 'outfit' | 'pattern' | 'eyewear' | 'headset' | 'chest' | 'jewelry';
+  | 'detail' | 'facialHair' | 'outfit' | 'pattern' | 'eyewear' | 'headset' | 'chest' | 'jewelry';
 
-type StepId = 'base' | 'skin' | 'face' | 'hair' | 'outfit' | 'accessories';
+type StepId = 'investors' | 'myfaces' | 'base' | 'skin' | 'face' | 'hair' | 'outfit' | 'accessories';
 
 interface Step {
   id: StepId;
-  labelKey: TranslationKey;
-  parts: Array<{ key: PartKey; count: number; labelKey: TranslationKey }>;
+  labelKey?: TranslationKey;
+  label?: string;
+  parts: Array<{ key: PartKey; count: number; labelKey?: TranslationKey; label?: string }>;
 }
 
 const STEPS: Step[] = [
+  { id: 'investors', label: 'Investors', parts: [] },
+  { id: 'myfaces', label: 'My Faces', parts: [] },
   {
     id: 'base',
     labelKey: 'bots.pixel.step.base',
@@ -128,6 +144,7 @@ const STEPS: Step[] = [
       { key: 'eyes', count: PIXEL_EYE_COUNT, labelKey: 'bots.pixel.eyes' },
       { key: 'nose', count: PIXEL_NOSE_COUNT, labelKey: 'bots.pixel.nose' },
       { key: 'mouth', count: PIXEL_MOUTH_COUNT, labelKey: 'bots.pixel.mouth' },
+      { key: 'detail', count: PIXEL_DETAIL_COUNT, label: 'Character detail' },
       { key: 'facialHair', count: PIXEL_FACIAL_HAIR_COUNT, labelKey: 'bots.pixel.facialHair' },
     ],
   },
@@ -146,6 +163,8 @@ const STEPS: Step[] = [
 ];
 
 const STEP_ICONS: Record<StepId, typeof User> = {
+  investors: Star,
+  myfaces: Sparkles,
   base: User,
   skin: Palette,
   face: Eye,
@@ -165,6 +184,7 @@ const PART_NAMES: Partial<Record<PartKey, ReadonlyArray<string>>> = {
   eyes: PIXEL_EYE_LABELS,
   nose: PIXEL_NOSE_LABELS,
   mouth: PIXEL_MOUTH_LABELS,
+  detail: PIXEL_DETAIL_LABELS,
   facialHair: PIXEL_FACIAL_HAIR_LABELS,
   outfit: PIXEL_OUTFIT_LABELS,
   pattern: PIXEL_PATTERN_LABELS,
@@ -182,7 +202,9 @@ const MOOD_OPTIONS: ReadonlyArray<{ id: GhostMood; label: string }> = [
   { id: 'thinking', label: 'Think' },
   { id: 'working', label: 'Work' },
   { id: 'speaking', label: 'Speak' },
+  { id: 'waiting', label: 'Wait' },
   { id: 'happy', label: 'Happy' },
+  { id: 'sad', label: 'Sad' },
 ];
 
 const BACKDROP_STYLES: Record<StageBackdrop, string> = {
@@ -198,6 +220,9 @@ function pickRandom(max: number): number {
 
 function randomizeCategory(spec: PixelSpec, stepId: StepId): PixelSpec {
   switch (stepId) {
+    case 'investors':
+    case 'myfaces':
+      return spec;
     case 'base': {
       const presentation = pickRandom(PIXEL_PRESENTATION_COUNT);
       return withPixelPresentation(
@@ -410,16 +435,30 @@ function ColorRow({
   );
 }
 
+const EMOTE_OPTIONS: ReadonlyArray<{ id: PixelEmote; label: string }> = [
+  { id: 'nod', label: 'Nod' },
+  { id: 'wink', label: 'Wink' },
+  { id: 'glint', label: 'Glint' },
+  { id: 'poke', label: 'Poke' },
+  { id: 'shake', label: 'Shake' },
+  { id: 'signature', label: 'Emote' },
+];
+
 export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, className }: PixelCustomizerProps) {
   const t = useT();
+  const saveCustomFace = useBotAvatarStore((s) => s.saveCustomFace);
   const [step, setStep] = useState(0);
   const [backdrop, setBackdrop] = useState<StageBackdrop>('glass');
   const [stageCrop, setStageCrop] = useState<'full' | 'head'>('full');
   const [mood, setMood] = useState<GhostMood>('idle');
+  const [paintMode, setPaintMode] = useState(false);
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [hairSearch, setHairSearch] = useState('');
   const [outfitSearch, setOutfitSearch] = useState('');
   const [copied, setCopied] = useState(false);
+  const [savedToast, setSavedToast] = useState(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const liveRef = useRef<LivePixelAvatarHandle>(null);
 
   // Local undo/redo history stack so creators can experiment freely.
   const [past, setPast] = useState<PixelSpec[]>([]);
@@ -463,32 +502,46 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
   }, [spec]);
 
   const handleDownloadPng = useCallback(() => {
-    const svg = stageRef.current?.querySelector('svg');
-    if (!svg) return;
-    const clone = svg.cloneNode(true) as SVGSVGElement;
-    clone.setAttribute('width', '512');
-    clone.setAttribute('height', '512');
-    const serialized = new XMLSerializer().serializeToString(clone);
-    const blob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const img = new window.Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 512;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(img, 0, 0, 512, 512);
-        const link = document.createElement('a');
-        link.download = 'eclipse-pixel-bot.png';
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-      }
-      URL.revokeObjectURL(url);
-    };
-    img.src = url;
-  }, []);
+    const bundle = getHdPortraitBundle(spec);
+    if (!bundle) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(bundle.flat, 0, 0, 512, 512);
+    const link = document.createElement('a');
+    link.download = spec.likenessId ? `eclipse-${spec.likenessId}.png` : 'eclipse-hd-pixel-bot.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }, [spec]);
+
+  const handleQuickSaveFace = useCallback(() => {
+    const defaultLabel = spec.likenessId
+      ? `${spec.likenessId.replace(/-/g, ' ')} remix`
+      : 'Custom Face';
+    saveCustomFace(defaultLabel, spec);
+    setSavedToast(true);
+    window.setTimeout(() => setSavedToast(false), 1600);
+  }, [saveCustomFace, spec]);
+
+  const handleImportJson = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      void file.text().then((text) => {
+        try {
+          const parsed = JSON.parse(text) as unknown;
+          commitChange(normalizePixelSpec(parsed));
+        } catch {
+          // Ignore invalid JSON file.
+        }
+      });
+      e.target.value = '';
+    },
+    [commitChange],
+  );
 
   const current = STEPS[step];
   const last = step === STEPS.length - 1;
@@ -542,6 +595,18 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
             <div className="flex items-center gap-1">
               <button
                 type="button"
+                onClick={() => setPaintMode((v) => !v)}
+                title={paintMode ? 'Exit pixel paint mode' : 'Freehand 128×128 pixel paint touch-up'}
+                aria-pressed={paintMode}
+                className={cn(
+                  'glass-card-subtle inline-flex h-7 w-7 items-center justify-center rounded-lg cursor-pointer',
+                  paintMode ? 'bg-white/[0.16] text-foreground' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <PenTool size={12} />
+              </button>
+              <button
+                type="button"
                 onClick={() => setStageCrop((c) => (c === 'full' ? 'head' : 'full'))}
                 title={stageCrop === 'full' ? 'Zoom to portrait' : 'Show full bust'}
                 className="glass-card-subtle rounded-lg px-2 py-1 text-[10px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
@@ -568,13 +633,27 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
           <div
             ref={stageRef}
             className={cn(
-              'relative flex h-52 w-52 items-center justify-center rounded-2xl transition-colors',
+              'relative mt-1 flex h-52 w-52 items-center justify-center rounded-2xl transition-colors',
               BACKDROP_STYLES[backdrop],
             )}
           >
-            <LivePixelAvatar spec={spec} size={196} crop={stageCrop} mood={mood} interactive />
-            <span className="pointer-events-none absolute bottom-1.5 right-2 rounded bg-black/40 px-1.5 py-0.5 font-mono text-[9px] text-white/60">
-              64×64
+            <LivePixelAvatar
+              ref={liveRef}
+              spec={spec}
+              size={196}
+              crop={paintMode ? 'full' : stageCrop}
+              mood={mood}
+              interactive={!paintMode}
+              still={paintMode}
+            />
+            {paintMode && (
+              <PixelPaintOverlay
+                overlay={spec.customOverlay}
+                onChange={(nextOverlay) => commitChange({ ...spec, customOverlay: nextOverlay })}
+              />
+            )}
+            <span className="pointer-events-none absolute bottom-1.5 right-2 rounded bg-black/45 px-1.5 py-0.5 font-mono text-[9px] text-white/75">
+              3D · 128×128
             </span>
           </div>
 
@@ -595,6 +674,41 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
                 {m.label}
               </button>
             ))}
+          </div>
+
+          {/* Emote & interaction tester */}
+          <div className="flex w-full flex-wrap justify-center gap-1">
+            {EMOTE_OPTIONS.map((em) => (
+              <button
+                key={em.id}
+                type="button"
+                onClick={() => liveRef.current?.emote(em.id)}
+                title={`Trigger ${em.label} (or drag/double-click portrait)`}
+                className="glass-card-subtle rounded-md px-1.5 py-0.5 text-[9px] font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                {em.label}
+              </button>
+            ))}
+          </div>
+
+          {/* 3D motion personality selector */}
+          <div className="flex w-full items-center justify-center gap-0.5 rounded-lg border border-white/[0.06] bg-white/[0.03] p-0.5">
+            {PIXEL_MOTION_STYLES.map((style) => {
+              const active = (spec.motionStyle ?? 'lively') === style;
+              return (
+                <button
+                  key={style}
+                  type="button"
+                  onClick={() => commitChange({ ...spec, motionStyle: style === 'lively' ? undefined : style })}
+                  className={cn(
+                    'flex-1 rounded-md px-1 py-0.5 text-[9px] font-semibold transition-colors cursor-pointer',
+                    active ? 'bg-white/[0.14] text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {PIXEL_MOTION_LABELS[style]}
+                </button>
+              );
+            })}
           </div>
 
           {/* In-app scale preview (32px chat chip + 48px card) */}
@@ -630,15 +744,23 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
             <button
               type="button"
               onClick={() => commitChange(randomizeCategory(spec, current.id))}
-              title={`Randomize ${t(current.labelKey)}`}
+              title={`Randomize ${current.labelKey ? t(current.labelKey) : current.label ?? ''}`}
               className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
             >
               <WandSparkles size={13} /> Tab
             </button>
             <button
               type="button"
+              onClick={handleQuickSaveFace}
+              title="Save to My Faces"
+              className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              {savedToast ? <Check size={12} /> : <Sparkles size={12} />} {savedToast ? 'Saved' : 'Save'}
+            </button>
+            <button
+              type="button"
               onClick={handleDownloadPng}
-              title="Download 512×512 crisp PNG"
+              title="Download 512×512 HD crisp PNG"
               className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
             >
               <Download size={12} /> PNG
@@ -651,6 +773,21 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
             >
               {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? 'Copied' : 'JSON'}
             </button>
+            <button
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              title="Import character JSON spec"
+              className="glass-card-subtle inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <Upload size={12} /> Import
+            </button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={handleImportJson}
+            />
           </div>
 
           <button
@@ -686,11 +823,28 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
                   )}
                 >
                   <Icon size={13} />
-                  {t(s.labelKey)}
+                  {s.labelKey ? t(s.labelKey) : s.label}
                 </button>
               );
             })}
           </div>
+
+          {/* Step: Famous Investor Icons (30 presets, women & men) */}
+          {current.id === 'investors' && (
+            <InvestorGallery
+              currentSpecKey={currentSpecKey}
+              onSelect={(next) => commitChange(next)}
+            />
+          )}
+
+          {/* Step: Saved Custom Faces ("My Faces") */}
+          {current.id === 'myfaces' && (
+            <SavedFacesPanel
+              currentSpec={spec}
+              currentSpecKey={currentSpecKey}
+              onSelect={(next) => commitChange(next)}
+            />
+          )}
 
           {/* Step: Base (Presets + Build/Age/Presentation/Face shape) */}
           {current.id === 'base' && (
@@ -877,12 +1031,12 @@ export function PixelCustomizer({ spec, onChange, onRandomize, onReset, onDone, 
           )}
 
           {/* Shared part strips for current step */}
-          {current.parts.map(({ key, count, labelKey }) => (
+          {current.parts.map(({ key, count, labelKey, label }) => (
             <OptionStrip
               key={key}
-              label={t(labelKey)}
+              label={labelKey ? t(labelKey) : label ?? key}
               count={count}
-              selected={spec[key]}
+              selected={key === 'detail' ? (spec.detail ?? 0) : spec[key]}
               spec={spec}
               part={key}
               onSelect={(index) =>

@@ -609,4 +609,11 @@ export type DataCapability =
   | "custom_dataset_records"
   // The journal read used by the trade-learning graph nodes. Read-only and
   // owner-scoped; dispatched from `data-bridge-extensions.ts`.
-  | "journal_trades";
+  | "journal_trades"
+  // Firecrawl Alexandria (paid credits) + self-hosted Firecrawl (free).
+  // Dispatched from `data-bridge-extensions.ts` so secrets stay in Node.
+  | "alexandria_discover"
+  | "alexandria_execute"
+  | "firecrawl_self_hosted_health"
+  | "firecrawl_self_hosted_scrape"
+  | "firecrawl_self_hosted_map";

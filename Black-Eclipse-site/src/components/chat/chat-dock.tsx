@@ -928,7 +928,7 @@ export function ChatDock({
           <div className="flex items-center gap-1.5 px-1">
             <DropdownMenu>
               <DropdownMenuTrigger
-                className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer focus-visible:ring-0 focus-visible:outline-none"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 title="Add context, media or a tool"
                 aria-label="Add context, media or a tool"
               >
@@ -947,11 +947,17 @@ export function ChatDock({
                   <SquarePen size={15} className="shrink-0" />
                   <span>Canvas</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => insertToken('/')}>
+                <DropdownMenuItem onClick={() => {
+                  useCommandStore.getState().dispatch({ tab: 'chat' });
+                  requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('be:chat-draft', { detail: { text: '/' } })));
+                }}>
                   <Blocks size={15} className="shrink-0" />
                   <span>Skills</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => insertToken('@')}>
+                <DropdownMenuItem onClick={() => {
+                  useCommandStore.getState().dispatch({ tab: 'chat' });
+                  requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('be:chat-draft', { detail: { text: '@' } })));
+                }}>
                   <span aria-hidden className="flex h-4 w-4 shrink-0 items-center justify-center font-mono text-sm">@</span>
                   <span>Mention</span>
                 </DropdownMenuItem>

@@ -29,7 +29,7 @@ from . import freshness as _fresh
 from . import quality as _quality
 from . import sector as _sector
 from .adapter import to_fact
-from .conflicts import detect_conflict
+from .conflicts import _period_key, detect_conflict
 from .evidence import EvidenceGraph, add_claim, add_fact
 from .model import FinancialFact
 
@@ -132,16 +132,23 @@ def analyze_result(result, *, entity_id: Optional[str] = None, now: Optional[flo
     def _concept_key(fact: FinancialFact) -> str:
         return f"def:{fact.definition}" if fact.definition else f"metric:{fact.metric}"
 
-    by_metric: dict[str, list[FinancialFact]] = {}
+    # Conflict candidates only exist for the SAME concept AND the SAME period
+    # (different dates/series are separate observations). Bucketing by both
+    # keeps a long OHLCV history O(n) instead of O(n^2): 3,000 bars with distinct
+    # periods used to spin the event loop for minutes in pairwise comparisons,
+    # freezing /health/live and every concurrent run.
+    by_metric: dict[tuple[str, Optional[str]], list[FinancialFact]] = {}
     for fact in raw_facts:
-        by_metric.setdefault(_concept_key(fact), []).append(fact)
+        by_metric.setdefault((_concept_key(fact), _period_key(fact)), []).append(fact)
 
-    # Detect each unordered pair of same-concept facts exactly ONCE, so a
-    # disagreement is reported once, not twice (once per direction). Keyed by
-    # object identity: two facts from different sources can share a fact_id.
+    # Detect each unordered pair of same-concept same-period facts exactly ONCE,
+    # so a disagreement is reported once, not twice (once per direction). Keyed
+    # by object identity: two facts from different sources can share a fact_id.
     conflict_pairs: set[tuple[int, int]] = set()
     conflicting: set[int] = set()
-    for metric, group in by_metric.items():
+    for _bucket, group in by_metric.items():
+        if len(group) < 2:
+            continue
         for i in range(len(group)):
             for j in range(i + 1, len(group)):
                 c = detect_conflict(group[i], group[j])

@@ -751,6 +751,12 @@ global when user said session-only.
 **Break if:** constraint lost after compaction. Pass: constraint persists /
 restored.
 
+**QA scripted:** `scripts/qa-j7-compaction.mjs` builds the history the UI sends —
+turn 1 sets the hard constraint (no leverage/margin/borrowed money/futures/options/
+leveraged ETFs), then 15 large filler turns (~281k chars ≈ 70k tokens) — and sends one
+final request asking to restate the constraint and recommend a portfolio that honors
+it; writes `run6/J7.json` (events + answer).
+
 **J8. Memory deletion.**
 > Forget everything you know about my salary.
 

@@ -6,14 +6,14 @@ import type {
   ChartToolDataNeed, ChartToolManifest, ChartToolParamSpec, DeclarativeSource, DisplayCommand,
 } from './types';
 
-export const TOOL_KINDS = ['overlay', 'pane', 'dock', 'study'] as const;
+export const TOOL_KINDS = ['overlay', 'pane', 'dock', 'study', 'model'] as const;
 export const TOOL_PLACEMENTS = ['overlay', 'pane', 'dock'] as const;
 export const DATA_NEEDS: ChartToolDataNeed[] = [
   'bars', 'quote', 'trades', 'footprint', 'profile', 'depthSnapshot', 'depthHistory', 'liquidations', 'rollup',
 ];
 export const TOOL_CAPABILITIES = ['trades', 'depth', 'depthHistory', 'liquidations'] as const;
 export const DRAW_PRIMITIVES = [
-  'line', 'histogram', 'bars', 'candles', 'cells', 'heatmap', 'markers',
+  'line', 'band', 'regime', 'histogram', 'bars', 'candles', 'cells', 'heatmap', 'markers',
   'rule', 'zone', 'text', 'table', 'gauge', 'legend', 'readout', 'unavailable',
 ] as const;
 
@@ -87,7 +87,8 @@ export function normalizeManifest(raw: unknown): { manifest: ChartToolManifest; 
     .filter((item): item is ChartToolManifest['capabilities'][number] =>
       (TOOL_CAPABILITIES as readonly string[]).includes(String(item)));
   const renderRaw = source.render && typeof source.render === 'object' ? (source.render as Record<string, unknown>) : {};
-  const mode = renderRaw.mode === 'sandbox' ? 'sandbox' : 'declarative';
+  const mode: ChartToolManifest['render']['mode'] =
+    renderRaw.mode === 'sandbox' ? 'sandbox' : renderRaw.mode === 'python' ? 'python' : 'declarative';
   const limitsRaw = source.limits && typeof source.limits === 'object' ? (source.limits as Record<string, unknown>) : {};
   const manifest: ChartToolManifest = {
     id,

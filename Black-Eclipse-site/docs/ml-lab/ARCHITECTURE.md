@@ -1,7 +1,7 @@
 ---
 title: ML Research Lab — Architecture and Operations
 status: Current
-last-verified: 2026-12-15
+last-verified: 2026-12-19
 ---
 
 # ML Research Lab
@@ -12,13 +12,24 @@ This documents **why** the ML Lab is built the way it is, the contracts at each
 boundary, and what is actually implemented versus planned. It does not restate
 code you can read — it records intent, invariants and navigation.
 
-> **Status: production-hardening slice — IMPLEMENTED and VERIFIED.**
-> Phases 0–5 plus the reliability/isolation core of Phase 12: durable,
-> cancellable, resource-bounded background training through the Execution
-> Fabric; real scikit-learn / LightGBM / XGBoost / sklearn-forest / extra-trees
-> adapters (installed and tested); a leakage test suite and an end-to-end
-> acceptance scenario. The remaining feature phases (Optuna, calibration,
-> ensembles, SHAP, drift monitoring) are **not** implemented yet. See "Roadmap".
+> **Status: production-hardening slice — IMPLEMENTED and VERIFIED (contract 1.3.0).**
+> Phases 0–5 plus the reliability/isolation core of Phase 12, **plus** the
+> ML/NN/Quant upgrade (Phases 0–4): `triple_barrier` dynamic-horizon labeling,
+> `scale=False` fix, LoRA `--epochs`/masking fixes, `optuna_tpe` HPO, bounded
+> holdout SHAP (`shap_summary`), `training_curve` figure, `ml/preprocessing.py`
+> (fit-on-train imputation/Winsorization/scaling/categoricals), 16 causal
+> built-in market features, multiclass `temperature` calibration, weighted
+> blending & stacking (`ml/ensemble.py`), `lightgbm_ranker`/`xgboost_ranker`,
+> modular PyTorch `ml/nn/` (`device.py`, `safetensors` serialization, AdamW +
+> early-stopping trainer, `torch_mlp`/`torch_resnet`/`torch_gru`/`torch_lstm`/
+> `torch_tcn`/`torch_transformer`/`torch_autoencoder`), causal window builder
+> `ml/sequence.py`, `quant/ml_signal.py` (overlap + live-drift guards), and
+> expanded sandbox allowlist with opt-in `HARNESS_ML_SANDBOX_TORCH=1`.
+> Remaining: none blocking; optional PyTorch/ML stack selection and background
+> installation (`core` / `classical` / `deeplearning` / `both`) are now wired
+> into the onboarding wizard (`src/components/setup/steps/ml-step.tsx` →
+> `/api/setup/ml-stack` → `src/lib/setup/ml-stack.ts`). No separate ML UI tab
+> was added.
 
 ## What exists
 

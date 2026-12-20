@@ -68,7 +68,7 @@ export function ChatBubble({
   if (!isUser && !message.error) {
     return (
       <div className="group flex gap-2.5">
-        <BotAvatar botId={botId} spec={spec} size={28} className="mt-0.5 shrink-0" />
+        <BotAvatar botId={botId} spec={spec} size={28} className="mt-0.5 shrink-0" live interactive />
         <div className="min-w-0 flex-1">
           <div className="mb-0.5 flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
             <span>{botName}</span>
@@ -95,7 +95,7 @@ export function ChatBubble({
   }
   return (
     <div className={cn('group flex gap-2.5', isUser ? 'flex-row-reverse' : 'flex-row')}>
-      {!isUser && <BotAvatar botId={botId} spec={spec} size={28} className="mt-0.5 shrink-0" />}
+      {!isUser && <BotAvatar botId={botId} spec={spec} size={28} className="mt-0.5 shrink-0" live mood="sad" interactive />}
       <div className={cn('flex min-w-0 max-w-[80%] flex-col gap-1', isUser ? 'items-end' : 'items-start')}>
         <div
           className={cn(

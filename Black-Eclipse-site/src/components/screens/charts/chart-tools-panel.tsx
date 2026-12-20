@@ -7,7 +7,8 @@
 import React, { useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import type { ChartToolLayoutItem } from '@/lib/charts/layout';
-import type { ChartToolRecord } from '@/lib/chart/tools/types';
+import type { ChartToolRecord, ModelBundleOutput } from '@/lib/chart/tools/types';
+import { ChartModelControls } from './chart-model-controls';
 
 export interface ChartToolsPanelProps {
   tools: ChartToolRecord[];
@@ -15,8 +16,14 @@ export interface ChartToolsPanelProps {
   capability: { trades?: boolean; depth?: boolean; reason?: string | null } | null;
   loading?: boolean;
   error?: string | null;
+  modelBundles?: Map<string, ModelBundleOutput>;
+  modelErrors?: Map<string, string>;
+  modelLoading?: Set<string>;
   onAttach: (slug: string, placement: 'overlay' | 'pane' | 'dock') => void;
   onDetach: (instanceId: string) => void;
+  onUpdateParams?: (instanceId: string, params: Record<string, unknown>) => void;
+  onInspectTool?: (tool: ChartToolRecord, instanceId?: string) => void;
+  onFocusAi?: (draft?: string) => void;
   onRefresh: () => void;
   onClose: () => void;
 }
@@ -26,15 +33,18 @@ const KIND_LABEL: Record<string, string> = {
   pane: 'Pane',
   dock: 'Dock',
   study: 'Study',
+  model: 'Model',
 };
 
 function defaultPlacement(tool: ChartToolRecord): 'overlay' | 'pane' | 'dock' {
   const kind = tool.manifest.kind;
-  return kind === 'overlay' ? 'overlay' : kind === 'dock' ? 'dock' : 'pane';
+  return kind === 'overlay' || kind === 'model' ? 'overlay' : kind === 'dock' ? 'dock' : 'pane';
 }
 
 export function ChartToolsPanel({
-  tools, attachments, capability, loading = false, error = null, onAttach, onDetach, onRefresh, onClose,
+  tools, attachments, capability, loading = false, error = null,
+  modelBundles, modelErrors, modelLoading,
+  onAttach, onDetach, onUpdateParams, onInspectTool, onFocusAi, onRefresh, onClose,
 }: ChartToolsPanelProps) {
   const [query, setQuery] = useState('');
   const attachedSlugs = useMemo(() => new Set(attachments.map((a) => a.slug)), [attachments]);
@@ -48,14 +58,11 @@ export function ChartToolsPanel({
   }, [query, tools]);
 
   const createWithAi = () => {
-    const prompt = [
-      'Create a Chart Tool for my current chart.',
-      '1) Call chart_get_state to read the active symbol, timeframe and capabilities.',
-      '2) Call chart_tool_catalog for the closed vocabulary and examples.',
-      '3) Call chart_tool_create with a manifest + declarative source (compute expressions + display-list draw commands).',
-      '4) Call chart_tool_attach so it appears on the chart; if a listed capability is unavailable, keep it honest.',
-      'My request: ',
-    ].join('\n');
+    const prompt = 'Build a full Python quantitative model for this chart: ';
+    if (onFocusAi) {
+      onFocusAi(prompt);
+      return;
+    }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('be:chat-draft', { detail: { text: prompt } }));
       window.dispatchEvent(new CustomEvent('be:navigate', { detail: { tab: 'chat' } }));
@@ -148,10 +155,15 @@ export function ChartToolsPanel({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="truncate text-[11px] font-semibold text-foreground">{manifest.name}</span>
-                      <span className="rounded border border-white/10 px-1 py-0.5 font-mono text-[9px] uppercase text-muted-foreground/70">
-                        {KIND_LABEL[manifest.kind] ?? manifest.kind}
+                      <span className={cn(
+                        'rounded border px-1 py-0.5 font-mono text-[9px] uppercase',
+                        manifest.render.mode === 'python'
+                          ? 'border-sky-400/30 bg-sky-500/10 text-sky-300'
+                          : 'border-white/10 text-muted-foreground/70',
+                      )}>
+                        {manifest.render.mode === 'python' ? 'PY MODEL' : (KIND_LABEL[manifest.kind] ?? manifest.kind)}
                       </span>
                       {tool.scope === 'builtin' || tool.scope === 'example' ? (
                         <span className="font-mono text-[9px] text-muted-foreground/50">builtin</span>
@@ -197,6 +209,42 @@ export function ChartToolsPanel({
                     )}
                   </div>
                 </div>
+                {attached && instances[0] && (
+                  <div className="mt-1.5">
+                    {modelLoading?.has(instances[0].instanceId) && (
+                      <p className="font-mono text-[9px] text-sky-300/80">Computing Python model…</p>
+                    )}
+                    {modelErrors?.get(instances[0].instanceId) && (
+                      <p className="font-mono text-[9px] text-rose-300/90">
+                        Error: {modelErrors.get(instances[0].instanceId)}
+                      </p>
+                    )}
+                    {modelBundles?.get(instances[0].instanceId)?.diagnostics && (
+                      <p className="font-mono text-[9px] text-emerald-300/75">
+                        {modelBundles.get(instances[0].instanceId)?.diagnostics.computeMs}ms
+                        {modelBundles.get(instances[0].instanceId)?.cached ? ' · cached' : ''}
+                        {' · '}
+                        {modelBundles.get(instances[0].instanceId)?.diagnostics.barCount} bars
+                      </p>
+                    )}
+                    {onUpdateParams && Object.keys(manifest.params ?? {}).length > 0 && (
+                      <ChartModelControls
+                        paramsSpec={manifest.params}
+                        values={instances[0].params ?? {}}
+                        onChange={(nextParams) => onUpdateParams(instances[0].instanceId, nextParams)}
+                      />
+                    )}
+                    {onInspectTool && (
+                      <button
+                        type="button"
+                        onClick={() => onInspectTool(tool, instances[0].instanceId)}
+                        className="mt-1.5 rounded border border-white/10 px-2 py-0.5 font-mono text-[9px] text-muted-foreground hover:bg-white/10 hover:text-foreground cursor-pointer"
+                      >
+                        Inspect / Edit Code
+                      </button>
+                    )}
+                  </div>
+                )}
                 {reason && (
                   <p className="mt-1 text-[10px] text-amber-300/80">Unavailable here: {reason}</p>
                 )}
