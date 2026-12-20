@@ -37,6 +37,27 @@ function errorFromFrame(data: unknown): unknown {
   return undefined;
 }
 
+/**
+ * `client.final` payload when the post-stream run-record fetch FAILED (timeout /
+ * runtime busy) but the relayed stream already carried a terminal frame.
+ *
+ * `output` is deliberately omitted: the client path in `registry.ts` replaces
+ * its assembled answer only when `payload.output` is a string, so omitting it
+ * keeps the streamed `model.delta` text while still settling the turn with the
+ * real terminal status. (Before this fallback the relay sent only
+ * `client.error`, so a timed-out summary fetch looked like an unsettled stream.)
+ */
+export function finalFromTerminalFrame(
+  runId: string,
+  frame: TerminalFrame,
+): { runId: string; status: TerminalRunStatus; error?: unknown } {
+  return {
+    runId,
+    status: frame.status,
+    ...(frame.error !== undefined ? { error: frame.error } : {}),
+  };
+}
+
 export interface SseTerminalScanner {
   /** Feed a decoded chunk; returns the terminal frame if this chunk completed one. */
   push(chunk: string): TerminalFrame | null;

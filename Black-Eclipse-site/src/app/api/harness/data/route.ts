@@ -58,6 +58,12 @@ const CAPABILITIES: DataCapability[] = [
   "custom_dataset_records",
   // The trade-learning loop's read-only journal window (owner-scoped).
   "journal_trades",
+  // Firecrawl Alexandria (paid, credit-based) + self-hosted Firecrawl (free).
+  "alexandria_discover",
+  "alexandria_execute",
+  "firecrawl_self_hosted_health",
+  "firecrawl_self_hosted_scrape",
+  "firecrawl_self_hosted_map",
 ];
 
 export async function POST(request: Request) {
