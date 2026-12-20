@@ -13,6 +13,22 @@ import { createRng, hashString, mulberry32 } from './ghost';
 
 export { createRng } from './ghost';
 
+export type PixelMotionStyle = 'calm' | 'lively' | 'expressive' | 'minimal';
+
+export const PIXEL_MOTION_STYLES: ReadonlyArray<PixelMotionStyle> = [
+  'calm',
+  'lively',
+  'expressive',
+  'minimal',
+];
+
+export const PIXEL_MOTION_LABELS: Record<PixelMotionStyle, string> = {
+  calm: 'Calm',
+  lively: 'Lively',
+  expressive: 'Expressive',
+  minimal: 'Minimal',
+};
+
 /** A bot's pixel identity. All part indices are closed option sets. */
 export interface PixelSpec {
   /** Shoulder/body silhouette (0..PIXEL_BUILD_COUNT-1). */
@@ -59,12 +75,21 @@ export interface PixelSpec {
   outfitColor: string;
   /** Accent colour for ties, glasses, headsets, badges (hex). */
   accentColor: string;
+  /** Optional character detail (0=none, 1=laugh lines, 2=freckles, 3=beauty mark, 4=mature lines). */
+  detail?: number;
+  /** Optional famous investor likeness id for curated HD facial-detail rendering. */
+  likenessId?: string;
+  /** Optional sparse custom pixel overrides on the 128×128 HD canvas: [x, y, hex]. */
+  customOverlay?: Array<[number, number, string]>;
+  /** Optional 3D animation personality (defaults to 'lively' when absent). */
+  motionStyle?: PixelMotionStyle;
 }
 
 export const PIXEL_GRID = 64;
+export const PIXEL_HD_GRID = 128;
 
 export const PIXEL_BUILD_COUNT = 4;
-export const PIXEL_AGE_COUNT = 3;
+export const PIXEL_AGE_COUNT = 4;
 export const PIXEL_PRESENTATION_COUNT = 3;
 export const PIXEL_FACE_COUNT = 6;
 export const PIXEL_HAIR_COUNT = 31;
@@ -75,15 +100,17 @@ export const PIXEL_MOUTH_COUNT = 5;
 export const PIXEL_FACIAL_HAIR_COUNT = 6;
 export const PIXEL_OUTFIT_COUNT = 30;
 export const PIXEL_PATTERN_COUNT = 4;
-export const PIXEL_EYEWEAR_COUNT = 3;
+export const PIXEL_EYEWEAR_COUNT = 7;
 export const PIXEL_HEADSET_COUNT = 4;
 export const PIXEL_CHEST_COUNT = 5;
 export const PIXEL_JEWELRY_COUNT = 5;
+export const PIXEL_DETAIL_COUNT = 5;
 
 export const PIXEL_BUILD_LABELS = ['Slim', 'Standard', 'Broad', 'Tall'] as const;
-export const PIXEL_AGE_LABELS = ['Adult', 'Young adult', 'Teen'] as const;
+export const PIXEL_AGE_LABELS = ['Adult', 'Young adult', 'Teen', 'Senior'] as const;
 export const PIXEL_PRESENTATION_LABELS = ['Neutral', 'Feminine', 'Masculine'] as const;
 export const PIXEL_FACE_LABELS = ['Oval', 'Square', 'Round', 'Angular', 'Heart', 'Long'] as const;
+export const PIXEL_DETAIL_LABELS = ['None', 'Laugh lines', 'Freckles', 'Beauty mark', 'Mature lines'] as const;
 export const PIXEL_HAIR_LABELS = [
   'Bald',
   'Short Crop', 'Side Part', 'Pompadour', 'Bob Cut', 'Pixie Cut', 'Slick Back',
@@ -175,7 +202,15 @@ export const PIXEL_OUTFIT_PRESETS: ReadonlyArray<{
   { silhouette: 'suit', jacket: '#11151c', shirt: '#f8fafc', accent: '#d4a017', pattern: 0 },      // Eclipse
 ];
 export const PIXEL_PATTERN_LABELS = ['Solid', 'Pinstripe', 'Windowpane', 'Herringbone'] as const;
-export const PIXEL_EYEWEAR_LABELS = ['None', 'Round glasses', 'Rectangular glasses'] as const;
+export const PIXEL_EYEWEAR_LABELS = [
+  'None',
+  'Round glasses',
+  'Rectangular glasses',
+  'Gold wire-rim',
+  'Thick dark frames',
+  'Rimless glasses',
+  'Cat-eye / shades',
+] as const;
 export const PIXEL_HEADSET_LABELS = ['None', 'Headphones', 'Headset', 'Earpiece'] as const;
 export const PIXEL_CHEST_LABELS = ['None', 'Lanyard', 'Badge', 'Pocket square', 'Lapel pin'] as const;
 export const PIXEL_JEWELRY_LABELS = ['None', 'Studs', 'Hoops', 'Necklace', 'Studs + necklace'] as const;
@@ -357,11 +392,43 @@ function pickIndex(rng: () => number, count: number): number {
   return Math.floor(rng() * count) % count;
 }
 
+export const PIXEL_MAX_OVERLAY_PIXELS = 2048;
+
+function sanitizeOverlay(input: unknown): Array<[number, number, string]> | undefined {
+  if (!Array.isArray(input) || input.length === 0) return undefined;
+  const seen = new Map<string, [number, number, string]>();
+  for (const item of input) {
+    if (!Array.isArray(item) || item.length !== 3) continue;
+    const [rawX, rawY, rawHex] = item;
+    if (typeof rawX !== 'number' || typeof rawY !== 'number' || typeof rawHex !== 'string') continue;
+    const x = Math.floor(rawX);
+    const y = Math.floor(rawY);
+    if (x < 0 || x >= PIXEL_HD_GRID || y < 0 || y >= PIXEL_HD_GRID) continue;
+    if (!HEX_RE.test(rawHex)) continue;
+    seen.set(`${x},${y}`, [x, y, rawHex.toLowerCase()]);
+    if (seen.size >= PIXEL_MAX_OVERLAY_PIXELS) break;
+  }
+  return seen.size > 0 ? [...seen.values()] : undefined;
+}
+
 /** Coerce any stored value into a valid spec. Unknown indices fall back to the
  *  default character instead of throwing. */
 export function normalizePixelSpec(input: unknown): PixelSpec {
   if (!input || typeof input !== 'object') return { ...DEFAULT_PIXEL_SPEC };
   const raw = input as Partial<PixelSpec>;
+  const detail =
+    typeof raw.detail === 'number' && Number.isFinite(raw.detail) && Math.floor(raw.detail) > 0 && Math.floor(raw.detail) < PIXEL_DETAIL_COUNT
+      ? Math.floor(raw.detail)
+      : undefined;
+  const likenessId =
+    typeof raw.likenessId === 'string' && raw.likenessId.trim().length > 0 && raw.likenessId.length <= 64
+      ? raw.likenessId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '')
+      : undefined;
+  const customOverlay = sanitizeOverlay(raw.customOverlay);
+  const motionStyle: PixelMotionStyle | undefined =
+    typeof raw.motionStyle === 'string' && (PIXEL_MOTION_STYLES as readonly string[]).includes(raw.motionStyle)
+      ? (raw.motionStyle as PixelMotionStyle)
+      : undefined;
   return {
     build: clampIndex(raw.build, PIXEL_BUILD_COUNT, DEFAULT_PIXEL_SPEC.build),
     age: clampIndex(raw.age, PIXEL_AGE_COUNT, DEFAULT_PIXEL_SPEC.age),
@@ -385,6 +452,10 @@ export function normalizePixelSpec(input: unknown): PixelSpec {
     shirtColor: clampHex(raw.shirtColor, DEFAULT_PIXEL_SPEC.shirtColor),
     outfitColor: clampHex(raw.outfitColor, DEFAULT_PIXEL_SPEC.outfitColor),
     accentColor: clampHex(raw.accentColor, DEFAULT_PIXEL_SPEC.accentColor),
+    ...(detail !== undefined ? { detail } : {}),
+    ...(likenessId ? { likenessId } : {}),
+    ...(customOverlay ? { customOverlay } : {}),
+    ...(motionStyle && motionStyle !== 'lively' ? { motionStyle } : {}),
   };
 }
 
@@ -477,12 +548,20 @@ export function pixelSpecFromId(id: string): PixelSpec {
 }
 
 /** Stable string key for a spec, used by the creator to detect a selected
- *  candidate. */
+ *  candidate and by the HD pixel bitmap cache. */
 export function pixelSpecKey(spec: PixelSpec): string {
+  const overlaySig =
+    spec.customOverlay && spec.customOverlay.length > 0
+      ? `ov:${spec.customOverlay.length}:${hashString(spec.customOverlay.map((p) => `${p[0]},${p[1]}${p[2]}`).join('|'))}`
+      : '';
   return [
     spec.build, spec.age, spec.presentation, spec.face, spec.hair, spec.brows, spec.eyes,
     spec.eyeColor, spec.nose, spec.mouth, spec.facialHair, spec.outfit, spec.pattern,
     spec.eyewear, spec.headset, spec.chest, spec.jewelry, spec.skinColor, spec.hairColor,
     spec.shirtColor, spec.outfitColor, spec.accentColor,
+    spec.detail ?? 0,
+    spec.likenessId ?? '',
+    spec.motionStyle ?? 'lively',
+    overlaySig,
   ].join(':');
 }

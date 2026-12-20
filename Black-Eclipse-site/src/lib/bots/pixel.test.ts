@@ -157,7 +157,7 @@ describe('normalizePixelSpec', () => {
       facialHair: 6,
       outfit: 99,
       pattern: 4,
-      eyewear: 3,
+      eyewear: 7,
       headset: 2,
       chest: 5,
       jewelry: 9,

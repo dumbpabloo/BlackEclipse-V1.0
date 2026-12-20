@@ -4,4 +4,5 @@
 
 export * from './pixel-model';
 export * from './pixel-templates';
+export * from './pixel-investors';
 export * from './pixel-art';
