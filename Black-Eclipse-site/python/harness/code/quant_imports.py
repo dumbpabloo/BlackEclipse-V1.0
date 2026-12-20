@@ -15,6 +15,7 @@ never drift on what gets preloaded.
 from __future__ import annotations
 
 import ast
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -46,10 +47,26 @@ SANDBOX_QUANT_ALLOWLIST: tuple[str, ...] = (
     "empyrical", "vectorbt", "backtesting", "backtrader", "QuantLib", "sympy",
     "pandas_ta_classic", "talib", "numba", "bottleneck", "pandera",
     "mlfinpy", "tulipy",
-    # The inline notebook's model-building stack (lightgbm/xgboost load a DLL
-    # through ctypes and sklearn's threadpoolctl does too, so they must preload).
-    "sklearn", "lightgbm", "xgboost", "joblib", "plotly",
+    # The inline notebook's model-building stack (lightgbm/xgboost/catboost load
+    # native libraries through ctypes and sklearn's threadpoolctl does too, so
+    # they must preload).
+    "sklearn", "lightgbm", "xgboost", "catboost", "optuna", "shap",
+    "sktime", "tsfresh", "pyod", "cvxpy", "joblib", "plotly",
 )
+
+
+def effective_sandbox_allowlist() -> tuple[str, ...]:
+    """Return the active sandbox allowlist, including opt-in PyTorch if enabled.
+
+    ``torch`` and ``safetensors`` are gated behind ``HARNESS_ML_SANDBOX_TORCH=1``
+    so deep-learning execution stays an explicit operator decision.
+    """
+    enabled = os.environ.get("HARNESS_ML_SANDBOX_TORCH", "").strip().lower() in (
+        "1", "true", "yes", "on",
+    )
+    if enabled:
+        return SANDBOX_QUANT_ALLOWLIST + ("torch", "safetensors")
+    return SANDBOX_QUANT_ALLOWLIST
 
 
 def requested_imports(source: str) -> tuple[str, ...]:
@@ -88,7 +105,7 @@ def preload_modules(source: str) -> tuple[str, ...]:
     allowlist, and a name outside `SANDBOX_QUANT_ALLOWLIST` is still refused.
     """
     requested = set(requested_imports(source))
-    preload = [name for name in SANDBOX_QUANT_ALLOWLIST if name in requested]
+    preload = [name for name in effective_sandbox_allowlist() if name in requested]
     # A package whose lazy submodule does path discovery at import time (and
     # therefore dislikes the guarded `inspect`) gets that submodule loaded while
     # the real import machinery is still available.
@@ -124,6 +141,7 @@ def analysis_env(
 __all__ = [
     "SANDBOX_QUANT_ALLOWLIST",
     "analysis_env",
+    "effective_sandbox_allowlist",
     "preload_modules",
     "requested_imports",
 ]

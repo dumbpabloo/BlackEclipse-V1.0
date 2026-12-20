@@ -42,6 +42,7 @@ from .commands import VENDORED_RELPATH, _resolve_executable
 from .quant_imports import (
     SANDBOX_QUANT_ALLOWLIST,
     analysis_env,
+    effective_sandbox_allowlist,
     preload_modules,
     requested_imports,
 )
@@ -52,12 +53,17 @@ _CAMEL = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forb
 # The explicit, small import allowlist. A module outside it is refused by the AST
 # inspection. `numpy`/`pandas` are present in the vendored interpreter; a missing
 # optional module fails the RUN honestly (an import error), never silently.
-IMPORT_ALLOWLIST: tuple[str, ...] = (
+_BASE_IMPORT_ALLOWLIST: tuple[str, ...] = (
     "math", "statistics", "decimal", "fractions", "datetime", "json", "csv",
     "itertools", "functools", "collections", "typing", "re", "random",
     "numpy", "pandas",
 )
-IMPORT_ALLOWLIST = IMPORT_ALLOWLIST + SANDBOX_QUANT_ALLOWLIST
+IMPORT_ALLOWLIST: tuple[str, ...] = _BASE_IMPORT_ALLOWLIST + SANDBOX_QUANT_ALLOWLIST
+
+
+def _active_import_allowlist() -> tuple[str, ...]:
+    """Runtime allowlist including opt-in PyTorch when HARNESS_ML_SANDBOX_TORCH=1."""
+    return _BASE_IMPORT_ALLOWLIST + effective_sandbox_allowlist()
 
 DEFAULT_TIMEOUT_S: int = 120
 DEFAULT_MEMORY_MB: int = 2048
@@ -362,7 +368,7 @@ def check_imports(
         tree = ast.parse(source)
     except SyntaxError as exc:
         raise AnalysisError(SOURCE_INVALID, f"the analysis could not be read: {exc}") from exc
-    allowed = frozenset(IMPORT_ALLOWLIST) | frozenset(extra_allowlist or ())
+    allowed = frozenset(_active_import_allowlist()) | frozenset(extra_allowlist or ())
     tools_allowed = frozenset(tool_names or ())
     offenders: list[str] = []
     for node in ast.walk(tree):
@@ -722,7 +728,7 @@ def prepare_analysis(
                 "Only that element(s) are refused — the rest of the program is "
                 "allowed; remove or rewrite the named one and it runs. "
                 f"The importable modules are: "
-                f"{', '.join(sorted(tuple(IMPORT_ALLOWLIST) + tuple(extra_allowlist)))}."
+                f"{', '.join(sorted(tuple(_active_import_allowlist()) + tuple(extra_allowlist)))}."
             ),
         )
 
@@ -777,7 +783,7 @@ def prepare_analysis(
         package_lock_digest=package_lock_digest(),
         # The RUNTIME guard enforces exactly this list, so the AST filter and
         # the enforcement point can never disagree.
-        import_allowlist=tuple(IMPORT_ALLOWLIST) + tuple(extra_allowlist),
+        import_allowlist=tuple(_active_import_allowlist()) + tuple(extra_allowlist),
     )
 
 

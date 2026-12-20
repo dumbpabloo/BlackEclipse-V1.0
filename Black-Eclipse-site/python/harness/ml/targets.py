@@ -24,7 +24,7 @@ from ..stats.base import INVALID_INPUT, INSUFFICIENT_DATA
 
 
 def task_for(kind: str) -> str:
-    if kind in ("direction_binary", "direction_multiclass", "neutral_zone"):
+    if kind in ("direction_binary", "direction_multiclass", "neutral_zone", "triple_barrier"):
         return "classification"
     if kind in ("forward_return", "volatility", "cross_sectional_rank"):
         return "regression"
@@ -154,6 +154,47 @@ def build_target(prices: np.ndarray, spec: TargetSpec) -> dict[str, Any]:
                 # average-rank percentile in [0, 1] (ties share a rank)
                 values[i, mask] = (_rankdata(row[mask]) - 1.0) / (cnt - 1.0)
         task = "regression"
+    elif spec.kind == "triple_barrier":
+        from .quant_cv import triple_barrier_labels  # noqa: PLC0415
+
+        values = np.full((t, n), np.nan)
+        label_end = np.arange(t, dtype=int)
+        vol_w = max(2, int(spec.vol_window))
+        for col in range(n):
+            p = prices[:, col]
+            r = returns[:, col]
+            # Causal trailing volatility estimate at each bar t (uses only <= t).
+            vols = np.full(t, 0.01, dtype=float)
+            for i in range(t):
+                start_i = max(0, i - vol_w + 1)
+                win = r[start_i:i + 1]
+                fin = win[np.isfinite(win)]
+                if fin.size >= 2:
+                    s = float(np.std(fin, ddof=1))
+                    if s > 0 and np.isfinite(s):
+                        vols[i] = s
+            # Map (-1, 0, +1) -> sorted class codes (0, 1, 2).
+            valid_idx = np.where(np.isfinite(p) & (p > 0))[0]
+            if valid_idx.size < 2:
+                continue
+            outcomes = triple_barrier_labels(
+                [float(p[idx]) for idx in valid_idx],
+                pt_mult=float(spec.pt_mult),
+                sl_mult=float(spec.sl_mult),
+                max_holding=int(spec.horizon),
+                volatility=[float(vols[idx]) for idx in valid_idx],
+            )
+            for out in outcomes:
+                row_t = int(valid_idx[out.index])
+                exit_t = int(valid_idx[out.exit_index])
+                values[row_t, col] = float(out.label + 1)
+                if exit_t > label_end[row_t]:
+                    label_end[row_t] = exit_t
+        classes = [0.0, 1.0, 2.0]
+        class_labels = ["stop_loss", "vertical", "take_profit"]
+        task = "classification"
+    else:
+        class_labels = None
 
     return {
         "kind": spec.kind,
@@ -163,6 +204,7 @@ def build_target(prices: np.ndarray, spec: TargetSpec) -> dict[str, Any]:
         "labelEnd": label_end,
         "horizon": spec.horizon,
         "classes": classes,
+        "classLabels": locals().get("class_labels"),
         "bins": bins,
         "column": spec.column,
     }
