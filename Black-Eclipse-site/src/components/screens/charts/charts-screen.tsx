@@ -17,6 +17,7 @@ import { useChartBars, useLiveQuote, useQuoteBatch } from '@/lib/chart/subscript
 import type { ChartDrawing, ChartType, ChartViewport, DrawingStyle, DrawingToolMode, Timeframe } from '@/lib/chart/types';
 import type { ChartCanvasEngine } from '@/lib/chart/canvas/engine';
 import type { FootprintFeed } from '@/lib/chart/canvas/footprint';
+import type { FootprintDisplayMode } from '@/lib/chart/canvas/footprint-layout';
 import { loadSavedDrawings, saveDrawings } from '@/lib/chart/drawings/storage';
 import { getIndicator } from '@/lib/chart/indicators/registry';
 import {
@@ -205,6 +206,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
   const [orderflowVenue, setOrderflowVenue] = useState<string>(() => {
     try { return localStorage.getItem('be_orderflow_venue') || 'binance'; } catch { return 'binance'; }
   });
+  const [footprintMode, setFootprintMode] = useState<FootprintDisplayMode>('split');
   const [corruptCache, setCorruptCache] = useState(initialCache.corrupt);
   const [isLive, setIsLive] = useState(true);
   const [visibleBars, setVisibleBars] = useState<number | null>(null);
@@ -216,6 +218,11 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
   const engineRef = useRef<ChartCanvasEngine | null>(null);
   const liveRef = useRef(true);
   const lastPatchRef = useRef<number>(0);
+
+  const footprintOptions = useMemo(
+    () => ({ mode: footprintMode, shadingSteps: 4, imbalanceRatio: 10 }),
+    [footprintMode]
+  );
 
   const watchlist = useWatchlist();
   const quote = useLiveQuote(layout.symbol, layout.market);
@@ -1430,6 +1437,17 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
             >
               Diag
             </button>
+            <select
+              aria-label="Footprint display mode"
+              title="How the bid/ask clusters are drawn"
+              value={footprintMode}
+              onChange={(event) => setFootprintMode(event.target.value as FootprintDisplayMode)}
+              className="shrink-0 rounded-md border border-border/40 bg-background/60 px-1 py-0.5 text-[10px] text-muted-foreground outline-none focus:border-border"
+            >
+              <option value="split">Bid | Ask</option>
+              <option value="stacked">Stacked</option>
+              <option value="delta">Delta</option>
+            </select>
           </>
         )}
         {feedCapability?.trades && (
@@ -1522,6 +1540,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
               showProfile={layout.studies.profile}
               footprint={activeFootprint}
               showFootprint={layout.studies.footprint && Boolean(activeFootprint?.columns.length)}
+              footprintOptions={footprintOptions}
               drawings={drawings}
               onDrawingsChange={onDrawingsChange}
               tools={toolOutputs}
@@ -1559,6 +1578,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
                     tools={primary ? toolOutputs : undefined}
                     surfacePanes={primary ? surfacePanes : undefined}
                     surfaces={primary ? chartSurfaces : undefined}
+                    footprintOptions={footprintOptions}
                     onReady={primary ? onCanvasReady : undefined}
                     onViewport={primary ? handleViewport : undefined}
                     onTimeframe={(next) => {

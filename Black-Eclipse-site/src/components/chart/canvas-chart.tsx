@@ -17,6 +17,7 @@ import type {
 } from '@/lib/chart/types';
 import { ChartCanvasEngine } from '@/lib/chart/canvas/engine';
 import type { FootprintFeed } from '@/lib/chart/canvas/footprint';
+import type { FootprintRenderOptions } from '@/lib/chart/canvas/renderer';
 import { subscribeChartPalette } from '@/lib/chart-palette-store';
 import { PaneSplitters } from '@/components/chart/pane-splitters';
 import type { ToolRenderOutput } from '@/lib/chart/tools/types';
@@ -53,6 +54,8 @@ export interface CanvasChartProps {
   /** Stored-print footprint for the symbol/window, and whether to draw it. */
   footprint?: FootprintFeed | null;
   showFootprint?: boolean;
+  /** Footprint display mode, shading and imbalance rule. */
+  footprintOptions?: FootprintRenderOptions;
   /** Saved drawing objects for this symbol. */
   drawings?: ChartDrawing[];
   /** Fires when a drawing is created, moved or deleted. */
@@ -87,6 +90,7 @@ export function CanvasChart({
   showProfile = true,
   footprint = null,
   showFootprint = false,
+  footprintOptions,
   drawings = [],
   onDrawingsChange,
   tools = [],
@@ -200,6 +204,10 @@ export function CanvasChart({
   useEffect(() => {
     engineRef.current?.setShowFootprint(showFootprint);
   }, [showFootprint]);
+
+  useEffect(() => {
+    if (footprintOptions) engineRef.current?.setFootprintOptions(footprintOptions);
+  }, [footprintOptions]);
 
   useEffect(() => {
     engineRef.current?.setTools(tools);
