@@ -15,11 +15,12 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle, Check, ChevronDown, Loader2, Plug, Plus, RefreshCcw,
-  ShieldAlert, Trash2, Unplug, Wrench,
+  ShieldAlert, Trash2, Unplug, Wrench, Activity,
 } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TabBar } from "@/components/ui/tab-bar";
 import type {
   MCPServerView, MCPToolView, MCPSecretView,
   MCPIntegrationView, MCPWorkflowView, MCPDiagnosticView, MCPDiagnosticsResponse,
@@ -288,6 +289,10 @@ export function MCPSettingsPanel() {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ state: string; diagnostic?: string | null; tools: MCPToolView[] } | null>(null);
+  // Four separate jobs used to share one long scroll: the server catalog,
+  // workflow templates, the security surface (vault/approvals/supply chain)
+  // and the setup diagnostics.
+  const [tab, setTab] = useState<"servers" | "workflows" | "security" | "diagnostics">("servers");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -507,13 +512,45 @@ export function MCPSettingsPanel() {
         }
       />
 
-      <FinanceWorkflowWizard
-        busy={busy}
-        onAddServer={(draft) => { setTestResult(null); setEditing(draft); }}
-        onInstalled={() => void load()}
+      <TabBar
+        items={[
+          { id: "servers", label: "Servers", icon: Plug },
+          { id: "workflows", label: "Workflows", icon: Wrench },
+          { id: "security", label: "Vault & approvals", icon: ShieldAlert },
+          { id: "diagnostics", label: "Diagnostics", icon: Activity },
+        ]}
+        activeId={tab}
+        onChange={(id) => setTab(id as typeof tab)}
+        variant="subtle"
+        wrap
       />
-      <MCPDiagnosticsPanel busy={busy} />
 
+      {tab === "workflows" && (
+        <FinanceWorkflowWizard
+          busy={busy}
+          onAddServer={(draft) => {
+            setTestResult(null);
+            setEditing(draft);
+            setTab("servers");
+          }}
+          onInstalled={() => void load()}
+        />
+      )}
+
+      {tab === "security" && (
+        <>
+          <div className="grid gap-4 md:grid-cols-2">
+            <MCPSecretsPanel busy={busy} onError={setError} />
+            <MCPApprovalsPanel busy={busy} onError={setError} />
+          </div>
+          <MCPSupplyChainPanel />
+        </>
+      )}
+
+      {tab === "diagnostics" && <MCPDiagnosticsPanel busy={busy} />}
+
+      {tab === "servers" && (
+        <>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground font-mono">
           <span>{summary.configured} configured</span>
@@ -623,12 +660,8 @@ export function MCPSettingsPanel() {
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 mt-5">
-        <MCPSecretsPanel busy={busy} onError={setError} />
-        <MCPApprovalsPanel busy={busy} onError={setError} />
-      </div>
-
-      <MCPSupplyChainPanel />
+        </>
+      )}
 
       <p className="text-[10px] text-muted-foreground/60 mt-4 leading-relaxed">
         Local stdio and remote HTTP/SSE servers, OAuth sign-in, resources/prompts, lazy start, TLS/mTLS and
