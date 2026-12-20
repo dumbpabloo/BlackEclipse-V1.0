@@ -262,7 +262,7 @@ CHAT_MAX_STEPS_CEILING = 32
 #: ceiling is the same; the TOOL-CALL budget is the real bind: a strategy build
 #: reached the 48-call chat limit at step 22 with steps still available, so it
 #: never called validate/create/backtest.
-DEEP_QUANT_MAX_STEPS = 32
+DEEP_QUANT_MAX_STEPS = 36  # +4: room for up to 2 answer-truncation continuations past the 32-step plan
 DEEP_QUANT_MAX_TOOL_CALLS = 64
 #: The ordinary chat turn's WALL CLOCK. The preset's `runTimeoutMs` is the
 #: per-MODEL-CALL budget; using it as the whole-run deadline made every real
