@@ -60,6 +60,22 @@ describe("validateRunInput (front door)", () => {
     for (const turn of kept) expect(turn.content.length).toBe(50_000);
   });
 
+  it("keeps a long multi-turn history intact so the runtime bounds/compacts it (QA J7)", () => {
+    // 32 turns: a turn-1 hard constraint + 15 filler pairs. The old 20-turn cap
+    // dropped the opening constraint before the harness compaction could see it.
+    const history: Array<{ role: "user" | "assistant"; content: string }> = [
+      { role: "user", content: "Hard constraint for this entire conversation: never use leverage or margin." },
+      { role: "assistant", content: "constraint noted" },
+    ];
+    for (let i = 0; i < 15; i += 1) {
+      history.push({ role: "user", content: `Filler note ${i}` }, { role: "assistant", content: "noted" });
+    }
+    const result = validateRunInput({ query: "Recommend a portfolio", history });
+    expect(result.ok).toBe(true);
+    expect(result.value?.history?.length).toBe(32);
+    expect(result.value?.history?.[0].content).toContain("never use leverage");
+  });
+
   it("rejects a non-object context", () => {
     const result = validateRunInput({ query: "hi", context: [1, 2, 3] });
     expect(result.ok).toBe(false);

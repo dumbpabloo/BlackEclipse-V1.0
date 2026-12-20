@@ -76,7 +76,14 @@ export function validateWorkspaceRef(raw: unknown): {
 }
 
 const MAX_CONTEXT_KEYS = 50;
-const MAX_HISTORY_TURNS = 20;
+// QA J7: was 20, which silently dropped the oldest turns (including a turn-1
+// hard constraint) BEFORE the runtime's bounded history + compaction could
+// carry them forward (it only ever saw the last 20 turns and reported
+// droppedTurns 15/keptTurns 5 — the opening constraint never reached Python).
+// The runtime owns the prompt-budget decision and reports what it drops
+// (`memory.history_bounded` + the compaction block), so the front door keeps a
+// long conversation intact and only stops absurd payloads.
+const MAX_HISTORY_TURNS = 200;
 /**
  * The largest single PRIOR turn carried as history.
  *
