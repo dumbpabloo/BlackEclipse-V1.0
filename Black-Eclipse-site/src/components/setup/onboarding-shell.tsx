@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Brain,
   Check,
+  Cpu,
   Database,
   ListChecks,
   Loader2,
@@ -25,6 +26,7 @@ import { draftAiChoice } from "./types";
 import { WelcomeStep } from "./steps/welcome-step";
 import { ThemeStep } from "./steps/theme-step";
 import { AiStep } from "./steps/ai-step";
+import { MlStep } from "./steps/ml-step";
 import { IncludedStep } from "./steps/included-step";
 import { ProvidersStep } from "./steps/providers-step";
 import { ReviewStep, type CheckItemView } from "./steps/review-step";
@@ -50,6 +52,13 @@ const STEPS = [
     short: "Power your assistant",
     description: "Connect a model so chat works, or add one later.",
     icon: Brain,
+  },
+  {
+    id: "ml",
+    title: "ML & Models",
+    short: "Quant & neural networks",
+    description: "Choose whether to keep Eclipse lightweight or install scikit-learn, GBDTs, and/or PyTorch.",
+    icon: Cpu,
   },
   {
     id: "included",
@@ -158,6 +167,7 @@ function initialDraft(state: SetupState): SetupDraft {
     aiApiKey: "",
     extraKeys: {},
     riskAck: state.riskAck?.accepted ?? false,
+    mlStack: undefined,
   };
 }
 
@@ -455,7 +465,15 @@ export function OnboardingShell({
         // user is sent back into a wizard whose work is already done.
         if (completionWasPending && (data.completed === true || (await onboardingIsRecorded()))) {
           console.warn("[setup] finish reported an error after the save landed:", data.error);
-          enter(templateId);
+          if (!skip && draft.mlStack) {
+        // Persist the chosen ML stack preference (non-blocking if it fails).
+        void fetch("/api/setup/ml-stack", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ profile: draft.mlStack, install: false }),
+        }).catch(() => {});
+      }
+      enter(templateId);
           return;
         }
         throw new Error(data.error || "Could not save setup");
@@ -470,6 +488,14 @@ export function OnboardingShell({
         setDraft((current) => ({ ...current, step: STEPS.length - 1 }));
         return;
       }
+      if (!skip && draft.mlStack) {
+        // Persist the chosen ML stack preference (non-blocking if it fails).
+        void fetch("/api/setup/ml-stack", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ profile: draft.mlStack, install: false }),
+        }).catch(() => {});
+      }
       enter(templateId);
     } catch (err) {
       const aborted =
@@ -479,7 +505,15 @@ export function OnboardingShell({
           (err as { name?: string }).name === "TimeoutError");
       // A stalled request is not a failed save: the write may have landed.
       if (completionWasPending && (await onboardingIsRecorded())) {
-        enter(templateId);
+        if (!skip && draft.mlStack) {
+        // Persist the chosen ML stack preference (non-blocking if it fails).
+        void fetch("/api/setup/ml-stack", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ profile: draft.mlStack, install: false }),
+        }).catch(() => {});
+      }
+      enter(templateId);
         return;
       }
       console.error("[setup] finish failed:", err);
@@ -681,9 +715,12 @@ export function OnboardingShell({
                     <AiStep state={state} draft={draft} setDraft={updateDraft} />
                   )}
                   {draft.step === 3 && (
-                    <IncludedStep state={state} draft={draft} setDraft={updateDraft} />
+                    <MlStep draft={draft} setDraft={updateDraft} />
                   )}
                   {draft.step === 4 && (
+                    <IncludedStep state={state} draft={draft} setDraft={updateDraft} />
+                  )}
+                  {draft.step === 5 && (
                     <ProvidersStep
                       state={state}
                       draft={draft}
@@ -692,7 +729,7 @@ export function OnboardingShell({
                       onSaveKey={saveKey}
                     />
                   )}
-                  {draft.step === 5 && (
+                  {draft.step === 6 && (
                     <ReviewStep
                       state={state}
                       draft={draft}
