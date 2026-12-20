@@ -1,7 +1,7 @@
 ---
 title: Charting & orderflow — what Eclipse has, what flowsurface proves, and how we build it
 status: Current
-last-verified: 2026-11-30
+last-verified: 2026-12-19
 ---
 
 # Charting & orderflow
@@ -1682,14 +1682,14 @@ First implementation pass from this plan, landed on the existing canvas engine:
 - **Footprint legibility and layout** — `src/lib/chart/canvas/footprint-layout.ts`
   is the new pure decision layer: a 20 CSS px (15 device px) text gate, adaptive
   6-8 px labels, one label per row below 34 px, K/M/B compaction, 2-8 step
-  intensity shading, and a ratio + minimum-volume imbalance rule. The renderer
-  (`renderer.ts`) uses it for `split`, `stacked` and `delta` display modes,
+  intensity shading, and a ratio + minimum-volume imbalance rule. The registered `builtin.footprint`
+  layer (`surfaces.ts`) uses it for `split`, `stacked` and `delta` display modes,
   shades cells by magnitude instead of a flat alpha, marks imbalances on the
   outer edge, and keeps the POC line.
 - **Footprint defaults** — turning the study on now fits ~30 columns instead of
   60, so clusters open at a readable width rather than as bars with the numbers
   switched off (`engine.ts` `defaultSpacing`).
-- **Footprint readout** — the chart legend echoes the hovered bar's bid/ask and
+- **Footprint readout** — the chart legend (`renderer.ts`) echoes the hovered bar's bid/ask and
   delta (`B … · S … · Δ …`) when the footprint is on.
 - **Gesture maths** — `src/lib/chart/canvas/gestures.ts` normalises wheel
   line/page/trackpad deltas into a per-event factor (10% notch, finer trackpad,
