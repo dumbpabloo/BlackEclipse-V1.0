@@ -7,13 +7,14 @@
 // `ToolbarMenu` so their frost samples the page (not the toolbar).
 
 import React, { useState } from 'react';
-import { ChevronRight, RotateCcw, SlidersHorizontal } from '@/lib/icons';
+import { ChevronRight, RotateCcw, SlidersHorizontal, Sparkles } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { SymbolSelector } from '@/components/chart/symbol-selector';
 import { ToolbarMenu } from '@/components/chart/toolbar-menu';
 import { getAllIndicators } from '@/lib/chart/indicators/registry';
 import type { ChartType, Timeframe } from '@/lib/chart/types';
 import { CHARTS_TEMPLATES, type ChartsLayout, type ChartsPaneCount, type ChartsTemplate } from '@/lib/charts/layout';
+import { ChartsTimeframeMenu, HEADER_TIMEFRAMES } from './charts-timeframe-menu';
 
 /** Only the styles the Eclipse provider actually renders (see priceSeries). */
 const RENDERED_TYPES: Array<{ id: ChartType; label: string }> = [
@@ -25,8 +26,6 @@ const RENDERED_TYPES: Array<{ id: ChartType; label: string }> = [
   { id: 'area', label: 'Area' },
 ];
 
-const HEADER_TIMEFRAMES: Timeframe[] = ['1s', '5s', '10s', '15s', '30s', '1m', '2m', '3m', '5m', '10m', '15m', '30m', '1H', '2H', '4H', '1D', '1W', '1M'];
-
 export interface ChartsHeaderProps {
   layout: ChartsLayout;
   price: number | null;
@@ -34,6 +33,7 @@ export interface ChartsHeaderProps {
   currency: string;
   leftOpen: boolean;
   rightOpen: boolean;
+  aiOpen?: boolean;
   onPickSymbol: (symbol: string, market: string) => void;
   onTimeframe: (timeframe: Timeframe) => void;
   onChartType: (chartType: ChartType) => void;
@@ -48,6 +48,7 @@ export interface ChartsHeaderProps {
   onReset: () => void;
   onToggleLeft: () => void;
   onToggleRight: () => void;
+  onToggleAi?: () => void;
   onPanes?: (panes: ChartsPaneCount) => void;
   onLive: () => void;
   onZoomIn: () => void;
@@ -66,11 +67,13 @@ function fmtPrice(price: number | null): string {
 const optionCls =
   'flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] text-muted-foreground hover:bg-accent/70 hover:text-foreground transition-colors cursor-pointer';
 
+const sepCls = 'h-4 w-px shrink-0 bg-white/10';
+
 export function ChartsHeader({
-  layout, price, changePercent, currency, leftOpen, rightOpen,
+  layout, price, changePercent, currency, leftOpen, rightOpen, aiOpen = false,
   onPickSymbol, onTimeframe, onChartType, onToggleIndicator, onTemplate,
   templates = CHARTS_TEMPLATES, onSaveTemplate, onDeleteTemplate, onExportPng, onExportCsv,
-  onReset, onToggleLeft, onToggleRight, onPanes, onLive, onZoomIn, onZoomOut, isLive, visibleBars = null,
+  onReset, onToggleLeft, onToggleRight, onToggleAi, onPanes, onLive, onZoomIn, onZoomOut, isLive, visibleBars = null,
 }: ChartsHeaderProps) {
   const [templateName, setTemplateName] = useState('');
   const active = new Set(layout.indicators.map((i) => i.id));
@@ -79,63 +82,48 @@ export function ChartsHeader({
   const typeLabel = RENDERED_TYPES.find((t) => t.id === layout.chartType)?.label ?? 'Candles';
 
   return (
-    <header className="flex flex-wrap items-center gap-1.5 border-b border-[var(--ct-line)] bg-[var(--ct-bar)] px-2 py-1">
+    <header className="flex h-10 shrink-0 flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-[var(--ct-line)] bg-[var(--ct-bar)] px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <button
         type="button"
         onClick={onToggleLeft}
         title={leftOpen ? 'Hide symbol rail' : 'Show symbol rail'}
         aria-pressed={leftOpen}
         className={cn(
-          'hidden h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors md:flex',
+          'hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors cursor-pointer md:flex',
           leftOpen ? 'bg-accent/60 text-foreground' : 'hover:bg-accent/50 hover:text-foreground',
         )}
       >
         <SlidersHorizontal size={14} />
       </button>
 
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex h-7 min-w-0 shrink-0 items-center gap-1.5">
         <SymbolSelector
           compact
           value={layout.symbol}
           onPick={onPickSymbol}
           onSubmit={(symbol) => onPickSymbol(symbol, layout.market)}
           marketHint={layout.market}
-          className="w-[180px]"
+          className="h-7 w-[148px]"
         />
-        <span className="rounded bg-accent/50 px-1 py-0.5 text-[10px] font-medium tracking-wide text-muted-foreground">
+        <span className="flex h-5 shrink-0 items-center rounded bg-accent/50 px-1.5 text-[10px] font-medium tracking-wide text-muted-foreground">
           {layout.market}
         </span>
-        <div className="hidden min-w-0 xl:block">
-          <div className="flex items-baseline gap-2">
-            <span className="font-mono text-[13px] font-semibold tabular-nums">{fmtPrice(price)}</span>
-            <span className={cn('font-mono text-[10px] tabular-nums', up ? 'text-emerald-400' : 'text-rose-400')}>
-              {up ? '+' : ''}{changePercent.toFixed(2)}%
-            </span>
-            <span className="text-[10px] text-muted-foreground/70">{currency}</span>
-          </div>
+        <div className="hidden h-7 shrink-0 items-center gap-1.5 xl:flex">
+          <span className="font-mono text-[12px] font-semibold leading-none tabular-nums">{fmtPrice(price)}</span>
+          <span className={cn('font-mono text-[10px] leading-none tabular-nums', up ? 'text-emerald-400' : 'text-rose-400')}>
+            {up ? '+' : ''}{changePercent.toFixed(2)}%
+          </span>
+          <span className="text-[10px] leading-none text-muted-foreground/70">{currency}</span>
         </div>
       </div>
 
-      <div className="flex items-center gap-0.5 rounded-sm bg-white/[0.03] p-0.5" role="group" aria-label="Timeframe">
-        {HEADER_TIMEFRAMES.map((tf) => (
-          <button
-            key={tf}
-            type="button"
-            onClick={() => onTimeframe(tf)}
-            aria-pressed={layout.timeframe === tf}
-            className={cn(
-              'rounded-md px-1.5 py-1 font-mono text-[10px] font-semibold transition-colors',
-              layout.timeframe === tf
-                ? 'bg-white/10 text-foreground'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {tf}
-          </button>
-        ))}
-      </div>
+      <span className={sepCls} aria-hidden />
 
-      <ToolbarMenu label={typeLabel} width={150} title="Chart type">
+      <ChartsTimeframeMenu value={layout.timeframe} onChange={onTimeframe} />
+
+      <span className={sepCls} aria-hidden />
+
+      <ToolbarMenu label={typeLabel} width={160} title="Chart type" triggerClassName="h-7 shrink-0 whitespace-nowrap">
         {(close) => (
           <div className="space-y-0.5">
             {RENDERED_TYPES.map((type) => (
@@ -153,7 +141,12 @@ export function ChartsHeader({
         )}
       </ToolbarMenu>
 
-      <ToolbarMenu label={`Indicators${active.size ? ` (${active.size})` : ''}`} width={260} title="Indicators">
+      <ToolbarMenu
+        label={`Indicators${active.size ? ` (${active.size})` : ''}`}
+        width={260}
+        title="Indicators"
+        triggerClassName="h-7 shrink-0 whitespace-nowrap"
+      >
         {(close) => (
           <div className="max-h-[320px] space-y-0.5 overflow-y-auto">
             {indicators.map((def) => (
@@ -186,7 +179,7 @@ export function ChartsHeader({
         )}
       </ToolbarMenu>
 
-      <ToolbarMenu label="Templates" width={240} title="Chart templates">
+      <ToolbarMenu label="Templates" width={240} title="Chart templates" triggerClassName="h-7 shrink-0 whitespace-nowrap">
         {(close) => (
           <div className="space-y-0.5">
             {templates.map((template) => (
@@ -246,8 +239,8 @@ export function ChartsHeader({
         )}
       </ToolbarMenu>
 
-      <div className="ml-auto flex items-center gap-1">
-        <div className="flex items-center rounded-lg bg-white/[0.03] p-0.5" role="group" aria-label="Charts on screen">
+      <div className="ml-auto flex h-7 shrink-0 items-center gap-1">
+        <div className="flex h-7 items-center rounded-lg bg-white/[0.03] p-0.5" role="group" aria-label="Charts on screen">
           {([1, 2, 4] as ChartsPaneCount[]).map((count) => (
             <button
               key={count}
@@ -256,9 +249,9 @@ export function ChartsHeader({
               aria-pressed={layout.panes === count}
               title={`${count} chart${count === 1 ? '' : 's'} on screen`}
               className={cn(
-                'rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold transition-colors',
+                'flex h-6 min-w-[20px] items-center justify-center rounded-md px-1 font-mono text-[10px] font-semibold transition-colors cursor-pointer',
                 layout.panes === count
-                  ? 'bg-white/10 text-foreground'
+                  ? 'bg-white/12 text-foreground'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -266,17 +259,17 @@ export function ChartsHeader({
             </button>
           ))}
         </div>
-        <div className="flex items-center rounded-lg bg-white/[0.03] p-0.5" role="group" aria-label="Zoom">
+        <div className="hidden h-7 items-center rounded-lg bg-white/[0.03] p-0.5 lg:flex" role="group" aria-label="Zoom">
           <button
             type="button"
             onClick={onZoomOut}
             title="Zoom out (-)"
-            className="rounded-md px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+            className="flex h-6 w-5 items-center justify-center rounded-md font-mono text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
           >
             −
           </button>
           <span
-            className="min-w-[26px] px-0.5 text-center font-mono text-[10px] tabular-nums text-muted-foreground/70"
+            className="min-w-[28px] px-0.5 text-center font-mono text-[10px] leading-none tabular-nums text-muted-foreground/70"
             title="Bars in view"
           >
             {visibleBars ? `${visibleBars}b` : '—'}
@@ -285,7 +278,7 @@ export function ChartsHeader({
             type="button"
             onClick={onZoomIn}
             title="Zoom in (+)"
-            className="rounded-md px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+            className="flex h-6 w-5 items-center justify-center rounded-md font-mono text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
           >
             +
           </button>
@@ -296,50 +289,75 @@ export function ChartsHeader({
           disabled={isLive}
           title={isLive ? 'Viewing the live edge' : 'Jump to the live edge (L)'}
           className={cn(
-            'flex h-7 items-center rounded-lg px-2 text-[10px] font-semibold transition-colors',
+            'flex h-7 shrink-0 items-center rounded-lg px-2 text-[10px] font-semibold whitespace-nowrap transition-colors',
             isLive
               ? 'cursor-default bg-emerald-500/10 text-emerald-400'
-              : 'bg-accent/50 text-muted-foreground hover:text-foreground',
+              : 'cursor-pointer bg-accent/50 text-muted-foreground hover:text-foreground',
           )}
         >
           {isLive ? 'Live' : 'Go live'}
         </button>
-        {onExportPng ? (
+
+        <ToolbarMenu label="⋯" width={150} align="right" title="Export & reset actions" triggerClassName="h-7 w-7 justify-center px-0">
+          {(close) => (
+            <div className="space-y-0.5">
+              {onExportPng ? (
+                <button
+                  type="button"
+                  onClick={() => { onExportPng(); close(); }}
+                  className={optionCls}
+                >
+                  <span>Export PNG</span>
+                </button>
+              ) : null}
+              {onExportCsv ? (
+                <button
+                  type="button"
+                  onClick={() => { onExportCsv(); close(); }}
+                  className={optionCls}
+                >
+                  <span>Export CSV</span>
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => { onReset(); close(); }}
+                className={optionCls}
+              >
+                <span className="flex items-center gap-1.5">
+                  <RotateCcw size={11} />
+                  Reset zoom (0)
+                </span>
+              </button>
+            </div>
+          )}
+        </ToolbarMenu>
+
+        {onToggleAi ? (
           <button
             type="button"
-            onClick={onExportPng}
-            title="Export chart canvas as PNG"
-            className="flex h-7 items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
+            onClick={onToggleAi}
+            aria-pressed={aiOpen}
+            title="Toggle AI Chart Copilot"
+            className={cn(
+              'flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[10px] font-semibold whitespace-nowrap transition-colors cursor-pointer',
+              aiOpen
+                ? 'border-white/25 bg-white/12 text-foreground'
+                : 'border-white/10 bg-white/[0.04] text-muted-foreground hover:bg-white/[0.08] hover:text-foreground',
+            )}
           >
-            PNG
+            <Sparkles size={12} />
+            AI
           </button>
         ) : null}
-        {onExportCsv ? (
-          <button
-            type="button"
-            onClick={onExportCsv}
-            title="Export visible dataset bars as CSV"
-            className="flex h-7 items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
-          >
-            CSV
-          </button>
-        ) : null}
-        <button
-          type="button"
-          onClick={onReset}
-          title="Reset this chart (0)"
-          className="flex h-7 items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
-        >
-          <RotateCcw size={12} />
-          Reset
-        </button>
+
         <button
           type="button"
           onClick={onToggleRight}
-          title={rightOpen ? 'Hide studies rail' : 'Show studies rail'}
+          title={rightOpen ? 'Hide right panel' : 'Show right panel'}
           aria-pressed={rightOpen}
           className={cn(
-            'hidden h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors md:flex',
+            'hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors cursor-pointer md:flex',
             rightOpen ? 'bg-accent/60 text-foreground' : 'hover:bg-accent/50 hover:text-foreground',
           )}
         >

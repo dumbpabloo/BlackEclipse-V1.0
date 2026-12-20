@@ -54,9 +54,12 @@ import {
 } from '@/lib/chart/tools/store';
 import { evaluateAttachment } from '@/lib/chart/tools/runtime';
 import { useSandboxChartToolOutputs } from '@/lib/chart/tools/useSandboxTools';
+import { usePythonModels } from '@/lib/chart/tools/usePythonModels';
 import type { ChartToolRecord, ToolRenderOutput } from '@/lib/chart/tools/types';
 import { ChartToolsPanel } from './chart-tools-panel';
 import { ChartToolDock } from './chart-tool-dock';
+import { ChartsChatPanel } from './charts-chat-panel';
+import { ChartModelInspector } from './chart-model-inspector';
 import {
   fetchServerLayout,
   fetchServerTemplates,
@@ -151,8 +154,36 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
   const [rightOpen, setRightOpen] = useState(
     () => typeof window === 'undefined' || window.innerWidth >= 768
   );
-  const [rightMode, setRightMode] = useState<'orderflow' | 'studies' | 'tools' | 'options'>('orderflow');
+  const [rightMode, setRightMode] = useState<'ai' | 'orderflow' | 'studies' | 'tools' | 'options'>('ai');
+  const [rightWidth, setRightWidth] = useState<number>(() => {
+    if (typeof window === 'undefined') return 360;
+    try {
+      const saved = Number(window.localStorage.getItem('be_charts_right_w_v1'));
+      return Number.isFinite(saved) && saved >= 260 && saved <= 560 ? saved : 360;
+    } catch { return 360; }
+  });
+  const startResizeRight = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startW = rightWidth;
+    const onMove = (e: MouseEvent) => {
+      const next = Math.max(260, Math.min(560, startW + (startX - e.clientX)));
+      setRightWidth(next);
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      try {
+        window.localStorage.setItem('be_charts_right_w_v1', String(rightWidth));
+      } catch { /* ignore */ }
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }, [rightWidth]);
   const [userTools, setUserTools] = useState<ChartToolRecord[]>([]);
+  const [builtinModels, setBuiltinModels] = useState<ChartToolRecord[]>([]);
+  const [aiDraft, setAiDraft] = useState<string | null>(null);
+  const [inspectedTool, setInspectedTool] = useState<{ tool: ChartToolRecord; instanceId?: string } | null>(null);
   const [toolsLoading, setToolsLoading] = useState(false);
   const [toolsError, setToolsError] = useState<string | null>(null);
   const [orderflowTab, setOrderflowTab] = useState<OrderflowTab>('tape');
@@ -730,7 +761,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
     };
   }, [footprint, livePrints, layout.symbol, layout.timeframe, fpRatio, fpDiagonal]);
 
-  const toolRecords = useMemo(() => mergeChartToolRecords(userTools), [userTools]);
+  const toolRecords = useMemo(() => mergeChartToolRecords(userTools, builtinModels), [userTools, builtinModels]);
   const toolRecordBySlug = useMemo(() => {
     const map = new Map<string, ChartToolRecord>();
     for (const record of toolRecords) map.set(record.slug, record);
@@ -749,9 +780,36 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
       }
       setToolsError(null);
       setUserTools(res.tools);
+      if (Array.isArray(res.models)) setBuiltinModels(res.models);
       if (res.layoutPatch && res.layoutPatch.revision !== lastPatchRef.current) {
         lastPatchRef.current = res.layoutPatch.revision;
         const patch = res.layoutPatch.patch ?? {};
+        // Apply AI drawingsPatch immediately if present
+        if (patch.drawingsPatch && typeof patch.drawingsPatch === 'object') {
+          const dp = patch.drawingsPatch as { op?: string; drawings?: unknown[]; ids?: string[] };
+          const op = String(dp.op || 'add').toLowerCase();
+          onDrawingsChange((() => {
+            const current = drawings.slice();
+            if (op === 'clear_ai') {
+              return current.filter((d) => (d as unknown as { origin?: string }).origin !== 'ai');
+            }
+            if (op === 'remove' && Array.isArray(dp.ids)) {
+              const drop = new Set(dp.ids);
+              return current.filter((d) => !drop.has(d.id));
+            }
+            if ((op === 'add' || op === 'update') && Array.isArray(dp.drawings)) {
+              const byId = new Map(current.map((d) => [d.id, d]));
+              for (const raw of dp.drawings) {
+                if (!raw || typeof raw !== 'object') continue;
+                const item = raw as ChartDrawing;
+                const id = item.id || `ai-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+                byId.set(id, { ...item, id });
+              }
+              return [...byId.values()];
+            }
+            return current;
+          })());
+        }
         setLayout((prev) => {
           const next: ChartsLayout = { ...prev };
           if (typeof patch.symbol === 'string' && patch.symbol.trim()) next.symbol = patch.symbol.trim().toUpperCase();
@@ -987,6 +1045,37 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
 
   const sandboxOutputs = useSandboxChartToolOutputs(toolRecords, layout.tools, toolSnapshot, active);
 
+  const pythonModels = usePythonModels({
+    attachments: layout.tools,
+    records: toolRecords,
+    symbol: layout.symbol,
+    market: layout.market,
+    timeframe: layout.timeframe,
+    bars: toolSnapshot.bars,
+    freshness: toolSnapshot.provenance.freshness,
+    source: toolSnapshot.provenance.source,
+  });
+
+  const activePythonModels = useMemo(
+    () =>
+      layout.tools
+        .filter((a) => a.visible !== false && toolRecordBySlug.get(a.slug)?.manifest.render.mode === 'python')
+        .map((a) => ({
+          instanceId: a.instanceId,
+          slug: a.slug,
+          title: toolRecordBySlug.get(a.slug)?.manifest.name ?? a.slug,
+        })),
+    [layout.tools, toolRecordBySlug],
+  );
+
+  const onUpdateToolParams = useCallback((instanceId: string, nextParams: Record<string, unknown>) => {
+    setLayout((prev) => ({
+      ...prev,
+      tools: prev.tools.map((t) => (t.instanceId === instanceId ? { ...t, params: nextParams } : t)),
+      templateId: null,
+    }));
+  }, []);
+
   const toolOutputs = useMemo<ToolRenderOutput[]>(() => {
     const out: ToolRenderOutput[] = [];
     for (const instance of layout.tools) {
@@ -999,6 +1088,9 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
           readout: [], unavailable: 'tool not installed',
         });
         continue;
+      }
+      if (record.manifest.render.mode === 'python') {
+        continue; // Expanded below from pythonModels.expandedOutputs
       }
       if (record.manifest.render.mode === 'sandbox') {
         out.push(sandboxOutputs[instance.instanceId] ?? {
@@ -1013,8 +1105,8 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
         placement: instance.placement, params: instance.params ?? {}, settings: instance.settings ?? {}, visible: true,
       }, toolSnapshot));
     }
-    return out;
-  }, [layout.tools, toolRecordBySlug, toolSnapshot, sandboxOutputs]);
+    return [...out, ...pythonModels.expandedOutputs];
+  }, [layout.tools, toolRecordBySlug, toolSnapshot, sandboxOutputs, pythonModels.expandedOutputs]);
 
   // Publish a compact chart state for the harness (`chart_get_state`).
   useEffect(() => {
@@ -1034,37 +1126,63 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
           venue: feedDepth?.venue ?? null,
           reason: printsReason ?? capability?.reason ?? null,
         },
-        tools: layout.tools.map((t) => ({ slug: t.slug, placement: t.placement })),
+        tools: layout.tools.map((t) => ({ slug: t.slug, placement: t.placement, params: t.params ?? {} })),
         indicators: layout.indicators,
+        drawings: drawings.slice(0, 100) as unknown as Array<Record<string, unknown>>,
         visibleRange: { count: visibleBars ?? undefined },
+        barCount: chartBars.length,
       });
     }, 400);
     return () => clearTimeout(timer);
-  }, [active, layout.symbol, layout.market, layout.timeframe, layout.chartType, layout.indicators, layout.studies.heatmap, layout.tools, feedCapability, feedDepth, feedDepth?.venue, feedDepth?.available, liquidations, activeFootprint, printsReason, capability, visibleBars]);
+  }, [active, layout.symbol, layout.market, layout.timeframe, layout.chartType, layout.indicators, layout.studies.heatmap, layout.tools, drawings, chartBars.length, feedCapability, feedDepth, feedDepth?.venue, feedDepth?.available, liquidations, activeFootprint, printsReason, capability, visibleBars]);
   const lastClose = lastBar?.close ?? null;
   const prevClose = bars.length > 1 ? bars[bars.length - 2].close : null;
   const fallbackChange = lastClose != null && prevClose ? ((lastClose - prevClose) / prevClose) * 100 : 0;
 
-  // One right-hand panel, two modes: the orderflow dock (the flowsurface pane)
-  // and the indicator/study settings. Both share the same column.
+  const flushChartState = useCallback(async () => {
+    await publishChartState({
+      symbol: layout.symbol,
+      market: layout.market,
+      timeframe: layout.timeframe,
+      chartType: layout.chartType,
+      capabilities: {
+        trades: Boolean(feedCapability?.trades),
+        depth: Boolean(feedDepth?.available || feedCapability?.depth),
+        depthHistory: Boolean(layout.studies.heatmap),
+        liquidations: layout.market === 'CRYPTO' && liquidations.length > 0,
+        derived: activeFootprint?.derived === true,
+        venue: feedDepth?.venue ?? null,
+        reason: printsReason ?? capability?.reason ?? null,
+      },
+      tools: layout.tools.map((t) => ({ slug: t.slug, placement: t.placement, params: t.params ?? {} })),
+      indicators: layout.indicators,
+      drawings: drawings.slice(0, 100) as unknown as Array<Record<string, unknown>>,
+      visibleRange: { count: visibleBars ?? undefined },
+      barCount: chartBars.length,
+    });
+  }, [layout.symbol, layout.market, layout.timeframe, layout.chartType, layout.indicators, layout.studies.heatmap, layout.tools, drawings, chartBars.length, feedCapability, feedDepth, liquidations, activeFootprint, printsReason, capability, visibleBars]);
+
+  // One right-hand panel: AI Copilot (QuantPad-style), orderflow dock,
+  // indicator/study settings, chart tools, and options.
   const sidePanel = (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 gap-px border-b border-[var(--ct-line)] bg-transparent">
         {([
+          ['ai', 'AI'],
           ['orderflow', 'Orderflow'],
           ['studies', 'Studies'],
           ['tools', 'Tools'],
           ['options', 'Options'],
-        ] as Array<['orderflow' | 'studies' | 'tools' | 'options', string]>).map(([mode, label]) => (
+        ] as Array<['ai' | 'orderflow' | 'studies' | 'tools' | 'options', string]>).map(([mode, label]) => (
           <button
             key={mode}
             type="button"
             onClick={() => setRightMode(mode)}
             aria-pressed={rightMode === mode}
             className={cn(
-              'flex-1 border-b-2 px-2 py-1 text-[10px] font-semibold tracking-normal transition-colors',
+              'flex-1 border-b-2 px-1.5 py-1.5 text-[10px] font-semibold tracking-normal transition-colors cursor-pointer',
               rightMode === mode
-                ? 'border-white/25 text-[var(--ct-text)]'
+                ? 'border-white/30 text-[var(--ct-text)]'
                 : 'border-transparent text-[var(--ct-dim)] hover:text-[var(--ct-text)]',
             )}
           >
@@ -1073,7 +1191,23 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
         ))}
       </div>
       <div className="min-h-0 flex-1">
-        {rightMode === 'options' ? (
+        {rightMode === 'ai' ? (
+          <ChartsChatPanel
+            symbol={layout.symbol}
+            market={layout.market}
+            timeframe={layout.timeframe}
+            indicatorCount={layout.indicators.length}
+            toolCount={layout.tools.length}
+            drawingCount={drawings.length}
+            barCount={chartBars.length}
+            activeModels={activePythonModels}
+            initialDraft={aiDraft}
+            onDraftConsumed={() => setAiDraft(null)}
+            onFlushState={flushChartState}
+            onToolsChanged={() => { void refreshTools(); }}
+            onClose={() => setRightOpen(false)}
+          />
+        ) : rightMode === 'options' ? (
           <ChartsOptionsPanel
             symbol={layout.symbol}
             spot={quote.found ? quote.price : lastClose}
@@ -1087,8 +1221,18 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
             capability={{ ...feedCapability, reason: printsReason ?? capability?.reason ?? null }}
             loading={toolsLoading}
             error={toolsError}
+            modelBundles={pythonModels.bundles}
+            modelErrors={pythonModels.errors}
+            modelLoading={pythonModels.loading}
             onAttach={onAttachTool}
             onDetach={onDetachTool}
+            onUpdateParams={onUpdateToolParams}
+            onInspectTool={(tool, instanceId) => setInspectedTool({ tool, instanceId })}
+            onFocusAi={(draft) => {
+              setRightOpen(true);
+              setRightMode('ai');
+              if (draft) setAiDraft(draft);
+            }}
             onRefresh={() => { void refreshTools(); }}
             onClose={() => setRightOpen(false)}
           />
@@ -1174,6 +1318,14 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
         onReset={resetChart}
         onToggleLeft={() => setLeftOpen((v) => !v)}
         onToggleRight={() => setRightOpen((v) => !v)}
+        aiOpen={rightOpen && rightMode === 'ai'}
+        onToggleAi={() => {
+          if (rightOpen && rightMode === 'ai') setRightOpen(false);
+          else {
+            setRightMode('ai');
+            setRightOpen(true);
+          }
+        }}
         onPanes={(panes) => patch({ panes })}
         onLive={goLive}
         onZoomIn={zoomIn}
@@ -1182,7 +1334,7 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
         visibleBars={visibleBars}
       />
 
-      <div className="flex items-center gap-1 overflow-visible border-b border-[var(--ct-line)] bg-[var(--ct-bar)] px-2 py-1">
+      <div className="flex h-8 shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b border-[var(--ct-line)] bg-[var(--ct-bar)] px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <span className="mr-1 shrink-0 text-[10px] font-semibold tracking-normal text-muted-foreground/60">
           Studies
         </span>
@@ -1404,6 +1556,9 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
                     showProfile={layout.studies.profile}
                     footprint={primary ? activeFootprint : null}
                     showFootprint={primary && layout.studies.footprint && Boolean(activeFootprint?.columns.length)}
+                    tools={primary ? toolOutputs : undefined}
+                    surfacePanes={primary ? surfacePanes : undefined}
+                    surfaces={primary ? chartSurfaces : undefined}
                     onReady={primary ? onCanvasReady : undefined}
                     onViewport={primary ? handleViewport : undefined}
                     onTimeframe={(next) => {
@@ -1417,7 +1572,18 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
           )}
         </main>
 
-        {rightOpen && <div className="hidden w-[268px] shrink-0 md:block">{sidePanel}</div>}
+        {rightOpen && (
+          <div className="relative hidden shrink-0 md:flex" style={{ width: rightWidth }}>
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize right panel"
+              onMouseDown={startResizeRight}
+              className="absolute -left-1 bottom-0 top-0 z-20 w-2 cursor-col-resize rounded hover:bg-white/15"
+            />
+            <div className="h-full w-full min-w-0">{sidePanel}</div>
+          </div>
+        )}
 
         {/* Narrow windows get the rails as overlays so the plot is never squeezed
             below a readable width. The inline copies above hide at the same
@@ -1449,6 +1615,18 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
         error={barsEntry.error}
         updatedAt={barsEntry.updatedAt}
         footprintColumns={activeFootprint?.columns.length ?? 0}
+      />
+
+      <ChartModelInspector
+        tool={inspectedTool?.tool ?? null}
+        bundle={inspectedTool?.instanceId ? pythonModels.bundles.get(inspectedTool.instanceId) : null}
+        error={inspectedTool?.instanceId ? pythonModels.errors.get(inspectedTool.instanceId) : null}
+        onSaved={(updated) => {
+          setInspectedTool((prev) => (prev ? { ...prev, tool: updated } : null));
+          void refreshTools();
+          pythonModels.recompute(inspectedTool?.instanceId);
+        }}
+        onClose={() => setInspectedTool(null)}
       />
     </div>
   );

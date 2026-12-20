@@ -49,8 +49,8 @@ import { MessageQueue } from './message-queue';
 import { isShellDraft, shellCommandOf, SHELL_PLACEHOLDER } from '@/lib/chat/shell';
 import { applyModeCommand, parseModeCommand } from '@/lib/agent/mode-commands';
 
-// Grow the composer to roughly four lines, then scroll instead of growing.
-const MAX_HEIGHT = 120;
+// Grow the composer comfortably before scrolling instead of clipping at 4 lines.
+const MAX_HEIGHT = 200;
 // Cap the `@` palette the same way.
 const MAX_MENTION_RESULTS = 8;
 
@@ -969,7 +969,7 @@ export function ChatInput({
               disabled={attaching}
               title="Add context, media or a tool"
               aria-label="Add context, media or a tool"
-              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-0 focus-visible:outline-none disabled:cursor-default disabled:opacity-50"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-default disabled:opacity-50"
             >
               {attaching ? <Loader2 size={17} className="animate-spin" /> : <Plus size={17} />}
             </DropdownMenuTrigger>
@@ -1049,7 +1049,7 @@ export function ChatInput({
                   onClick={onCancel}
                   title="Stop generating"
                   aria-label="Stop generating"
-                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-transparent p-1.5 text-rose-400 transition-colors hover:bg-rose-500/15 hover:text-rose-300 focus-visible:ring-0 focus-visible:outline-none"
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-transparent p-1.5 text-rose-400 transition-colors hover:bg-rose-500/15 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/50"
                 >
                   <Pause size={15} fill="currentColor" />
                 </Button>
@@ -1063,7 +1063,7 @@ export function ChatInput({
                         : 'Queue this prompt — it runs after the current reply'
                     }
                     aria-label={queueFull ? 'Queue is full' : 'Queue this prompt'}
-                    className="flex h-8 items-center gap-1 rounded-full border-0 bg-primary px-2.5 text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-primary focus-visible:ring-0 focus-visible:outline-none"
+                    className="flex h-8 items-center gap-1 rounded-full border-0 bg-primary px-2.5 text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                   >
                     <ListChecks size={14} />
                     <span className="hidden text-[11px] font-semibold min-[420px]:inline">Queue</span>
@@ -1082,8 +1082,10 @@ export function ChatInput({
               <Button 
                 type="submit" 
                 size="icon" 
+                title="Send"
+                aria-label="Send"
                 disabled={!query.trim() && !quote && !(attachments && attachments.length > 0)}
-                className="p-1.5 bg-primary text-primary-foreground hover:bg-primary/90 rounded-full shrink-0 h-8 w-8 cursor-pointer disabled:opacity-40 disabled:hover:bg-primary transition-opacity flex items-center justify-center focus-visible:ring-0 focus-visible:outline-none"
+                className="composer-send-btn p-1.5 bg-primary text-primary-foreground rounded-full shrink-0 h-8 w-8 cursor-pointer transition-colors duration-150 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
               >
                 <ArrowUp size={17} />
               </Button>

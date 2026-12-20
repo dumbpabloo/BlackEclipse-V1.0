@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-KINDS = ["overlay", "pane", "dock", "study"]
+from .model_examples import MODEL_EXAMPLES
+
+KINDS = ["overlay", "pane", "dock", "study", "model"]
 PLACEMENTS = ["overlay", "pane", "dock"]
 DATA_NEEDS = [
     "bars", "quote", "trades", "footprint", "profile",
@@ -13,7 +15,8 @@ DATA_NEEDS = [
 CAPABILITIES = ["trades", "depth", "depthHistory", "liquidations"]
 DRAW_PRIMITIVES = [
     "line", "histogram", "bars", "candles", "cells", "heatmap", "markers",
-    "rule", "zone", "text", "table", "gauge", "legend", "readout", "unavailable",
+    "band", "regime", "rule", "zone", "text", "table", "gauge", "legend",
+    "readout", "unavailable",
 ]
 EXPR_FUNCTIONS = [
     "abs", "add", "clip", "cumsum", "diff", "div", "ema", "log", "max", "min",
@@ -116,6 +119,17 @@ def catalog() -> dict[str, Any]:
         "drawPrimitives": DRAW_PRIMITIVES,
         "expressionFunctions": EXPR_FUNCTIONS,
         "expressionBaseValues": ["open", "high", "low", "close", "volume", "time", "delta", "buy", "sell", "notional", "tradeCount"],
+        "renderModes": ["declarative", "sandbox", "python"],
+        "pythonQuantSdk": (
+            "Python quant models (`render.mode: 'python'`, `kind: 'model'`) define `def run(ctx):`. "
+            "Use `ctx.bars_df()`, `ctx.params`, `ctx.overlay.{line,band,regime,markers,rule,zone,text}`, "
+            "`p = ctx.pane(title, height=0.22)`, `ctx.monitor.{kpis,table,gauge,text}`, and "
+            "`ctx.backtest(signals, fee_bps=5.0, slippage_bps=2.0)`."
+        ),
+        "models": [
+            {"slug": m["slug"], "name": m["name"], "description": m["description"], "params": m["manifest"].get("params", {})}
+            for m in MODEL_EXAMPLES
+        ],
         "expressions": (
             "Each compute entry is a closed expression over base values and earlier computed values. "
             "Use + - * / ( ), numbers, identifiers, and the allow-listed functions; parameters are scalars."

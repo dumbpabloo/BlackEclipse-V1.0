@@ -21,6 +21,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import type { GhostMood } from '@/lib/bots/ghost-mood';
 import { useBotsStore } from '@/lib/bots/bots-store';
 import { avatarFor, useBotAvatarStore, useHydrateBotAvatars } from '@/lib/bots/avatar-store';
 import { useBotChatStore } from '@/lib/bots/chat-store';
@@ -54,6 +55,15 @@ export interface BotsSidebarPanelProps {
   collapsed: boolean;
   /** Switch to the Bots tab (the store selection is set here, too). */
   onActivate: () => void;
+}
+
+function sidebarMoodFor(status: AutomationStatusSummaryView | undefined): GhostMood {
+  const state = status?.lastExecution?.state;
+  if (state === 'running' || state === 'triggered' || state === 'retrying') return 'working';
+  if (state === 'queued') return 'thinking';
+  if (state === 'waiting') return 'waiting';
+  if (state === 'failed' || state === 'timed_out' || state === 'blocked' || state === 'cancelled') return 'sad';
+  return 'idle';
 }
 
 export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProps) {
@@ -93,6 +103,7 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [hoveredBotId, setHoveredBotId] = useState<string | null>(null);
 
   // The Bots workspace already refreshes the shared store on a 20s interval
   // while this panel is visible; one hydrate on mount is enough here.
@@ -328,6 +339,8 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
               key={bot.id}
               type="button"
               onClick={() => open(bot.id)}
+              onPointerEnter={() => setHoveredBotId(bot.id)}
+              onPointerLeave={() => setHoveredBotId((prev) => (prev === bot.id ? null : prev))}
               title={bot.name}
               aria-label={bot.name}
               className={cn(
@@ -335,7 +348,15 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
                 active ? 'bg-white/[0.08]' : 'hover:bg-accent/60',
               )}
             >
-              <BotAvatar botId={bot.id} spec={avatarFor(avatars, bot.id)} size={28} title={bot.name} />
+              <BotAvatar
+                botId={bot.id}
+                spec={avatarFor(avatars, bot.id)}
+                size={28}
+                title={bot.name}
+                live
+                mood={sidebarMoodFor(statusById[bot.id])}
+                hovered={hoveredBotId === bot.id}
+              />
               {isUnread(bot.id) && (
                 <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background" />
               )}
@@ -500,9 +521,19 @@ export function BotsSidebarPanel({ collapsed, onActivate }: BotsSidebarPanelProp
                 <button
                   type="button"
                   onClick={() => open(bot.id)}
+                  onPointerEnter={() => setHoveredBotId(bot.id)}
+                  onPointerLeave={() => setHoveredBotId((prev) => (prev === bot.id ? null : prev))}
                   className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left"
                 >
-                  <BotAvatar botId={bot.id} spec={avatarFor(avatars, bot.id)} size={30} title={bot.name} />
+                  <BotAvatar
+                    botId={bot.id}
+                    spec={avatarFor(avatars, bot.id)}
+                    size={30}
+                    title={bot.name}
+                    live
+                    mood={sidebarMoodFor(statusById[bot.id])}
+                    hovered={hoveredBotId === bot.id}
+                  />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1">
                       <span className={cn('truncate text-xs', unread ? 'font-semibold text-foreground' : 'font-semibold')}>{bot.name}</span>

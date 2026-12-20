@@ -362,3 +362,41 @@ def test_nudge_fires_once_after_three_calls_and_never_after_a_program():
     ]
     assert should_nudge(after_program, nudged=False, tool_calls=4) is False
 
+
+
+@pytest.mark.asyncio
+async def test_a_slow_bridged_tool_is_bounded_inside_a_program(monkeypatch):
+    """A stalled data/tool call inside tool_code is refused at the bridge cap,
+    not allowed to consume the whole run (C7: one data.fetch ran 270 s)."""
+    if not sandbox.isolation_satisfied():
+        pytest.skip("no process-isolation primitive on this host")
+    import asyncio as _asyncio
+    monkeypatch.setenv("HARNESS_CODE_MODE", "1")
+    monkeypatch.setenv("HARNESS_CODE_BRIDGE_TOOL_TIMEOUT_S", "1")
+    reg = ToolRegistry()
+
+    async def slow(_args, _ctx):
+        await _asyncio.sleep(5)
+        return "late", {}
+
+    reg.register(ToolDefinition(
+        name="slow_tool", description="slow", input_schema={"type": "object", "properties": {}},
+        handler=slow, permission="read",
+    ))
+    result = await run_code_mode(
+        "tools.call('slow_tool')\nresult = 1\n", ctx=_ctx(reg), timeout_s=15,
+    )
+    assert result.ok is False
+    assert "timed out" in result.error.lower()
+    assert result.duration_ms < 6_000
+
+
+@pytest.mark.asyncio
+async def test_data_fetch_uses_its_own_tighter_timeout(monkeypatch):
+    from harness.code_mode import bridge_timeout_s
+    monkeypatch.setenv("HARNESS_CODE_DATA_FETCH_TIMEOUT_S", "7")
+    monkeypatch.setenv("HARNESS_CODE_BRIDGE_TOOL_TIMEOUT_S", "30")
+    assert bridge_timeout_s("data_fetch") == 7.0
+    assert bridge_timeout_s("tool") == 30.0
+    monkeypatch.setenv("HARNESS_CODE_DATA_FETCH_TIMEOUT_S", "9999")
+    assert bridge_timeout_s("data_fetch") == 120.0

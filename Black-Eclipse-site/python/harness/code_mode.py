@@ -48,6 +48,28 @@ MAX_BRIDGE_DATA_CHARS = 8_000_000
 MAX_TOOL_CALLS = 200
 DEFAULT_TIMEOUT_S = 120
 MAX_TIMEOUT_S = 300
+#: Per-bridged-call bounds inside a Code Mode program. Without these a single
+#: slow data.fetch (e.g. a 12-year OHLCV pull through the TS bridge) ran for
+#: 270 s and consumed the whole QA turn. Env-tunable; never above the program
+#: budget (the caller still clamps to its remaining time).
+DEFAULT_DATA_FETCH_TIMEOUT_S = 20.0
+DEFAULT_BRIDGE_TOOL_TIMEOUT_S = 30.0
+MAX_BRIDGE_TIMEOUT_S = 120.0
+
+
+def bridge_timeout_s(kind: str = "tool") -> float:
+    """Seconds one bridged tool call may run (data.fetch gets a tighter cap)."""
+    env_name = (
+        "HARNESS_CODE_DATA_FETCH_TIMEOUT_S"
+        if kind == "data_fetch"
+        else "HARNESS_CODE_BRIDGE_TOOL_TIMEOUT_S"
+    )
+    default = DEFAULT_DATA_FETCH_TIMEOUT_S if kind == "data_fetch" else DEFAULT_BRIDGE_TOOL_TIMEOUT_S
+    try:
+        value = float((os.environ.get(env_name) or "").strip() or default)
+    except (TypeError, ValueError):
+        value = default
+    return max(1.0, min(value, MAX_BRIDGE_TIMEOUT_S))
 
 #: Agents that get read-only Code Mode without an operator flag. A finance
 #: research run is the case the feature exists for; code and desktop agents are
@@ -471,7 +493,10 @@ def _fetch_data(
         for key in spec["allowed"]
         if key in params and params[key] is not None
     }
-    reply = _answer_tool_call(ctx, loop, str(spec["tool"]), call_args, remaining, call_number)
+    reply = _answer_tool_call(
+        ctx, loop, str(spec["tool"]), call_args, remaining, call_number,
+        max_timeout_s=bridge_timeout_s("data_fetch"),
+    )
     _record_data_fetch(ctx, loop, kind, call_args, reply)
     return reply
 
@@ -483,6 +508,8 @@ def _answer_tool_call(
     args: dict[str, Any],
     remaining: float,
     call_number: int,
+    *,
+    max_timeout_s: Optional[float] = None,
 ) -> dict[str, Any]:
     if name == "__data_fetch__":
         return _fetch_data(ctx, loop, args, remaining, call_number)
@@ -515,7 +542,18 @@ def _answer_tool_call(
             ),
             loop,
         )
-        result = future.result(timeout=max(1.0, remaining))
+        call_timeout = bridge_timeout_s("tool")
+        if max_timeout_s is not None:
+            call_timeout = min(call_timeout, max(1.0, float(max_timeout_s)))
+        limit = max(1.0, min(float(remaining), call_timeout))
+        try:
+            result = future.result(timeout=limit)
+        except TimeoutError:
+            future.cancel()
+            return {
+                "ok": False,
+                "error": f"tool {name!r} timed out after {limit:g}s in code mode",
+            }
     except Exception as exc:  # noqa: BLE001 - a tool failure is data
         return {"ok": False, "error": str(exc)[:2_000]}
     return {

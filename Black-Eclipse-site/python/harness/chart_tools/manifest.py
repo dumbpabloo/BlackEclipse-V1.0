@@ -13,7 +13,7 @@ import json
 import re
 from typing import Any
 
-KINDS = ("overlay", "pane", "dock", "study")
+KINDS = ("overlay", "pane", "dock", "study", "model")
 PLACEMENTS = ("overlay", "pane", "dock")
 DATA_NEEDS = (
     "bars", "quote", "trades", "footprint", "profile",
@@ -22,7 +22,8 @@ DATA_NEEDS = (
 CAPABILITIES = ("trades", "depth", "depthHistory", "liquidations")
 DRAW_PRIMITIVES = (
     "line", "histogram", "bars", "candles", "cells", "heatmap", "markers",
-    "rule", "zone", "text", "table", "gauge", "legend", "readout", "unavailable",
+    "band", "regime", "rule", "zone", "text", "table", "gauge", "legend",
+    "readout", "unavailable",
 )
 EXPR_FUNCTIONS = {
     "abs", "add", "clip", "cumsum", "diff", "div", "ema", "log", "max", "min",
@@ -129,8 +130,8 @@ def validate_manifest(raw: Any) -> tuple[dict[str, Any], list[str]]:
 
     render = m.get("render") if isinstance(m.get("render"), dict) else {}
     mode = render.get("mode", "declarative")
-    if mode not in ("declarative", "sandbox"):
-        issues.append("render.mode must be declarative or sandbox")
+    if mode not in ("declarative", "sandbox", "python"):
+        issues.append("render.mode must be declarative, sandbox or python")
         mode = "declarative"
     m["render"] = {"mode": mode, **{k: v for k, v in render.items() if k not in ("mode", "source")}}
     limits = m.get("limits") if isinstance(m.get("limits"), dict) else {}
@@ -247,6 +248,10 @@ def validate_tool(payload: Any) -> tuple[dict[str, Any], list[str]]:
     mode = manifest.get("render", {}).get("mode", "declarative")
     if mode == "sandbox":
         clean_source, src_issues = validate_sandbox(source)
+    elif mode == "python":
+        from .python_runner import validate_python_model  # noqa: PLC0415
+
+        clean_source, src_issues, _warnings = validate_python_model(source)
     else:
         clean_source, src_issues = validate_declarative(source)
     issues.extend(src_issues)

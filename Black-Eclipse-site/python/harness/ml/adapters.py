@@ -451,8 +451,17 @@ _OPTIONAL_IMPORTS = {
     # Optional gradient-boosting wheel (python/requirements-quant-ml.txt). Kept
     # optional because the wheel is large and the other two cover the same use.
     "catboost": "catboost",
-    # Optional deep learning (python/requirements-train.txt). Tabular MLP only.
+    # Learning-to-Rank adapters for cross-sectional ranking targets.
+    "lightgbm_ranker": "lightgbm",
+    "xgboost_ranker": "xgboost",
+    # Optional deep learning (python/requirements-train.txt).
     "torch_mlp": "torch",
+    "torch_resnet": "torch",
+    "torch_gru": "torch",
+    "torch_lstm": "torch",
+    "torch_tcn": "torch",
+    "torch_transformer": "torch",
+    "torch_autoencoder": "torch",
 }
 
 _OPTIONAL_TASKS = {
@@ -461,8 +470,19 @@ _OPTIONAL_TASKS = {
     "lightgbm": ("classification", "regression"),
     "xgboost": ("classification", "regression"),
     "catboost": ("classification", "regression"),
+    "lightgbm_ranker": ("ranking", "regression"),
+    "xgboost_ranker": ("ranking", "regression"),
     "torch_mlp": ("classification", "regression"),
+    "torch_resnet": ("classification", "regression"),
+    "torch_gru": ("classification", "regression"),
+    "torch_lstm": ("classification", "regression"),
+    "torch_tcn": ("classification", "regression"),
+    "torch_transformer": ("classification", "regression"),
+    "torch_autoencoder": ("anomaly",),
 }
+
+_TORCH_TABULAR_FAMILIES = ("torch_mlp", "torch_resnet")
+_TORCH_SEQUENCE_FAMILIES = ("torch_gru", "torch_lstm", "torch_tcn", "torch_transformer")
 
 
 def optional_available(family: str) -> tuple[bool, Optional[str]]:
@@ -491,8 +511,15 @@ def _build_optional(family: str, task: str, hyperparameters: dict[str, Any], see
         )
     if task not in _OPTIONAL_TASKS[family]:
         raise MLError(INVALID_INPUT, f"{family} does not support task {task!r}")
-    if family == "torch_mlp":
-        return TorchMLPAdapter(task, hyperparameters, seed)
+    if family in _TORCH_TABULAR_FAMILIES:
+        from .nn.tabular import TorchTabularAdapter  # noqa: PLC0415
+        return TorchTabularAdapter(family, task, hyperparameters, seed)  # type: ignore[return-value]
+    if family in _TORCH_SEQUENCE_FAMILIES:
+        from .nn.sequence import TorchSequenceAdapter  # noqa: PLC0415
+        return TorchSequenceAdapter(family, task, hyperparameters, seed)  # type: ignore[return-value]
+    if family == "torch_autoencoder":
+        from .nn.sequence import TorchAutoencoderAdapter  # noqa: PLC0415
+        return TorchAutoencoderAdapter(hyperparameters, seed)  # type: ignore[return-value]
     return _SklearnLikeAdapter(family, task, hyperparameters, seed)
 
 
@@ -510,17 +537,25 @@ class _SklearnLikeAdapter(BaseModel):
 
     def _make(self) -> Any:
         hp = {k: v for k, v in self._hp.items()}
+        class_weight = str(hp.pop("classWeight", "none") or "none").lower()
+        balanced = class_weight == "balanced" and self._task == "classification"
         if self.family == "sklearn_forest":
             from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
             cls = RandomForestClassifier if self._task == "classification" else RandomForestRegressor
+            if balanced:
+                hp.setdefault("class_weight", "balanced")
             return cls(random_state=self.seed, **hp)
         if self.family == "sklearn_extra_trees":
             from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor
             cls = ExtraTreesClassifier if self._task == "classification" else ExtraTreesRegressor
+            if balanced:
+                hp.setdefault("class_weight", "balanced")
             return cls(random_state=self.seed, **hp)
         if self.family == "lightgbm":
             import lightgbm as lgb
             cls = lgb.LGBMClassifier if self._task == "classification" else lgb.LGBMRegressor
+            if balanced:
+                hp.setdefault("class_weight", "balanced")
             return cls(random_state=self.seed, verbose=-1, **hp)
         if self.family == "xgboost":
             import xgboost as xgb
@@ -529,11 +564,38 @@ class _SklearnLikeAdapter(BaseModel):
         if self.family == "catboost":
             from catboost import CatBoostClassifier, CatBoostRegressor  # noqa: PLC0415
             cls = CatBoostClassifier if self._task == "classification" else CatBoostRegressor
+            if balanced:
+                hp.setdefault("auto_class_weights", "Balanced")
             return cls(random_seed=self.seed, verbose=False, allow_writing_files=False, **hp)
+        if self.family == "lightgbm_ranker":
+            import lightgbm as lgb
+            return lgb.LGBMRanker(random_state=self.seed, verbose=-1, **hp)
+        if self.family == "xgboost_ranker":
+            import xgboost as xgb
+            return xgb.XGBRanker(random_state=self.seed, **hp)
         raise MLError(MODEL_UNAVAILABLE, f"unknown optional family {self.family!r}", 503)
 
     def fit(self, X: np.ndarray, y: np.ndarray) -> "_SklearnLikeAdapter":
         self._est = self._make()
+        if self.family in ("lightgbm_ranker", "xgboost_ranker"):
+            y_arr = np.asarray(y, dtype=float)
+            if not np.all(np.isclose(y_arr, np.round(y_arr))) or float(np.min(y_arr)) < 0:
+                # Both LGBMRanker and XGBRanker (default NDCG) require non-negative integer relevance grades (0..4).
+                edges = np.quantile(y_arr, [0.2, 0.4, 0.6, 0.8])
+                y_fit = np.digitize(y_arr, edges).astype(int)
+            else:
+                y_fit = y_arr.astype(int)
+            self._est.fit(X, y_fit, group=[int(X.shape[0])])
+            return self
+        if self.family == "xgboost" and self._task == "classification" \
+                and str(self._hp.get("classWeight") or "none").lower() == "balanced":
+            yi = np.asarray(y, dtype=int)
+            n_cls = int(yi.max()) + 1
+            counts = np.bincount(yi, minlength=n_cls).astype(float)
+            cls_w = np.where(counts > 0, yi.size / (n_cls * np.maximum(counts, 1.0)), 1.0)
+            sample_weight = cls_w[yi]
+            self._est.fit(X, y, sample_weight=sample_weight)
+            return self
         self._est.fit(X, y)
         return self
 
@@ -950,7 +1012,19 @@ def load_model(state: dict[str, Any]) -> BaseModel:
     if family == "mad_z":
         return MadAnomalyModel.from_dict(state)
     if family == "torch_mlp":
+        if "weights" in state:
+            from .nn.tabular import TorchTabularAdapter  # noqa: PLC0415
+            return TorchTabularAdapter.from_dict(state)  # type: ignore[return-value]
         return TorchMLPAdapter.from_dict(state)
+    if family in _TORCH_TABULAR_FAMILIES:
+        from .nn.tabular import TorchTabularAdapter  # noqa: PLC0415
+        return TorchTabularAdapter.from_dict(state)  # type: ignore[return-value]
+    if family in _TORCH_SEQUENCE_FAMILIES:
+        from .nn.sequence import TorchSequenceAdapter  # noqa: PLC0415
+        return TorchSequenceAdapter.from_dict(state)  # type: ignore[return-value]
+    if family == "torch_autoencoder":
+        from .nn.sequence import TorchAutoencoderAdapter  # noqa: PLC0415
+        return TorchAutoencoderAdapter.from_dict(state)  # type: ignore[return-value]
     if family in OPTIONAL_MODEL_FAMILIES:
         if not state.get("native"):
             raise MLError(MODEL_UNAVAILABLE,

@@ -19,3 +19,4 @@
 # CPU is enough; a CUDA build is not required.
 
 torch>=2.2,<3
+safetensors>=0.4,<1

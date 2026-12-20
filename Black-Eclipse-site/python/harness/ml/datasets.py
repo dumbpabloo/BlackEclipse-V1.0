@@ -84,6 +84,120 @@ def _feat_volume_z(k: int) -> Callable[[np.ndarray, np.ndarray], np.ndarray]:
     return fn
 
 
+def _ema(a: np.ndarray, span: int) -> np.ndarray:
+    out = np.full(a.size, np.nan)
+    alpha = 2.0 / (span + 1.0)
+    prev = np.nan
+    for i in range(a.size):
+        val = a[i]
+        if not np.isfinite(val):
+            continue
+        prev = val if not np.isfinite(prev) else alpha * val + (1.0 - alpha) * prev
+        out[i] = prev
+    return out
+
+
+def _rsi(close: np.ndarray, k: int = 14) -> np.ndarray:
+    r = _returns(close)
+    out = np.full(close.size, np.nan)
+    for i in range(k, close.size):
+        win = r[i - k + 1:i + 1]
+        if np.isfinite(win).sum() < k:
+            continue
+        gain = float(np.mean(np.maximum(win, 0.0)))
+        loss = float(np.mean(np.maximum(-win, 0.0)))
+        if loss <= 0:
+            out[i] = 100.0 if gain > 0 else 50.0
+        else:
+            rs = gain / loss
+            out[i] = 100.0 - 100.0 / (1.0 + rs)
+    return out
+
+
+def _macd_hist(close: np.ndarray, fast: int = 12, slow: int = 26, signal: int = 9) -> np.ndarray:
+    macd = _ema(close, fast) - _ema(close, slow)
+    sig = _ema(macd, signal)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return (macd - sig) / np.where(close > 0, close, np.nan)
+
+
+def _bb_z(close: np.ndarray, k: int = 20) -> np.ndarray:
+    out = np.full(close.size, np.nan)
+    for i in range(k - 1, close.size):
+        win = close[i - k + 1:i + 1]
+        if np.isfinite(win).sum() < max(2, k // 2):
+            continue
+        m = float(np.nanmean(win))
+        s = float(np.nanstd(win, ddof=1))
+        if s > 0 and np.isfinite(s):
+            out[i] = (close[i] - m) / s
+    return out
+
+
+def _drawdown(close: np.ndarray, k: int = 63) -> np.ndarray:
+    out = np.full(close.size, np.nan)
+    for i in range(k - 1, close.size):
+        win = close[i - k + 1:i + 1]
+        fin = win[np.isfinite(win)]
+        if fin.size == 0 or not np.isfinite(close[i]):
+            continue
+        peak = float(np.max(fin))
+        if peak > 0:
+            out[i] = close[i] / peak - 1.0
+    return out
+
+
+def _vol_ratio(short_k: int = 5, long_k: int = 21) -> Callable[[np.ndarray, np.ndarray], np.ndarray]:
+    def fn(close: np.ndarray, volume: np.ndarray) -> np.ndarray:
+        r = _returns(close)
+        s = _roll_std(r, short_k)
+        l = _roll_std(r, long_k)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return s / np.where(l > 0, l, np.nan)
+    return fn
+
+
+def _amihud(k: int = 21) -> Callable[[np.ndarray, np.ndarray], np.ndarray]:
+    def fn(close: np.ndarray, volume: np.ndarray) -> np.ndarray:
+        if volume is None or not np.isfinite(volume).any():
+            return np.full(close.size, np.nan)
+        r = np.abs(_returns(close))
+        dollar_vol = close * volume
+        with np.errstate(divide="ignore", invalid="ignore"):
+            ratio = r / np.where(dollar_vol > 0, dollar_vol, np.nan)
+        out = np.full(close.size, np.nan)
+        for i in range(k - 1, close.size):
+            win = ratio[i - k + 1:i + 1]
+            if np.isfinite(win).sum() >= max(2, k // 2):
+                out[i] = float(np.nanmean(win))
+        return out
+    return fn
+
+
+def cross_sectional_normalize(X: np.ndarray, mode: str = "zscore") -> np.ndarray:
+    """Per-date cross-sectional normalization across symbols for a (T, N, F) or (N, F) slice."""
+    arr = np.asarray(X, dtype=float).copy()
+    if mode == "none" or arr.size == 0:
+        return arr
+    if mode == "zscore":
+        mean = np.nanmean(arr, axis=0, keepdims=True)
+        std = np.nanstd(arr, axis=0, ddof=1, keepdims=True)
+        std = np.where((std > 0) & np.isfinite(std), std, 1.0)
+        return (arr - mean) / std
+    if mode == "rank":
+        from .metrics import _rankdata  # noqa: PLC0415
+
+        out = np.full_like(arr, np.nan)
+        for j in range(arr.shape[1]):
+            col = arr[:, j]
+            mask = np.isfinite(col)
+            cnt = int(mask.sum())
+            if cnt >= 2:
+                out[mask, j] = (_rankdata(col[mask]) - 1.0) / (cnt - 1.0)
+        return out
+    raise MLError(INVALID_INPUT, f"unknown cross-sectional mode {mode!r}")
+
+
 BUILTIN_FEATURES: dict[str, dict[str, Any]] = {
     "ret_1": {"fn": _feat_close(1), "lookback": 1, "category": "returns",
               "description": "1-period simple return"},
@@ -91,12 +205,32 @@ BUILTIN_FEATURES: dict[str, dict[str, Any]] = {
               "description": "5-period simple return"},
     "ret_21": {"fn": _feat_close(21), "lookback": 21, "category": "momentum",
                "description": "21-period simple return"},
-    "mom_63": {"fn": _feat_close(63), "lookback": 63, "category": "momentum",
+    "ret_63": {"fn": _feat_close(63), "lookback": 63, "category": "momentum",
                "description": "63-period simple return"},
+    "ret_126": {"fn": _feat_close(126), "lookback": 126, "category": "momentum",
+                "description": "126-period simple return"},
+    "mom_63": {"fn": _feat_close(63), "lookback": 63, "category": "momentum",
+               "description": "63-period simple return (alias of ret_63)"},
+    "vol_5": {"fn": _feat_vol(5), "lookback": 6, "category": "volatility",
+              "description": "5-period realized volatility of returns"},
     "vol_21": {"fn": _feat_vol(21), "lookback": 22, "category": "volatility",
                "description": "21-period realized volatility of returns"},
+    "vol_63": {"fn": _feat_vol(63), "lookback": 64, "category": "volatility",
+               "description": "63-period realized volatility of returns"},
+    "vol_ratio_5_21": {"fn": _vol_ratio(5, 21), "lookback": 22, "category": "volatility",
+                       "description": "Ratio of 5-period to 21-period realized volatility"},
+    "rsi_14": {"fn": lambda c, v: _rsi(c, 14), "lookback": 15, "category": "momentum",
+               "description": "14-period Relative Strength Index"},
+    "macd_hist": {"fn": lambda c, v: _macd_hist(c, 12, 26, 9), "lookback": 35, "category": "momentum",
+                  "description": "Price-normalized MACD histogram (12/26/9)"},
+    "bb_z_20": {"fn": lambda c, v: _bb_z(c, 20), "lookback": 20, "category": "mean_reversion",
+                "description": "20-period Bollinger Band z-score"},
+    "drawdown_63": {"fn": lambda c, v: _drawdown(c, 63), "lookback": 63, "category": "risk",
+                    "description": "Rolling 63-period drawdown from peak close"},
     "volume_z_21": {"fn": _feat_volume_z(21), "lookback": 21, "category": "liquidity",
                     "description": "21-period z-score of log volume"},
+    "amihud_21": {"fn": _amihud(21), "lookback": 22, "category": "liquidity",
+                  "description": "21-period Amihud illiquidity ratio"},
 }
 
 
@@ -447,6 +581,7 @@ async def build_dataset(
                    "nClasses": len(target["classes"]) if target["classes"]
                    else (0 if spec.target.kind == "unsupervised" else spec.target.n_classes),
                    "task": target["task"], "classes": target["classes"],
+                   "classLabels": target.get("classLabels"),
                    "bins": target["bins"]},
         "missingPolicy": spec.missing_policy,
         "coverage": quality["summary"].get("coverage", 0.0),
@@ -466,6 +601,7 @@ async def build_dataset(
         "perSymbolRows": n,
         "targetTask": target["task"],
         "targetClasses": target["classes"],
+        "classLabels": target.get("classLabels"),
     }
     return {"manifest": manifest, "arrays": arrays}
 

@@ -268,6 +268,16 @@ async def _boot() -> None:
     from .run_watchdog import start_run_watchdog
 
     await start_run_watchdog(service)
+    # Event-loop lag watchdog (QA O1): logs a warning with the lag and active
+    # run count when a synchronous call blocks the loop (which makes
+    # /health/live time out while the process stays busy). Read-only; disabled
+    # with HARNESS_LOOP_LAG_SECONDS=0.
+    try:
+        from .loop_lag import start_loop_lag_watch
+
+        await start_loop_lag_watch(service)
+    except Exception:  # noqa: BLE001 - diagnostics must never block boot
+        log.warning("loop lag watchdog did not start", exc_info=True)
     # The Task / Plan runtime: one durable scheduler task that claims runnable
     # tasks and dispatches each through the ordinary run path. Started after jobs
     # so a task-triggering job sees a live scheduler.
@@ -403,6 +413,9 @@ async def _shutdown() -> None:
     from .run_watchdog import stop_run_watchdog
 
     await stop_run_watchdog()
+    from .loop_lag import stop_loop_lag_watch
+
+    await stop_loop_lag_watch()
     from .event_system.bootstrap import stop_events
     await service.stop_artifacts()
     await service.stop_tasks()

@@ -1216,6 +1216,11 @@ def register_research_engine_tools(registry: ToolRegistry) -> list[str]:
             )
         )
         added.append(name)
+    from .firecrawl_tools import FIRECRAWL_TOOLS, register_firecrawl_tools  # noqa: PLC0415
+
+    if not all(registry.get(n) is not None for n in FIRECRAWL_TOOLS):
+        register_firecrawl_tools(registry)
+        added.extend(n for n in FIRECRAWL_TOOLS if n not in added)
     return added
 
 

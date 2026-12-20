@@ -26,6 +26,12 @@ DataType = Literal[
     "financial_statements",  # income / balance / cash flow (periods)
     "earnings",            # reported or upcoming earnings info
     "macro_series",        # economic indicator time series
+    "sec_filings",         # SEC EDGAR filings / Form D / parsed sections
+    "earnings_transcripts", # verbatim earnings call transcripts & guidance
+    "institutional_ownership", # 13F institutional holdings
+    "short_interest",      # bi-monthly short interest / off-exchange short volume
+    "dark_pool",           # ATS / dark-pool trading venue data
+    "analyst_ratings",     # analyst consensus / ratings / targets
     "news",                # current qualitative news / market commentary
     "web_research",        # general qualitative web evidence
     "world_events",        # geopolitical / world-state events

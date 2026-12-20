@@ -4,7 +4,7 @@
 
 import { CHART_TOOL_EXAMPLES, exampleAsRecord } from './examples';
 import type {
-  ChartToolAttachment, ChartToolBar, ChartToolRecord, ChartToolSnapshot,
+  ChartToolAttachment, ChartToolBar, ChartToolRecord, ChartToolSnapshot, ModelBundleOutput,
 } from './types';
 
 export interface ChartLayoutPatch {
@@ -17,6 +17,7 @@ export interface ChartToolSnapshotResponse {
   tools: ChartToolRecord[];
   attachments: ChartToolAttachment[];
   examples?: unknown[];
+  models?: ChartToolRecord[];
   layoutPatch?: ChartLayoutPatch | null;
   ok: boolean;
   error?: string;
@@ -29,12 +30,14 @@ export async function fetchChartTools(): Promise<ChartToolSnapshotResponse> {
     const body = (await res.json()) as {
       tools?: ChartToolRecord[];
       attachments?: ChartToolAttachment[];
+      models?: ChartToolRecord[];
       layoutPatch?: ChartLayoutPatch | null;
       error?: string;
     };
     return {
       tools: Array.isArray(body.tools) ? body.tools : [],
       attachments: Array.isArray(body.attachments) ? body.attachments : [],
+      models: Array.isArray(body.models) ? body.models : [],
       layoutPatch: body.layoutPatch ?? null,
       ok: true,
     };
@@ -42,6 +45,7 @@ export async function fetchChartTools(): Promise<ChartToolSnapshotResponse> {
     return {
       tools: [],
       attachments: [],
+      models: [],
       ok: false,
       error: err instanceof Error ? err.message : 'chart tools unavailable',
     };
@@ -52,10 +56,16 @@ export function builtinToolRecords(): ChartToolRecord[] {
   return CHART_TOOL_EXAMPLES.map(exampleAsRecord);
 }
 
-/** Active user tools + built-in examples, de-duplicated with user tools winning. */
-export function mergeChartToolRecords(userTools: ChartToolRecord[]): ChartToolRecord[] {
+/** Active user tools + built-in examples/models, de-duplicated with user tools winning. */
+export function mergeChartToolRecords(
+  userTools: ChartToolRecord[],
+  builtinModels: ChartToolRecord[] = [],
+): ChartToolRecord[] {
   const map = new Map<string, ChartToolRecord>();
   for (const example of builtinToolRecords()) map.set(example.slug, example);
+  for (const model of builtinModels) {
+    if (model?.slug && model.manifest) map.set(model.slug, model);
+  }
   for (const tool of userTools) {
     if (tool.status === 'active' || tool.status === 'tested') map.set(tool.slug, tool);
   }
@@ -115,9 +125,82 @@ export interface PublishedChartState {
   timeframe: string;
   chartType: string;
   capabilities: ChartToolSnapshot['capabilities'];
-  tools: Array<{ slug: string; placement: string }>;
+  tools: Array<{ slug: string; placement: string; params?: Record<string, unknown> }>;
   indicators: Array<{ id: string; settings: Record<string, unknown> }>;
+  drawings?: Array<Record<string, unknown>>;
   visibleRange: { from?: number; to?: number; count?: number } | null;
+  barCount?: number;
+}
+
+export async function computePythonModel(
+  slug: string,
+  payload: {
+    symbol: string;
+    market: string;
+    timeframe: string;
+    bars: ChartToolBar[];
+    orderflow?: Record<string, unknown>;
+    params?: Record<string, unknown>;
+    instanceId?: string;
+    version?: string;
+    useCache?: boolean;
+    freshness?: string;
+    source?: string;
+  },
+  signal?: AbortSignal,
+): Promise<{ bundle: ModelBundleOutput | null; error?: string }> {
+  try {
+    const res = await fetch(`/api/chart-tools/${encodeURIComponent(slug)}/compute`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      bundle?: ModelBundleOutput;
+      detail?: { message?: string } | string;
+      error?: string;
+    };
+    if (!res.ok || !body.bundle) {
+      const msg = typeof body.detail === 'string'
+        ? body.detail
+        : body.detail?.message ?? body.error ?? `HTTP ${res.status}`;
+      return { bundle: null, error: msg };
+    }
+    return { bundle: body.bundle };
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError') {
+      return { bundle: null };
+    }
+    return { bundle: null, error: err instanceof Error ? err.message : 'compute failed' };
+  }
+}
+
+export async function saveChartToolVersion(
+  slug: string,
+  payload: { manifest?: Record<string, unknown>; source: { source: string } | Record<string, unknown> },
+): Promise<{ ok: boolean; tool?: ChartToolRecord; error?: string }> {
+  try {
+    const res = await fetch(`/api/chart-tools/${encodeURIComponent(slug)}/update`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      tool?: ChartToolRecord;
+      detail?: { message?: string } | string;
+      error?: string;
+    };
+    if (!res.ok || !body.tool) {
+      const msg = typeof body.detail === 'string'
+        ? body.detail
+        : body.detail?.message ?? body.error ?? `HTTP ${res.status}`;
+      return { ok: false, error: msg };
+    }
+    return { ok: true, tool: body.tool };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'update failed' };
+  }
 }
 
 export async function publishChartState(state: PublishedChartState): Promise<boolean> {

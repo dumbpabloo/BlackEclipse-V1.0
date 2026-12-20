@@ -236,13 +236,17 @@ async def finish_turn(
                 "attempt": continuations + 1,
             },
         )
-        # A FORCED final turn cannot call a tool or spend another model turn, so
-        # there is no honest recovery left: fail with TRUNCATED, never "done".
-        if (
-            not finalizing
-            and step < max_steps
-            and continuations < MAX_TRUNCATION_CONTINUATIONS
-        ):
+        # A FORCED final turn cannot call a tool, so there is no recovery for a
+        # guardrail/budget stop. But when the final turn is forced only because
+        # the STEP budget is spent (step >= max_steps) and the provider simply cut
+        # off a long answer, up to MAX_TRUNCATION_CONTINUATIONS text-only
+        # continuation turns are allowed (no tools) — otherwise a long answer
+        # that lands on the last step fails as TRUNCATED (QA C1/C4).
+        can_continue = (
+            (not finalizing and step < max_steps)
+            or (finalizing and step >= max_steps)
+        ) and continuations < MAX_TRUNCATION_CONTINUATIONS
+        if can_continue:
             instruction = build_continuation_instruction(final_text, truncation_reason)
             continued: dict[str, Any] = {
                 **state,

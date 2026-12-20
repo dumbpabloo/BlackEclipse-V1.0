@@ -19,6 +19,7 @@ existing handling of context overflow / provider failure stays authoritative.
 from __future__ import annotations
 
 import asyncio
+import os
 from typing import Any, Optional
 
 from .model_runtime import ErrorClass, classify_exception
@@ -27,8 +28,15 @@ from .retry_policy import RetryPolicy, RunDeadline, is_retryable, retry_async
 
 # A single model call may never occupy the whole run budget by default. A
 # provider that streams no bytes for this long is treated as dead; the run
-# deadline still governs the total.
-MODEL_CALL_TIMEOUT_CEILING_S = 300.0
+# deadline still governs the total. 120 s bounds a stalled call so the
+# retry/fallback chain gets a turn inside the QA budget (QA O1).
+try:
+    MODEL_CALL_TIMEOUT_CEILING_S = max(
+        10.0,
+        min(300.0, float((os.environ.get("HARNESS_MODEL_CALL_TIMEOUT_S") or "").strip() or 120.0)),
+    )
+except (TypeError, ValueError):
+    MODEL_CALL_TIMEOUT_CEILING_S = 120.0
 
 
 def _cache_hint_target(model: Any) -> Any:

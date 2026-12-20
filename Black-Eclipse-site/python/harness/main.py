@@ -529,7 +529,7 @@ def model_runtime_health(_: bool = Depends(require_operator)) -> dict[str, Any]:
 @app.get("/model-runtime/usage")
 def model_runtime_usage(_: bool = Depends(require_operator)) -> dict[str, Any]:
     runtime = get_runtime()
-    summary = runtime.usage_summary()
+    summary = {**runtime.usage_summary(), "quotas": runtime.quota_status()}
     store = getattr(service, "model_runtime_store", None)
     if store is not None:
         summary["persisted"] = {

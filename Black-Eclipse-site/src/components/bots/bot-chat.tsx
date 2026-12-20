@@ -648,7 +648,7 @@ export function BotChat({
           title={t('bots.customize')}
           className="shrink-0 rounded-2xl transition-transform"
         >
-          <BotAvatar botId={bot.id} spec={spec} size={36} title={bot.name} live mood={mood} />
+          <BotAvatar botId={bot.id} spec={spec} size={36} title={bot.name} live interactive mood={mood} listening={input.length > 0} />
         </button>
 
         <div className="min-w-0 flex-1">
@@ -813,7 +813,7 @@ export function BotChat({
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5">
         {messages.length === 0 && (
           <div className="mx-auto max-w-md py-8 text-center">
-            <BotAvatar botId={bot.id} spec={spec} size={64} className="mx-auto" />
+            <BotAvatar botId={bot.id} spec={spec} size={64} className="mx-auto" live interactive mood={mood} listening={input.length > 0} />
             <p className="mt-3 text-sm font-medium">{bot.name}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               {instructions || t('bots.emptyBody')}

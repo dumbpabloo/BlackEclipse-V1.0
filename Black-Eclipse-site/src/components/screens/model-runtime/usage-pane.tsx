@@ -31,6 +31,12 @@ export function UsagePane({ usage }: { usage: RuntimeUsageView | null }) {
   ];
 
   const recent = usage.persisted?.recentRequests ?? [];
+  const quotas = usage.quotas ?? [];
+  const quotaLabel = (status: string) => status === 'available'
+    ? t('modelRuntime.quota.available')
+    : status === 'disabled'
+      ? t('modelRuntime.quota.disabled')
+      : t('modelRuntime.quota.unavailable');
 
   return (
     <div className="space-y-3">
@@ -42,6 +48,26 @@ export function UsagePane({ usage }: { usage: RuntimeUsageView | null }) {
           </div>
         ))}
       </div>
+
+      <section className="glass-card rounded-2xl p-3" aria-label={t('modelRuntime.quota.title')}>
+        <div className="mb-2 text-[11px] font-semibold tracking-wide text-muted-foreground">
+          {t('modelRuntime.quota.title')}
+        </div>
+        {quotas.length === 0 ? (
+          <div className="text-[12px] text-muted-foreground">{t('modelRuntime.quota.unavailable')}</div>
+        ) : (
+          <ul className="space-y-1.5">
+            {quotas.map((q) => (
+              <li key={q.providerId} className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                <span className="text-foreground">{q.label || q.providerId}</span>
+                <span className="text-muted-foreground">
+                  {quotaLabel(q.status)}{q.detail ? ` — ${q.detail}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {recent.length > 0 && (
         <section className="glass-card overflow-x-auto rounded-2xl p-1">

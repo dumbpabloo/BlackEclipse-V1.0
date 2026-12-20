@@ -541,3 +541,41 @@ def test_adapter_lifts_a_normalized_object_into_a_fact_without_guessing():
     obj2 = NormalizedFinancialObject(name="revenue", value=1.0, source=SourceReference(source="x"))
     assert to_fact(obj2).definition is None
 
+
+
+def test_long_market_series_conflict_scan_is_linear_in_periods():
+    """A multi-year OHLCV result must not trigger O(n^2) pairwise conflict scans
+    on the event loop (live: 3,000 bars froze /health/live for minutes)."""
+    import time
+    from datetime import date, timedelta
+    from harness.finance_facts.analysis import analyze_result
+    from harness.retrieval.contract import (
+        EvidenceItem, FinancialRetrievalResult, InstrumentIdentity,
+        NormalizedFinancialObject, SourceReference,
+    )
+
+    ident = InstrumentIdentity(market="US", symbol="TEST", currency="USD", assetClass="equity")
+    ref = SourceReference(source="feed", sourceType="structured")
+    objs = [
+        NormalizedFinancialObject(
+            name="low", value=100.0 + i, unit="USD", currency="USD", period="1d",
+            dataTimestamp=(date(2020, 1, 1) + timedelta(days=i)).isoformat(), identity=ident, source=ref,
+        )
+        for i in range(800)
+    ]
+    # Same period + different source + different value is still a real conflict.
+    other = SourceReference(source="other-feed", sourceType="structured")
+    objs.append(NormalizedFinancialObject(
+        name="low", value=999.0, unit="USD", currency="USD", period="1d",
+        dataTimestamp=objs[0].dataTimestamp, identity=ident, source=other,
+    ))
+    ev = EvidenceItem(id="e1", kind="structured", summary="bars", objects=objs, source=ref)
+    r = FinancialRetrievalResult(status="OK", objective="x", dataType="historical_prices",
+                                 instrument="TEST", identity=ident, evidence=[ev],
+                                 sourceReferences=[ref], strategy=["JDDS"], freshness="daily", quality="valid")
+    t0 = time.monotonic()
+    a = analyze_result(r)
+    assert time.monotonic() - t0 < 2.0
+    assert len(a.facts) == 801
+    assert len(a.conflicts) == 1
+    assert a.conflicts[0]["metric"] == "low"

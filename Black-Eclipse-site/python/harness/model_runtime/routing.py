@@ -159,6 +159,40 @@ class TaskProfiles:
         return sorted(set(TASK_PROFILES) | set(self._overrides))
 
 
+def _is_embedding_candidate(candidate: RouteCandidate) -> bool:
+    """Embedding-only models are never chat fallbacks (QA O7)."""
+    model_id = str(getattr(candidate.model, "id", "") or "").lower()
+    return "embed" in model_id
+
+
+def order_fallbacks(
+    eligible: list[RouteCandidate],
+    selected: Optional[RouteCandidate],
+    depth: int,
+) -> list[RouteCandidate]:
+    """Order the fallback chain for a routing decision (QA O7).
+
+    The selected model's provider comes FIRST: same-provider fallbacks reuse the
+    run's credential and need no cross-provider opt-in, so a high-scoring
+    unreachable provider (e.g. google/gemini without a key) must never push every
+    reachable same-provider model out of the chain. Remaining candidates keep
+    their score order after the same-provider block; embedding models are
+    skipped. `depth` bounds the result.
+    """
+    limit = max(0, int(depth))
+    selected_key = selected.qualified_id if selected is not None else None
+    rest = [
+        c for c in eligible
+        if c.qualified_id != selected_key and not _is_embedding_candidate(c)
+    ]
+    provider = getattr(getattr(selected, "model", None), "provider_id", None)
+    if provider:
+        same = [c for c in rest if getattr(c.model, "provider_id", None) == provider]
+        other = [c for c in rest if getattr(c.model, "provider_id", None) != provider]
+        rest = same + other
+    return rest[:limit]
+
+
 class ModelRouter:
     """Provider-agnostic model selection with explainable traces."""
 
@@ -220,10 +254,13 @@ class ModelRouter:
             selected = eligible[0]
             source = "alias" if alias else "router"
 
-        # Fallbacks: every eligible candidate except the selected one, ranked,
-        # respecting the required capabilities (already enforced by eligibility).
-        fallbacks = [c for c in eligible if c.qualified_id != (selected.qualified_id if selected else None)]
-        fallbacks = fallbacks[: self._policy.fallback_depth]
+        # Fallbacks: every eligible candidate except the selected one, ordered
+        # with the selected model's own provider FIRST (QA O7). Same-provider
+        # fallbacks reuse the run's credential and are always reachable; a
+        # cross-provider candidate needs an operator opt-in and a configured key,
+        # so letting high-scoring Google models fill the whole chain (depth 3)
+        # starved the reachable same-provider models out of the plan.
+        fallbacks = order_fallbacks(eligible, selected, self._policy.fallback_depth)
         reason = self._explain(selected, evaluated, task, alias, request.model)
         if source == "explicit":
             reason = f"Explicit model requested by the caller. {reason}"
@@ -562,4 +599,5 @@ __all__ = [
     "RoutingPolicy",
     "RoutingRequirements",
     "TaskProfiles",
+    "order_fallbacks",
 ]

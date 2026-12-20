@@ -97,6 +97,8 @@ export interface SetupDraft {
   extraKeys: Record<string, string>;
   /** Required before setup can finish; recorded server-side with a version. */
   riskAck: boolean;
+  /** Optional Python ML / deep learning stack preference chosen in onboarding. */
+  mlStack?: "core" | "classical" | "deeplearning" | "both";
 }
 
 export type SetupKeyStatuses = Record<string, KeyStatusLite>;

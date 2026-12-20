@@ -86,7 +86,7 @@ def _policy(attempts: int = 3, budget: float = 5.0) -> RetryPolicy:
 
 def test_effective_call_timeout_never_exceeds_the_ceiling():
     assert effective_call_timeout(10.0) == 10.0
-    assert effective_call_timeout(10_000.0) == 300.0
+    assert effective_call_timeout(10_000.0) == 120.0
     assert effective_call_timeout(0.0) == 1.0
 
 

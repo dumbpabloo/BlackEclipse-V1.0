@@ -11,7 +11,9 @@ citations, conflict handling or point-in-time correctness in Eclipse.
 
 > Deciding whether a task belongs here, in the browser, or in computer-use? See
 > [`research-surfaces.md`](./research-surfaces.md) — the one "which surface answers
-> which question" page.
+> which question" page. For Firecrawl Alexandria (paid structured financial data)
+> and free self-hosted Firecrawl v2 scraping, see
+> [`firecrawl-alexandria.md`](./firecrawl-alexandria.md).
 
 ## Why this exists
 

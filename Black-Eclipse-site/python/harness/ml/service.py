@@ -102,6 +102,9 @@ def _dataset_spec(payload: dict[str, Any]) -> DatasetSpec:
         n_classes=int(_value_or(target_raw.get("nClasses"), 3)),
         column=target_raw.get("column") or "target",
         task=target_raw.get("task"),
+        pt_mult=float(_value_or(target_raw.get("ptMult"), 2.0)),
+        sl_mult=float(_value_or(target_raw.get("slMult"), 1.0)),
+        vol_window=int(_value_or(target_raw.get("volWindow"), 21)),
     )
     source = str(payload.get("source") or "market")
     return DatasetSpec(
@@ -239,6 +242,9 @@ def _config_from_payload(payload: dict[str, Any]) -> ExperimentConfig:
         scale=bool(payload.get("scale", True)),
         task=payload.get("task"),
         calibration=str(payload.get("calibration") or "none"),
+        class_weight=str(payload.get("classWeight") or "none"),
+        sequence=(dict(payload["sequence"]) if isinstance(payload.get("sequence"), dict) else None),
+        compute_shap=bool(payload.get("computeShap", False)),
     )
 
 
@@ -526,38 +532,84 @@ async def search_hyperparameters(payload: dict[str, Any], *,
     max_seconds = float(payload.get("maxSeconds") or 300.0)
     seed = int(payload.get("seed", 42))
 
-    configs, sampled = plan_trials(
-        family, grid=payload.get("grid"), n_trials=max_trials, seed=seed)
-    configs = configs[:max_trials]
+    strategy = str(payload.get("strategy") or "grid").lower()
+    if strategy not in ("grid", "random", "optuna_tpe"):
+        raise MLError(INVALID_INPUT, f"unknown search strategy {strategy!r}", 422)
 
     base = {key: payload.get(key) for key in
             ("datasetId", "datasetVersion", "selection", "split", "scale",
-             "featureNames", "calibration")}
+             "featureNames", "calibration", "classWeight", "sequence")}
     started = time.monotonic()
     outcomes: list[dict[str, Any]] = []
     trials: list[dict[str, Any]] = []
     stopped_reason = "exhausted"
-    for index, hyperparameters in enumerate(configs):
-        if cancel_event is not None and cancel_event.is_set():
-            raise MLError("CANCELLED", "the search was cancelled", 409)
-        if time.monotonic() - started > max_seconds:
-            stopped_reason = "maxSeconds"
-            break
-        if progress is not None:
-            progress(index / max(1, len(configs)), f"trial {index + 1}/{len(configs)}")
-        body = {**base, "modelFamily": family, "hyperparameters": hyperparameters,
-                "title": f"search {family} #{index + 1}", "task": task}
-        outcome = await run_experiment_job(body, owner=owner,
-                                           cancel_event=cancel_event, progress=None)
-        outcomes.append(outcome)
-        trials.append({
-            "index": index, "hyperparameters": hyperparameters,
-            "runId": outcome.get("runId"), "status": outcome.get("status"),
-            "error": outcome.get("error"),
-        })
-        if index + 1 >= max_trials:
-            stopped_reason = "maxTrials"
-            break
+
+    if strategy == "optuna_tpe":
+        from .search import DEFAULT_SPACES, create_optuna_study, optuna_suggest_config  # noqa: PLC0415
+
+        space = dict(payload.get("grid") or DEFAULT_SPACES.get(family) or {})
+        if not space:
+            raise MLError(INVALID_INPUT,
+                          f"optuna_tpe needs an explicit search space (`grid`) for {family!r}", 422)
+        direction = "maximize" if task == "classification" else "maximize"
+        study = create_optuna_study(direction=direction, seed=seed)
+        sampled = True
+        for index in range(max_trials):
+            if cancel_event is not None and cancel_event.is_set():
+                raise MLError("CANCELLED", "the search was cancelled", 409)
+            if time.monotonic() - started > max_seconds:
+                stopped_reason = "maxSeconds"
+                break
+            if progress is not None:
+                progress(index / max(1, max_trials), f"optuna trial {index + 1}/{max_trials}")
+            trial = study.ask()
+            hyperparameters = optuna_suggest_config(trial, space)
+            body = {**base, "modelFamily": family, "hyperparameters": hyperparameters,
+                    "title": f"optuna {family} #{index + 1}", "task": task}
+            outcome = await run_experiment_job(body, owner=owner,
+                                               cancel_event=cancel_event, progress=None)
+            outcomes.append(outcome)
+            trials.append({
+                "index": index, "hyperparameters": hyperparameters,
+                "runId": outcome.get("runId"), "status": outcome.get("status"),
+                "error": outcome.get("error"),
+            })
+            pooled = (outcome.get("result") or {}).get("pooledMetrics") or {}
+            metric_key = "accuracy" if task == "classification" else "r2"
+            score = pooled.get(metric_key)
+            if isinstance(score, (int, float)) and np.isfinite(float(score)):
+                study.tell(trial, float(score))
+            else:
+                study.tell(trial, state=study._storage.get_trial(trial._trial_id).state.FAIL
+                           if hasattr(study, "_storage") else None)
+            if index + 1 >= max_trials:
+                stopped_reason = "maxTrials"
+                break
+    else:
+        configs, sampled = plan_trials(
+            family, grid=payload.get("grid"), n_trials=max_trials, seed=seed)
+        configs = configs[:max_trials]
+        for index, hyperparameters in enumerate(configs):
+            if cancel_event is not None and cancel_event.is_set():
+                raise MLError("CANCELLED", "the search was cancelled", 409)
+            if time.monotonic() - started > max_seconds:
+                stopped_reason = "maxSeconds"
+                break
+            if progress is not None:
+                progress(index / max(1, len(configs)), f"trial {index + 1}/{len(configs)}")
+            body = {**base, "modelFamily": family, "hyperparameters": hyperparameters,
+                    "title": f"search {family} #{index + 1}", "task": task}
+            outcome = await run_experiment_job(body, owner=owner,
+                                               cancel_event=cancel_event, progress=None)
+            outcomes.append(outcome)
+            trials.append({
+                "index": index, "hyperparameters": hyperparameters,
+                "runId": outcome.get("runId"), "status": outcome.get("status"),
+                "error": outcome.get("error"),
+            })
+            if index + 1 >= max_trials:
+                stopped_reason = "maxTrials"
+                break
 
     comparison = build_comparison(outcomes, task)
     best = None
@@ -940,6 +992,9 @@ def load_model_for_inference(model_id: str, version: Optional[str] = None) -> di
         return {"modelId": model_id, "version": mv["version"], "family": "ensemble",
                 "task": mv["task"], "model": None,
                 "members": state.get("members") or [],
+                "rule": state.get("rule") or "mean",
+                "weights": state.get("weights"),
+                "intercept": float(state.get("intercept", 0.0) or 0.0),
                 "signature": mv["signature"],
                 "featureNames": state.get("featureNames") or [],
                 "selected": [], "calibration": None, "preprocessing": None}
@@ -966,10 +1021,14 @@ def _predict_loaded(loaded: dict[str, Any], X: np.ndarray) -> tuple[np.ndarray, 
     proba = model.predict_proba(X) if loaded.get("task") == "classification" else None
     calibration = loaded.get("calibration")
     if proba is not None and calibration:
-        from .calibration import apply_calibration  # noqa: PLC0415
-
         arr = np.asarray(proba, dtype=float)
-        if arr.ndim == 2 and arr.shape[1] == 2:
+        if calibration.get("method") == "temperature" and arr.ndim == 2 and arr.shape[1] >= 2:
+            from .calibration import apply_temperature_calibration  # noqa: PLC0415
+
+            proba = apply_temperature_calibration(calibration, arr)
+        elif arr.ndim == 2 and arr.shape[1] == 2:
+            from .calibration import apply_calibration  # noqa: PLC0415
+
             p1 = apply_calibration(calibration, arr[:, 1])
             proba = np.column_stack([1.0 - p1, p1])
     return pred, proba
@@ -1018,12 +1077,33 @@ def create_ensemble(payload: dict[str, Any], *, owner: Optional[str] = None) -> 
                 "pred": run["result"]["oos"]["pred"],
                 "proba": run["result"]["oos"].get("proba")} for _, run in resolved]
     rows, predictions, probabilities = align_out_of_fold(aligned)
-    combined = blend(task, predictions, probabilities)
-
     first_oos = resolved[0][1]["result"]["oos"]
     y_by_row = {int(r): float(v) for r, v in zip(first_oos["rowIndex"], first_oos["y"])
                 if v is not None}
     y = np.asarray([y_by_row[row] for row in rows], dtype=float)
+
+    rule = str(payload.get("rule") or "mean").lower()
+    raw_weights = payload.get("weights")
+    intercept = 0.0
+    if rule == "stacking":
+        from .ensemble import fit_stacking_weights  # noqa: PLC0415
+
+        fitted = fit_stacking_weights(task, predictions, y)
+        rule = fitted["rule"]
+        weights: Optional[list[float]] = [float(w) for w in fitted["weights"]]
+        intercept = float(fitted.get("intercept", 0.0))
+        if task == "regression":
+            stacked_pred = intercept + np.asarray(predictions, dtype=float).T @ np.asarray(weights, dtype=float)
+            combined = {"pred": stacked_pred.tolist(), "proba": None, "weights": weights}
+        else:
+            combined = blend(task, predictions, probabilities, weights=weights)
+    else:
+        weights = [float(w) for w in raw_weights] if isinstance(raw_weights, list) else None
+        if weights is not None:
+            rule = "weighted"
+        combined = blend(task, predictions, probabilities, weights=weights)
+        weights = combined.get("weights")
+
     pred = np.asarray(combined["pred"], dtype=float)
 
     if task == "classification":
@@ -1038,7 +1118,8 @@ def create_ensemble(payload: dict[str, Any], *, owner: Optional[str] = None) -> 
     member_refs = [{"modelId": mv["modelId"], "version": mv["version"],
                     "family": mv["family"]} for mv, _ in resolved]
     name = str(payload.get("name") or "ensemble")
-    state = {"family": "ensemble", "task": task, "rule": "mean", "members": member_refs,
+    state = {"family": "ensemble", "task": task, "rule": rule, "members": member_refs,
+             "weights": weights, "intercept": intercept,
              "featureNames": feature_names, "classLabels": class_labels}
     reg = store.register_model(
         name=name, family="ensemble", task=task, run_id=str(resolved[0][0]["runId"]),
@@ -1078,7 +1159,14 @@ def predict_with_model(model_id: str, X: np.ndarray, version: Optional[str] = No
             member_preds.append(np.asarray(inner_pred, dtype=float).tolist())
             member_probas.append(None if inner_proba is None
                                  else np.asarray(inner_proba, dtype=float).tolist())
-        combined = blend(loaded["task"], member_preds, member_probas)
+        ens_weights = loaded.get("weights")
+        ens_rule = str(loaded.get("rule") or "mean")
+        ens_intercept = float(loaded.get("intercept", 0.0) or 0.0)
+        if ens_rule == "stacking_ridge" and loaded["task"] == "regression" and ens_weights:
+            stacked_pred = ens_intercept + np.asarray(member_preds, dtype=float).T @ np.asarray(ens_weights, dtype=float)
+            combined = {"pred": stacked_pred.tolist(), "proba": None}
+        else:
+            combined = blend(loaded["task"], member_preds, member_probas, weights=ens_weights)
         return {"modelId": model_id, "version": loaded["version"], "task": loaded["task"],
                 "ensemble": True, "members": len(member_preds),
                 "pred": [None if v is None else float(v) for v in combined["pred"]],
@@ -1150,9 +1238,11 @@ def _compare_metrics(a: dict[str, Any], b: dict[str, Any], tol: float = 1e-6) ->
 def engine_capabilities() -> dict[str, Any]:
     from . import adapters  # noqa: PLC0415
     from .models import DATASET_SOURCES, TARGET_KINDS  # noqa: PLC0415
+    from .nn.device import detect_device  # noqa: PLC0415
 
     return {"available": _store is not None, "config": get_ml_config().to_dict(),
             "datasetSources": list(DATASET_SOURCES), "targetKinds": list(TARGET_KINDS),
+            "device": detect_device("auto"),
             "models": adapters.model_capabilities()}
 
 

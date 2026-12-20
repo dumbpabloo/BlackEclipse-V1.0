@@ -104,6 +104,9 @@ export const NON_DATA_CAPABILITIES: ReadonlySet<string> = new Set([
   // The response-contract schema/validation helper fetches no market data; it is
   // the model's read-back for the eclipse-response format.
   "response_contract",
+  // Alexandria discovery and self-hosted Firecrawl health checks are metadata/probes.
+  "alexandria_discover",
+  "firecrawl_self_hosted_health",
 ]);
 
 // Bridge capability → the health capability name the registry declares. Mostly
@@ -123,6 +126,9 @@ export const HEALTH_CAPABILITY: Readonly<Record<string, string>> = {
   web_search: "web_search",
   web_fetch: "web_fetch",
   macro_series: "macro_series",
+  alexandria_execute: "alexandria_execute",
+  firecrawl_self_hosted_scrape: "firecrawl_self_hosted_scrape",
+  firecrawl_self_hosted_map: "firecrawl_self_hosted_map",
 };
 
 // The source id to attribute a route to when the result does not name one.
@@ -139,5 +145,8 @@ export const DEFAULT_HEALTH_SOURCE: Readonly<Record<string, string>> = {
   web_search: "WEB",
   web_fetch: "WEB",
   macro_series: "JDDS",
+  alexandria_execute: "ALEXANDRIA",
+  firecrawl_self_hosted_scrape: "FIRECRAWL_SELF_HOSTED",
+  firecrawl_self_hosted_map: "FIRECRAWL_SELF_HOSTED",
 };
 

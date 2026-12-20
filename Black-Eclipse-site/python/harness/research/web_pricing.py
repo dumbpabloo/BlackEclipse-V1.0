@@ -30,6 +30,7 @@ FREE_PROVIDERS: frozenset[str] = frozenset(
         "openverse",
         "wikimedia-commons",
         "searxng",
+        "firecrawl-self-hosted",
     }
 )
 
@@ -37,7 +38,7 @@ FREE_PROVIDERS: frozenset[str] = frozenset(
 # is read from the environment so no price is hard-coded as a "fact"; absent ⇒
 # UNKNOWN.
 PAID_PROVIDERS: frozenset[str] = frozenset(
-    {"tavily", "brave", "exa", "serper", "serpapi", "bing", "google-cse"}
+    {"tavily", "brave", "exa", "serper", "serpapi", "bing", "google-cse", "firecrawl-alexandria"}
 )
 
 _UNKNOWN = None
@@ -93,14 +94,25 @@ class CostLedger:
 
     total: float = 0.0
     currency: str = "USD"
+    cloud_credits: float = 0.0
     by_provider: dict[str, float] = None  # type: ignore[assignment]
+    credits_by_provider: dict[str, float] = None  # type: ignore[assignment]
     unknown_providers: set[str] = None  # type: ignore[assignment]
 
     def __post_init__(self) -> None:
         if self.by_provider is None:
             self.by_provider = {}
+        if self.credits_by_provider is None:
+            self.credits_by_provider = {}
         if self.unknown_providers is None:
             self.unknown_providers = set()
+
+    def record_credits(self, provider: str, credits: float) -> None:
+        """Record credit-based cloud usage separately from USD estimates."""
+        key = (provider or "").strip().lower() or "alexandria"
+        spent = max(0.0, float(credits or 0.0))
+        self.cloud_credits += spent
+        self.credits_by_provider[key] = round(self.credits_by_provider.get(key, 0.0) + spent, 4)
 
     def record(self, provider: str, *, kind: str = "query", count: int = 1) -> None:
         price = price_for(provider, kind=kind)
@@ -127,6 +139,8 @@ class CostLedger:
             "exact": self.exact,
             "currency": self.currency,
             "byProvider": {k: round(v, 6) for k, v in self.by_provider.items()},
+            "cloudCredits": round(self.cloud_credits, 4),
+            "creditsByProvider": {k: round(v, 4) for k, v in self.credits_by_provider.items()},
             "unknownProviders": sorted(self.unknown_providers),
         }
 

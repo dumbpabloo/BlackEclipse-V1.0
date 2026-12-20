@@ -376,7 +376,7 @@ export function NotebookCellView({
           </div>
         )
       ) : !isCodeHidden ? (
-        <div className="overflow-hidden bg-[#0e0e10]">
+        <div className="glass-card-subtle overflow-hidden">
           <MonacoEditor
             value={cell.source}
             language="python"

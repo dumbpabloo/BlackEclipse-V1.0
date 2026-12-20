@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { BotAvatar } from '@/components/bots/bot-avatar';
 import { BotTradingSection } from '@/components/bots/bot-trading-section';
+import { GhostCustomizer } from '@/components/bots/ghost-customizer';
 import { PixelCustomizer } from '@/components/bots/pixel-customizer';
 import { ScheduleEditor } from '@/components/bots/schedule-editor';
 import { RunBehaviourEditor } from '@/components/bots/run-behaviour-editor';
@@ -43,7 +44,7 @@ import {
   type AutomationView,
   type BotAuditEventView,
 } from '@/lib/harness/clients/automation-browser';
-import { avatarFor, useBotAvatarStore } from '@/lib/bots/avatar-store';
+import { avatarFor, avatarModeFor, ghostFor, useBotAvatarStore } from '@/lib/bots/avatar-store';
 import {
   buildModelConfig, buildPolicies, buildTrigger, draftFromBot, formatDateTime, formatRelative,
   isTerminalExecution, scheduleSummary, triggerKindLabel, validateDraft, type BotDraft,
@@ -64,9 +65,15 @@ export interface BotDetailProps {
 export function BotDetail({ bot, busy, refreshKey = 0, onClose, onChanged, onRunNow, onDuplicate, onDelete }: BotDetailProps) {
   const t = useT();
   const avatars = useBotAvatarStore((s) => s.avatars);
+  const ghosts = useBotAvatarStore((s) => s.ghosts);
+  const modes = useBotAvatarStore((s) => s.modes);
   const setAvatar = useBotAvatarStore((s) => s.setAvatar);
+  const setGhost = useBotAvatarStore((s) => s.setGhost);
+  const setMode = useBotAvatarStore((s) => s.setMode);
   const randomize = useBotAvatarStore((s) => s.randomize);
+  const randomizeGhost = useBotAvatarStore((s) => s.randomizeGhost);
   const resetAvatar = useBotAvatarStore((s) => s.resetAvatar);
+  const resetGhost = useBotAvatarStore((s) => s.resetGhost);
 
   const [status, setStatus] = useState<AutomationStatusView | null>(null);
   const [editingAvatar, setEditingAvatar] = useState(false);
@@ -116,6 +123,8 @@ export function BotDetail({ bot, busy, refreshKey = 0, onClose, onChanged, onRun
   );
 
   const spec = avatarFor(avatars, bot.id);
+  const ghostSpec = ghostFor(ghosts, bot.id);
+  const avatarMode = avatarModeFor(modes, bot.id);
   const last = status?.lastExecution ?? null;
 
   return (
@@ -215,14 +224,40 @@ export function BotDetail({ bot, busy, refreshKey = 0, onClose, onChanged, onRun
       )}
 
       {editingAvatar && (
-        <div className="p-4">
-          <PixelCustomizer
-            spec={spec}
-            onChange={(next) => setAvatar(bot.id, next)}
-            onRandomize={() => randomize(bot.id)}
-            onReset={() => resetAvatar(bot.id)}
-            onDone={() => setEditingAvatar(false)}
-          />
+        <div className="space-y-3 p-4">
+          <div role="tablist" className="grid max-w-xs grid-cols-2 gap-1 rounded-xl glass-card-subtle p-1">
+            {(['ghost', 'pixel'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={avatarMode === m}
+                onClick={() => setMode(bot.id, m)}
+                className={cn(
+                  'rounded-lg py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+                  avatarMode === m ? 'bg-white/[0.12] text-foreground' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {m === 'ghost' ? 'Ghost' : 'Pixel character'}
+              </button>
+            ))}
+          </div>
+          {avatarMode === 'ghost' ? (
+            <GhostCustomizer
+              spec={ghostSpec}
+              onChange={(next) => setGhost(bot.id, next)}
+              onRandomize={() => randomizeGhost(bot.id)}
+              onReset={() => resetGhost(bot.id)}
+            />
+          ) : (
+            <PixelCustomizer
+              spec={spec}
+              onChange={(next) => setAvatar(bot.id, next)}
+              onRandomize={() => randomize(bot.id)}
+              onReset={() => resetAvatar(bot.id)}
+              onDone={() => setEditingAvatar(false)}
+            />
+          )}
         </div>
       )}
 
