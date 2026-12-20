@@ -17,6 +17,7 @@ runs; the narrative fails CLOSED to the skeleton alone.
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Any, Optional
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
@@ -260,6 +261,53 @@ def _trigger_precompute(
         pass
 
 
+#: A user directive that must outlive history trimming (QA J7: a turn-1 hard
+#: constraint "never recommend or use leverage" was dropped when the bounded
+#: window kept only the tail; the code-skeleton compaction did not carry it).
+_DIRECTIVE_RE = re.compile(
+    r"\b(never|always|must(?:\s+not)?|do\s+not|don'?t|forbid(?:den)?|prohibit(?:ed)?|"
+    r"constraint|constraints|rule|rules|requirement|requirements|remember|only\s+(?:use|recommend)|"
+    r"not\s+allowed|avoid|no\s+leverage|policy)\b",
+    re.IGNORECASE,
+)
+
+_PINNED_DIRECTIVES_HEADER = (
+    "DROPPED-TURN USER DIRECTIVES (earlier user instructions whose turns were "
+    "dropped by history bounding; preserve them):"
+)
+
+
+def _pinned_dropped_directives(
+    dropped: list[Any], *, max_items: int = 6, max_line_chars: int = 400, max_chars: int = 1400,
+) -> str:
+    """Directive lines from dropped USER turns, verbatim and bounded.
+
+    One line per dropped user turn: the first line that matches the directive
+    vocabulary (never/always/must/do not/constraint/rule/...). Plain filler is
+    ignored. Deterministic, no model call.
+    """
+    lines: list[str] = []
+    seen: set[str] = set()
+    for turn in dropped:
+        if getattr(turn, "role", "") != "user":
+            continue
+        content = str(getattr(turn, "content", "") or "")
+        for raw in content.splitlines():
+            line = raw.strip()
+            if not line or len(line) > max_line_chars or not _DIRECTIVE_RE.search(line):
+                continue
+            if line not in seen:
+                seen.add(line)
+                lines.append(line)
+            break  # first directive line per dropped user turn
+        if len(lines) >= max_items:
+            break
+    if not lines:
+        return ""
+    text = _PINNED_DIRECTIVES_HEADER + "\n" + "\n".join(f"- {line}" for line in lines)
+    return text[:max_chars]
+
+
 async def _compaction_block_with_held(
     request: RunRequest,
     dropped: list[Any],
@@ -269,6 +317,7 @@ async def _compaction_block_with_held(
     budget: Optional[Any],
 ) -> str:
     """Use a held background summary when the tail budget allows, else compact."""
+    pinned = _pinned_dropped_directives(dropped)
     try:
         from .context import precompute  # noqa: PLC0415
 
@@ -276,7 +325,7 @@ async def _compaction_block_with_held(
         if summary is not None and precompute.applicable(summary, dropped, kept, budget):
             covered = list(dropped[: summary.boundary])
             remainder = list(dropped[summary.boundary:])
-            block = summary.block
+            block = _combine(pinned, summary.block)
             if remainder:
                 extra = await _compaction_block(
                     request, remainder, memory_service, emitter, emit=False,
@@ -290,13 +339,14 @@ async def _compaction_block_with_held(
                         "remainderTurns": len(remainder),
                         "usedModel": summary.used_model,
                         "chars": len(block),
+                        "pinnedDirectives": len(pinned.splitlines()) - 1 if pinned else 0,
                     })
             except Exception:  # noqa: BLE001
                 pass
             return block
     except Exception:  # noqa: BLE001 - fall back to the on-demand path
         pass
-    return await _compaction_block(request, dropped, memory_service, emitter)
+    return _combine(pinned, await _compaction_block(request, dropped, memory_service, emitter))
 
 
 async def _compaction_block(
