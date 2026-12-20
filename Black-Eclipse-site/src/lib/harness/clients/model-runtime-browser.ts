@@ -12,6 +12,7 @@ import type {
   RuntimeProviderView,
   RuntimeRouteDecisionView,
   RuntimeRoutingView,
+  ProviderQuotaView,
   RuntimeUsageView,
   RouteQuery,
 } from "./model-runtime-client";
@@ -26,6 +27,7 @@ export type {
   RuntimeRouteCandidateView,
   RuntimeRouteDecisionView,
   RuntimeRoutingView,
+  ProviderQuotaView,
   RuntimeUsageView,
   RouteQuery,
 } from "./model-runtime-client";
