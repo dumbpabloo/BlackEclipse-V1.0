@@ -222,6 +222,11 @@ stored JSON is ignored).
 Retry instead of a blank window. There is **no reverse proxy and no separate
 front-door process**: the window loads `http://127.0.0.1:3100` directly, so a
 stopped server is a shell-level error panel, never a browser error page.
+When an owned server exits after readiness, the shell respawns it automatically
+with bounded backoff (1/2/4/8/16 s, max 5 attempts, budget reset after 60 s of
+healthy uptime) and shows the error panel only after the retry budget is
+exhausted; the watchdog's offline screen is suppressed while a respawn is in
+flight (`start_supervisor` / `supervise` in `desktop/src-tauri/src/main.rs`).
 
 There is no offline fallback layer left to maintain: the service worker
 (`public/sw.js`), the `/offline` route and `OfflineReady` were deleted with the

@@ -84,6 +84,8 @@ FIGURE_CATALOG: dict[str, str] = {
     "confusion_matrix": "Confusion matrix",
     "roc": "ROC curve (out of sample)",
     "calibration": "Calibration curve",
+    "shap_summary": "SHAP feature attribution",
+    "training_curve": "Training & validation loss curve",
 }
 
 #: The spellings a model reaches for. A requested name is mapped to the key the
@@ -105,6 +107,9 @@ FIGURE_ALIASES: dict[str, str] = {
     "folds": "fold_metrics",
     "metrics_by_fold": "fold_metrics",
     "target": "target_distribution",
+    "shap": "shap_summary",
+    "loss_curve": "training_curve",
+    "learning_curve": "training_curve",
 }
 
 
@@ -496,6 +501,51 @@ def _calibration(result: dict[str, Any]) -> dict[str, Any]:
     ])
 
 
+def _shap_summary(result: dict[str, Any]) -> dict[str, Any]:
+    shap_data = result.get("finalShapSummary")
+    if not isinstance(shap_data, dict) or not isinstance(shap_data.get("meanAbs"), dict):
+        raise FigureUnavailable(
+            "this run did not compute SHAP attributions (pass computeShap=true and install shap)"
+        )
+    items = sorted(
+        ((str(k), float(v)) for k, v in shap_data["meanAbs"].items() if isinstance(v, (int, float)) and math.isfinite(float(v))),
+        key=lambda item: -item[1],
+    )[:20]
+    if not items:
+        raise FigureUnavailable("SHAP attribution returned no finite feature values")
+    return _spec([
+        ChartPanel(
+            title=f"SHAP attribution ({shap_data.get('explainer', 'shap')})",
+            y_label="mean |SHAP value|",
+            marks=[_mark(type="bar", name="mean |SHAP|", x=[k for k, _ in items], y=[v for _, v in items], color=FUCHSIA)],
+        )
+    ])
+
+
+def _training_curve(result: dict[str, Any]) -> dict[str, Any]:
+    history = result.get("trainingHistory")
+    if not isinstance(history, list) or len(history) < 2:
+        raise FigureUnavailable(
+            "this run recorded no epoch-by-epoch training curve (neural network models only)"
+        )
+    epochs = [int(h.get("epoch", i + 1)) for i, h in enumerate(history)]
+    train_loss = [float(h["trainLoss"]) for h in history if h.get("trainLoss") is not None]
+    if len(train_loss) != len(epochs):
+        raise FigureUnavailable("training curve is incomplete")
+    marks = [_mark(type="line", name="train loss", x=epochs, y=train_loss, color=BLUE, width=2)]
+    val_loss = [h.get("valLoss") for h in history]
+    if len(val_loss) == len(epochs) and all(isinstance(v, (int, float)) and math.isfinite(float(v)) for v in val_loss):
+        marks.append(_mark(type="line", name="val loss", x=epochs, y=[float(v) for v in val_loss], color=AMBER, width=2))
+    return _spec([
+        ChartPanel(
+            title="Training & validation loss curve",
+            x_label="epoch",
+            y_label="loss",
+            marks=marks,
+        )
+    ])
+
+
 _BUILDERS = {
     "predicted_vs_actual": _predicted_vs_actual,
     "residuals": _residuals,
@@ -506,6 +556,8 @@ _BUILDERS = {
     "confusion_matrix": _confusion_matrix,
     "roc": _roc,
     "calibration": _calibration,
+    "shap_summary": _shap_summary,
+    "training_curve": _training_curve,
 }
 
 

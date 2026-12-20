@@ -250,6 +250,150 @@ export function drawDrawing(ctx: RenderContext, drawing: ChartDrawing): void {
       c.stroke();
       break;
     }
+    case 'extended-line': {
+      const a = transform.marketToScreen(drawing.start);
+      const b = transform.marketToScreen(drawing.end);
+      if (!a || !b) break;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const span = Math.hypot(ctx.width, ctx.height) * 2;
+      c.beginPath();
+      c.moveTo(a.x - (dx / len) * span, a.y - (dy / len) * span);
+      c.lineTo(a.x + (dx / len) * span, a.y + (dy / len) * span);
+      c.stroke();
+      break;
+    }
+    case 'info-line': {
+      const a = transform.marketToScreen(drawing.start);
+      const b = transform.marketToScreen(drawing.end);
+      if (!a || !b) break;
+      c.beginPath();
+      c.moveTo(a.x, a.y);
+      c.lineTo(b.x, b.y);
+      c.stroke();
+      const delta = drawing.end.price - drawing.start.price;
+      const pct = drawing.start.price !== 0 ? (delta / drawing.start.price) * 100 : 0;
+      const bars = Math.round(Math.abs(drawing.end.time - drawing.start.time) / 1000);
+      c.font = '10px monospace';
+      c.fillStyle = color;
+      c.fillText(`${delta >= 0 ? '+' : ''}${delta.toFixed(2)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%) · ${bars}`, (a.x + b.x) / 2 + 6, (a.y + b.y) / 2 - 6);
+      break;
+    }
+    case 'price-range': {
+      const a = transform.marketToScreen(drawing.start);
+      const b = transform.marketToScreen(drawing.end);
+      if (!a || !b) break;
+      const x = Math.min(a.x, b.x);
+      const y = Math.min(a.y, b.y);
+      const w = Math.max(2, Math.abs(b.x - a.x));
+      const h = Math.max(2, Math.abs(b.y - a.y));
+      c.globalAlpha = (drawing.style.opacity ?? 1) * 0.12;
+      c.fillRect(x, y, w, h);
+      c.globalAlpha = drawing.style.opacity ?? 1;
+      c.strokeRect(x, y, w, h);
+      const delta = drawing.end.price - drawing.start.price;
+      const pct = drawing.start.price !== 0 ? (delta / drawing.start.price) * 100 : 0;
+      c.font = '10px monospace';
+      c.fillStyle = color;
+      c.fillText(`${delta >= 0 ? '+' : ''}${delta.toFixed(2)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)`, x + 4, y - 4);
+      break;
+    }
+    case 'date-range': {
+      const a = transform.marketToScreen(drawing.start);
+      const b = transform.marketToScreen(drawing.end);
+      if (!a || !b) break;
+      const x = Math.min(a.x, b.x);
+      const y = Math.min(a.y, b.y);
+      const w = Math.max(2, Math.abs(b.x - a.x));
+      const h = Math.max(2, Math.abs(b.y - a.y));
+      c.globalAlpha = (drawing.style.opacity ?? 1) * 0.12;
+      c.fillRect(x, y, w, h);
+      c.globalAlpha = drawing.style.opacity ?? 1;
+      c.strokeRect(x, y, w, h);
+      const hours = Math.abs(drawing.end.time - drawing.start.time) / 3_600_000;
+      c.font = '10px monospace';
+      c.fillStyle = color;
+      c.fillText(`${hours >= 1 ? `${hours.toFixed(1)}h` : `${Math.round(hours * 60)}m`}`, x + 4, y - 4);
+      break;
+    }
+    case 'callout': {
+      const a = transform.marketToScreen(drawing.start);
+      const b = transform.marketToScreen(drawing.end);
+      if (!a || !b) break;
+      c.beginPath();
+      c.moveTo(a.x, a.y);
+      c.lineTo(b.x, b.y);
+      c.stroke();
+      c.beginPath();
+      c.arc(a.x, a.y, 2.5, 0, Math.PI * 2);
+      c.fill();
+      const text = drawing.text ?? 'Note';
+      c.font = '10px monospace';
+      const tw = c.measureText(text).width + 10;
+      c.globalAlpha = (drawing.style.opacity ?? 1) * 0.9;
+      c.fillStyle = '#0b0b0b';
+      c.fillRect(b.x, b.y - 16, tw, 16);
+      c.globalAlpha = drawing.style.opacity ?? 1;
+      c.strokeStyle = color;
+      c.strokeRect(b.x, b.y - 16, tw, 16);
+      c.fillStyle = color;
+      c.fillText(text, b.x + 5, b.y - 4);
+      break;
+    }
+    case 'price-label': {
+      const b = transform.marketToScreen(drawing.end);
+      if (!b) break;
+      c.beginPath();
+      c.moveTo(0, b.y);
+      c.lineTo(ctx.width, b.y);
+      c.stroke();
+      const text = drawing.end.price.toFixed(2);
+      c.font = '10px monospace';
+      const tw = c.measureText(text).width + 8;
+      c.fillStyle = '#0b0b0b';
+      c.fillRect(ctx.width - tw - 2, b.y - 9, tw, 14);
+      c.strokeStyle = color;
+      c.strokeRect(ctx.width - tw - 2, b.y - 9, tw, 14);
+      c.fillStyle = color;
+      c.fillText(text, ctx.width - tw + 2, b.y + 2);
+      break;
+    }
+    case 'anchored-vwap': {
+      const a = transform.marketToScreen(drawing.start);
+      const b = transform.marketToScreen(drawing.end);
+      if (!a || !b) break;
+      c.beginPath();
+      c.moveTo(a.x, a.y);
+      c.lineTo(b.x, b.y);
+      c.stroke();
+      c.beginPath();
+      c.arc(a.x, a.y, 3, 0, Math.PI * 2);
+      c.stroke();
+      c.font = '10px monospace';
+      c.fillStyle = color;
+      c.fillText('VWAP', b.x + 4, b.y - 4);
+      break;
+    }
+    case 'pitchfork': {
+      const a = transform.marketToScreen(drawing.start);
+      const b = transform.marketToScreen(drawing.end);
+      if (!a || !b) break;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const offset = Math.min(80, Math.max(18, Math.abs(dy) * 0.6));
+      c.beginPath();
+      c.moveTo(a.x, a.y);
+      c.lineTo(b.x, b.y);
+      for (const side of [-1, 1]) {
+        const ox = -dy === 0 ? 0 : -(dy / (Math.hypot(dx, dy) || 1)) * offset * side;
+        const oy = (dx / (Math.hypot(dx, dy) || 1)) * offset * side;
+        c.moveTo(a.x + ox, a.y + oy);
+        c.lineTo(b.x + ox, b.y + oy);
+      }
+      c.stroke();
+      break;
+    }
   }
   c.restore();
 }
@@ -313,6 +457,14 @@ export function anchorPoints(drawing: ChartDrawing): ChartPoint[] {
     case 'wedge':
     case 'heart':
     case 'horizontal-ray':
+    case 'extended-line':
+    case 'info-line':
+    case 'price-range':
+    case 'date-range':
+    case 'callout':
+    case 'price-label':
+    case 'anchored-vwap':
+    case 'pitchfork':
       return [drawing.start, drawing.end];
     case 'brush':
     case 'highlighter':
@@ -350,11 +502,30 @@ function hitDrawing(d: ChartDrawing, x: number, y: number, t: CoordinateTransfor
     case 'trendline':
     case 'ray':
     case 'arrow':
-    case 'measure': {
+    case 'measure':
+    case 'extended-line':
+    case 'info-line':
+    case 'callout':
+    case 'anchored-vwap':
+    case 'pitchfork': {
       const a = t.marketToScreen(d.start);
       const b = t.marketToScreen(d.end);
       if (!a || !b) return false;
       return distToSegment(x, y, a, b) <= tol;
+    }
+    case 'price-range':
+    case 'date-range': {
+      const a = t.marketToScreen(d.start);
+      const b = t.marketToScreen(d.end);
+      if (!a || !b) return false;
+      return (
+        x >= Math.min(a.x, b.x) - tol && x <= Math.max(a.x, b.x) + tol &&
+        y >= Math.min(a.y, b.y) - tol && y <= Math.max(a.y, b.y) + tol
+      );
+    }
+    case 'price-label': {
+      const p = t.marketToScreen(d.end);
+      return p ? Math.abs(y - p.y) <= tol : false;
     }
     case 'horizontal': {
       const p = t.marketToScreen({ time: 0, price: d.price });

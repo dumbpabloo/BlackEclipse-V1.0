@@ -19,6 +19,16 @@ export async function dispatchExtendedCapability(
       return (await import("./data-bridge-datasets")).customDatasetRecordsCapability(params);
     case "journal_trades":
       return (await import("./data-bridge-journal")).journalTradesCapability(params);
+    case "alexandria_discover":
+      return (await import("./data-bridge-alexandria")).alexandriaDiscoverCapability(params);
+    case "alexandria_execute":
+      return (await import("./data-bridge-alexandria")).alexandriaExecuteCapability(params);
+    case "firecrawl_self_hosted_health":
+      return (await import("./data-bridge-firecrawl")).firecrawlSelfHostedHealthCapability();
+    case "firecrawl_self_hosted_scrape":
+      return (await import("./data-bridge-firecrawl")).firecrawlSelfHostedScrapeCapability(params);
+    case "firecrawl_self_hosted_map":
+      return (await import("./data-bridge-firecrawl")).firecrawlSelfHostedMapCapability(params);
     default:
       return null;
   }

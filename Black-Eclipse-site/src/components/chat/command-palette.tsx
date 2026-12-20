@@ -254,7 +254,7 @@ export function CommandPaletteBody({
         return (
           <div key={section.key}>
             {section.title && (
-              <div className="sticky top-0 z-[1] bg-white/[0.05] px-3 pb-1 pt-2 text-[10px] tracking-wide text-muted-foreground/70 backdrop-blur-sm">
+              <div className="sticky top-0 z-[1] bg-background/95 px-3 pb-1 pt-2 text-[10px] tracking-wide text-muted-foreground/70">
                 {section.titleKey ? t(section.titleKey) : section.title}
               </div>
             )}

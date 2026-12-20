@@ -50,6 +50,7 @@ Shipped in the first implementation pass:
 | Pane drag-reorder polish | **Shipped** — `reorderPaneNodes`/`reorderPaneNodesById` preserve split structure; Surface panes rows are draggable (`dragstart`/`dragover`/`drop`, visual drag state) alongside keyboard ↑/↓ controls; layout tests cover valid/refused permutations |
 | Dock tools UI | **Shipped (minimal)** — table/text/readout/unavailable DOM host; canvas dock extensions later |
 | AI layout tools (`chart_layout_*`) / preview endpoint | **Shipped** — `chart_tool_preview`, `chart_layout_get`, `chart_layout_update` (queued patch + ack contract applied by the Charts page); `/chart-tools/layout*` and `/{slug}/preview` routes |
+| QuantPad-style Python Quant Models (`render.mode: 'python'`, `kind: 'model'`) | **Shipped (2026-12-19)** — `python/harness/chart_tools/{eclipse_quant_sdk,python_runner,model_examples}.py` (reuses `code/execution.py` sandbox + LRU cache + `ctx.backtest` + 5 flagship models); `POST /chart-tools/{slug}/compute`; harness tools `chart_model_{create,run,inspect}` + `CHART_QUANT_COPILOT_GUIDE`; `band`/`regime`/arrow `markers`/`heatmap`/`gauge` in `tool-renderer.ts`; auto-domain in `builtins.ts`; `usePythonModels.ts`; `ChartModelControls` & `ChartModelInspector`; fixed `drawings`/`drawingsPatch` sync & multi-pane forwarding; upgraded `ChartsChatPanel` |
 
 Tests: `src/lib/chart/tools/chart-tools.test.ts` + `src/lib/charts/layout.test.ts`
 (19 passed); Python `test_chart_tools.py` (7 passed); `npx tsc --noEmit` clean.

@@ -79,6 +79,27 @@ describe('subworkflow bundle', () => {
     expect(aligned[0].id).toBe('cmv_child');
   });
 
+  it('pins the referenced version even after the subworkflow is edited to a newer version (M7)', async () => {
+    // Parent references sub@2; `sub` has since been edited to v3. The bundle
+    // must load exactly sub@2 (never the newer v3) so a re-run of the parent
+    // keeps the immutable version pin.
+    const v2 = graph('sub');
+    const v3 = graph('sub');
+    v3.nodes.push({ id: 'note', type: 'data.value', version: '1.0.0', config: {}, layout: { x: 0, y: 0 } });
+    const requested: string[] = [];
+    const versions: Record<string, WorkflowIR> = { 'sub@2': v2, 'sub@3': v3 };
+    const load: SubworkflowLoader = async (id, version) => {
+      requested.push(`${id}@${version}`);
+      return versions[`${id}@${version}`] ?? null;
+    };
+    const bundle = await collectSubworkflows(graph('root', { id: 'sub', version: 2 }), load);
+    expect(requested).toEqual(['sub@2']);
+    expect(bundle).toHaveLength(1);
+    expect(bundle[0]).toMatchObject({ id: 'sub', version: 2 });
+    expect(bundle[0].ir).toBe(v2);
+    expect(bundle[0].ir).not.toBe(v3);
+  });
+
   it('refuses a missing subworkflow', async () => {
     await expect(collectSubworkflows(graph('root', { id: 'missing', version: 1 }), loaderOf({})))
       .rejects.toThrow('Subworkflow missing@1 was not found');

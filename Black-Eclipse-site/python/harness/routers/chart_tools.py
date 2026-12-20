@@ -149,6 +149,17 @@ async def chart_tools_layout_ack(request: Request, _: bool = Depends(require_ope
         _raise(exc)
 
 
+@router.post("/chart-tools/{slug}/compute")
+async def chart_tools_compute(slug: str, request: Request, _: bool = Depends(require_operator)) -> dict[str, Any]:
+    try:
+        body = await _body(request)
+        return {"success": True, **_svc().compute_model(slug, body)}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        _raise(exc)
+
+
 @router.post("/chart-tools/{slug}/preview")
 async def chart_tools_preview(slug: str, request: Request, _: bool = Depends(require_operator)) -> dict[str, Any]:
     try:

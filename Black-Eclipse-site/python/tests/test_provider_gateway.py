@@ -85,8 +85,16 @@ def _ctx(bridge: DataBridge, registry: ProviderRegistry | None = None) -> ToolCo
 def test_default_registry_has_one_implemented_row_per_real_source():
     registry = build_default_registry()
     implemented = {p.id for p in registry.all() if p.implemented}
-    # The five runnable sources the layer constructs.
-    assert implemented == {"JDDS", "LIVE_STRUCTURED", "SEC", "WEB", "CRYPTO"}
+    # The seven runnable sources registered on the gateway.
+    assert implemented == {
+        "JDDS",
+        "LIVE_STRUCTURED",
+        "SEC",
+        "WEB",
+        "CRYPTO",
+        "ALEXANDRIA",
+        "FIRECRAWL_SELF_HOSTED",
+    }
 
 
 def test_declared_providers_are_not_faked():
@@ -120,7 +128,7 @@ def test_registry_describe_never_contains_a_secret_value():
 def test_registry_summary_shape():
     summary = build_default_registry().summary()
     assert summary["providerCount"] >= 5
-    assert summary["implementedCount"] == 5
+    assert summary["implementedCount"] == 7
     assert "current_quote" in summary["capabilities"]
 
 

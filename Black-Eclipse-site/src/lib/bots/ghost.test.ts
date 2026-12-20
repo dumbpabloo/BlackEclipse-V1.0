@@ -91,4 +91,32 @@ describe('normalizeGhostSpec', () => {
     expect(normalizeGhostSpec(null)).toEqual(DEFAULT_GHOST_SPEC);
     expect(normalizeGhostSpec('nope')).toEqual(DEFAULT_GHOST_SPEC);
   });
+
+  it('clamps optional studio tuning sliders safely', () => {
+    const spec = normalizeGhostSpec({
+      variant: 0,
+      eyes: 0,
+      mouth: 0,
+      accessory: 0,
+      pattern: 0,
+      bodyColor: '#6d28d9',
+      accentColor: '#06b6d4',
+      tuning: {
+        widthScale: 99,
+        waveCount: 4.4,
+        eyeMode: 'luminous',
+        hueShift: -500,
+        saturation: 0.1,
+        tintColor: 'bad-hex',
+        followPointer: false,
+      },
+    });
+    expect(spec.tuning?.widthScale).toBe(1.25);
+    expect(spec.tuning?.waveCount).toBe(4);
+    expect(spec.tuning?.eyeMode).toBe('luminous');
+    expect(spec.tuning?.hueShift).toBe(-180);
+    expect(spec.tuning?.saturation).toBe(0.5);
+    expect(spec.tuning?.tintColor).toBe('#6d28d9');
+    expect(spec.tuning?.followPointer).toBe(false);
+  });
 });

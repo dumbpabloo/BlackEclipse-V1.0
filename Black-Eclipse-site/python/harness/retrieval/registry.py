@@ -217,6 +217,11 @@ CAP_EARNINGS = "earnings"
 CAP_FILINGS = "filings"
 CAP_CRYPTO = "crypto_market_data"
 CAP_ENTITY = "entity_resolution"
+CAP_TRANSCRIPTS = "earnings_transcripts"
+CAP_OWNERSHIP = "institutional_ownership"
+CAP_SHORT_INTEREST = "short_interest"
+CAP_DARK_POOL = "dark_pool"
+CAP_ANALYST_RATINGS = "analyst_ratings"
 
 
 def build_default_registry() -> ProviderRegistry:
@@ -324,6 +329,74 @@ def build_default_registry() -> ProviderRegistry:
             ),
         )
     )
+    registry.register(
+        ProviderDescriptor(
+            id="ALEXANDRIA",
+            label="Firecrawl Alexandria (structured financial data, paid credits)",
+            tier="structured",
+            source_name="ALEXANDRIA",
+            capabilities=(
+                CAP_STATEMENTS,
+                CAP_FILINGS,
+                CAP_TRANSCRIPTS,
+                CAP_OWNERSHIP,
+                CAP_SHORT_INTEREST,
+                CAP_DARK_POOL,
+                CAP_ANALYST_RATINGS,
+                CAP_HISTORY,
+                CAP_QUOTE,
+                CAP_PROFILE,
+                CAP_MACRO,
+                CAP_EARNINGS,
+            ),
+            datasets=(
+                "sec_edgar_filings",
+                "sec_13f_ownership",
+                "fiscal_ai_statements",
+                "fiscal_ai_transcripts",
+                "eodhd_global_prices",
+                "finra_short_interest",
+                "finra_dark_pool",
+                "fred_macro",
+            ),
+            credential_ref="FIRECRAWL_API_KEY",
+            configured=None,  # resolved by front-door vault presence merge
+            rate_limit=RateLimitSpec(requests_per_minute=None, concurrency=4, cost_tier="paid"),
+            usage=DataUsagePolicy(
+                license="firecrawl-alexandria-third-party-terms",
+                attribution="Firecrawl Alexandria (upstream provider attributed per call)",
+                redistribution="restricted",
+                storage="unknown",
+                notes=(
+                    "PAID credit-based gateway (discovery is 0 credits; execution consumes team credits). "
+                    "Free native sources (JDDS, SEC XBRL, LIVE_STRUCTURED, FRED CSV) are tried first. "
+                    "Certain providers require org admin acceptance of terms in the Firecrawl dashboard."
+                ),
+            ),
+        )
+    )
+    registry.register(
+        ProviderDescriptor(
+            id="FIRECRAWL_SELF_HOSTED",
+            label="Firecrawl Self-Hosted (open-source web scraping, free)",
+            tier="secondary",
+            source_name="FIRECRAWL_SELF_HOSTED",
+            capabilities=(CAP_WEB,),
+            datasets=("scrape_markdown", "site_map"),
+            credential_ref="FIRECRAWL_SELF_HOSTED_URL",
+            configured=None,
+            rate_limit=RateLimitSpec(requests_per_minute=None, concurrency=4, cost_tier="free"),
+            usage=DataUsagePolicy(
+                license="AGPL-3.0 (self-hosted open source)",
+                redistribution="restricted",
+                storage="unknown",
+                notes=(
+                    "FREE self-hosted Docker instance (default http://localhost:3002). "
+                    "Strictly separated from Firecrawl Cloud / Alexandria — zero credits, no API key sent."
+                ),
+            ),
+        )
+    )
     # ── Catalogued / credential-ready providers (declared, NOT implemented) ──
     # These have a credential entry in the vault and a catalog entry, but no
     # runnable source yet. Recorded honestly with `implemented=False` and the
@@ -404,4 +477,9 @@ __all__ = [
     "CAP_QUOTE",
     "CAP_STATEMENTS",
     "CAP_WEB",
+    "CAP_TRANSCRIPTS",
+    "CAP_OWNERSHIP",
+    "CAP_SHORT_INTEREST",
+    "CAP_DARK_POOL",
+    "CAP_ANALYST_RATINGS",
 ]

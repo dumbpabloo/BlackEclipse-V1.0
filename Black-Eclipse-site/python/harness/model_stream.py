@@ -20,7 +20,7 @@ from .async_timeout import await_bounded
 #: that stops mid-answer is indistinguishable from a hang, and the outer call
 #: deadline is minutes away (observed 2026-11-26: a stream went quiet after 196
 #: chars and the run was only settled by the stall watchdog at 6.5 minutes).
-DEFAULT_CHUNK_IDLE_TIMEOUT_S = 90.0
+DEFAULT_CHUNK_IDLE_TIMEOUT_S = 45.0
 
 #: Interval for durable `model.heartbeat` events while a stream is actively
 #: receiving chunks. `model.delta` is transient (never persisted to

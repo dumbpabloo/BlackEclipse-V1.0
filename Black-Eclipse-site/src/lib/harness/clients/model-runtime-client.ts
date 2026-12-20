@@ -73,6 +73,16 @@ export interface RuntimeRouteDecisionView {
   policy: Record<string, unknown>;
 }
 
+export interface ProviderQuotaView {
+  providerId: string;
+  label: string;
+  enabled: boolean;
+  status: "available" | "unavailable" | "disabled";
+  detail: string;
+  remaining: number | null;
+  limit: number | null;
+}
+
 export interface RuntimeUsageView {
   requests: number;
   successful: number;
@@ -84,6 +94,7 @@ export interface RuntimeUsageView {
   averageLatencyMs: number | null;
   cost?: number;
   budgets?: Array<Record<string, unknown>>;
+  quotas?: ProviderQuotaView[];
   persisted?: {
     recentRequests: Array<Record<string, unknown>>;
     health: Array<Record<string, unknown>>;
