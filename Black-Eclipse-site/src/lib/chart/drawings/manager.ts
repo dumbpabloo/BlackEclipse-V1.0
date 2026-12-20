@@ -247,6 +247,14 @@ export function makeDrawing(type: DrawingType, color = '#b4ff42'): ChartDrawing 
     case 'arrow-block':
     case 'wedge':
     case 'heart':
+    case 'extended-line':
+    case 'info-line':
+    case 'price-range':
+    case 'date-range':
+    case 'callout':
+    case 'price-label':
+    case 'anchored-vwap':
+    case 'pitchfork':
       return { ...base, type, start: { time: 0, price: 0 }, end: { time: 0, price: 0 } };
   }
 }

@@ -228,7 +228,15 @@ export type DrawingType =
   | 'wedge'
   | 'heart'
   | 'brush'
-  | 'highlighter';
+  | 'highlighter'
+  | 'extended-line'
+  | 'info-line'
+  | 'price-range'
+  | 'date-range'
+  | 'callout'
+  | 'price-label'
+  | 'anchored-vwap'
+  | 'pitchfork';
 
 /** Two-anchor geometric drawing (channels, extensions, shapes). */
 export interface ShapeDrawing extends BaseDrawing {
@@ -236,11 +244,15 @@ export interface ShapeDrawing extends BaseDrawing {
     | 'parallel-channel' | 'horizontal-ray' | 'fib-extension'
     | 'square' | 'circle' | 'oval' | 'triangle' | 'free-triangle'
     | 'parallelogram' | 'octagon' | 'diamond' | 'pentagon' | 'hexagon'
-    | 'star' | 'cross' | 'arrow-block' | 'wedge' | 'heart';
+    | 'star' | 'cross' | 'arrow-block' | 'wedge' | 'heart'
+    | 'extended-line' | 'info-line' | 'price-range' | 'date-range'
+    | 'callout' | 'price-label' | 'anchored-vwap' | 'pitchfork';
   start: ChartPoint;
   end: ChartPoint;
   fill?: string;
   fillOpacity?: number;
+  /** Callout label (only used by `callout`; defaults to "Note"). */
+  text?: string;
   /** Fibonacci extension levels (multiples of the start→end range). */
   levels?: number[];
 }
