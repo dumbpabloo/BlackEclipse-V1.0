@@ -115,7 +115,7 @@ export function ProjectChip({ chatId }: { chatId?: string }) {
 
       {effectivePath ? (
         <span
-          className="ml-auto hidden min-w-0 flex-1 truncate text-right text-[11.5px] text-muted-foreground/40 min-[960px]:block"
+          className="ml-auto min-w-0 flex-1 truncate text-right text-[11.5px] text-muted-foreground/40"
           title={effectivePath}
         >
           {effectivePath}

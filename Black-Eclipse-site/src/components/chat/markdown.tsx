@@ -24,6 +24,7 @@ import {
 } from '@/lib/chat/markdown';
 import { resolveColumnAlignFromCells } from '@/lib/response/table-presentation';
 import { CopyButton } from './copy-button';
+import { tokenizeLine, type Language, type Token } from '@/lib/code/highlight';
 import { MathFormula } from '@/lib/chat/math';
 import { RESPONSE_FENCE_LANGUAGE } from '@/lib/response/fence-check';
 import { ResponseFenceLazy as ResponseFence } from '@/components/response/response-fence-lazy';
@@ -31,6 +32,52 @@ import { MermaidBlock } from '@/components/response/mermaid-block';
 import { InteractiveBlock } from '@/components/response/interactive-block';
 import { interactiveBlock } from '@/lib/response/blocks/interactive';
 import { StreamingAppPreview } from './streaming-app-preview';
+
+const FENCE_TOKEN_CLASS: Record<Token['kind'], string> = {
+  plain: '',
+  keyword: 'text-sky-300',
+  string: 'text-amber-200',
+  number: 'text-violet-300',
+  comment: 'text-muted-foreground/60 italic',
+  literal: 'text-emerald-300',
+};
+
+const FENCE_LANGUAGE_MAP: Record<string, Language> = {
+  ts: 'ts', tsx: 'ts', typescript: 'ts', js: 'ts', jsx: 'ts', javascript: 'ts', mjs: 'ts', cjs: 'ts',
+  py: 'py', python: 'py', pyi: 'py',
+  go: 'go', golang: 'go',
+  rust: 'rust', rs: 'rust',
+  java: 'java', kt: 'java', kotlin: 'java',
+  c: 'c', h: 'c', cc: 'c', cpp: 'c', cxx: 'c',
+  json: 'json', jsonc: 'json',
+  css: 'css', scss: 'css', sass: 'css', less: 'css',
+  html: 'html', htm: 'html', xml: 'html', svg: 'html',
+  sh: 'shell', bash: 'shell', zsh: 'shell', shell: 'shell', ps1: 'shell', powershell: 'shell', cmd: 'shell', bat: 'shell',
+  sql: 'sql', postgres: 'sql', sqlite: 'sql',
+  md: 'md', markdown: 'md',
+};
+
+function fenceLanguage(raw?: string | null): Language {
+  if (!raw) return 'plain';
+  return FENCE_LANGUAGE_MAP[raw.trim().toLowerCase()] ?? 'plain';
+}
+
+function HighlightedCode({ value, language }: { value: string; language: Language }) {
+  if (language === 'plain') return <>{value}</>;
+  const lines = value.split('\n');
+  return (
+    <>
+      {lines.map((line, li) => (
+        <Fragment key={li}>
+          {tokenizeLine(line, language).map((token, ti) => (
+            <span key={ti} className={FENCE_TOKEN_CLASS[token.kind]}>{token.text}</span>
+          ))}
+          {li < lines.length - 1 ? '\n' : null}
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
 // A complete app the model wrote in a code fence renders LIVE, not as code.
 // This is the reliability path: models often answer "here's the code" with an
@@ -355,9 +402,20 @@ const Block = memo(function Block({
           return <InteractiveBlock block={parsed.data} />;
         }
       }
+      const highlightLang = fenceLanguage(block.language);
       const codePre = (
-        <div className="group/code relative">
-          <pre className="glass-card-subtle overflow-x-auto rounded-xl border border-white/10 dark:border-white/5 p-3 text-[0.85em] scrollbar-hide">
+        <div className="group/code glass-card-subtle overflow-hidden rounded-xl border border-white/10 dark:border-white/5">
+          <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] bg-white/[0.02] px-3 py-1">
+            <span className="font-mono text-[10px] text-muted-foreground/75">
+              {block.language || 'text'}
+            </span>
+            <CopyButton
+              value={block.value}
+              label={block.language ? `${block.language} code` : 'code'}
+              className="hover-reveal bg-transparent opacity-70 transition-opacity hover:opacity-100 focus:opacity-100"
+            />
+          </div>
+          <pre className="overflow-x-auto p-3 text-[0.85em]">
             {block.language === 'diff' ? (
               <code className="font-mono block">
                 {block.value.split('\n').map((line, i) => (
@@ -375,16 +433,11 @@ const Block = memo(function Block({
                 ))}
               </code>
             ) : (
-              <code className="font-mono">{block.value}</code>
+              <code className="font-mono">
+                <HighlightedCode value={block.value} language={highlightLang} />
+              </code>
             )}
           </pre>
-          <div className="absolute right-1.5 top-1.5 flex items-center gap-1">
-            <CopyButton
-              value={block.value}
-              label={block.language ? `${block.language} code` : 'code'}
-              className="hover-reveal bg-background/60 opacity-0 backdrop-blur transition-opacity group-hover/code:opacity-100 focus:opacity-100"
-            />
-          </div>
         </div>
       );
       return codePre;
@@ -413,7 +466,7 @@ const Block = memo(function Block({
       );
       return (
         <div className="group/table my-1 w-full">
-          <div className="w-full overflow-x-auto scrollbar-hide">
+          <div className="w-full overflow-x-auto pb-1">
             <table className="w-full border-collapse text-left">
               <thead>
                 {/* A quiet tinted header strip + hairline: the table still reads

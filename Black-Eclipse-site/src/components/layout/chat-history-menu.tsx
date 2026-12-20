@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Folder, GitBranch, Pencil, Pin, PinOff, Plus, Trash2, X } from '@/lib/icons';
+import { Check, Download, Folder, GitBranch, Pencil, Pin, PinOff, Plus, Trash2, X } from '@/lib/icons';
+import { downloadConversation } from '@/lib/chat/export';
 import { useT } from '@/lib/i18n';
 import {
   CHAT_COLORS,
@@ -146,6 +147,12 @@ export function ChatHistoryMenu(props: ChatHistoryMenuProps) {
         </button>
         <button onClick={() => { onForkConversation(chat.id); onClose(); }} className={`${action} hover:bg-accent/40`}>
           <GitBranch size={12} /> {t('sidebar.fork')}
+        </button>
+        <button onClick={() => { downloadConversation(chat, 'md'); onClose(); }} className={`${action} hover:bg-accent/40`}>
+          <Download size={12} /> Export Markdown
+        </button>
+        <button onClick={() => { downloadConversation(chat, 'json'); onClose(); }} className={`${action} hover:bg-accent/40`}>
+          <Download size={12} /> Export JSON
         </button>
         <button onClick={() => { onPurge(chat.id); onClose(); }} className={`${action} text-rose-400 hover:bg-rose-500/10`}><Trash2 size={12} /> {t('sidebar.delete')}</button>
       </div>
