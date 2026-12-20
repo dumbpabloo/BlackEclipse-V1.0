@@ -28,11 +28,14 @@ const GROUPS: Array<{ label: string; items: DrawToolItem[] }> = [
     label: 'Lines',
     items: [
       { id: 'trendline', label: 'Trend line', Icon: TrendingUp },
+      { id: 'extended-line', label: 'Extended line', Icon: TrendingUp },
+      { id: 'info-line', label: 'Info line', Icon: Ruler },
       { id: 'ray', label: 'Ray', Icon: Spline },
       { id: 'horizontal', label: 'Price level', Icon: Minus },
       { id: 'horizontal-ray', label: 'Horizontal ray', Icon: ArrowUpRight },
       { id: 'vertical', label: 'Time line', Icon: Minus, rotate: true },
       { id: 'parallel-channel', label: 'Parallel channel', Icon: Spline },
+      { id: 'pitchfork', label: 'Pitchfork', Icon: Spline },
     ],
   },
   {
@@ -60,6 +63,8 @@ const GROUPS: Array<{ label: string; items: DrawToolItem[] }> = [
     label: 'Notes',
     items: [
       { id: 'text', label: 'Note', Icon: Type },
+      { id: 'callout', label: 'Callout', Icon: Type },
+      { id: 'price-label', label: 'Price label', Icon: Minus },
       { id: 'arrow', label: 'Arrow', Icon: ArrowUpRight },
       { id: 'brush', label: 'Brush', Icon: Brush },
       { id: 'highlighter', label: 'Highlighter', Icon: Highlighter },
@@ -70,7 +75,10 @@ const GROUPS: Array<{ label: string; items: DrawToolItem[] }> = [
     items: [
       { id: 'fibonacci', label: 'Fibonacci retracement', Icon: ChartLine },
       { id: 'fib-extension', label: 'Fibonacci extension', Icon: ChartLine },
+      { id: 'anchored-vwap', label: 'Anchored VWAP', Icon: ChartLine },
       { id: 'measure', label: 'Measure', Icon: Ruler },
+      { id: 'price-range', label: 'Price range', Icon: Ruler },
+      { id: 'date-range', label: 'Date range', Icon: Ruler },
       { id: 'long-position', label: 'Long position (2R)', Icon: Target },
       { id: 'short-position', label: 'Short position (2R)', Icon: TrendingDown },
     ],
@@ -114,11 +122,12 @@ export function ChartsDrawRail({
     <aside
       aria-label="Drawing tools"
       data-charts-draw-rail
-      className="glass-card flex w-9 shrink-0 flex-col items-center gap-0.5 overflow-y-auto rounded-xl border border-white/[0.06] bg-black/40 px-0.5 py-1"
+      className="glass-card flex w-10 shrink-0 flex-col items-center rounded-xl border border-white/[0.06] bg-black/40 py-1"
     >
+      <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-0.5 overflow-y-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {GROUPS.map((group, gi) => (
         <div key={group.label} className="flex w-full flex-col items-center gap-0.5">
-          {gi > 0 && <span className="my-0.5 h-px w-5 shrink-0 bg-white/10" aria-hidden />}
+          {gi > 0 && <span className="my-1 h-px w-5 shrink-0 bg-white/10" aria-hidden />}
           {group.items.map((item) => (
             <button
               key={item.id}
@@ -128,13 +137,13 @@ export function ChartsDrawRail({
               aria-label={item.label}
               title={item.label}
               className={cn(
-                'flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] transition-colors cursor-pointer',
+                'flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors cursor-pointer',
                 tool === item.id
                   ? 'bg-foreground/15 text-foreground'
                   : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
               )}
             >
-              <item.Icon size={13} className={item.rotate ? 'rotate-90' : undefined} />
+              <item.Icon size={14} className={item.rotate ? 'rotate-90' : undefined} />
             </button>
           ))}
           {gi === 0 && onToggleMagnet && (
@@ -243,30 +252,31 @@ export function ChartsDrawRail({
           )}
         </div>
       ))}
+      </div>
       {(onUndo || onRedo || onDelete || onDuplicate || onToggleLock || onToggleVisibility) && (
-        <div className="mt-0.5 flex w-full flex-col items-center gap-0.5 border-t border-white/10 pt-1" data-draw-manage>
+        <div className="mt-1 flex w-full shrink-0 flex-col items-center gap-0.5 border-t border-white/10 px-1 pt-1" data-draw-manage>
           {onUndo && (
-            <button type="button" onClick={onUndo} aria-label="Undo drawing" title="Undo (Ctrl+Z)" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground cursor-pointer"><Undo2 size={13} /></button>
+            <button type="button" onClick={onUndo} aria-label="Undo drawing" title="Undo (Ctrl+Z)" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground cursor-pointer"><Undo2 size={14} /></button>
           )}
           {onRedo && (
-            <button type="button" onClick={onRedo} aria-label="Redo drawing" title="Redo (Ctrl+Shift+Z)" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground cursor-pointer"><Redo2 size={13} /></button>
+            <button type="button" onClick={onRedo} aria-label="Redo drawing" title="Redo (Ctrl+Shift+Z)" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground cursor-pointer"><Redo2 size={14} /></button>
           )}
           {onDuplicate && (
-            <button type="button" onClick={onDuplicate} aria-label="Duplicate drawing" title="Duplicate selected" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground cursor-pointer"><Copy size={13} /></button>
+            <button type="button" onClick={onDuplicate} aria-label="Duplicate drawing" title="Duplicate selected" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground cursor-pointer"><Copy size={14} /></button>
           )}
           {onToggleLock && (
-            <button type="button" onClick={onToggleLock} aria-label="Lock drawing" title="Lock / unlock selected" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground cursor-pointer"><Lock size={13} /></button>
+            <button type="button" onClick={onToggleLock} aria-label="Lock drawing" title="Lock / unlock selected" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground cursor-pointer"><Lock size={14} /></button>
           )}
           {onToggleVisibility && (
-            <button type="button" onClick={onToggleVisibility} aria-label="Toggle drawing visibility" title="Show / hide selected" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground cursor-pointer"><Eye size={13} /></button>
+            <button type="button" onClick={onToggleVisibility} aria-label="Toggle drawing visibility" title="Show / hide selected" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground cursor-pointer"><Eye size={14} /></button>
           )}
           {onDelete && (
-            <button type="button" onClick={onDelete} aria-label="Delete drawing" title="Delete selected (Del)" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] text-muted-foreground transition-colors hover:bg-accent/50 hover:text-rose-400 cursor-pointer"><Trash2 size={13} /></button>
+            <button type="button" onClick={onDelete} aria-label="Delete drawing" title="Delete selected (Del)" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-rose-400 cursor-pointer"><Trash2 size={14} /></button>
           )}
         </div>
       )}
       <span
-        className="mt-auto pt-1 text-[9px] tabular-nums text-muted-foreground/60"
+        className="shrink-0 pt-1 text-[9px] tabular-nums text-muted-foreground/60"
         title={drawingCount > 0 ? `${drawingCount} drawing${drawingCount === 1 ? '' : 's'}` : 'No drawings'}
       >
         {drawingCount > 0 ? drawingCount : ''}
