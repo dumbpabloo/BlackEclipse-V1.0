@@ -23,7 +23,10 @@ ML_ENGINE_VERSION = "0.1.0"
 # remains valid, so a stored manifest is never reinterpreted.
 # 1.2.0 — additive: `calibration` on ExperimentConfig (out-of-fold probability
 # calibration; "none" by default so existing runs are unchanged).
-CONTRACT_SCHEMA_VERSION = "1.2.0"
+# 1.3.0 — additive: `triple_barrier` target kind (with `pt_mult`/`sl_mult`/
+# `vol_window` on TargetSpec), `class_weight`, `sequence`, and `compute_shap`
+# options on ExperimentConfig.
+CONTRACT_SCHEMA_VERSION = "1.3.0"
 
 
 class MLError(StatsError):
@@ -50,6 +53,7 @@ TARGET_KINDS = (
     "neutral_zone",         # binary with a dead-band around zero
     "volatility",           # regression on forward realized volatility
     "cross_sectional_rank", # per-date percentile rank of the forward return
+    "triple_barrier",       # profit-take / stop-loss / vertical barrier (-1/0/+1 -> 0/1/2)
     # A label supplied per row by the operator (records datasets only). `task`
     # on the TargetSpec decides whether it is regressed or classified.
     "column",
@@ -82,8 +86,12 @@ LIFECYCLE_STATUSES = ("draft", "evaluated", "approved_research", "archived")
 # Model families whose pure-NumPy implementation ships with the runtime.
 NATIVE_MODEL_FAMILIES = ("dummy", "ridge", "logistic", "random_forest", "kmeans", "mad_z")
 # Model families that require an optional third-party wheel.
-OPTIONAL_MODEL_FAMILIES = ("sklearn_forest", "sklearn_extra_trees", "lightgbm", "xgboost",
-                           "catboost", "torch_mlp")
+OPTIONAL_MODEL_FAMILIES = (
+    "sklearn_forest", "sklearn_extra_trees", "lightgbm", "xgboost",
+    "catboost", "lightgbm_ranker", "xgboost_ranker",
+    "torch_mlp", "torch_resnet", "torch_gru", "torch_lstm",
+    "torch_tcn", "torch_transformer", "torch_autoencoder",
+)
 MODEL_FAMILIES = NATIVE_MODEL_FAMILIES + OPTIONAL_MODEL_FAMILIES
 
 # Feature-selection methods fitted ONLY on the training fold.
@@ -103,6 +111,10 @@ class TargetSpec:
     # Only meaningful for kind="column": how the supplied column is modelled.
     # None on the market kinds, where the kind alone determines the task.
     task: Optional[str] = None
+    # Triple-barrier labeling parameters (kind="triple_barrier" only).
+    pt_mult: float = 2.0
+    sl_mult: float = 1.0
+    vol_window: int = 21
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -110,6 +122,8 @@ class TargetSpec:
             "horizon": self.horizon, "threshold": self.threshold,
             "neutralBand": self.neutral_band, "nClasses": self.n_classes,
             "column": self.column, "task": self.task,
+            "ptMult": self.pt_mult, "slMult": self.sl_mult,
+            "volWindow": self.vol_window,
         }
 
 
@@ -194,9 +208,16 @@ class ExperimentConfig:
     seed: int = 42
     scale: bool = True
     task: Optional[str] = None      # inferred from the target when omitted
-    # "none" | "platt" | "isotonic". Fitted on out-of-fold predictions only, so
-    # the holdout is never used to fit it (binary classification only).
+    # "none" | "platt" | "isotonic" | "temperature". Fitted on out-of-fold
+    # predictions only, so the holdout is never used to fit it.
     calibration: str = "none"
+    # "none" | "balanced" — class weighting for imbalanced classification.
+    class_weight: str = "none"
+    # Optional causal sequence windowing for deep sequence models
+    # (`torch_gru`, `torch_lstm`, `torch_tcn`, `torch_transformer`).
+    sequence: Optional[dict[str, Any]] = None
+    # When true and `shap` is installed, compute bounded holdout SHAP attributions.
+    compute_shap: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -206,6 +227,9 @@ class ExperimentConfig:
             "featureNames": list(self.feature_names), "selection": dict(self.selection),
             "split": self.split.to_dict(), "seed": self.seed, "scale": self.scale,
             "task": self.task, "calibration": self.calibration,
+            "classWeight": self.class_weight,
+            "sequence": None if self.sequence is None else dict(self.sequence),
+            "computeShap": self.compute_shap,
         }
 
 

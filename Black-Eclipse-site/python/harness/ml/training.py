@@ -155,7 +155,7 @@ def run_experiment(
                 "metrics": {}})
             continue
 
-        scaler = _Standardizer().fit(X[train])
+        scaler = (_Standardizer() if config.scale else _IdentityScaler()).fit(X[train])
         Xtr = scaler.transform(X[train])
         Xte = scaler.transform(X[test])
         selection = fit_selection(Xtr, y[train], task, feature_names,
@@ -166,7 +166,12 @@ def run_experiment(
         Xtr_s = apply_selection(Xtr, sel)
         Xte_s = apply_selection(Xte, sel)
 
-        model = adapters.build_model(config.model_family, task, config.hyperparameters, config.seed)
+        hp = dict(config.hyperparameters)
+        if config.class_weight and config.class_weight != "none":
+            hp.setdefault("classWeight", config.class_weight)
+        if isinstance(config.sequence, dict) and config.sequence.get("lookback"):
+            hp.setdefault("lookback", int(config.sequence["lookback"]))
+        model = adapters.build_model(config.model_family, task, hp, config.seed)
         model.fit(Xtr_s, y[train])
         pred = model.predict(Xte_s)
         proba = model.predict_proba(Xte_s) if is_classification else None
@@ -215,10 +220,15 @@ def run_experiment(
     # effect, never to fit the curve.
     calibration_state = None
     if is_classification and config.calibration not in ("none", None, "") \
-            and proba_arr is not None and proba_arr.ndim == 2 and proba_arr.shape[1] == 2:
-        from .calibration import fit_calibration  # noqa: PLC0415
+            and proba_arr is not None and proba_arr.ndim == 2:
+        if config.calibration == "temperature" and proba_arr.shape[1] >= 2:
+            from .calibration import fit_temperature_calibration  # noqa: PLC0415
 
-        calibration_state = fit_calibration(proba_arr[:, 1], py, method=config.calibration)
+            calibration_state = fit_temperature_calibration(proba_arr, py)
+        elif proba_arr.shape[1] == 2:
+            from .calibration import fit_calibration  # noqa: PLC0415
+
+            calibration_state = fit_calibration(proba_arr[:, 1], py, method=config.calibration)
 
     per_fold_metrics = [f["metrics"] for f in fold_results if f.get("status") == "ok"]
     aggregate = _aggregate(task, per_fold_metrics, pooled_metrics)
@@ -259,6 +269,10 @@ def run_experiment(
         if final.get("calibratedEvaluation") is not None:
             result["finalCalibratedEvaluation"] = final["calibratedEvaluation"]
         result["finalPermutationImportance"] = final.get("permutationImportance")
+        if final.get("shapSummary") is not None:
+            result["finalShapSummary"] = final["shapSummary"]
+        if final.get("trainingHistory") is not None:
+            result["trainingHistory"] = final["trainingHistory"]
 
     result["calibration"] = calibration_state
     return result
@@ -282,13 +296,18 @@ def _fit_final(X: np.ndarray, y: np.ndarray, feature_names: list[str], config: E
     train_rows = finite_all[:split_at]
     holdout_rows = finite_all[split_at:]
 
-    scaler = _Standardizer().fit(X[train_rows])
+    scaler = (_Standardizer() if config.scale else _IdentityScaler()).fit(X[train_rows])
     selection = fit_selection(scaler.transform(X[train_rows]), y[train_rows], task, feature_names,
                               method=config.selection.get("method", "none"),
                               top_k=int(config.selection.get("topK", 0) or 0),
                               threshold=float(config.selection.get("threshold", 0.0) or 0.0))
     sel = selection["selected"]
-    model = adapters.build_model(config.model_family, task, config.hyperparameters, config.seed)
+    hp_final = dict(config.hyperparameters)
+    if config.class_weight and config.class_weight != "none":
+        hp_final.setdefault("classWeight", config.class_weight)
+    if isinstance(config.sequence, dict) and config.sequence.get("lookback"):
+        hp_final.setdefault("lookback", int(config.sequence["lookback"]))
+    model = adapters.build_model(config.model_family, task, hp_final, config.seed)
     model.fit(apply_selection(scaler.transform(X[train_rows]), sel), y[train_rows])
 
     holdout_pred = model.predict(apply_selection(scaler.transform(X[holdout_rows]), sel))
@@ -298,21 +317,33 @@ def _fit_final(X: np.ndarray, y: np.ndarray, feature_names: list[str], config: E
         n_classes = int(manifest.get("target", {}).get("nClasses")
                         or (adaptive_max(y) + 1))
         evaluation = M.evaluate_classification(y[holdout_rows], holdout_pred, proba, n_classes)
-        if calibration and proba is not None and np.asarray(proba).ndim == 2 \
-                and np.asarray(proba).shape[1] == 2:
-            from .calibration import apply_calibration  # noqa: PLC0415
+        if calibration and proba is not None and np.asarray(proba).ndim == 2:
+            arr_p = np.asarray(proba, dtype=float)
+            if calibration.get("method") == "temperature" and arr_p.shape[1] >= 2:
+                from .calibration import apply_temperature_calibration  # noqa: PLC0415
 
-            p1 = apply_calibration(calibration, np.asarray(proba, dtype=float)[:, 1])
-            calibrated = np.column_stack([1.0 - p1, p1])
-            calibrated_evaluation = M.evaluate_classification(
-                y[holdout_rows], holdout_pred, calibrated, n_classes)
-            calibrated_evaluation["calibration"] = calibration.get("method")
+                calibrated = apply_temperature_calibration(calibration, arr_p)
+                calibrated_evaluation = M.evaluate_classification(
+                    y[holdout_rows], holdout_pred, calibrated, n_classes)
+                calibrated_evaluation["calibration"] = "temperature"
+            elif arr_p.shape[1] == 2:
+                from .calibration import apply_calibration  # noqa: PLC0415
+
+                p1 = apply_calibration(calibration, arr_p[:, 1])
+                calibrated = np.column_stack([1.0 - p1, p1])
+                calibrated_evaluation = M.evaluate_classification(
+                    y[holdout_rows], holdout_pred, calibrated, n_classes)
+                calibrated_evaluation["calibration"] = calibration.get("method")
     else:
         evaluation = M.evaluate_regression(y[holdout_rows], holdout_pred)
 
     imp = model.feature_importances()
     state = model.to_dict()
-    state["preprocessing"] = {"mean": scaler.mean.tolist(), "std": scaler.std.tolist()}
+    state["preprocessing"] = (
+        {"mode": "standard", "mean": scaler.mean.tolist(), "std": scaler.std.tolist()}
+        if isinstance(scaler, _Standardizer)
+        else {"mode": "none", "mean": None, "std": None}
+    )
     state["selected"] = [int(i) for i in sel]
     state["featureNames"] = feature_names
     if calibration:
@@ -321,19 +352,28 @@ def _fit_final(X: np.ndarray, y: np.ndarray, feature_names: list[str], config: E
 
     # Model-agnostic explanation on the holdout: works for the families that expose
     # no split-based importance (linear, k-means centroids, torch MLP).
-    from .importance import permutation_importance  # noqa: PLC0415
+    from .importance import compute_shap_summary, permutation_importance  # noqa: PLC0415
 
     holdout_matrix = apply_selection(scaler.transform(X[holdout_rows]), sel)
+    sel_names = [feature_names[i] for i in sel]
     perm = permutation_importance(
         model.predict, holdout_matrix, y[holdout_rows],
         task=task, seed=config.seed, n_repeats=5,
-        feature_names=[feature_names[i] for i in sel])
+        feature_names=sel_names)
+    shap_summary = (
+        compute_shap_summary(model, holdout_matrix, feature_names=sel_names, seed=config.seed)
+        if config.compute_shap
+        else None
+    )
+    history = getattr(model, "history_", None)
     return {
         "modelState": state,
         "importance": None if imp is None else {feature_names[sel[i]]: float(imp[i])
                                                 for i in range(len(sel))},
         "permutationImportance": perm,
-        "selectedFeatures": [feature_names[i] for i in sel],
+        "shapSummary": shap_summary,
+        "trainingHistory": list(history) if isinstance(history, list) and history else None,
+        "selectedFeatures": sel_names,
         "evaluation": evaluation,
         "calibratedEvaluation": calibrated_evaluation,
     }
