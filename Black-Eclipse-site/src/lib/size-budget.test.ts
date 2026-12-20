@@ -138,7 +138,10 @@ const RATCHET: Record<string, number> = {
   // module). May only shrink from here.
   // Re-pinned 1413->1455 for the surface-pane Side by side / Stack controls,
   // footprint imbalance/diagonal toggles and scoped profile windows. May only shrink.
-  "src/components/screens/charts/charts-screen.tsx": 1455,
+  // Re-pinned 1455->1633: docked AI Copilot tab + Quant Python model inspector /
+  // tools panel sync and drawing-mutation wiring. Split candidate remains the
+  // Chart Tools sync hook. May only shrink.
+  "src/components/screens/charts/charts-screen.tsx": 1633,
   "src/components/chart/chart-widget.tsx": 1479,  // re-pinned 2026-11-30 (in-flight chart widget work, not W24-W27)
   "src/lib/investor-eye/infrastructure-data.ts": 2353,  // re-pinned 2026-11-30 (in-flight dataset growth, not W24-W27)
     // Re-pinned 1415→1439 for the Charts C1 wiring: bar-unit viewport
