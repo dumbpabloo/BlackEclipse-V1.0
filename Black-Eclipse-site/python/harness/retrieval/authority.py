@@ -36,6 +36,7 @@ STRUCTURED_LIVE = "LIVE_STRUCTURED"
 SEC_FILINGS = "SEC"
 WEB = "WEB"
 CRYPTO = "CRYPTO"
+ALEXANDRIA = "ALEXANDRIA"
 
 SourcePolicy = Literal["single_best", "arbitrated"]
 
@@ -57,14 +58,14 @@ AUTHORITY: dict[str, DataTypeAuthority] = {
     # A current price is arbitrated: a fresh live reading must be able to beat a
     # saved snapshot, and a disagreement between the two must be shown.
     "current_quote": DataTypeAuthority(
-        "current_quote", (STRUCTURED_LIVE, STRUCTURED_VAULT, WEB),
+        "current_quote", (STRUCTURED_LIVE, STRUCTURED_VAULT, ALEXANDRIA, WEB),
         "arbitrated", require_precise=True, web_allowed=True,
         request_window_s=900,          # 15 min: fresher than a saved snapshot
     ),
     # A history series: live provider first (it carries the real series), the
     # snapshot second as an honest fallback with its age stated.
     "historical_prices": DataTypeAuthority(
-        "historical_prices", (STRUCTURED_LIVE, STRUCTURED_VAULT),
+        "historical_prices", (STRUCTURED_LIVE, STRUCTURED_VAULT, ALEXANDRIA),
         "arbitrated", require_precise=True, web_allowed=False,
         # A bar's timestamp is when the bar HAPPENED, not when it was fetched:
         # a daily/weekly series is legitimately up to a weekend (7 days for a
@@ -73,20 +74,52 @@ AUTHORITY: dict[str, DataTypeAuthority] = {
         request_window_s=7 * 24 * 3600,
     ),
     "macro_series": DataTypeAuthority(
-        "macro_series", (STRUCTURED_LIVE, STRUCTURED_VAULT),
+        "macro_series", (STRUCTURED_LIVE, STRUCTURED_VAULT, ALEXANDRIA),
         "arbitrated", require_precise=True, web_allowed=False,
         request_window_s=12 * 3600,
     ),
     "company_profile": DataTypeAuthority(
-        "company_profile", (STRUCTURED_LIVE, STRUCTURED_VAULT, WEB),
+        "company_profile", (STRUCTURED_LIVE, STRUCTURED_VAULT, ALEXANDRIA, WEB),
         "arbitrated", require_precise=False, web_allowed=True,
         request_window_s=24 * 3600,
     ),
-    # Statements stay single-best: an issuer filing is not a race with a snapshot.
+    # Statements stay single-best: free native SEC XBRL first, then JDdS,
+    # then paid Alexandria (Fiscal.ai / EODHD) for gaps & non-US coverage.
     "financial_statements": DataTypeAuthority(
-        "financial_statements", (SEC_FILINGS, STRUCTURED_VAULT, WEB),
+        "financial_statements", (SEC_FILINGS, STRUCTURED_VAULT, ALEXANDRIA, WEB),
         "single_best", require_precise=False, web_allowed=True,
         request_window_s=400 * 24 * 3600,
+    ),
+    # Net-new Alexandria-backed financial intelligence capabilities.
+    "sec_filings": DataTypeAuthority(
+        "sec_filings", (SEC_FILINGS, ALEXANDRIA, WEB),
+        "single_best", require_precise=False, web_allowed=True,
+        request_window_s=30 * 24 * 3600,
+    ),
+    "earnings_transcripts": DataTypeAuthority(
+        "earnings_transcripts", (ALEXANDRIA, WEB),
+        "single_best", require_precise=False, web_allowed=True,
+        request_window_s=95 * 24 * 3600,
+    ),
+    "institutional_ownership": DataTypeAuthority(
+        "institutional_ownership", (ALEXANDRIA, WEB),
+        "single_best", require_precise=False, web_allowed=True,
+        request_window_s=95 * 24 * 3600,
+    ),
+    "short_interest": DataTypeAuthority(
+        "short_interest", (ALEXANDRIA,),
+        "single_best", require_precise=True, web_allowed=False,
+        request_window_s=20 * 24 * 3600,
+    ),
+    "dark_pool": DataTypeAuthority(
+        "dark_pool", (ALEXANDRIA,),
+        "single_best", require_precise=True, web_allowed=False,
+        request_window_s=14 * 24 * 3600,
+    ),
+    "analyst_ratings": DataTypeAuthority(
+        "analyst_ratings", (ALEXANDRIA, WEB),
+        "single_best", require_precise=False, web_allowed=True,
+        request_window_s=7 * 24 * 3600,
     ),
     # Qualitative / web-first types: the web is the first-success source.
     "earnings": DataTypeAuthority(

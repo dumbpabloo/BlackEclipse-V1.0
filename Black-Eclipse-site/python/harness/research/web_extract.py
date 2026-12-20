@@ -59,8 +59,8 @@ async def fetch(url: str, *, bridge: Any, timeout_s: float = 20.0, prefer: str =
     if not safe:
         return FetchResult(ok=False, url=url, error=f"url rejected: {reason}", status="ERROR")
     firecrawl_result: Optional[FetchResult] = None
-    if prefer == "firecrawl":
-        firecrawl_result = await _fetch_firecrawl(url, timeout_s=timeout_s)
+    if prefer in ("firecrawl", "firecrawl_self_hosted"):
+        firecrawl_result = await _fetch_firecrawl(url, bridge=bridge, timeout_s=timeout_s)
         if firecrawl_result is not None and firecrawl_result.ok:
             return firecrawl_result
     if bridge is None:
@@ -93,33 +93,34 @@ async def fetch(url: str, *, bridge: Any, timeout_s: float = 20.0, prefer: str =
     )
 
 
-async def _fetch_firecrawl(url: str, *, timeout_s: float) -> Optional[FetchResult]:
-    """Try the Firecrawl extraction backend. None when it isn't usable here."""
-    try:
-        from ..browser.providers.optional import FirecrawlProvider  # noqa: PLC0415
+async def _fetch_firecrawl(url: str, *, bridge: Any = None, timeout_s: float) -> Optional[FetchResult]:
+    """Try the FREE self-hosted Firecrawl v2 extraction backend via DataBridge.
 
-        provider = FirecrawlProvider()
-        if not provider.availability().get("available"):
-            return None
-        outcome = await provider.extract(url, timeout_s=timeout_s)
-    except Exception:  # noqa: BLE001 - a missing/failed backend falls back to the bridge
+    Strictly separated from paid Firecrawl Cloud / Alexandria. Returns None when
+    the bridge or self-hosted endpoint is not configured so `fetch()` falls back
+    cleanly to the built-in `web_fetch`.
+    """
+    if bridge is None:
         return None
-    if not outcome.get("ok"):
-        # The backend was reachable but could not extract: report it honestly so
-        # the caller can decide whether to try the bridge next.
-        return FetchResult(
-            ok=False, url=url, status=outcome.get("status", "UNAVAILABLE"),
-            error=outcome.get("error") or "firecrawl extraction produced no text",
-            extraction="firecrawl",
+    try:
+        outcome = await bridge.fetch(
+            "firecrawl_self_hosted_scrape",
+            {"url": url, "formats": ["markdown"]},
         )
+    except Exception:  # noqa: BLE001 - a missing/failed backend falls back to web_fetch
+        return None
+    if not isinstance(outcome, dict) or outcome.get("status") != "OK":
+        return None
     text = str(outcome.get("text") or "")
+    if not text.strip():
+        return None
     return FetchResult(
-        ok=bool(text.strip()),
-        url=outcome.get("url") or url,
+        ok=True,
+        url=str(outcome.get("url") or url),
         text=text[:MAX_RAW_CHARS],
         title=outcome.get("title"),
         status="OK",
-        extraction="firecrawl",
+        extraction="firecrawl_self_hosted",
         contentHash=content_hash(text),
         raw=outcome,
     )

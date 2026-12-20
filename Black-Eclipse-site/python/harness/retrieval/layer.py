@@ -40,6 +40,7 @@ from .contract import (
     SourceReference,
     RetrievalStatus,
 )
+from .alexandria import ALEXANDRIA_SOURCE, AlexandriaSource
 from .crypto import CryptoSource
 from .health import apply_breaker, build_health_index, rank_sources
 from .parallel import run_parallel
@@ -111,6 +112,7 @@ class FinancialRetrievalLayer:
             SEC_FILINGS: SecFilingsSource(bridge),
             WEB: WebResearchSource(bridge),
             CRYPTO: CryptoSource(bridge),
+            ALEXANDRIA_SOURCE: AlexandriaSource(bridge),
         }
         # Operator-declared MCP data tools (Milestone 6) join the SAME source
         # registry, so the planner can select/compare them side-by-side. A
