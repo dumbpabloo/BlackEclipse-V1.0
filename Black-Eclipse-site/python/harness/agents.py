@@ -70,6 +70,7 @@ from .decisions.tools import DECISION_TOOLS
 # `finance_guardrails/bootstrap.py` on the SAME registry; imported as the ONE
 # canonical list so the allowlist cannot drift.
 from .finance_guardrails.tools import FINANCE_GUARDRAIL_TOOLS
+from .research.firecrawl_tools import FIRECRAWL_TOOLS
 # The broker-connectivity tools (`broker_*`, read-only reads + `order_review` +
 # `order_submit`). Registered by `trade/bootstrap.py` on the SAME registry;
 # imported as the ONE canonical list. `order_submit` is authorized ONLY by an
@@ -278,6 +279,7 @@ WEB_RESEARCH_TOOLS = [
     "claim_verify",
     "citation_extract",
     "citation_validate",
+    *FIRECRAWL_TOOLS,
     "research_status",
     "research_graph",
     "research_cancel",

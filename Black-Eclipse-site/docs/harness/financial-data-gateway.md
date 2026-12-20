@@ -127,6 +127,9 @@ A provider absent from the registry is not routable.
 
 - `python/tests/test_provider_gateway.py` — registry, rate limits + layer
   integration, crypto source + routing, and the gateway agent tools.
+- `python/tests/test_alexandria_integration.py` — Firecrawl Alexandria adapter,
+  free-first routing, EODHD global symbol mapping, credit budget guards, and
+  point-in-time enforcement. See [`firecrawl-alexandria.md`](./firecrawl-alexandria.md).
 - `python/tests/test_retrieval*.py` — the underlying layer (contract, planner,
   scenarios, health, conflicts, cache, validation).
 - `src/lib/harness/data-bridge/data-bridge-gateway.test.ts` — the `crypto_market_data` and

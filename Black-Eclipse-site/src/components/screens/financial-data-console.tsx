@@ -80,6 +80,32 @@ function stateOf(p: ProviderRow): ProviderState {
   return "connected";
 }
 
+function CostBadge({ p }: { p: ProviderRow }) {
+  const tier = p.rateLimit?.costTier;
+  if (p.id === "ALEXANDRIA" || tier === "paid") {
+    return (
+      <span className="inline-flex items-center rounded-full border border-violet-400/30 bg-violet-400/10 px-2 py-0.5 text-[10px] text-violet-300">
+        {p.id === "ALEXANDRIA" ? "paid · credits" : "paid"}
+      </span>
+    );
+  }
+  if (p.id === "FIRECRAWL_SELF_HOSTED") {
+    return (
+      <span className="inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] text-emerald-300">
+        free · self-hosted
+      </span>
+    );
+  }
+  if (tier === "free") {
+    return (
+      <span className="inline-flex items-center rounded-full border border-white/10 px-2 py-0.5 text-[10px] text-muted-foreground">
+        free
+      </span>
+    );
+  }
+  return null;
+}
+
 function StateBadge({ p }: { p: ProviderRow }) {
   const state = stateOf(p);
   if (state === "declared") {
@@ -247,6 +273,7 @@ function ProviderCard({ p }: { p: ProviderRow }) {
             {p.capabilities.length > 6 ? ` +${p.capabilities.length - 6}` : ""}
           </span>
         </span>
+        <CostBadge p={p} />
         <StateBadge p={p} />
       </button>
 
