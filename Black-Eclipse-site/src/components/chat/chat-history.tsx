@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, ArrowDown, Clock, Code, Cpu, Pencil, RotateCcw, Check, X, Copy, ThumbsUp, ThumbsDown, SquarePen, GitBranch, MessageSquareText } from '@/lib/icons';
 import { detectQuantResearchIntent } from '@/lib/chat/quant-intent';
@@ -125,7 +125,7 @@ const NEAR_BOTTOM_PX = 96;
  * involves quantitative research, backtesting, modeling, or Python analysis.
  * Never shown for normal financial conversations.
  */
-function QuantNotebookCta({
+const QuantNotebookCta = memo(function QuantNotebookCta({
   assistantContent,
   userPrompt,
   toolNames,
@@ -135,8 +135,13 @@ function QuantNotebookCta({
   toolNames?: string[];
 }) {
   const notebook = useNotebook();
+  const toolKey = toolNames?.join('\0') ?? '';
+  const intent = useMemo(
+    () => detectQuantResearchIntent(assistantContent, userPrompt, toolNames),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [assistantContent, userPrompt, toolKey],
+  );
   if (!notebook || !notebook.chatId) return null;
-  const intent = detectQuantResearchIntent(assistantContent, userPrompt, toolNames);
   if (!intent.isQuantResearch) return null;
 
   const handleOpen = () => {
@@ -158,7 +163,7 @@ function QuantNotebookCta({
       <span>Open in Notebook</span>
     </button>
   );
-}
+});
 
 const LONG_USER_MESSAGE_CHARS = 2_000;
 const USER_MESSAGE_PREVIEW_CHARS = 800;

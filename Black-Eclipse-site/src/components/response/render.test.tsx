@@ -613,7 +613,8 @@ describe('markdown integration (chat surface)', () => {
   it('still renders an ordinary code fence as code', () => {
     const out = html(<Markdown content={'```js\nconst x = 1;\n```'} />);
     expect(out).toContain('<pre');
-    expect(out).toContain('const x = 1;');
+    // Syntax highlighting splits tokens into spans, so compare the text content.
+    expect(out.replace(/<[^>]+>/g, '')).toContain('const x = 1;');
   });
 
   it('renders an eclipse-response fence embedded in prose', () => {
