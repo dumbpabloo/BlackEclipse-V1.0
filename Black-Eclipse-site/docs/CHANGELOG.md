@@ -6,6 +6,13 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-19
 
+- **refactor(settings): land tabbed Settings panels (Broker connections, Connections, Alerts, MCP servers, Investor Eye, Data & Storage, News).**
+  Merged `feat/settings-tabs` (7 commits): `trading-settings.tsx`, `connections-settings.tsx`, `alert-notifications-settings.tsx`,
+  `mcp-settings.tsx` and `news-settings-panel.tsx` now use tab bars, and the hub sections moved into `settings-hub-sections.tsx`
+  (`DataHubSection`, `InvestorEyeHubSection`, `NewsHubSection`) so `settings.tsx` renders `<ChartsDataConnectionsPanel />` alongside them.
+  docs updated: `docs/CHANGELOG.md`, `docs/changelog/2026-12.md`.
+
+
 - **fix(charts/qa): complete the 8 new drawing tools' renderer/hit-test wiring and green the CHANGELOG/size/line-ending guards.** `src/lib/chart/drawings/renderer.ts` now draws, anchors, and hit-tests `extended-line`, `info-line`, `price-range`, `date-range`, `callout`, `price-label`, `anchored-vwap`, and `pitchfork` (previously registered in tools/manager only, so they rendered nothing and had 0 anchors). Updated `render.test.tsx` code-fence assertion to compare rendered text (syntax highlighting splits tokens into spans), rotated CHANGELOG to the 7-section window (archived 2026-12-12/11; folded a stray out-of-order 2026-12-19 block back in), added an out-of-order refusal to `scripts/rotate-changelog.js`, normalized `docs/changelog/2026-12.md` to LF, and re-pinned `charts-screen.tsx` 1455→1633 in `size-budget.test.ts`. docs updated: `docs/CHANGELOG.md`, `docs/changelog/2026-12.md`. no contract/architecture change.
 
 - **fix(chat): removed the empty-state composer hint row** (`/ commands @ mention ! shell Drop files to attach`) from `src/components/chat/empty-state.tsx`. no doc change — UI-only copy/layout removal, no contract/architecture/setup change.

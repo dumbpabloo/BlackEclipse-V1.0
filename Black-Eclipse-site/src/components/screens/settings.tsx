@@ -15,9 +15,9 @@ import { confirmDialog } from "@/lib/ui/confirm-dialog";
 import { notifyLlmConfigChanged } from "@/lib/agent/llm-config-events";
 import {
   Cog, Bot, Globe2, Newspaper, Palette, Database,
-  Trash2, RotateCcw, Check, Activity, ShieldCheck,
+  Check, Activity, ShieldCheck,
   ChevronRight, Cpu,
-  CircleDashed, RefreshCcw, Boxes, PanelLeft, Eye as EyeIcon,
+  RefreshCcw, Boxes, PanelLeft, Eye as EyeIcon,
   Loader2, Search, AlertCircle, Volume2, BarChart3, Download,
   GitBranch, Plug, Handshake, ChatsCircle, Wallet, UsersThree,
 } from "@/lib/icons";
@@ -54,8 +54,6 @@ const AnalyticsSettingsPanel = dynamic(() => import("./analytics-settings").then
 const SidebarSettingsPanel = dynamic(() => import("./sidebar-settings").then((m) => m.SidebarSettingsPanel), { ssr: false, loading: PanelFallback });
 const DataSourcesPanel = dynamic(() => import("./data-sources-panel").then((m) => m.DataSourcesPanel), { ssr: false, loading: PanelFallback });
 const ChartsDataConnectionsPanel = dynamic(() => import("./charts-data-connections").then((m) => m.ChartsDataConnectionsPanel), { ssr: false, loading: PanelFallback });
-const SetupDangerZone = dynamic(() => import("./setup-danger-zone").then((m) => m.SetupDangerZone), { ssr: false, loading: PanelFallback });
-const FeaturePacksSettings = dynamic(() => import("@/components/settings/feature-packs-settings").then((m) => m.FeaturePacksSettings), { ssr: false, loading: PanelFallback });
 const FinancialDataConsole = dynamic(() => import("./financial-data-console").then((m) => m.FinancialDataConsole), { ssr: false, loading: PanelFallback });
 const MCPSettingsPanel = dynamic(() => import("./mcp-settings").then((m) => m.MCPSettingsPanel), { ssr: false, loading: PanelFallback });
 const SecuritySettingsPanel = dynamic(() => import("./security-settings").then((m) => m.SecuritySettingsPanel), { ssr: false, loading: PanelFallback });
@@ -68,14 +66,12 @@ const RiskAiSettingsPanel = dynamic(() => import("./risk-ai-settings").then((m) 
 const SoundSettingsPanel = dynamic(() => import("./sound-settings").then((m) => m.SoundSettingsPanel), { ssr: false, loading: PanelFallback });
 const VoiceSettingsPanel = dynamic(() => import("./voice-settings").then((m) => m.VoiceSettingsPanel), { ssr: false, loading: PanelFallback });
 const ProviderRegistry = dynamic(() => import("./provider-registry-panel").then((m) => m.ProviderRegistry), { ssr: false, loading: PanelFallback });
-const InvestorEyeFeatureMap = dynamic(() => import("./provider-registry-panel").then((m) => m.InvestorEyeFeatureMap), { ssr: false, loading: PanelFallback });
-const InvestorEyeSources = dynamic(() => import("./provider-registry-panel").then((m) => m.InvestorEyeSources), { ssr: false, loading: PanelFallback });
-const InvestorEyeKeyProviders = dynamic(() => import("./provider-registry-panel").then((m) => m.InvestorEyeKeyProviders), { ssr: false, loading: PanelFallback });
 const AIProviderSettings = dynamic(() => import("./ai-provider-settings").then((m) => m.AIProviderSettings), { ssr: false, loading: PanelFallback });
 const AgentsSettingsPanel = dynamic(() => import("@/components/settings/agents-settings").then((m) => m.AgentsSettingsPanel), { ssr: false, loading: PanelFallback });
 const PersonaSettingsPanel = dynamic(() => import("@/components/settings/personas-settings").then((m) => m.PersonaSettingsPanel), { ssr: false, loading: PanelFallback });
-const NewsFeedsPanel = dynamic(() => import("./news-feeds-panel").then((m) => m.NewsFeedsPanel), { ssr: false, loading: PanelFallback });
-const NewsSettingsPanel = dynamic(() => import("./news-settings-panel").then((m) => m.NewsSettingsPanel), { ssr: false, loading: PanelFallback });
+const NewsHubSection = dynamic(() => import("./settings-hub-sections").then((m) => m.NewsHubSection), { ssr: false, loading: PanelFallback });
+const DataHubSection = dynamic(() => import("./settings-hub-sections").then((m) => m.DataHubSection), { ssr: false, loading: PanelFallback });
+const InvestorEyeHubSection = dynamic(() => import("./settings-hub-sections").then((m) => m.InvestorEyeHubSection), { ssr: false, loading: PanelFallback });
 const SearchRetrievalSettings = dynamic(() => import("./search-retrieval-settings").then((m) => m.SearchRetrievalSettings), { ssr: false, loading: PanelFallback });
 const UpdatesSettingsPanel = dynamic(() => import("./updates-settings").then((m) => m.UpdatesSettingsPanel), { ssr: false, loading: PanelFallback });
 
@@ -621,7 +617,7 @@ export function Settings({
     { id: "git", label: "Git", desc: "Plan, commit & push", icon: GitBranch, group: "System", terms: ["git", "commit", "push", "branch", "stage", "diff", "version control", "repo"] },
     { id: "security", label: "Security", desc: "Approvals, capabilities & audit", icon: ShieldCheck, group: "System", terms: ["security", "approvals", "permissions", "capabilities", "audit", "floor", "policy", "network", "secrets", "sandbox", "gateway"] },
     { id: "money-guardrails", label: "Money Guardrails", desc: "Scam, impaired, crisis & limits", icon: Wallet, group: "System", terms: ["money", "guardrails", "scam", "coercion", "fraud", "impaired", "crisis", "panic", "pause", "spend", "limit", "velocity", "transfer", "withdraw", "payment", "confirm"] },
-    { id: "trading", label: "Broker connection", desc: "MetaTrader 5 broker & execution", icon: Handshake, group: "System", terms: ["trading", "broker", "connection", "mt5", "metatrader", "forex", "cfd", "account", "positions", "orders", "live", "demo", "arm", "kill", "sync", "fills"] },
+    { id: "trading", label: "Broker connection", desc: "Broker connections & execution", icon: Handshake, group: "System", terms: ["trading", "broker", "connection", "brokerage", "exchange", "mt4", "mt5", "metatrader", "forex", "cfd", "crypto", "equities", "account", "positions", "orders", "live", "demo", "arm", "kill", "sync", "fills"] },
     { id: "risk", label: "Risk & AI", desc: "Not advice, agent limits & acknowledgment", icon: ShieldCheck, group: "System", terms: ["risk", "disclaimer", "advice", "ai", "agent", "acknowledgement", "terms", "legal", "responsibility", "trading", "loss"] },
     { id: "system", label: "System", desc: "Health & integrations", icon: Cpu, group: "System", terms: ["system", "health", "database", "jdds", "integrations", "status", "diagnostics"] },
     { id: "updates", label: "Updates", desc: "Update Eclipse & release channel", icon: Download, group: "System", terms: ["update", "updates", "upgrade", "version", "release", "install", "restart", "check", "channel", "stable", "beta", "what's new", "changelog"] },
@@ -916,33 +912,7 @@ export function Settings({
                   description="The sources behind the Investor Eye world-state map, and a map of which provider powers each feature. Providers are configured in their own sections — tap a chip to jump there."
                 />
 
-                <SubSection
-                  icon={EyeIcon}
-                  title="What powers each feature"
-                  description="Which provider backs each Investor Eye capability, and whether it is ready. Tap a chip to jump to its home section."
-                >
-                  <InvestorEyeFeatureMap />
-                </SubSection>
-
-                <div className="mt-6">
-                  <SubSection
-                    icon={Plug}
-                    title="Event sources"
-                    description="The keyless world-state feeds behind the map — no configuration required."
-                  >
-                    <InvestorEyeSources />
-                  </SubSection>
-                </div>
-
-                <div className="mt-6">
-                  <SubSection
-                    icon={Plug}
-                    title="Live vessel positions (optional)"
-                    description="AISStream adds a short live AIS sample near the tracked chokepoints. Add a free key here; it is stored in the encrypted vault and used only by the Investor Eye maritime layer."
-                  >
-                    <InvestorEyeKeyProviders />
-                  </SubSection>
-                </div>
+                <InvestorEyeHubSection />
               </div>
             )}
 
@@ -1129,21 +1099,15 @@ export function Settings({
                   title="News"
                   description="How news looks and reaches you — card layout on the News tab, pop-ups, desktop notifications and sound for high-impact stories — plus the RSS feeds and news APIs that power the bulletin and sentiment."
                 />
-                <NewsSettingsPanel />
-                <div className="mt-4">
-                  <NewsFeedsPanel
-                    feeds={feeds}
-                    saving={saving}
-                    onSave={(next) => {
-                      setFeeds(next);
-                      void persist({ newsFeeds: next });
-                    }}
-                  />
-                </div>
-
-                <div className="mt-4">
-                  <ProviderRegistry home="news" title="News providers" />
-                </div>
+                <NewsHubSection
+                  feeds={feeds}
+                  saving={saving}
+                  onSaveFeeds={(next) => {
+                    setFeeds(next);
+                    void persist({ newsFeeds: next });
+                  }}
+                  initialTab={initialAnchor === "news-notifications" ? "alerts" : "reading"}
+                />
               </div>
             )}
 
@@ -1156,27 +1120,7 @@ export function Settings({
                   title="Data & Storage"
                   description="Add optional components, and clear locally stored chats, watchlists, or portfolio data from this device."
                 />
-                <Panel className="p-5 md:p-6">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <Button variant="outline" size="sm" className="cursor-pointer justify-start rounded-xl" onClick={() => clearStorage(["chats_guest"], "all chats")}>
-                      <Trash2 className="w-4 h-4 mr-1" /> Clear Chats
-                    </Button>
-                    <Button variant="outline" size="sm" className="cursor-pointer justify-start rounded-xl" onClick={() => clearStorage(["watchlist_guest"], "your watchlist")}>
-                      <Trash2 className="w-4 h-4 mr-1" /> Clear Watchlist
-                    </Button>
-                    <Button variant="outline" size="sm" className="cursor-pointer justify-start rounded-xl" onClick={() => clearStorage(["portfolio_tx_guest", "portfolio_alerts_guest"], "your portfolio")}>
-                      <Trash2 className="w-4 h-4 mr-1" /> Clear Portfolio
-                    </Button>
-                    <Button variant="outline" size="sm" className="cursor-pointer justify-start rounded-xl text-rose-400 hover:text-rose-300 hover:border-rose-500/40 hover:bg-rose-500/10" onClick={() => clearStorage(["chats_guest", "watchlist_guest", "portfolio_tx_guest", "portfolio_alerts_guest"], "all local data")}>
-                      <RotateCcw className="w-4 h-4 mr-1" /> Reset All Local Data
-                    </Button>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground mt-4 flex items-center gap-1.5">
-                    <CircleDashed className="w-3 h-3" /> Cleared data is removed from this browser only.
-                  </p>
-                </Panel>
-                <FeaturePacksSettings />
-                <SetupDangerZone />
+                <DataHubSection onClear={clearStorage} />
               </div>
             )}
 
