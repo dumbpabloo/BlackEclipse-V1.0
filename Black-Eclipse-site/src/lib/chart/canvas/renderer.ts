@@ -32,6 +32,7 @@ import { timeToX, type DrawingFrame } from './drawings';
 import { shapePolygon } from '@/lib/chart/drawings/shape-geometry';
 import { buildRenkoBars } from './renko';
 import { columnForBucket, type FootprintFeed } from './footprint';
+import { formatFootprintValue } from './footprint-layout';
 import type { CanvasTheme } from './theme';
 import type { ToolRenderOutput } from '@/lib/chart/tools/types';
 import { listLayers, listPaneLayers, type LayerContext, type SurfaceHelpers } from './registry';
@@ -83,6 +84,20 @@ export interface RenderInput {
   toolPanes?: Map<string, ToolRenderOutput>;
   /** Built-in orderflow surface data (profile, TPO, depth heatmap, bubbles, liquidations). */
   surfaces?: ChartSurfaces;
+  /** Device pixel ratio, used for the footprint legibility gate. */
+  dpr?: number;
+  /** Footprint rendering options (display mode, shading, imbalance rule). */
+  footprintOptions?: FootprintRenderOptions;
+}
+
+export interface FootprintRenderOptions {
+  mode?: 'split' | 'stacked' | 'delta';
+  /** 2..8 shading steps (default 4). */
+  shadingSteps?: number;
+  /** Percentage advantage for an imbalance mark (default 10). */
+  imbalanceRatio?: number;
+  /** Absolute volume floor for an imbalance mark (default 0). */
+  imbalanceMinVolume?: number;
 }
 
 export interface RenderResult {
@@ -614,6 +629,11 @@ function barTimestamp(bar: PriceBar): number {
     : Date.parse(`${bar.date}T00:00:00Z`);
 }
 
+function formatFootprintDelta(delta: number): string {
+  const sign = delta > 0 ? '+' : delta < 0 ? '-' : '';
+  return `${sign}${formatFootprintValue(Math.abs(delta))}`;
+}
+
 function drawDrawings(
   ctx: CanvasRenderingContext2D,
   input: RenderInput,
@@ -1028,6 +1048,23 @@ function drawLegend(
     drawText(ctx, 'Vol', x, y, input.theme.textDim, 'left');
     x += ctx.measureText('Vol').width + 3;
     drawText(ctx, formatCompact(bar.volume), x, y, input.theme.textDim, 'left');
+    x += ctx.measureText(formatCompact(bar.volume)).width + 8;
+  }
+
+  // Footprint bars carry a bid/ask readout so the orderflow numbers are visible
+  // without hovering the cluster itself.
+  if (input.showFootprint && input.footprint) {
+    const column = columnForBucket(input.footprint, barTime(bar, index));
+    if (column) {
+      const delta = column.delta;
+      const deltaColor = delta > 0 ? input.theme.up : delta < 0 ? input.theme.down : input.theme.textDim;
+      drawText(ctx, 'Δ', x, y, input.theme.textDim, 'left');
+      x += ctx.measureText('Δ').width + 3;
+      drawText(ctx, formatFootprintDelta(delta), x, y, deltaColor, 'left');
+      x += ctx.measureText(formatFootprintDelta(delta)).width + 8;
+      setFont(ctx, input.theme, 9, 400);
+      drawText(ctx, `B ${formatFootprintValue(column.buy)} · S ${formatFootprintValue(column.sell)}`, x, y, input.theme.textDim, 'left');
+    }
   }
 }
 

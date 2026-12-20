@@ -4,6 +4,12 @@
 
 import type { PriceBar } from '@/lib/chart/types';
 import { analyzeFootprintLevels, columnForBucket, DEFAULT_FOOTPRINT_OPTIONS, type FootprintFeed } from './footprint';
+import {
+  footprintColumnWidth,
+  footprintTextPlan,
+  formatFootprintValue,
+  type FootprintDisplayMode,
+} from './footprint-layout';
 import { buildCandleVolumeProfile } from './volume-profile';
 import type { LayerContext } from './registry';
 import type { DepthGrid } from '@/lib/orderflow/depth-map';
@@ -96,6 +102,13 @@ export function renderFootprintSurface(c: LayerContext): void {
   const { bars, theme, spacing } = input;
   const { drawText, setFont, crisp, formatCompact, barTime } = helpers;
   const fpOptions = { ...DEFAULT_FOOTPRINT_OPTIONS, ...(feed.options ?? {}) };
+  const display = (input.footprintOptions ?? {}) as {
+    mode?: FootprintDisplayMode;
+    shadingSteps?: number;
+    imbalanceRatio?: number;
+    imbalanceMinVolume?: number;
+  };
+  const mode: FootprintDisplayMode = display.mode ?? 'split';
 
   const pairs: Array<{ index: number; column: NonNullable<ReturnType<typeof columnForBucket>> }> = [];
   for (let i = range.first; i <= range.last; i += 1) {
@@ -108,9 +121,10 @@ export function renderFootprintSurface(c: LayerContext): void {
   }
   if (pairs.length === 0) return;
 
-  const columnWidth = Math.max(2, spacing - 3);
+  const columnWidth = footprintColumnWidth(spacing);
   const half = columnWidth / 2;
-  const wantText = columnWidth >= 44;
+  const textPlan = footprintTextPlan(columnWidth, input.dpr ?? 1);
+  const wantText = textPlan.showText;
   const coalescePx = wantText ? 10.5 : 5.5;
   type CoalescedRow = {
     y: number; buy: number; sell: number; isPoc: boolean;
@@ -164,21 +178,49 @@ export function renderFootprintSurface(c: LayerContext): void {
       const buyWidth = row.buy > 0 ? Math.max(1, Math.min(1, row.buy / scaleMax) * (half - 1)) : 0;
       const sellImbalance = row.sellImbalance;
       const buyImbalance = row.buyImbalance;
-      if (row.sell > 0) {
-        ctx.globalAlpha = sellImbalance ? 0.88 : 0.55;
-        ctx.fillStyle = theme.down;
-        ctx.fillRect(
-          Math.round(left + half - 1 - sellWidth), Math.round(row.y - rowHeight / 2),
-          Math.max(1, Math.round(sellWidth)), Math.max(1, Math.round(rowHeight))
-        );
-      }
-      if (row.buy > 0) {
-        ctx.globalAlpha = buyImbalance ? 0.88 : 0.55;
-        ctx.fillStyle = theme.up;
-        ctx.fillRect(
-          Math.round(right - half + 1), Math.round(row.y - rowHeight / 2),
-          Math.max(1, Math.round(buyWidth)), Math.max(1, Math.round(rowHeight))
-        );
+      const top = Math.round(row.y - rowHeight / 2);
+      const hPx = Math.max(1, Math.round(rowHeight));
+      if (mode === 'stacked') {
+        // One column: sells grow from the row's bottom half, buys from the top.
+        const halfH = Math.max(1, Math.floor(hPx / 2));
+        const stackedSell = row.sell > 0 ? Math.max(1, Math.min(1, row.sell / scaleMax) * (columnWidth - 1)) : 0;
+        const stackedBuy = row.buy > 0 ? Math.max(1, Math.min(1, row.buy / scaleMax) * (columnWidth - 1)) : 0;
+        if (row.sell > 0) {
+          ctx.globalAlpha = sellImbalance ? 0.88 : 0.55;
+          ctx.fillStyle = theme.down;
+          ctx.fillRect(Math.round(left), top + halfH, Math.max(1, Math.round(stackedSell)), halfH);
+        }
+        if (row.buy > 0) {
+          ctx.globalAlpha = buyImbalance ? 0.88 : 0.55;
+          ctx.fillStyle = theme.up;
+          ctx.fillRect(Math.round(left), top, Math.max(1, Math.round(stackedBuy)), halfH);
+        }
+      } else if (mode === 'delta') {
+        const delta = row.buy - row.sell;
+        const w = delta !== 0 ? Math.max(1, Math.round((Math.abs(delta) / scaleMax) * (columnWidth - 1))) : 0;
+        if (w > 0) {
+          ctx.globalAlpha = 0.72;
+          ctx.fillStyle = delta >= 0 ? theme.up : theme.down;
+          ctx.fillRect(Math.round(delta >= 0 ? left : right - w), top, w, hPx);
+        }
+      } else {
+        // split-bar: bid and ask in their own halves.
+        if (row.sell > 0) {
+          ctx.globalAlpha = sellImbalance ? 0.88 : 0.55;
+          ctx.fillStyle = theme.down;
+          ctx.fillRect(
+            Math.round(left + half - 1 - sellWidth), top,
+            Math.max(1, Math.round(sellWidth)), hPx
+          );
+        }
+        if (row.buy > 0) {
+          ctx.globalAlpha = buyImbalance ? 0.88 : 0.55;
+          ctx.fillStyle = theme.up;
+          ctx.fillRect(
+            Math.round(right - half + 1), top,
+            Math.max(1, Math.round(buyWidth)), hPx
+          );
+        }
       }
       if (row.isPoc) {
         ctx.globalAlpha = 0.9;
@@ -200,10 +242,25 @@ export function renderFootprintSurface(c: LayerContext): void {
       }
       ctx.globalAlpha = 1;
       if (wantText) {
-        setFont(ctx, theme, 7.5, sellImbalance ? 700 : 500);
-        drawText(ctx, formatCompact(row.sell), x - 2, row.y, sellImbalance ? theme.text : theme.textDim, 'right');
-        setFont(ctx, theme, 7.5, buyImbalance ? 700 : 500);
-        drawText(ctx, formatCompact(row.buy), x + 2, row.y, buyImbalance ? theme.text : theme.textDim, 'left');
+        const fontSize = Math.max(6.5, Math.min(8, textPlan.fontPx || 7.5));
+        if (mode === 'delta') {
+          const delta = row.buy - row.sell;
+          const sign = delta > 0 ? '+' : '';
+          setFont(ctx, theme, fontSize, 600);
+          drawText(ctx, sign + formatFootprintValue(delta), x + 2, row.y, theme.textDim, 'left');
+        } else if (mode === 'stacked') {
+          setFont(ctx, theme, fontSize, 600);
+          drawText(ctx, formatFootprintValue(row.buy + row.sell), right, row.y, theme.textDim, 'right');
+        } else if (textPlan.twoSided) {
+          setFont(ctx, theme, fontSize, sellImbalance ? 700 : 500);
+          drawText(ctx, formatFootprintValue(row.sell), x - 2, row.y, sellImbalance ? theme.text : theme.textDim, 'right');
+          setFont(ctx, theme, fontSize, buyImbalance ? 700 : 500);
+          drawText(ctx, formatFootprintValue(row.buy), x + 2, row.y, buyImbalance ? theme.text : theme.textDim, 'left');
+        } else {
+          setFont(ctx, theme, fontSize, 600);
+          const dominantBuy = row.buy >= row.sell;
+          drawText(ctx, formatFootprintValue(row.buy + row.sell), right - 1, row.y, dominantBuy ? theme.up : theme.down, 'right');
+        }
       }
     }
     if (wantText && fpOptions.showDelta && rows.length > 0) {
