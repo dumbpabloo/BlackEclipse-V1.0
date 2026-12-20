@@ -544,7 +544,11 @@ def register_ml_tools(registry: Any) -> list[str]:
              "title": {"type": "string"}, "modelFamily": {"type": "string"},
              "hyperparameters": {"type": "object"}, "selection": {"type": "object"},
              "split": {"type": "object"}, "seed": {"type": "integer"},
-             "calibration": {"type": "string", "enum": ["none", "platt", "isotonic"]},
+             "calibration": {"type": "string", "enum": ["none", "platt", "isotonic", "temperature"]},
+             "classWeight": {"type": "string", "enum": ["none", "balanced"]},
+             "sequence": {"type": "object", "properties": {"lookback": {"type": "integer"}, "stride": {"type": "integer"}}},
+             "computeShap": {"type": "boolean"},
+             "scale": {"type": "boolean"},
              "registerModel": {"type": "boolean"}, "background": {"type": "boolean"},
              "name": {"type": "string"}, "owner": {"type": "string"}},
              "required": ["datasetId", "datasetVersion", "modelFamily"]}, 900_000, long_running=True)
@@ -568,9 +572,10 @@ def register_ml_tools(registry: Any) -> list[str]:
              "datasetId": {"type": "string"}, "datasetVersion": {"type": "string"},
              "modelFamily": {"type": "string"}, "grid": {"type": "object"},
              "maxTrials": {"type": "integer"}, "maxSeconds": {"type": "number"},
+             "strategy": {"type": "string", "enum": ["grid", "random", "optuna_tpe"]},
              "selection": {"type": "object"}, "split": {"type": "object"},
              "seed": {"type": "integer"}, "scale": {"type": "boolean"},
-             "calibration": {"type": "string", "enum": ["none", "platt", "isotonic"]},
+             "calibration": {"type": "string", "enum": ["none", "platt", "isotonic", "temperature"]},
              "owner": {"type": "string"}, "background": {"type": "boolean"}},
              "required": ["datasetId", "datasetVersion", "modelFamily"]},
          900_000, long_running=True)
@@ -580,6 +585,8 @@ def register_ml_tools(registry: Any) -> list[str]:
          "validated on different folds are refused rather than averaged.",
          ml_create_ensemble, {"type": "object", "properties": {
              "name": {"type": "string"},
+             "rule": {"type": "string", "enum": ["mean", "weighted", "stacking"]},
+             "weights": {"type": "array", "items": {"type": "number"}},
              "members": {"type": "array", "items": {"type": "object"}},
              "owner": {"type": "string"}}, "required": ["members"]}, 120_000)
     _def("ml_build_training_corpus", "Turn one dataset version into an instruction/answer "

@@ -84,6 +84,68 @@ def _fit_isotonic(scores: np.ndarray, y: np.ndarray) -> dict[str, Any]:
     return {"points": points}
 
 
+def _fit_temperature(proba: np.ndarray, y: np.ndarray) -> dict[str, Any]:
+    """Fit a single positive temperature T minimizing multiclass NLL on log(p)/T."""
+    P = np.clip(np.asarray(proba, dtype=float), _EPS, 1.0)
+    log_p = np.log(P)
+    yi = y.astype(int)
+    n = P.shape[0]
+    best_t = 1.0
+    best_nll = float("inf")
+    for t in np.geomspace(0.1, 10.0, 61):
+        z = log_p / t
+        z -= z.max(axis=1, keepdims=True)
+        e = np.exp(z)
+        q = e / e.sum(axis=1, keepdims=True)
+        nll = -float(np.mean(np.log(np.clip(q[np.arange(n), yi], _EPS, 1.0))))
+        if nll < best_nll:
+            best_nll = nll
+            best_t = float(t)
+    return {"temperature": best_t}
+
+
+def fit_temperature_calibration(
+    proba_matrix: np.ndarray,
+    y: np.ndarray,
+    *,
+    min_rows: int = 50,
+) -> Optional[dict[str, Any]]:
+    """Fit multiclass temperature scaling on an (N, K) OOF probability matrix."""
+    P = np.asarray(proba_matrix, dtype=float)
+    yv = np.asarray(y, dtype=float)
+    if P.ndim != 2 or P.shape[1] < 2 or P.shape[0] != yv.size or P.shape[0] < min_rows:
+        return None
+    valid = np.isfinite(yv) & np.isfinite(P).all(axis=1)
+    P, yv = P[valid], yv[valid]
+    if P.shape[0] < min_rows or np.unique(yv).size < 2:
+        return None
+    params = _fit_temperature(P, yv)
+    scaled = apply_temperature_calibration(params, P)
+    yi = yv.astype(int)
+    n = P.shape[0]
+    ll_before = -float(np.mean(np.log(np.clip(P[np.arange(n), yi], _EPS, 1.0))))
+    ll_after = -float(np.mean(np.log(np.clip(scaled[np.arange(n), yi], _EPS, 1.0))))
+    return {
+        "method": "temperature",
+        "fittedOn": "out-of-fold",
+        "rows": int(n),
+        "nClasses": int(P.shape[1]),
+        **params,
+        "logLossBefore": ll_before,
+        "logLossAfter": ll_after,
+    }
+
+
+def apply_temperature_calibration(state: dict[str, Any], proba_matrix: np.ndarray) -> np.ndarray:
+    """Apply fitted scalar temperature scaling to an (N, K) probability matrix."""
+    P = np.clip(np.asarray(proba_matrix, dtype=float), _EPS, 1.0)
+    t = max(1e-3, float(state.get("temperature", 1.0)))
+    z = np.log(P) / t
+    z -= z.max(axis=1, keepdims=True)
+    e = np.exp(z)
+    return e / e.sum(axis=1, keepdims=True)
+
+
 def fit_calibration(
     probabilities: np.ndarray,
     y: np.ndarray,
@@ -144,4 +206,7 @@ def apply_calibration(state: dict[str, Any], probabilities: np.ndarray) -> np.nd
     return p
 
 
-__all__ = ["apply_calibration", "fit_calibration"]
+__all__ = [
+    "apply_calibration", "apply_temperature_calibration",
+    "fit_calibration", "fit_temperature_calibration",
+]

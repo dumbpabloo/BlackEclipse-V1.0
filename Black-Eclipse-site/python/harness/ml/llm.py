@@ -20,7 +20,7 @@ from typing import Any, Optional
 
 from .models import MODEL_UNAVAILABLE, MLError
 
-REQUIRED = ("torch", "transformers", "peft")
+REQUIRED = ("torch", "transformers", "peft", "datasets")
 MAX_STEPS = 2_000
 
 RUNTIME_SCRIPT = '''"""Fine-tune a LoRA adapter on the corpus next to this file.
@@ -59,22 +59,49 @@ def main() -> int:
     args = sys.argv[1:]
     base = args[args.index("--base") + 1] if "--base" in args else "Qwen/Qwen2.5-0.5B-Instruct"
     out = args[args.index("--out") + 1] if "--out" in args else "adapter"
+    epochs = int(args[args.index("--epochs") + 1]) if "--epochs" in args else 1
+    epochs = max(1, min(epochs, 10))
     tokenizer = AutoTokenizer.from_pretrained(base)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
     model = AutoModelForCausalLM.from_pretrained(base)
     model = get_peft_model(model, LoraConfig(
         r=16, lora_alpha=32, lora_dropout=0.05, task_type="CAUSAL_LM"))
 
-    def tokenize(batch):
-        return tokenizer(batch["text"], truncation=True, max_length=512)
+    def load_pairs(path: str):
+        rows = []
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                item = json.loads(line)
+                msgs = item.get("messages") or []
+                prompt_parts = [m["content"] for m in msgs if m.get("role") != "assistant"]
+                answer_parts = [m["content"] for m in msgs if m.get("role") == "assistant"]
+                rows.append({
+                    "prompt": "\\n".join(prompt_parts) + "\\n",
+                    "answer": "\\n".join(answer_parts),
+                })
+        return Dataset.from_list(rows)
 
-    data = load("corpus.jsonl").map(tokenize, batched=True, remove_columns=["text"])
+    def tokenize(row):
+        # Mask prompt tokens with -100 so loss trains on assistant answers only.
+        prompt_ids = tokenizer(row["prompt"], add_special_tokens=True, truncation=True, max_length=384)["input_ids"]
+        answer_ids = tokenizer(row["answer"], add_special_tokens=False, truncation=True, max_length=128)["input_ids"]
+        eos = [tokenizer.eos_token_id] if tokenizer.eos_token_id is not None else []
+        input_ids = (prompt_ids + answer_ids + eos)[:512]
+        labels = ([-100] * len(prompt_ids) + answer_ids + eos)[:512]
+        attention_mask = [1] * len(input_ids)
+        return {"input_ids": input_ids, "labels": labels, "attention_mask": attention_mask}
+
+    data = load_pairs("corpus.jsonl").map(tokenize, remove_columns=["prompt", "answer"])
     Trainer(
         model=model,
-        args=TrainingArguments(output_dir=out, num_train_epochs=1,
+        args=TrainingArguments(output_dir=out, num_train_epochs=epochs,
                                per_device_train_batch_size=1,
                                learning_rate=2e-4, logging_steps=10, save_strategy="no"),
         train_dataset=data,
-        data_collator=DataCollatorForLanguageModeling(tokenizer, mlm=False),
     ).train()
     model.save_pretrained(out)
     tokenizer.save_pretrained(out)

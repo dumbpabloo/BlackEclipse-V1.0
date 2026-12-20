@@ -73,4 +73,49 @@ def plan_trials(
     return sample_configs(space, max(1, int(n_trials)), seed), True
 
 
-__all__ = ["DEFAULT_SPACES", "MAX_TRIALS", "expand_grid", "plan_trials", "sample_configs"]
+def optuna_suggest_config(trial: Any, space: dict[str, Any]) -> dict[str, Any]:
+    """Translate a declarative search space into one Optuna trial config.
+
+    Supports list/categorical choices (``[a, b, c]``) as well as bounded numeric
+    specs: ``{"type": "int"|"float", "low": ..., "high": ..., "log": bool}``.
+    """
+    cfg: dict[str, Any] = {}
+    for key in sorted(space):
+        spec = space[key]
+        if isinstance(spec, dict) and spec.get("type") in ("int", "float"):
+            low = spec["low"]
+            high = spec["high"]
+            log = bool(spec.get("log", False))
+            if spec["type"] == "int":
+                cfg[key] = int(trial.suggest_int(key, int(low), int(high), log=log))
+            else:
+                cfg[key] = float(trial.suggest_float(key, float(low), float(high), log=log))
+        elif isinstance(spec, (list, tuple)):
+            if not spec:
+                raise MLError("INVALID_INPUT", f"grid parameter {key!r} has no values", 422)
+            cfg[key] = trial.suggest_categorical(key, list(spec))
+        else:
+            cfg[key] = spec
+    return cfg
+
+
+def create_optuna_study(*, direction: str = "maximize", seed: int = 42) -> Any:
+    """Build a seeded Optuna TPE study, or raise MODEL_UNAVAILABLE honestly."""
+    try:
+        import optuna  # noqa: PLC0415
+    except Exception as exc:  # noqa: BLE001
+        raise MLError(
+            "MODEL_UNAVAILABLE",
+            f"optuna_tpe search requires 'optuna' which is not installed ({exc}). "
+            "Use strategy='grid' or 'random', or install python/requirements-quant-ml.txt.",
+            503,
+        ) from None
+    optuna.logging.set_verbosity(optuna.logging.WARNING)
+    sampler = optuna.samplers.TPESampler(seed=int(seed))
+    return optuna.create_study(direction=direction, sampler=sampler)
+
+
+__all__ = [
+    "DEFAULT_SPACES", "MAX_TRIALS", "create_optuna_study",
+    "expand_grid", "optuna_suggest_config", "plan_trials", "sample_configs",
+]
