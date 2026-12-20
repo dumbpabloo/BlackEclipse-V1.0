@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSseTerminalScanner, TERMINAL_RUN_STATUSES } from "./sse-terminal";
+import { createSseTerminalScanner, finalFromTerminalFrame, TERMINAL_RUN_STATUSES } from "./sse-terminal";
 
 describe("createSseTerminalScanner", () => {
   it("finds a run.failed frame split across chunks and extracts the Python-wrapped error", () => {
@@ -34,5 +34,19 @@ describe("createSseTerminalScanner", () => {
     expect(TERMINAL_RUN_STATUSES.has("failed")).toBe(true);
     expect(TERMINAL_RUN_STATUSES.has("completed")).toBe(true);
     expect(TERMINAL_RUN_STATUSES.has("running")).toBe(false);
+  });
+
+  it("builds a client.final from the terminal frame when the summary fetch failed", () => {
+    // Smoke on kXBZuLl…: run completed in 23 s but the run-record fetch timed
+    // out under load; the relay must still settle the turn. `output` is omitted
+    // so the client keeps its streamed model.delta text.
+    const completed = finalFromTerminalFrame("run_1", { status: "completed" });
+    expect(completed).toEqual({ runId: "run_1", status: "completed" });
+    expect("output" in completed).toBe(false);
+    expect(finalFromTerminalFrame("run_2", { status: "failed", error: { code: "X", message: "boom" } })).toEqual({
+      runId: "run_2",
+      status: "failed",
+      error: { code: "X", message: "boom" },
+    });
   });
 });

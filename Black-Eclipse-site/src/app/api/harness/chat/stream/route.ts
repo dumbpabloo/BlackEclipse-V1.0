@@ -17,6 +17,7 @@ import { isOperatorRequest } from "@/lib/harness/clients/skills-client";
 import { newRunId } from "@/lib/harness/ids";
 import {
   createSseTerminalScanner,
+  finalFromTerminalFrame,
   TERMINAL_RUN_STATUSES,
   type TerminalFrame,
 } from "@/lib/harness/sse-terminal";
@@ -395,12 +396,17 @@ export async function POST(request: Request) {
           send("client.error", { message: "run not found after stream ended" });
         }
       } catch (err) {
-        // Metadata only. The answer (if any) was already streamed; the client
-        // prefers its assembled text over this notice.
+        // The summary fetch failed (timeout / runtime busy). The answer text was
+        // already streamed; when a terminal frame was seen, settle the turn from
+        // it instead of leaving the client with only an error notice.
         console.warn("[api/harness/chat/stream] final run fetch failed:", err);
-        send("client.error", {
-          message: "the run summary did not arrive in time; showing the streamed answer",
-        });
+        if (terminal) {
+          send("client.final", finalFromTerminalFrame(id, terminal));
+        } else {
+          send("client.error", {
+            message: "the run summary did not arrive in time; showing the streamed answer",
+          });
+        }
       } finally {
         send("stream.end", {});
         controller.close();
