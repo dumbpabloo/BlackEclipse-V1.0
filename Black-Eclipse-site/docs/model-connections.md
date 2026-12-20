@@ -258,6 +258,15 @@ entitlement/credit refusal (`NOT_ENTITLED`) instead points at the provider's pag
 and repeats the provider's reason, because rotating the key cannot fix it.
 Advanced fields (base URL, model) are collapsed and only shown on request.
 
+The Model Control Center's Usage pane also shows **Allowance left** per
+provider. The runtime never scrapes a vendor billing console: a provider that
+exposes no quota signal is reported as **Not reported** with `remaining: null`
+and `limit: null` (never a fabricated number); a disabled provider is **Off**.
+The rows come from `GET /api/harness/model-runtime/usage` → `quotas`
+(`ModelRuntime.quota_status()`). Cross-provider fallback follows
+`HARNESS_MODEL_FALLBACK`, requires a credential for the fallback provider and
+passes the declared-quality guard; same-provider fallbacks always come first.
+
 Choosing **Custom / other** reveals the named-connection fields: connection
 name, required base URL, auth style (Bearer / x-api-key / api-key / custom
 header+prefix), optional model. Settings lists every named connection with

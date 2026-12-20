@@ -44,6 +44,18 @@ function main() {
   const cutoff = marks[KEEP].start;
   const head = text.slice(0, cutoff);
   const archived = marks.slice(KEEP);
+  // A stray section filed below older ones (out-of-order append) would be
+  // archived even though it is newer than the window's oldest kept section —
+  // the archive-contiguity guard then fails. Refuse and ask for a reorder.
+  const oldestKept = marks[KEEP - 1].date;
+  const misordered = archived.filter((s) => s.date > oldestKept);
+  if (misordered.length > 0) {
+    console.error(
+      `rotate-changelog: out-of-order section(s) below the window: ${misordered.map((s) => s.date).join(", ")} ` +
+        `(oldest kept is ${oldestKept}). Move them into their dated slot in docs/CHANGELOG.md first.`,
+    );
+    process.exit(1);
+  }
   const byMonth = new Map();
   for (const section of archived) {
     const month = section.date.slice(0, 7);
