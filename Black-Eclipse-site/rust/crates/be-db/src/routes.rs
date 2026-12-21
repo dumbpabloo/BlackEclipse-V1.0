@@ -136,7 +136,6 @@ pub fn build_db_router_with_aliases(db: JddsDb, include_aliases: bool) -> Router
 
     if include_aliases {
         router = router
-            .route("/api/markets", get(list_markets))
             .route("/api/quote/{symbol}", get(get_quote))
             .route("/api/indices", get(list_indices))
             .route("/api/stocks", get(list_stocks))

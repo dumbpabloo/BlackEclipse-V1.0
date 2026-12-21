@@ -77,15 +77,21 @@ function rustPatternToRegex(pattern) {
 }
 
 function matchesRule(rule, pattern, catchAll) {
-  const prefix = rule.prefix;
-  const excluded = (rule.exclude || []).some((ex) => {
-    if (ex.endsWith("/*")) {
-      const base = ex.slice(0, -2);
+  const matchesPath = (p) => {
+    if (p.includes("*")) {
+      const a = p.split("/");
+      const b = pattern.split("/");
+      return a.length === b.length && a.every((seg, i) => seg === "*" || seg === b[i]);
+    }
+    if (p.endsWith("/*")) {
+      const base = p.slice(0, -2);
       return pattern === base || pattern.startsWith(`${base}/`);
     }
-    return pattern === ex;
-  });
+    return pattern === p;
+  };
+  const excluded = (rule.exclude || []).some(matchesPath);
   if (excluded) return false;
+  const prefix = rule.prefix;
   if (catchAll) return pattern === prefix || pattern.startsWith(`${prefix}/`);
   return pattern === prefix || pattern.startsWith(`${prefix}/`);
 }
@@ -96,11 +102,22 @@ function main() {
   const native = rustNativePatterns();
   const nativeRegex = native.map((p) => ({ pattern: p, regex: rustPatternToRegex(p) }));
 
-  const files = walk(API_ROOT).filter((f) => f.endsWith(`${path.sep}route.ts`) || f.endsWith("/route.ts"));
-  const routes = files.map(nextRoutePattern);
+  const files = walk(API_ROOT).filter(
+    (f) =>
+      (f.endsWith(`${path.sep}route.ts`) || f.endsWith("/route.ts")) &&
+      // Transitional compatibility catch-all that replays these parity rules
+      // while the Next server still runs; not a route to port.
+      !f.endsWith(`${path.sep}api${path.sep}[...path]${path.sep}route.ts`),
+  );
+  const routes = files.map((file) => {
+    const parsed = nextRoutePattern(file);
+    return { ...parsed, file: path.relative(ROOT, file).replace(/\\/g, "/") };
+  });
 
   const byGroup = new Map();
   const uncovered = [];
+  const coveredRoutes = [];
+  const coveredFiles = [];
   let covered = 0;
 
   for (const route of routes) {
@@ -118,6 +135,8 @@ function main() {
     group.total += 1;
     if (status) {
       covered += 1;
+      coveredRoutes.push(route.pattern + (route.catchAll ? "/*" : ""));
+      coveredFiles.push(route.file);
       group.rus += 1;
     } else {
       uncovered.push(route.pattern + (route.catchAll ? "/*" : ""));
@@ -143,7 +162,7 @@ function main() {
   if (process.argv.includes("--json")) {
     console.log(
       JSON.stringify(
-        { total, covered, pct: Number(pct), nativePatterns: native, rules: rules.length, remaining, uncovered },
+        { total, covered, pct: Number(pct), nativePatterns: native, rules: rules.length, remaining, uncovered, coveredRoutes, coveredFiles },
         null,
         2,
       ),
