@@ -28,7 +28,12 @@ import logging
 import time
 from typing import Any, Optional
 
-from .checkpoint_io import dedupe_tool_messages, restore_messages, serialize_run_messages
+from .checkpoint_io import (
+    MAX_CHECKPOINT_MESSAGES,
+    dedupe_tool_messages,
+    restore_messages,
+    serialize_run_messages,
+)
 from .migrations import Migration, MigrationRunner
 from .persistence import now_iso
 
@@ -105,6 +110,9 @@ def bound_checkpoint_payload(payload: dict[str, Any]) -> dict[str, Any]:
     allow = out.get("allowlist")
     if isinstance(allow, list):
         out["allowlist"] = allow[:MAX_CHECKPOINT_ALLOWLIST]
+    messages = out.get("messages")
+    if isinstance(messages, list):
+        out["messages"] = messages[-MAX_CHECKPOINT_MESSAGES:]
     return out
 
 

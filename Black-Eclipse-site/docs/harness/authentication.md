@@ -1,7 +1,7 @@
 ---
 title: Authentication & multi-user mode
 status: Current
-last-verified: 2026-11-15
+last-verified: 2026-12-21
 ---
 
 # Authentication & multi-user mode
@@ -69,8 +69,12 @@ login/setup endpoints exist only for an operator who explicitly enables auth for
 a non-loopback deployment.
 
 Sessions are opaque server-side ids stored in `.black-eclipse/auth.db` (gitignored,
-never JDdS, never committed). The cookie carries only the signed id — `HttpOnly`,
-`SameSite=Lax`, and `Secure` whenever the request is not loopback.
+never JDdS, never committed). The Python auth router
+(`python/harness/routers/auth.py`) now owns the `/api/auth/*` handlers behind the
+Rust front-door parity rule; it writes the same scrypt password hashes and
+server-side session rows as the former Next handlers. The cookie carries only the
+signed JWT session id — `HttpOnly`, `SameSite=Lax`, and `Secure` whenever the
+request is not loopback.
 
 ## Tenancy
 
@@ -96,6 +100,9 @@ combination is exactly the documented `npm run start` local mode.
 | `POST /api/auth/setup` | First-run: create the first account (refused once one exists) |
 | `POST /api/auth/login` | `{username, password}` → sets the session cookie |
 | `POST /api/auth/logout` | Clears the cookie + deletes the session |
+
+These handlers live in `python/harness/routers/auth.py` (mounted at `/auth/*` in
+FastAPI and forwarded from the Rust front door by the `/api/auth` parity rule).
 
 The UI is `src/app/login/page.tsx`: it shows **setup** when no account exists and
 **login** otherwise, then returns the user to where they were going.

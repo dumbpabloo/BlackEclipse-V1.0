@@ -7,6 +7,7 @@ surface-candidate path.
 
 from __future__ import annotations
 
+import os
 from dataclasses import fields
 from typing import Any, Optional
 
@@ -196,6 +197,30 @@ async def start_session(
     This is an explicit operator action. It never activates the winner; the
     response is evidence for the existing surface-candidate path.
     """
+    # Front-door compatibility: the browser never sees provider vault keys, so a
+    # live Prompt Lab session with `useStoredModel` asks the runtime to resolve
+    # its scorer/optimizer models from the runtime's environment (the Rust front
+    # door exports vault keys to the sidecar at startup).
+    if body.get("useStoredModel"):
+        provider = str(body.get("provider") or "opencode-go")
+        model = str(body.get("model") or "deepseek-v4.1-flash")
+        base_url = str(body.get("baseUrl") or "https://opencode.ai/inference/go/openai/v1")
+        key_var = "OPENCODE_API_KEY" if provider == "opencode" else "OPENCODE_GO_API_KEY"
+        api_key = (os.environ.get(key_var) or "").strip()
+        if not api_key:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{key_var} is not configured in the provider vault",
+            )
+        settings = {
+            "provider": provider,
+            "model": model,
+            "baseUrl": base_url,
+            "apiKey": api_key,
+        }
+        body["scorerModel"] = {**settings, "temperature": 0.0}
+        body["optimizerModel"] = {**settings, "temperature": 1.0}
+
     target = _target(dict(body.get("target") or {}))
     if target.protected:
         raise HTTPException(status_code=422, detail="the target is protected")

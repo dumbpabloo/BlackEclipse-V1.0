@@ -115,6 +115,7 @@ def register_research_report(
     citations: Iterable[Any] = (),
     conflicts: Iterable[Any] = (),
     coverage: Optional[dict[str, Any]] = None,
+    report: Optional[dict[str, Any]] = None,
     owner_id: str = "local",
     max_evidence: int = 40,
 ) -> Optional[Any]:
@@ -135,11 +136,18 @@ def register_research_report(
     if not evidence_list and not claim_list:
         return None
     try:
-        report = _render_research_report(
+        appendix = _render_research_report(
             research_id=research_id, question=question, snapshot_id=snapshot_id,
             evidence=evidence_list, claims=claim_list, citations=list(citations or []),
             conflicts=list(conflicts or []), coverage=coverage, max_evidence=max_evidence,
         )
+        report_markdown = ""
+        if isinstance(report, dict):
+            validation = report.get("validation") if isinstance(report.get("validation"), dict) else {}
+            cached = validation.get("markdown") if isinstance(validation, dict) else None
+            if isinstance(cached, str) and cached.strip():
+                report_markdown = cached.strip()
+        content = (report_markdown + "\n\n---\n\n" + appendix) if report_markdown else appendix
         statuses: dict[str, int] = {}
         for claim in claim_list:
             key = str(_attr(claim, "status") or "UNKNOWN")
@@ -155,9 +163,13 @@ def register_research_report(
             "citationCount": len(list(citations or [])),
             "conflictCount": len(list(conflicts or [])),
             "coverageStatus": coverage.get("status") if isinstance(coverage, dict) else None,
+            "reportId": (report or {}).get("reportId") if isinstance(report, dict) else None,
+            "reportContentHash": (report or {}).get("contentHash") if isinstance(report, dict) else None,
+            "reportGeneratedBy": (report or {}).get("generatedBy") if isinstance(report, dict) else None,
         }
+        report_hash = ((report or {}).get("contentHash") if isinstance(report, dict) else None) or ""
         return service.register_bytes(
-            report.encode("utf-8"),
+            content.encode("utf-8"),
             name=f"research-report-{research_id[:8]}.md",
             owner_id=owner_id,
             description=f"Evidence report for research run {research_id}",
@@ -166,7 +178,7 @@ def register_research_report(
             source_tool="research",
             run_id=research_id,
             tags=["research", "evidence"],
-            idempotency_key=f"research:{research_id}:{snapshot_id or 'latest'}",
+            idempotency_key=f"research:{research_id}:{snapshot_id or 'latest'}:{report_hash}",
             metadata=metadata,
         )
     except Exception:  # noqa: BLE001 - registration must never fail the run

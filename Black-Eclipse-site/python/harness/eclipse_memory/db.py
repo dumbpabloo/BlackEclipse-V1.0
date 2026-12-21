@@ -57,6 +57,22 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4()}"
 
 
+def _row_version(row: Any) -> Optional[int]:
+    """Read `version` from either a sqlite3.Row or a plain tuple row."""
+    value: Any = None
+    try:
+        value = row["version"]
+    except (TypeError, KeyError, IndexError):
+        try:
+            value = row[0]
+        except (TypeError, IndexError):
+            return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 class EclipseMemoryDb:
     """Owns the connection and the schema lifecycle. Do not open two of these
     against the same file from different components — use the one instance the
@@ -100,8 +116,9 @@ class EclipseMemoryDb:
         )
         self._db.commit()
         applied = {
-            row["version"]
+            version
             for row in self._db.execute("SELECT version FROM SchemaMigration").fetchall()
+            if (version := _row_version(row)) is not None
         }
         for version, statements in MIGRATIONS:
             if version in applied:
@@ -122,10 +139,11 @@ class EclipseMemoryDb:
 
     def migration_status(self) -> dict[str, Any]:
         applied = [
-            row["version"]
+            version
             for row in self._db.execute(
                 "SELECT version FROM SchemaMigration ORDER BY version"
             ).fetchall()
+            if (version := _row_version(row)) is not None
         ]
         return {
             "path": self.path,

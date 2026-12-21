@@ -792,6 +792,14 @@ class ArtifactService:
         for root in self._allowed_roots():
             if str(root.resolve()) == storage_real:
                 continue
+            # A workspace root's `.black-eclipse/artifacts` IS the storage root:
+            # discovering it would re-import stored artifacts into themselves and
+            # race the reconciler's directory cleanup (WinError 3 log spam).
+            try:
+                if str((root / ".black-eclipse" / "artifacts").resolve()) == storage_real:
+                    continue
+            except OSError:
+                pass
             roots.append(root)
         return roots
 

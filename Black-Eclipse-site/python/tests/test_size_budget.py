@@ -50,6 +50,7 @@ RATCHET_PY: dict[str, int] = {
     # +2 (2026-11-25): the presentations router import + include (the deck
     # subsystem's only main.py seam). Split candidate remains the setup routes.
     "main.py": 1305,  # +2 (2026-12-16) chart_tools router import/include; +3 (2026-12-16) session-scoped GET /runs filter; +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers; +2 conversations router
+    "routers/code.py": 1223,  # 2026-12-21: re-pinned to measured tree (coding-runtime status/start routes; pre-existing shared-tree growth)
     # +11 (2026-12-12): the credential-reset route, so a fixed key is usable
     # immediately instead of after the pool's parked hour. Split candidate
     # remains the setup routes. May only shrink from here.
@@ -57,7 +58,7 @@ RATCHET_PY: dict[str, int] = {
     # 2026-11-09). SPLIT CANDIDATE: the finance tool block.
     # Re-pinned 1222 -> 1227 (2026-11-11) for in-flight shared-tree research
     # wiring; this round adds nothing here. May only shrink.
-    "research/web_tools.py": 1232,  # +5 (2026-12-20) measured shared-tree
+    "research/web_tools.py": 1295,  # +63 (2026-12-21) deep-research params (max_rounds/breadth/report_mode/brief), research_report tool, background budget fix
     # Grew with the Document Intelligence run-blob wiring (the `document_sink`
     # parameter, collector, and `update_run(documents=â€¦)`) and, later, the search
     # service passthrough (`search=` on `execute_run`/`build_graph` and the

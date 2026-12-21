@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -51,6 +52,10 @@ class _WorkspaceState:
             from ..fs.watch import WorkspaceWatcher  # noqa: PLC0415
 
             self.watcher = WorkspaceWatcher(self._ws(), recursive=True, index=None)
+            # The runtime drives poll_once() itself; start the native OS watch
+            # explicitly so it does not fall back to a full tree snapshot every
+            # 2s (which burned CPU/GIL on a large checkout and stalled /health).
+            self.watcher.ensure_native()
             self.thread = threading.Thread(target=self._loop, name="eclipse-intel-watch", daemon=True)
             self.thread.start()
         except Exception:  # noqa: BLE001 - a watcher is best-effort
@@ -125,6 +130,9 @@ class CodeIntelRuntime:
         self.lsp = LSPManager(providers=providers, on_event=on_event)
         self._states: dict[str, _WorkspaceState] = {}
         self._lock = threading.RLock()
+        self._status_cache: Optional[dict[str, Any]] = None
+        self._status_cache_at = 0.0
+        self._status_lock = threading.Lock()
         self._enabled = bool(self.config.enabled)
 
     def set_enabled(self, enabled: bool) -> None:
@@ -221,28 +229,44 @@ class CodeIntelRuntime:
         return {"status": "ok", **state.index.status(), "update": stats.to_dict()}
 
     def status(self) -> dict[str, Any]:
-        with self._lock:
+        # `/health` polls this on every probe. Counting references over a large
+        # code index takes hundreds of ms; without a cache, concurrent probes
+        # each queued behind the runtime lock and exhausted the AnyIO thread
+        # pool (health timeouts, 503s, high CPU). Cache the report briefly and
+        # compute it outside the state lock.
+        now = time.monotonic()
+        if self._status_cache is not None and now - self._status_cache_at < 30.0:
+            return self._status_cache
+        with self._status_lock:
+            now = time.monotonic()
+            if self._status_cache is not None and now - self._status_cache_at < 30.0:
+                return self._status_cache
+            with self._lock:
+                items = list(self._states.items())
             states = {
                 key: {"root": str(s.root), "projectId": s.project_id,
                       "indexing": s.is_indexing(), **s.index.status()}
-                for key, s in self._states.items()
+                for key, s in items
             }
-        from .treesitter import available_grammars, tree_sitter_available  # noqa: PLC0415
+            from .treesitter import available_grammars, tree_sitter_available  # noqa: PLC0415
 
-        return {
-            "enabled": self._enabled,
-            # Round 3 / W4 (ADR-H287): publish the engine that answers. The
-            # symbol outline falls back to the stdlib extractor when
-            # tree-sitter is absent, and a reader must be able to tell.
-            "treeSitter": {
-                "available": tree_sitter_available(),
-                "grammars": available_grammars(),
-            },
-            "config": self.config.to_dict(),
-            "lsp": self.lsp.health_check(),
-            "supportedLanguages": self.lsp.supported_languages(),
-            "workspaces": states,
-        }
+            result = {
+                "enabled": self._enabled,
+                # Round 3 / W4 (ADR-H287): publish the engine that answers. The
+                # symbol outline falls back to the stdlib extractor when
+                # tree-sitter is absent, and a reader must be able to tell.
+                "treeSitter": {
+                    "available": tree_sitter_available(),
+                    "grammars": available_grammars(),
+                },
+                "config": self.config.to_dict(),
+                "lsp": self.lsp.health_check(),
+                "supportedLanguages": self.lsp.supported_languages(),
+                "workspaces": states,
+            }
+            self._status_cache = result
+            self._status_cache_at = time.monotonic()
+            return result
 
     def start_language_servers(self, workspace: ResolvedWorkspace) -> list[dict[str, Any]]:
         manager = self.manager_for(workspace)

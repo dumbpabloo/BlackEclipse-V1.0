@@ -54,6 +54,12 @@ def code_intel_project(_: bool = Depends(require_operator)) -> dict[str, Any]:
     return {"success": True, "project": manager.detect_project(), "structure": manager.get_project_structure()}
 
 
+@router.post("/code/intel")
+def code_intel_index_alias(force: bool = False, _: bool = Depends(require_operator)) -> dict[str, Any]:
+    """POST /code/intel — alias for /code/intel/index (Next front-door parity)."""
+    return code_intel_index(force=force, _=_)
+
+
 @router.post("/code/intel/index")
 def code_intel_index(force: bool = False, _: bool = Depends(require_operator)) -> dict[str, Any]:
     """Index (or re-index) the server-resolved workspace. Idempotent and incremental."""

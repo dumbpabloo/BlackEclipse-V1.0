@@ -142,21 +142,25 @@ async def response_schema_prompt_block(data_bridge: Any) -> str:
         return ""
     import time as _time  # noqa: PLC0415
 
-    cache_key = str(getattr(data_bridge, "base_url", None) or id(data_bridge))
+    base_url = getattr(data_bridge, "base_url", None)
+    cache_key = str(base_url) if base_url else ""
     now = _time.monotonic()
-    cached = _SCHEMA_CACHE.get(cache_key)
+    cached = _SCHEMA_CACHE.get(cache_key) if cache_key else None
     if cached is not None and cached[0] > now:
         return cached[1]
     try:
         payload = await data_bridge.fetch("response_contract", {"op": "schema"})
     except Exception:  # noqa: BLE001 - a digest must never break the run
-        _SCHEMA_CACHE[cache_key] = (now + _SCHEMA_MISS_TTL_S, "")
+        if cache_key:
+            _SCHEMA_CACHE[cache_key] = (now + _SCHEMA_MISS_TTL_S, "")
         return ""
     if not isinstance(payload, dict) or payload.get("status") != "OK":
-        _SCHEMA_CACHE[cache_key] = (now + _SCHEMA_MISS_TTL_S, "")
+        if cache_key:
+            _SCHEMA_CACHE[cache_key] = (now + _SCHEMA_MISS_TTL_S, "")
         return ""
     rendered = _fmt_schema_prompt(payload)
-    _SCHEMA_CACHE[cache_key] = (now + _SCHEMA_HIT_TTL_S, rendered)
+    if cache_key:
+        _SCHEMA_CACHE[cache_key] = (now + _SCHEMA_HIT_TTL_S, rendered)
     return rendered
 
 

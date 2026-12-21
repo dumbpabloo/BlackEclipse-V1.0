@@ -16,10 +16,12 @@ from langchain_core.messages import (
     messages_to_dict,
 )
 
-# A checkpoint payload is a bounded reference, not a second trace. Serialized
-# messages are capped so a pathological run cannot bloat the checkpoint table.
-MAX_CHECKPOINT_MESSAGES = 60
-MAX_CHECKPOINT_MESSAGE_CHARS = 12_000
+# A checkpoint payload is a bounded reference, not a second trace. The full
+# conversation already lives once in RunMessage; keep only a small tail here
+# for legacy fallback resume. The old 60 x 12k bound let a long-lived install
+# grow RunCheckpoint past 7 GB (tens of thousands of checkpoints per run).
+MAX_CHECKPOINT_MESSAGES = 4
+MAX_CHECKPOINT_MESSAGE_CHARS = 2_000
 
 # The durable message log (RunMessage) is a cursor, not a bounded tail. It keeps
 # the WHOLE conversation so a long run resumes with its early evidence intact;
