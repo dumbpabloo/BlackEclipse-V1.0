@@ -15,7 +15,23 @@ from harness.chart_tools.python_runner import (
 )
 from harness.chart_tools.service import ChartToolService
 from harness.chart_tools.store import ChartToolStore
+from harness.code import sandbox as sandbox_mod
+from harness.code.execution import interpreter_path
 from harness.persistence import AgentMemoryStore
+
+
+def _has_analysis_runner() -> bool:
+    """These execution tests need the vendored analysis sandbox interpreter."""
+    try:
+        sandbox_mod.select_backend()
+    except sandbox_mod.SandboxUnavailable:
+        return False
+    return bool(interpreter_path())
+
+
+requires_analysis_runner = pytest.mark.skipif(
+    not _has_analysis_runner(), reason="sandbox/interpreter unavailable",
+)
 
 
 def _sample_bars(n: int = 80) -> list[dict]:
@@ -90,6 +106,7 @@ def test_flagship_models_validate(model):
     assert errors == []
 
 
+@requires_analysis_runner
 @pytest.mark.parametrize("model", MODEL_EXAMPLES, ids=[m["slug"] for m in MODEL_EXAMPLES])
 def test_flagship_models_execute_in_sandbox(model):
     bars = _sample_bars(100)
@@ -109,6 +126,7 @@ def test_flagship_models_execute_in_sandbox(model):
     assert res.get("overlay") or res.get("panes") or res.get("monitor")
 
 
+@requires_analysis_runner
 def test_run_python_model_and_cache(tmp_path):
     clear_model_cache()
     bars = _sample_bars(80)

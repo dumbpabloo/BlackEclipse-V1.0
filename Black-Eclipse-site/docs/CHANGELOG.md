@@ -4,6 +4,12 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 â€” one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-21
+
+- **test(python): skip optional ML/SHAP and sandbox-interpreter assertions when those extras are absent.** 
+  The Windows Python suite installs only the runtime lock, so the new `test_ml_improvements.py` cases failed without the optional `optuna`/`shap` extras and `test_chart_python_runner.py` execution tests failed without the vendored analysis interpreter. Optuna/shap-dependent checks now skip or assert the honest `None`/unavailable path, and the chart-runner execution tests skip like the other analysis-runner tests when the sandbox interpreter is not provisioned.
+  no doc change - test-only optional-dependency skip fixes; runtime contracts unchanged.
+
 ## 2026-12-20
 
 - **fix(audit): restore `ensure_state_dir` in `code/project_state.py` and re-pin the harness size budget.**
