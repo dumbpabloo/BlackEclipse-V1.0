@@ -34,7 +34,7 @@ use serde_json::json;
 /// A rule only lands here after confirming the Next route is a pure passthrough
 /// (or has an explicit `exact`/`strip` + `prepend` rewrite). Groups with custom
 /// payload assembly (`/api/harness`, `/api/evolution`, `/api/bots`,
-/// `/api/evaluations`, ...) stay on fallback until individually ported.
+/// `/api/journal/trades`, ...) stay on fallback until individually ported.
 #[derive(Debug, Clone, serde::Deserialize)]
 struct RouteRule {
     prefix: String,
@@ -75,6 +75,14 @@ fn rule_excluded(rule: &RouteRule, path: &str) -> bool {
     rule.exclude.iter().any(|ex| {
         if let Some(prefix) = ex.strip_suffix("/*") {
             path == prefix || path.starts_with(&format!("{prefix}/"))
+        } else if ex.contains('*') {
+            let pattern: Vec<&str> = ex.split('/').collect();
+            let actual: Vec<&str> = path.split('/').collect();
+            pattern.len() == actual.len()
+                && pattern
+                    .iter()
+                    .zip(actual.iter())
+                    .all(|(p, a)| *p == "*" || p == a)
         } else {
             path == ex
         }
@@ -92,13 +100,27 @@ pub fn is_python_route(path: &str) -> bool {
     matching_rule(path).is_some()
 }
 
+/// Resolve the Python upstream path for a proxied request. Most rules are pure
+/// path rewrites; the bare `/api/portfolio` collection maps by method to the
+/// Python `list`/`create` endpoints (matching the retired Next wrapper).
+fn python_proxy_target<'a>(method: &str, path: &'a str) -> Result<Cow<'a, str>, ()> {
+    if path == "/api/portfolio" {
+        return match method {
+            "GET" => Ok(Cow::Borrowed("/portfolio/list")),
+            "POST" => Ok(Cow::Borrowed("/portfolio/create")),
+            _ => Err(()),
+        };
+    }
+    Ok(python_upstream_path(path))
+}
+
 /// Rewrite a frontend `/api/*` path to the exact path mounted on Python FastAPI:
 /// - `/api/ml/*`   -> `/ml/v1/*`
 /// - `/api/advisory` (bare) -> `/advisory/decisions`
 /// - `/api/canvas` (bare) -> `/canvas/artifacts`
 /// - `/api/agent-presets/*` -> `/agents/*`
 /// - all other verified prefixes -> strip leading `/api`
-pub fn python_upstream_path(path: &str) -> Cow<'_, str> {
+fn python_upstream_path(path: &str) -> Cow<'_, str> {
     let Some(rule) = matching_rule(path) else {
         return Cow::Borrowed(path.strip_prefix("/api").unwrap_or(path));
     };
@@ -234,12 +256,230 @@ async fn health_handler(State(state): State<ProxyState>) -> impl IntoResponse {
 }
 
 async fn proxy_handler(State(state): State<ProxyState>, req: Request) -> Response {
+    let mut response = proxy_dispatch(State(state), req).await;
+    apply_security_headers(&mut response);
+    response
+}
+
+/// Baseline response headers matching `next.config.ts` so the Rust front door
+/// is indistinguishable to the browser during cutover.
+fn apply_security_headers(resp: &mut Response) {
+    let headers = resp.headers_mut();
+    headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    headers.insert("x-frame-options", HeaderValue::from_static("SAMEORIGIN"));
+    headers.insert(
+        "referrer-policy",
+        HeaderValue::from_static("strict-origin-when-cross-origin"),
+    );
+    headers.insert(
+        "permissions-policy",
+        HeaderValue::from_static("camera=(self), microphone=(self), geolocation=()"),
+    );
+    if std::env::var("NODE_ENV").ok().as_deref() != Some("development") {
+        headers.insert(
+            "strict-transport-security",
+            HeaderValue::from_static("max-age=31536000"),
+        );
+    }
+}
+
+const MAX_API_BODY_BYTES: usize = 40_000_000;
+
+fn is_public_path(path: &str) -> bool {
+    const PUBLIC_PREFIXES: [&str; 6] = [
+        "/login",
+        "/api/auth/",
+        "/api/channels/webhook/",
+        "/api/webhooks/",
+        "/figure",
+        "/offline",
+    ];
+    PUBLIC_PREFIXES
+        .iter()
+        .any(|prefix| path == *prefix || path.starts_with(prefix))
+}
+
+fn request_host(headers: &HeaderMap) -> String {
+    let trust_proxy = std::env::var("BE_TRUST_PROXY")
+        .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"))
+        .unwrap_or(false);
+    if trust_proxy {
+        if let Some(forwarded) = headers.get("x-forwarded-host").and_then(|v| v.to_str().ok()) {
+            if let Some(first) = forwarded.split(',').next().map(str::trim).filter(|s| !s.is_empty()) {
+                return first.to_string();
+            }
+        }
+    }
+    headers
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_string()
+}
+
+fn origin_host(headers: &HeaderMap) -> Option<String> {
+    let origin = headers.get(header::ORIGIN)?.to_str().ok()?.trim();
+    if origin.is_empty() || origin == "null" {
+        return None;
+    }
+    let after_scheme = origin.split_once("://").map(|(_, rest)| rest)?;
+    let host = after_scheme.split('/').next().unwrap_or(after_scheme).trim();
+    (!host.is_empty()).then(|| host.to_string())
+}
+
+fn hostname_of(raw: &str) -> String {
+    let s = raw.trim().to_ascii_lowercase();
+    if s.starts_with('[') {
+        if let Some(close) = s.find(']') {
+            return s[..=close].to_string();
+        }
+        return s.trim_matches(|c| c == '[' || c == ']').to_string();
+    }
+    s.split(':').next().unwrap_or("").to_string()
+}
+
+fn normalize_host(raw: &str) -> String {
+    let s = raw.trim().to_ascii_lowercase();
+    let name = hostname_of(&s);
+    if matches!(name.as_str(), "localhost" | "127.0.0.1" | "[::1]" | "::1" | "blackeclipse") {
+        let port = if s.starts_with('[') {
+            s.split_once(']')
+                .and_then(|(_, rest)| rest.strip_prefix(':'))
+                .unwrap_or("")
+        } else if s.matches(':').count() == 1 {
+            s.split_once(':').map(|(_, p)| p).unwrap_or("")
+        } else {
+            ""
+        };
+        return format!("loopback:{port}");
+    }
+    s
+}
+
+fn is_local_host(raw: &str) -> bool {
+    matches!(
+        hostname_of(raw).as_str(),
+        "localhost" | "127.0.0.1" | "[::1]" | "::1" | "blackeclipse"
+    )
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn check_mutation_allowed(
+    headers: &HeaderMap,
+    cron_secret: Option<&str>,
+) -> Result<(), &'static str> {
+    if let Some(secret) = cron_secret.filter(|s| {
+        let t = s.trim();
+        !t.is_empty() && t != "change-me-to-a-random-secret"
+    }) {
+        let bearer = headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .unwrap_or("");
+        let api_key = headers
+            .get("x-api-key")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        if constant_time_eq(bearer.as_bytes(), secret.as_bytes())
+            || constant_time_eq(api_key.as_bytes(), secret.as_bytes())
+        {
+            return Ok(());
+        }
+    }
+
+    let host = request_host(headers);
+    if let Some(origin) = origin_host(headers) {
+        if normalize_host(&origin) == normalize_host(&host) {
+            return Ok(());
+        }
+        return Err("Cross-origin requests are not allowed");
+    }
+    if is_local_host(&host) {
+        return Ok(());
+    }
+    Err("Set CRON_SECRET and send it as 'Authorization: Bearer <secret>' for programmatic access")
+}
+
+fn guard_api_request(method: &axum::http::Method, path: &str, headers: &HeaderMap) -> Option<Response> {
+    if !path.starts_with("/api/") || is_public_path(path) {
+        return None;
+    }
+    if headers
+        .get("sec-fetch-site")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.eq_ignore_ascii_case("cross-site"))
+        .unwrap_or(false)
+    {
+        return Some(
+            (
+                StatusCode::FORBIDDEN,
+                Json(json!({
+                    "error": "Cross-site API requests are not allowed",
+                    "code": "CROSS_SITE_BLOCKED",
+                })),
+            )
+                .into_response(),
+        );
+    }
+    if let Some(len) = headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<usize>().ok())
+    {
+        if len > MAX_API_BODY_BYTES {
+            return Some(
+                (
+                    StatusCode::PAYLOAD_TOO_LARGE,
+                    Json(json!({
+                        "error": "Request body is too large",
+                        "code": "PAYLOAD_TOO_LARGE",
+                    })),
+                )
+                    .into_response(),
+            );
+        }
+    }
+    let mutating = matches!(
+        method.as_str(),
+        "POST" | "PUT" | "PATCH" | "DELETE"
+    );
+    if mutating {
+        let secret = std::env::var("CRON_SECRET").ok();
+        if let Err(reason) = check_mutation_allowed(headers, secret.as_deref()) {
+            return Some(
+                (
+                    StatusCode::FORBIDDEN,
+                    Json(json!({ "error": reason })),
+                )
+                    .into_response(),
+            );
+        }
+    }
+    None
+}
+
+async fn proxy_dispatch(State(state): State<ProxyState>, req: Request) -> Response {
     let path = req.uri().path().to_string();
     let query = req
         .uri()
         .query()
         .map(|q| format!("?{q}"))
         .unwrap_or_default();
+
+    if let Some(blocked) = guard_api_request(req.method(), &path, req.headers()) {
+        return blocked;
+    }
 
     let to_python = is_python_route(&path);
     let (upstream_base, upstream_path) = if to_python {
@@ -257,10 +497,17 @@ async fn proxy_handler(State(state): State<ProxyState>, req: Request) -> Respons
                     .into_response();
             }
         }
-        (
-            state.config.python_base_url.as_str(),
-            python_upstream_path(&path),
-        )
+        let upstream_path = match python_proxy_target(req.method().as_str(), &path) {
+            Ok(target) => target,
+            Err(()) => {
+                return (
+                    StatusCode::METHOD_NOT_ALLOWED,
+                    Json(json!({ "error": "method not allowed" })),
+                )
+                    .into_response();
+            }
+        };
+        (state.config.python_base_url.as_str(), upstream_path)
     } else if let Some(fallback) = state.config.fallback_base_url.as_deref() {
         state.fallback_hits.fetch_add(1, Ordering::Relaxed);
         tracing::warn!(method = %req.method(), path = %path, "strangler-fig fallback to legacy Next.js server");
@@ -280,23 +527,45 @@ async fn proxy_handler(State(state): State<ProxyState>, req: Request) -> Respons
     let method = req.method().clone();
     let req_headers = req.headers().clone();
 
-    let body_bytes = match axum::body::to_bytes(req.into_body(), 16 * 1024 * 1024).await {
+    let body_bytes = match axum::body::to_bytes(req.into_body(), MAX_API_BODY_BYTES).await {
         Ok(b) => b,
-        Err(err) => {
+        Err(_) => {
             return (
                 StatusCode::PAYLOAD_TOO_LARGE,
-                Json(json!({ "error": "REQUEST_BODY_ERROR", "detail": err.to_string() })),
+                Json(json!({
+                    "error": "Request body is too large",
+                    "code": "PAYLOAD_TOO_LARGE",
+                })),
             )
                 .into_response();
         }
     };
 
-    let mut upstream_req = state.client.request(method, &target_url);
+    let original_host = req_headers.get(header::HOST).cloned();
+    let mut upstream_req = state.client.request(method.clone(), &target_url);
     for (name, value) in &req_headers {
         if is_hop_by_hop(name.as_str()) || name == header::HOST {
             continue;
         }
+        // Never trust caller-supplied harness credentials; the front door is
+        // the only party allowed to mint them.
+        if name.as_str().eq_ignore_ascii_case("x-harness-operator")
+            || name.as_str().eq_ignore_ascii_case("x-harness-identity")
+        {
+            continue;
+        }
         upstream_req = upstream_req.header(name, value);
+    }
+
+    // The Next.js fallback enforces the same-origin mutation guard against the
+    // Host it receives. Without the original Host, reqwest sets Host to the
+    // fallback's random internal port, so a browser POST from 127.0.0.1:3100
+    // carrying Origin http://127.0.0.1:3100 is misread as cross-origin (403
+    // MUTATION_FORBIDDEN on unported routes such as /api/harness/chat).
+    if !to_python {
+        if let Some(host) = original_host {
+            upstream_req = upstream_req.header(header::HOST, host);
+        }
     }
 
     // Only inject the operator secret toward the trusted Python harness sidecar.
@@ -308,6 +577,7 @@ async fn proxy_handler(State(state): State<ProxyState>, req: Request) -> Respons
         }
     }
 
+    let body_bytes = maybe_inject_operator(&path, &method, &req_headers, body_bytes);
     if !body_bytes.is_empty() {
         upstream_req = upstream_req.body(body_bytes);
     }
@@ -349,6 +619,43 @@ async fn proxy_handler(State(state): State<ProxyState>, req: Request) -> Respons
     *response.status_mut() = status;
     *response.headers_mut() = out_headers;
     response
+}
+
+/// Next route handlers frequently passed a server-derived `operator: true` in
+/// the JSON body (never trusted from the client; derived from the same mutation
+/// guard). Direct Rust→Python proxying bypasses those wrappers, so for an
+/// already-authorized JSON mutation the front door sets the same flag.
+fn maybe_inject_operator(
+    path: &str,
+    method: &axum::http::Method,
+    headers: &HeaderMap,
+    body: bytes::Bytes,
+) -> bytes::Bytes {
+    let mutating = matches!(method.as_str(), "POST" | "PUT" | "PATCH" | "DELETE");
+    if !mutating || body.is_empty() || is_public_path(path) {
+        return body;
+    }
+    let is_json = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.to_ascii_lowercase().starts_with("application/json"))
+        .unwrap_or(false);
+    if !is_json {
+        return body;
+    }
+    let Ok(mut parsed) = serde_json::from_slice::<serde_json::Value>(&body) else {
+        return body;
+    };
+    let Some(map) = parsed.as_object_mut() else {
+        return body;
+    };
+    if map.get("operator").and_then(|v| v.as_bool()) == Some(true) {
+        return body;
+    }
+    map.insert("operator".to_string(), serde_json::Value::Bool(true));
+    serde_json::to_vec(&parsed)
+        .map(bytes::Bytes::from)
+        .unwrap_or(body)
 }
 
 fn is_hop_by_hop(name: &str) -> bool {
@@ -431,14 +738,160 @@ mod tests {
         );
         // Explicit exclusions stay on Next.js fallback.
         assert!(!is_python_route("/api/ui/stream"));
+        // Newly retired groups now proxy directly to Python FastAPI.
+        assert!(is_python_route("/api/evolution/candidates"));
+        assert_eq!(
+            python_upstream_path("/api/evolution/prompt-lab/sessions"),
+            "/evolution/prompt-lab/sessions"
+        );
+        assert!(is_python_route("/api/skill-bundles"));
+        assert!(is_python_route("/api/learning-review"));
+        assert!(is_python_route("/api/sessions"));
+        assert!(is_python_route("/api/session-search"));
+        assert!(is_python_route("/api/profiles"));
+        assert!(is_python_route("/api/jobs/templates"));
+        assert!(is_python_route("/api/automations/monitors"));
+        assert_eq!(
+            python_upstream_path("/api/channels/webhook/slack"),
+            "/channels/webhook/slack"
+        );
+        assert!(is_python_route("/api/code/shell"));
+        assert_eq!(python_upstream_path("/api/code/shell"), "/code/shell");
+        assert!(is_python_route("/api/learning/candidates"));
+        assert!(is_python_route("/api/skills/discover"));
+        assert!(is_python_route("/api/skills/some-skill/pin"));
+        // Execute/evaluate now resolve model settings in the Rust front door.
+        assert!(is_python_route("/api/skills/some-skill/execute"));
+        assert!(is_python_route("/api/skills/some-skill/evaluate"));
+        assert!(is_python_route("/api/code/tasks"));
+        assert!(is_python_route("/api/portfolio"));
+        assert_eq!(
+            python_proxy_target("GET", "/api/portfolio").unwrap().as_ref(),
+            "/portfolio/list"
+        );
+        assert_eq!(
+            python_proxy_target("POST", "/api/portfolio").unwrap().as_ref(),
+            "/portfolio/create"
+        );
+        assert!(python_proxy_target("DELETE", "/api/portfolio").is_err());
+        assert_eq!(
+            python_upstream_path("/api/portfolio/p1/history"),
+            "/portfolio/p1/history"
+        );
+        assert!(is_python_route("/api/graphs/assist"));
+        assert!(is_python_route("/api/graphs/plan"));
+        // Harness sub-surfaces with a verified Python path/rewrite.
+        assert_eq!(
+            python_upstream_path("/api/harness/grants/g1/revoke"),
+            "/grants/g1/revoke"
+        );
+        assert_eq!(
+            python_upstream_path("/api/harness/annotations"),
+            "/charts/annotations"
+        );
+        assert_eq!(
+            python_upstream_path("/api/harness/model-runtime/routing"),
+            "/model-runtime/routing"
+        );
+        assert_eq!(
+            python_upstream_path("/api/harness/mcp/test"),
+            "/mcp/servers/test"
+        );
+        assert_eq!(python_upstream_path("/api/harness/mcp/servers"), "/mcp/servers");
+        assert!(!is_python_route("/api/harness/mcp/secrets"));
+        assert!(!is_python_route("/api/harness/mcp/diagnostics"));
+        assert_eq!(
+            python_upstream_path("/api/harness/mcp/meta"),
+            "/mcp/meta"
+        );
+        assert_eq!(
+            python_upstream_path("/api/harness/charts"),
+            "/charts/render"
+        );
+        assert_eq!(
+            python_upstream_path("/api/harness/charts/code"),
+            "/charts/code"
+        );
+        assert_eq!(
+            python_upstream_path("/api/harness/charts/plotly"),
+            "/charts/plotly"
+        );
+        assert_eq!(
+            python_upstream_path("/api/graph-studio/assets/a1/content"),
+            "/graph/assets/a1/content"
+        );
+        assert_eq!(
+            python_upstream_path("/api/graph-studio/images"),
+            "/graph/assets/images"
+        );
+        assert!(is_python_route("/api/fabric/jobs"));
+        assert!(is_python_route("/api/runtime/status"));
+        assert!(is_python_route("/api/terminal/sessions"));
+        assert_eq!(python_upstream_path("/api/video"), "/video/capabilities");
+        assert_eq!(
+            python_upstream_path("/api/video/projects/p1/render"),
+            "/video/projects/p1/render"
+        );
+        assert_eq!(python_upstream_path("/api/harness/runs"), "/runs");
+        assert_eq!(
+            python_upstream_path("/api/harness/runs/r1/receipt"),
+            "/runs/r1/receipt"
+        );
+        assert_eq!(
+            python_upstream_path("/api/harness/runs/r1/events"),
+            "/runs/r1/events"
+        );
+        assert_eq!(
+            python_upstream_path("/api/harness/runs/r1/stream"),
+            "/runs/r1/stream"
+        );
+        assert_eq!(
+            python_upstream_path("/api/harness/market/history/AAPL"),
+            "/market/history/AAPL"
+        );
+        assert_eq!(
+            python_upstream_path("/api/graph-runs/node-test"),
+            "/graphs/nodes/test"
+        );
+        assert_eq!(
+            python_upstream_path("/api/graph-runs/run_1/stream"),
+            "/graphs/run_1/stream"
+        );
+        assert!(!is_python_route("/api/graph-runs/run_1/credentials"));
+        // Catch-all Python passthroughs retired from Next.js wrappers.
+        assert!(is_python_route("/api/backtest/run"));
+        assert_eq!(python_upstream_path("/api/backtest/run"), "/quant/run");
+        assert!(is_python_route("/api/capabilities"));
+        assert_eq!(
+            python_upstream_path("/api/capabilities/registry"),
+            "/capabilities/registry"
+        );
+        assert_eq!(python_upstream_path("/api/factors/registry"), "/factors/v1/registry");
+        assert_eq!(python_upstream_path("/api/personas/p1"), "/personas/p1");
+        assert_eq!(python_upstream_path("/api/plans/t1"), "/plans/t1");
+        assert_eq!(
+            python_upstream_path("/api/presentations/themes"),
+            "/presentations/themes"
+        );
+        assert_eq!(python_upstream_path("/api/recovery/incidents"), "/recovery/incidents");
+        assert_eq!(
+            python_upstream_path("/api/research/sessions"),
+            "/research/web/sessions"
+        );
+        assert_eq!(
+            python_upstream_path("/api/research-data/datasets"),
+            "/research-data/datasets"
+        );
+        assert_eq!(python_upstream_path("/api/sources/catalog"), "/sources/catalog");
+        assert_eq!(python_upstream_path("/api/stats/describe"), "/stats/v1/describe");
+        assert_eq!(python_upstream_path("/api/team/runs"), "/team/runs");
         // Non-passthrough groups stay on Next.js fallback until individually ported.
         assert!(!is_python_route("/api/harness/chat/stream"));
-        assert!(!is_python_route("/api/evolution/candidates"));
         assert!(!is_python_route("/api/bots/diagnostics"));
         assert!(!is_python_route("/api/bots/messages"));
         assert!(!is_python_route("/api/bots/rooms"));
         assert!(!is_python_route("/api/bots/state/default"));
-        assert!(!is_python_route("/api/evaluations/123"));
+        assert!(!is_python_route("/api/journal/trades"));
         assert!(!is_python_route("/api/stocks/AAPL"));
         assert!(!is_python_route("/api/settings"));
     }
@@ -543,5 +996,62 @@ mod tests {
         assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
         let body = resp.json::<serde_json::Value>().await.unwrap();
         assert_eq!(body["error"], "RUNTIME_UNAVAILABLE");
+    }
+
+    fn headers(pairs: &[(&'static str, &'static str)]) -> HeaderMap {
+        let mut map = HeaderMap::new();
+        for (k, v) in pairs {
+            map.insert(*k, HeaderValue::from_static(v));
+        }
+        map
+    }
+
+    #[test]
+    fn mutation_guard_enforces_same_origin_and_loopback_rules() {
+        // Same-origin browser POST (loopback aliases normalize to one origin).
+        let same = headers(&[("host", "127.0.0.1:3100"), ("origin", "http://localhost:3100")]);
+        assert!(check_mutation_allowed(&same, None).is_ok());
+
+        // Cross-origin browser POST is rejected.
+        let cross = headers(&[("host", "127.0.0.1:3100"), ("origin", "https://evil.example")]);
+        assert!(check_mutation_allowed(&cross, None).is_err());
+
+        // No Origin: loopback Host is trusted, remote Host requires CRON_SECRET.
+        let local = headers(&[("host", "localhost:3100")]);
+        assert!(check_mutation_allowed(&local, None).is_ok());
+        let remote = headers(&[("host", "app.example.com")]);
+        assert!(check_mutation_allowed(&remote, None).is_err());
+
+        // CRON_SECRET bearer or x-api-key authorizes remote callers.
+        let bearer = headers(&[
+            ("host", "app.example.com"),
+            ("authorization", "Bearer s3cret-token"),
+        ]);
+        assert!(check_mutation_allowed(&bearer, Some("s3cret-token")).is_ok());
+        let bad = headers(&[("host", "app.example.com"), ("authorization", "Bearer nope")]);
+        assert!(check_mutation_allowed(&bad, Some("s3cret-token")).is_err());
+
+        // Placeholder secret is never accepted.
+        let placeholder = headers(&[
+            ("host", "app.example.com"),
+            ("authorization", "Bearer change-me-to-a-random-secret"),
+        ]);
+        assert!(check_mutation_allowed(&placeholder, Some("change-me-to-a-random-secret")).is_err());
+    }
+
+    #[test]
+    fn api_guard_blocks_cross_site_headers_and_public_webhooks_stay_exempt() {
+        let cross_site = headers(&[("sec-fetch-site", "cross-site")]);
+        let blocked = guard_api_request(&axum::http::Method::GET, "/api/evolution/candidates", &cross_site);
+        assert_eq!(blocked.unwrap().status(), StatusCode::FORBIDDEN);
+
+        // The public webhook prefix bypasses the session/guard layer (its
+        // handler proves HMAC authenticity over the raw body).
+        let exempt = guard_api_request(
+            &axum::http::Method::POST,
+            "/api/webhooks/workflow-1",
+            &cross_site,
+        );
+        assert!(exempt.is_none());
     }
 }
