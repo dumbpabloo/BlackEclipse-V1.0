@@ -1,7 +1,7 @@
 ---
 title: Harness Decisions
 status: Current
-last-verified: 2026-10-19
+last-verified: 2026-12-21
 ---
 
 # Harness Decisions
@@ -12201,3 +12201,36 @@ reused unchanged. Tests:
 `src/app/api/evolution/prompt-lab/routes.test.ts`,
 `src/components/screens/skills/prompt-lab-card.test.tsx`.
 Docs: `docs/harness/prompt-lab.md`.
+
+## ADR-H384 - The native coding runtime is data-only contracts over the ONE graph
+
+**Decision.** OpenResearch's useful harness ideas (runtime descriptor, frozen
+turn controls, delivery/recovery state, deterministic project-state playbook,
+one-shot helper, watcher/status report) are adapted as additive modules inside
+the existing Eclipse runtime: `coding_runtimes/contract.py` + `native.py` +
+`admission.py`, `turn_state.py`, `run_result.py`, `code/project_state.py` and
+`code/run_watch.py`. The runtime registry is data-only metadata; permission
+choices map 1:1 to `code/policy.py::AUTONOMY_PROFILES` and cannot grant tools,
+paths or effects. A resumed `agent_step` checkpoint routes to the existing
+idempotent `tools` node, and frozen turn controls/model pins prevent a resumed
+request from silently widening controls. Project state is bounded, deterministic
+context excluded from the prompt cache key; watcher flags never stop a run
+without an explicit frozen rule. No second agent loop, execution plane, event
+log, approval store, scheduler or model client is added; one-shot helpers call
+the caller's existing run executor.
+
+**Why.** The OpenResearch analysis showed value in explicit agent capabilities,
+turn/control durability and status visibility, while Eclipse's invariants (one
+graph, one policy/approval chain, honest unavailable states, no fabricated
+data) must remain unchanged.
+
+**Consequences.** New `/code/runtimes` and `/code/tasks/{id}/status` read-only
+routes (proxied by Next.js `/api/code/*`) and a Builds composer permission
+selector + task-detail status card; additive optional fields on
+`RunRequest`/`RunResult`; bounded `turnControls`/`pendingControls` on
+checkpoints; one-shot text helper reused by compaction summaries and failing
+closed to the deterministic skeleton; tests
+`test_coding_runtime_contract.py`, `test_turn_continuity.py`,
+`test_project_state.py`, `test_run_watch.py`, `test_history_compaction.py`,
+`src/lib/harness/code-runtime.test.ts`, `src/app/api/code/tasks/route.test.ts`
+and code screen tests; doc `docs/harness/coding-runtime.md`.
