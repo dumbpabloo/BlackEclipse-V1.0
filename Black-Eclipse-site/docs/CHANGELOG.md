@@ -6,6 +6,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 
 ## 2026-12-20
 
+- **fix(audit): restore `ensure_state_dir` in `code/project_state.py` and re-pin the harness size budget.**
+  Re-added the `ensure_state_dir` helper (and `STATE_RELPATH` export) that `builder.py`, `checkpoints.py`, `worktree.py` and `test_project_policy.py` import, fixing the `ImportError` that failed the Python suite after the project-state playbook landed. Re-pinned `scripts/size-budget.json` to the measured tree (634535 total; `.` 50679, code 25179, routers 27686) so the size gate reflects the landed ledger/coding work.
+  no doc change - import regression fix and deliberate budget re-pin.
+
 - **feat(chat): unify the composer footer into one row with a folder-style project pill.**
   Added `ChatFooter` to render `ProjectChip` and `SessionBar` side by side instead of stacked; restyled the project trigger to match SessionBar (folder icon, muted text, transparent pill) and removed the git change count and blue favicon from the footer; `SessionBar` gained `showPath={false}` and its file list now opens upward as an anchored popover.
   no doc change — chat footer chrome only, no contract or architecture change.
