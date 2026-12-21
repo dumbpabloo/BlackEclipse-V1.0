@@ -4,6 +4,16 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 â€” one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-20
+
+- **feat(chat): unify the composer footer into one row with a folder-style project pill.**
+  Added `ChatFooter` to render `ProjectChip` and `SessionBar` side by side instead of stacked; restyled the project trigger to match SessionBar (folder icon, muted text, transparent pill) and removed the git change count and blue favicon from the footer; `SessionBar` gained `showPath={false}` and its file list now opens upward as an anchored popover.
+  no doc change — chat footer chrome only, no contract or architecture change.
+
+- **style(chat): tighten user prompt bubble padding.**
+  Reduced `.chat-bubble-graphite` prompt bubble padding (`px-4 py-2.5 md:px-5 md:py-3` → `px-3.5 py-2 md:px-4 md:py-2.5`) and compact mode (`px-3 py-1.5` → `px-2.5 py-1`) in `chat-history.tsx`.
+  no doc change — style-only tweak, contracts unchanged.
+
 ## 2026-12-19
 
 - **refactor(settings): land tabbed Settings panels (Broker connections, Connections, Alerts, MCP servers, Investor Eye, Data & Storage, News).**
