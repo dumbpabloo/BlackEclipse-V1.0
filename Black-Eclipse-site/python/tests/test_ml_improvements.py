@@ -133,6 +133,9 @@ def test_new_model_families_and_device_capabilities() -> None:
 def test_optuna_study_and_shap_figure_catalog() -> None:
     assert "shap_summary" in figures.FIGURE_CATALOG
     assert "training_curve" in figures.FIGURE_CATALOG
+    # optuna is an optional extra (python/requirements-quant-ml.txt), not in
+    # the runtime lock; skip the study path when it is absent.
+    pytest.importorskip("optuna", reason="optional ML extra: python/requirements-quant-ml.txt")
     study = search.create_optuna_study(direction="maximize", seed=42)
     trial = study.ask()
     cfg = search.optuna_suggest_config(trial, {"alpha": {"type": "float", "low": 0.01, "high": 10.0, "log": True}})
@@ -185,6 +188,11 @@ def test_rankers_fit_and_predict_end_to_end() -> None:
 
 
 def test_balanced_class_weight_and_multiclass_temperature_calibration_end_to_end() -> None:
+    try:
+        import shap  # noqa: F401, PLC0415
+        has_shap = True
+    except Exception:  # noqa: BLE001 - optional extra
+        has_shap = False
     rng = np.random.default_rng(17)
     n = 150
     X = rng.normal(size=(n, 4))
@@ -211,8 +219,13 @@ def test_balanced_class_weight_and_multiclass_temperature_calibration_end_to_end
     assert res["calibration"] is not None
     assert res["calibration"]["method"] == "temperature"
     assert res["finalCalibratedEvaluation"]["calibration"] == "temperature"
-    assert res["finalShapSummary"] is not None
-    assert res["finalShapSummary"]["method"] == "shap"
+    if has_shap:
+        assert res["finalShapSummary"] is not None
+        assert res["finalShapSummary"]["method"] == "shap"
+    else:
+        # The optional `shap` extra is absent: report no attribution honestly
+        # instead of fabricating one.
+        assert res.get("finalShapSummary") is None
 
 
 def test_torch_adapters_implement_base_interface() -> None:
