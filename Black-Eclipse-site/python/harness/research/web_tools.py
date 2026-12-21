@@ -38,6 +38,7 @@ def _engine(ctx: ToolContext) -> ResearchEngine:
         bridge=getattr(ctx, "data_bridge", None),
         store=_store(ctx),
         emitter=getattr(ctx, "emitter", None),
+        model_settings=getattr(ctx, "model_settings", None),
     )
 
 
@@ -507,12 +508,23 @@ async def research_plan(args: dict[str, Any], ctx: ToolContext) -> tuple[str, An
     request = _request_from_args(args, question, ctx=ctx)
     engine = _engine(ctx)
     mandate, plan = await engine.create_research(request)
-    payload = {"status": "OK", "researchId": mandate.researchId, "mandate": mandate.model_dump(), "plan": plan.model_dump()}
+    from .web_brief import derive_brief
+
+    brief = derive_brief(question, request)
+    questions = list(brief.get("openQuestions") or [])
+    payload = {
+        "status": "OK", "researchId": mandate.researchId,
+        "mandate": mandate.model_dump(), "plan": plan.model_dump(),
+        "brief": brief, "briefHash": mandate.briefHash, "questions": questions,
+    }
     lines = [
         f"Research mandate {mandate.researchId} created.",
         f"Intent: {mandate.intent.value}; depth: {mandate.depth.value}; sources required: >= {mandate.minSources}.",
-        f"Sub-questions: {len(plan.subQuestions)}; planned queries: {len(plan.queries)}.",
+        f"Sub-questions: {len(plan.subQuestions)}; planned queries: {len(plan.queries)}; rounds: {mandate.maxRounds}.",
     ]
+    if questions:
+        lines.append("Scope questions (optional clarification before starting):")
+        lines.extend(f"- {q}" for q in questions)
     lines.extend(f"- {q}" for q in plan.queries)
     if mandate.pointInTime:
         lines.append(f"Point-in-time cutoff: {mandate.pointInTime} (no later source may be used).")
@@ -556,12 +568,13 @@ async def research_start(args: dict[str, Any], ctx: ToolContext) -> tuple[str, A
     question = str(args.get("question") or args.get("query") or "").strip()
     if not question:
         return "A research question is required.", {"status": "ERROR", "error": "question is required"}
-    request = _request_from_args(args, question, ctx=ctx)
+    request = _request_from_args(args, question, ctx=ctx, background=True)
     research_id = schedule_background_research(
         request,
         bridge=getattr(ctx, "data_bridge", None),
         store=_store(ctx),
         emitter=getattr(ctx, "emitter", None),
+        model_settings=getattr(ctx, "model_settings", None),
     )
     payload = {"status": "OK", "researchId": research_id, "mode": "background"}
     return (
@@ -649,18 +662,21 @@ async def citation_validate(args: dict[str, Any], ctx: ToolContext) -> tuple[str
 
 async def research_status(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
     research_id = str(args.get("research_id") or "")
-    status = run_status(research_id)
-    store = _store(ctx)
-    if status is None and store is not None:
-        row = store.get_run(research_id)
-        if row:
-            return f"Research {research_id}: {row.get('state')} ({row.get('status') or 'in progress'}).", {"status": "OK", "run": row}
+    engine = _engine(ctx)
+    status = engine.status(research_id)
     if status is None:
         return f"No research run {research_id!r} is known.", {"status": "UNAVAILABLE"}
+    store = _store(ctx)
+    run = store.get_run(research_id) if store is not None else None
+    if run is not None and isinstance(run.get("mandate"), dict) and not isinstance(run.get("mandate", {}).get("researchId"), str):
+        run = {**run, "mandate": None}
     return (
-        f"Research {research_id}: {status.state}; {status.questionsAnswered}/{status.questionsTotal} questions; "
-        f"{status.sourceCount} sources; {status.evidenceCount} evidence; {status.conflictCount} conflicts.",
-        {"status": "OK", "status": status.model_dump()},
+        f"Research {research_id}: {status.state}; round {status.round}/{status.roundsTotal or 1}; "
+        f"{status.questionsAnswered}/{status.questionsTotal} questions; "
+        f"{status.sourceCount} sources; {status.evidenceCount} evidence; "
+        f"{status.conflictCount} conflicts; {status.notesCount} notes"
+        + (f"; stop: {status.stopReason}" if status.stopReason else "") + ".",
+        {"status": "OK", "status": status.model_dump(), "run": run},
     )
 
 
@@ -705,7 +721,32 @@ async def research_update(args: dict[str, Any], ctx: ToolContext) -> tuple[str, 
     return "Incremental research update complete.\n\n" + result.answer, result.to_dict()
 
 
-def _request_from_args(args: dict[str, Any], question: str, *, ctx: ToolContext) -> ResearchRequest:
+async def research_report(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
+    """Return (and optionally generate) the structured cited report for a run."""
+    store = _store(ctx)
+    research_id = str(args.get("research_id") or "")
+    if store is None:
+        return "No evidence store is attached to this run.", {"status": "UNAVAILABLE"}
+    if store.get_run(research_id) is None:
+        return f"No persisted research {research_id!r}.", {"status": "UNAVAILABLE"}
+    mode = str(args.get("mode") or "deterministic").strip().lower()
+    if mode not in ("deterministic", "model"):
+        mode = "deterministic"
+    engine = _engine(ctx)
+    report = await engine.generate_report(
+        research_id, mode=mode, model_settings=getattr(ctx, "model_settings", None),
+    )
+    if report is None:
+        return f"Could not build a report for {research_id!r}.", {"status": "UNAVAILABLE"}
+    from .web_report import render_report_markdown
+
+    markdown = render_report_markdown(report)
+    return markdown, {"status": "OK", "report": report, "markdown": markdown}
+
+
+def _request_from_args(
+    args: dict[str, Any], question: str, *, ctx: ToolContext, background: bool = False,
+) -> ResearchRequest:
     depth = args.get("depth")
     source_types = []
     for value in args.get("source_types") or []:
@@ -713,6 +754,13 @@ def _request_from_args(args: dict[str, Any], question: str, *, ctx: ToolContext)
             source_types.append(SourceType(value))
         except ValueError:
             continue
+    report_mode = str(args.get("report_mode") or args.get("report") or "none").strip().lower()
+    if report_mode in ("true", "yes", "deterministic"):
+        report_mode = "deterministic"
+    if report_mode not in ("none", "deterministic", "model"):
+        report_mode = "none"
+    max_rounds = args.get("max_rounds")
+    breadth = args.get("breadth")
     request = ResearchRequest(
         question=question,
         depth=ResearchDepth(depth) if depth else ResearchDepth.STANDARD,
@@ -726,7 +774,17 @@ def _request_from_args(args: dict[str, Any], question: str, *, ctx: ToolContext)
         citationsRequired=bool(args.get("citations_required", True)),
         crossValidationRequired=bool(args.get("cross_validation_required", False)),
         primarySourcesRequired=bool(args.get("primary_sources_required", False)),
+        maxRounds=max(1, min(8, int(max_rounds))) if max_rounds is not None else None,
+        breadth=max(1, min(12, int(breadth))) if breadth is not None else None,
+        reportMode=report_mode,  # type: ignore[arg-type]
+        brief=str(args.get("brief"))[:4000] if args.get("brief") else None,
+        modelReport=(report_mode == "model"),
+        maxModelCalls=1 if report_mode == "model" else 0,
     )
+    # A background task is NOT bounded by the synchronous handler's 20s timeout;
+    # it owns its internal deadline. Clamping it here would starve the task.
+    if background:
+        return request
     return _budget_under_tool(request, ctx)
 
 
@@ -1077,6 +1135,7 @@ _SCHEMAS: dict[str, dict[str, Any]] = {
         "question": _STR, "depth": _STR, "freshness": _STR,
         "point_in_time": _STR, "source_types": _STR_LIST,
         "min_sources": _INT, "max_sources": _INT, "max_queries": _INT,
+        "max_rounds": _INT, "breadth": _INT, "report_mode": _STR, "brief": _STR,
     }, ["question"]),
     "research_query": _obj({
         "question": _STR, "depth": _STR, "freshness": _STR,
@@ -1085,6 +1144,7 @@ _SCHEMAS: dict[str, dict[str, Any]] = {
         "max_time_seconds": _NUM,
         "citations_required": _BOOL, "cross_validation_required": _BOOL,
         "primary_sources_required": _BOOL,
+        "max_rounds": _INT, "breadth": _INT, "report_mode": _STR, "brief": _STR,
     }, ["question"]),
     "research_start": _obj({
         "question": _STR, "depth": _STR, "freshness": _STR,
@@ -1093,6 +1153,7 @@ _SCHEMAS: dict[str, dict[str, Any]] = {
         "max_time_seconds": _NUM,
         "citations_required": _BOOL, "cross_validation_required": _BOOL,
         "primary_sources_required": _BOOL,
+        "max_rounds": _INT, "breadth": _INT, "report_mode": _STR, "brief": _STR,
     }, ["question"]),
     "source_rank": _obj({"url": _STR, "research_type": _STR, "relevance": _NUM, "published_at": _STR}, ["url"]),
     "source_compare": _obj({"evidence_ids": _STR_LIST, "research_id": _STR}, ["evidence_ids"]),
@@ -1104,6 +1165,7 @@ _SCHEMAS: dict[str, dict[str, Any]] = {
     "research_cancel": _obj({"research_id": _STR}, ["research_id"]),
     "research_continue": _obj({"research_id": _STR}, ["research_id"]),
     "research_update": _obj({"research_id": _STR, "refresh": _BOOL}, ["research_id"]),
+    "research_report": _obj({"research_id": _STR, "mode": _STR}, ["research_id"]),
     "finance_metrics": _obj({
         "metric": {**_STR, "description": "A ratio/margin/return metric id (see finance_metric_catalog)."},
         "inputs": {"type": "object", "description": "definition id → value, e.g. {price, eps, market_cap}"},
@@ -1180,6 +1242,7 @@ _TOOLS: list[tuple[str, str, Any, int]] = [
     ("research_cancel", "Request cancellation of a running research task; it stops at the next safe checkpoint and persists state.", research_cancel, 10_000),
     ("research_continue", "Resume a partial/cancelled research run from its persisted state.", research_continue, 180_000),
     ("research_update", "Incrementally update a prior research run; changed sources are superseded and a new snapshot is written.", research_update, 180_000),
+    ("research_report", "Read or generate the structured cited report (sections, conflicts, gaps, sources locators) for a research run. Deterministic by default; optional model writer only cites validated sources.", research_report, 60_000),
     ("finance_metrics", "Compute a deterministic financial ratio/margin/return metric (P/E, forward P/E, PEG, EV/EBITDA, ROIC, ROE, margins, FCF yield, …) from named inputs. Records formula + inputs; refuses on a missing input.", finance_metrics, 10_000),
     ("finance_series", "Compute a deterministic risk/return time-series metric from dated observations: Sharpe, Sortino, historical/parametric/Monte-Carlo VaR, CVaR (expected shortfall), beta, Jensen alpha, correlation (pearson/spearman/kendall), covariance, cumulative/annualized return, volatility, max drawdown / full drawdown path, rolling volatility/correlation/beta, CAGR.", finance_series, 15_000),
     ("finance_valuation", "Compute a WACC, a DCF, a WACC×terminal-growth DCF SENSITIVITY grid, or named DCF SCENARIOS (bear/base/bull) from explicit, auditable inputs. A DCF/WACC is an ESTIMATE with every assumption recorded; no rate is defaulted and invalid sensitivity cells are null, never a number.", finance_valuation, 15_000),
@@ -1226,7 +1289,7 @@ def register_research_engine_tools(registry: ToolRegistry) -> list[str]:
 
 # Tools whose own declared budget is authoritative (not shortened by the agent's
 # generic `toolTimeoutMs` ceiling). Each owns an internal deadline.
-_LONG_RUNNING = frozenset({"research_query", "research_continue", "research_update", "web_extract"})
+_LONG_RUNNING = frozenset({"research_query", "research_continue", "research_update", "research_report", "web_extract"})
 
 
 __all__ = ["register_research_engine_tools"]

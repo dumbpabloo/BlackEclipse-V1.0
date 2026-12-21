@@ -48,6 +48,8 @@ export function defaultResearchLayout(): WorkspaceLayout {
     version: 2,
     sections: [
       board(['research-run-form', 'research-answer'], 2),
+      board(['research-rounds', 'research-report'], 2),
+      board(['research-questions', 'research-notes'], 2),
       board(['research-runs'], 1),
       board(['research-evidence'], 1),
       board(['research-claims', 'research-conflicts'], 2),

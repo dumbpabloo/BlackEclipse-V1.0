@@ -18,13 +18,17 @@ export const RESEARCH_FRAME_HEIGHT: Record<string, number> = {
   'research-claims': 360,
   'research-conflicts': 300,
   'research-runs': 340,
+  'research-rounds': 320,
+  'research-report': 420,
 };
 
 export const RESEARCH_MIN_HEIGHT: Record<string, number> = {
-  'research-run-form': 260,
-  'research-answer': 300,
+  'research-run-form': 340,
+  'research-answer': 320,
   'research-schedule': 260,
   'research-graph': 360,
+  'research-questions': 280,
+  'research-notes': 260,
 };
 
 export function researchSizing(widgetId: string): { defaultHeight?: number; minHeight?: number } {
@@ -106,30 +110,67 @@ function StartFormWidget({ state }: { state: ResearchScreenState }) {
   const [depth, setDepth] = React.useState('STANDARD');
   const [primary, setPrimary] = React.useState(false);
   const [crossValidate, setCrossValidate] = React.useState(false);
+  const [rounds, setRounds] = React.useState('1');
+  const [breadth, setBreadth] = React.useState('4');
+  const [maxSources, setMaxSources] = React.useState('12');
+  const [maxQueries, setMaxQueries] = React.useState('12');
+  const [reportMode, setReportMode] = React.useState<'none' | 'deterministic' | 'model'>('none');
+  const [brief, setBrief] = React.useState('');
+  const [preview, setPreview] = React.useState<{ questions: string[]; scope?: string } | null>(null);
   const [busy, setBusy] = React.useState(false);
+
+  const buildInput = React.useCallback(() => {
+    const num = (value: string, fallback: number, max: number) => {
+      const parsed = Number.parseInt(value, 10);
+      return Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, max) : fallback;
+    };
+    return {
+      question: question.trim(),
+      depth,
+      primarySourcesRequired: primary,
+      crossValidationRequired: crossValidate,
+      maxRounds: num(rounds, 1, 8),
+      breadth: num(breadth, 4, 12),
+      maxSources: num(maxSources, 12, 100),
+      maxQueries: num(maxQueries, 12, 100),
+      reportMode,
+      ...(brief.trim() ? { brief: brief.trim() } : {}),
+    };
+  }, [question, depth, primary, crossValidate, rounds, breadth, maxSources, maxQueries, reportMode, brief]);
+
+  const checkScope = React.useCallback(async () => {
+    if (!question.trim() || busy) return;
+    setBusy(true);
+    const result = await state.preview(buildInput());
+    setBusy(false);
+    if (result) {
+      setPreview({
+        questions: result.questions ?? [],
+        scope: String((result.brief as { scope?: unknown })?.scope ?? ''),
+      });
+    }
+  }, [question, busy, state, buildInput]);
 
   const submit = React.useCallback(async () => {
     const q = question.trim();
     if (!q || busy) return;
     setBusy(true);
-    const id = await state.start({
-      question: q,
-      depth,
-      primarySourcesRequired: primary,
-      crossValidationRequired: crossValidate,
-    });
+    const id = await state.start(buildInput());
     setBusy(false);
-    if (id) setQuestion('');
-  }, [question, depth, primary, crossValidate, busy, state]);
+    if (id) {
+      setQuestion('');
+      setPreview(null);
+    }
+  }, [question, busy, state, buildInput]);
 
   return (
-    <div className="flex h-full flex-col p-4">
+    <div className="flex h-full flex-col p-4 overflow-y-auto scrollbar-hide">
       <WidgetHeader title="New Research" hint="BACKGROUND" />
       <textarea
         value={question}
         onChange={(e) => setQuestion(e.target.value)}
         placeholder="e.g. NVIDIA's data-center revenue growth and competitive risks"
-        rows={3}
+        rows={2}
         className="w-full resize-none rounded-lg border border-border/30 bg-transparent px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none"
       />
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -141,13 +182,45 @@ function StartFormWidget({ state }: { state: ResearchScreenState }) {
           <option value="QUICK">Quick</option>
           <option value="STANDARD">Standard</option>
           <option value="DEEP">Deep</option>
+          <option value="FINANCIAL">Financial</option>
+          <option value="FORENSIC">Forensic</option>
+        </select>
+        <select
+          value={reportMode}
+          onChange={(e) => setReportMode(e.target.value as 'none' | 'deterministic' | 'model')}
+          className="h-8 rounded-lg border border-border/30 bg-transparent px-2 text-[11px] text-foreground focus:outline-none"
+        >
+          <option value="none">Answer only</option>
+          <option value="deterministic">Cited report</option>
+          <option value="model">Report (model writer)</option>
         </select>
         <label className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-          <input type="checkbox" checked={primary} onChange={(e) => setPrimary(e.target.checked)} /> Primary sources
+          <input type="checkbox" checked={primary} onChange={(e) => setPrimary(e.target.checked)} /> Primary
         </label>
         <label className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
           <input type="checkbox" checked={crossValidate} onChange={(e) => setCrossValidate(e.target.checked)} /> Cross-validate
         </label>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <NumberField label="Rounds" value={rounds} onChange={setRounds} min={1} max={8} />
+        <NumberField label="Breadth" value={breadth} onChange={setBreadth} min={1} max={12} />
+        <NumberField label="Sources" value={maxSources} onChange={setMaxSources} min={1} max={100} />
+        <NumberField label="Queries" value={maxQueries} onChange={setMaxQueries} min={1} max={100} />
+      </div>
+      <input
+        value={brief}
+        onChange={(e) => setBrief(e.target.value)}
+        placeholder="Optional scope / brief (format, constraints, focus)"
+        className="mt-2 h-8 w-full rounded-lg border border-border/30 bg-transparent px-2.5 text-[11px] text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none"
+      />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button
+          onClick={checkScope}
+          disabled={busy || !question.trim()}
+          className="inline-flex items-center gap-1 rounded-lg border border-border/30 px-2.5 py-1.5 text-[11px] text-foreground transition-colors cursor-pointer disabled:opacity-40"
+        >
+          Check scope
+        </button>
         <button
           onClick={submit}
           disabled={busy || !question.trim()}
@@ -158,10 +231,46 @@ function StartFormWidget({ state }: { state: ResearchScreenState }) {
           Start
         </button>
       </div>
+      {preview && (
+        <div className="mt-2 rounded-lg border border-border/15 glass-card-subtle px-2.5 py-2">
+          {preview.scope && <p className="text-[10px] text-muted-foreground">Scope: {preview.scope}</p>}
+          {preview.questions.length > 0 ? (
+            <>
+              <p className="mt-0.5 text-[10px] font-medium text-foreground">Scope checks (optional):</p>
+              <ul className="mt-0.5 list-disc pl-4 text-[10px] text-muted-foreground">
+                {preview.questions.map((q) => <li key={q}>{q}</li>)}
+              </ul>
+              <p className="mt-1 text-[10px] text-muted-foreground/70">
+                You can add a brief above, or start now with the current scope.
+              </p>
+            </>
+          ) : (
+            <p className="text-[10px] text-muted-foreground">Scope looks clear — ready to start.</p>
+          )}
+        </div>
+      )}
       <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground/70">
         Runs in the background; progress appears here. Results are evidence-grounded, never fabricated.
       </p>
     </div>
+  );
+}
+
+function NumberField({ label, value, onChange, min, max }: {
+  label: string; value: string; onChange: (v: string) => void; min: number; max: number;
+}) {
+  return (
+    <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
+      {label}
+      <input
+        type="number"
+        value={value}
+        min={min}
+        max={max}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-7 w-14 rounded-lg border border-border/30 bg-transparent px-1.5 text-[11px] text-foreground focus:border-primary/40 focus:outline-none"
+      />
+    </label>
   );
 }
 
@@ -188,14 +297,268 @@ function AnswerWidget({ state }: { state: ResearchScreenState }) {
               label="Sub-questions"
               value={s?.questionsTotal ? `${s.questionsAnswered ?? 0}/${s.questionsTotal}` : '—'}
             />
-            <Metric label="Stop reason" value={run.status ?? s?.stopReason ?? '—'} mono />
+            <Metric
+              label="Round"
+              value={s?.roundsTotal ? `${s.round ?? 0}/${s.roundsTotal}` : (s?.round ?? '—')}
+            />
+            <Metric label="Notes" value={s?.notesCount ?? state.detail?.notes?.length ?? 0} />
+            <Metric label="Quality" value={s?.qualityBand ?? '—'} mono />
+            <Metric label="Gaps" value={s?.gaps?.length ?? 0} />
           </div>
           {!TERMINAL.has(stateName ?? '') && (
             <p className="flex items-center gap-1.5 text-[10px] text-sky-400">
               <Loader2 className="h-3 w-3 animate-spin" /> Running… this panel updates live.
             </p>
           )}
+          {run && (
+            <div className="flex flex-wrap gap-1.5">
+              {(stateName === 'CANCELLED' || stateName === 'PARTIAL' || stateName === 'FAILED') && (
+                <button
+                  onClick={() => void state.resume(run.researchId)}
+                  className="rounded-lg border border-primary/40 px-2 py-1 text-[10px] text-primary transition-colors cursor-pointer"
+                >
+                  Continue
+                </button>
+              )}
+              {stateName !== 'CANCELLED' && (
+                <>
+                  <button
+                    onClick={() => void state.update(run.researchId, true)}
+                    className="rounded-lg border border-border/30 px-2 py-1 text-[10px] text-foreground transition-colors cursor-pointer"
+                  >
+                    Update (refresh)
+                  </button>
+                  <button
+                    onClick={() => void state.update(run.researchId, false)}
+                    className="rounded-lg border border-border/30 px-2 py-1 text-[10px] text-muted-foreground transition-colors cursor-pointer"
+                  >
+                    Rebuild snapshot
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {run.answer && (
+            <div className="rounded-lg border border-border/10 glass-card-subtle px-2.5 py-2">
+              <p className="text-[10px] font-medium text-muted-foreground">Answer</p>
+              <p className="mt-1 whitespace-pre-wrap text-[10px] leading-relaxed text-foreground">{run.answer}</p>
+            </div>
+          )}
           {state.error && <p className="text-[10px] text-rose-400">{state.error}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RoundsWidget({ state }: { state: ResearchScreenState }) {
+  const rounds = state.detail?.rounds ?? [];
+  const s = state.status;
+  return (
+    <div className="flex h-full flex-col p-4">
+      <WidgetHeader title="Research Rounds" hint={`${rounds.length}/${(s?.roundsTotal ?? rounds.length) || 1}`} />
+      {rounds.length === 0 ? (
+        <EmptyNote>No rounds recorded yet.</EmptyNote>
+      ) : (
+        <div className="flex flex-1 flex-col gap-2 overflow-y-auto scrollbar-hide">
+          {rounds.map((r) => (
+            <div key={r.roundIndex} className="rounded-lg border border-border/10 glass-card-subtle px-2.5 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] text-foreground">Round {r.roundIndex + 1}</span>
+                <span className={cn('font-mono text-[10px]', stateTone(r.state))}>{r.state ?? '—'}</span>
+              </div>
+              {r.stopReason && <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">stop: {r.stopReason}</p>}
+              <p className="mt-0.5 text-[10px] text-muted-foreground">
+                {r.newSourceIds?.length ?? 0} new source(s) · {r.newEvidenceIds?.length ?? 0} new evidence
+              </p>
+              <ul className="mt-1 flex flex-col gap-0.5">
+                {(r.queries ?? []).slice(0, 8).map((q, i) => (
+                  <li key={q.id ?? i} className="truncate text-[10px] text-muted-foreground">
+                    <span className="font-mono text-primary/80">{q.kind ?? 'web'}</span> {q.query}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function QuestionsWidget({ state }: { state: ResearchScreenState }) {
+  const questions = state.detail?.questions ?? [];
+  const gaps = state.status?.gaps ?? [];
+  return (
+    <div className="flex h-full flex-col p-4">
+      <WidgetHeader title="Scope & Gaps" hint={`${questions.length} · ${gaps.length}`} />
+      {questions.length === 0 && gaps.length === 0 ? (
+        <EmptyNote>No sub-questions or gaps recorded.</EmptyNote>
+      ) : (
+        <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto scrollbar-hide">
+          {questions.map((q) => {
+            const answered = Boolean(Number(q.answered));
+            const notes = Array.isArray(q.notes) ? q.notes : q.notes ? [String(q.notes)] : [];
+            return (
+              <div key={q.id} className="rounded-lg border border-border/10 glass-card-subtle px-2.5 py-2">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[10px] text-foreground">{q.question}</span>
+                  <span className={cn('shrink-0 font-mono text-[10px]', answered ? 'text-emerald-400' : 'text-amber-400')}>
+                    {answered ? 'covered' : 'open'}
+                  </span>
+                </div>
+                {notes.map((n, i) => (
+                  <p key={i} className="mt-0.5 text-[10px] text-muted-foreground">{String(n)}</p>
+                ))}
+              </div>
+            );
+          })}
+          {gaps.map((g, i) => (
+            <div key={String(g.kind ?? i)} className="rounded-lg border border-amber-400/20 px-2.5 py-1.5">
+              <p className="font-mono text-[10px] text-amber-400/90">{String(g.kind ?? 'gap')}</p>
+              <p className="text-[10px] text-muted-foreground">{String(g.detail ?? '')}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NotesWidget({ state }: { state: ResearchScreenState }) {
+  const notes = state.detail?.notes ?? [];
+  return (
+    <div className="flex h-full flex-col p-4">
+      <WidgetHeader title="Research Notes" hint={`${notes.length}`} />
+      {notes.length === 0 ? (
+        <EmptyNote>No derived notes yet.</EmptyNote>
+      ) : (
+        <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto scrollbar-hide">
+          {notes.map((n) => (
+            <div key={n.noteId} className="rounded-lg border border-border/10 glass-card-subtle px-2.5 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] text-muted-foreground">
+                  round {(n.roundIndex ?? 0) + 1} · {n.kind ?? 'finding'}
+                </span>
+                <span className="font-mono text-[10px] text-muted-foreground/70">
+                  {(n.evidenceIds ?? []).length} evidence
+                </span>
+              </div>
+              <p className="mt-0.5 text-[10px] leading-relaxed text-foreground">{n.text}</p>
+              <p className="mt-0.5 font-mono text-[10px] text-muted-foreground/70">
+                hints only — verify before relying
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReportWidget({ state }: { state: ResearchScreenState }) {
+  const [markdown, setMarkdown] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const report = state.detail?.report ?? null;
+  const runId = state.detail?.run.researchId;
+
+  const generate = React.useCallback(
+    async (mode: 'deterministic' | 'model') => {
+      if (!runId || busy) return;
+      setBusy(true);
+      const res = await state.generateReport(runId, mode);
+      setBusy(false);
+      if (res?.markdown) setMarkdown(res.markdown);
+    },
+    [runId, busy, state],
+  );
+
+  React.useEffect(() => {
+    setMarkdown(null);
+  }, [runId]);
+
+  const copy = React.useCallback(() => {
+    const text = markdown ?? String((report as { validation?: { markdown?: string } } | null)?.validation?.markdown ?? '');
+    if (text && typeof navigator !== 'undefined') void navigator.clipboard?.writeText(text);
+  }, [markdown, report]);
+
+  const download = React.useCallback(() => {
+    const text = markdown ?? String((report as { validation?: { markdown?: string } } | null)?.validation?.markdown ?? '');
+    if (!text || typeof document === 'undefined') return;
+    const blob = new Blob([text], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `research-report-${runId ?? 'run'}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [markdown, report, runId]);
+
+  return (
+    <div className="flex h-full flex-col p-4">
+      <WidgetHeader title="Cited Report" hint={report?.generatedBy ?? 'none'} />
+      {!runId ? (
+        <EmptyNote>Select a run to view its report.</EmptyNote>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              onClick={() => void generate('deterministic')}
+              disabled={busy}
+              className="rounded-lg border border-primary/40 px-2 py-1 text-[10px] text-primary transition-colors cursor-pointer disabled:opacity-40"
+            >
+              {busy ? 'Building…' : 'Build deterministic report'}
+            </button>
+            <button
+              onClick={() => void generate('model')}
+              disabled={busy}
+              className="rounded-lg border border-border/30 px-2 py-1 text-[10px] text-muted-foreground transition-colors cursor-pointer disabled:opacity-40"
+            >
+              Model writer
+            </button>
+            {report && (
+              <>
+                <button onClick={copy} className="rounded-lg border border-border/30 px-2 py-1 text-[10px] text-foreground cursor-pointer">Copy</button>
+                <button onClick={download} className="rounded-lg border border-border/30 px-2 py-1 text-[10px] text-foreground cursor-pointer">Download .md</button>
+              </>
+            )}
+          </div>
+          {!report ? (
+            <EmptyNote>No report yet — build one from this run&apos;s verified claims and citations.</EmptyNote>
+          ) : (
+            <div className="flex flex-1 flex-col gap-2 overflow-y-auto scrollbar-hide">
+              <div>
+                <p className="text-xs font-semibold text-foreground">{report.title}</p>
+                {report.coverageStatus && (
+                  <p className="font-mono text-[10px] text-muted-foreground">coverage: {report.coverageStatus}</p>
+                )}
+                {report.executiveSummary && (
+                  <p className="mt-1 text-[10px] leading-relaxed text-foreground">{report.executiveSummary}</p>
+                )}
+              </div>
+              {(report.sections ?? []).map((section, i) => (
+                <div key={i} className="rounded-lg border border-border/10 glass-card-subtle px-2.5 py-2">
+                  <p className="text-[10px] font-medium text-foreground">{section.heading}</p>
+                  {(section.paragraphs ?? []).map((p, j) => (
+                    <p key={j} className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">{p}</p>
+                  ))}
+                </div>
+              ))}
+              {(report.limitations ?? []).length > 0 && (
+                <div className="rounded-lg border border-amber-400/20 px-2.5 py-2">
+                  <p className="font-mono text-[10px] text-amber-400/90">Limitations</p>
+                  {(report.limitations ?? []).map((l, i) => (
+                    <p key={i} className="text-[10px] text-muted-foreground">{l}</p>
+                  ))}
+                </div>
+              )}
+              {(report.citations ?? []).length > 0 && (
+                <p className="font-mono text-[10px] text-muted-foreground">
+                  {report.citations?.length} cited source(s) with locators
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -451,6 +814,10 @@ export const RESEARCH_WIDGETS: WidgetDefinition[] = [
   { id: 'research-runs', category: 'research', label: 'Research Runs', desc: 'All runs, newest first; select one to inspect.', icon: 'Database', sizes: ['medium', 'large'], defaultHeight: RESEARCH_FRAME_HEIGHT['research-runs'] },
   { id: 'research-run-form', category: 'research', label: 'New Research', desc: 'Start a background evidence-driven research run.', icon: 'Zap', sizes: ['medium', 'large'], minHeight: RESEARCH_MIN_HEIGHT['research-run-form'] },
   { id: 'research-answer', category: 'research', label: 'Run Status', desc: 'Live progress and counts for the selected run.', icon: 'Activity', sizes: ['medium', 'large'], minHeight: RESEARCH_MIN_HEIGHT['research-answer'] },
+  { id: 'research-rounds', category: 'research', label: 'Research Rounds', desc: 'Round-by-round queries, gaps and what each round added.', icon: 'Activity', sizes: ['medium', 'large', 'full'], defaultHeight: RESEARCH_FRAME_HEIGHT['research-rounds'] },
+  { id: 'research-report', category: 'research', label: 'Cited Report', desc: 'Structured cited report with conflicts, gaps and export.', icon: 'FileText', sizes: ['medium', 'large', 'full'], defaultHeight: RESEARCH_FRAME_HEIGHT['research-report'] },
+  { id: 'research-questions', category: 'research', label: 'Scope & Gaps', desc: 'Sub-question coverage and remaining research gaps.', icon: 'Check', sizes: ['small', 'medium'], minHeight: RESEARCH_MIN_HEIGHT['research-questions'] },
+  { id: 'research-notes', category: 'research', label: 'Research Notes', desc: 'Citation-anchored derived notes (hints, not facts).', icon: 'FileText', sizes: ['medium', 'large'], minHeight: RESEARCH_MIN_HEIGHT['research-notes'] },
   { id: 'research-evidence', category: 'research', label: 'Evidence', desc: 'Fetched evidence with provenance and trust.', icon: 'FileText', sizes: ['medium', 'large', 'full'], defaultHeight: RESEARCH_FRAME_HEIGHT['research-evidence'] },
   { id: 'research-claims', category: 'research', label: 'Claims & Citations', desc: 'Verified claims with their citations.', icon: 'Check', sizes: ['medium', 'large'], defaultHeight: RESEARCH_FRAME_HEIGHT['research-claims'] },
   { id: 'research-conflicts', category: 'research', label: 'Conflicts', desc: 'Unresolved / explained source conflicts.', icon: 'Activity', sizes: ['small', 'medium'], defaultHeight: RESEARCH_FRAME_HEIGHT['research-conflicts'] },
@@ -469,6 +836,10 @@ export function renderResearchWidget(widgetId: string, state: ResearchScreenStat
     case 'research-runs': return <RunsWidget state={state} />;
     case 'research-run-form': return <StartFormWidget state={state} />;
     case 'research-answer': return <AnswerWidget state={state} />;
+    case 'research-rounds': return <RoundsWidget state={state} />;
+    case 'research-report': return <ReportWidget state={state} />;
+    case 'research-questions': return <QuestionsWidget state={state} />;
+    case 'research-notes': return <NotesWidget state={state} />;
     case 'research-evidence': return <EvidenceWidget state={state} />;
     case 'research-claims': return <ClaimsWidget state={state} />;
     case 'research-conflicts': return <ConflictsWidget state={state} />;
