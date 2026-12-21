@@ -1028,8 +1028,8 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                     // column so long prompts still read as chat bubbles.
                     'chat-bubble chat-bubble-graphite leading-relaxed break-words whitespace-pre-wrap text-foreground',
                     compact
-                      ? 'px-3 py-1.5 max-w-[88%] text-[12px] rounded-2xl'
-                      : 'w-fit max-w-[88%] md:max-w-[78%] px-4 py-2.5 md:px-5 md:py-3 text-[14px] md:text-[15px] rounded-2xl',
+                      ? 'px-2.5 py-1 max-w-[88%] text-[12px] rounded-2xl'
+                      : 'w-fit max-w-[88%] md:max-w-[78%] px-3.5 py-2 md:px-4 md:py-2.5 text-[14px] md:text-[15px] rounded-2xl',
                   )}>
                     {msg.quote && (
                       <QuoteCard quote={msg.quote} onJump={jumpToMessage} compact={compact} />
