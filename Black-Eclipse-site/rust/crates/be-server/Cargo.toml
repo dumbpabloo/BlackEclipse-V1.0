@@ -18,12 +18,18 @@ be-db = { path = "../be-db" }
 be-proxy = { path = "../be-proxy" }
 be-secrets = { path = "../be-secrets" }
 be-supervisor = { path = "../be-supervisor" }
+futures-util.workspace = true
 http.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.10"
+sqlx.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
 [dev-dependencies]
 reqwest.workspace = true
-sqlx.workspace = true

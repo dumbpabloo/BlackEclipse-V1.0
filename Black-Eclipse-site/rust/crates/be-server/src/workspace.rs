@@ -11,7 +11,7 @@ use std::path::{Component, Path, PathBuf};
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
@@ -49,11 +49,284 @@ struct FilesQuery {
     dir: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+struct BrowseQuery {
+    path: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct MkdirBrowseBody {
+    path: Option<String>,
+    name: Option<String>,
+}
+
+fn strip_verbatim(path: &std::path::Path) -> String {
+    let s = path.to_string_lossy().to_string();
+    s.strip_prefix(r"\\?\").unwrap_or(&s).to_string()
+}
+
+fn drive_roots() -> Vec<serde_json::Value> {
+    if cfg!(windows) {
+        let mut out = Vec::new();
+        for letter in b'A'..=b'Z' {
+            let base = format!("{}:\\", letter as char);
+            if std::path::Path::new(&base).exists() {
+                out.push(json!({ "name": base, "path": base, "isDir": true, "hidden": false }));
+            }
+        }
+        out
+    } else {
+        vec![json!({ "name": "/", "path": "/", "isDir": true, "hidden": false })]
+    }
+}
+
+async fn browse_folders(Query(query): Query<BrowseQuery>) -> impl IntoResponse {
+    let target = query.path.unwrap_or_default();
+    let target = target.trim().to_string();
+    if target.is_empty() {
+        return Json(json!({
+            "success": true,
+            "path": null,
+            "parent": null,
+            "entries": drive_roots(),
+            "truncated": false,
+            "reason": null,
+        }));
+    }
+    let resolved = match std::fs::canonicalize(&target) {
+        Ok(p) => p,
+        Err(_) => {
+            return Json(json!({
+                "success": true,
+                "path": target,
+                "parent": null,
+                "entries": [],
+                "truncated": false,
+                "reason": "That location could not be opened.",
+            }));
+        }
+    };
+    if !resolved.is_dir() {
+        let parent = resolved.parent().filter(|p| *p != resolved).map(strip_verbatim);
+        return Json(json!({
+            "success": true,
+            "path": strip_verbatim(&resolved),
+            "parent": parent,
+            "entries": [],
+            "truncated": false,
+            "reason": "That location is not a folder.",
+        }));
+    }
+    let parent = resolved
+        .parent()
+        .filter(|p| *p != resolved.as_path())
+        .map(strip_verbatim);
+    let mut entries: Vec<serde_json::Value> = Vec::new();
+    let mut truncated = false;
+    match std::fs::read_dir(&resolved) {
+        Ok(rd) => {
+            for entry in rd.flatten() {
+                if entries.len() >= 2000 {
+                    truncated = true;
+                    break;
+                }
+                let name = entry.file_name().to_string_lossy().to_string();
+                let full = entry.path();
+                let is_dir = std::fs::metadata(&full).map(|m| m.is_dir()).unwrap_or(false);
+                entries.push(json!({
+                    "name": name,
+                    "path": strip_verbatim(&full),
+                    "isDir": is_dir,
+                    "hidden": name.starts_with('.'),
+                }));
+            }
+        }
+        Err(_) => {
+            return Json(json!({
+                "success": true,
+                "path": strip_verbatim(&resolved),
+                "parent": parent,
+                "entries": [],
+                "truncated": false,
+                "reason": "That folder could not be read.",
+            }));
+        }
+    }
+    entries.sort_by(|a, b| {
+        let a_dir = a["isDir"].as_bool().unwrap_or(false);
+        let b_dir = b["isDir"].as_bool().unwrap_or(false);
+        b_dir.cmp(&a_dir).then_with(|| {
+            a["name"]
+                .as_str()
+                .unwrap_or("")
+                .to_lowercase()
+                .cmp(&b["name"].as_str().unwrap_or("").to_lowercase())
+        })
+    });
+    Json(json!({
+        "success": true,
+        "path": strip_verbatim(&resolved),
+        "parent": parent,
+        "entries": entries,
+        "truncated": truncated,
+        "reason": null,
+    }))
+}
+
+async fn create_browsed_folder(Json(body): Json<MkdirBrowseBody>) -> impl IntoResponse {
+    let parent = body.path.unwrap_or_default().trim().to_string();
+    let name = body.name.unwrap_or_default().trim().to_string();
+    if parent.is_empty() || name.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "path and name are required" })),
+        )
+            .into_response();
+    }
+    if name == "." || name == ".." || name.contains('/') || name.contains('\\') {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Enter a folder name without a path." })),
+        )
+            .into_response();
+    }
+    if name.len() > 128 {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "That folder name is too long." })),
+        )
+            .into_response();
+    }
+    let base = match std::fs::canonicalize(&parent) {
+        Ok(p) if p.is_dir() => p,
+        Ok(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": "That location is not a folder." })),
+            )
+                .into_response();
+        }
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": "That location could not be opened." })),
+            )
+                .into_response();
+        }
+    };
+    let target = base.join(&name);
+    match std::fs::create_dir(&target) {
+        Ok(()) => (
+            StatusCode::OK,
+            Json(json!({
+                "success": true,
+                "path": strip_verbatim(&target),
+                "name": name,
+                "parent": strip_verbatim(&base),
+            })),
+        )
+            .into_response(),
+        Err(err) => {
+            if target.is_dir() {
+                return (
+                    StatusCode::OK,
+                    Json(json!({
+                        "success": true,
+                        "path": strip_verbatim(&target),
+                        "name": name,
+                        "parent": strip_verbatim(&base),
+                    })),
+                )
+                    .into_response();
+            }
+            let message = if err.kind() == std::io::ErrorKind::AlreadyExists {
+                "A file with that name already exists.".to_string()
+            } else {
+                format!("That folder could not be created: {err}")
+            };
+            (StatusCode::BAD_REQUEST, Json(json!({ "error": message }))).into_response()
+        }
+    }
+}
+
+async fn pick_folder() -> impl IntoResponse {
+    if !cfg!(windows) {
+        return (
+            StatusCode::NOT_IMPLEMENTED,
+            Json(json!({ "error": "The native folder dialog is only available on Windows." })),
+        )
+            .into_response();
+    }
+    #[cfg(windows)]
+    {
+        let script = r#"
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+$owner = New-Object System.Windows.Forms.Form
+$owner.TopMost = $true
+$owner.ShowInTaskbar = $false
+$owner.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None
+$owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+$owner.Size = New-Object System.Drawing.Size(1, 1)
+$owner.Show()
+$dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+$dialog.Description = 'Choose a folder for Eclipse'
+$dialog.ShowNewFolderButton = $true
+$result = $dialog.ShowDialog($owner)
+$owner.Close()
+if ($result -eq [System.Windows.Forms.DialogResult]::OK) {
+  [Console]::Out.Write($dialog.SelectedPath)
+}
+"#;
+        let mut cmd = Command::new("powershell.exe");
+        cmd.args(["-NoProfile", "-STA", "-Command", script]);
+        cmd.creation_flags(0x0800_0000);
+        match cmd.output().await {
+            Ok(out) if out.status.success() => {
+                let chosen = String::from_utf8_lossy(&out.stdout)
+                    .trim_start_matches('\u{feff}')
+                    .trim()
+                    .to_string();
+                let path = if chosen.is_empty() { None } else { Some(chosen) };
+                Json(json!({
+                    "success": true,
+                    "path": path,
+                    "cancelled": path.is_none(),
+                }))
+                .into_response()
+            }
+            Ok(out) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({
+                    "error": String::from_utf8_lossy(&out.stderr).trim().to_string(),
+                })),
+            )
+                .into_response(),
+            Err(err) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("could not open the folder dialog: {err}") })),
+            )
+                .into_response(),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        (
+            StatusCode::NOT_IMPLEMENTED,
+            Json(json!({ "error": "The native folder dialog is only available on Windows." })),
+        )
+            .into_response()
+    }
+}
+
 pub fn build_workspace_router(root: PathBuf) -> Router {
     let state = WorkspaceState { root };
     Router::new()
         .route("/api/workspace/health", get(workspace_health))
         .route("/api/workspace/files", get(list_files))
+        .route("/api/workspace/browse", get(browse_folders))
+        .route("/api/workspace/browse/mkdir", post(create_browsed_folder))
+        .route("/api/workspace/pick-folder", post(pick_folder))
         .route("/api/git/status", get(git_status))
         .route("/api/updates", get(updates_status))
         .with_state(state)

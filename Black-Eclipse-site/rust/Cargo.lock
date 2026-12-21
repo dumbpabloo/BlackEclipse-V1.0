@@ -168,13 +168,16 @@ dependencies = [
  "be-proxy",
  "be-secrets",
  "be-supervisor",
+ "futures-util",
  "http",
  "reqwest",
  "serde",
  "serde_json",
+ "sha2",
  "sqlx",
  "tokio",
  "tracing",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

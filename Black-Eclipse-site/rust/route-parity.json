@@ -13,10 +13,21 @@
     { "prefix": "/api/conversations" },
     { "prefix": "/api/tasks" },
     { "prefix": "/api/events" },
-    { "prefix": "/api/eclipse-memory" },
+    { "prefix": "/api/eclipse-memory", "exclude": ["/api/eclipse-memory/files", "/api/eclipse-memory/files/*", "/api/eclipse-memory/import/markdown"] },
     { "prefix": "/api/memory-providers" },
     { "prefix": "/api/artifacts" },
     { "prefix": "/api/chart-tools" },
+    { "prefix": "/api/auth" },
+    { "prefix": "/api/market/history" },
+    { "prefix": "/api/onboarding" },
+    { "prefix": "/api/autonomy" },
+    { "prefix": "/api/evaluations" },
+    { "prefix": "/api/skill-executions" },
+    {
+      "prefix": "/api/search-provider/install",
+      "strip": "/api/search-provider/install",
+      "prepend": "/browser/install"
+    },
     { "prefix": "/api/delegations" },
     { "prefix": "/api/channels" },
     { "prefix": "/api/automations" },
@@ -46,6 +57,153 @@
       "prefix": "/api/harness/gallery",
       "strip": "/api/harness",
       "prepend": ""
-    }
+    },
+    { "prefix": "/api/evolution" },
+    { "prefix": "/api/skill-bundles" },
+    { "prefix": "/api/learning-review" },
+    { "prefix": "/api/sessions" },
+    { "prefix": "/api/session-search" },
+    { "prefix": "/api/profiles" },
+    { "prefix": "/api/jobs" },
+    { "prefix": "/api/code" },
+    { "prefix": "/api/portfolio" },
+    { "prefix": "/api/learning" },
+    { "prefix": "/api/skills" },
+    { "prefix": "/api/graphs" },
+    { "prefix": "/api/workspace" },
+    { "prefix": "/api/goals", "exclude": ["/api/goals"] },
+    { "prefix": "/api/loops", "exclude": ["/api/loops"] },
+    {
+      "prefix": "/api/harness/grants",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/shares",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/usage",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/agents",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/provenance",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/annotations",
+      "strip": "/api/harness",
+      "prepend": "/charts"
+    },
+    {
+      "prefix": "/api/harness/search",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/workflows",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/model-runtime",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/mcp/test",
+      "exact": "/mcp/servers/test"
+    },
+    {
+      "prefix": "/api/harness/mcp",
+      "strip": "/api/harness",
+      "prepend": "",
+      "exclude": [
+        "/api/harness/mcp/meta",
+        "/api/harness/mcp/diagnostics",
+        "/api/harness/mcp/secrets"
+      ]
+    },
+    { "prefix": "/api/fabric" },
+    { "prefix": "/api/runtime" },
+    { "prefix": "/api/terminal" },
+    { "prefix": "/api/video", "exact": "/video/capabilities" },
+    {
+      "prefix": "/api/harness/runs",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/financial",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/market",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/graph-runs/node-test",
+      "exact": "/graphs/nodes/test"
+    },
+    {
+      "prefix": "/api/graph-runs",
+      "strip": "/api/graph-runs",
+      "prepend": "/graphs",
+      "exclude": ["/api/graph-runs/*/credentials"]
+    },
+    {
+      "prefix": "/api/harness/mcp/meta",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/charts/code",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/charts/plotly",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/charts",
+      "exact": "/charts/render",
+      "strip": "/api/harness",
+      "prepend": "",
+      "exclude": ["/api/harness/charts/plotly", "/api/harness/charts/code"]
+    },
+    {
+      "prefix": "/api/graph-studio/assets",
+      "strip": "/api/graph-studio/assets",
+      "prepend": "/graph/assets"
+    },
+    {
+      "prefix": "/api/graph-studio/images",
+      "strip": "/api/graph-studio/images",
+      "prepend": "/graph/assets/images"
+    },
+    { "prefix": "/api/backtest", "strip": "/api/backtest", "prepend": "/quant" },
+    { "prefix": "/api/capabilities" },
+    { "prefix": "/api/factors", "strip": "/api/factors", "prepend": "/factors/v1" },
+    { "prefix": "/api/personas" },
+    { "prefix": "/api/plans" },
+    { "prefix": "/api/presentations" },
+    { "prefix": "/api/recovery" },
+    { "prefix": "/api/research", "strip": "/api/research", "prepend": "/research/web" },
+    { "prefix": "/api/research-data" },
+    { "prefix": "/api/sources" },
+    { "prefix": "/api/stats", "strip": "/api/stats", "prepend": "/stats/v1" },
+    { "prefix": "/api/team" }
   ]
 }

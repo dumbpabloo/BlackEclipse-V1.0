@@ -264,7 +264,10 @@ impl PythonSupervisor {
     }
 
     async fn probe_health(&self) -> bool {
-        let url = format!("{}/health", self.config.target.base_url.trim_end_matches('/'));
+        // `/health/live` is the constant-time readiness probe; `/health` is a
+        // diagnostic document that probes providers/code-intel/security and can
+        // take seconds on a cold or large install (which caused false 503s).
+        let url = format!("{}/health/live", self.config.target.base_url.trim_end_matches('/'));
         let mut req = self.client.get(url);
         if let Some(tok) = self.config.operator_token.as_deref() {
             req = req.header("X-Harness-Operator", tok);
@@ -316,7 +319,7 @@ mod tests {
     async fn spawn_mock_health() -> String {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let app = Router::new().route("/health", get(|| async { Json(json!({"status": "ok"})) }));
+        let app = Router::new().route("/health/live", get(|| async { Json(json!({"status": "ok"})) }));
         tokio::spawn(async move {
             let _ = axum::serve(listener, app).await;
         });

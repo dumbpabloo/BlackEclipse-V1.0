@@ -1,12 +1,11 @@
 //! Sprint 2 native Rust routes composing `be-db` + `be-secrets`:
 //! - `GET / POST /api/setup` (matching `onboarding_v1` / `data_source_prefs_v1`)
 //! - `GET /api/settings` (unified non-secret snapshot + legacy vault detection)
-//! - `POST /api/llm/active` (switch active provider/model without re-entering keys)
 
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use axum::routing::{get, post};
+use axum::routing::get;
 use axum::{Json, Router};
 use be_db::JddsDb;
 use be_secrets::SecretVault;
@@ -15,8 +14,6 @@ use serde_json::{json, Value};
 
 const ONBOARDING_KEY: &str = "onboarding_v1";
 const SOURCE_PREFS_KEY: &str = "data_source_prefs_v1";
-const LLM_CONFIG_KEY: &str = "llm_config";
-const PRIVACY_CONFIG_KEY: &str = "privacy_config";
 const LEGACY_VAULT_KEY: &str = "provider_keys_v1";
 
 #[derive(Clone)]
@@ -32,21 +29,10 @@ struct SetupCompleteBody {
     sources: Option<Value>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct LlmActiveBody {
-    provider_id: Option<String>,
-    model: Option<String>,
-    base_url: Option<String>,
-    connection_id: Option<String>,
-}
-
 pub fn build_settings_router(db: JddsDb, vault: SecretVault) -> Router {
     let state = SettingsState { db, vault };
     Router::new()
         .route("/api/setup", get(get_setup).post(post_setup))
-        .route("/api/settings", get(get_settings))
-        .route("/api/llm/active", post(post_llm_active))
         .with_state(state)
 }
 
@@ -148,83 +134,6 @@ async fn post_setup(
     )
 }
 
-async fn get_settings(State(state): State<SettingsState>) -> impl IntoResponse {
-    let onboarding = read_json_key(&state.db, ONBOARDING_KEY)
-        .await
-        .unwrap_or_else(|| json!({ "completed": false, "mode": "personal" }));
-    let llm_config = read_json_key(&state.db, LLM_CONFIG_KEY).await;
-    let privacy = read_json_key(&state.db, PRIVACY_CONFIG_KEY)
-        .await
-        .unwrap_or_else(|| json!({ "localModelsOnly": false }));
-    let keys = state.vault.list_status().unwrap_or_default();
-    let legacy_vault_present = state
-        .db
-        .get_config(LEGACY_VAULT_KEY)
-        .await
-        .ok()
-        .flatten()
-        .map(|s| !s.trim().is_empty())
-        .unwrap_or(false);
-
-    (
-        StatusCode::OK,
-        Json(json!({
-            "onboarding": onboarding,
-            "llmConfig": llm_config,
-            "privacy": privacy,
-            "keys": keys,
-            "legacyVaultPresent": legacy_vault_present,
-            "authEnabled": false,
-        })),
-    )
-}
-
-async fn post_llm_active(
-    State(state): State<SettingsState>,
-    Json(body): Json<LlmActiveBody>,
-) -> impl IntoResponse {
-    let provider_id = body.provider_id.unwrap_or_default().trim().to_string();
-    let model = body.model.unwrap_or_default().trim().to_string();
-    if provider_id.is_empty() || model.is_empty() {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({
-                "ok": false,
-                "message": "providerId and model are required."
-            })),
-        );
-    }
-
-    let mut cfg = read_json_key(&state.db, LLM_CONFIG_KEY)
-        .await
-        .unwrap_or_else(|| json!({}));
-    if let Some(obj) = cfg.as_object_mut() {
-        obj.insert("providerId".into(), json!(provider_id));
-        obj.insert("model".into(), json!(model));
-        if let Some(url) = body.base_url.filter(|s| !s.trim().is_empty()) {
-            obj.insert("baseUrl".into(), json!(url.trim()));
-        }
-        if let Some(cid) = body.connection_id.filter(|s| !s.trim().is_empty()) {
-            obj.insert("connectionId".into(), json!(cid.trim()));
-        }
-    }
-
-    match state.db.set_config(LLM_CONFIG_KEY, &cfg.to_string()).await {
-        Ok(()) => (
-            StatusCode::OK,
-            Json(json!({
-                "ok": true,
-                "providerId": provider_id,
-                "model": model,
-            })),
-        ),
-        Err(err) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "ok": false, "message": err.to_string() })),
-        ),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -256,7 +165,13 @@ mod tests {
             .await
             .unwrap();
         let vault = SecretVault::new(Arc::new(MemorySecretStore::new()));
-        let app = build_settings_router(db.clone(), vault);
+        let llm_vault = vault.clone();
+        let app = build_settings_router(db.clone(), vault)
+            .merge(crate::llm::build_llm_router(db.clone(), llm_vault))
+            .merge(crate::settings_api::build_settings_api_router(
+                db.clone(),
+                "http://127.0.0.1:9".to_string(),
+            ));
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let server = tokio::spawn(async move {
