@@ -56,8 +56,7 @@ import { ChatHistory } from './chat-history';
 import { ChatInput, type AttachmentChip } from './chat-input';
 import { ApprovalCard } from './approval-card';
 import { ClarificationCard } from './clarification-card';
-import { SessionBar } from './session-bar';
-import { ProjectChip } from './project-chip';
+import { ChatFooter } from './chat-footer';
 import { NotebookButton, NotebookProvider } from './notebook-provider';
 import { AttachmentPreview } from './attachment-preview';
 import { GoalBar } from './goal-bar';
@@ -508,10 +507,9 @@ export function ChatPane({
               <div className="w-full px-4 md:px-6">
                 <div className="mx-auto w-full min-w-0 max-w-full md:max-w-[80%]">
                   <div className="flex min-w-0 items-center justify-end gap-2 empty:hidden">
-                    <SessionBar session={sessionController} className="min-w-0 flex-1" />
+                    <ChatFooter session={sessionController} chatId={conversationId ?? undefined} className="flex-1" />
                     <NotebookButton />
                   </div>
-                  <ProjectChip chatId={conversationId ?? undefined} />
                 </div>
               </div>
             </div>
@@ -591,10 +589,7 @@ export function ChatPane({
                   />
                 )}
                 <AttachmentPreview preview={sessionController.preview} onClose={sessionController.closePreview} />
-                <div className="mt-1.5 flex min-w-0 items-center gap-2 empty:hidden">
-                  <SessionBar session={sessionController} className="min-w-0 flex-1" />
-                </div>
-                <ProjectChip chatId={conversationId ?? undefined} />
+                <ChatFooter session={sessionController} chatId={conversationId ?? undefined} />
               </div>
             </div>
           )}

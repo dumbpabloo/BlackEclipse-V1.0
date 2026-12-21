@@ -19,6 +19,8 @@ import type { SessionFile } from '@/lib/chat/session-types';
 interface SessionBarProps {
   session: SessionController;
   compact?: boolean;
+  /** Show the full session folder path inline (off in the unified chat footer). */
+  showPath?: boolean;
   /** Extra layout classes from the host (e.g. `min-w-0 flex-1` beside a chip). */
   className?: string;
 }
@@ -35,7 +37,7 @@ function formatBytes(n: number): string {
  * composer's "+" button (which uploads into this same session), so there is one
  * attach affordance instead of two. Collapsed by default.
  */
-export function SessionBar({ session: controller, compact = false, className }: SessionBarProps) {
+export function SessionBar({ session: controller, compact = false, showPath = true, className }: SessionBarProps) {
   const { session, busy, error, pending, removeFile, removePending } = controller;
   const [open, setOpen] = useState(false);
 
@@ -47,7 +49,7 @@ export function SessionBar({ session: controller, compact = false, className }: 
   if (total === 0 && !error) return null;
 
   return (
-    <div className={cn('min-w-0', compact ? 'text-[11px]' : 'text-xs', className)}>
+    <div className={cn('relative min-w-0', compact ? 'text-[11px]' : 'text-xs', className)}>
       <div className="flex min-w-0 items-center gap-2">
         <button
           type="button"
@@ -64,7 +66,7 @@ export function SessionBar({ session: controller, compact = false, className }: 
 
         {busy && <Loader2 size={12} className="shrink-0 animate-spin text-muted-foreground" />}
 
-        {session && (
+        {showPath && session && (
           // A long absolute path must truncate inside the row, never spill over
           // the project chip beside it. Hidden on narrow panes.
           <span
@@ -79,7 +81,7 @@ export function SessionBar({ session: controller, compact = false, className }: 
       {error && <p className="mt-1 text-[11px] text-amber-400/80">{error}</p>}
 
       {open && (
-        <div className="mt-1.5 glass-card rounded-xl border border-white/10 dark:border-white/5 p-2 space-y-2">
+        <div className="absolute bottom-full right-0 z-50 mb-1.5 w-72 max-w-[calc(100vw-2rem)] glass-card rounded-xl border border-white/10 dark:border-white/5 p-2 space-y-2">
           {pending.length > 0 && (
             <FileGroup
               label={chatId ? 'Attaching' : 'Attached — sent with your first message'}
