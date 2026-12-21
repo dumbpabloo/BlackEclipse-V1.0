@@ -10,11 +10,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   cancelResearch,
+  continueResearch,
+  generateResearchReport,
   getResearchRun,
   getResearchStatus,
   isTerminalState,
   listResearchRuns,
+  previewResearchScope,
   startResearch,
+  updateResearch,
+  type ResearchBriefPreview,
+  type ResearchReportResponse,
   type ResearchRunDetail,
   type ResearchRunRow,
   type ResearchStatusView,
@@ -35,6 +41,10 @@ export interface ResearchScreenState {
   refresh: () => void;
   start: (input: StartResearchInput) => Promise<string | null>;
   cancel: (researchId: string) => Promise<void>;
+  preview: (input: StartResearchInput) => Promise<ResearchBriefPreview | null>;
+  resume: (researchId: string) => Promise<void>;
+  update: (researchId: string, refresh?: boolean) => Promise<void>;
+  generateReport: (researchId: string, mode?: 'deterministic' | 'model') => Promise<ResearchReportResponse | null>;
 }
 
 export function useResearchScreen(): ResearchScreenState {
@@ -150,6 +160,54 @@ export function useResearchScreen(): ResearchScreenState {
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
+  const preview = useCallback(async (input: StartResearchInput): Promise<ResearchBriefPreview | null> => {
+    try {
+      const result = await previewResearchScope(input);
+      setError(null);
+      return result;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not check the research scope');
+      return null;
+    }
+  }, []);
+
+  const resume = useCallback(async (researchId: string) => {
+    try {
+      await continueResearch(researchId);
+      await loadList();
+      const d = await getResearchRun(researchId).catch(() => null);
+      if (d) setDetail(d);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not continue the run');
+    }
+  }, [loadList]);
+
+  const update = useCallback(async (researchId: string, doRefresh = true) => {
+    try {
+      await updateResearch(researchId, doRefresh);
+      await loadList();
+      const d = await getResearchRun(researchId).catch(() => null);
+      if (d) setDetail(d);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update the run');
+    }
+  }, [loadList]);
+
+  const generateReport = useCallback(
+    async (researchId: string, mode: 'deterministic' | 'model' = 'deterministic'): Promise<ResearchReportResponse | null> => {
+      try {
+        const res = await generateResearchReport(researchId, mode);
+        const d = await getResearchRun(researchId).catch(() => null);
+        if (d) setDetail(d);
+        return res;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not generate the report');
+        return null;
+      }
+    },
+    [],
+  );
+
   return useMemo(
     () => ({
       runs,
@@ -163,7 +221,14 @@ export function useResearchScreen(): ResearchScreenState {
       refresh,
       start,
       cancel,
+      preview,
+      resume,
+      update,
+      generateReport,
     }),
-    [runs, selectedId, detail, status, loadingList, loadingDetail, error, refresh, start, cancel],
+    [
+      runs, selectedId, detail, status, loadingList, loadingDetail, error,
+      refresh, start, cancel, preview, resume, update, generateReport,
+    ],
   );
 }
