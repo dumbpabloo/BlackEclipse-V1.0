@@ -283,8 +283,32 @@ def build_citations(
             locator = None
             if ev.page is not None:
                 locator = f"page {ev.page}"
-            if ev.section:
+            section = ev.section
+            quote: Optional[str] = None
+            passage_index: Optional[int] = None
+            prov = ev.provenance if isinstance(ev.provenance, dict) else {}
+            passages = prov.get("passages") if isinstance(prov.get("passages"), list) else []
+            if passages:
+                chosen = None
+                needle = (claim.text or "")[:32]
+                for passage in passages:
+                    ptext = str((passage or {}).get("text") or "")
+                    if needle and needle in ptext:
+                        chosen = passage
+                        break
+                chosen = chosen or passages[0]
+                ptext = str((chosen or {}).get("text") or "")[:220]
+                if ptext and ptext in (ev.rawText or ""):
+                    quote = ptext
+                    passage_index = int((chosen or {}).get("passageIndex") or 0)
+                if not section:
+                    section = (chosen or {}).get("section")
+            if section and section != ev.section:
+                locator = f"{locator + ', ' if locator else ''}{section}"
+            elif ev.section:
                 locator = f"{locator + ', ' if locator else ''}{ev.section}"
+            if passage_index is not None:
+                locator = f"{locator + ', ' if locator else ''}passage {passage_index}"
             citations.append(
                 Citation(
                     citationId=f"{prefix}cit_{idx}_{ev_id}",
@@ -292,11 +316,13 @@ def build_citations(
                     evidenceId=ev_id,
                     sourceUrl=ev.sourceUrl,
                     title=(ev.provenance.get("title") if isinstance(ev.provenance, dict) else None),
-                    section=ev.section,
+                    section=section,
                     page=ev.page,
                     retrievedAt=ev.retrievedAt,
                     publishedAt=ev.publishedAt,
                     locator=locator,
+                    quote=quote,
+                    passageIndex=passage_index,
                 )
             )
     return citations
@@ -332,6 +358,8 @@ def validate_citations(
             continue
         if c.sourceUrl != ev.sourceUrl:
             issues.append(f"citation {c.citationId} URL does not match its evidence")
+        if c.quote and c.quote not in (ev.rawText or ""):
+            issues.append(f"citation {c.citationId} quote was not found in its evidence text")
         ok_pt, why = is_admissible_at(ev, as_of)
         if not ok_pt:
             issues.append(f"citation {c.citationId} fails point-in-time check: {why}")

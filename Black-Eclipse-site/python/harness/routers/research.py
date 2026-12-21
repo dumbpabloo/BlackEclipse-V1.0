@@ -34,6 +34,15 @@ class ResearchRunBody(BaseModel):
     citationsRequired: bool = True  # noqa: N815
     crossValidationRequired: bool = False  # noqa: N815
     primarySourcesRequired: bool = False  # noqa: N815
+    maxRounds: Optional[int] = Field(default=None, ge=1, le=8)  # noqa: N815
+    breadth: Optional[int] = Field(default=None, ge=1, le=12)
+    reportMode: str = "none"  # noqa: N815
+    brief: Optional[str] = Field(default=None, max_length=4000)
+
+
+class ResearchReportBody(BaseModel):
+    mode: str = "deterministic"
+    regenerate: bool = False
 
 
 def _store():
@@ -72,6 +81,7 @@ def _request(body: ResearchRunBody):
             source_types.append(SourceType(value))
         except ValueError:
             continue
+    report_mode = body.reportMode if body.reportMode in ("none", "deterministic", "model") else "none"
     return ResearchRequest(
         question=body.question,
         depth=depth,
@@ -85,6 +95,12 @@ def _request(body: ResearchRunBody):
         citationsRequired=body.citationsRequired,
         crossValidationRequired=body.crossValidationRequired,
         primarySourcesRequired=body.primarySourcesRequired,
+        maxRounds=body.maxRounds,
+        breadth=body.breadth,
+        reportMode=report_mode,  # type: ignore[arg-type]
+        brief=body.brief,
+        modelReport=(report_mode == "model"),
+        maxModelCalls=1 if report_mode == "model" else 0,
     )
 
 
@@ -111,8 +127,20 @@ async def start_web_research(body: ResearchRunBody, _: bool = Depends(require_op
 @router.post("/research/web/plan")
 async def plan_web_research(body: ResearchRunBody, _: bool = Depends(require_operator)) -> dict[str, Any]:
     engine = _new_engine()
-    mandate, plan = await engine.create_research(_request(body))
-    return {"success": True, "researchId": mandate.researchId, "mandate": mandate.model_dump(), "plan": plan.model_dump()}
+    request = _request(body)
+    mandate, plan = await engine.create_research(request)
+    from ..research.web_brief import derive_brief
+
+    brief = derive_brief(body.question, request)
+    return {
+        "success": True,
+        "researchId": mandate.researchId,
+        "mandate": mandate.model_dump(),
+        "plan": plan.model_dump(),
+        "brief": brief,
+        "briefHash": mandate.briefHash,
+        "questions": list(brief.get("openQuestions") or []),
+    }
 
 
 @router.get("/research/web/list")
@@ -137,6 +165,10 @@ def get_web_research(research_id: str, _: bool = Depends(require_operator)) -> d
         "entities": store.list_entities(research_id),
         "relations": store.list_relations(research_id),
         "snapshots": _bound_snapshots(store.list_snapshots(research_id)),
+        "rounds": store.list_rounds(research_id),
+        "notes": store.list_notes(research_id),
+        "questions": store.list_questions(research_id),
+        "report": (store.get_report(research_id) or {}).get("payload"),
     }
 
 
@@ -169,9 +201,14 @@ def web_research_status(research_id: str, _: bool = Depends(require_operator)) -
     status = run_status(research_id)
     if status is not None:
         return {"success": True, "status": status.model_dump()}
-    row = _store().get_run(research_id)
+    store = _store()
+    row = store.get_run(research_id)
     if row is None:
         raise HTTPException(status_code=404, detail="research run not found")
+    engine = _new_engine()
+    hydrated = engine.status(research_id)
+    if hydrated is not None:
+        return {"success": True, "status": hydrated.model_dump()}
     return {"success": True, "status": {"researchId": research_id, "state": row.get("state"), "stopReason": row.get("status")}}
 
 
@@ -192,12 +229,57 @@ async def continue_web_research(research_id: str, _: bool = Depends(require_oper
 
 
 @router.post("/research/web/{research_id}/update")
-async def update_web_research(research_id: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
+async def update_web_research(
+    research_id: str, refresh: bool = True, _: bool = Depends(require_operator),
+) -> dict[str, Any]:
     engine = _new_engine()
-    result = await engine.update_research(research_id)
+    result = await engine.update_research(research_id, refresh=refresh)
     if result is None:
         raise HTTPException(status_code=404, detail="research run not found")
     return {"success": True, "result": result.to_dict()}
+
+
+@router.get("/research/web/{research_id}/report")
+def get_web_research_report(research_id: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
+    from ..research.web_report import render_report_markdown
+
+    store = _store()
+    row = store.get_run(research_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="research run not found")
+    report = store.get_report(research_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="research report not found")
+    payload = report.get("payload") or {}
+    return {
+        "success": True,
+        "report": payload,
+        "markdown": render_report_markdown(payload),
+    }
+
+
+@router.post("/research/web/{research_id}/report")
+async def generate_web_research_report(
+    research_id: str, body: ResearchReportBody | None = None,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    from ..research.web_report import render_report_markdown
+
+    store = _store()
+    if store.get_run(research_id) is None:
+        raise HTTPException(status_code=404, detail="research run not found")
+    mode = (body.mode if body else "deterministic") or "deterministic"
+    if mode not in ("deterministic", "model"):
+        mode = "deterministic"
+    engine = _new_engine()
+    report = await engine.generate_report(research_id, mode=mode)
+    if report is None:
+        raise HTTPException(status_code=503, detail="report generation unavailable")
+    return {
+        "success": True,
+        "report": report,
+        "markdown": render_report_markdown(report),
+    }
 
 
 __all__ = ["router"]

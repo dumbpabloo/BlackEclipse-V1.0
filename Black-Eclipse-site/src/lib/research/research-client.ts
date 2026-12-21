@@ -33,6 +33,50 @@ export interface ResearchEvidenceRow {
   contentTrust?: string | null;
 }
 
+export interface ResearchRoundView {
+  roundIndex: number;
+  state?: string;
+  stopReason?: string | null;
+  queries?: Array<{ id?: string; query: string; kind?: string; origin?: string }>;
+  newSourceIds?: string[];
+  newEvidenceIds?: string[];
+  coverage?: Record<string, unknown>;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+}
+
+export interface ResearchNoteView {
+  noteId: string;
+  roundIndex?: number;
+  kind?: string;
+  text: string;
+  evidenceIds?: string[];
+  confidence?: number;
+}
+
+export interface ResearchQuestionView {
+  id: string;
+  question: string;
+  required?: boolean | number;
+  answered?: boolean | number;
+  notes?: string[] | string | null;
+}
+
+export interface ResearchReportView {
+  reportId: string;
+  title?: string;
+  objective?: string;
+  executiveSummary?: string;
+  sections?: Array<{ heading: string; paragraphs: string[]; citationIds?: string[] }>;
+  conflicts?: Array<Record<string, unknown>>;
+  gaps?: Array<Record<string, unknown>>;
+  limitations?: string[];
+  citations?: Array<Record<string, unknown>>;
+  coverageStatus?: string;
+  generatedBy?: string;
+  version?: number;
+}
+
 export interface ResearchRunDetail {
   run: ResearchRunRow;
   evidence: ResearchEvidenceRow[];
@@ -43,6 +87,10 @@ export interface ResearchRunDetail {
   entities?: Array<Record<string, unknown>>;
   relations?: Array<Record<string, unknown>>;
   snapshots: Array<Record<string, unknown>>;
+  rounds?: ResearchRoundView[];
+  notes?: ResearchNoteView[];
+  questions?: ResearchQuestionView[];
+  report?: ResearchReportView | null;
 }
 
 export interface ResearchStatusView {
@@ -54,8 +102,18 @@ export interface ResearchStatusView {
   evidenceCount?: number | null;
   claimCount?: number | null;
   conflictCount?: number | null;
+  unresolvedConflicts?: number | null;
   questionsAnswered?: number | null;
   questionsTotal?: number | null;
+  round?: number | null;
+  roundsTotal?: number | null;
+  queriesPlanned?: number | null;
+  queriesCompleted?: number | null;
+  newSourcesThisRound?: number | null;
+  notesCount?: number | null;
+  reportReady?: boolean | null;
+  qualityBand?: string | null;
+  gaps?: Array<Record<string, unknown>>;
 }
 
 export interface StartResearchInput {
@@ -63,12 +121,30 @@ export interface StartResearchInput {
   depth?: string;
   freshness?: string;
   pointInTime?: string;
+  sourceTypes?: string[];
   minSources?: number;
   maxSources?: number;
   maxQueries?: number;
   maxTimeSeconds?: number;
   crossValidationRequired?: boolean;
   primarySourcesRequired?: boolean;
+  citationsRequired?: boolean;
+  maxRounds?: number;
+  breadth?: number;
+  reportMode?: 'none' | 'deterministic' | 'model';
+  brief?: string;
+}
+
+export interface ResearchBriefPreview {
+  brief: Record<string, unknown>;
+  briefHash?: string | null;
+  questions: string[];
+  plan?: Record<string, unknown>;
+}
+
+export interface ResearchReportResponse {
+  report: ResearchReportView;
+  markdown: string;
 }
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -108,6 +184,33 @@ export function cancelResearch(researchId: string): Promise<{ success: boolean }
 
 export function continueResearch(researchId: string): Promise<unknown> {
   return api(`/api/research/${encodeURIComponent(researchId)}/continue`, { method: "POST" });
+}
+
+export function updateResearch(researchId: string, refresh = true): Promise<unknown> {
+  return api(`/api/research/${encodeURIComponent(researchId)}/update?refresh=${refresh ? "true" : "false"}`, {
+    method: "POST",
+  });
+}
+
+export function previewResearchScope(input: StartResearchInput): Promise<ResearchBriefPreview> {
+  return api<ResearchBriefPreview>("/api/research/plan", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function getResearchReport(researchId: string): Promise<ResearchReportResponse> {
+  return api<ResearchReportResponse>(`/api/research/${encodeURIComponent(researchId)}/report`);
+}
+
+export function generateResearchReport(
+  researchId: string,
+  mode: 'deterministic' | 'model' = 'deterministic',
+): Promise<ResearchReportResponse> {
+  return api<ResearchReportResponse>(`/api/research/${encodeURIComponent(researchId)}/report`, {
+    method: "POST",
+    body: JSON.stringify({ mode, regenerate: true }),
+  });
 }
 
 /** True for a run that has reached a terminal, non-progressing state. */

@@ -228,6 +228,47 @@ CREATE TABLE IF NOT EXISTS WebResearchRelation (
 CREATE INDEX IF NOT EXISTS idx_wrrr_research ON WebResearchRelation(researchId);
 CREATE INDEX IF NOT EXISTS idx_wrrr_subject ON WebResearchRelation(subjectId);
 CREATE INDEX IF NOT EXISTS idx_wrrr_predicate ON WebResearchRelation(predicate);
+
+-- Additive deep-research tables: durable round ledger, citation-anchored notes,
+-- and versioned structured reports. All keyed by researchId; idempotent DDL.
+CREATE TABLE IF NOT EXISTS WebResearchRound (
+  researchId   TEXT NOT NULL,
+  roundIndex   INTEGER NOT NULL,
+  state        TEXT NOT NULL DEFAULT 'PLANNED',
+  stopReason   TEXT,
+  payload      TEXT,
+  startedAt    TEXT,
+  finishedAt   TEXT,
+  createdAt    TEXT NOT NULL,
+  updatedAt    TEXT NOT NULL,
+  PRIMARY KEY (researchId, roundIndex)
+);
+CREATE INDEX IF NOT EXISTS idx_wrround_research ON WebResearchRound(researchId);
+
+CREATE TABLE IF NOT EXISTS WebResearchNote (
+  noteId       TEXT PRIMARY KEY,
+  researchId   TEXT NOT NULL,
+  roundIndex   INTEGER NOT NULL DEFAULT 0,
+  kind         TEXT NOT NULL DEFAULT 'finding',
+  text         TEXT NOT NULL,
+  evidenceIds  TEXT,
+  confidence   REAL,
+  provenance   TEXT,
+  contentHash  TEXT,
+  createdAt    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_wrnote_research ON WebResearchNote(researchId);
+
+CREATE TABLE IF NOT EXISTS WebResearchReport (
+  reportId     TEXT PRIMARY KEY,
+  researchId   TEXT NOT NULL,
+  snapshotId   TEXT,
+  version      INTEGER NOT NULL DEFAULT 1,
+  contentHash  TEXT,
+  payload      TEXT,
+  createdAt    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_wrreport_research ON WebResearchReport(researchId);
 """
 
 
@@ -507,9 +548,14 @@ class EvidenceStore:
         self._db.commit()
 
     def save_validation(self, research_id: str, claim_id: str, status: str, issues: list[str]) -> None:
+        import time as _time
+
         self._db.execute(
             "INSERT INTO WebResearchValidation (id, researchId, claimId, status, issues, createdAt) VALUES (?,?,?,?,?,?)",
-            (f"v_{claim_id}_{now_iso()}", research_id, claim_id, status, _json(issues), now_iso()),
+            (
+                f"v_{claim_id}_{_time.time_ns()}",
+                research_id, claim_id, status, _json(issues), now_iso(),
+            ),
         )
         self._db.commit()
 
@@ -549,7 +595,11 @@ class EvidenceStore:
     def save_conflict(self, research_id: str, conflict: dict[str, Any]) -> None:
         self._db.execute(
             """INSERT INTO WebResearchConflict (id, researchId, metric, period, status, material, explanation, candidates, createdAt)
-               VALUES (?,?,?,?,?,?,?,?,?)""",
+               VALUES (?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(id) DO UPDATE SET
+                 metric=excluded.metric, period=excluded.period, status=excluded.status,
+                 material=excluded.material, explanation=excluded.explanation,
+                 candidates=excluded.candidates""",
             (
                 conflict.get("id") or f"c_{len(self.list_conflicts(research_id)) + 1}",
                 research_id, conflict.get("metric"), conflict.get("period"), conflict.get("status"),
@@ -566,6 +616,131 @@ class EvidenceStore:
         return [_row(r) for r in rows]
 
     # ── Snapshots ────────────────────────────────────────────────────────────────
+    # ── Deep research rounds / notes / reports (additive) ───────────────────
+    def save_round(self, research_id: str, row: dict[str, Any]) -> None:
+        """Upsert one durable round ledger row (idempotent on roundIndex)."""
+        index = int(row.get("roundIndex", row.get("round_index", 0)) or 0)
+        now = now_iso()
+        payload = {k: v for k, v in row.items()
+                   if k not in ("researchId", "roundIndex", "state", "stopReason",
+                                "startedAt", "finishedAt")}
+        self._db.execute(
+            """INSERT INTO WebResearchRound
+                 (researchId, roundIndex, state, stopReason, payload, startedAt, finishedAt, createdAt, updatedAt)
+               VALUES (?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(researchId, roundIndex) DO UPDATE SET
+                 state=excluded.state, stopReason=excluded.stopReason,
+                 payload=excluded.payload, startedAt=COALESCE(excluded.startedAt, WebResearchRound.startedAt),
+                 finishedAt=excluded.finishedAt, updatedAt=excluded.updatedAt""",
+            (
+                research_id, index, str(row.get("state") or "PLANNED"),
+                row.get("stopReason") or row.get("stop_reason"), _json(payload),
+                row.get("startedAt"), row.get("finishedAt"), now, now,
+            ),
+        )
+        self._db.commit()
+
+    def list_rounds(self, research_id: str) -> list[dict[str, Any]]:
+        rows = self._db.execute(
+            "SELECT * FROM WebResearchRound WHERE researchId = ? ORDER BY roundIndex ASC",
+            (research_id,),
+        ).fetchall()
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            data = _row(r)
+            data["payload"] = _loads(data.get("payload")) or {}
+            out.append(data)
+        return out
+
+    def get_round(self, research_id: str, round_index: int) -> Optional[dict[str, Any]]:
+        row = self._db.execute(
+            "SELECT * FROM WebResearchRound WHERE researchId = ? AND roundIndex = ?",
+            (research_id, int(round_index)),
+        ).fetchone()
+        if row is None:
+            return None
+        data = _row(row)
+        data["payload"] = _loads(data.get("payload")) or {}
+        return data
+
+    def save_note(self, research_id: str, note: dict[str, Any]) -> None:
+        self._db.execute(
+            """INSERT INTO WebResearchNote
+                 (noteId, researchId, roundIndex, kind, text, evidenceIds, confidence, provenance, contentHash, createdAt)
+               VALUES (?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(noteId) DO UPDATE SET
+                 text=excluded.text, evidenceIds=excluded.evidenceIds,
+                 confidence=excluded.confidence, provenance=excluded.provenance""",
+            (
+                note["noteId"], research_id, int(note.get("roundIndex") or 0),
+                note.get("kind") or "finding", note.get("text") or "",
+                _json(note.get("evidenceIds") or []), note.get("confidence", 0.0),
+                _json(note.get("provenance") or {}), note.get("contentHash"),
+                note.get("createdAt") or now_iso(),
+            ),
+        )
+        self._db.commit()
+
+    def list_notes(self, research_id: str) -> list[dict[str, Any]]:
+        rows = self._db.execute(
+            "SELECT * FROM WebResearchNote WHERE researchId = ? ORDER BY roundIndex ASC, createdAt ASC",
+            (research_id,),
+        ).fetchall()
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            data = _row(r)
+            data["evidenceIds"] = _loads(data.get("evidenceIds")) or []
+            data["provenance"] = _loads(data.get("provenance")) or {}
+            out.append(data)
+        return out
+
+    def save_report(self, research_id: str, report: dict[str, Any]) -> None:
+        payload = dict(report)
+        report_id = str(payload.get("reportId") or f"{research_id}_report_v{payload.get('version', 1)}")
+        self._db.execute(
+            """INSERT INTO WebResearchReport
+                 (reportId, researchId, snapshotId, version, contentHash, payload, createdAt)
+               VALUES (?,?,?,?,?,?,?)
+               ON CONFLICT(reportId) DO UPDATE SET
+                 snapshotId=excluded.snapshotId, version=excluded.version,
+                 contentHash=excluded.contentHash, payload=excluded.payload""",
+            (
+                report_id, research_id, payload.get("snapshotId"),
+                int(payload.get("version") or 1), payload.get("contentHash"),
+                _json(payload), payload.get("createdAt") or now_iso(),
+            ),
+        )
+        self._db.commit()
+
+    def list_reports(self, research_id: str) -> list[dict[str, Any]]:
+        rows = self._db.execute(
+            "SELECT * FROM WebResearchReport WHERE researchId = ? ORDER BY version ASC, createdAt ASC",
+            (research_id,),
+        ).fetchall()
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            data = _row(r)
+            data["payload"] = _loads(data.get("payload")) or {}
+            out.append(data)
+        return out
+
+    def get_report(self, research_id: str, report_id: Optional[str] = None) -> Optional[dict[str, Any]]:
+        if report_id:
+            row = self._db.execute(
+                "SELECT * FROM WebResearchReport WHERE researchId = ? AND reportId = ?",
+                (research_id, report_id),
+            ).fetchone()
+        else:
+            row = self._db.execute(
+                "SELECT * FROM WebResearchReport WHERE researchId = ? ORDER BY version DESC LIMIT 1",
+                (research_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        data = _row(row)
+        data["payload"] = _loads(data.get("payload")) or {}
+        return data
+
     def create_snapshot(self, research_id: str, payload: dict[str, Any]) -> str:
         existing = self._db.execute(
             "SELECT COUNT(*) AS n FROM WebResearchSnapshot WHERE researchId = ?", (research_id,)

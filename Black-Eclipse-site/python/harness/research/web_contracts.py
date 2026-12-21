@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 def _now() -> str:
@@ -311,6 +311,10 @@ class Citation(BaseModel):
     retrievedAt: Optional[str] = None
     publishedAt: Optional[str] = None
     locator: Optional[str] = None
+    # Additive deep-research locators: a bounded quote verified to exist in the
+    # evidence rawText, and the passage index inside the page segmentation.
+    quote: Optional[str] = None
+    passageIndex: Optional[int] = None
 
 
 # ── Request / mandate / plan ────────────────────────────────────────────────────
@@ -335,6 +339,122 @@ class ResearchRequest(BaseModel):
     primarySourcesRequired: bool = False
     financialMode: bool = False
     userContext: dict[str, Any] = Field(default_factory=dict)
+    # Deep-research loop controls. None resolves from depth policy: QUICK and
+    # STANDARD stay single-pass; DEEP/FINANCIAL/FORENSIC run bounded rounds.
+    maxRounds: Optional[int] = Field(default=None, ge=1, le=8)  # noqa: N815
+    breadth: Optional[int] = Field(default=None, ge=1, le=12)
+    reportMode: Literal["none", "deterministic", "model"] = "none"  # noqa: N815
+    brief: Optional[str] = Field(default=None, max_length=4000)
+    # Optional model-assisted modes (deterministic fallback always remains).
+    # Credentials are never persisted; the engine receives transient settings
+    # through its caller for synchronous runs or the existing credential seam
+    # for background runs.
+    modelNotes: bool = False  # noqa: N815
+    modelReport: bool = False  # noqa: N815
+    maxModelCalls: int = Field(default=0, ge=0, le=20)  # noqa: N815
+    maxModelTokens: Optional[int] = Field(default=None, ge=1)  # noqa: N815
+    # Closed model-role map: query|notes|report -> existing task profile name.
+    modelRoles: dict[str, str] = Field(default_factory=dict)  # noqa: N815
+
+    @field_validator("modelRoles")
+    @classmethod
+    def _validate_model_roles(cls, value: dict[str, str]) -> dict[str, str]:
+        allowed = {"query", "notes", "report"}
+        unknown = sorted(set(value) - allowed)
+        if unknown:
+            raise ValueError(f"unknown model role(s): {unknown}")
+        for role, task in value.items():
+            if not isinstance(task, str) or not task.strip() or len(task) > 80:
+                raise ValueError(f"invalid model task profile for role {role!r}")
+        return value
+
+
+class QueryPlan(BaseModel):
+    """One bounded search query and the reason it was issued."""
+
+    id: str
+    query: str
+    kind: Literal["web", "news", "academic", "video"] = "web"
+    subQuestionId: Optional[str] = None  # noqa: N815
+    origin: Literal["initial", "gap", "conflict", "follow_up", "update"] = "initial"
+    priority: int = 50
+    roundIndex: int = 0  # noqa: N815
+
+
+class ResearchGap(BaseModel):
+    """A structured reason more research is needed (data only, never authority)."""
+
+    kind: Literal[
+        "unanswered_subquestion", "unresolved_conflict", "missing_primary",
+        "missing_source_type", "freshness",
+    ]
+    detail: str
+    subQuestionId: Optional[str] = None  # noqa: N815
+    metric: Optional[str] = None
+    period: Optional[str] = None
+    priority: int = 50
+
+
+class ResearchRound(BaseModel):
+    """Durable ledger entry for one adaptive research round."""
+
+    roundIndex: int  # noqa: N815
+    queries: list[QueryPlan] = Field(default_factory=list)
+    state: Literal[
+        "PLANNED", "SEARCHING", "EXTRACTING", "VALIDATING",
+        "COMPLETE", "CANCELLED", "FAILED",
+    ] = "PLANNED"
+    newSourceIds: list[str] = Field(default_factory=list)  # noqa: N815
+    newEvidenceIds: list[str] = Field(default_factory=list)  # noqa: N815
+    coverage: dict[str, Any] = Field(default_factory=dict)
+    stopReason: Optional[str] = None  # noqa: N815
+    startedAt: Optional[str] = None  # noqa: N815
+    finishedAt: Optional[str] = None  # noqa: N815
+
+
+class ResearchNote(BaseModel):
+    """A bounded, citation-anchored derived note. Never a fact/Claim by itself."""
+
+    noteId: str  # noqa: N815
+    researchId: str = ""  # noqa: N815
+    roundIndex: int = 0  # noqa: N815
+    kind: Literal["finding", "conflict", "gap", "question", "uncertainty"] = "finding"
+    text: str
+    evidenceIds: list[str] = Field(default_factory=list)  # noqa: N815
+    confidence: float = 0.0
+    provenance: dict[str, Any] = Field(default_factory=dict)
+    contentHash: str = ""
+    createdAt: Optional[str] = None  # noqa: N815
+
+
+class ReportSection(BaseModel):
+    heading: str
+    paragraphs: list[str] = Field(default_factory=list)
+    claimIds: list[str] = Field(default_factory=list)  # noqa: N815
+    evidenceIds: list[str] = Field(default_factory=list)  # noqa: N815
+    citationIds: list[str] = Field(default_factory=list)  # noqa: N815
+
+
+class ResearchReport(BaseModel):
+    """Structured cited report; deterministic skeleton or audited model writer."""
+
+    reportId: str  # noqa: N815
+    researchId: str  # noqa: N815
+    snapshotId: Optional[str] = None  # noqa: N815
+    version: int = 1
+    title: str
+    objective: str
+    executiveSummary: str = ""
+    sections: list[ReportSection] = Field(default_factory=list)
+    conflicts: list[dict[str, Any]] = Field(default_factory=list)
+    gaps: list[dict[str, Any]] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+    citations: list[dict[str, Any]] = Field(default_factory=list)
+    coverageStatus: str = "NEEDS_MORE_RESEARCH"  # noqa: N815
+    generatedBy: Literal["deterministic", "model"] = "deterministic"  # noqa: N815
+    contentHash: str = ""
+    validation: dict[str, Any] = Field(default_factory=dict)
+    createdAt: Optional[str] = None  # noqa: N815
 
 
 class SubQuestion(BaseModel):
@@ -369,12 +489,20 @@ class WebResearchMandate(BaseModel):
     budget: dict[str, Any] = Field(default_factory=dict)
     stoppingCriteria: list[str] = Field(default_factory=list)
     createdAt: str = Field(default_factory=_now)
+    # Additive deep-research controls; absent in legacy mandates.
+    brief: Optional[str] = None
+    briefHash: Optional[str] = None  # noqa: N815
+    maxRounds: Optional[int] = None  # noqa: N815
+    breadth: Optional[int] = None
+    reportMode: Literal["none", "deterministic", "model"] = "none"  # noqa: N815
+    modelPolicy: dict[str, Any] = Field(default_factory=dict)  # noqa: N815
 
 
 class ResearchPlan(BaseModel):
     researchId: str
     strategy: str = "standard"
     queries: list[str] = Field(default_factory=list)
+    queryPlans: list[QueryPlan] = Field(default_factory=list)  # noqa: N815
     subQuestions: list[SubQuestion] = Field(default_factory=list)
     sourcesPlanned: list[str] = Field(default_factory=list)
     estimatedQueries: int = 0
@@ -413,6 +541,16 @@ class ResearchStatus(BaseModel):
     unresolvedConflicts: int = 0
     stopReason: Optional[str] = None
     errors: list[str] = Field(default_factory=list)
+    # Additive deep-research progress fields.
+    round: int = 0
+    roundsTotal: int = 0
+    queriesPlanned: int = 0
+    queriesCompleted: int = 0
+    newSourcesThisRound: int = 0
+    notesCount: int = 0
+    reportReady: bool = False
+    gaps: list[dict[str, Any]] = Field(default_factory=list)
+    qualityBand: Optional[str] = None
 
 
 __all__ = [
@@ -437,6 +575,12 @@ __all__ = [
     "SourceConflict",
     "Citation",
     "ResearchRequest",
+    "QueryPlan",
+    "ResearchGap",
+    "ResearchRound",
+    "ResearchNote",
+    "ReportSection",
+    "ResearchReport",
     "SubQuestion",
     "WebResearchMandate",
     "ResearchPlan",

@@ -1,7 +1,7 @@
 ---
 title: Evidence-Driven Web Research Engine
 status: Current
-last-verified: 2026-10-09
+last-verified: 2026-12-21
 ---
 
 # Evidence-Driven Web Research Engine
@@ -45,7 +45,14 @@ python/harness/research/
   web_verify.py      — source comparison, conflict detection, claim verify, citations
   web_security.py    — UntrustedContentBoundary + SSRF/URL guard
   web_store.py       — EvidenceStore on the ONE agent-memory connection
-  web_engine.py      — ResearchEngine orchestration + status/cancel/continue
+  web_engine.py      — ResearchEngine API (create/run/continue/update/report) + status/cancel
+  web_rounds.py      — adaptive multi-round execution loop (search→fetch→verify per round)
+  web_deep.py        — pure round policy, structured gaps, gap/conflict-driven next queries
+  web_support.py     — pure coverage/calculation/synthesis/delta helpers
+  web_brief.py       — deterministic research brief + clarify questions (scope only, never invented)
+  web_fetch_planner.py — pre-fetch ranking, canonical dedupe and domain/type diversity
+  web_notes.py       — citation-anchored derived notes (hints, never facts)
+  web_report.py      — structured cited report builder + audited optional model writer
   web_coverage.py    — layered sub-question coverage (semantic → idf → keyword)
   web_pricing.py     — honest provider cost ledger (unknown ≠ 0)
   web_graph.py       — evidence-anchored entity/relation extraction
@@ -82,6 +89,60 @@ question
   → coverage + stopping            (web_engine)
   → synthesis + snapshot           (EngineResult, WebResearchSnapshot)
 ```
+
+### Adaptive deep-research rounds
+
+`ResearchRequest.maxRounds` (explicit 1..8) and `breadth` (1..12) enable the
+bounded round loop in `web_rounds.py`. **Defaults stay `maxRounds=1`** so every
+existing single-pass call and snapshot is unchanged; `/deep-research` enables
+rounds explicitly with `--rounds/--breadth/--report` (or via the Start form /
+`research_start|research_query` args). Each round is cumulative over the SAME
+`EvidenceStore`: round 0 runs the planned queries, later rounds are derived by
+`web_deep.next_round_queries` from structured gaps (unanswered sub-questions,
+unresolved material conflicts, missing primary/source-type coverage), with
+breadth decay per layer and normalized query dedupe across all rounds. Search
+routes each `QueryPlan.kind` (`web|news|academic|video`) to the matching
+connector and falls back once to `kind="web"` when a connector is unavailable.
+Before fetching, `web_fetch_planner.plan_fetches` scores candidate pointers
+(authority, source-type fit, query relevance, provider rank), canonical-dedupes
+URLs, enforces a per-domain cap and source-type diversity, and records skipped
+reasons. Fetch provenance carries `query`, `queryId`, `roundIndex`, `origin`,
+`kind`, `fetchScore` and bounded `passages` (sectioned excerpts; `rawText`
+remains full). Stopping reasons are a closed set: `stopping_criteria_met`,
+`provider_routes_unavailable`, `unresolved_requirements_remain`,
+`max_rounds_reached`, `no_new_queries`, `no_new_evidence`, `budget_time`,
+`budget_cost`, `cancelled_by_operator`.
+
+Durable state added: `WebResearchRound` (per-round ledger with queries, state,
+new source/evidence ids, coverage, stop reason, fetched URLs/selections),
+`WebResearchNote` (citation-anchored derived hints referencing real
+`evidenceId`s; injection-flagged pages become `uncertainty` notes only) and
+`WebResearchReport` (versioned report payload). `WebResearchQuestion` rows are
+persisted at mandate creation and updated after rounds from coverage scores.
+`WebResearchReport`/`ResearchReport` is a structured cited deliverable built
+deterministically from verified claims/conflicts/gaps/citations (sections,
+limitations, citations with locators/quotes), optionally enriched by an audited
+model writer that may only cite supplied source numbers; unknown citations are
+dropped and any failure fails closed to the deterministic report. Report routes:
+`GET/POST /research/web/{id}/report` (operator-gated); agent tool:
+`research_report` (read-only, registered with the research tools). Artifact
+Center registration includes the report Markdown in addition to the evidence
+appendix and stays idempotent per snapshot+report hash.
+
+Resilience: `schedule_background_research` persists a terminal `FAILED` row and
+emits `webresearch.failed` on unexpected errors; cancels are checked at round
+boundaries and after search/fetch, and `_finish_cancel` persists a partial
+snapshot when evidence exists; `continue_research` resumes at the next
+incomplete round over hydrated evidence without refetching already-seen URLs;
+`update_research(refresh=true)` appends one fresh update round,
+`update_research(refresh=false)` recomputes claims/citations/snapshot from stored
+evidence without searching; both return the snapshot delta. `research_start` is
+exempt from the synchronous 20s tool-timeout budget clamp because it owns the
+background task's deadline. UI widgets cover rounds, scope/gaps, notes and the
+cited report; see `docs/harness/deep-research-gap-plan.md` for the gap register
+and rollout gates. Model policy fields (`maxModelCalls`, report mode) never
+persist credentials; model settings come from the transient `ToolContext` /
+explicit caller and fall back to deterministic output.
 
 ## The Evidence contract
 
