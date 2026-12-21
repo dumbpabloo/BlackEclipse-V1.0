@@ -1,7 +1,7 @@
 ---
 title: Architecture
 status: Current
-last-verified: 2026-12-13
+last-verified: 2026-12-21
 ---
 
 # Architecture
@@ -2526,8 +2526,12 @@ violation and should be corrected before it lands.
 ### Harness placement — Python runtime + TS front door
 
 The agentic harness is a **Python** runtime. Next.js is the front door and the
-JDdS data bridge. The pre-existing research pipeline in `src/lib/agent/` remains
-for the existing chat/research surfaces.
+JDdS data bridge while the migration is in flight; the opt-in Rust `be-server`
+front door (`BE_USE_RUST_SERVER=1`) already serves the Vite SPA and retired
+routes, resolves `llm_config` + vault provider keys into `modelSettings`
+(`rust/crates/be-server/src/model_settings.rs`), and proxies the rest to Python.
+The pre-existing research pipeline in `src/lib/agent/` remains for the existing
+chat/research surfaces.
 
 | Harness concern | Home | Notes |
 |---|---|---|
@@ -2536,7 +2540,7 @@ for the existing chat/research surfaces.
 | Typed decisions (System One-shaped) | `python/harness/decisions/` (**built**) | Ask `choice`/`score`/`noul` questions about a `state`; get typed answers with probabilities/confidence. Separate from the chat runtime (no messages/tools/streaming). A provider registry (rules built; TypeSafe/LLM planned), a fail-closed confidence policy (`answered`/`review`/`unavailable`), and an immutable audit record on `agent-memory.db`. A decision is never an authorization or a verified fact. See `docs/decision-models.md`, ADR-070. |
 | Run persistence + agent memory/skills | `python/harness/persistence.py` + `python/harness/eclipse_memory/` (**built**) | Two separate SQLite stores: `agent-memory.db` (runs, events, tool executions, retrieval/receipt records) and `eclipse-memory.db` (durable memory + the skill lifecycle). Neither is JDdS. See `harness/decisions.md` ADR-H5 and ADR-026. |
 | Personal Memory (facts, transcript search, learned preferences) | `python/harness/eclipse_memory/` + `python/harness/session_index.py` (**built**) | One control store (`eclipse-memory.db`) and one write gate. Learned preferences are inferred only from repeated style/format behaviour across distinct runs, staged as inert `MemorySuggestion` rows with evidence in `structuredData`, and written as user-scoped `preference` memories only when accepted. See `docs/harness/personal-memory.md`. |
-| Front door (validation, vault resolution, proxy) | `src/lib/harness/` (**built**) | `run-service.ts` resolves agent + LLM config; `python-client.ts`/`python-runtime.ts` proxy and spawn the service. |
+| Front door (validation, vault resolution, proxy) | `src/lib/harness/` (**built**, shrinking) + `rust/crates/be-server` + `be-proxy` | Next `run-service.ts` resolves agent + LLM config while it serves unported routes; Rust `model_settings.rs` resolves the same settings for retired routes; `python-client.ts`/`python-runtime.ts` proxy/spawn the service. |
 | Hybrid financial data + web research (Phase 2) | `python/harness/retrieval/` (**built**) | Provider-agnostic retrieval layer: task-aware source selection, structured + web research, normalization, freshness cache, parallel retrieval, validation, conflict handling, evidence aggregation. |
 | Data access for retrieval/tools | `src/lib/harness/data-bridge.ts` (**built**) | Read-only capability bridge: JDdS plus live providers (scraper chain, Yahoo bridge, economics sources) and the shared web-research transport. Still one market-data layer. |
 | Web search + page retrieval | `src/lib/web-research.ts` (**built**) | The ONE shared search+fetch implementation (SSRF-hardened transport); backs the bridge and the legacy agent tool. |
