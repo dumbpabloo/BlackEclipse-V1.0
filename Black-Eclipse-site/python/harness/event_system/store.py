@@ -68,6 +68,7 @@ class EventStore:
               createdAt     TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_eventlog_type        ON HarnessEventLog(type, timestamp);
+            CREATE INDEX IF NOT EXISTS idx_eventlog_timestamp   ON HarnessEventLog(timestamp);
             CREATE INDEX IF NOT EXISTS idx_eventlog_created      ON HarnessEventLog(createdAt);
             CREATE INDEX IF NOT EXISTS idx_eventlog_correlation  ON HarnessEventLog(correlationId, timestamp);
             CREATE INDEX IF NOT EXISTS idx_eventlog_trace        ON HarnessEventLog(traceId);

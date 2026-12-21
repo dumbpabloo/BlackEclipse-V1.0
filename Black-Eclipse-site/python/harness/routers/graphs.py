@@ -469,6 +469,7 @@ def list_runs(
     return {"runs": _graph_service().list_runs(workflowId, limit)}
 
 
+@router.get("/graphs/{run_id}")
 @router.get("/graphs/runs/{run_id}")
 def get_run(run_id: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
     run = _graph_service().get_run(run_id)
@@ -477,6 +478,7 @@ def get_run(run_id: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
     return {"run": run}
 
 
+@router.post("/graphs/{run_id}/cancel")
 @router.post("/graphs/runs/{run_id}/cancel")
 def cancel_run(run_id: str, _: bool = Depends(require_operator)) -> dict[str, Any]:
     run = _graph_service().cancel(run_id)
@@ -485,6 +487,7 @@ def cancel_run(run_id: str, _: bool = Depends(require_operator)) -> dict[str, An
     return {"run": run}
 
 
+@router.get("/graphs/{run_id}/stream")
 @router.get("/graphs/runs/{run_id}/stream")
 async def stream_run(
     run_id: str,

@@ -284,7 +284,7 @@ WEB_RESEARCH_TOOLS = [
     "research_graph",
     "research_cancel",
     "research_continue",
-    "research_update",
+    "research_update", "research_report",
     # Deterministic financial math (ratios/margins/returns, risk time-series and
     # WACC/DCF valuation). The model never computes a critical metric itself.
     "finance_metrics",

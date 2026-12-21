@@ -18,6 +18,7 @@ import json
 import logging
 import os
 import threading
+import time
 from typing import Any, Optional
 
 from .models import Decision, RiskLevel, now_ts
@@ -137,6 +138,9 @@ class AuditLog:
         self._metrics = metrics
         self._sink = sink
         self._counter: dict[str, int] = {}
+        self._summary_cache: Optional[dict[str, Any]] = None
+        self._summary_at = 0.0
+        self._summary_lock = threading.Lock()
 
     # ── wiring ───────────────────────────────────────────────────────────────
     def attach_events(self, events: Any) -> None:
@@ -276,15 +280,27 @@ class AuditLog:
         return self._store.list_audit(**kwargs)
 
     def summary(self) -> dict[str, Any]:
-        counts = self._store.audit_counts() if self._store is not None else {"total": 0, "byDecision": {}, "byCategory": {}}
-        chain = self._store.verify_chain() if self._store is not None else {"valid": True, "checked": 0}
-        if self._sink is not None:
-            chain = {**chain, "sink": self._sink.verify()}
-        return {
-            "counters": dict(self._counter),
-            "audit": counts,
-            "chain": chain,
-        }
+        # `/health` polls this; the hash-chain walk + counts are cached briefly
+        # so a burst of readiness probes cannot exhaust the thread pool/GIL.
+        now = time.monotonic()
+        if self._summary_cache is not None and now - self._summary_at < 10.0:
+            return self._summary_cache
+        with self._summary_lock:
+            now = time.monotonic()
+            if self._summary_cache is not None and now - self._summary_at < 10.0:
+                return self._summary_cache
+            counts = self._store.audit_counts() if self._store is not None else {"total": 0, "byDecision": {}, "byCategory": {}}
+            chain = self._store.verify_chain() if self._store is not None else {"valid": True, "checked": 0}
+            if self._sink is not None:
+                chain = {**chain, "sink": self._sink.verify()}
+            result = {
+                "counters": dict(self._counter),
+                "audit": counts,
+                "chain": chain,
+            }
+            self._summary_cache = result
+            self._summary_at = time.monotonic()
+            return result
 
     def verify(self) -> dict[str, Any]:
         if self._store is None:

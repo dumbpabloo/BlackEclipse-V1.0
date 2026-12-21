@@ -302,6 +302,7 @@ def lock_skill_bundle(
 
 
 @router.post("/skill-bundles/{bundle_id}/unlock")
+@router.delete("/skill-bundles/{bundle_id}/lock")
 def unlock_skill_bundle(
     bundle_id: str,
     operator: bool = Depends(require_operator),

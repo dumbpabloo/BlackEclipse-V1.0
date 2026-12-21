@@ -42,12 +42,9 @@ window is full" and "the conversation continues".
 
 from __future__ import annotations
 
-import asyncio
 import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
-
-from langchain_core.messages import HumanMessage
 
 #: How many dropped requests/answers the skeleton carries.
 MAX_SKELETON_ITEMS = 12
@@ -489,29 +486,22 @@ async def _model_narrative(
     extra client), bounded by a short timeout. Any failure returns `("", reason)`
     - the deterministic skeleton is unaffected.
     """
-    from .model_stream import message_text as _text  # noqa: PLC0415
-    from .model_runtime import get_runtime  # noqa: PLC0415
-    from .models import build_chat_model  # noqa: PLC0415
+    from .coding_runtimes import one_shot_text  # noqa: PLC0415
 
     prompt = build_compaction_prompt(requests, answers, prior=prior, transcript=transcript)
     if not prompt:
         return "", "nothing to compact"
     try:
-        runtime = get_runtime()
-        resolution = runtime.resolve_for_run(request.modelSettings, task="background_task")
-        model = runtime.build(
-            resolution.settings, builder=build_chat_model, adapter=resolution.adapter
-        )
-        response = await asyncio.wait_for(
-            model.ainvoke([HumanMessage(content=prompt)]), timeout=MODEL_TIMEOUT_S,
+        narrative = await one_shot_text(
+            prompt=prompt, model_settings=request.modelSettings,
+            timeout_s=MODEL_TIMEOUT_S,
         )
     except Exception as exc:  # noqa: BLE001 - absence/failure is not an error here
         return "", f"model unavailable: {type(exc).__name__}"
-    narrative = _text(response).strip()
     if not narrative:
         return "", "the model returned nothing"
     if len(narrative) > MAX_NARRATIVE_CHARS:
-        narrative = narrative[: MAX_NARRATIVE_CHARS - 1] + "…"
+        narrative = narrative[: MAX_NARRATIVE_CHARS - 1] + "\u2026"
     return narrative, ""
 
 

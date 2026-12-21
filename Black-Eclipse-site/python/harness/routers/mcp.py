@@ -220,6 +220,18 @@ async def answer_clarification(
     return JSONResponse({"success": True, "clarification": result})
 
 
+@router.get("/mcp/meta")
+def mcp_meta(_: None = Depends(require_mcp_operator)) -> dict[str, Any]:
+    """Finance presets + workflow templates in one read-only payload."""
+    from ..mcp.presets import list_integrations, list_workflows
+
+    return {
+        "success": True,
+        "integrations": list_integrations(),
+        "workflows": list_workflows(),
+    }
+
+
 @router.get("/mcp/integrations")
 def list_mcp_integrations(_: None = Depends(require_mcp_operator)) -> dict[str, Any]:
     from ..mcp.presets import list_integrations
