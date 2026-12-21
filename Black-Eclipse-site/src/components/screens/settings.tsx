@@ -9,7 +9,7 @@
 // chart-settings, sidebar-settings, alert-notifications-settings,
 // provider-registry-panel, data-sources-panel).
 
-import dynamic from "next/dynamic";
+import dynamic from "@/lib/compat/next-dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { confirmDialog } from "@/lib/ui/confirm-dialog";
 import { notifyLlmConfigChanged } from "@/lib/agent/llm-config-events";

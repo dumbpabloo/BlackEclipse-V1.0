@@ -6,7 +6,7 @@
 // Closed-by-default; the title-bar button or Ctrl+Alt+B opens it.
 
 import { useEffect, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent } from 'react';
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 import { ArrowLeft, X } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { canHandleKeyboardEvent } from '@/lib/keyboard';

@@ -31,6 +31,19 @@ const TASK_KEYS = [
   'code.task.changeNewFile',
   'code.task.changeEditedFile',
   'code.task.changeRemovedFile',
+  'code.permission.label',
+  'code.status.title',
+  'code.status.steady',
+  'code.status.unavailable',
+  'code.status.action.report',
+  'code.status.action.ask',
+  'code.status.action.stop',
+  'code.status.flag.non_finite',
+  'code.status.flag.stall',
+  'code.status.flag.regression',
+  'code.status.flag.new_error',
+  'code.status.flag.pending_control',
+  'code.status.flag.default',
 ] as const;
 
 describe('code task screen copy', () => {

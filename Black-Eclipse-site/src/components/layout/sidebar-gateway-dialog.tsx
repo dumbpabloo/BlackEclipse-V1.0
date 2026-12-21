@@ -8,7 +8,7 @@
 // runtime state and never returns credentials), so embedding it here is pure
 // reuse — there is no second connection store.
 
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 import {
   Dialog,
   DialogContent,

@@ -64,6 +64,38 @@ describe('the Builder surface is mounted', () => {
     expect(panel).toContain('getCodePreviewLogs');
   });
 
+  it('the composer chooses the permission from the runtime menu and names it', () => {
+    const list = source('./task-list.tsx');
+    expect(list).toContain('getCodeRuntimes');
+    expect(list).toContain('permissionOptions(runtime)');
+    expect(list).toContain("t('code.permission.label')");
+    expect(list).toContain('runtimeId: runtime?.id');
+    expect(list).toContain('permission,');
+  });
+
+  it('the detail shows the derived progress status without auto-stopping', () => {
+    const detail = source('./task-detail.tsx');
+    const status = source('./task-status.tsx');
+    expect(detail).toContain('<TaskStatusCard');
+    expect(status).toContain('getCodeTaskStatus');
+    expect(status).toContain('statusFlagKey');
+    expect(status).toContain('statusActionKey');
+    expect(status).not.toContain('cancelCodeTask');
+  });
+
+  it('the front door exposes read-only runtime metadata and task status routes', () => {
+    // The retired Next proxies are now served by the Python harness through
+    // the Rust `/api/code` front-door proxy rule.
+    const parity = source('../../../../rust/route-parity.json');
+    expect(parity).toContain('"prefix": "/api/code"');
+    const codeRouter = source('../../../../python/harness/routers/code.py');
+    expect(codeRouter).toContain('@router.get("/code/runtimes")');
+    expect(codeRouter).toContain('@router.get("/code/tasks/{task_id}/status")');
+    const client = source('../../../lib/harness/clients/code-client.ts');
+    expect(client).toContain('"/code/runtimes"');
+    expect(client).toContain('getCodeTaskStatus');
+  });
+
   it('the scorecard can be scoped to the selected project', () => {
     const screen = source('./code-screen.tsx');
     expect(screen).toContain("setScope('project')");

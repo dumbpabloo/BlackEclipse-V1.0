@@ -9,7 +9,7 @@
 // stays readable and accessible even if WebGL is unavailable.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Download, Maximize2, Pause, Play, RotateCcw, X } from '@/lib/icons';
 import { cn } from '@/lib/utils';

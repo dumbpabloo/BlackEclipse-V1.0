@@ -858,22 +858,22 @@ const DEEP_RESEARCH: CommandSpec = {
   id: "research.deep",
   name: "deep-research",
   aliases: ["deep"],
-  summary: "Run multi-pass, cross-validated research.",
+  summary: "Run multi-round, cross-validated research with an optional cited report.",
   description:
-    "Run the web research engine at DEPTH with cross-validation required, so conflicting sources are surfaced rather than smoothed over.",
+    "Run the web research engine at DEEP depth with cross-validation required. Use --rounds/--breadth for adaptive gap-driven follow-up rounds, --max-sources to bound evidence, and --report to produce a structured cited report. Defaults stay conservative (one round) unless flags are given.",
   category: "research",
-  tags: ["research", "web", "deep"],
+  tags: ["research", "web", "deep", "report"],
   version: V,
   status: "available",
   args: [{ name: "question", description: "What to research in depth.", variadic: true }],
-  flags: [],
+  flags: [{ name: "depth", description: "Research depth.", type: "string", values: ["quick", "standard", "deep", "financial", "forensic"] }, { name: "rounds", description: "Adaptive research rounds (1-8).", type: "number" }, { name: "breadth", description: "Queries per round (1-12).", type: "number" }, { name: "max-sources", description: "Maximum fetched sources.", type: "number" }, { name: "report", description: "Produce a structured cited report.", type: "boolean" }, { name: "no-report", description: "Do not produce a report.", type: "boolean" }, { name: "no-clarify", description: "Start without scope questions.", type: "boolean" }],
   handler: { type: "native", target: "research.run" },
   permissions: { approval: "none" },
   risk: "low",
   executionMode: "sync",
   timeoutMs: 900_000,
-  output: { type: "response", summary: "An answer with cross-validated sources." },
-  examples: ['/deep-research "Is the semiconductor cycle turning?"'],
+  output: { type: "response", summary: "An answer (and optional cited report) with sources." },
+  examples: ['/deep-research "Is the semiconductor cycle turning?"', '/deep-research "NVIDIA valuation" --rounds 3 --breadth 5 --max-sources 20 --report'],
 };
 
 const WEB: CommandSpec = {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ComponentType } from 'react';
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 import {
   ArrowDown,
   ArrowUp,

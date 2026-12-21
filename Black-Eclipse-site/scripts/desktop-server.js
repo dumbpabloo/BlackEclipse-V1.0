@@ -288,6 +288,7 @@ async function ensurePinnedBuild() {
 // and the marker has to remain usable through it. The shared, unit-tested
 // policy lives in scripts/lib/desktop-ownership.js.
 let serverChild = null;
+let fallbackChild = null;
 let watchdogTimer = null;
 
 // RUNTIME_DIR is already the `.runtime` directory.
@@ -492,12 +493,13 @@ function newerAttachThan(at) {
 
 function stopOwnTree() {
   try {
-    if (serverChild && serverChild.pid) {
+    const children = [serverChild, fallbackChild].filter((c) => c && c.pid);
+    for (const child of children) {
       if (process.platform === "win32") {
-        spawnSync("taskkill", ["/F", "/T", "/PID", String(serverChild.pid)], { stdio: "ignore" });
+        spawnSync("taskkill", ["/F", "/T", "/PID", String(child.pid)], { stdio: "ignore" });
       } else {
         try {
-          process.kill(serverChild.pid, "SIGTERM");
+          process.kill(child.pid, "SIGTERM");
         } catch {}
       }
     }
@@ -551,7 +553,11 @@ async function probeLiveness(port, timeoutMs = 2000) {
     return {
       up: true,
       status: res.status,
-      nextShaped: text.includes("__next_f") || text.includes("/_next/"),
+      nextShaped:
+        text.includes("__next_f") ||
+        text.includes("/_next/") ||
+        text.includes('id="root"') ||
+        text.includes("/assets/"),
       html: text,
     };
   } catch (err) {
@@ -632,7 +638,11 @@ async function probeIdentity(port, timeoutMs = 22000) {
 //
 // Only ever called on the attach path, so a cold start pays nothing for it.
 async function probeBuildHealth(port, html, timeoutMs = 4000) {
-  const assets = [...new Set(html.match(/\/_next\/static\/[^"'\s>]+/g) || [])];
+  const assets = [
+    ...new Set(
+      html.match(/\/(?:_next\/static|assets)\/[^"'\s>]+/g) || [],
+    ),
+  ].filter((asset) => /\.(js|css)(?:$|[?#])/.test(asset));
   if (assets.length === 0) {
     return { ok: false, detail: "the page references no build assets" };
   }
@@ -959,7 +969,103 @@ function guardFailureMessage(failed) {
 
 /* -------------------------------------------------------------- the server */
 
-function startServerLoopback() {
+function findRustServer() {
+  if (/^(0|false|no|off)$/i.test(String(process.env.BE_USE_NEXT_SERVER || ""))) return null;
+  const exe = process.platform === "win32" ? "be-server.exe" : "be-server";
+  const candidates = [
+    process.env.BE_RUST_SERVER,
+    path.join(ROOT, "rust", "target", "release", exe),
+    path.join(ROOT, "rust", "target", "debug", exe),
+    path.join(ROOT, exe),
+  ].filter(Boolean);
+  return candidates.find((p) => {
+    try {
+      return fs.statSync(p).isFile();
+    } catch {
+      return false;
+    }
+  }) || null;
+}
+
+const RUST_SERVER = findRustServer();
+const RUST_SPA_DIR = process.env.BE_SPA_DIR || path.join(ROOT, "dist-spa");
+// Default front door: Rust be-server serves the Vite SPA and native/Python
+// routes; the legacy Next server runs on an internal loopback port only as the
+// strangler-fig fallback for unported API routes. Falls back to the old
+// Next-only bootstrap when either artifact is absent.
+const USE_RUST_FRONT_DOOR = Boolean(
+  RUST_SERVER && fs.existsSync(path.join(RUST_SPA_DIR, "index.html")),
+);
+
+function getFreeLoopbackPort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.unref();
+    server.on("error", reject);
+    server.listen(0, HOST, () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close(() => (port ? resolve(port) : reject(new Error("no free port"))));
+    });
+  });
+}
+
+async function startRustFrontDoor() {
+  const fallbackPort = await getFreeLoopbackPort();
+  const publicBase = `http://${HOST}:${PORT}`;
+  const fallbackBase = `http://${HOST}:${fallbackPort}`;
+  const sharedEnv = { ...process.env, HARNESS_CALLBACK_URL: publicBase };
+
+  const nextEnv = {
+    ...sharedEnv,
+    PORT: String(fallbackPort),
+    HOSTNAME: HOST,
+  };
+  if (STANDALONE) {
+    fallbackChild = spawn(process.execPath, [path.join(ROOT, "server.js")], {
+      cwd: ROOT,
+      stdio: "inherit",
+      env: nextEnv,
+      windowsHide: true,
+    });
+  } else {
+    fallbackChild = spawn(process.execPath, [nextBin(), "start", "-p", String(fallbackPort), "-H", HOST], {
+      cwd: ROOT,
+      stdio: "inherit",
+      env: nextEnv,
+      windowsHide: true,
+    });
+  }
+  fallbackChild.on("exit", (code) => {
+    log(`Next fallback exited (code ${code ?? "signal"}); native and Python routes keep serving`);
+  });
+
+  const rustEnv = {
+    ...sharedEnv,
+    PORT: String(PORT),
+    BE_DESKTOP_PORT: String(PORT),
+    BE_DESKTOP_CHANNEL: CHANNEL.id,
+    BE_SPA_DIR: RUST_SPA_DIR,
+    BE_FALLBACK_URL: fallbackBase,
+    BE_AUTO_SPAWN_PYTHON: "1",
+  };
+  const rustChild = spawn(RUST_SERVER, [], {
+    cwd: ROOT,
+    stdio: "inherit",
+    env: rustEnv,
+    windowsHide: true,
+  });
+  rustChild.on("exit", (code) => {
+    log(`rust server exited (code ${code ?? "signal"})`);
+    process.exit(code ?? 0);
+  });
+  log(`front door: Rust be-server on ${publicBase} (fallback Next on ${fallbackBase})`);
+  return track(rustChild);
+}
+
+async function startServerLoopback() {
+  if (USE_RUST_FRONT_DOOR) return startRustFrontDoor();
+
   if (STANDALONE) {
     // Prebuilt payload: no CLI, no build step, no node_modules resolution.
     const child = spawn(process.execPath, [path.join(ROOT, "server.js")], {
@@ -1297,7 +1403,7 @@ async function main() {
       ? "Live mode: compiling the UI for this window — the first start can take a minute."
       : "Starting the server…",
   );
-  const spawned = startServerLoopback();
+  const spawned = await startServerLoopback();
 
   // Record ownership BEFORE readiness as well: a bootstrap killed during a slow
   // cold start must still leave a marker that names the listener it spawned,
