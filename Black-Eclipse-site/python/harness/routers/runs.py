@@ -79,6 +79,14 @@ def run_status_endpoint(run_id: str) -> dict[str, Any]:
     }
 
 
+@router.get("/runs/{run_id}/receipt")
+def get_run_receipt(run_id: str) -> dict[str, Any]:
+    receipt = service.store.get_receipt(run_id)
+    if receipt is None:
+        raise HTTPException(status_code=404, detail="Receipt not found")
+    return {"success": True, "receipt": receipt}
+
+
 @router.get("/runs/{run_id}/outcome")
 def run_outcome_endpoint(run_id: str) -> dict[str, Any]:
     """The ONE record naming how this run was routed (W1.3).

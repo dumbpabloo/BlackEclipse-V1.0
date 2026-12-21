@@ -7,6 +7,9 @@ The store is bounded and local; this route never forwards the bytes anywhere.
 
 from __future__ import annotations
 
+import re
+from email.parser import BytesParser
+from email.policy import default as email_default_policy
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -26,6 +29,52 @@ from ..graph_runtime.assets import (
 router = APIRouter(prefix="/graph/assets", tags=["graph-assets"])
 
 MAX_IMAGE_BYTES = 20_000_000
+_UNSAFE_NAME_RE = re.compile(r'[\\/\x00-\x1f<>:"|?*]')
+_WINDOWS_RESERVED_RE = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$", re.I)
+
+
+def _safe_upload_name(raw: Optional[str], fallback: str) -> str:
+    base = str(raw or "").replace("\\", "/").split("/").pop().strip()
+    cleaned = "".join(ch for ch in base if ord(ch) >= 32).strip()
+    if not cleaned or len(cleaned) > 180 or _UNSAFE_NAME_RE.search(cleaned):
+        return fallback
+    if _WINDOWS_RESERVED_RE.match(cleaned) or not cleaned.strip(" ."):
+        return fallback
+    return cleaned
+
+
+def _multipart_upload(
+    request: Request,
+    body: bytes,
+    *,
+    default_name: str,
+    default_mime: str,
+    allowed_images: Optional[set[str]] = None,
+) -> tuple[bytes, str, str]:
+    """Parse a browser `multipart/form-data` upload (field `file`).
+
+    The native raw-body contract (name/mime query + bytes body) is unchanged
+    for direct runtime callers; retired Next upload wrappers sent multipart.
+    """
+    content_type = request.headers.get("content-type", "")
+    if not content_type.lower().startswith("multipart/form-data"):
+        return body, default_name, default_mime
+    message = BytesParser(policy=email_default_policy).parsebytes(
+        b"Content-Type: " + content_type.encode("latin-1", "ignore") +
+        b"\r\nMIME-Version: 1.0\r\n\r\n" + body,
+    )
+    if not message.is_multipart():
+        raise HTTPException(status_code=400, detail="invalid multipart body")
+    for part in message.iter_parts():
+        if part.get_param("name", header="content-disposition") != "file":
+            continue
+        payload = part.get_payload(decode=True) or b""
+        name = _safe_upload_name(part.get_filename(), default_name)
+        mime = (part.get_content_type() or default_mime).split(";")[0].strip().lower()[:120]
+        if allowed_images is not None and mime not in allowed_images:
+            raise HTTPException(status_code=415, detail=f"unsupported image type {mime}")
+        return payload, name, mime
+    raise HTTPException(status_code=400, detail="file is required")
 
 
 async def _body(request: Request, limit: int) -> bytes:
@@ -134,7 +183,14 @@ async def upload_asset(
 ) -> dict[str, Any]:
     resolved_owner = _owner(request, owner)
     _rate_limit(request, resolved_owner)
-    data = await _body(request, MAX_ASSET_BYTES)
+    raw = await _body(request, MAX_ASSET_BYTES + 64_000)
+    data, name, mime = _multipart_upload(
+        request, raw, default_name=_safe_upload_name(name, "upload.dat"), default_mime=mime,
+    )
+    if not data:
+        raise HTTPException(status_code=400, detail="file is empty")
+    if len(data) > MAX_ASSET_BYTES:
+        raise HTTPException(status_code=413, detail=f"upload exceeds {MAX_ASSET_BYTES} bytes")
     store = _store()
     try:
         return store.save(
@@ -184,7 +240,21 @@ async def upload_image(
 
     resolved_owner = _owner(request)
     _rate_limit(request, resolved_owner)
-    data = await _body(request, MAX_IMAGE_BYTES)
+    raw = await _body(request, MAX_IMAGE_BYTES + 64_000)
+    data, name, mime = _multipart_upload(
+        request,
+        raw,
+        default_name=_safe_upload_name(name, "image.png"),
+        default_mime=mime,
+        allowed_images={
+            "image/png", "image/jpeg", "image/webp", "image/gif",
+            "image/bmp", "image/tiff",
+        },
+    )
+    if not data:
+        raise HTTPException(status_code=400, detail="file is empty")
+    if len(data) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail=f"image exceeds {MAX_IMAGE_BYTES} bytes")
     try:
         decoded = decode_bytes(data, source=name, expected_mime=mime or None)
     except VisionError as exc:

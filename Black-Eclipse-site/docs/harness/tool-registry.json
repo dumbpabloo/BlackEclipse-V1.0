@@ -1,7 +1,7 @@
 {
-  "digest": "eaae3c8975b34fb0",
+  "digest": "bc9e7580a20623c1",
   "manifestVersion": "1",
-  "toolCount": 1209,
+  "toolCount": 1210,
   "tools": [
     {
       "deprecated": false,
@@ -29726,6 +29726,12 @@
       "effect": null,
       "inputSchema": {
         "properties": {
+          "breadth": {
+            "type": "integer"
+          },
+          "brief": {
+            "type": "string"
+          },
           "depth": {
             "type": "string"
           },
@@ -29733,6 +29739,9 @@
             "type": "string"
           },
           "max_queries": {
+            "type": "integer"
+          },
+          "max_rounds": {
             "type": "integer"
           },
           "max_sources": {
@@ -29745,6 +29754,9 @@
             "type": "string"
           },
           "question": {
+            "type": "string"
+          },
+          "report_mode": {
             "type": "string"
           },
           "source_types": {
@@ -29792,6 +29804,12 @@
       "effect": null,
       "inputSchema": {
         "properties": {
+          "breadth": {
+            "type": "integer"
+          },
+          "brief": {
+            "type": "string"
+          },
           "citations_required": {
             "type": "boolean"
           },
@@ -29805,6 +29823,9 @@
             "type": "string"
           },
           "max_queries": {
+            "type": "integer"
+          },
+          "max_rounds": {
             "type": "integer"
           },
           "max_sources": {
@@ -29825,6 +29846,9 @@
           "question": {
             "type": "string"
           },
+          "report_mode": {
+            "type": "string"
+          },
           "source_types": {
             "items": {
               "type": "string"
@@ -29838,6 +29862,30 @@
         "type": "object"
       },
       "name": "research_query",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Read or generate the structured cited report (sections, conflicts, gaps, sources locators) for a research run. Deterministic by default; optional model writer only cites validated sources.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "research_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "research_id"
+        ],
+        "type": "object"
+      },
+      "name": "research_report",
       "permission": "read",
       "replacement": null,
       "risk": "low",
@@ -29969,6 +30017,12 @@
       "effect": null,
       "inputSchema": {
         "properties": {
+          "breadth": {
+            "type": "integer"
+          },
+          "brief": {
+            "type": "string"
+          },
           "citations_required": {
             "type": "boolean"
           },
@@ -29982,6 +30036,9 @@
             "type": "string"
           },
           "max_queries": {
+            "type": "integer"
+          },
+          "max_rounds": {
             "type": "integer"
           },
           "max_sources": {
@@ -30000,6 +30057,9 @@
             "type": "boolean"
           },
           "question": {
+            "type": "string"
+          },
+          "report_mode": {
             "type": "string"
           },
           "source_types": {

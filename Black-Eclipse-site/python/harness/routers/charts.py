@@ -283,4 +283,31 @@ async def add_annotation_comment(
     return {"status": "OK", "comment": comment}
 
 
+@router.get("/charts/plotly")
+def plotly_bundle() -> Any:
+    """Serve the installed plotly.min.js bundle for the inline chart viewer."""
+    import os
+
+    from fastapi.responses import FileResponse, JSONResponse
+
+    try:
+        import plotly  # noqa: PLC0415
+
+        path = os.path.join(
+            os.path.dirname(plotly.__file__), "package_data", "plotly.min.js",
+        )
+    except Exception:  # noqa: BLE001 - missing optional package is honest 503
+        path = ""
+    if not path or not os.path.isfile(path):
+        return JSONResponse(
+            {"status": "UNAVAILABLE", "error": "the chart library is not installed"},
+            status_code=503,
+        )
+    return FileResponse(
+        path,
+        media_type="application/javascript; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
+
+
 __all__ = ["router"]

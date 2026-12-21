@@ -218,10 +218,10 @@ JOB_TEMPLATES: tuple[JobTemplate, ...] = (
         target={
             "kind": "objective",
             "objective": (
-                "Produce an evidence-backed research brief on: {topic}. Plan the "
-                "research, gather the evidence from the relevant sources, verify facts "
-                "against them, cite every material claim, and clearly state any gap or "
-                "unresolved conflict."
+                "Produce a multi-round, evidence-backed research brief on: {topic}. "
+                "Search, fetch and verify the relevant sources, compute any figures "
+                "deterministically, write a cited report, and clearly state any gap or "
+                "unresolved conflict; never present an unverified statement as established."
             ),
         },
         parameters=[
@@ -240,8 +240,9 @@ JOB_TEMPLATES: tuple[JobTemplate, ...] = (
         target={
             "kind": "objective",
             "objective": (
-                "Research the competitive landscape for {company}. Identify competitors and "
-                "any material changes, cite sources, and flag unresolved disagreements."
+                "Research the competitive landscape for {company} in multiple rounds. "
+                "Identify competitors and any material changes, verify sources, cite "
+                "them, write a cited report, and flag unresolved disagreements."
             ),
         },
         parameters=[
@@ -260,8 +261,9 @@ JOB_TEMPLATES: tuple[JobTemplate, ...] = (
         target={
             "kind": "objective",
             "objective": (
-                "Produce a current evidence-backed digest on: {topic}. Prefer primary and "
-                "recent sources, cite them, and note anything you could not verify."
+                "Produce a current, multi-round evidence-backed digest on: {topic}. Prefer "
+                "primary and recent sources, verify what you find, cite it in a report, "
+                "and note anything you could not verify."
             ),
         },
         parameters=[

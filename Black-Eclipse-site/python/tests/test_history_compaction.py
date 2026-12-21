@@ -241,6 +241,53 @@ def test_the_model_narrative_keeps_the_structured_shape(monkeypatch) -> None:
     assert "DECISIONS: use a flag" in block
 
 
+def test_compaction_summary_routes_through_the_shared_one_shot_helper(monkeypatch) -> None:
+    """The optional narrative uses the bounded, tool-less helper (no second client)."""
+    import harness.coding_runtimes as coding_runtimes
+    from harness import compaction
+
+    captured: dict[str, object] = {}
+
+    async def helper(*, prompt, model_settings, timeout_s):
+        captured["prompt"] = prompt
+        captured["timeoutS"] = timeout_s
+        captured["settings"] = model_settings
+        return "OBJECTIVE: ship it\nDECISIONS: use a flag\nWORK STATE: half\nNEXT MOVE: test\nFILES: src/a.py"
+
+    monkeypatch.setattr(coding_runtimes, "one_shot_text", helper)
+    request = type("_Req", (), {"modelSettings": {"provider": "x", "model": "m"}})()
+    turns = [_Turn("user", "ask"), _Turn("assistant", "answer")]
+    result = asyncio.run(compaction.compact_dropped(
+        turns, request=request, settings={}, use_model=True,
+    ))
+    assert result.used_model is True
+    assert result.narrative.startswith("OBJECTIVE: ship it")
+    assert "OBJECTIVE: what the user" in str(captured["prompt"])
+    assert captured["timeoutS"] == compaction.MODEL_TIMEOUT_S
+    assert captured["settings"] is request.modelSettings
+    assert "DECISIONS: use a flag" in render_compaction_block(result)
+
+
+def test_compaction_summary_fails_closed_when_the_one_shot_helper_fails(monkeypatch) -> None:
+    import harness.coding_runtimes as coding_runtimes
+    from harness import compaction
+
+    async def boom(**kwargs):
+        raise RuntimeError("provider down")
+
+    monkeypatch.setattr(coding_runtimes, "one_shot_text", boom)
+    request = type("_Req", (), {"modelSettings": {"provider": "x", "model": "m"}})()
+    turns = [_Turn("user", "ask"), _Turn("assistant", "answer")]
+    result = asyncio.run(compaction.compact_dropped(
+        turns, request=request, settings={}, use_model=True,
+    ))
+    assert result.used_model is False
+    assert result.reason.startswith("model unavailable")
+    block = render_compaction_block(result)
+    assert "ask" in block and "answer" in block
+    assert "WHAT MATTERS" not in block
+
+
 # ── the rule: the compaction and the inert block BOTH reach the model ──────
 
 

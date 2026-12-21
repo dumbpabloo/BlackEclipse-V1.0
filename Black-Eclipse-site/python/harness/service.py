@@ -1193,6 +1193,18 @@ class AgenticService:
         except Exception:  # noqa: BLE001 - startup maintenance must never block boot
             log.warning("startup memory maintenance failed", exc_info=True)
             result = {"ok": False, "error": "maintenance failed"}
+        # Prune child rows of old terminal runs (checkpoints/events/messages) so
+        # agent-memory.db stays bounded on long-lived installs. Never touches
+        # live runs; idempotent and best-effort like every maintenance step.
+        try:
+            from .retention import apply as apply_run_retention  # noqa: PLC0415
+
+            result["runRetention"] = apply_run_retention(
+                self.store, older_than_days=30, vacuum=False,
+            )
+        except Exception:  # noqa: BLE001 - retention must never block boot
+            log.warning("startup run retention failed", exc_info=True)
+            result["runRetention"] = {"ok": False, "error": "retention failed"}
         try:
             result["skillMaintenance"] = self.run_skill_maintenance()
         except Exception:  # noqa: BLE001 - skill maintenance must never block boot

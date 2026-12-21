@@ -117,7 +117,7 @@ class InstallBrowserRequest(BaseModel):
 
 @router.post("/browser/install")
 async def install_browser(
-    body: InstallBrowserRequest, _: bool = Depends(require_operator),
+    body: Optional[InstallBrowserRequest] = None, _: bool = Depends(require_operator),
 ) -> dict[str, Any]:
     """One-click enablement of JS rendering: install Playwright + Chromium.
 
@@ -150,7 +150,7 @@ async def install_browser(
             output.append(stdout.decode("utf-8", "replace")[-4000:])
         return proc.returncode or 0
 
-    if body.with_deps:
+    if body is None or body.with_deps:
         # Ensure the Playwright Python package is present before the browser fetch.
         rc = await _run(["-m", "pip", "install", "playwright>=1.62,<1.63"], timeout=420)
         if rc != 0:

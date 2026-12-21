@@ -359,6 +359,37 @@ def get_task(task_id: str) -> dict[str, Any]:
     return {"success": True, "task": view, "session": _sessions().view(task_id)}
 
 
+@router.get("/code/tasks/{task_id}/status")
+def get_task_status(task_id: str) -> dict[str, Any]:
+    """A bounded, derived watcher status report for one run (never authority).
+
+    The digest is read from existing run/checkpoint/approval rows; flags never
+    stop the run. Read-only and additive.
+    """
+    if service.get_run(task_id) is None:
+        raise HTTPException(status_code=404, detail="Run not found")
+    from ..code.run_watch import (  # noqa: PLC0415
+        build_run_snapshot,
+        build_status_report,
+        evaluate_watch,
+    )
+
+    snapshot = build_run_snapshot(
+        service.store, service.run_lineage(), task_id,
+        approvals=getattr(service, "approvals", None),
+    )
+    if snapshot is None:
+        raise HTTPException(status_code=404, detail="Run not found")
+    evaluation = evaluate_watch(snapshot)
+    report = build_status_report(snapshot, evaluation)
+    return {
+        "success": True,
+        "taskId": task_id,
+        "evaluation": evaluation,
+        "report": report,
+    }
+
+
 @router.get("/code/tasks/{task_id}/todos")
 def get_task_todos(task_id: str) -> dict[str, Any]:
     """The coding plan the model recorded for this run (gap #8)."""
@@ -505,6 +536,14 @@ def discard_task(task_id: str, _: bool = Depends(require_operator)) -> dict[str,
 class AcceptPlanRequest(BaseModel):
     steps: list[dict[str, Any]] = Field(default_factory=list)
     checkClasses: list[str] = Field(default_factory=list)  # noqa: N815
+
+
+@router.post("/code/tasks/{task_id}/plan")
+def accept_plan_alias(
+    task_id: str, body: AcceptPlanRequest, _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """POST /code/tasks/{id}/plan — alias for the plan accept route (Next parity)."""
+    return accept_plan(task_id, body, _)
 
 
 @router.post("/code/tasks/{task_id}/plan/accept")
@@ -721,6 +760,23 @@ def _preview_root(task_id: Optional[str], root_id: Optional[str]) -> Path:
     return root
 
 
+@router.post("/code/preview")
+def preview_action(
+    body: dict[str, Any] = None,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """POST /code/preview — start (default) or stop the preview server.
+
+    Mirrors the former Next.js route which accepted `{ action, taskId, rootId }`
+    and dispatched to the start/stop routes.
+    """
+    payload = body or {}
+    target = PreviewBody(taskId=payload.get("taskId"), rootId=payload.get("rootId"))
+    if str(payload.get("action") or "") == "stop":
+        return stop_preview(target, _)
+    return start_preview(target, _)
+
+
 @router.post("/code/preview/start")
 def start_preview(body: PreviewBody, _: bool = Depends(require_operator)) -> dict[str, Any]:
     key = _preview_key(body.taskId, body.rootId)
@@ -795,6 +851,14 @@ def list_code_approvals(status: Optional[str] = None, _: bool = Depends(require_
     for kind in _REVIEWABLE_APPROVAL_KINDS:
         approvals.extend(service.approvals.list_kind(kind, status, limit=100))
     return {"success": True, "approvals": approvals}
+
+
+@router.post("/code/approvals/{approval_id}")
+def decide_code_approval_alias(
+    approval_id: str, body: DecideApprovalRequest, _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """POST /code/approvals/{id} — alias for the decide route (Next parity)."""
+    return decide_code_approval(approval_id, body, _)
 
 
 @router.post("/code/approvals/{approval_id}/decide")

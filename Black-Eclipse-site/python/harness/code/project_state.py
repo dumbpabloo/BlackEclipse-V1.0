@@ -91,7 +91,7 @@ def _bounded(text: str, limit: int) -> str:
 
 def _git_facts(root: Optional[Path], unavailable: list[str]) -> dict[str, Any]:
     if root is None:
-        unavailable.append("workspace")
+        unavailable.extend(("workspace", "git"))
         return {"available": False, "reason": "no workspace is bound to this run"}
     try:
         from .fs import git  # noqa: PLC0415
@@ -162,6 +162,7 @@ def _verification_facts(code_ledger: Any, unavailable: list[str]) -> dict[str, A
 
 def _rules_facts(root: Optional[Path], unavailable: list[str]) -> dict[str, Any]:
     if root is None:
+        unavailable.append("instructions")
         return {"available": False, "sources": [], "missing": [], "digest": ""}
     try:
         from .project_memory import load_project_rules  # noqa: PLC0415
@@ -346,10 +347,60 @@ def build_project_state_block(
     return ProjectState(text=text, version=_hash(text), unavailable=tuple(sorted(set(unavailable))), data=data)
 
 
+async def project_state_context(
+    *, request: Any, workspace: Any, lineage: Any, plan: Any,
+    code_ledger: Any, agent_id: str, emitter: Any,
+) -> tuple[str, Optional[str]]:
+    """Build + emit the project-state block for a graph run (best-effort).
+
+    Kept here so `graph.py` only wires the seam; an orientation read can never
+    break a run and emits an honest failure event instead of guessing.
+    """
+    if getattr(request, "autonomy", None) is None and agent_id != "code-agent":
+        return "", None
+    try:
+        from ..turn_state import latest_pending_controls  # noqa: PLC0415
+
+        pending_count = 0
+        try:
+            pending_count = len(latest_pending_controls(
+                lineage.list_checkpoints(request.runId)
+            ))
+        except Exception:  # noqa: BLE001 - orientation only
+            pending_count = 0
+        state = build_project_state_block(
+            root=getattr(workspace, "root", None),
+            autonomy=getattr(request, "autonomy", None),
+            runtime_id=getattr(request, "runtimeId", None),
+            permission=getattr(request, "permission", None),
+            plan_mode=_plan_mode(request),
+            settings_revision=getattr(request, "settingsRevision", None),
+            workspace_id=getattr(request, "workspaceId", None),
+            workspace_strategy=getattr(workspace, "strategy", None),
+            plan=plan,
+            code_ledger=code_ledger,
+            pending_controls=pending_count,
+        )
+        await emitter.emit("code.project_state", state.to_dict())
+        return state.text, state.version
+    except Exception as exc:  # noqa: BLE001 - orientation never breaks a run
+        try:
+            await emitter.emit("code.project_state_failed", {"error": str(exc)[:200]})
+        except Exception:  # noqa: BLE001 - telemetry must not break a run
+            pass
+        return "", None
+
+
+def _plan_mode(request: Any) -> bool:
+    context = getattr(getattr(request, "input", None), "context", None)
+    return isinstance(context, dict) and context.get("planMode") == "on"
+
+
 __all__ = [
     "MAX_PROJECT_STATE_CHARS",
     "ProjectState",
     "STATE_RELPATH",
     "build_project_state_block",
     "ensure_state_dir",
+    "project_state_context",
 ]

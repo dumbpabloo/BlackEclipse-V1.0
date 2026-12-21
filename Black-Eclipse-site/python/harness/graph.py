@@ -65,6 +65,9 @@ _CODE_FIRST_NUDGE = (
     "Ignore this if the next step is already the final answer."
 )
 from .models import build_chat_model
+from .run_result import result_from_store as _result
+from .run_result import resume_error as _resume_error
+from .turn_state import resume_entry_node, resume_state_from_checkpoint
 from .model_runtime import (
     ErrorClass,
     ModelError,
@@ -95,18 +98,6 @@ log = logging.getLogger("harness.graph")
 
 # Checkpoint (de)serialization lives in `checkpoint_io.py` so this execution
 # graph stays under its size ratchet; imported above under the old local names.
-
-
-def _resume_error(
-    run_id: str, code: str, message: str, store: AgentMemoryStore,
-) -> RunResult:
-    """A structured, non-fresh failure for a bad resume request (Phase 1).
-
-    Never persists a terminal status onto the existing run (a failed resume must
-    not overwrite the run's real state) and never starts a fresh run in its place.
-    """
-    error = HarnessError(code=code, message=message)  # type: ignore[arg-type]
-    return RunResult(runId=run_id, status="failed", error=error)
 
 
 class GraphState(TypedDict, total=False):
@@ -910,8 +901,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
     registry.set_active_context(ctx)
 
     from .turn_state import (  # noqa: PLC0415
+        build_checkpoint_payload,
         build_turn_controls,
-        pending_controls_from_tool_calls,
     )
 
     # Frozen for the whole run; stored on every checkpoint so a resume/proof can
@@ -919,33 +910,10 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
     _native_turn_controls = build_turn_controls(request, allowlist=allowed).to_dict()
 
     def _checkpoint_payload(state: GraphState) -> dict[str, Any]:
-        """A bounded checkpoint reference — enough to resume, never a trace."""
-        last = state["messages"][-1] if state.get("messages") else None
-        pending = [
-            {"id": c.get("id"), "name": c.get("name"), "args": c.get("args")}
-            for c in (getattr(last, "tool_calls", None) or [])
-        ]
-        payload = {
-            "step": state.get("step", 0),
-            "toolCalls": state.get("tool_calls", 0),
-            "toolErrors": state.get("tool_errors", 0),
-            "replans": state.get("replans", 0),
-            "promptTokens": state.get("prompt_tokens", 0),
-            "completionTokens": state.get("completion_tokens", 0),
-            "pendingToolCalls": pending,
-            "pendingControls": pending_controls_from_tool_calls(
-                last, int(state.get("step", 0) or 0)
-            ),
-            "deliveryState": state.get("delivery_state") or "not_sent",
-            "turnControls": _native_turn_controls,
-            "allowlist": sorted(allowed) if allowed else None,
-            "messages": _serialize_messages(state.get("messages", [])),
-        }
-        if plan is not None:
-            # C4: the checkpoint names the durable plan/step cursor. The plan
-            # itself is durable; resume rehydrates the same step, not a new one.
-            payload.update(plan.checkpoint_fields(state.get("plan_step_id")))
-        return payload
+        return build_checkpoint_payload(
+            state, controls=_native_turn_controls, allowed=allowed,
+            plan=plan, serialize=_serialize_messages,
+        )
 
     def _consume_w7(state: GraphState) -> None:
         """Mark injected steers/completions consumed at the durable boundary.
@@ -1509,22 +1477,8 @@ def build_graph(spec: RunSpec, scope: RunScope) -> Any:
     graph.add_node("verify_repair", verify_repair_node)
     graph.add_node("exhausted", exhausted_node)
 
-    def route_start(state: GraphState) -> str:
-        """Resume a checkpoint at the node that owns its boundary.
-
-        An `agent_step` checkpoint already holds the assistant tool call and has
-        NOT executed the tools yet. Resuming it at `agent` would call the model
-        again and could change its call; resuming at `tools` re-enters the same
-        idempotent tool turn (recorded results are reused, pending approvals
-        re-attach, effects never re-run). A fresh run starts at `agent`.
-        """
-        last = state["messages"][-1] if state.get("messages") else None
-        if state.get("resume_node") == "tools" and getattr(last, "tool_calls", None):
-            return "tools"
-        return "agent"
-
     graph.add_conditional_edges(
-        START, route_start, {"agent": "agent", "tools": "tools"},
+        START, resume_entry_node, {"agent": "agent", "tools": "tools"},
     )
     # Round 3 / W1 (ADR-H281): the verify-and-repair node sits between the tool
     # turn and the next agent turn, so a pinned check runs after a change and a
@@ -1596,65 +1550,16 @@ async def execute_run(
     automation_run = is_automation_run(request)
     agent = resolve_agent(request)
     # Coding-runtime admission (W0): validate the runtime/permission/reasoning
-    # before any run row, event or tool side effect. An unknown runtime/option
-    # is refused honestly with INVALID_INPUT; the default is the native runtime.
-    from .coding_runtimes import (
-        UnsupportedRuntimeOption,
-        UnknownRuntime,
-        get_runtime,
-        resolve_permission,
-        resolve_reasoning,
-    )
+    # before any run row, event or tool side effect. Unknown runtime/option is
+    # refused honestly with INVALID_INPUT; the default is the native runtime.
+    from .coding_runtimes.admission import admit_runtime  # noqa: PLC0415
 
-    try:
-        _runtime = get_runtime(getattr(request, "runtimeId", None))
-        if getattr(request, "permission", None) is not None:
-            _chosen = resolve_permission(
-                _runtime, permission=getattr(request, "permission", None)
-            )
-            if (
-                getattr(request, "autonomy", None) is not None
-                and str(request.autonomy).strip()
-                and str(request.autonomy).strip() != _chosen
-            ):
-                raise UnsupportedRuntimeOption(
-                    _runtime.id, "autonomy", request.autonomy
-                )
-            request.autonomy = _chosen
-        elif getattr(request, "autonomy", None) is not None:
-            resolve_permission(_runtime, autonomy=request.autonomy)
-        elif (
-            _runtime.permission_choices
-            and getattr(request, "runtimeId", None) is not None
-        ):
-            # A caller that explicitly selected a runtime without a profile gets
-            # that runtime's default. A legacy run with no runtimeId/autonomy
-            # stays with no autonomy (never silently widened to edit_verify).
-            _default = _runtime.default_permission_choice()
-            if _default is not None:
-                request.autonomy = _default.autonomy
-        request.runtimeId = _runtime.id
-        if getattr(request, "permission", None) is None:
-            request.permission = next(
-                (
-                    c.id
-                    for c in _runtime.permission_choices
-                    if c.autonomy == getattr(request, "autonomy", None)
-                ),
-                None,
-            )
-        resolve_reasoning(
-            _runtime, getattr(request.modelSettings, "reasoning_effort", None)
-        )
-    except (UnknownRuntime, UnsupportedRuntimeOption) as exc:
-        error = HarnessError(code="INVALID_INPUT", message=str(exc))
+    admission_error = admit_runtime(request)
+    if admission_error is not None:
         return RunResult(
-            runId=request.runId,
-            status="failed",
-            error=error,
+            runId=request.runId, status="failed", error=admission_error,
             runtimeId=str(getattr(request, "runtimeId", None) or "eclipse-native"),
-            deliveryState="not_sent",
-            recoveryAction="none",
+            deliveryState="not_sent", recoveryAction="none",
         )
     if getattr(request, "liveSurface", True):
         try:
@@ -1733,12 +1638,16 @@ async def execute_run(
     if request.resumeFrom:
         existing = store.get_run(request.runId)
         if existing is None:
-            return _resume_error(request.runId, "RESUME_CONFLICT", "no run exists to resume", store)
+            return _resume_error(
+                request.runId, "RESUME_CONFLICT", "no run exists to resume", store,
+                runtime_id=request.runtimeId, permission=request.permission,
+            )
         checkpoint = lineage.latest_checkpoint(request.runId)
         if checkpoint is None:
             return _resume_error(
                 request.runId, "CHECKPOINT_NOT_FOUND",
                 "no checkpoint exists for this run — it cannot be resumed", store,
+                runtime_id=request.runtimeId, permission=request.permission,
             )
         # Only a run that already reached a NORMAL end is terminal. A `failed`
         # run (timeout, provider outage, process death) still has unfinished
@@ -1748,6 +1657,7 @@ async def execute_run(
             return _resume_error(
                 request.runId, "RESUME_CONFLICT",
                 f"run is already in terminal status '{existing.get('status')}'", store,
+                runtime_id=request.runtimeId, permission=request.permission,
             )
         if checkpoint.get("kind") == "terminal":
             # The graph already wrote its exhausted/terminal boundary; there is
@@ -1755,38 +1665,15 @@ async def execute_run(
             return _resume_error(
                 request.runId, "CHECKPOINT_NOT_FOUND",
                 "the latest checkpoint is terminal - nothing left to resume", store,
+                runtime_id=request.runtimeId, permission=request.permission,
             )
         resume_from = checkpoint
-        # A resumed turn keeps the controls it started with (W1). The request
-        # may not silently widen/narrow the runtime or autonomy mid-run; a
-        # caller that wants different controls starts a new turn. A changed
-        # settingsRevision is the only accepted model re-pin.
-        _stored_controls = (checkpoint.get("payload") or {}).get("turnControls")
-        if isinstance(_stored_controls, dict):
-            from .turn_state import TurnControls  # noqa: PLC0415
+        # A resumed turn keeps the controls it started with (W1): it may not
+        # silently widen/narrow runtime/autonomy mid-run; only an explicit
+        # `settingsRevision` change re-pins the model.
+        from .turn_state import apply_frozen_controls  # noqa: PLC0415
 
-            _frozen = TurnControls.from_dict(_stored_controls)
-            request.runtimeId = _frozen.runtimeId
-            request.permission = _frozen.permission
-            if _frozen.autonomy is not None:
-                request.autonomy = _frozen.autonomy
-            if _frozen.workspaceId is not None:
-                request.workspaceId = _frozen.workspaceId
-            if (
-                _frozen.model
-                and _frozen.provider
-                and (
-                    request.settingsRevision is None
-                    or _frozen.settingsRevision is None
-                    or int(request.settingsRevision) == int(_frozen.settingsRevision)
-                )
-            ):
-                request.modelSettings = request.modelSettings.model_copy(
-                    update={
-                        "model": _frozen.model,
-                        "provider": _frozen.provider,
-                    }
-                )
+        apply_frozen_controls(request, checkpoint)
         # Re-enter the SAME run: keep its identity, re-mark it running, and clear
         # the previous attempt's terminal error so the row reflects live work.
         if runtime_id:
@@ -2179,40 +2066,15 @@ async def execute_run(
     # deterministic, bounded orientation block for workspace/task controls,
     # plan step, verification ledger, pending controls and instruction digest.
     # It is context only and is never placed in the reusable cache key.
-    project_state_block = ""
-    project_state_version: Optional[str] = None
-    if request.autonomy is not None or agent.id == "code-agent":
-        try:
-            from .code.project_state import build_project_state_block  # noqa: PLC0415
-            from .turn_state import latest_pending_controls  # noqa: PLC0415
+    from .code.project_state import project_state_context  # noqa: PLC0415
 
-            _pending_count = 0
-            try:
-                _pending_count = len(latest_pending_controls(
-                    lineage.list_checkpoints(request.runId)
-                ))
-            except Exception:  # noqa: BLE001 - a pending read is orientation only
-                _pending_count = 0
-            _state = build_project_state_block(
-                root=getattr(_resolved_workspace, "root", None),
-                autonomy=request.autonomy,
-                runtime_id=getattr(request, "runtimeId", None),
-                permission=getattr(request, "permission", None),
-                plan_mode=plan_mode_enabled(request),
-                settings_revision=getattr(request, "settingsRevision", None),
-                workspace_id=getattr(request, "workspaceId", None),
-                workspace_strategy=getattr(_resolved_workspace, "strategy", None),
-                plan=plan_runtime,
-                code_ledger=code_ledger,
-                pending_controls=_pending_count,
-            )
-            project_state_block = _state.text
-            project_state_version = _state.version
-            if project_state_block:
-                runtime_context = f"{runtime_context}\n\n{project_state_block}"
-            await emitter.emit("code.project_state", _state.to_dict())
-        except Exception as exc:  # noqa: BLE001 - orientation never breaks a run
-            await emitter.emit("code.project_state_failed", {"error": str(exc)[:200]})
+    project_state_block, project_state_version = await project_state_context(
+        request=request, workspace=_resolved_workspace, lineage=lineage,
+        plan=plan_runtime, code_ledger=code_ledger, agent_id=agent.id,
+        emitter=emitter,
+    )
+    if project_state_block:
+        runtime_context = f"{runtime_context}\n\n{project_state_block}"
 
     prompt_plan = build_prompt_plan(
         system_prompt=system_prompt,
@@ -2371,28 +2233,12 @@ async def execute_run(
                 restored = lineage.load_messages(request.runId) or None
             except Exception:  # noqa: BLE001 - a bad cursor falls back to the tail
                 restored = None
-        resume_state = {
-            "messages": (
-                _dedupe_tool_messages(restored)
-                if restored is not None
-                else _dedupe_tool_messages(_restore_messages(payload.get("messages") or []))
-            ),
-            "step": int(payload.get("step", 0)),
-            "tool_calls": int(payload.get("toolCalls", 0)),
-            "tool_errors": int(payload.get("toolErrors", 0)),
-            "prompt_tokens": int(payload.get("promptTokens", 0)),
-            "completion_tokens": int(payload.get("completionTokens", 0)),
-            "delivery_state": str(payload.get("deliveryState") or "not_sent"),
-            "final": None,
-        }
-        _last_resumed = (resume_state["messages"] or [None])[-1]
-        if resume_from.get("kind") == "agent_step" and getattr(
-            _last_resumed, "tool_calls", None
-        ):
-            # The checkpoint is the completed model step BEFORE the tools node.
-            # Re-enter at `tools` (idempotent replay / pending approval reattach)
-            # instead of calling the model again for a new decision.
-            resume_state["resume_node"] = "tools"
+        resume_messages = (
+            _dedupe_tool_messages(restored)
+            if restored is not None
+            else _dedupe_tool_messages(_restore_messages(payload.get("messages") or []))
+        )
+        resume_state = resume_state_from_checkpoint(resume_from, resume_messages)
 
     async def _invoke_with_history(
         history_msgs: list[BaseMessage], dropped: Optional[str] = None,
@@ -3254,63 +3100,5 @@ def _guardrail_failure(
     except Exception:  # noqa: BLE001 - a broken guardrail never breaks the run
         return None
 
-
-def _result(run_id: str, status: str, store: AgentMemoryStore, error: Optional[dict[str, Any]], output: Optional[str] = None) -> RunResult:
-    run = store.get_run(run_id) or {}
-    try:
-        from .run_lineage import RunLineage  # noqa: PLC0415
-
-        lineage = RunLineage(store)
-        children = lineage.list_child_runs(run_id)
-        checkpoints = lineage.list_checkpoints(run_id)
-    except Exception:  # noqa: BLE001 - lineage is additive
-        children = []
-        checkpoints = []
-    from .turn_state import (  # noqa: PLC0415
-        classify_delivery_state,
-        controls_from_checkpoints,
-        latest_pending_controls,
-    )
-
-    controls = controls_from_checkpoints(checkpoints) or {}
-    latest = checkpoints[-1] if checkpoints else None
-    saw_agent_step = any(
-        c.get("kind") in ("agent_step", "tool_results", "replan")
-        for c in checkpoints
-    )
-    delivery_state, recovery = classify_delivery_state(
-        status=status, error=error, latest=latest, saw_agent_step=saw_agent_step,
-    )
-    return RunResult(
-        runId=run_id,
-        status=status,  # type: ignore[arg-type]
-        output=output if output is not None else run.get("output"),
-        error=HarnessError(**error) if error else None,
-        parentRunId=run.get("parentRunId"),
-        childRunIds=children,
-        modelSteps=run.get("modelSteps", 0),
-        toolCalls=run.get("toolCalls", 0),
-        toolErrors=run.get("toolErrors", 0),
-        promptTokens=run.get("promptTokens", 0),
-        completionTokens=run.get("completionTokens", 0),
-        totalTokens=run.get("totalTokens", 0),
-        codeVerification=run.get("codeVerification"),
-        autonomy=run.get("autonomy"),
-        workspaceId=run.get("workspaceId"),
-        capability=_capability_of(run),
-        surface=run.get("surface"),
-        runtimeId=controls.get("runtimeId") or "eclipse-native",
-        permission=controls.get("permission"),
-        deliveryState=delivery_state,
-        recoveryAction=recovery,
-        settingsRevision=controls.get("settingsRevision"),
-    )
-
-
-def _capability_of(run: dict[str, Any]) -> Optional[dict[str, Any]]:
-    """The chat capability view for a run, derived from its verification blob."""
-    from .code.capability import capability_from_verification  # noqa: PLC0415
-
-    return capability_from_verification(run.get("codeVerification"))
 
 __all__ = ["build_graph", "execute_run"]

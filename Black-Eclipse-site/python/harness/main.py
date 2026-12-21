@@ -119,6 +119,7 @@ from .routers.workspace import router as workspace_router
 from .routers.recovery import router as recovery_router
 from .routers.runtime import require_operator_accepting_runs, router as runtime_router
 from .routers.autonomy import router as autonomy_router
+from .routers.auth import router as auth_router
 from .routers.capabilities import router as capabilities_router; from .routers.harness_runtime import router as harness_runtime_router
 from .schemas import ModelSettings, RunRequest, RunResult
 from .sdk.middleware import install_sdk
@@ -136,6 +137,7 @@ install_sdk(app)
 
 # Route groups extracted into `harness/routers/` (public surface: `harness.main:app`).
 app.include_router(agent_presets_router)
+app.include_router(auth_router)
 app.include_router(personas_router)
 app.include_router(a2a_router)
 app.include_router(team_router)
@@ -914,6 +916,13 @@ def get_skill_execution(run_id: str) -> dict[str, Any]:
 def cancel_skill_execution(run_id: str) -> dict[str, Any]:
     cancelled = service.cancel(run_id)
     return {"success": True, "runId": run_id, "cancelled": cancelled}
+
+
+@app.delete("/skill-executions/{run_id}")
+def cancel_skill_execution_delete(run_id: str) -> dict[str, Any]:
+    """DELETE alias matching the retired Next route contract."""
+    cancelled = service.cancel(run_id)
+    return {"success": True, "cancelled": cancelled}
 
 
 @app.post("/skills/{skill_id}/evaluate")

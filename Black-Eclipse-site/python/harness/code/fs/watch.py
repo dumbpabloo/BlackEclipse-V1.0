@@ -175,6 +175,10 @@ class WorkspaceWatcher:
         return resolved or [self.ws.root]
 
     # ── native lifecycle ─────────────────────────────────────────────────────
+    def ensure_native(self) -> None:
+        """Start the native backend when available (polling remains fallback)."""
+        self._ensure_native()
+
     def _ensure_native(self) -> None:
         """Start the native backend once; on any failure stay on polling."""
         if not self._prefer_native or self._native is not None:
