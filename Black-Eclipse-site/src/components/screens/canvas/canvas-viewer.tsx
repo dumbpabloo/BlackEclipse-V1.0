@@ -5,7 +5,7 @@
 // block engine: markdown uses the chat renderer, reports use the response block
 // registry, code uses the same Monaco editor in read-only mode.
 
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 import { AlertTriangle, ExternalLink } from '@/lib/icons';
 import { Markdown } from '@/components/chat/markdown';
 import { ResponseView } from '@/components/response/response-view';

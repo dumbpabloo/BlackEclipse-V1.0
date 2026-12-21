@@ -65,4 +65,19 @@ export const builds = {
   'code.chat.removeImage': 'Remove image',
   'code.chat.imageTooLarge': 'That image is too large (2 MB max).',
   'code.chat.imageFailed': 'That image could not be read.',
+
+  // Runtime permission menu + derived watcher status (native coding runtime).
+  'code.permission.label': 'How much should Eclipse do?',
+  'code.status.title': 'How it is going',
+  'code.status.steady': 'No problems spotted right now.',
+  'code.status.unavailable': 'Progress details are not available right now.',
+  'code.status.action.report': 'Watching',
+  'code.status.action.ask': 'Needs your choice',
+  'code.status.action.stop': 'Paused by a rule',
+  'code.status.flag.non_finite': 'A progress number looked wrong, so it is not treated as real.',
+  'code.status.flag.stall': 'No progress has been recorded for a while.',
+  'code.status.flag.regression': 'A result is worse than the earlier run.',
+  'code.status.flag.new_error': 'Something new went wrong this time.',
+  'code.status.flag.pending_control': 'Something is waiting for your decision.',
+  'code.status.flag.default': 'There is a new progress note.',
 } as const;

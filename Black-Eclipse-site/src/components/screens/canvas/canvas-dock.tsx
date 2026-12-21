@@ -7,7 +7,7 @@
 // backed by a canvas artifact it hosts the editable CanvasScreen instead.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 import { FileJson, FileText, Loader2, SquareCode, SquarePen, X } from '@/lib/icons';
 import type { CanvasContent, CanvasContentKind } from '@/lib/canvas/content';
 import { makeCanvasEditable } from '@/lib/canvas/save-to-edit';

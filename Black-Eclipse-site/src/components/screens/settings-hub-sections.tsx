@@ -7,7 +7,7 @@
 // Each body owns its own tab strip so the Settings shell stays small and the
 // panes stay independent.
 
-import dynamic from "next/dynamic";
+import dynamic from "@/lib/compat/next-dynamic";
 import { useState } from "react";
 import { Activity, Boxes, Database, Eye as EyeIcon, Globe2, Loader2, Newspaper, Plug, RotateCcw, Trash2, Volume2 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";

@@ -6,7 +6,7 @@
 // decorative WebGL Aurora (which also waits for the shell to hydrate).
 
 import { useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 
 export const TerminalDock = dynamic(
   () => import('@/components/terminal/terminal-dock').then((m) => m.TerminalDock),

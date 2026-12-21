@@ -13,9 +13,13 @@ export interface DynamicOptions {
   ssr?: boolean;
 }
 
-type Loader<P> = () => Promise<
-  ComponentType<P> | { default: ComponentType<P> }
->;
+/* eslint-disable @typescript-eslint/no-explicit-any -- Next's `dynamic()` is
+ * generic over the loaded component's props; the shim mirrors that so a
+ * `dynamic(() => import(...))` call is typed from the module's default export. */
+type LoadedComponent<T> = T extends { default: infer C } ? C : T;
+type PropsOfLoaded<T> = LoadedComponent<T> extends ComponentType<any>
+  ? React.ComponentProps<LoadedComponent<T>>
+  : Record<string, never>;
 
 /**
  * Drop-in `next/dynamic` compatibility shim for the Vite SPA build.
@@ -23,12 +27,14 @@ type Loader<P> = () => Promise<
  * components continue working identically under both Next.js and Vite
  * without duplicating or modifying them during the incremental migration.
  */
-export default function dynamic<P extends object = Record<string, never>>(
-  loader: Loader<P>,
+export default function dynamic<T>(
+  loader: () => Promise<T>,
   options?: DynamicOptions,
-): ComponentType<P> {
+): ComponentType<PropsOfLoaded<T>> {
   const LazyComponent = React.lazy(async () => {
-    const mod = await loader();
+    const mod = (await loader()) as
+      | ComponentType<any>
+      | { default: ComponentType<any> };
     if (typeof mod === 'function') {
       return { default: mod };
     }
@@ -37,15 +43,15 @@ export default function dynamic<P extends object = Record<string, never>>(
 
   const Loading = options?.loading;
 
-  function DynamicWrapper(props: P) {
+  function DynamicWrapper(props: PropsOfLoaded<T>) {
     const fallback = Loading ? Loading({ isLoading: true }) : null;
     return (
       <Suspense fallback={fallback}>
-        <LazyComponent {...props} />
+        <LazyComponent {...(props as any)} />
       </Suspense>
     );
   }
 
   DynamicWrapper.displayName = 'NextDynamicCompat';
-  return DynamicWrapper;
+  return DynamicWrapper as ComponentType<PropsOfLoaded<T>>;
 }

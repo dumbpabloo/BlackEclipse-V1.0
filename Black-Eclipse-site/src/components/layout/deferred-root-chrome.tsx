@@ -3,7 +3,7 @@
 // Lazy-load non-first-paint root overlays and background watchers so their
 // code stays out of the initial `/` bundle and hydrates after first paint.
 
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 
 const RiskAckGate = dynamic(
   () => import('@/components/legal/risk-ack-gate').then((m) => m.RiskAckGate),

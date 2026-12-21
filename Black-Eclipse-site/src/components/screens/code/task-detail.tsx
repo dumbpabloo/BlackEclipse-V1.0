@@ -16,6 +16,7 @@ import { CodePlanPanel } from './plan-panel';
 import { DiffViewer } from './diff-viewer';
 import { LandChecks } from './land-checks';
 import { PlanReview } from './plan-review';
+import { TaskStatusCard } from './task-status';
 import { WorktreeActions } from './worktree-actions';
 import { PromoteChange } from '@/components/chat/promote-change';
 
@@ -74,6 +75,7 @@ export function TaskDetail({
         <div className="text-foreground">{task.query}</div>
         <div className="mt-1 text-muted-foreground">{t(progressKey)}</div>
       </div>
+      <TaskStatusCard taskId={task.id} refreshKey={task.updatedAt ?? task.status} />
       <CodePlanPanel taskId={task.id} />
       {session && (
         <div className="glass-card-subtle rounded-xl border border-border/40 p-3 text-[12px]">

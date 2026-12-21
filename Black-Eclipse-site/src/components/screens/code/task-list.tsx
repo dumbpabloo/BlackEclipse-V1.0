@@ -12,11 +12,22 @@
 //     code-agent at `edit_verify`, created DISABLED (discovery is not
 //     activation). The folder comes from the runtime's own resolved root.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useT } from '@/lib/i18n/use-t';
 import type { TranslationKey } from '@/lib/i18n/types';
 import { cn } from '@/lib/utils';
-import { createCodeTask, type CodeTask, type TaskStatus } from '@/lib/harness/clients/code-browser';
+import {
+  createCodeTask,
+  getCodeRuntimes,
+  type CodeRuntime,
+  type CodeTask,
+  type TaskStatus,
+} from '@/lib/harness/clients/code-browser';
+import {
+  defaultPermissionId,
+  permissionLabelKey,
+  permissionOptions,
+} from '@/lib/harness/code-runtime';
 import { createJob } from '@/lib/harness/clients/jobs-browser';
 
 const STATUS_KEY: Record<TaskStatus, TranslationKey> = {
@@ -53,6 +64,27 @@ export function TaskList({ tasks, selectedId, onSelect, onChanged, workspaceRoot
   const [starting, setStarting] = useState(false);
   const [images, setImages] = useState<import('@/lib/harness/types').RunImageInput[]>([]);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [runtime, setRuntime] = useState<CodeRuntime | null>(null);
+  const [permission, setPermission] = useState('edit_verify');
+
+  useEffect(() => {
+    let alive = true;
+    void getCodeRuntimes().then((rows) => {
+      if (!alive) return;
+      const native = rows.find((row) => row.id === 'eclipse-native') ?? rows[0];
+      if (!native) return;
+      const options = permissionOptions(native);
+      setRuntime(native);
+      setPermission((prev) =>
+        options.some((option) => option.id === prev) ? prev : defaultPermissionId(native, options),
+      );
+    }).catch(() => {
+      // Keep the native fallback menu when metadata is not reachable.
+    });
+    return () => { alive = false; };
+  }, []);
+
+  const permissions = permissionOptions(runtime);
 
   // Name the project explicitly when one is chosen; otherwise the runtime binds
   // its own server-resolved default (the historical behaviour).
@@ -136,7 +168,10 @@ export function TaskList({ tasks, selectedId, onSelect, onChanged, workspaceRoot
     setStarting(true);
     try {
       await createCodeTask({
-        query, autonomy: 'edit_verify', modelSettings: {}, ...project,
+        query,
+        runtimeId: runtime?.id ?? 'eclipse-native',
+        permission,
+        modelSettings: {}, ...project,
         images: images.length ? images : undefined,
       });
       setDraft('');
@@ -159,6 +194,25 @@ export function TaskList({ tasks, selectedId, onSelect, onChanged, workspaceRoot
         className="w-full rounded-lg bg-background/60 px-2.5 py-1.5 text-[13px] text-foreground outline-none"
       />
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <label className="flex items-center gap-1 rounded-lg bg-background/40 px-2 py-1 text-[11px] text-muted-foreground">
+          <span>{t('code.permission.label')}</span>
+          <select
+            value={permission}
+            disabled={starting || permissions.length === 0}
+            onChange={(e) => setPermission(e.target.value)}
+            aria-label={t('code.permission.label')}
+            className="rounded-md bg-background/70 px-1.5 py-0.5 text-[11px] text-foreground outline-none disabled:opacity-50"
+          >
+            {permissions.map((option) => {
+              const key = permissionLabelKey(option.id);
+              return (
+                <option key={option.id} value={option.id}>
+                  {key ? t(key) : option.label}
+                </option>
+              );
+            })}
+          </select>
+        </label>
         <label className="glass-button cursor-pointer rounded-lg px-2.5 py-1 text-[11px] text-foreground">
           {t('code.chat.attachImage')}
           <input

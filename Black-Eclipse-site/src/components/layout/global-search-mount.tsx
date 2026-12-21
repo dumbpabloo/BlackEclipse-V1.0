@@ -11,7 +11,7 @@
 // out keeps the shortcuts working on the first keypress while the overlay loads
 // off the critical path.
 
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 import { useCommandStore } from '@/lib/search/store';
 import { useCommandCenterKeybind } from '@/hooks/use-command-center-keybind';
 import { useChatFocusKeybind } from '@/hooks/use-chat-focus-keybind';

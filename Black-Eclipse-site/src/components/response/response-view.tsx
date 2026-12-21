@@ -11,7 +11,7 @@
 // whole point of rendering blocks independently.
 
 import React, { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 import { AlertTriangle } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import type { ParsedResponse, ValidatedBlock } from '@/lib/response/contract';
