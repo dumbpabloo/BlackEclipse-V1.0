@@ -1,0 +1,23 @@
+[package]
+name = "be-supervisor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Windows Job Object process supervisor for the BlackEclipse Python FastAPI harness sidecar."
+
+[dependencies]
+be-core = { path = "../be-core" }
+reqwest.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+serde_json.workspace = true

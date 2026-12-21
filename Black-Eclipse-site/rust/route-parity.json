@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "description": "Verified Next.js -> Python FastAPI passthrough rules for the Rust front door (be-proxy). This file is the single source of truth for is_python_route/python_upstream_path and scripts/rust-migration-status.js. Only add a prefix after confirming the Next route is a pure passthrough to the same Python path (or a documented rewrite).",
+  "python": [
+    { "prefix": "/api/security" },
+    { "prefix": "/api/finance-guardrails" },
+    { "prefix": "/api/advisory", "exact": "/advisory/decisions" },
+    { "prefix": "/api/trading" },
+    { "prefix": "/api/a2a" },
+    { "prefix": "/api/ml", "strip": "/api/ml", "prepend": "/ml/v1" },
+    { "prefix": "/api/ledger" },
+    { "prefix": "/api/sod" },
+    { "prefix": "/api/conversations" },
+    { "prefix": "/api/tasks" },
+    { "prefix": "/api/events" },
+    { "prefix": "/api/eclipse-memory" },
+    { "prefix": "/api/memory-providers" },
+    { "prefix": "/api/artifacts" },
+    { "prefix": "/api/chart-tools" },
+    { "prefix": "/api/delegations" },
+    { "prefix": "/api/channels" },
+    { "prefix": "/api/automations" },
+    {
+      "prefix": "/api/agent-presets",
+      "strip": "/api/agent-presets",
+      "prepend": "/agents"
+    },
+    { "prefix": "/api/canvas", "exact": "/canvas/artifacts" },
+    { "prefix": "/api/ui", "exclude": ["/api/ui/stream"] },
+    {
+      "prefix": "/api/harness/plugins",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/notebook",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/projects",
+      "strip": "/api/harness",
+      "prepend": ""
+    },
+    {
+      "prefix": "/api/harness/gallery",
+      "strip": "/api/harness",
+      "prepend": ""
+    }
+  ]
+}

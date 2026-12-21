@@ -1,0 +1,12 @@
+[package]
+name = "be-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Core configuration, desktop channels, database paths, and error types for BlackEclipse."
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true

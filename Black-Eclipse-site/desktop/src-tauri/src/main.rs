@@ -565,6 +565,18 @@ struct AppState {
     /// showing the app (never the splash), so a failed boot is not reported as
     /// a mid-session hang.
     watchdog: AtomicBool,
+    /// Set when the supervisor receives READY/ATTACH (which can now happen
+    /// while `build_window()` is still initializing WebView2).
+    server_ready: AtomicBool,
+}
+
+static SHELL_START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+
+fn shell_elapsed_ms() -> u128 {
+    SHELL_START
+        .get_or_init(Instant::now)
+        .elapsed()
+        .as_millis()
 }
 
 fn log_line(line: &str) {
@@ -577,7 +589,7 @@ fn log_line(line: &str) {
             }
         }
         if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(&path) {
-            let _ = writeln!(f, "{line}");
+            let _ = writeln!(f, "[+{:>6}ms] {line}", shell_elapsed_ms());
         }
     }
 }
@@ -659,17 +671,8 @@ fn find_node() -> Option<String> {
         }
     }
 
-    if Command::new("node")
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
-    {
-        return Some("node".to_string());
-    }
-
+    // Check standard install locations via cheap filesystem stats before
+    // spawning a `node --version` subprocess on PATH.
     let mut candidates: Vec<PathBuf> = Vec::new();
 
     #[cfg(windows)]
@@ -699,10 +702,22 @@ fn find_node() -> Option<String> {
         }
     }
 
-    candidates
-        .into_iter()
-        .find(|p| p.exists())
-        .map(|p| p.to_string_lossy().to_string())
+    if let Some(path) = candidates.into_iter().find(|p| p.exists()) {
+        return Some(path.to_string_lossy().to_string());
+    }
+
+    if Command::new("node")
+        .arg("--version")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+    {
+        return Some("node".to_string());
+    }
+
+    None
 }
 
 fn emit_status(app: &AppHandle, kind: &str, message: &str) {
@@ -994,30 +1009,83 @@ fn show_failure_overlay(app: &AppHandle, message: &str) {
     let _ = win.eval(script);
 }
 
+/// Read a `REG_SZ` value directly via advapi32 (zero subprocess spawns).
+#[cfg(windows)]
+fn read_reg_sz(hkey_root: usize, subkey: &str, value_name: &str) -> Option<String> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+
+    const KEY_READ: u32 = 0x20019;
+    const REG_SZ: u32 = 1;
+
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn RegOpenKeyExW(
+            hkey: usize,
+            sub_key: *const u16,
+            options: u32,
+            sam_desired: u32,
+            phk_result: *mut usize,
+        ) -> i32;
+        fn RegQueryValueExW(
+            hkey: usize,
+            value_name: *const u16,
+            reserved: *mut u32,
+            lp_type: *mut u32,
+            lp_data: *mut u8,
+            lpcb_data: *mut u32,
+        ) -> i32;
+        fn RegCloseKey(hkey: usize) -> i32;
+    }
+
+    let wide = |s: &str| -> Vec<u16> { OsStr::new(s).encode_wide().chain(Some(0)).collect() };
+    let mut hkey: usize = 0;
+    let sub = wide(subkey);
+    if unsafe { RegOpenKeyExW(hkey_root, sub.as_ptr(), 0, KEY_READ, &mut hkey) } != 0 {
+        return None;
+    }
+    let name = wide(value_name);
+    let mut value_type: u32 = 0;
+    let mut size: u32 = 0;
+    let query_size = unsafe {
+        RegQueryValueExW(hkey, name.as_ptr(), std::ptr::null_mut(), &mut value_type, std::ptr::null_mut(), &mut size)
+    };
+    if query_size != 0 || value_type != REG_SZ || size == 0 {
+        unsafe { RegCloseKey(hkey) };
+        return None;
+    }
+    let mut buf = vec![0u8; size as usize];
+    let query_val = unsafe {
+        RegQueryValueExW(hkey, name.as_ptr(), std::ptr::null_mut(), &mut value_type, buf.as_mut_ptr(), &mut size)
+    };
+    unsafe { RegCloseKey(hkey) };
+    if query_val != 0 || value_type != REG_SZ {
+        return None;
+    }
+    let units: Vec<u16> = buf[..size as usize]
+        .chunks_exact(2)
+        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .take_while(|&u| u != 0)
+        .collect();
+    let val = String::from_utf16_lossy(&units).trim().to_string();
+    if val.is_empty() { None } else { Some(val) }
+}
+
 /// WebView2 is part of Windows 11 but not guaranteed on Windows 10. Detect it
 /// before building the window so a missing runtime produces instructions rather
 /// than a shell that opens nothing.
 #[cfg(windows)]
 fn webview2_version() -> Option<String> {
-    const KEYS: [&str; 3] = [
-        r"HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
-        r"HKLM\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
-        r"HKCU\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+    const HKEY_LOCAL_MACHINE: usize = 0x8000_0002;
+    const HKEY_CURRENT_USER: usize = 0x8000_0001;
+    const KEYS: [(usize, &str); 3] = [
+        (HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),
+        (HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),
+        (HKEY_CURRENT_USER, r"Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),
     ];
-    for key in KEYS {
-        let out = Command::new("reg").args(["query", key, "/v", "pv"]).output();
-        if let Ok(out) = out {
-            if out.status.success() {
-                let text = String::from_utf8_lossy(&out.stdout);
-                if let Some(line) = text.lines().find(|l| l.contains("REG_SZ")) {
-                    if let Some(pv) = line.split("REG_SZ").nth(1) {
-                        let v = pv.trim().to_string();
-                        if !v.is_empty() {
-                            return Some(v);
-                        }
-                    }
-                }
-            }
+    for (root, subkey) in KEYS {
+        if let Some(v) = read_reg_sz(root, subkey, "pv") {
+            return Some(v);
         }
     }
     None
@@ -1095,27 +1163,60 @@ fn supervise(app: AppHandle, attempt: u32) {
     let state = app.state::<AppState>();
     let root = state.root.clone();
 
-        let node = match find_node() {
-            Some(n) => n,
-            None => {
-                emit_status(
-                    &app,
-                    "error",
-                    "Node.js was not found in this installation. Reinstall Black Eclipse from the setup file, or install Node.js 20+ from nodejs.org, then click Try again.",
-                );
-                return;
-            }
+        // Opt-in Rust backend path (`BE_USE_RUST_SERVER=1`): spawns `be-server`
+        // directly (with Python supervision enabled) instead of Node.js.
+        // Default remains `scripts/desktop-server.js` until zero-fallback parity.
+        let use_rust = matches!(
+            std::env::var("BE_USE_RUST_SERVER").ok().as_deref(),
+            Some("1" | "true" | "TRUE")
+        );
+        let rust_bin = if use_rust {
+            [
+                root.join("rust/target/release/be-server.exe"),
+                root.join("rust/target/debug/be-server.exe"),
+                root.join("rust/target/release/be-server"),
+                root.join("be-server.exe"),
+            ]
+            .into_iter()
+            .find(|p| p.is_file())
+        } else {
+            None
         };
 
-        emit_status(&app, "info", "Starting Black Eclipse…");
+        let mut cmd = if let Some(bin) = rust_bin {
+            emit_status(&app, "info", "Starting Black Eclipse (Rust)…");
+            let mut c = Command::new(bin);
+            c.current_dir(&root)
+                .env("BE_DESKTOP_SHELL", "1")
+                .env("BE_AUTO_SPAWN_PYTHON", "1")
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+            c
+        } else {
+            let node = match find_node() {
+                Some(n) => n,
+                None => {
+                    emit_status(
+                        &app,
+                        "error",
+                        "Node.js was not found in this installation. Reinstall Black Eclipse from the setup file, or install Node.js 20+ from nodejs.org, then click Try again.",
+                    );
+                    return;
+                }
+            };
 
-        let mut cmd = Command::new(&node);
-        cmd.arg("scripts/desktop-server.js")
-            .current_dir(&root)
-            .env("BE_DESKTOP_SHELL", "1")
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+            emit_status(&app, "info", "Starting Black Eclipse…");
+
+            let mut c = Command::new(&node);
+            c.arg("scripts/desktop-server.js")
+                .current_dir(&root)
+                .env("BE_DESKTOP_SHELL", "1")
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+            c
+        };
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -1192,6 +1293,7 @@ fn supervise(app: AppHandle, attempt: u32) {
                         match kind {
                             "ATTACH" => {
                                 state.owns_server.store(false, Ordering::SeqCst);
+                                state.server_ready.store(true, Ordering::SeqCst);
                                 // The bootstrapper exits right after this marker:
                                 // release the handle so we never taskkill a
                                 // server that belongs to the browser path.
@@ -1224,6 +1326,8 @@ fn supervise(app: AppHandle, attempt: u32) {
                             "READY" => {
                                 state.owns_server.store(true, Ordering::SeqCst);
                                 state.recovering.store(false, Ordering::SeqCst);
+                                state.server_ready.store(true, Ordering::SeqCst);
+                                log_line("[shell] server READY — navigating window");
                                 emit_status(&app, "ready", "Opening...");
                                 navigate_to_app(&app);
                                 ready = true;
@@ -2396,6 +2500,7 @@ fn write_bounds(state: &AppState, size: Option<tauri::PhysicalSize<u32>>, pos: O
 }
 
 fn main() {
+    let _ = SHELL_START.set(Instant::now());
     // WebView2 draws its own media-consent dialog in the top-left corner of the
     // window: it cannot be themed, moved, or anchored to the mic that asked.
     // The app takes responsibility for that consent in the composer instead
@@ -2511,6 +2616,7 @@ fn main() {
             splash_url: Mutex::new(None),
             recovering: AtomicBool::new(false),
             watchdog: AtomicBool::new(false),
+            server_ready: AtomicBool::new(false),
         })
         .invoke_handler(tauri::generate_handler![
             desktop_notify,
@@ -2526,7 +2632,11 @@ fn main() {
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
+            // Spawn the Node/Next server in parallel with WebView2 window creation
+            // instead of waiting for `build_window()` (~630 ms) to finish first.
+            start_supervisor(handle.clone());
             let win = build_window(&handle, &prefs)?;
+            log_line("[shell] window built");
             browser::install(&handle);
 
             // Own every failed navigation from the first page load. Windows is
@@ -2534,6 +2644,12 @@ fn main() {
             // platforms use their own system webviews (see the module docs).
             #[cfg(windows)]
             install_offline_guard(&handle, &win);
+
+            // If the server already finished starting (or attached) while WebView2
+            // was initializing, navigate immediately now that the window exists.
+            if handle.state::<AppState>().server_ready.load(Ordering::SeqCst) {
+                navigate_to_app(&handle);
+            }
 
             // Launched by the sign-in entry: show on the taskbar, minimized —
             // never hidden, because a hidden window has no taskbar button and
@@ -2887,7 +3003,7 @@ fn main() {
             });
 
             // --- boot -------------------------------------------------------------
-            start_supervisor(handle.clone());
+            // Supervisor already spawned before `build_window()` for parallel boot.
             Ok(())
         })
         .build(tauri::generate_context!())
