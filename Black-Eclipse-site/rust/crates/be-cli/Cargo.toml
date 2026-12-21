@@ -1,0 +1,20 @@
+[package]
+name = "be-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Native zero-Node Rust CLI foundation (channels, doctor, status, health) for BlackEclipse."
+
+[[bin]]
+name = "be-cli"
+path = "src/main.rs"
+
+[dependencies]
+be-core = { path = "../be-core" }
+be-db = { path = "../be-db" }
+be-secrets = { path = "../be-secrets" }
+be-supervisor = { path = "../be-supervisor" }
+serde_json.workspace = true
+tokio.workspace = true
