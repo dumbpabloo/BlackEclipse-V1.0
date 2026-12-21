@@ -649,9 +649,27 @@ export const handlers: Record<string, Handler> = {
     if (!question) return invalid("MISSING_ARG", `Usage: \`/${spec.name} <question>\`.`);
     const deep = spec.name === "deep-research";
     const depth = typeof args.flags.depth === "string" ? args.flags.depth : deep ? "deep" : "standard";
+    const flagNumber = (key: string): number | undefined => {
+      const raw = args.flags[key];
+      const value = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : NaN;
+      return Number.isFinite(value) ? value : undefined;
+    };
+    const body: Record<string, unknown> = {
+      question,
+      depth,
+      ...(deep ? { crossValidationRequired: true, minSources: 4 } : {}),
+    };
+    const rounds = flagNumber("rounds");
+    if (rounds !== undefined) body.maxRounds = Math.max(1, Math.min(8, Math.round(rounds)));
+    const breadth = flagNumber("breadth");
+    if (breadth !== undefined) body.breadth = Math.max(1, Math.min(12, Math.round(breadth)));
+    const maxSources = flagNumber("max-sources");
+    if (maxSources !== undefined) body.maxSources = Math.max(1, Math.min(100, Math.round(maxSources)));
+    if (args.flags["no-report"] === true) body.reportMode = "none";
+    else if (args.flags.report === true) body.reportMode = "deterministic";
     const { ok, status, data } = await deps.frontDoor.request("/api/research/run", {
       method: "POST",
-      body: { question, depth, ...(deep ? { crossValidationRequired: true, minSources: 4 } : {}) },
+      body,
       timeoutMs: 900_000,
     });
     if (!ok) return fail("RESEARCH_FAILED", frontDoorError(data, status));

@@ -5,7 +5,7 @@
 // `next/dynamic` with `ssr: false`. The visual editor is a plain textarea and
 // stays static (and SSR-testable).
 
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 import type { MutableRefObject } from 'react';
 import type { CanvasKind } from '@/lib/harness/clients/canvas-client';
 import { Loader2 } from '@/lib/icons';

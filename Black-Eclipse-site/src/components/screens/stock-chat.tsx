@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { usePageShortcuts, useKeyboardShortcutsStore } from '@/hooks/use-page-shortcuts';
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 import { Sidebar, AppTab, Conversation } from '@/components/layout/sidebar';
 import { useTerminalShell } from '@/hooks/use-terminal-shell';
 import { useTerminalStore } from '@/lib/terminal/store';

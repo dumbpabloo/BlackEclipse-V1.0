@@ -4,7 +4,7 @@
 // shell adds only one import + one line (the shell file has a size ratchet) —
 // the same split the SDK tab uses.
 
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 import { cn } from '@/lib/utils';
 
 const CodeScreen = dynamic(

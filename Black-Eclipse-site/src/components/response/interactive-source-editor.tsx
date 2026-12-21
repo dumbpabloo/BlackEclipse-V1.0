@@ -9,7 +9,7 @@
 // chat already ships it for notebook cells — so an unopened editor costs
 // nothing.
 
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/compat/next-dynamic';
 import { useRef, type ComponentType } from 'react';
 
 const MonacoEditor = dynamic(() => import('@monaco-editor/react').then((mod) => mod.Editor), {

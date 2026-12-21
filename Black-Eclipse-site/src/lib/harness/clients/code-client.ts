@@ -47,7 +47,12 @@ export interface CodeApproval {
 
 export interface CreateTaskInput {
   query: string;
-  autonomy: Autonomy;
+  /** Legacy profile selector; omit when choosing a runtime `permission`. */
+  autonomy?: Autonomy;
+  /** Coding runtime id (defaults to the native runtime when omitted). */
+  runtimeId?: string;
+  /** Runtime permission choice id; the runtime maps it to an autonomy profile. */
+  permission?: string;
   workspaceId?: string;
   /** Phase 23: the approved project root this build belongs to (per-chat id). */
   workspaceRootId?: string;
@@ -65,6 +70,68 @@ export interface CreateTaskInput {
 }
 
 export type BudgetProfile = "small" | "standard" | "deep";
+
+/** One runtime permission choice from `GET /code/runtimes` (data-only metadata). */
+export interface CodeRuntimePermission {
+  id: string;
+  label: string;
+  description: string;
+  autonomy: string;
+}
+
+export interface CodeRuntimeReasoningChoice {
+  id: string;
+  label: string;
+  description?: string;
+}
+
+export interface CodeRuntime {
+  id: string;
+  name: string;
+  implementation: string;
+  capabilities: Record<string, boolean>;
+  permissions: CodeRuntimePermission[];
+  defaultPermission: string;
+  planActivation?: string;
+  reasoningLevels?: CodeRuntimeReasoningChoice[];
+  defaultReasoning?: string;
+  oneShotHelper?: boolean;
+  failureCauses?: Record<string, string>;
+}
+
+export interface CodeTaskStatusFlag {
+  kind: string;
+  message: string;
+  [key: string]: unknown;
+}
+
+export interface CodeTaskStatusEvaluation {
+  runId: string;
+  digest: string;
+  flags: CodeTaskStatusFlag[];
+  rules?: Array<{ flagKind?: string; action?: string; reason?: string }>;
+  action: string;
+  stopsRun: boolean;
+}
+
+export interface CodeTaskStatusReport {
+  runId: string;
+  version: string;
+  previousVersion?: string | null;
+  text: string;
+  condensed: boolean;
+  characters: number;
+  digest: string;
+  flags: CodeTaskStatusFlag[];
+  action: string;
+}
+
+export interface CodeTaskStatus {
+  success: boolean;
+  taskId: string;
+  evaluation: CodeTaskStatusEvaluation;
+  report: CodeTaskStatusReport;
+}
 
 // ── Running the user's project (Phase 24 / P2) ───────────────────────────────
 export interface CodePreview {
@@ -256,6 +323,23 @@ export interface CodeTodoView {
 
 export async function getCodeTodos(id: string): Promise<CodeTodoView> {
   return request(`/code/tasks/${encodeURIComponent(id)}/todos`, { method: "GET" });
+}
+
+/** Read the declared coding runtimes + their permission/option metadata. */
+export async function getCodeRuntimes(): Promise<CodeRuntime[]> {
+  const body = await request<{ runtimes: CodeRuntime[] }>("/code/runtimes", {
+    method: "GET",
+    timeoutMs: 15_000,
+  });
+  return body.runtimes ?? [];
+}
+
+/** Read the derived, bounded watcher status report for one task run. */
+export async function getCodeTaskStatus(id: string): Promise<CodeTaskStatus> {
+  return request<CodeTaskStatus>(`/code/tasks/${encodeURIComponent(id)}/status`, {
+    method: "GET",
+    timeoutMs: 30_000,
+  });
 }
 
 /** Phase 22 / S4: the ordered checks a change must pass. Read-only. */
