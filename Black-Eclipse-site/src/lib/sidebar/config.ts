@@ -36,8 +36,9 @@ export interface SidebarSectionDef {
 }
 
 /** The primary navigation menu, in the shipped default order. Eclipse Agent
- *  leads every menu (it is `both`, so it is first in Terminal and Agentic),
- *  Dashboard follows directly after Charts. The order is fully user-customizable.
+ *  leads every menu (it is `both`, so it is first in Terminal and Agentic).
+ *  Command Center follows directly after Dashboard and Charts directly below
+ *  Command Center. The order is fully user-customizable.
  *
  *  The Agentic mode lists ChatBot, Skills, Eclipse Memory and Artifacts. Bots is
  *  its own mode (a switcher tab) that lists the user's actual bots in the panel,
@@ -48,8 +49,8 @@ export interface SidebarSectionDef {
 export const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionDef[] = [
   { id: 'chat', label: 'Eclipse Agent', icon: Bot, group: 'both' },
   { id: 'home', label: 'Dashboard', icon: Home, group: 'terminal' },
-  { id: 'charts', label: 'Charts', icon: ChartCandlestick, group: 'terminal' },
   { id: 'dashboard', label: 'Command Center', icon: LayoutDashboard, group: 'terminal' },
+  { id: 'charts', label: 'Charts', icon: ChartCandlestick, group: 'terminal' },
   { id: 'investor-eye', label: 'Investor Eye', icon: ScanEye, group: 'terminal' },
   { id: 'discovery', label: 'Market Discover', icon: GlobeStand, group: 'terminal' },
   { id: 'portfolio', label: 'Portfolio', icon: ChartPie, group: 'terminal' },
@@ -203,6 +204,23 @@ const CHARTS_TRAILING_DEFAULT_ORDER: string[] = [
   'artifacts', 'charts',
 ];
 
+/** Shipped order before Charts moved directly below Command Center. */
+const CHARTS_THIRD_DEFAULT_ORDER: string[] = [
+  'chat', 'home', 'charts', 'dashboard', 'investor-eye', 'discovery',
+  'portfolio', 'journal', 'accounting', 'news', 'heatmap', 'economics',
+  'alerts', 'strategy-studio', 'overview', 'tables', 'skills', 'memory',
+  'artifacts',
+];
+
+/** Older shipped order that predates Accounting; the server appends new
+ *  sections at the end, producing this persisted variant. */
+const CHARTS_TRAILING_ACCOUNTING_ORDER: string[] = [
+  'chat', 'home', 'dashboard', 'investor-eye', 'discovery', 'portfolio',
+  'journal', 'news', 'heatmap', 'economics', 'alerts', 'strategy-studio',
+  'overview', 'tables', 'skills', 'memory', 'artifacts', 'charts',
+  'accounting',
+];
+
 const CURRENT_DEFAULT_ORDER = DEFAULT_SIDEBAR_SECTIONS.map((s) => s.id);
 
 /** Every order a never-customized install could have persisted. Comparing the
@@ -220,6 +238,8 @@ function isShippedDefaultOrder(ids: readonly string[]): boolean {
     PREVIOUS_DEFAULT_ORDER,
     DASHBOARD_FIRST_DEFAULT_ORDER,
     CHARTS_TRAILING_DEFAULT_ORDER,
+    CHARTS_THIRD_DEFAULT_ORDER,
+    CHARTS_TRAILING_ACCOUNTING_ORDER,
     CURRENT_DEFAULT_ORDER,
     withoutInvestorEye(PREVIOUS_DEFAULT_ORDER),
     withoutInvestorEye(DASHBOARD_FIRST_DEFAULT_ORDER),
