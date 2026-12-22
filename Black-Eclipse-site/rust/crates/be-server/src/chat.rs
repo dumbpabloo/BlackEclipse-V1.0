@@ -1939,6 +1939,106 @@ fn run_answers_turn(run: &Value, prompt_epoch_ms: i64) -> bool {
     }
 }
 
+/// True when a terminal run (completed, failed, cancelled or interrupted) can
+/// settle the stuck turn that follows it. A non-terminal run is still executing,
+/// so the placeholder must stay untouched and the client keeps following it.
+fn run_settles_turn(run: &Value, prompt_epoch_ms: i64) -> bool {
+    let status = run.get("status").and_then(Value::as_str).unwrap_or("");
+    if status == "completed" {
+        return run_answers_turn(run, prompt_epoch_ms);
+    }
+    let recent = match parse_iso_ms_opt(run.get("createdAt")) {
+        Some(created) => created + RUN_AFTER_PROMPT_SLACK_MS >= prompt_epoch_ms,
+        None => true,
+    };
+    if !recent {
+        return false;
+    }
+    matches!(status, "failed" | "cancelled" | "interrupted")
+}
+
+fn run_error_parts(run: &Value) -> (String, String) {
+    let status = run.get("status").and_then(Value::as_str).unwrap_or("");
+    let error = run.get("error");
+    let code = error
+        .and_then(|e| e.get("code"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| match status {
+            "cancelled" => "RUN_CANCELLED".to_string(),
+            "interrupted" => "RUN_INTERRUPTED".to_string(),
+            _ => "RUN_FAILED".to_string(),
+        });
+    let message = error
+        .and_then(|e| match e {
+            Value::String(s) => Some(s.as_str()),
+            _ => e.get("message").and_then(Value::as_str),
+        })
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| {
+            if status == "interrupted" {
+                "The runtime restarted while this run was in flight.".to_string()
+            } else {
+                format!("The run was {status} before an answer was produced.")
+            }
+        });
+    (code, message)
+}
+
+/// Apply any terminal run to a stuck turn: completed fills the answer, failed
+/// and interrupted become an honest error card, cancelled becomes Stopped.
+/// Previously only completed runs were healed, so a run orphaned by an app
+/// restart left the transcript spinning forever.
+fn with_terminal_run_applied(messages: &[Value], turn_index: i64, run: &Value) -> Vec<Value> {
+    let status = run.get("status").and_then(Value::as_str).unwrap_or("");
+    if status == "completed" {
+        return with_run_applied(messages, turn_index, run);
+    }
+    let live = run.get("id").cloned().unwrap_or(Value::Null);
+    let mut patch = Map::new();
+    patch.insert("content".into(), json!(""));
+    patch.insert("runId".into(), live);
+    if status == "cancelled" {
+        patch.insert("status".into(), json!("cancelled"));
+    } else {
+        let (code, message) = run_error_parts(run);
+        patch.insert("status".into(), json!("error"));
+        patch.insert("error".into(), json!({"code": code, "message": message}));
+    }
+    if turn_index < 0 || turn_index as usize >= messages.len() {
+        let base_id = match parse_iso_ms_opt(run.get("createdAt")) {
+            Some(ms) => ms.checked_add(1).unwrap_or(now_ms()).to_string(),
+            None => now_ms().to_string(),
+        };
+        let mut base = Map::new();
+        base.insert("id".into(), json!(base_id));
+        base.insert("role".into(), json!("assistant"));
+        for (key, value) in patch {
+            base.insert(key, value);
+        }
+        let mut next = messages.to_vec();
+        next.push(Value::Object(base));
+        return next;
+    }
+    let mut next = messages.to_vec();
+    let mut filled = next[turn_index as usize]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    if status == "cancelled" {
+        filled.remove("error");
+    }
+    for (key, value) in patch {
+        filled.insert(key, value);
+    }
+    next[turn_index as usize] = Value::Object(filled);
+    next
+}
+
 fn with_run_applied(messages: &[Value], turn_index: i64, run: &Value) -> Vec<Value> {
     let answer = run_output(run).trim().to_string();
     let started = parse_iso_ms_opt(run.get("startedAt"));
@@ -2113,7 +2213,11 @@ async fn get_run_from_runtime(base: &str, run_id: &str) -> Option<Value> {
     body.get("run").cloned()
 }
 
-async fn reconcile_stuck_transcripts(transcripts: Vec<Value>, base: &str) -> Vec<Value> {
+async fn reconcile_stuck_transcripts(
+    transcripts: Vec<Value>,
+    base: &str,
+    force: bool,
+) -> Vec<Value> {
     let stuck = transcripts.iter().any(|entry| {
         entry
             .get("messages")
@@ -2126,7 +2230,7 @@ async fn reconcile_stuck_transcripts(transcripts: Vec<Value>, base: &str) -> Vec
     }
     let now = now_ms();
     let last = LAST_RECONCILE_MS.load(std::sync::atomic::Ordering::Relaxed);
-    if now - last < RECONCILE_INTERVAL_MS {
+    if !force && now - last < RECONCILE_INTERVAL_MS {
         return transcripts;
     }
     LAST_RECONCILE_MS.store(now, std::sync::atomic::Ordering::Relaxed);
@@ -2143,8 +2247,7 @@ async fn reconcile_stuck_transcripts(transcripts: Vec<Value>, base: &str) -> Vec
         if let Some(session) = run.get("sessionId").and_then(Value::as_str) {
             if !session.is_empty()
                 && !by_session.contains_key(session)
-                && run.get("status").and_then(Value::as_str) == Some("completed")
-                && !run_output(run).trim().is_empty()
+                && run_settles_turn(run, 0)
             {
                 by_session.insert(session.to_string(), run.clone());
             }
@@ -2209,7 +2312,7 @@ async fn reconcile_stuck_transcripts(transcripts: Vec<Value>, base: &str) -> Vec
                 run = session_runs
                     .iter()
                     .rev()
-                    .find(|candidate| run_answers_turn(candidate, prompt_at))
+                    .find(|candidate| run_settles_turn(candidate, prompt_at))
                     .cloned();
             }
         }
@@ -2217,11 +2320,11 @@ async fn reconcile_stuck_transcripts(transcripts: Vec<Value>, base: &str) -> Vec
             updated.push(entry);
             continue;
         };
-        if !run_answers_turn(&run, last_user_epoch_ms(&messages)) {
+        if !run_settles_turn(&run, last_user_epoch_ms(&messages)) {
             updated.push(entry);
             continue;
         }
-        let messages2 = with_run_applied(&messages, turn_index as i64, &run);
+        let messages2 = with_terminal_run_applied(&messages, turn_index as i64, &run);
         let mut data = entry.as_object().cloned().unwrap_or_default();
         data.insert("messages".into(), Value::Array(messages2.clone()));
         if write_transcript(&chat_id, &data).await.is_err() {
@@ -2243,6 +2346,13 @@ async fn get_transcript(
     let summary = params.get("summary").map(String::as_str) == Some("1");
     if !chat_id.is_empty() {
         let transcript = read_transcript(&chat_id).await;
+        let transcript = match transcript {
+            Some(entry) => reconcile_stuck_transcripts(vec![entry], &state.python_base, true)
+                .await
+                .into_iter()
+                .next(),
+            None => None,
+        };
         return Json(json!({"success": true, "transcript": transcript})).into_response();
     }
     let conversations = list_transcripts().await;
@@ -2250,12 +2360,12 @@ async fn get_transcript(
         let to_heal = conversations.clone();
         let base = state.python_base.clone();
         tokio::spawn(async move {
-            let _ = reconcile_stuck_transcripts(to_heal, &base).await;
+            let _ = reconcile_stuck_transcripts(to_heal, &base, false).await;
         });
         let summarized: Vec<Value> = conversations.iter().map(summarize_transcript).collect();
         return Json(json!({"success": true, "conversations": summarized})).into_response();
     }
-    let healed = reconcile_stuck_transcripts(conversations, &state.python_base).await;
+    let healed = reconcile_stuck_transcripts(conversations, &state.python_base, false).await;
     Json(json!({"success": true, "conversations": healed})).into_response()
 }
 
@@ -2364,6 +2474,37 @@ mod tests {
         let applied = with_run_applied(&messages, 1, &runs[0]);
         assert_eq!(applied.len(), 2);
         assert_eq!(applied[1]["status"], "completed");
+
+        // A failed / interrupted run must settle the placeholder too — this is
+        // the app-restart path where the runtime reconciled the orphaned run.
+        let failed = json!({
+            "id": "run_failed", "status": "failed", "sessionId": "chat1",
+            "input": {"query": "question"}, "output": "",
+            "error": {"code": "RUN_ORPHANED", "message": "the runtime restarted"},
+            "createdAt": "2026-01-01T00:00:00.000Z"
+        });
+        assert!(run_settles_turn(&failed, 1));
+        assert!(!run_answers_turn(&failed, 1));
+        let stuck = vec![
+            json!({"id": "1", "role": "user", "content": "question"}),
+            json!({"id": "2", "role": "assistant", "content": "", "status": "streaming"}),
+        ];
+        let settled = with_terminal_run_applied(&stuck, 1, &failed);
+        assert_eq!(settled[1]["status"], "error");
+        assert_eq!(settled[1]["error"]["code"], "RUN_ORPHANED");
+        assert_eq!(settled[1]["error"]["message"], "the runtime restarted");
+
+        let cancelled = json!({
+            "id": "run_cancelled", "status": "cancelled", "sessionId": "chat1",
+            "input": {"query": "question"}, "output": "",
+            "createdAt": "2026-01-01T00:00:00.000Z"
+        });
+        let settled_cancel = with_terminal_run_applied(&stuck, 1, &cancelled);
+        assert_eq!(settled_cancel[1]["status"], "cancelled");
+        assert!(settled_cancel[1].get("error").is_none());
+
+        let running = json!({"id": "run_running", "status": "running", "sessionId": "chat1", "output": ""});
+        assert!(!run_settles_turn(&running, 1));
     }
 
     #[tokio::test]
