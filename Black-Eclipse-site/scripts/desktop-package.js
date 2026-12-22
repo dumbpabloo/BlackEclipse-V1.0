@@ -3,10 +3,10 @@
 //
 //   dist/BlackEclipse/
 //     Black Eclipse.exe        Tauri shell
-//     runtime/node.exe         bundled Node (no system Node required)
-//     app/                     Next standalone payload + python + scripts
-//       server.js
-//       .next/  public/  node_modules/  python/  scripts/  config/
+//     app/                     native payload + python + scripts
+//       be-server(.exe)        native Rust front door + Python supervisor
+//       dist-spa/              built Vite SPA
+//       python/  scripts/  config/  skills/
 //     data/                    created at first run (%LOCALAPPDATA% in a real install)
 //
 // Run after `npm run desktop:payload` and `npm run desktop:build`.
@@ -24,18 +24,12 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const { ensureNode } = require("./desktop-runtime");
 const { ensureSeedDatabase } = require("./lib/seed-db");
 const { scrubAppState, assertNoLocalState } = require("./lib/scrub-app-state");
-const {
-  betterSqliteDir,
-  ensureBetterSqliteBinding,
-  ensureRuntimeSqlite,
-  nodeVersionOf,
-} = require("./lib/native-modules");
 
 const ROOT = path.join(__dirname, "..");
-const STANDALONE = path.join(ROOT, ".next-desktop", "standalone");
+const PAYLOAD = path.join(ROOT, ".desktop-payload");
+const SERVER_BIN = process.platform === "win32" ? "be-server.exe" : "be-server";
 const OUT = process.env.BE_PACKAGE_OUT
   ? path.resolve(ROOT, process.env.BE_PACKAGE_OUT)
   : path.join(ROOT, "dist", "BlackEclipse");
@@ -180,6 +174,25 @@ function copyTree(from, to, label) {
     } catch {}
     fs.symlinkSync(from, to, "junction");
     console.log(`  link ${label}`);
+  } else if (process.platform === "win32") {
+    // Node's recursive cpSync can silently skip files whose dest path exceeds
+    // MAX_PATH (vendored Python site-packages). Walk explicitly and prefix long
+    // absolute paths with \\?\ so every file lands.
+    const longPath = (p) => {
+      const abs = path.resolve(p);
+      return abs.length >= 248 && !abs.startsWith("\\\\?\\") ? `\\\\?\\${abs}` : abs;
+    };
+    const copyDeep = (src, dst) => {
+      fs.mkdirSync(longPath(dst), { recursive: true });
+      for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+        const s = path.join(src, entry.name);
+        const d = path.join(dst, entry.name);
+        if (entry.isDirectory()) copyDeep(s, d);
+        else if (entry.isFile()) fs.copyFileSync(longPath(s), longPath(d));
+      }
+    };
+    copyDeep(from, to);
+    console.log(`  copy ${label}`);
   } else {
     fs.cpSync(from, to, { recursive: true });
     console.log(`  copy ${label}`);
@@ -187,8 +200,8 @@ function copyTree(from, to, label) {
   return true;
 }
 
-if (!fs.existsSync(path.join(STANDALONE, "server.js"))) {
-  fail("No standalone payload. Run `npm run desktop:payload` first.");
+if (!fs.existsSync(path.join(PAYLOAD, SERVER_BIN)) || !fs.existsSync(path.join(PAYLOAD, "dist-spa", "index.html"))) {
+  fail("No native desktop payload. Run `npm run desktop:payload` first.");
 }
 if (!fs.existsSync(SHELL)) {
   fail("No shell binary. Run `npm run desktop:build` first.");
@@ -200,44 +213,8 @@ rmTree(OUT);
 rmTree(DIST_PACKS);
 fs.mkdirSync(APP, { recursive: true });
 
-// 0. The bundled Node decides which ABI every native module in the payload must
-// match, so it is resolved before anything native is copied or probed. Platform-
-// correct archive from nodejs.org, not the build machine's binary; `--from-system`
-// is a local shortcut for same-platform builds.
-ensureNode(path.join(OUT, "runtime"), { fromSystem: process.argv.includes("--from-system") });
-const RUNTIME_NODE = path.join(OUT, "runtime", process.platform === "win32" ? "node.exe" : "node");
-console.log(`  runtime/node${process.platform === "win32" ? ".exe" : ""}`);
-
-// 1. The Next standalone payload. It already contains `.next-desktop/static`
-// and `public/` (assembled by desktop-payload.js); copying them again here would
-// recreate a stray `.next` tree.
-copyTree(STANDALONE, APP, "payload -> app/");
-
-// 1b. Prisma's adapter resolves its own better-sqlite3@12 copy, which is
-// ABI-specific: a binding built for the packaging machine's Node loads nowhere
-// under the bundled runtime, and the breakage is invisible because the window
-// still opens. Repair the checkout (the seed generator uses the same module),
-// copy it into the payload, then fetch/verify a binding for the *bundled* Node.
-const native = ensureBetterSqliteBinding(ROOT, { log: console.log });
-if (!native.ok) fail(`better-sqlite3 is not usable: ${native.reason}`);
-const nativeApp = betterSqliteDir(APP);
-fs.mkdirSync(nativeApp, { recursive: true });
-for (const part of ["lib", "build"]) {
-  fs.cpSync(path.join(betterSqliteDir(ROOT), part), path.join(nativeApp, part), { recursive: true });
-}
-fs.copyFileSync(
-  path.join(betterSqliteDir(ROOT), "package.json"),
-  path.join(nativeApp, "package.json")
-);
-console.log("  copy better-sqlite3 runtime + native binding");
-const runtimeSqlite = ensureRuntimeSqlite(nativeApp, RUNTIME_NODE, { log: console.log });
-if (!runtimeSqlite.ok) {
-  fail(
-    `Packaged better-sqlite3 does not load under the bundled runtime (${runtimeSqlite.reason}). ` +
-      `The installer would ship an app that cannot open its database.`
-  );
-}
-console.log(`  verified: opens a database under the bundled runtime (${nodeVersionOf(RUNTIME_NODE)})`);
+// 1. The native payload: be-server binary + built Vite SPA.
+copyTree(PAYLOAD, APP, "payload -> app/");
 
 // 2. The application root the runtime resolves against.
 copyTree(path.join(ROOT, "python"), path.join(APP, "python"), "python/");
@@ -261,7 +238,7 @@ console.log(
 // verify a signed installer; without it in `app/scripts`, every in-app update
 // died on ENOENT before it could even open the download.
 fs.mkdirSync(path.join(APP, "scripts"), { recursive: true });
-for (const file of ["desktop-server.js", "db-guard.js", "update-apply.js", "update.js"]) {
+for (const file of ["db-guard.js"]) {
   const from = path.join(ROOT, "scripts", file);
   if (fs.existsSync(from)) {
     fs.copyFileSync(from, path.join(APP, "scripts", file));
@@ -285,23 +262,6 @@ try {
   console.log(`  app/package.json version ${pkg.version}`);
 } catch (err) {
   fail(`could not stamp app/package.json: ${err.message}`);
-}
-
-// 5. Prisma's generated client lives outside the traced tree.
-const prismaGenerated = path.join(ROOT, "node_modules", ".prisma");
-if (fs.existsSync(prismaGenerated)) {
-  copyTree(prismaGenerated, path.join(APP, "node_modules", ".prisma"), "node_modules/.prisma");
-}
-
-// 5a. Optional native modules that Next's tracer misses. They are resolved only
-// at runtime, so a traced build drops them and the feature degrades silently —
-// pdfjs logs "Cannot load @napi-rs/canvas" and PDF rendering breaks.
-for (const pkg of ["@napi-rs", "@img"]) {
-  copyTree(
-    path.join(ROOT, "node_modules", pkg),
-    path.join(APP, "node_modules", pkg),
-    `node_modules/${pkg}`
-  );
 }
 
 // 5b. Compiled Python caches are regenerable and are the deepest paths in the
@@ -393,9 +353,6 @@ function pruneJunk() {
     }
   };
   walk(sitePackages);
-
-  // TypeScript is a build tool; the compiled server never requires it.
-  remove(path.join(APP, "node_modules", "typescript"));
 
   console.log(`  pruned junk: ${mb.toFixed(0)} MB (tests, metadata, build-only modules)`);
 }
