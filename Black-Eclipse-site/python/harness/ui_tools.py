@@ -15,6 +15,8 @@ from __future__ import annotations
 from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field
 
+from .tools import ToolDefinition, ToolRegistry
+
 
 class ChartSeriesInput(BaseModel):
     name: str
@@ -76,6 +78,7 @@ class MetricItemInput(BaseModel):
     unit: Optional[str] = None
     delta: Optional[float] = None
     unavailable: bool = False
+    icon: Optional[str] = None
     hint: Optional[str] = None
 
 
@@ -91,6 +94,7 @@ class DiagramStepInput(BaseModel):
     label: str
     detail: Optional[str] = None
     status: Optional[Literal["pending", "active", "done", "error"]] = None
+    icon: Optional[str] = None
 
 
 class ShowDiagramInput(BaseModel):
@@ -162,6 +166,20 @@ UI_TOOL_SPECS: list[tuple[str, str, type[BaseModel]]] = [
 ]
 
 
+#: The six live-rendered native UI tools. These are real tools on the ONE
+#: registry: the model calls them like any read tool, the client streams their
+#: arguments into `ToolCallRenderer`, and the resulting card follows the app's
+#: active theme. The two extra schemas below are reserved for later renderers.
+NATIVE_UI_TOOL_NAMES: tuple[str, ...] = (
+    "show_chart",
+    "show_table",
+    "show_metrics",
+    "show_diagram",
+    "show_calculator",
+    "show_media",
+)
+
+
 def list_ui_tool_schemas() -> list[dict[str, Any]]:
     """Return JSON-schema tool definitions ready for LLM tool binding."""
     return [
@@ -174,7 +192,52 @@ def list_ui_tool_schemas() -> list[dict[str, Any]]:
     ]
 
 
+def register_native_ui_tools(registry: ToolRegistry) -> list[str]:
+    """Register the six live UI tools on the shared registry.
+
+    They are read-only display declarations: the handler validates the payload
+    and returns a short acknowledgement plus the validated payload in `data`
+    (which the tool loop forwards as the out-of-band `tool.call.result`).
+    """
+    models = {name: model for name, _, model in UI_TOOL_SPECS}
+    descriptions = {name: description for name, description, _ in UI_TOOL_SPECS}
+    registered: list[str] = []
+
+    for name in NATIVE_UI_TOOL_NAMES:
+        if registry.get(name) is not None:
+            continue
+        model = models[name]
+
+        async def _handler(args: dict[str, Any], _ctx: Any, _model: type[BaseModel] = model, _name: str = name):
+            # The registry's generated args model fills omitted optional fields
+            # with None; drop those so Pydantic's own list/dict defaults apply.
+            clean = {key: value for key, value in args.items() if value is not None}
+            payload = _model.model_validate(clean).model_dump(exclude_none=True)
+            title = str(payload.get("title") or _name.replace("_", " "))
+            return (f"Displayed {title}.", {"uiTool": _name, "ui": payload})
+
+        registry.register(
+            ToolDefinition(
+                name=name,
+                description=(
+                    descriptions[name]
+                    + " Renders automatically as a live, theme-matched card in the chat; "
+                    "call it whenever the answer has data, steps, metrics or controls instead "
+                    "of describing or tabulating them in prose."
+                ),
+                input_schema=model.model_json_schema(),
+                handler=_handler,
+                permission="read",
+                risk="low",
+                timeout_ms=10_000,
+            )
+        )
+        registered.append(name)
+    return registered
+
+
 __all__ = [
+    "NATIVE_UI_TOOL_NAMES",
     "ShowCalculatorInput",
     "ShowChartInput",
     "ShowDiagramInput",
@@ -183,4 +246,5 @@ __all__ = [
     "ShowTableInput",
     "UI_TOOL_SPECS",
     "list_ui_tool_schemas",
+    "register_native_ui_tools",
 ]

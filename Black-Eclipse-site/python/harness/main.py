@@ -103,6 +103,7 @@ from .routers.venues import router as venues_router
 from .routers.sharing import router as sharing_router
 from .routers.research import router as research_router
 from .routers.experiments import router as experiments_router
+from .routers.research_mode import router as research_mode_router
 from .routers.research_data import router as research_data_router
 from .routers.search import router as search_router
 from .routers.sources import router as sources_router
@@ -201,6 +202,7 @@ app.include_router(venues_router)
 app.include_router(sharing_router)
 app.include_router(research_router)
 app.include_router(experiments_router)
+app.include_router(research_mode_router)
 app.include_router(research_data_router)
 app.include_router(search_router)
 app.include_router(sources_router)

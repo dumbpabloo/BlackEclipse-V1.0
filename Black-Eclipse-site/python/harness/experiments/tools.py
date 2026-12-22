@@ -74,9 +74,32 @@ async def experiment_tree(args: dict[str, Any], ctx: Any) -> tuple[str, dict[str
     return f"Experiment tree: {tree['count']} node(s).", {"status": "OK", "tree": tree}
 
 
+def _research_metadata(ctx: Any) -> dict[str, Any]:
+    """Tag runs launched by a Research Mode work turn on the same DB."""
+    memory = getattr(ctx, "memory_store", None)
+    task_id = str(getattr(ctx, "task_id", "") or "")
+    if memory is None or not task_id:
+        return {}
+    try:
+        from ..research_mode.store import ResearchStore  # noqa: PLC0415
+
+        turn = ResearchStore(memory).find_turn_by_task(task_id)
+        if turn is None or turn.get("kind") != "work":
+            return {}
+        if str(turn.get("status") or "") not in ("queued", "running"):
+            return {}
+        return {
+            "researchId": turn["researchId"], "researchTurnId": turn["id"],
+            "sessionId": turn.get("sessionId"),
+        }
+    except Exception:  # noqa: BLE001 - provenance must never break the tool
+        return {}
+
+
 async def experiment_run(args: dict[str, Any], ctx: Any) -> tuple[str, dict[str, Any]]:
     svc, _ = _services(ctx)
     command = args.get("command")
+    queued = bool(args.get("queued") or args.get("async") or args.get("asyncRun"))
     try:
         run = await svc.run_experiment(
             str(args.get("experimentId") or ""),
@@ -88,12 +111,15 @@ async def experiment_run(args: dict[str, Any], ctx: Any) -> tuple[str, dict[str,
             timeout_s=max(1, min(3600, int(args.get("timeoutSeconds") or 300))),
             force=bool(args.get("force", False)),
             execute=bool(args.get("execute", True)),
+            queued=queued,
+            extra_metadata=_research_metadata(ctx),
         )
     except ExperimentError as exc:
         return _err(exc)
+    suffix = f" job={run.get('jobId')}" if queued else ""
     return (
-        f"Experiment run {run['id']} [{run['status']}] exit={run.get('exitCode')} snapshot={run.get('snapshotId') or 'none'}.",
-        {"status": "OK", "run": run},
+        f"Experiment run {run['id']} [{run['status']}] exit={run.get('exitCode')} snapshot={run.get('snapshotId') or 'none'}{suffix}.",
+        {"status": "OK", "run": run, **({"queued": True, "jobId": run.get("jobId")} if queued else {})},
     )
 
 
@@ -327,7 +353,7 @@ def register_experiment_tools(registry: ToolRegistry) -> list[str]:
         ("experiment_create", "Create an experiment node (root or child) in the durable experiment tree. Hypothesis/branch/command are recorded; no command runs.", experiment_create, _schema({"name": _S, "hypothesis": _S, "parentId": _S, "branch": _S, "commit": _S, "runCommand": _L, "workspaceId": _S, "workspaceRootId": _S, "description": _S, "tags": _L, "metadata": _O}, ["name"])),
         ("experiment_get", "Read one experiment with its runs, verified metrics and recent events.", experiment_get, _schema({"experimentId": _S}, ["experimentId"])),
         ("experiment_tree", "Read the experiment tree (root + parent/child nodes).", experiment_tree, _schema({"rootId": _S, "includeArchived": _B})),
-        ("experiment_run", "Run an experiment command via the local sandbox or a configured compute backend, recording the exact commit/snapshot, logs, cost quote and receipt. One in-flight run per experiment unless force=true.", experiment_run, _schema({"experimentId": _S, "command": _L, "root": _S, "commit": _S, "snapshotFiles": _L, "backend": _S, "timeoutSeconds": _I, "force": _B, "execute": _B}, ["experimentId"])),
+        ("experiment_run", "Run an experiment command via the local sandbox or a configured compute backend, recording the exact commit/snapshot, logs, cost quote and receipt. One in-flight run per experiment unless force=true. queued=true (alias async) launches a durable Fabric-backed run and returns immediately with a jobId; the run row is terminal only when the worker finishes.", experiment_run, _schema({"experimentId": _S, "command": _L, "root": _S, "commit": _S, "snapshotFiles": _L, "backend": _S, "timeoutSeconds": _I, "force": _B, "execute": _B, "queued": _B, "async": _B}, ["experimentId"])),
         ("experiment_run_cancel", "Request cancellation of an experiment run; verified only for not-started or backend-confirmed stops.", experiment_run_cancel, _schema({"runId": _S, "reason": _S}, ["runId"])),
         ("experiment_metric_record", "Record a metric ONLY when the cited log line contains the value; compare against the parent experiment metric and flag regressions. Missing/mismatched proof is refused.", experiment_metric_record, _schema({"experimentId": _S, "runId": _S, "name": _S, "value": _N, "locator": _O, "unit": _S, "step": _I, "epoch": _I, "root": _S, "direction": _S}, ["experimentId", "runId", "name", "locator"])),
         ("experiment_metrics", "List verified metrics recorded for an experiment.", experiment_metrics, _schema({"experimentId": _S, "name": _S, "okOnly": _B}, ["experimentId"])),

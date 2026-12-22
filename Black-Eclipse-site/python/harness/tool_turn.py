@@ -32,6 +32,15 @@ from .async_timeout import await_bounded
 from .schemas import HarnessError
 from .tool_guardrails import GuardrailDecision, ToolGuardrail
 from .tools import ToolResult
+from .ui_events import (
+    emit_tool_call_args,
+    emit_tool_call_end,
+    emit_tool_call_result,
+    emit_tool_call_start,
+)
+from .ui_tools import NATIVE_UI_TOOL_NAMES
+
+_NATIVE_UI_TOOLS = frozenset(NATIVE_UI_TOOL_NAMES)
 
 #: The event name the UI/telemetry already understands for a stop.
 GUARDRAIL_EVENT = "tool.guardrail"
@@ -564,6 +573,17 @@ class ToolTurn:
                 if slot.effect_begun and not slot.effect_finalized and d.effects is not None:
                     d.effects.mark_unknown(d.request.runId, step_index, slot.call_id)
                     slot.effect_finalized = True
+            if slot.name in _NATIVE_UI_TOOLS:
+                await emit_tool_call_end(
+                    d.emitter, tool_call_id=slot.call_id, name=slot.name,
+                )
+                await emit_tool_call_result(
+                    d.emitter,
+                    tool_call_id=slot.call_id,
+                    name=slot.name,
+                    status="completed" if result.ok else "failed",
+                    result={"ok": bool(result.ok)},
+                )
             if slot.warned is not None:
                 result.text = f"{result.text}{slot.warned.directive()}"
 
@@ -747,6 +767,19 @@ class ToolTurn:
         pending = [slot for slot in slots if slot.mode == "pending"]
         if not pending:
             return
+
+        # Out-of-band Intelligent UI: stream native UI tool declarations before
+        # execution so the client can render the progressive card immediately.
+        for slot in pending:
+            if slot.name in _NATIVE_UI_TOOLS:
+                await emit_tool_call_start(
+                    d.emitter, tool_call_id=slot.call_id, name=slot.name,
+                )
+                emit_tool_call_args(
+                    d.emitter,
+                    tool_call_id=slot.call_id,
+                    delta=json.dumps(slot.args, default=str, ensure_ascii=False),
+                )
 
         groups = self._contiguous_groups(slots)
         if d.parallel_mode != "off":

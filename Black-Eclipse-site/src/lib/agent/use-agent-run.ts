@@ -83,7 +83,7 @@ export function useAgentRun(options: UseAgentRunOptions = {}): UseAgentRun {
   // A reload/switch reattaches the conversation's live run exactly once.
   useEffect(() => {
     if (focus) runManager.focus(chatId);
-    if (chatId) runManager.reattach(chatId);
+    if (chatId) runManager.reattach(chatId, onTurnRef.current);
   }, [chatId, focus]);
 
   const start = useCallback(

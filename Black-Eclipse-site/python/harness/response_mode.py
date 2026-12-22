@@ -359,6 +359,12 @@ def response_mode_prompt_block(plan: ResponsePlan) -> str:
         "the mode suggests, answer plainly. Never fabricate a block, number or "
         "source to satisfy it."
     )
+    if plan.mode != "text":
+        lines.append(
+            "Automatic UI: use the bound native UI tools (`show_chart`, `show_table`, "
+            "`show_metrics`, `show_diagram`, `show_calculator`, `show_media`) for live "
+            "visuals whenever they fit — never wait for the user to ask for intelligent UI."
+        )
     lines.append(RENDER_DISCIPLINE)
     return "\n".join(lines)
 
