@@ -12,6 +12,8 @@ import { matchesShortcut } from '@/lib/keyboard';
 import { isNavGroup, type NavGroup } from '@/lib/sidebar/config';
 
 const STORAGE_KEY = 'be_desktop_tabs_v2';
+/** One-time repair after the app default moved back from Terminal to Agentic. */
+const MODE_DEFAULT_MIGRATION_KEY = 'be_desktop_tabs_agentic_default_v1';
 /** Which stored tab was in front, so a relaunch returns to it (not just tab 1). */
 const ACTIVE_KEY = 'be_desktop_tabs_v2_active';
 /** Pre-instances format: an array of page ids only. Read once on upgrade. */
@@ -324,7 +326,26 @@ export function readStoredTabs(): DesktopTab[] {
   if (typeof window === 'undefined') return [];
   try {
     const current = window.localStorage.getItem(STORAGE_KEY);
-    if (current) return parseStoredTabs(current);
+    if (current) {
+      const tabs = parseStoredTabs(current);
+      // The previous release defaulted fresh shells to Terminal and stamped
+      // that default onto saved tab records; drop only those terminal stamps
+      // once so the app opens back in Agentic while later user choices stick.
+      if (!window.localStorage.getItem(MODE_DEFAULT_MIGRATION_KEY)) {
+        let changed = false;
+        const migrated = tabs.map((tab) => {
+          if (tab.mode !== 'terminal') return tab;
+          changed = true;
+          const rest = { ...tab };
+          delete rest.mode;
+          return rest;
+        });
+        window.localStorage.setItem(MODE_DEFAULT_MIGRATION_KEY, '1');
+        if (changed) saveStoredTabs(migrated);
+        return migrated;
+      }
+      return tabs;
+    }
     const legacy = window.localStorage.getItem(LEGACY_KEY);
     const migrated = parseStoredTabs(legacy);
     if (migrated.length > 0) saveStoredTabs(migrated);

@@ -723,11 +723,34 @@ export function ChatDock({
   };
 
   /** Rate an assistant turn; toggling the same rating clears it. */
-  const feedbackMessage = (id: string, feedback: 'up' | 'down') => {
-    const next = messagesRef.current.map(m =>
-      m.id === id ? { ...m, feedback: m.feedback === feedback ? undefined : feedback } : m,
+  const feedbackMessage = (id: string, feedback: 'up' | 'down', detail?: { reason?: string }) => {
+    const current = messagesRef.current;
+    const idx = current.findIndex((m) => m.id === id);
+    const target = idx >= 0 ? current[idx] : undefined;
+    const nextRating = target?.feedback === feedback ? undefined : feedback;
+    const next = current.map(m =>
+      m.id === id
+        ? { ...m, feedback: nextRating, feedbackReason: nextRating ? detail?.reason : undefined }
+        : m,
     );
     append(next);
+    if (!target) return;
+    const userPrompt = idx > 0 && current[idx - 1]?.role === 'user' ? current[idx - 1].content : '';
+    void import('@/lib/harness/clients/feedback-browser')
+      .then(({ sendMessageFeedback }) =>
+        sendMessageFeedback({
+          messageId: id,
+          chatId: sessionIdRef.current ?? undefined,
+          runId: target.runId,
+          rating: nextRating ?? null,
+          reason: nextRating ? detail?.reason : undefined,
+          prompt: userPrompt.slice(0, 4000),
+          response: (target.content ?? '').slice(0, 4000),
+        }),
+      )
+      .catch(() => {
+        /* best-effort; the transcript copy remains */
+      });
   };
 
   /**

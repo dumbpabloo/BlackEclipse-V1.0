@@ -223,6 +223,12 @@ window.Eclipse={
     return function(){var i=visibilityListeners.indexOf(fn);if(i>=0)visibilityListeners.splice(i,1);};
   },
   resize:function(height){post({type:'eclipse:resize',nonce:NONCE,height:height});},
+  ask:function(prompt){
+    var text=typeof prompt==='string'?prompt.trim().slice(0,4000):'';
+    if(!text)return false;
+    post({type:'eclipse:action',nonce:NONCE,action:'ask',prompt:text});
+    return true;
+  },
   onData:function(fn){
     listeners.push(fn);
     if(pending){try{fn(pending);}catch(err){console.error(err);}}

@@ -117,6 +117,29 @@ fn new_run_id() -> String {
     format!("run_{suffix}").chars().take(68).collect()
 }
 
+fn valid_run_id(value: &str) -> bool {
+    value
+        .strip_prefix("run_")
+        .map(|rest| {
+            !rest.is_empty()
+                && rest.len() <= 64
+                && rest.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
+        .unwrap_or(false)
+}
+
+/// The existing run id a Retry wants to continue from its checkpoint, if the
+/// client supplied a valid one. Resume reuses that run id (the Python runtime
+/// treats the path id as authoritative) and falls back to a fresh run when the
+/// checkpoint cannot be resumed.
+fn requested_resume_id(body: &Map<String, Value>) -> Option<String> {
+    body.get("resumeRunId")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| valid_run_id(s))
+        .map(str::to_string)
+}
+
 fn is_local_base(url: &str) -> bool {
     url.contains("localhost") || url.contains("127.0.0.1")
 }
@@ -126,7 +149,7 @@ async fn build_run_payload(
     body: &Map<String, Value>,
     headers: &HeaderMap,
     query: &str,
-) -> Result<(String, Value), Response> {
+) -> Result<(String, Value, bool), Response> {
     let history = sanitize_history(body.get("history"));
     let chat_id = body
         .get("chatId")
@@ -157,16 +180,16 @@ async fn build_run_payload(
             "No LLM provider is configured. Add a key in Settings -> AI.",
         ));
     }
-    let run_id = body
-        .get("runId")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| {
-            s.strip_prefix("run_")
-                .map(|rest| !rest.is_empty() && rest.len() <= 64 && rest.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
-                .unwrap_or(false)
+    let resume_id = requested_resume_id(body);
+    let is_resume = resume_id.is_some();
+    let run_id = resume_id
+        .or_else(|| {
+            body.get("runId")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| valid_run_id(s))
+                .map(str::to_string)
         })
-        .map(str::to_string)
         .unwrap_or_else(new_run_id);
     let mut context = Map::new();
     if let Some(ui) = body.get("uiContext").filter(|v| v.is_object()) {
@@ -236,7 +259,7 @@ async fn build_run_payload(
     if let Some(token) = guard::operator_token() {
         payload.insert("callbackToken".into(), json!(token));
     }
-    Ok((run_id, Value::Object(payload)))
+    Ok((run_id, Value::Object(payload), is_resume))
 }
 
 fn python_headers(
@@ -320,10 +343,11 @@ async fn chat_route(
         Ok(q) => q,
         Err(resp) => return resp,
     };
-    let (run_id, payload) = match build_run_payload(&state, &body, &headers, &query).await {
-        Ok(v) => v,
-        Err(resp) => return resp,
-    };
+    let (mut run_id, mut payload, mut is_resume) =
+        match build_run_payload(&state, &body, &headers, &query).await {
+            Ok(v) => v,
+            Err(resp) => return resp,
+        };
     let client = match reqwest::Client::builder()
         .no_proxy()
         .timeout(Duration::from_secs(160))
@@ -332,11 +356,16 @@ async fn chat_route(
         Ok(c) => c,
         Err(_) => return error_json(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL", "client error"),
     };
-    let req = client
-        .post(format!("{}/runs", state.python_base.trim_end_matches('/')))
-        .json(&payload);
-    let req = python_headers(req, &headers);
-    let resp = match req.send().await {
+    let base = state.python_base.trim_end_matches('/');
+    let make_req = |resume: bool, id: &str, payload: &Value| {
+        let url = if resume {
+            format!("{base}/runs/{id}/resume")
+        } else {
+            format!("{base}/runs")
+        };
+        python_headers(client.post(url).json(payload), &headers)
+    };
+    let mut resp = match make_req(is_resume, &run_id, &payload).send().await {
         Ok(resp) => resp,
         Err(err) if err.is_timeout() => {
             return (
@@ -357,6 +386,21 @@ async fn chat_route(
         }
         Err(_) => return runtime_unavailable(),
     };
+    if is_resume && resp.status().is_client_error() {
+        // A checkpoint that cannot be resumed (terminal/missing) falls back to
+        // a fresh run so Retry still does something useful.
+        let fresh = new_run_id();
+        run_id = fresh.clone();
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert("runId".into(), json!(fresh));
+        }
+        is_resume = false;
+        resp = match make_req(false, &run_id, &payload).send().await {
+            Ok(resp) => resp,
+            Err(_) => return runtime_unavailable(),
+        };
+    }
+    let _ = is_resume;
     let status = StatusCode::from_u16(resp.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
     let data: Value = resp.json().await.unwrap_or_else(|_| json!({}));
     if !status.is_success() {
@@ -417,10 +461,11 @@ async fn chat_stream_route(
         Ok(q) => q,
         Err(resp) => return resp,
     };
-    let (run_id, payload) = match build_run_payload(&state, &body, &headers, &query).await {
-        Ok(v) => v,
-        Err(resp) => return resp,
-    };
+    let (mut run_id, mut payload, mut is_resume) =
+        match build_run_payload(&state, &body, &headers, &query).await {
+            Ok(v) => v,
+            Err(resp) => return resp,
+        };
     let client = match reqwest::Client::builder()
         .no_proxy()
         .connect_timeout(Duration::from_secs(5))
@@ -429,15 +474,38 @@ async fn chat_stream_route(
         Ok(c) => c,
         Err(_) => return error_json(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL", "client error"),
     };
-    let start_req = client
-        .post(format!("{}/runs?background=true", state.python_base.trim_end_matches('/')))
-        .json(&payload)
-        .timeout(Duration::from_secs(30));
-    let start_req = python_headers(start_req, &headers);
-    let start_resp = match start_req.send().await {
+    let base = state.python_base.trim_end_matches('/');
+    let make_start_req = |resume: bool, id: &str, payload: &Value| {
+        let url = if resume {
+            format!("{base}/runs/{id}/resume?background=true")
+        } else {
+            format!("{base}/runs?background=true")
+        };
+        python_headers(
+            client.post(url).json(payload).timeout(Duration::from_secs(30)),
+            &headers,
+        )
+    };
+    let mut start_resp = match make_start_req(is_resume, &run_id, &payload).send().await {
         Ok(resp) => resp,
         Err(_) => return runtime_unavailable(),
     };
+    if is_resume && start_resp.status().is_client_error() {
+        // Missing/terminal checkpoint: Retry falls back to a fresh run (the
+        // Python runtime rejects an unresumable path; it never starts fresh in
+        // its place implicitly).
+        let fresh = new_run_id();
+        run_id = fresh.clone();
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert("runId".into(), json!(fresh));
+        }
+        is_resume = false;
+        start_resp = match make_start_req(false, &run_id, &payload).send().await {
+            Ok(resp) => resp,
+            Err(_) => return runtime_unavailable(),
+        };
+    }
+    let _ = is_resume;
     let start_status = StatusCode::from_u16(start_resp.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
     let start_data: Value = start_resp.json().await.unwrap_or_else(|_| json!({}));
     if !start_status.is_success() {
@@ -585,6 +653,20 @@ mod tests {
         assert_eq!(mode_flag(Some(&json!("auto"))), None);
         assert_eq!(reasoning_level(Some(&json!("high"))), Some("high"));
         assert_eq!(reasoning_level(Some(&json!("huge"))), None);
+    }
+
+    #[test]
+    fn resume_run_id_is_validated_and_returned() {
+        let body: Map<String, Value> = serde_json::from_value(json!({
+            "resumeRunId": "run_existing-1"
+        }))
+        .unwrap();
+        assert_eq!(requested_resume_id(&body).as_deref(), Some("run_existing-1"));
+        for bad in ["", "run_", "abc", "run_has space", "run_bad/slash"] {
+            let body: Map<String, Value> =
+                serde_json::from_value(json!({ "resumeRunId": bad })).unwrap();
+            assert!(requested_resume_id(&body).is_none(), "accepted {bad:?}");
+        }
     }
 
     #[tokio::test]

@@ -99,8 +99,8 @@ function isAppTab(value: unknown): value is AppTab {
 export function defaultAppNav(): AppNavConfig {
   return {
     sections: APP_NAV_SECTIONS.map((section) => ({ id: section.id, enabled: true })),
-    // A fresh shell opens on Terminal so the market/data tabs are visible.
-    mode: 'terminal',
+    // A fresh shell opens on the Eclipse Agent, not the market Terminal.
+    mode: 'agentic',
   };
 }
 
@@ -111,7 +111,7 @@ export function defaultAppNav(): AppNavConfig {
  */
 export function normalizeAppNav(raw: unknown): AppNavConfig {
   const value = isRecord(raw) ? raw : {};
-  const mode = isAppNavMode(value.mode) ? value.mode : 'terminal';
+  const mode = isAppNavMode(value.mode) ? value.mode : 'agentic';
   const sections: AppNavSection[] = [];
   if (Array.isArray(value.sections)) {
     for (const entry of value.sections) {

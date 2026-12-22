@@ -59,6 +59,14 @@ function restatesError(content: string, error?: TurnError): boolean {
   return message.length > 0 && body.includes(message);
 }
 
+const FEEDBACK_REASONS = [
+  'wrong data',
+  'stale source',
+  'missed risk',
+  'wrong tool',
+  'too verbose',
+] as const;
+
 interface ChatHistoryProps {
   messages: Message[];
   /**
@@ -82,7 +90,7 @@ interface ChatHistoryProps {
   /** Open a document a user turn carried (paste preview or session file). */
   onOpenAttachment?: (name: string) => void;
   /** Rate an assistant turn. The caller persists the choice on the message. */
-  onFeedback?: (id: string, feedback: 'up' | 'down') => void;
+  onFeedback?: (id: string, feedback: 'up' | 'down', detail?: { reason?: string; comment?: string }) => void;
   /** Quote a selected passage (or a whole message) into the composer. */
   onQuote?: (quote: MessageQuote) => void;
   /** Run a follow-up agent turn (used by response `controls` blocks). */
@@ -257,6 +265,8 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  // Which thumbs-down row is showing its quick reason chips (one at a time).
+  const [feedbackOpenId, setFeedbackOpenId] = useState<string | null>(null);
   // One long user turn expanded at a time; the rest stay compact.
   const [expandedId, setExpandedId] = useState<string | null>(null);
   // Selected-text quote action (null when there is no usable selection).
@@ -936,7 +946,10 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                               </button>
                               <button
                                 type="button"
-                                onClick={() => onFeedback(msg.id, 'down')}
+                                onClick={() => {
+                                  onFeedback(msg.id, 'down');
+                                  setFeedbackOpenId((current) => (current === msg.id ? null : msg.id));
+                                }}
                                 aria-pressed={msg.feedback === 'down'}
                                 className={cn(
                                   'rounded-full p-1.5 transition-colors cursor-pointer hover:bg-accent',
@@ -947,6 +960,24 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                               >
                                 <ThumbsDown size={11} />
                               </button>
+                            </span>
+                          )}
+                          {onFeedback && feedbackOpenId === msg.id && msg.feedback === 'down' && (
+                            <span className="flex flex-wrap items-center gap-1 border-l border-border/40 pl-1.5 text-[10px] text-muted-foreground">
+                              <span className="mr-0.5">Why?</span>
+                              {FEEDBACK_REASONS.map((reason) => (
+                                <button
+                                  key={reason}
+                                  type="button"
+                                  onClick={() => {
+                                    onFeedback(msg.id, 'down', { reason });
+                                    setFeedbackOpenId(null);
+                                  }}
+                                  className="rounded-full border border-border/40 px-1.5 py-0.5 transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                                >
+                                  {reason}
+                                </button>
+                              ))}
                             </span>
                           )}
                         </>

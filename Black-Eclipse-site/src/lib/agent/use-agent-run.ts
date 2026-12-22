@@ -44,8 +44,8 @@ export interface UseAgentRun {
   start: (args: StartRunArgs) => Promise<AssistantTurn>;
   /** Stop the in-flight run for this conversation. */
   cancel: () => void;
-  decide: (approve: boolean, remember?: boolean) => Promise<void>;
-  answer: (answer: string) => Promise<void>;
+  decide: (approve: boolean, remember?: boolean) => Promise<import('@/lib/harness/approval-client').ApprovalDecisionResult>;
+  answer: (answer: string) => Promise<import('@/lib/harness/approval-client').ApprovalDecisionResult>;
   reset: () => void;
 }
 

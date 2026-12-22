@@ -176,6 +176,40 @@ def list_mcp_approvals(status: Optional[str] = None, _: None = Depends(require_m
     return {"success": True, "approvals": service.approvals.list(status)}
 
 
+def _resume_hint_after_decision(approval_id: str, row: Optional[dict[str, Any]]) -> dict[str, Any]:
+    """Tell the UI when a decided pending card belongs to a resumable run.
+
+    A live run paused on the in-process gate resumes itself when decided. After
+    a runtime restart the waiter is gone and `run_recovery` marked the run
+    `interrupted`; the decision is durable, so the caller must resume the run
+    from its latest non-terminal checkpoint (the tool step re-enters and claims
+    the now-decided single-use approval / answered clarification). No authority
+    is granted here and nothing runs in this request.
+    """
+    if not isinstance(row, dict):
+        return {}
+    run_id = str(row.get("requestedByRunId") or "")
+    if not run_id:
+        return {}
+    if service.approvals.has_waiter(approval_id):
+        return {}
+    run = service.get_run(run_id)
+    if not run or str(run.get("status") or "") not in ("failed", "interrupted"):
+        return {}
+    try:
+        latest = service.run_lineage().latest_checkpoint(run_id)
+    except Exception:  # noqa: BLE001 - lineage is an optional hint
+        latest = None
+    if not latest or str(latest.get("kind") or "") == "terminal":
+        return {}
+    return {
+        "resumeRequired": True,
+        "runId": run_id,
+        "checkpointId": latest.get("id"),
+        "runStatus": run.get("status"),
+    }
+
+
 @router.post("/mcp/approvals/{approval_id}/decide")
 async def decide_mcp_approval(
     approval_id: str, payload: dict[str, Any], _: None = Depends(require_mcp_operator)
@@ -195,7 +229,10 @@ async def decide_mcp_approval(
     grant = None
     if approve and remember:
         grant = service.approvals.remember_grant(approval_id)
-    return JSONResponse({"success": True, "approval": result, "grant": grant})
+    return JSONResponse({
+        "success": True, "approval": result, "grant": grant,
+        **_resume_hint_after_decision(approval_id, result),
+    })
 
 
 @router.post("/mcp/approvals/{approval_id}/answer")
@@ -217,7 +254,10 @@ async def answer_clarification(
     )
     if result is None:
         raise HTTPException(status_code=404, detail="Clarification not found")
-    return JSONResponse({"success": True, "clarification": result})
+    return JSONResponse({
+        "success": True, "clarification": result,
+        **_resume_hint_after_decision(approval_id, result),
+    })
 
 
 @router.get("/mcp/meta")

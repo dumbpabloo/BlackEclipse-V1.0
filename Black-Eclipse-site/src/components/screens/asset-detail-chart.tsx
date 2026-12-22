@@ -18,6 +18,7 @@ import { describeSeriesSource } from '@/lib/chart/observation-freshness';
 import { formatPriceWithCurrency } from '@/lib/market-currency';
 import { countryToMarketId } from '@/lib/markets';
 import { useFundamentals } from '@/components/screens/fundamentals/use-fundamentals';
+import { setWorkspaceFocus } from '@/lib/ui-engineering/ui-focus';
 import {
   FundamentalsBody,
   type FundamentalSectionId,
@@ -204,6 +205,11 @@ export function AssetDetailChart({
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // The company/asset detail overlay is the focused instrument while open.
+  useEffect(() => {
+    setWorkspaceFocus({ symbol, market: countryToMarketId(country) || undefined });
+  }, [symbol, country]);
 
   const isCrypto = symbol.endsWith('USD') || symbol.endsWith('USDT') || symbol.includes('-');
   const isCryptoAsset = isCrypto || country === 'CRYPTO';

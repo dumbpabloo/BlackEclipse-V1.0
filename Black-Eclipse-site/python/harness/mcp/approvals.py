@@ -59,11 +59,24 @@ def _gate(approval_id: str) -> asyncio.Event:
     return event
 
 
-def notify_decision(approval_id: str) -> None:
-    """Wake a paused run waiting on `approval_id`, if any. Safe to call always."""
+def notify_decision(approval_id: str) -> bool:
+    """Wake a paused run waiting on `approval_id`, if any.
+
+    Returns True when an in-process waiter existed and was woken; False when no
+    waiter is attached (e.g. the runtime restarted while the run was paused, so
+    a frontend resume must re-enter from the run's checkpoint). Safe to call
+    always.
+    """
     event = _GATES.get(approval_id)
     if event is not None:
         event.set()
+        return True
+    return False
+
+
+def has_waiter(approval_id: str) -> bool:
+    """Whether a live in-process run is currently paused on `approval_id`."""
+    return approval_id in _GATES
 
 # Effect classes that require an explicit approval. `unknown` is deliberately
 # absent: an unknown effect can never be approved.
@@ -634,6 +647,10 @@ class ApprovalStore:
 
     # -- pause/resume (approval cards) ---------------------------------------
 
+    def has_waiter(self, approval_id: str) -> bool:
+        """Whether a live in-process run is currently paused on this id."""
+        return has_waiter(approval_id)
+
     async def wait_for_decision(self, approval_id: str, timeout_s: float = 900.0) -> Optional[dict[str, Any]]:
         """Block until the pending approval is decided (or `timeout_s` elapses).
 
@@ -642,6 +659,15 @@ class ApprovalStore:
         the caller re-claims through `consume`/`consume_kind` after waking, so a
         second identical call still needs its own approval.
         """
+        # A resumed run re-enters the tool step after a decision was already
+        # recorded (on another process or before this waiter started). Return
+        # the committed row immediately instead of waiting for an event that
+        # will never fire.
+        current = self.get(approval_id)
+        if current is not None and current.get("status") != PENDING:
+            return current
+        if current is None:
+            return None
         gate = _gate(approval_id)
         try:
             await asyncio.wait_for(gate.wait(), timeout=max(1.0, float(timeout_s)))

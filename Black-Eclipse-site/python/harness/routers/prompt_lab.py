@@ -337,4 +337,58 @@ async def start_session(
     return {"success": True, "session": session.to_dict(), "staged": staged}
 
 
+# ── Explicit message feedback (the chat UI's rating signal) ────────────────
+# Stored on the same agent-memory store as the Prompt Lab so the evaluation /
+# opportunity surfaces can read real user-perceived quality without a second
+# database. Explicit ratings only; bounded text; one row per message.
+
+
+def _feedback_store():
+    from ..feedback import FeedbackStore  # noqa: PLC0415
+
+    return FeedbackStore(service.store)
+
+
+@router.post("/evolution/feedback")
+def record_feedback(
+    body: dict[str, Any],
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """Record, update, or clear (rating=null) one assistant-turn rating."""
+    try:
+        record = _feedback_store().record(
+            message_id=body.get("messageId"),
+            rating=body.get("rating"),
+            chat_id=body.get("chatId"),
+            run_id=body.get("runId"),
+            agent_id=body.get("agentId"),
+            reason=body.get("reason"),
+            comment=body.get("comment"),
+            prompt=body.get("prompt"),
+            response=body.get("response"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"success": True, "feedback": record}
+
+
+@router.get("/evolution/feedback")
+def list_feedback(
+    limit: int = Query(default=100, ge=1, le=500),
+    rating: Optional[str] = Query(default=None),
+    runId: Optional[str] = Query(default=None),
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    try:
+        feedback = _feedback_store().list(limit=limit, rating=rating, run_id=runId)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"success": True, "feedback": feedback}
+
+
+@router.get("/evolution/feedback/summary")
+def feedback_summary(_: bool = Depends(require_operator)) -> dict[str, Any]:
+    return {"success": True, "summary": _feedback_store().summary()}
+
+
 __all__ = ["router"]
