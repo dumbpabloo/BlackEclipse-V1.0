@@ -27,7 +27,7 @@
 const { execSync, spawnSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
-const { root, build, nextBin, isUp, killPort } = require("../scripts/lib/server");
+const { root, isUp, killPort } = require("../scripts/lib/server");
 const { STABLE, DEV } = require("../scripts/lib/channels");
 const {
   launchShell,
@@ -159,17 +159,17 @@ async function doctor() {
   if (!check("project found", fs.existsSync(projectRoot()), "", projectRoot())) failures++;
   if (!check("dependencies", fs.existsSync(nm), 'run "npm install" in the project folder')) failures++;
 
-  // Next.js binary
-  let nextOk = false;
-  try {
-    nextBin();
-    nextOk = true;
-  } catch {}
-  if (!check("Next.js", nextOk, 'run "npm install" in the project folder')) failures++;
-
-  // Prisma client (generated)
-  const genDir = path.join(projectRoot(), "src", "generated", "prisma");
-  if (!check("Prisma client", fs.existsSync(genDir), 'run "npx prisma generate"')) failures++;
+  // Native server + SPA artifacts (Next.js retired)
+  const binName = process.platform === "win32" ? "be-server.exe" : "be-server";
+  const serverCandidates = [
+    path.join(projectRoot(), binName),
+    path.join(projectRoot(), "rust", "target", "release", binName),
+    path.join(projectRoot(), ".desktop-payload", binName),
+  ];
+  const serverBin = serverCandidates.find((p) => fs.existsSync(p));
+  if (!check("native server (be-server)", Boolean(serverBin), 'run "npm run desktop:payload"', serverBin || "")) failures++;
+  const spaIndex = path.join(projectRoot(), "dist-spa", "index.html");
+  if (!check("SPA build (dist-spa)", fs.existsSync(spaIndex), 'run "npm run vite:build" or "npm run desktop:payload"')) failures++;
 
   // Database
   const db = path.join(projectRoot(), "jdds.db");
@@ -193,10 +193,6 @@ async function doctor() {
   const shell = shellPathFor(STABLE);
   check("desktop app", fs.existsSync(shell), 'run "npm run desktop:installer" to install it', shell);
 
-  // Build cache
-  const built = fs.existsSync(path.join(projectRoot(), STABLE.buildDir, "BUILD_ID"));
-  check("production build", built, 'run "npm run desktop:refresh" to create it', "ready");
-
   if (failures > 0) {
     console.log(`\n[black] ${failures} issue(s) found — see the !! lines above.`);
     process.exit(1);
@@ -206,15 +202,17 @@ async function doctor() {
 
 // ─── black build ───────────────────────────────────────────────────────────
 async function forceBuild() {
-  process.env.BE_FORCE_BUILD = "1";
-  log("forcing production rebuild...");
+  log("forcing production rebuild (Vite SPA + native be-server)...");
   const t0 = Date.now();
-  await build();
-  log(`build done in ${((Date.now() - t0) / 1000).toFixed(0)}s — run "black refresh" to pin and reopen`);
+  const result = spawnSync(process.execPath, [path.join(__dirname, "..", "scripts", "desktop-payload.js")], {
+    stdio: "inherit",
+    cwd: projectRoot(),
+  });
+  if (result.status !== 0) process.exit(result.status || 1);
+  log(`build done in ${((Date.now() - t0) / 1000).toFixed(0)}s - run "black refresh" to re-pin and reopen`);
 }
 
-// ─── reset / onboarding ────────────────────────────────────────────────────
-// One implementation lives in scripts/reset.js; the CLI only forwards flags so
+
 // Settings, `black`, and `npm run reset:*` cannot drift.
 function runReset(args) {
   const result = spawnSync(
@@ -254,9 +252,11 @@ async function main() {
     case "proxy":
       retired(sub);
       break;
-    case "dev":
-      runScript("desktop-dev.js");
+    case "dev": {
+      runScript("desktop-payload.js");
+      openApp(DEV);
       break;
+    }
     case "refresh":
       runScript("desktop-refresh.js", rest);
       break;
@@ -280,31 +280,14 @@ async function main() {
       break;
     }
     case "host": {
-      // W27: always-on service plan/install. The Python module owns the rules.
-      const result = spawnSync(
-        process.execPath,
-        [path.join(__dirname, "..", "scripts", "host-service.js"), ...rest],
-        { stdio: "inherit", cwd: path.join(__dirname, "..") },
-      );
-      process.exit(result.status ?? 1);
+      log("host service commands were retired with the Node-free desktop runtime.");
+      process.exit(1);
       break;
     }
-    case "backup": {
-      const result = spawnSync(
-        process.execPath,
-        [path.join(__dirname, "..", "scripts", "host-backup.js"), "create", ...rest],
-        { stdio: "inherit", cwd: path.join(__dirname, "..") },
-      );
-      process.exit(result.status ?? 1);
-      break;
-    }
+    case "backup":
     case "restore": {
-      const result = spawnSync(
-        process.execPath,
-        [path.join(__dirname, "..", "scripts", "host-backup.js"), "restore", ...rest],
-        { stdio: "inherit", cwd: path.join(__dirname, "..") },
-      );
-      process.exit(result.status ?? 1);
+      log("host backup/restore commands were retired with the Node-free desktop runtime. Copy the data directory under %LOCALAPPDATA%\\BlackEclipse\\data instead.");
+      process.exit(1);
       break;
     }
     case "build":
