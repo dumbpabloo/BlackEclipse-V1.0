@@ -88,7 +88,8 @@ fn error_json(status: StatusCode, message: &str) -> Response {
     (status, Json(json!({"error": message}))).into_response()
 }
 
-struct ResolvedChat {
+#[derive(Clone)]
+pub(crate) struct ResolvedChat {
     provider: String,
     base_url: String,
     api_key: String,
@@ -161,6 +162,91 @@ async fn chat_completion(chat: &ResolvedChat, messages: Vec<Value>) -> Result<St
         .unwrap_or("")
         .to_string();
     Ok(content)
+}
+
+pub(crate) async fn resolve_chat_config(model_settings: &ModelSettingsService) -> ResolvedChat {
+    let state = AgentApiState {
+        model_settings: model_settings.clone(),
+    };
+    resolve_chat(&state).await
+}
+
+pub(crate) fn chat_is_configured(chat: &ResolvedChat) -> bool {
+    is_configured(chat)
+}
+
+/// OpenAI-compatible chat completion returning `(content, normalized_tool_calls)`.
+pub(crate) async fn chat_completion_with_tools(
+    chat: &ResolvedChat,
+    messages: Vec<Value>,
+    tools: Option<Value>,
+) -> Result<(String, Vec<Value>), String> {
+    if chat.provider == "mock" {
+        return Err("no LLM provider configured".into());
+    }
+    if chat.privacy_mode == "local-models" && !is_local_url(&chat.base_url) {
+        return Err("This provider is blocked by the current privacy mode (local models only).".into());
+    }
+    let base_url = chat.base_url.trim_end_matches('/');
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let mut body = json!({"model": chat.model, "messages": messages});
+    if let Some(tools) = tools {
+        if !tools.is_null() {
+            body["tools"] = tools;
+        }
+    }
+    let mut req = client
+        .post(format!("{base_url}/chat/completions"))
+        .header("Content-Type", "application/json")
+        .header("Authorization", format!("Bearer {}", chat.api_key))
+        .json(&body);
+    if chat.provider.starts_with("opencode") {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        req = req.header("x-opencode-session", format!("be-{nanos:x}"));
+    }
+    let resp = req.send().await.map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        let status = resp.status().as_u16();
+        let text = resp.text().await.unwrap_or_default();
+        let tail: String = text.chars().take(300).collect();
+        return Err(format!("LLM request failed ({status}): {tail}"));
+    }
+    let data: Value = resp.json().await.map_err(|e| e.to_string())?;
+    let message = data
+        .get("choices")
+        .and_then(|c| c.get(0))
+        .and_then(|c| c.get("message"));
+    let content = message
+        .and_then(|m| m.get("content"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let mut calls: Vec<Value> = Vec::new();
+    if let Some(arr) = message.and_then(|m| m.get("tool_calls")).and_then(Value::as_array) {
+        for tc in arr {
+            let id = tc.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+            let name = tc
+                .get("function")
+                .and_then(|f| f.get("name"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let raw_args = tc
+                .get("function")
+                .and_then(|f| f.get("arguments"))
+                .and_then(Value::as_str)
+                .unwrap_or("{}");
+            let args = serde_json::from_str::<Value>(raw_args).unwrap_or_else(|_| json!({}));
+            calls.push(json!({"id": id, "name": name, "arguments": args}));
+        }
+    }
+    Ok((content, calls))
 }
 
 fn sanitize_messages(raw: &[Value]) -> Vec<Value> {
