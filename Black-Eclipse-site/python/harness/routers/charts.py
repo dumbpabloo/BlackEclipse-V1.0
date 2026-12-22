@@ -59,6 +59,16 @@ class _GatewayCtx:
         return getattr(self._ctx, name)
 
 
+def _spec_body(body: dict[str, Any]) -> dict[str, Any]:
+    """Drop the front-door transport flag before validating a chart spec.
+
+    The native proxy injects `operator: true` into authorized JSON mutations.
+    That flag authenticates the HTTP request; it is not a ChartSpec field, and
+    `ChartSpec` forbids extra inputs.
+    """
+    return {key: value for key, value in body.items() if key != "operator"}
+
+
 @router.post("/charts/render")
 async def render_chart_route(
     body: dict[str, Any] = Body(...),
@@ -73,7 +83,7 @@ async def render_chart_route(
     else that goes wrong is a 500 that says what failed.
     """
     try:
-        spec = ChartSpec(**body)
+        spec = ChartSpec(**_spec_body(body))
     except Exception as exc:  # noqa: BLE001 - a malformed spec is a bad request
         raise HTTPException(
             status_code=400,
@@ -147,7 +157,7 @@ async def chart_code_route(
     template could not reproduce.
     """
     try:
-        spec = ChartSpec(**body)
+        spec = ChartSpec(**_spec_body(body))
     except Exception as exc:  # noqa: BLE001 - a malformed spec is a bad request
         raise HTTPException(
             status_code=400,

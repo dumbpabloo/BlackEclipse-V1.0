@@ -16,6 +16,7 @@ const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const { verifyInstallerIcon } = require("./verify-installer-icon");
 const { betterSqliteDir, canLoadBetterSqlite } = require("./lib/native-modules");
+const { FEATURE_PACKS } = require("./lib/feature-packs");
 
 const ROOT = path.join(__dirname, "..");
 const DIST = path.join(ROOT, "dist");
@@ -145,7 +146,7 @@ try {
 
 if (FULL) {
   const packsDir = path.join(DIST, "packs");
-  const required = ["browser", "ml", "documents", "computer", "charts"];
+  const required = Object.keys(FEATURE_PACKS);
   const present = required.filter((p) => fs.existsSync(path.join(packsDir, p, "site-packages")));
   const missing = required.filter((p) => !present.includes(p));
 
