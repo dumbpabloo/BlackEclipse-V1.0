@@ -21,7 +21,7 @@ treated as this same capability plus its gap/coverage analysis.)
 **Inputs:**
 - Offline REA of `dzhng/deep-research` (`1f8f3e2`, ~800 TS LOC) and
   `langchain-ai/open_deep_research` (`1b7d2e8`, ~2,360 Python LOC); full notes
-  in `C:\Users\demo\Desktop\Deep Research REA.md`.
+  in `Desktop\Deep Research REA.md`.
 - Eclipse source: `python/harness/research/web_*.py`,
   `python/harness/routers/research.py`, `python/harness/jobs/templates.py`,
   `src/lib/research/*`, `src/components/screens/research/*`,

@@ -87,7 +87,7 @@ def test_frozen_targets_are_refused(target):
 
 @pytest.mark.parametrize("target", [
     "",
-    "C:/Users/demo/project/file.py",
+    "C:/Users/user/project/file.py",
     "/etc/passwd",
     "../outside.py",
     "python/harness/../../outside.py",

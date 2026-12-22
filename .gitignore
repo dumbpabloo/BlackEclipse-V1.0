@@ -34,3 +34,11 @@ node_modules/
 # be published with the public repository until every finding is fixed or
 # explicitly accepted.
 /security/audit/
+
+# Local-only work products kept on this machine, never published:
+# reverse-engineering notes, design scratch files, the local component studio,
+# and local OpenCode skills.
+/REA tools/
+/design-preview/
+/eclipse-component-studio/
+/.opencode/skills/

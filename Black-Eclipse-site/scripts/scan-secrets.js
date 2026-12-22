@@ -67,6 +67,10 @@ const FORBIDDEN_PATH = [
   // TRACKED documentation (`.black-eclipse/skills/<id>/SKILL.md` + skill.json),
   // so it is exempt from this path rule; the content rules still scan it.
   { name: "runtime state", re: /(^|\/)\.black-eclipse\/(?!skills\/)/ },
+  // Local-only work products and internal assessment output.
+  { name: "local-only folder", re: /(^|\/)(REA tools|design-preview|eclipse-component-studio|\.opencode\/skills)\// },
+  { name: "internal security audit", re: /(^|\/)security\/audit\// },
+  { name: "database backup", re: /(^|\/)backups\/.*\.(db|sql)$/i },
 ];
 
 function forbiddenPath(file) {
@@ -128,6 +132,32 @@ function redact(value) {
   return `${value.slice(0, 4)}…(${value.length} chars)`;
 }
 
+// ── Personal-information patterns ──────────────────────────────────────────
+// These run on docs, tests and scripts too (unlike provider tokens, where docs
+// and fixtures are noisy). Usernames in absolute home paths are the main leak:
+// they expose the Windows/macOS account name and folder layout.
+const PLACEHOLDER_USERS = new Set([
+  "me", "x", "u", "user", "username", "public", "Public", "test", "example",
+  "demo", "msi", "home", "your-name",
+]);
+const PII_PATH = /(?:[A-Za-z]:[\\/]{1,2}Users[\\/]{1,2}|\/Users\/|\/home\/)([A-Za-z0-9._-]+)/g;
+// Consumer mailbox domains only: project/placeholder domains (example.com,
+// blackeclipse.*, github noreply) are legitimate and should not be noise.
+const PERSONAL_EMAIL =
+  /\b[A-Za-z0-9._%+-]+@(?:gmail|googlemail|outlook|hotmail|yahoo|icloud|proton|protonmail|live|msn|aol|me|pm)\.[A-Za-z.]{2,}\b/gi;
+const PLACEHOLDER_EMAIL_LOCAL = new Set(["you", "your", "me", "user", "name", "test", "foo", "someone"]);
+const EXTRA_PII_TERMS = (process.env.BE_PII_TERMS || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+function skipPii(file) {
+  return (
+    file === "Black-Eclipse-site/scripts/scan-secrets.js" ||
+    /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|eot|pdf|zip|gz|mp4|mov|wasm|lock|map)$/i.test(file)
+  );
+}
+
 // Generated/vendored trees, fixtures and documentation are noise: they hold
 // example tokens by design. Real secrets in these places are still caught by
 // the PATH check where it matters.
@@ -185,20 +215,40 @@ for (const file of files) {
     findings.push({ file, line: 0, name: `tracked ${badPath}`, preview: "" });
     continue;
   }
-  if (skipContent(file)) continue;
-
   const text = readContent(file);
   if (text === null) continue;
   const lines = text.split(/\r?\n/);
+  const scanSecrets = !skipContent(file);
+  const scanPii = !skipPii(file);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    for (const { name, re } of PATTERNS) {
-      re.lastIndex = 0;
-      let match;
-      while ((match = re.exec(line)) !== null) {
-        if (isPlaceholder(match[0])) continue;
-        findings.push({ file, line: i + 1, name, preview: redact(match[0]) });
-        if (findings.filter((f) => f.file === file && f.line === i + 1).length > 3) break;
+    if (scanSecrets) {
+      for (const { name, re } of PATTERNS) {
+        re.lastIndex = 0;
+        let match;
+        while ((match = re.exec(line)) !== null) {
+          if (isPlaceholder(match[0])) continue;
+          findings.push({ file, line: i + 1, name, preview: redact(match[0]) });
+          if (findings.filter((f) => f.file === file && f.line === i + 1).length > 3) break;
+        }
+      }
+    }
+    if (!scanPii) continue;
+    PII_PATH.lastIndex = 0;
+    let pm;
+    while ((pm = PII_PATH.exec(line)) !== null) {
+      if (PLACEHOLDER_USERS.has(pm[1]) || /^[.…]+$/.test(pm[1])) continue;
+      findings.push({ file, line: i + 1, name: "personal home path", preview: redact(pm[0]) });
+    }
+    PERSONAL_EMAIL.lastIndex = 0;
+    while ((pm = PERSONAL_EMAIL.exec(line)) !== null) {
+      const local = pm[0].split("@")[0].toLowerCase();
+      if (isPlaceholder(pm[0]) || PLACEHOLDER_EMAIL_LOCAL.has(local)) continue;
+      findings.push({ file, line: i + 1, name: "personal email address", preview: redact(pm[0]) });
+    }
+    for (const term of EXTRA_PII_TERMS) {
+      if (line.toLowerCase().includes(term.toLowerCase())) {
+        findings.push({ file, line: i + 1, name: "blocked personal term", preview: "" });
       }
     }
   }
@@ -210,14 +260,15 @@ if (findings.length === 0) {
 }
 
 const label = STAGED ? "staged" : "tracked";
-console.error(`[scan-secrets] ${findings.length} potential secret(s) in ${label} files:\n`);
+console.error(`[scan-secrets] ${findings.length} potential secret/personal-info finding(s) in ${label} files:\n`);
 for (const f of findings) {
   const where = f.line ? `${f.file}:${f.line}` : f.file;
   console.error(`  • ${where}  →  ${f.name}${f.preview ? `  (${f.preview})` : ""}`);
 }
 console.error(
   "\nRemove the file from git (`git rm --cached <path>`), delete the credential," +
-    "\nrotate it, and add an ignore rule. If this is a known false positive, add a" +
-    "\nnarrow rule to scripts/scan-secrets.js rather than skipping the whole scan.",
+    "\nrotate it, and add an ignore rule. For personal paths/emails use a neutral" +
+    "\nplaceholder or relative path. To block your own private terms for this" +
+    "\nmachine, set BE_PII_TERMS=\"term1,term2\" before committing.",
 );
 process.exit(1);

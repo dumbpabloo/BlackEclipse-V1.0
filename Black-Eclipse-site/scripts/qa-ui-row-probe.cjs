@@ -27,7 +27,7 @@ const { chromium } = require("playwright");
       return { ph: document.querySelector("textarea")?.placeholder || "", wentWrong: /Something went wrong/i.test(text), len: text.length, tail: text.slice(-260) };
     });
     console.log(`  ph="${info.ph}" wentWrong=${info.wentWrong} len=${info.len}\n  tail: ${info.tail}`);
-    await page.screenshot({ path: `C:/Users/demo/AppData/Local/Temp/opencode/ui-row-${t.replace(/\W+/g, "_")}.png` });
+    await page.screenshot({ path: `${require("node:os").tmpdir()}/opencode/ui-row-${t.replace(/\W+/g, "_")}.png` });
   }
   console.log("logs:", JSON.stringify(logs.slice(0, 8)));
   await b.close();

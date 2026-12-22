@@ -1032,7 +1032,7 @@ pixels show, with the code reference that produces it.
 | Learning | Placeholders used as labels ("Skill title (a general rule, not an incident)", "What should this skill do?…") | Medium — no field labels, only prompt-like placeholders | `guided-learn.tsx` |
 | Learning | Five source chips (A run, A document, A repository, A repeated workflow, A correction) | Light — a real choice, one row | `guided-learn.tsx` |
 | Journey | Graph canvas with four node colours (purple, green, blue, amber) and unlabelled edges | Medium — four hues plus no legend inside the canvas | `learning-journey.tsx:175` |
-| Collections | Card title is a raw Windows path (`C:\Users\demo\…\black eclipse`) with a red "Untrust" button beside it | Heavy — a filesystem path as a headline, destructive action at the same level | `project-skills.tsx` |
+| Collections | Card title is a raw Windows path (`C:\Users\<user>\…\black eclipse`) with a red "Untrust" button beside it | Heavy — a filesystem path as a headline, destructive action at the same level | `project-skills.tsx` |
 | Collections | "Changed-skill review" lists each skill with an amber dot, a "new" chip and a commit hash (`→ 208d70e`) | Medium — internal ids in the primary list | `project-skills.tsx:177` |
 | Operations | Nested tabs (group → Evaluation Center / Execution Activity / Maintenance / Experiments); empty state "No evaluations recorded" fills the page | Medium — two tab levels, then empty | `evaluation-center.tsx` |
 | Operations | Skill selector shows `backtest strategy — v1.0.0 (not_evaluated)` with a raw underscore id | Light — machine id in a human select | `evaluation-center.tsx:148` |
