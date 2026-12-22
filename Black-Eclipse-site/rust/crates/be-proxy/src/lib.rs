@@ -635,6 +635,13 @@ fn maybe_inject_operator(
     if !mutating || body.is_empty() || is_public_path(path) {
         return body;
     }
+    // Chart render/code routes take the ChartSpec itself as the JSON body and
+    // validate it with extra fields forbidden. The operator flag is already
+    // carried by the injected header, so adding it to the spec makes every
+    // chart fail validation.
+    if matches!(path, "/api/harness/charts" | "/api/harness/charts/code") {
+        return body;
+    }
     let is_json = headers
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
@@ -1037,6 +1044,29 @@ mod tests {
             ("authorization", "Bearer change-me-to-a-random-secret"),
         ]);
         assert!(check_mutation_allowed(&placeholder, Some("change-me-to-a-random-secret")).is_err());
+    }
+
+    #[test]
+    fn chart_spec_routes_do_not_receive_the_operator_flag() {
+        let headers = headers(&[("content-type", "application/json")]);
+        let spec = br#"{"kind":"line","series":[{"name":"s","data":[1,2]}]}"#;
+        for path in ["/api/harness/charts", "/api/harness/charts/code"] {
+            let out = maybe_inject_operator(
+                path,
+                &axum::http::Method::POST,
+                &headers,
+                bytes::Bytes::from_static(spec),
+            );
+            assert_eq!(out.as_ref(), spec, "{path} must forward the pure ChartSpec body");
+        }
+        let other = maybe_inject_operator(
+            "/api/skills/s1/enable",
+            &axum::http::Method::POST,
+            &headers,
+            bytes::Bytes::from_static(br#"{"version":"1.0.0"}"#),
+        );
+        let parsed: serde_json::Value = serde_json::from_slice(&other).unwrap();
+        assert_eq!(parsed["operator"], true);
     }
 
     #[test]
