@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:5881d3b7-955d-4e8f-895b-2651775e1fcd",
+  "serialNumber": "urn:uuid:d6207080-6ccc-4bea-81ca-34f695d8770f",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-22T03:52:39.473Z",
+    "timestamp": "2026-12-22T04:49:01.076Z",
     "tools": [
       {
         "vendor": "BlackEclipse",
@@ -11312,10 +11312,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/css-what@6.2.2",
+      "bom-ref": "pkg:npm/css-what@8.1.0",
       "name": "css-what",
-      "version": "6.2.2",
-      "purl": "pkg:npm/css-what@6.2.2",
+      "version": "8.1.0",
+      "purl": "pkg:npm/css-what@8.1.0",
       "scope": "required",
       "licenses": [
         {
@@ -11327,13 +11327,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "u/O3vwbptzhMs3L1fQE82ZSLHQQfto5gyZzwteVIEyeaY5Fc7R4dapF/BvRoSYFeqfBk4m0V1Vafq5Pjv25wvA=="
+          "content": "P7VMq265N8+Qgb8o6dPpyGgq4oPa8kLaLKOadQva5Tk+JwPALXRh9TIqN3U4moxXJIUFrMFbgqg9D54FuWpGgQ=="
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/css-what/-/css-what-6.2.2.tgz"
+          "url": "https://registry.npmjs.org/css-what/-/css-what-8.1.0.tgz"
         }
       ]
     },
@@ -13094,6 +13094,33 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/domelementtype@3.0.0",
+      "name": "domelementtype",
+      "version": "3.0.0",
+      "purl": "pkg:npm/domelementtype@3.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "umCQid3jKbDmVjx8jGaW7uUykm4DEUeyV21hPxNMo2nV955DhUThwqyOIDtreepP31hl84X7G5U9ZfsWvIB3Pg=="
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/domelementtype/-/domelementtype-3.0.0.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/domhandler@5.0.3",
       "name": "domhandler",
       "version": "5.0.3",
@@ -13116,6 +13143,33 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/domhandler/-/domhandler-5.0.3.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/domhandler@6.0.1",
+      "name": "domhandler",
+      "version": "6.0.1",
+      "purl": "pkg:npm/domhandler@6.0.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg=="
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/domhandler/-/domhandler-6.0.1.tgz"
         }
       ]
     },
@@ -13657,33 +13711,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/entities@6.0.1",
-      "name": "entities",
-      "version": "6.0.1",
-      "purl": "pkg:npm/entities@6.0.1",
-      "scope": "required",
-      "licenses": [
-        {
-          "license": {
-            "id": "BSD-2-Clause"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g=="
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/entities/-/entities-6.0.1.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:npm/entities@7.0.1",
       "name": "entities",
       "version": "7.0.1",
@@ -13706,6 +13733,33 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/entities/-/entities-7.0.1.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/entities@9.0.0",
+      "name": "entities",
+      "version": "9.0.0",
+      "purl": "pkg:npm/entities@9.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg=="
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/entities/-/entities-9.0.0.tgz"
         }
       ]
     },
@@ -18893,10 +18947,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/mysql2@3.24.4",
+      "bom-ref": "pkg:npm/mysql2@3.25.0",
       "name": "mysql2",
-      "version": "3.24.4",
-      "purl": "pkg:npm/mysql2@3.24.4",
+      "version": "3.25.0",
+      "purl": "pkg:npm/mysql2@3.25.0",
       "scope": "required",
       "licenses": [
         {
@@ -18908,40 +18962,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "A2olluVlj0mvgyIRRISMEzXc51m+21mRtcMVjJyIpt2GG98+XrC9m9HzsqcMsX2LcnfccJvY5NB22g8fENBnOA=="
+          "content": "uImBgrg4QjhwsTPT345hT0hBV55/QVX14AaO9J2H9qpVck6OCJ6w/j4tARZLdR0O0K91qtoE1C8YfTqg/I3j+A=="
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/mysql2/-/mysql2-3.24.4.tgz"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/named-placeholders@1.1.6",
-      "name": "named-placeholders",
-      "version": "1.1.6",
-      "purl": "pkg:npm/named-placeholders@1.1.6",
-      "scope": "required",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "Tz09sEL2EEuv5fFowm419c1+a/jSMiBjI9gHxVLrVdbUkkNUUfjsVYs9pVZu5oCon/kmRh9TfLEObFtkVxmY0w=="
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/named-placeholders/-/named-placeholders-1.1.6.tgz"
+          "url": "https://registry.npmjs.org/mysql2/-/mysql2-3.25.0.tgz"
         }
       ]
     },
@@ -19836,10 +19863,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0",
+      "bom-ref": "pkg:npm/parse5-htmlparser2-tree-adapter@8.0.2",
       "name": "parse5-htmlparser2-tree-adapter",
-      "version": "7.1.0",
-      "purl": "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0",
+      "version": "8.0.2",
+      "purl": "pkg:npm/parse5-htmlparser2-tree-adapter@8.0.2",
       "scope": "required",
       "licenses": [
         {
@@ -19851,22 +19878,22 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "ruw5xyKs6lrpo9x9rCZqZZnIUntICjQAd0Wsmp396Ul9lN/h+ifgVV1x1gZHi8euej6wTfpqX8j+BFQxF0NS/g=="
+          "content": "yI71yUFLajGC0ffjGUKuiAQR0lqG4rGhI1hUwdUOAj1SdDUR40e00tlJVD9khLMynuhR68LPGIU2aQs7sTIU5A=="
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/parse5-htmlparser2-tree-adapter/-/parse5-htmlparser2-tree-adapter-7.1.0.tgz"
+          "url": "https://registry.npmjs.org/parse5-htmlparser2-tree-adapter/-/parse5-htmlparser2-tree-adapter-8.0.2.tgz"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/parse5-parser-stream@7.1.2",
+      "bom-ref": "pkg:npm/parse5-parser-stream@8.1.1",
       "name": "parse5-parser-stream",
-      "version": "7.1.2",
-      "purl": "pkg:npm/parse5-parser-stream@7.1.2",
+      "version": "8.1.1",
+      "purl": "pkg:npm/parse5-parser-stream@8.1.1",
       "scope": "required",
       "licenses": [
         {
@@ -19878,22 +19905,22 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "JyeQc9iwFLn5TbvvqACIF/VXG6abODeB3Fwmv/TGdLk2LfbWkaySGY72at4+Ty7EkPZj854u4CrICqNk2qIbow=="
+          "content": "hMcVbbUJcQmP8rURWUdYrT1flRiBiBVjq/RYGguJpDUgIXSqdYKlE0CxthmdMWoSlBAuL5bUBa73g0pttSy7Hw=="
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/parse5-parser-stream/-/parse5-parser-stream-7.1.2.tgz"
+          "url": "https://registry.npmjs.org/parse5-parser-stream/-/parse5-parser-stream-8.1.1.tgz"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/parse5@7.3.0",
+      "bom-ref": "pkg:npm/parse5@8.1.1",
       "name": "parse5",
-      "version": "7.3.0",
-      "purl": "pkg:npm/parse5@7.3.0",
+      "version": "8.1.1",
+      "purl": "pkg:npm/parse5@8.1.1",
       "scope": "required",
       "licenses": [
         {
@@ -19905,13 +19932,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw=="
+          "content": "EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w=="
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/parse5/-/parse5-7.3.0.tgz"
+          "url": "https://registry.npmjs.org/parse5/-/parse5-8.1.1.tgz"
         }
       ]
     },
@@ -22586,10 +22613,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/sql-escaper@1.9.1",
+      "bom-ref": "pkg:npm/sql-escaper@1.10.5",
       "name": "sql-escaper",
-      "version": "1.9.1",
-      "purl": "pkg:npm/sql-escaper@1.9.1",
+      "version": "1.10.5",
+      "purl": "pkg:npm/sql-escaper@1.10.5",
       "scope": "required",
       "licenses": [
         {
@@ -22601,13 +22628,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "4p522TVYaJXTbMlYgAwacjyg3EJyYe9KYWYlYJVwZG1YjtzxU5m5iSzsZoGI69Po7j3i/2tKlpZQi7uvhTL+WA=="
+          "content": "DotNgN3M23/3vqZnryYwphKRx5gzKLgc/9jVQ73ZaD3JkgTvqLJh2dc+pXH//EbLbvORU9ibedWFbKUN389EFg=="
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/sql-escaper/-/sql-escaper-1.9.1.tgz"
+          "url": "https://registry.npmjs.org/sql-escaper/-/sql-escaper-1.10.5.tgz"
         }
       ]
     },
