@@ -123,14 +123,13 @@ describe('per-question effort transport', () => {
   });
 
   it('honours the override on both chat front doors', () => {
-    for (const rel of [
-      '../../app/api/harness/chat/route.ts',
-      '../../app/api/harness/chat/stream/route.ts',
-    ]) {
-      const route = source(rel);
-      expect(route).toContain('isReasoningLevel');
-      expect(route).toContain('reasoningEffort');
-    }
+    // The Next route handlers were ported to the native Rust server; both the
+    // sync chat and the SSE stream route share `reasoning_level` validation.
+    const route = source('../../../rust/crates/be-server/src/harness_chat.rs');
+    expect(route).toContain('"/api/harness/chat"');
+    expect(route).toContain('"/api/harness/chat/stream"');
+    expect(route).toContain('reasoning_level');
+    expect(route).toContain('reasoningEffort');
   });
 
   it('takes the override from the composer hook, persisted per client', () => {
