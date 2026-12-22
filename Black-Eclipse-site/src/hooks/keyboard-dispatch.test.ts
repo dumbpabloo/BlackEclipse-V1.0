@@ -116,11 +116,11 @@ describe('dispatchPageShortcut', () => {
 });
 
 describe('handleSidebarShortcut', () => {
-  it('navigates to the F3 tab (Charts) per the shipped defaults', () => {
+  it('navigates to the F3 tab (Command Center) per the shipped defaults', () => {
     const navigated: AppTab[] = [];
     const event = keyEvent({ key: 'F3' });
     expect(handleSidebarShortcut(event, defaultSidebarConfig(), (tab) => navigated.push(tab))).toBe(true);
-    expect(navigated).toEqual(['charts']);
+    expect(navigated).toEqual(['dashboard']);
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
   });
 
