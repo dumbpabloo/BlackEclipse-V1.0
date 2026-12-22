@@ -1,7 +1,7 @@
 ---
 title: Install
 status: Current
-last-verified: 2026-12-08
+last-verified: 2026-12-22
 ---
 
 # Install
@@ -91,9 +91,11 @@ Data lives in the platform data directory and survives uninstall.
 
 ### Optional components (feature packs)
 
-The slim installer ships the **core** only. Five Python capabilities — browser
-automation, local ML, document reading, desktop control and advanced charting —
-are separate archives that are downloaded from the same release as the app.
+The slim installer ships the **core** only. Four Python capabilities — browser
+automation, local ML, document reading and desktop control — are separate
+archives that are downloaded from the same release as the app. Chat chart
+rendering is part of the core: `matplotlib`, `plotly` and `numpy` ship in the
+slim installer so charts work out of the box.
 
 Open **Settings → Data & Storage → Feature packs** and press **Download** on
 anything marked not installed. The panel shows real received/total bytes, and

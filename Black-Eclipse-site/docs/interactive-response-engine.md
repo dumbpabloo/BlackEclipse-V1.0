@@ -1,7 +1,7 @@
 ---
 title: Interactive Response Engine
 status: Current
-last-verified: 2026-12-13
+last-verified: 2026-12-22
 ---
 
 # Interactive Response Engine
@@ -185,7 +185,7 @@ renderer to keep in sync.
 | Process | `stepper` | numbered steps with per-step status (pending/active/done/error) |
 | | `infographic` | icon cards; `icon` is a semantic key resolved via `lib/response/icons.ts` |
 | | `workflow` | icon-driven **connected** process: ordered stages joined by directional connectors, each expandable to `detail` / `inputs` / `outputs`; a stage's follow-up re-enters the agent loop. Distinct from `stepper` (no icons/connectors) and `diagram`/`node_graph` (free-form graphs). `layout` is `vertical`/`horizontal`/`auto` (auto = horizontal when ≤4 stages, stacking to a column on narrow screens). |
-| | `flow` | dependency-free **HTML/CSS process flow**: ordered `steps` rendered as frosted cards joined by CSS connectors, each step optionally branching into parallel `paths` rendered as smaller cards. Unlike `workflow` it supports branching/parallel paths; unlike `diagram`/`node_graph` it is responsive cards (flex/grid), not an absolute-positioned SVG graph. `direction` is `LR` (default) / `TB`. The native answer for a flowchart — prefer it over a Mermaid flowchart. The block is **centered and width-capped** (`max-w-3xl`, never full-bleed); its step/path **icons render white** (tone/status no longer tints the glyph — status stays as the dot/check beside the label), and a visible **"Full page"** control opens the WHOLE FLOW in a full-screen overlay — larger, centered, over the blurred page; the overlay is portaled to `document.body` (like the app's other overlays) so a transformed chat ancestor cannot trap `position: fixed` and make it overlap; Escape / backdrop / Close to dismiss. |
+| | `flow` | dependency-free **HTML/CSS process flow**: ordered `steps` rendered as frosted cards joined by CSS connectors, each step optionally branching into parallel `paths` rendered as smaller cards. Unlike `workflow` it supports branching/parallel paths; unlike `diagram`/`node_graph` it is responsive cards (flex/grid), not an absolute-positioned SVG graph. `direction` is `LR` (default) / `TB`. The native answer for a flowchart — prefer it over a Mermaid flowchart. The block is **centered and width-capped** (`max-w-3xl`, never full-bleed); its step/path **icons use the active theme foreground** (tone/status no longer tints the glyph — status stays as the dot/check beside the label), and a visible **"Full page"** control opens the WHOLE FLOW in a full-screen overlay — larger, centered, over the blurred page; the overlay is portaled to `document.body` (like the app's other overlays) so a transformed chat ancestor cannot trap `position: fixed` and make it overlap; Escape / backdrop / Close to dismiss. |
 | | `report` | multi-section container; section `blocks` validated recursively |
 | Action | `action_group` | PROPOSED next steps; a click sends a follow-up prompt into the agent loop |
 | | `artifact` | a reference to the existing Artifact Center, linked to its download route |
@@ -1026,6 +1026,49 @@ defaults, learning refinement, follow-up inheritance, the model-assisted fallbac
 directive rendering); `python/tests/test_response_mode_benchmark.py` (routing
 accuracy + per-mode floors); `src/lib/agent/events.test.ts` (`response.plan`
 mapping + `coerceResponsePlan`).
+
+### 5.1 Native out-of-band Intelligent UI (automatic)
+
+The response-mode plan still steers the model, but ordinary answers no longer
+depend on the model volunteering an `eclipse-response` fence to get a live
+surface. The out-of-band path is now wired end to end:
+
+- **Six native UI tools on the ONE registry.** `python/harness/ui_tools.py`
+  defines and registers `show_chart`, `show_table`, `show_metrics`,
+  `show_diagram`, `show_calculator`, `show_media` (`register_native_ui_tools`
+  in `service.py`; names exported as `NATIVE_UI_TOOL_NAMES` in the
+  `ECLIPSE_AGENT` and chat-code allowlists). They are read-only declaration
+  tools: the handler validates the Pydantic payload and returns the UI data,
+  and `python/harness/tool_turn.py` streams `tool.call.start` +
+  `tool.call.args` before dispatch and `tool.call.end` + `tool.call.result`
+  after it (bounded to the six native names; the EventFinalizer closes any
+  interrupted stream).
+- **Client transport.** `src/lib/agent/events.ts` parses `tool.call.*` and
+  `ui.activity.*` frames; `run-manager.ts` reduces them through
+  `reduceUiTurnEvent` onto `AssistantTurn` (`uiToolCalls`, `uiActivities`,
+  `uiSharedState`, `uiSuggestions`). `chat-history.tsx` / `chat-dock.tsx` /
+  `chat-pane.tsx` persist and pass those fields to `AssistantContent`
+  (`assistant-content.tsx`), which registers both the legacy block renderers
+  and the native renderers (`components/chat/v2/native-tool-renderers.tsx`) and
+  renders progressive tool cards + follow-up suggestion chips beside the prose.
+- **Theme mesh.** `EclipseChart` resolves chart colours through
+  `src/components/charts/eclipse-chart-theme.ts` from the active
+  `useThemeStore` theme (including previews) and `useChartPalette()` — ink,
+  grid, borders, tooltips, candle up/down, categorical series and heatmap ramp
+  all follow the live app theme; its control chrome uses theme tokens. The
+  response chart passes `eclipse-light` / `eclipse-dark` to the engine from
+  the same active theme, and `PlotlyChart` modebar colours follow the scheme.
+  Flow icons use `text-foreground`, and table/detail/control containers use
+  `border-border`/`accent` tokens instead of hard-coded white/black chrome.
+- **Prompt.** `prompts.py` and `response_mode.py` tell the model to call the
+  native `show_*` tools automatically for data, metrics, steps and controls
+  (never waiting to be asked for "intelligent UI"), keeping `eclipse-response`
+  for richer static blocks.
+- **Tests.** `python/tests/test_ui_tools.py` (registration, payload validation,
+  `ToolTurn` event order + deltas), `src/components/charts/eclipse-chart-theme.test.ts`
+  (dark/light theme + chart palette), plus existing `ui-runtime.test.ts`,
+  `run-manager.test.ts`, and `docs/harness/tool-registry.json` regenerated for
+  the six exposed tools (1236 tools).
 
 ## 6. Security posture
 

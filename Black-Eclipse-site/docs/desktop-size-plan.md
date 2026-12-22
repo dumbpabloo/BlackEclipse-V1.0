@@ -1,7 +1,7 @@
 ---
 title: Desktop Size — Download Slimming and Optional Packs
 status: Current
-last-verified: 2026-11-17
+last-verified: 2026-12-22
 ---
 
 # Desktop size plan
@@ -32,10 +32,16 @@ Packs split out of the core (all lazily imported):
 | Pack | Contents | Size |
 | --- | --- | ---: |
 | ml | xgboost, sklearn, scipy, scipy.libs | 168 MB |
-| charts | plotly, matplotlib | 53 MB |
 | documents | pymupdf | 48 MB |
 | computer | winsdk | 41 MB |
 | browser | playwright | ~105 MB |
+
+The Python chart stack (`matplotlib`, `plotly`, `numpy`) deliberately **stays in
+core** even though the engine imports it lazily: every chat `chart` block
+renders through the Python chart engine, so splitting those packages into a
+`charts` pack made every slim install fail with `CHART_RENDER_UNAVAILABLE`. The
+packaging script now refuses to move them and verifies the slim app's interpreter
+can import the chart stack.
 
 `comtypes` deliberately **stays in core** — it is imported during the boot sweep,
 so moving it would break startup.
@@ -62,7 +68,7 @@ Recording the number as the baseline for a later startup pass.
 | Edition | File | Download | Contains |
 | --- | --- | --- | ---: |
 | **Slim** (default) | `BlackEclipse-Setup-<v>.exe` | **141 MB** | core only; packs added later |
-| **Offline** | `BlackEclipse-Setup-<v>-full.exe` | ~? MB | core + all five packs, no network needed |
+| **Offline** | `BlackEclipse-Setup-<v>-full.exe` | ~? MB | core + all four packs, no network needed |
 
 Both install per-user and preserve data. The slim edition is the recommended
 download; the offline edition exists for machines with no network.
@@ -177,8 +183,9 @@ without them — the only thing missing is a friendly "install this pack" error.
 
 ### Core — required, always installed
 Next server, `node.exe`, Python interpreter + stdlib, harness source (minus
-tests), core site-packages (numpy, pandas, PIL, pydantic, fastapi, langchain,
-langgraph, httpx, …).
+tests), core site-packages (numpy, pandas, matplotlib, plotly, PIL, pydantic,
+fastapi, langchain, langgraph, httpx, …). The chart stack stays in core because
+chat charts render through the Python chart engine.
 
 ### Optional packs — chosen on onboarding, installable later
 
@@ -188,7 +195,6 @@ langgraph, httpx, …).
 | **Machine learning** | xgboost, sklearn, scipy | ~189 MB | ML adapters, model training |
 | **Documents** | pymupdf | ~48 MB | PDF editing/inspection |
 | **Computer control** | winsdk, comtypes | ~58 MB | Windows UI automation, OCR |
-| **Charts (server-side)** | plotly, matplotlib | ~54 MB | Python-rendered figures |
 
 Recommended defaults on onboarding: **none pre-selected except Documents** (it
 backs the PDF features most people touch). Each row shows size, one-line value,
@@ -260,7 +266,7 @@ Promising less would mean shipping a broken app.
 | Silent feature loss | Missing pack produces an explicit "Install the X pack" message, never a bare traceback |
 | Partial download / corrupt pack | SHA-256 per archive, resumable transfer, staged extraction, atomic enable |
 | Users on slow/offline networks | Full offline installer kept as an option |
-| Pack sprawl | Fixed catalogue of five; no arbitrary downloads |
+| Pack sprawl | Fixed catalogue of four; no arbitrary downloads |
 | Install footprint grows silently | Settings › Components shows every pack and its size |
 
 ## 8. What is explicitly **not** done

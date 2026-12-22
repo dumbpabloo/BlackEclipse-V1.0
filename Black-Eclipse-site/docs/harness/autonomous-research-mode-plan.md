@@ -1,10 +1,20 @@
 ---
 title: Autonomous Research Mode — Native Eclipse Plan
-status: Proposed
+status: Implemented
 last-verified: 2026-12-22
 ---
 
 # Autonomous Research Mode — Native Eclipse Plan
+
+> **Implementation status (2026-12-22):** implemented natively; see the
+> canonical operating doc `docs/harness/autonomous-research-mode.md`. Shipped:
+> ResearchMode tables/controller/events/tick, TaskScheduler work+reviewer turns,
+> read-only reviewer allowlist + strict JSON/evidence validation, scoped
+> revocable grant in the experiment authorizer, Fabric-backed durable
+> experiment runs and result wakeups, report artifact registration,
+> operator routes, agent tools, compact chat strip/commands and tests. Remote
+> compute adapters, automatic swarm Director and a full Experiments workspace
+> remain out of scope/follow-ups as planned.
 
 **Question:** should Eclipse build the OpenResearch-style autonomous AI
 scientist loop natively, and if so how?
