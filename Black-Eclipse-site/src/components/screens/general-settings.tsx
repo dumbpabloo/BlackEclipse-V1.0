@@ -30,6 +30,7 @@ import {
 } from "@/lib/general-prefs";
 import { useWindowGlass } from "@/lib/desktop/window-glass";
 import { useTaskbarBadgeEnabled } from "@/lib/desktop/taskbar";
+import { useLaunchPrefs } from "@/lib/desktop/launch-prefs";
 import { Field, Panel, SubSection, Toggle } from "./settings-ui";
 
 export interface GeneralAppPreferences {
@@ -61,6 +62,7 @@ export function GeneralSettingsPanel({
   useEffect(() => { setGeneral(loadGeneralPrefs()); }, []);
   const windowGlass = useWindowGlass();
   const taskbarBadge = useTaskbarBadgeEnabled();
+  const launchPrefs = useLaunchPrefs();
   const updateGeneral = (patch: Partial<GeneralPrefs>) => {
     setGeneral((g) => {
       const next = { ...g, ...patch };
@@ -172,7 +174,7 @@ export function GeneralSettingsPanel({
 
       {/* Desktop-only: the native shell applies acrylic behind a transparent
           window; this switch controls the app-side translucency. */}
-      {(windowGlass.available || taskbarBadge.available) && (
+      {(windowGlass.available || taskbarBadge.available || launchPrefs.available) && (
         <SubSection icon={Monitor} title="Window">
           <Panel className="p-5 md:p-6">
             {windowGlass.available && (
@@ -201,6 +203,36 @@ export function GeneralSettingsPanel({
                 </div>
                 <Toggle checked={taskbarBadge.enabled} onChange={taskbarBadge.setEnabled} />
               </div>
+            )}
+            {launchPrefs.available && (
+              <>
+                <div className="my-4 h-px bg-white/10 dark:bg-white/5" />
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">Fast launch</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      Keep Eclipse running in the taskbar when you close the window, so reopening
+                      it is instant instead of starting a fresh window. Quit from the tray to exit
+                      completely.
+                    </p>
+                  </div>
+                  <Toggle checked={launchPrefs.keepWarm} onChange={launchPrefs.setKeepWarm} />
+                </div>
+                <div className="my-4 h-px bg-white/10 dark:bg-white/5" />
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">Start with Windows</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      Launch Eclipse minimized when you sign in, so it is already warm the first
+                      time you open it.
+                    </p>
+                  </div>
+                  <Toggle checked={launchPrefs.autoStart} onChange={launchPrefs.setAutoStart} />
+                </div>
+                {launchPrefs.error && (
+                  <p className="mt-3 text-[11px] text-destructive">{launchPrefs.error}</p>
+                )}
+              </>
             )}
           </Panel>
         </SubSection>

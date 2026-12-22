@@ -479,10 +479,10 @@ struct Prefs {
     #[serde(default)]
     version: u32,
     keep_warm: bool,
-    /// Start (minimized) when the operator signs in. Set together with
-    /// `keep_warm` by the one tray switch: autostart without keep-warm still
-    /// quits on close, and keep-warm without autostart does not survive reboot,
-    /// so neither alone is "always on".
+    /// Start (minimized) when the operator signs in (HKCU Run entry). Owned
+    /// independently by Settings > General > Window and the tray's "Start with
+    /// Windows" item; pairs with `keep_warm` for an always-warm launch but does
+    /// not require it.
     #[serde(default)]
     auto_start: bool,
     width: u32,
@@ -780,19 +780,45 @@ fn set_login_item(_enabled: bool) -> Result<(), String> {
     Err("starting at sign-in is not implemented on this platform".to_string())
 }
 
-/// One switch, two prefs: "always on" means start at sign-in AND keep running
-/// when the window closes. Either alone leaves a silent gap. Nothing is written
-/// unless the registry write succeeded.
-fn set_background(state: &AppState, enabled: bool) -> Result<(), String> {
+/// Apply independent launch preferences. `auto_start` must succeed at the
+/// registry before any pref is reported changed; `keep_warm` needs no OS write.
+fn update_launch_prefs(
+    state: &AppState,
+    keep_warm: Option<bool>,
+    auto_start: Option<bool>,
+) -> Result<(), String> {
     let mut prefs = state
         .prefs
         .lock()
         .map_err(|_| "prefs lock poisoned".to_string())?;
-    set_login_item(enabled)?;
-    prefs.auto_start = enabled;
-    prefs.keep_warm = enabled;
+    let next_auto = match auto_start {
+        Some(enabled) => {
+            set_login_item(enabled)?;
+            enabled
+        }
+        None => prefs.auto_start,
+    };
+    prefs.auto_start = next_auto;
+    if let Some(enabled) = keep_warm {
+        prefs.keep_warm = enabled;
+    }
     save_prefs(&state.prefs_file, &prefs);
     Ok(())
+}
+
+fn launch_prefs_json(state: &AppState) -> serde_json::Value {
+    let prefs = state.prefs.lock().ok();
+    serde_json::json!({
+        "keepWarm": prefs.as_ref().map(|p| p.keep_warm).unwrap_or(false),
+        "autoStart": prefs.as_ref().map(|p| p.auto_start).unwrap_or(false),
+    })
+}
+
+/// Push authoritative launch preferences to the app page (which cannot call
+/// app-defined commands from the loopback origin, so it listens for events).
+fn emit_launch_prefs(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let _ = app.emit("be-launch-prefs-state", launch_prefs_json(&state));
 }
 
 /// Kill the whole process tree. `next start` runs as a grandchild (Rust →
@@ -2259,6 +2285,7 @@ fn desktop_info(state: tauri::State<AppState>) -> serde_json::Value {
         "root": state.root.to_string_lossy(),
         "port": app_port(),
         "keepWarm": state.prefs.lock().map(|p| p.keep_warm).unwrap_or(false),
+        "autoStart": state.prefs.lock().map(|p| p.auto_start).unwrap_or(false),
     })
 }
 
@@ -2695,22 +2722,34 @@ fn main() {
 
             // --- tray -------------------------------------------------------------
             let open_item = MenuItem::with_id(&handle, "open", "Open Black Eclipse", true, None::<&str>)?;
-            let background_item = CheckMenuItem::with_id(
+            let keep_warm_item = CheckMenuItem::with_id(
                 &handle,
-                "background",
-                "Run in background (start with Windows, keep running when closed)",
+                "keep-warm",
+                "Keep running when closed (fast launch)",
+                true,
+                prefs.keep_warm,
+                None::<&str>,
+            )?;
+            let auto_start_item = CheckMenuItem::with_id(
+                &handle,
+                "auto-start",
+                "Start with Windows",
                 true,
                 prefs.auto_start,
                 None::<&str>,
             )?;
             let quit_item = MenuItem::with_id(&handle, "quit", "Quit Black Eclipse", true, None::<&str>)?;
             let separator = PredefinedMenuItem::separator(&handle)?;
-            let menu = Menu::with_items(&handle, &[&open_item, &background_item, &separator, &quit_item])?;
+            let menu = Menu::with_items(
+                &handle,
+                &[&open_item, &keep_warm_item, &auto_start_item, &separator, &quit_item],
+            )?;
 
-            // The check item is the source of truth: the platform toggles it on
-            // click, and mirroring our own `!value` could drift from what the
-            // menu shows.
-            let background_switch = background_item.clone();
+            // The check items are the source of truth for the tray click; the
+            // Settings page talks to Rust over `be-launch-prefs`, and Rust pushes
+            // the resulting state back to both the page and these menu items.
+            let keep_warm_switch = keep_warm_item.clone();
+            let auto_start_switch = auto_start_item.clone();
 
             let mut tray = TrayIconBuilder::with_id("main-tray")
                 .tooltip("Black Eclipse")
@@ -2718,17 +2757,29 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, event| match event.id.as_ref() {
                     "open" => show_window(app),
-                    "background" => {
+                    "keep-warm" => {
+                        let state = app.state::<AppState>();
+                        let next = keep_warm_switch.is_checked().unwrap_or(false);
+                        if let Err(err) = update_launch_prefs(&state, Some(next), None) {
+                            log_line(&format!("[shell] keep-warm failed: {err}"));
+                            let _ = keep_warm_switch.set_checked(!next);
+                        } else {
+                            log_line(&format!("[shell] keep-warm = {next}"));
+                            emit_launch_prefs(app);
+                        }
+                    }
+                    "auto-start" => {
                         let state = app.state::<AppState>();
                         // On a read error fall back to "off": closing must quit.
-                        let next = background_switch.is_checked().unwrap_or(false);
-                        if let Err(err) = set_background(&state, next) {
+                        let next = auto_start_switch.is_checked().unwrap_or(false);
+                        if let Err(err) = update_launch_prefs(&state, None, Some(next)) {
                             // The registry write failed: put the switch back so the
-                            // menu never claims a background that will not start.
-                            log_line(&format!("[shell] background mode failed: {err}"));
-                            let _ = background_switch.set_checked(!next);
+                            // menu never claims a launch-at-sign-in that will not happen.
+                            log_line(&format!("[shell] auto-start failed: {err}"));
+                            let _ = auto_start_switch.set_checked(!next);
                         } else {
-                            log_line(&format!("[shell] background mode = {next}"));
+                            log_line(&format!("[shell] auto-start = {next}"));
+                            emit_launch_prefs(app);
                         }
                     }
                     "quit" => {
@@ -2904,6 +2955,44 @@ fn main() {
                         Some("fullscreen") => desktop_toggle_fullscreen(shortcut_app.clone()),
                         Some("devtools") => desktop_devtools(shortcut_app.clone()),
                         _ => {}
+                    }
+                }
+            });
+
+            // --- launch preferences from the app page -----------------------------
+            let prefs_app = handle.clone();
+            let event_keep_warm = keep_warm_item.clone();
+            let event_auto_start = auto_start_item.clone();
+            handle.listen("be-launch-prefs", move |event| {
+                let value = serde_json::from_str::<serde_json::Value>(event.payload())
+                    .unwrap_or_else(|_| serde_json::json!({}));
+                let action = value.get("action").and_then(|v| v.as_str());
+                let keep = value.get("keepWarm").and_then(|v| v.as_bool());
+                let auto = value.get("autoStart").and_then(|v| v.as_bool());
+                if action == Some("get") || (keep.is_none() && auto.is_none()) {
+                    emit_launch_prefs(&prefs_app);
+                    return;
+                }
+                let state = prefs_app.state::<AppState>();
+                match update_launch_prefs(&state, keep, auto) {
+                    Ok(()) => {
+                        let current = launch_prefs_json(&state);
+                        let _ = event_keep_warm.set_checked(
+                            current.get("keepWarm").and_then(|v| v.as_bool()).unwrap_or(false),
+                        );
+                        let _ = event_auto_start.set_checked(
+                            current.get("autoStart").and_then(|v| v.as_bool()).unwrap_or(false),
+                        );
+                        log_line(&format!("[shell] launch prefs = {current}"));
+                        emit_launch_prefs(&prefs_app);
+                    }
+                    Err(err) => {
+                        log_line(&format!("[shell] launch prefs failed: {err}"));
+                        let mut current = launch_prefs_json(&state);
+                        if let Some(obj) = current.as_object_mut() {
+                            obj.insert("error".to_string(), serde_json::Value::String(err));
+                        }
+                        let _ = prefs_app.emit("be-launch-prefs-state", current);
                     }
                 }
             });
