@@ -106,9 +106,22 @@ def fail_orphaned_runs(
             continue  # another environment's run; not ours to reconcile
         now = now_iso()
         if _last_event_type(db, run_id) in APPROVAL_WAIT_EVENTS:
-            status, code, message, event_type = (
-                "failed", INTERRUPTED_CODE, INTERRUPTED_MESSAGE, "run.failed",
-            )
+            if _has_checkpoint(db, run_id):
+                # The approval/clarification row is durable, and a checkpoint
+                # exists BEFORE the tool step: deciding the pending request and
+                # resuming from that checkpoint re-enters the tool without
+                # losing the run. Keep it resumable rather than terminal.
+                status, code, message, event_type = (
+                    "interrupted",
+                    "RUN_AWAITING_APPROVAL",
+                    "the agent runtime restarted while this run was waiting for your "
+                    "decision; decide the pending request and resume the run from its checkpoint",
+                    "run.interrupted",
+                )
+            else:
+                status, code, message, event_type = (
+                    "failed", INTERRUPTED_CODE, INTERRUPTED_MESSAGE, "run.failed",
+                )
         elif _has_checkpoint(db, run_id):
             status, code, message, event_type = (
                 "interrupted",

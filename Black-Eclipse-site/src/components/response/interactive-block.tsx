@@ -584,6 +584,7 @@ export function InteractiveBlock({
             onResize={onResize}
             onReady={() => setReady(true)}
             onError={setRuntimeError}
+            onAsk={onFollowup}
           />
           {loading ? marketOverlay : !ready ? skeleton : null}
         </div>
@@ -669,6 +670,7 @@ export function InteractiveBlock({
           onResize={onResize}
           onReady={() => setReady(true)}
           onError={setRuntimeError}
+          onAsk={onFollowup}
         />
         {loading ? marketOverlay : !ready ? skeleton : null}
       </div>

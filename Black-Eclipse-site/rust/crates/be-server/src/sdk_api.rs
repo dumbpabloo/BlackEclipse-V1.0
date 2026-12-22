@@ -965,7 +965,7 @@ fn default_nav() -> Value {
         .filter_map(|s| s.get("id").and_then(Value::as_str))
         .map(|id| json!({"id": id, "enabled": true}))
         .collect();
-    json!({"sections": sections, "mode": "terminal"})
+    json!({"sections": sections, "mode": "agentic"})
 }
 
 fn normalize_app_nav(raw: &Value) -> Value {
@@ -974,7 +974,7 @@ fn normalize_app_nav(raw: &Value) -> Value {
         .get("mode")
         .and_then(Value::as_str)
         .filter(|m| modes.iter().any(|v| v.as_str() == Some(*m)))
-        .unwrap_or("terminal")
+        .unwrap_or("agentic")
         .to_string();
     let known_ids: Vec<String> = app_nav_sections()
         .iter()
@@ -1233,7 +1233,7 @@ async fn app_route(
         let current = read_app_shell(state).await;
         let current_nav = current.get("nav").cloned().unwrap_or_else(default_nav);
         let sections = patch.get("sections").cloned().unwrap_or_else(|| current_nav.get("sections").cloned().unwrap_or(json!([])));
-        let mode = patch.get("mode").cloned().unwrap_or_else(|| current_nav.get("mode").cloned().unwrap_or(json!("terminal")));
+        let mode = patch.get("mode").cloned().unwrap_or_else(|| current_nav.get("mode").cloned().unwrap_or(json!("agentic")));
         let nav = normalize_app_nav(&json!({"sections": sections, "mode": mode}));
         let revision = current.get("revision").and_then(Value::as_i64).unwrap_or(0) + 1;
         let updated_at = iso_from_ms(now_ms());
@@ -1244,7 +1244,7 @@ async fn app_route(
         let full = json!({"revision": revision, "initialized": true, "updatedAt": updated_at, "nav": nav});
         let _ = nav_sender().send(json!({"type": "nav", "state": full}));
         let enabled_count = full["nav"]["sections"].as_array().map(|a| a.iter().filter(|s| s["enabled"] == true).count()).unwrap_or(0);
-        let nav_mode = full["nav"]["mode"].as_str().unwrap_or("terminal");
+        let nav_mode = full["nav"]["mode"].as_str().unwrap_or("agentic");
         record_audit(state, headers, json!({
             "action": "app.nav_update",
             "summary": "Updated the app navigation",

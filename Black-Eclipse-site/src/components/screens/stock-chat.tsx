@@ -23,6 +23,7 @@ import { turnTextForHarness } from '@/lib/chat/quote';
 import { useChatConversationActions } from '@/lib/chat/use-chat-conversation-actions';
 import { mostRecentConversation, saveConversationsCache } from '@/lib/chat/chat-organization';
 import { useChatOrganization } from '@/lib/chat/use-chat-organization';
+import { setWorkspaceFocus } from '@/lib/ui-engineering/ui-focus';
 import { useConversationPersistence } from '@/lib/chat/use-conversation-persistence';
 import { useMessageQueue } from '@/lib/chat/use-message-queue';
 import { useHydrateBackground } from '@/lib/backgrounds';
@@ -323,6 +324,17 @@ function StockChatContent() {
   useEffect(() => {
     setVisited(prev => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)));
   }, [activeTab]);
+
+  // Publish the current workspace view for the agent's per-run context: the
+  // tab the user is on and, when the chart tab is focused, its symbol. The
+  // store is presentation-only (sanitized again by the runtime).
+  useEffect(() => {
+    if (activeTab === 'chart') {
+      setWorkspaceFocus({ tab: activeTab, symbol: selectedChartSymbol });
+    } else {
+      setWorkspaceFocus({ tab: activeTab });
+    }
+  }, [activeTab, selectedChartSymbol]);
 
   useEffect(() => {
     setNavHistory((prev) => recordVisit(prev, activeTab));
@@ -790,27 +802,49 @@ function StockChatContent() {
   };
 
   // One harness turn per conversation; history is read from the ref post-await.
-  const runAgent = async (chatId: string, userText: string, userMsg: Message) => {
+  const runAgent = async (
+    chatId: string,
+    userText: string,
+    userMsg: Message,
+    opts?: {
+      resumeRunId?: string;
+      placeholderId?: string;
+      history?: { role: 'user' | 'assistant'; content: string }[];
+    },
+  ) => {
     // The manager owns duplicate protection per conversation; a second run for
     // the same chat is a no-op there. Different chats may run together.
     const existing = conversationsRef.current.find((c) => c.id === chatId)?.messages ?? [userMsg];
     // Drop empty turns (cancelled/failed replies persist as ""). They carry no
     // context for the model and the front door would otherwise reject the run.
-    const history: { role: 'user' | 'assistant'; content: string }[] = existing
+    const history: { role: 'user' | 'assistant'; content: string }[] = opts?.history ?? existing
       .slice(0, -1)
       .filter((m) => m.content.trim().length > 0 || m.quote)
       .map((m) => ({ role: m.role, content: turnTextForHarness(m) }));
 
-    // A placeholder assistant turn; the shared run hook fills its fields.
-    const placeholderId = (Date.now() + 1).toString();
+    // A placeholder assistant turn; the shared run hook fills its fields. A
+    // resumed run reuses the interrupted message instead of appending a second
+    // copy of the turn.
+    const placeholderId = opts?.placeholderId ?? (Date.now() + 1).toString();
     const startedAt = Date.now();
-    appendAssistantReply(chatId, {
-      id: placeholderId,
-      role: 'assistant',
-      content: '',
-      status: 'queued',
-      activities: [],
-    });
+    if (opts?.placeholderId) {
+      replaceAssistantReply(chatId, placeholderId, {
+        id: placeholderId,
+        role: 'assistant',
+        content: '',
+        status: 'queued',
+        activities: [],
+        runId: opts.resumeRunId,
+      }, false);
+    } else {
+      appendAssistantReply(chatId, {
+        id: placeholderId,
+        role: 'assistant',
+        content: '',
+        status: 'queued',
+        activities: [],
+      });
+    }
 
     // Per-run sink: writes into THIS conversation even if the user switched.
     // Persistence while a turn streams is throttled but NOT held back to the
@@ -872,6 +906,7 @@ function StockChatContent() {
         quantMode: getQuantMode(chatId),
         choicesMode: getChoicesMode(chatId),
         yoloMode: getYoloMode(chatId),
+        resumeRunId: opts?.resumeRunId,
         onTurn,
       });
       applyCommandUi(finalTurn.ui);
@@ -895,6 +930,58 @@ function StockChatContent() {
       saveConversations(conversationsRef.current);
     }
   };
+
+  /**
+   * Resume an interrupted run from its latest durable checkpoint. Called when a
+   * pending approval/clarification card is decided after the runtime restarted
+   * (the decision route answers `resumeRequired`). The chat shell reuses the
+   * existing user prompt + interrupted assistant message, so the resumed run
+   * fills the same turn instead of appending a duplicate.
+   */
+  const resumeRunById = (runId: string, preferredChatId?: string) => {
+    const convs = conversationsRef.current;
+    let chat = preferredChatId ? convs.find((c) => c.id === preferredChatId) : undefined;
+    if (!chat || !chat.messages.some((m) => m.runId === runId)) {
+      chat = convs.find((c) => c.messages.some((m) => m.runId === runId));
+    }
+    if (!chat) return;
+    const msgs = chat.messages;
+    const assistantIdx = msgs.findIndex((m) => m.runId === runId);
+    if (assistantIdx < 1) return;
+    let userIdx = -1;
+    for (let i = assistantIdx - 1; i >= 0; i -= 1) {
+      if (msgs[i].role === 'user') {
+        userIdx = i;
+        break;
+      }
+    }
+    if (userIdx < 0) return;
+    const userMsg = msgs[userIdx];
+    const assistantMsg = msgs[assistantIdx];
+    const history = msgs
+      .slice(0, userIdx)
+      .filter((m) => m.content.trim().length > 0 || m.quote)
+      .map((m) => ({ role: m.role, content: turnTextForHarness(m) }));
+    setActiveTab('chat');
+    handleSelectConversation(chat.id);
+    void runAgent(chat.id, userMsg.content, userMsg, {
+      resumeRunId: runId,
+      placeholderId: assistantMsg.id,
+      history,
+    });
+  };
+  const resumeRunRef = useRef(resumeRunById);
+  resumeRunRef.current = resumeRunById;
+  useEffect(() => {
+    const onResume = (event: Event) => {
+      const detail = (event as CustomEvent<{ runId?: string; chatId?: string }>).detail;
+      if (typeof detail?.runId === 'string' && detail.runId) {
+        resumeRunRef.current(detail.runId, detail.chatId);
+      }
+    };
+    window.addEventListener('be:resume-run', onResume);
+    return () => window.removeEventListener('be:resume-run', onResume);
+  }, []);
 
   // Delegate `@`-mentioned turns to the real bots/rooms over the SAME runtime
   // path as the Bots workspace (no second agent loop, nothing fabricated). The

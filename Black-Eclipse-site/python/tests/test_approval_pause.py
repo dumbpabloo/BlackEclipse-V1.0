@@ -89,7 +89,34 @@ def test_decide_wakes_a_waiting_run(approvals):
 def test_notify_decision_without_waiter_is_a_noop(approvals):
     # Must never raise for an id nobody is waiting on (the decide route calls it
     # on every decision, including the deny-and-retry path).
-    notify_decision("mcpappr_does_not_exist")
+    assert notify_decision("mcpappr_does_not_exist") is False
+
+
+def test_wait_for_decision_returns_a_previously_committed_decision(approvals):
+    """A resumed run re-enters the wait AFTER the decision was recorded.
+
+    The old gate waited for an event that would never fire and timed out; the
+    durable row must satisfy the wait immediately so a restart + decision can
+    resume from the checkpoint.
+    """
+    pending = approvals.request(
+        server_id="srv", tool="t", eclipse_tool="mcp__srv__t",
+        effect="write", args={}, run_id="run_x",
+    )
+    decided = approvals.decide(pending["id"], approve=True)
+    assert decided is not None and decided["status"] == APPROVED
+    assert approvals.has_waiter(pending["id"]) is False
+    result = asyncio.run(approvals.wait_for_decision(pending["id"], timeout_s=1))
+    assert result is not None and result["status"] == APPROVED
+
+
+def test_answered_clarification_satisfies_a_resumed_wait(approvals):
+    pending = approvals.request_clarification(
+        question="Which market?", options=["US", "EU"], run_id="run_x",
+    )
+    approvals.answer_clarification(pending["id"], answer="EU")
+    result = asyncio.run(approvals.wait_for_decision(pending["id"], timeout_s=1))
+    assert result is not None and result["answer"] == "EU"
 
 
 # ── the MCP authorizer pause path ───────────────────────────────────────────

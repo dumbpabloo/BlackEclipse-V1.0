@@ -163,7 +163,7 @@ switcher) is its own top-level workspace. Unlike Bots, it does **not** replace
 the sidebar with a custom panel: the left sidebar uses the **standard nav list
 filtered to graph sections** (**Overview**, Tables, plus the shared ChatBot
 item), so the shell looks and behaves like every other page. A fresh shell still
-boots in **Terminal**; a tab that chose Workflows keeps it for that session.
+boots in **Agentic**; a tab that chose Workflows keeps it for that session.
 
 **Overview is the one Graph-mode page** (`overview` AppTab). There is no separate
 `graph-studio` nav item: Overview hosts the whole workspace — the workflow

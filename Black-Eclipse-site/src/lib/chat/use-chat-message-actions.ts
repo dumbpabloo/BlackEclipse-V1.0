@@ -11,6 +11,12 @@ import type { Conversation } from './chat-organization';
 import type { Message, ShellRun } from '@/types/chat';
 import { turnTextForHarness } from './quote';
 import { buildShellFailureTurn, buildShellTurn } from './shell';
+import { sendMessageFeedback } from '@/lib/harness/clients/feedback-browser';
+
+export interface FeedbackDetail {
+  reason?: string;
+  comment?: string;
+}
 
 export interface ChatMessageActionsOptions {
   conversationsRef: { current: Conversation[] };
@@ -24,7 +30,7 @@ export interface ChatMessageActionsOptions {
 }
 
 export interface ChatMessageActions {
-  feedback: (id: string, feedback: 'up' | 'down') => void;
+  feedback: (id: string, feedback: 'up' | 'down', detail?: FeedbackDetail) => void;
   retry: (assistantId: string) => void;
   edit: (id: string, content: string) => void;
   resend: (id: string) => void;
@@ -40,25 +46,59 @@ export function useChatMessageActions(options: ChatMessageActionsOptions): ChatM
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
-  /** Record a user's rating on an assistant turn. */
-  const feedback = useCallback((id: string, value: 'up' | 'down') => {
+  /**
+   * Record a user's explicit rating on an assistant turn. The transcript keeps
+   * the optimistic choice; the same signal is posted to the evolution feedback
+   * store (agent-memory.db) so the evaluation / prompt-lab loop can use it.
+   */
+  const feedback = useCallback((id: string, value: 'up' | 'down', detail?: FeedbackDetail) => {
     const { conversationsRef, activeConversationIdRef, save, setMessages } = optionsRef.current;
     const chatId = activeConversationIdRef.current;
     if (!chatId) return;
+    let nextRating: 'up' | 'down' | undefined;
+    let rated: Message | undefined;
+    let prompt = '';
     const updated = conversationsRef.current.map((conversation) => {
       if (conversation.id !== chatId) return conversation;
       return {
         ...conversation,
-        messages: conversation.messages.map((message) =>
-          message.id === id
-            ? { ...message, feedback: message.feedback === value ? undefined : value }
-            : message,
-        ),
+        messages: conversation.messages.map((message, index) => {
+          if (message.id !== id) return message;
+          rated = message;
+          nextRating = message.feedback === value ? undefined : value;
+          if (nextRating) {
+            for (let i = index - 1; i >= 0; i -= 1) {
+              if (conversation.messages[i]?.role === 'user') {
+                prompt = conversation.messages[i].content;
+                break;
+              }
+            }
+          }
+          return {
+            ...message,
+            feedback: nextRating,
+            feedbackReason: nextRating ? detail?.reason : undefined,
+            feedbackComment: nextRating ? detail?.comment : undefined,
+          };
+        }),
       };
     });
     save(updated);
     const chat = updated.find((conversation) => conversation.id === chatId);
     if (chat) setMessages(chat.messages);
+    if (!rated) return;
+    void sendMessageFeedback({
+      messageId: id,
+      chatId,
+      runId: rated.runId,
+      rating: nextRating ?? null,
+      reason: nextRating ? detail?.reason : undefined,
+      comment: nextRating ? detail?.comment : undefined,
+      prompt: prompt.slice(0, 4000),
+      response: (rated.content ?? '').slice(0, 4000),
+    }).catch(() => {
+      /* feedback persistence is best-effort; the transcript copy remains */
+    });
   }, []);
 
   /**

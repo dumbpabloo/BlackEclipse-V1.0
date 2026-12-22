@@ -221,6 +221,10 @@ export interface Message {
   error?: TurnError;
   /** User rating on an assistant turn, if given. Persisted with the message. */
   feedback?: 'up' | 'down';
+  /** Optional quick reason for a thumbs-down (also stored on the backend). */
+  feedbackReason?: string;
+  /** Optional operator comment accompanying a rating. */
+  feedbackComment?: string;
   /**
    * Wall-clock time the turn took, from send to settled (ms). Computed
    * client-side by the run owners; absent on user turns and legacy rows.
