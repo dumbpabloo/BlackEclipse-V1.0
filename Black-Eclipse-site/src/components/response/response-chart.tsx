@@ -32,6 +32,7 @@ import { chartSpecWarning } from '@/lib/response/chart-capabilities';
 import { fetchMlFigure, fetchQuantFigure, hydrateChartBlock } from '@/lib/response/chart-data';
 import { registerChartArtifact, unregisterChart } from '@/lib/response/chart-registry';
 import { Code, Loader2, Maximize2, Minimize2, X } from '@/lib/icons';
+import { useThemeStore } from '@/lib/theme/store';
 import { generateChartSource } from '@/lib/harness/clients/notebook-client';
 import { NotebookCellView } from '@/components/chat/notebook-cell';
 import { useNotebook } from '@/components/chat/notebook-provider';
@@ -86,6 +87,11 @@ export function ResponseChart({ block, height = 260, className, focusable = true
   /** Bumped by "Try again"; re-runs the render effect. */
   const [retryNonce, setRetryNonce] = useState(0);
   const notebook = useNotebook();
+  // Match the engine's authored figure + fallback picture to the live Eclipse
+  // scheme (dark / light preset or theme preview) instead of always drawing a
+  // dark chart on a light app.
+  const activeTheme = useThemeStore((s) => s.previewTheme ?? s.theme);
+  const chartTheme = activeTheme.scheme === 'light' ? 'eclipse-light' : 'eclipse-dark';
 
   // The block is a fresh object on every render in most callers, so the work is
   // keyed on its CONTENT, not its identity.
@@ -121,7 +127,7 @@ export function ResponseChart({ block, height = 260, className, focusable = true
           } else {
             const hydrated = await hydrateChartBlock(block);
             if (cancelled) return;
-            plan = chartBlockToSpec(hydrated, { theme: 'eclipse-dark', width: 1000, height: 560 });
+            plan = chartBlockToSpec(hydrated, { theme: chartTheme, width: 1000, height: 560 });
           }
           if (!plan) {
             setState({ status: 'empty', message: 'No data series available to chart.' });
@@ -173,7 +179,7 @@ export function ResponseChart({ block, height = 260, className, focusable = true
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blockKey, retryNonce]);
+  }, [blockKey, retryNonce, chartTheme]);
 
   useEffect(() => {
     if (!chartId) return;

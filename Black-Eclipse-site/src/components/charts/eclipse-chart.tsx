@@ -12,6 +12,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ECharts, EChartsOption } from 'echarts';
 import { RotateCcw, Sparkles } from '@/lib/icons';
 import { cn } from '@/lib/utils';
+import { useChartPalette } from '@/lib/chart-palette-store';
+import { useThemeStore } from '@/lib/theme/store';
+import {
+  buildEclipseChartTheme,
+  DEFAULT_ECLIPSE_CHART_THEME,
+  type EclipseChartTheme,
+} from './eclipse-chart-theme';
 import { buildMlChartOption, type MlChartKind } from './ml-chart-options';
 import { buildQuantChartOption, type QuantChartKind } from './quant-chart-options';
 
@@ -107,7 +114,7 @@ export interface EclipseChartProps {
   className?: string;
 }
 
-const PALETTE = [
+const PALETTE_FALLBACK = [
   '#38bdf8',
   '#a78bfa',
   '#34d399',
@@ -115,6 +122,10 @@ const PALETTE = [
   '#f472b6',
   '#fb7185',
 ];
+
+const DEFAULT_SERIES = DEFAULT_ECLIPSE_CHART_THEME.series.length
+  ? DEFAULT_ECLIPSE_CHART_THEME.series
+  : PALETTE_FALLBACK;
 
 function computeSma(values: Array<number | null>, window: number): Array<number | null> {
   const w = Math.max(2, Math.round(window));
@@ -143,6 +154,7 @@ export function applyChartControls(
   seriesList: EclipseChartSeries[],
   controls: ChartControl[] = [],
   values: Record<string, number | boolean> = {},
+  smaColor = '#fbbf24',
 ): {
   series: EclipseChartSeries[];
   threshold?: number;
@@ -187,7 +199,7 @@ export function applyChartControls(
       transformed.push({
         name: `${primary.name} SMA(${Math.round(smaWindow)})`,
         data: computeSma(numeric, smaWindow),
-        color: '#fbbf24',
+        color: smaColor,
       });
     }
   }
@@ -198,6 +210,7 @@ export function applyChartControls(
 export function buildEclipseChartOption(
   props: EclipseChartProps,
   controlValues?: Record<string, number | boolean>,
+  chartTheme: EclipseChartTheme = DEFAULT_ECLIPSE_CHART_THEME,
 ): EChartsOption {
   const kind = props.chartType ?? 'line';
   const categories = props.categories ?? [];
@@ -209,7 +222,14 @@ export function buildEclipseChartOption(
     normalize,
     topK,
     minAbsR,
-  } = applyChartControls(rawSeries, props.controls, controlValues);
+  } = applyChartControls(
+    rawSeries,
+    props.controls,
+    controlValues,
+    chartTheme.series[3] ?? chartTheme.primary,
+  );
+  const seriesColor = (color: string | undefined, idx: number) =>
+    color ?? chartTheme.series[idx % chartTheme.series.length] ?? DEFAULT_SERIES[idx % DEFAULT_SERIES.length];
 
   if (ML_KINDS.has(kind)) {
     return buildMlChartOption(kind as MlChartKind, props, seriesList, {
@@ -217,7 +237,7 @@ export function buildEclipseChartOption(
       logScale,
       normalize,
       topK,
-    });
+    }, chartTheme);
   }
 
   if (QUANT_KINDS.has(kind)) {
@@ -225,7 +245,7 @@ export function buildEclipseChartOption(
       threshold,
       logScale,
       minAbsR,
-    });
+    }, chartTheme);
   }
 
   if (kind === 'pie') {
@@ -239,21 +259,21 @@ export function buildEclipseChartOption(
     });
     return {
       backgroundColor: 'transparent',
-      color: PALETTE,
+      color: chartTheme.series,
       tooltip: {
         trigger: 'item',
-        backgroundColor: 'rgba(15, 18, 25, 0.92)',
-        borderColor: 'rgba(255,255,255,0.12)',
-        textStyle: { color: '#e5e7eb', fontSize: 12 },
+        backgroundColor: chartTheme.tooltipBg,
+        borderColor: chartTheme.tooltipBorder,
+        textStyle: { color: chartTheme.tooltipText, fontSize: 12 },
       },
-      legend: { bottom: 0, textStyle: { color: 'rgba(229,231,235,0.75)', fontSize: 11 } },
+      legend: { bottom: 0, textStyle: { color: chartTheme.mutedText, fontSize: 11 } },
       series: [
         {
           name: first?.name ?? props.title ?? 'Distribution',
           type: 'pie',
           radius: ['42%', '70%'],
           center: ['50%', '45%'],
-          itemStyle: { borderRadius: 6, borderColor: 'rgba(10,12,18,0.8)', borderWidth: 2 },
+          itemStyle: { borderRadius: 6, borderColor: chartTheme.surface, borderWidth: 2 },
           label: { show: false },
           data: pieData,
         },
@@ -267,20 +287,20 @@ export function buildEclipseChartOption(
       backgroundColor: 'transparent',
       tooltip: {
         position: 'top',
-        backgroundColor: 'rgba(15, 18, 25, 0.92)',
-        borderColor: 'rgba(255,255,255,0.12)',
-        textStyle: { color: '#e5e7eb', fontSize: 12 },
+        backgroundColor: chartTheme.tooltipBg,
+        borderColor: chartTheme.tooltipBorder,
+        textStyle: { color: chartTheme.tooltipText, fontSize: 12 },
       },
       grid: { top: 16, right: 20, bottom: 40, left: 60, containLabel: true },
       xAxis: {
         type: 'category',
         data: categories,
-        axisLabel: { color: 'rgba(229,231,235,0.7)', fontSize: 11 },
+        axisLabel: { color: chartTheme.axisDim, fontSize: 11 },
       },
       yAxis: {
         type: 'category',
         data: props.yCategories ?? categories,
-        axisLabel: { color: 'rgba(229,231,235,0.7)', fontSize: 11 },
+        axisLabel: { color: chartTheme.axisDim, fontSize: 11 },
       },
       visualMap: {
         min: -1,
@@ -289,15 +309,15 @@ export function buildEclipseChartOption(
         orient: 'horizontal',
         left: 'center',
         bottom: 0,
-        textStyle: { color: 'rgba(229,231,235,0.65)', fontSize: 10 },
-        inRange: { color: ['#fb7185', '#1e293b', '#34d399'] },
+        textStyle: { color: chartTheme.mutedText, fontSize: 10 },
+        inRange: { color: chartTheme.heatmap },
       },
       series: [
         {
           name: first?.name ?? 'Matrix',
           type: 'heatmap',
           data: (first?.data ?? []) as Array<[number, number, number]>,
-          label: { show: true, color: '#e5e7eb', fontSize: 10 },
+          label: { show: true, color: chartTheme.text, fontSize: 10 },
         },
       ],
     };
@@ -308,14 +328,14 @@ export function buildEclipseChartOption(
   const enableZoom = !isScatter && categories.length > 10;
 
   const echartsSeries = seriesList.map((s, idx) => {
-    const color = s.color ?? PALETTE[idx % PALETTE.length];
+    const color = seriesColor(s.color, idx);
     const markLine =
       idx === 0 && threshold !== undefined
         ? {
             silent: true,
             symbol: 'none',
-            lineStyle: { color: '#fbbf24', type: 'dashed' as const, width: 1.5 },
-            label: { color: '#fbbf24', formatter: `${threshold}${props.unit ?? ''}` },
+            lineStyle: { color: chartTheme.series[3] ?? chartTheme.primary, type: 'dashed' as const, width: 1.5 },
+            label: { color: chartTheme.series[3] ?? chartTheme.primary, formatter: `${threshold}${props.unit ?? ''}` },
             data: [{ yAxis: threshold }],
           }
         : undefined;
@@ -326,10 +346,10 @@ export function buildEclipseChartOption(
         type: 'candlestick' as const,
         data: s.data as Array<[number, number, number, number]>,
         itemStyle: {
-          color: '#34d399',
-          color0: '#fb7185',
-          borderColor: '#34d399',
-          borderColor0: '#fb7185',
+          color: chartTheme.up,
+          color0: chartTheme.down,
+          borderColor: chartTheme.up,
+          borderColor0: chartTheme.down,
         },
         markLine,
       };
@@ -371,7 +391,7 @@ export function buildEclipseChartOption(
 
   return {
     backgroundColor: 'transparent',
-    color: PALETTE,
+    color: chartTheme.series,
     animationDuration: 220,
     grid: {
       top: 20,
@@ -382,19 +402,19 @@ export function buildEclipseChartOption(
     },
     tooltip: {
       trigger: isScatter ? 'item' : 'axis',
-      backgroundColor: 'rgba(15, 18, 25, 0.92)',
-      borderColor: 'rgba(255,255,255,0.12)',
-      textStyle: { color: '#e5e7eb', fontSize: 12 },
+      backgroundColor: chartTheme.tooltipBg,
+      borderColor: chartTheme.tooltipBorder,
+      textStyle: { color: chartTheme.tooltipText, fontSize: 12 },
       axisPointer: {
         type: isCandlestick ? 'cross' : 'line',
-        lineStyle: { color: 'rgba(255,255,255,0.2)' },
+        lineStyle: { color: chartTheme.border },
       },
     },
     legend:
       seriesList.length > 1
         ? {
             bottom: enableZoom ? 28 : 0,
-            textStyle: { color: 'rgba(229,231,235,0.75)', fontSize: 11 },
+            textStyle: { color: chartTheme.mutedText, fontSize: 11 },
           }
         : undefined,
     dataZoom: enableZoom
@@ -404,31 +424,31 @@ export function buildEclipseChartOption(
             type: 'slider',
             height: 16,
             bottom: 4,
-            borderColor: 'rgba(255,255,255,0.12)',
-            fillerColor: 'rgba(56, 189, 248, 0.18)',
-            handleStyle: { color: '#38bdf8' },
-            textStyle: { color: 'rgba(229,231,235,0.55)', fontSize: 10 },
+            borderColor: chartTheme.border,
+            fillerColor: chartTheme.selection,
+            handleStyle: { color: chartTheme.primary },
+            textStyle: { color: chartTheme.mutedText, fontSize: 10 },
           },
         ]
       : undefined,
     xAxis: isScatter
       ? {
           type: 'value',
-          splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
-          axisLabel: { color: 'rgba(229,231,235,0.6)', fontSize: 11 },
+          splitLine: { lineStyle: { color: chartTheme.grid } },
+          axisLabel: { color: chartTheme.axisDim, fontSize: 11 },
         }
       : {
           type: 'category',
           data: categories,
-          axisLine: { lineStyle: { color: 'rgba(255,255,255,0.12)' } },
-          axisLabel: { color: 'rgba(229,231,235,0.6)', fontSize: 11 },
+          axisLine: { lineStyle: { color: chartTheme.border } },
+          axisLabel: { color: chartTheme.axisDim, fontSize: 11 },
         },
     yAxis: {
       type: logScale ? 'log' : 'value',
       scale: isCandlestick || logScale,
-      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
+      splitLine: { lineStyle: { color: chartTheme.grid } },
       axisLabel: {
-        color: 'rgba(229,231,235,0.6)',
+        color: chartTheme.axisDim,
         fontSize: 11,
         formatter: props.unit ? `{value}${props.unit}` : undefined,
       },
@@ -449,7 +469,16 @@ export function EclipseChart(props: EclipseChartProps) {
   }, [controls]);
 
   const [values, setValues] = useState<Record<string, number | boolean>>(initialValues);
-  const option = useMemo(() => buildEclipseChartOption(props, values), [props, values]);
+  const activeTheme = useThemeStore((s) => s.previewTheme ?? s.theme);
+  const chartPalette = useChartPalette();
+  const chartTheme = useMemo(
+    () => buildEclipseChartTheme(activeTheme, chartPalette),
+    [activeTheme, chartPalette],
+  );
+  const option = useMemo(
+    () => buildEclipseChartOption(props, values, chartTheme),
+    [props, values, chartTheme],
+  );
 
   useEffect(() => {
     let disposed = false;
@@ -492,7 +521,7 @@ export function EclipseChart(props: EclipseChartProps) {
       <div ref={containerRef} className="w-full" style={{ height }} />
 
       {controls.length > 0 && (
-        <div className="mt-3 flex flex-col gap-2.5 border-t border-white/10 pt-3">
+        <div className="mt-3 flex flex-col gap-2.5 border-t border-border/50 pt-3">
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {controls.map((ctrl) => {
               const current = values[ctrl.id] ?? ctrl.defaultValue;
@@ -500,7 +529,7 @@ export function EclipseChart(props: EclipseChartProps) {
                 return (
                   <label
                     key={ctrl.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs cursor-pointer"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border/50 bg-accent/20 px-2.5 py-1.5 text-xs cursor-pointer"
                   >
                     <span className="text-muted-foreground">{ctrl.label}</span>
                     <input
@@ -517,7 +546,7 @@ export function EclipseChart(props: EclipseChartProps) {
               return (
                 <div
                   key={ctrl.id}
-                  className="flex flex-col gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5"
+                  className="flex flex-col gap-1 rounded-lg border border-border/50 bg-accent/20 px-2.5 py-1.5"
                 >
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-muted-foreground">{ctrl.label}</span>
@@ -546,7 +575,7 @@ export function EclipseChart(props: EclipseChartProps) {
             <button
               type="button"
               onClick={() => setValues(initialValues)}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-border/50 bg-accent/20 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
             >
               <RotateCcw size={11} />
               <span>Reset</span>

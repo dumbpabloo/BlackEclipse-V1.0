@@ -5,6 +5,7 @@
 
 import type { EChartsOption } from 'echarts';
 import type { EclipseChartProps, EclipseChartSeries } from './eclipse-chart';
+import { DEFAULT_ECLIPSE_CHART_THEME, type EclipseChartTheme } from './eclipse-chart-theme';
 
 export type MlChartKind =
   | 'roc_curve'
@@ -20,17 +21,6 @@ export type MlChartKind =
   | 'box_plot'
   | 'qq_plot';
 
-const PALETTE = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#f472b6', '#fb7185'];
-
-const BASE_TOOLTIP = {
-  backgroundColor: 'rgba(15, 18, 25, 0.92)',
-  borderColor: 'rgba(255,255,255,0.12)',
-  textStyle: { color: '#e5e7eb', fontSize: 12 },
-};
-
-const AXIS_LABEL = { color: 'rgba(229,231,235,0.65)', fontSize: 11 };
-const SPLIT_LINE = { lineStyle: { color: 'rgba(255,255,255,0.06)' } };
-
 export interface MlControlState {
   threshold?: number;
   logScale: boolean;
@@ -43,8 +33,17 @@ export function buildMlChartOption(
   props: EclipseChartProps,
   seriesList: EclipseChartSeries[],
   ctrl: MlControlState,
+  theme: EclipseChartTheme = DEFAULT_ECLIPSE_CHART_THEME,
 ): EChartsOption {
   const categories = props.categories ?? [];
+  const PALETTE = theme.series;
+  const BASE_TOOLTIP = {
+    backgroundColor: theme.tooltipBg,
+    borderColor: theme.tooltipBorder,
+    textStyle: { color: theme.tooltipText, fontSize: 12 },
+  };
+  const AXIS_LABEL = { color: theme.axisDim, fontSize: 11 };
+  const SPLIT_LINE = { lineStyle: { color: theme.grid } };
 
   if (kind === 'confusion_matrix') {
     const raw = (seriesList[0]?.data ?? []) as Array<[number, number, number]>;
@@ -78,7 +77,7 @@ export function buildMlChartOption(
         left: 'center',
         bottom: 0,
         textStyle: AXIS_LABEL,
-        inRange: { color: ['#0f172a', '#0284c7', '#38bdf8'] },
+        inRange: { color: theme.heatmap },
       },
       series: [
         {
@@ -87,7 +86,7 @@ export function buildMlChartOption(
           data,
           label: {
             show: true,
-            color: '#f8fafc',
+            color: theme.text,
             fontSize: 11,
             formatter: ctrl.normalize ? '{@[2]}%' : '{@[2]}',
           },
@@ -120,7 +119,7 @@ export function buildMlChartOption(
           data: ordered.map((p) => ({
             value: p.value,
             itemStyle: {
-              color: p.value >= 0 ? '#34d399' : '#fb7185',
+              color: p.value >= 0 ? theme.up : theme.down,
               borderRadius: p.value >= 0 ? [0, 4, 4, 0] : [4, 0, 0, 4],
             },
           })),
@@ -153,7 +152,7 @@ export function buildMlChartOption(
       type: 'line' as const,
       silent: true,
       showSymbol: false,
-      lineStyle: { color: 'rgba(255,255,255,0.28)', type: 'dashed' as const, width: 1.5 },
+      lineStyle: { color: theme.reference, type: 'dashed' as const, width: 1.5 },
       data: isRocOrCal || kind === 'lift_gain' ? [[0, 0], [1, 1]] : [[0, 0.5], [1, 0.5]],
     };
 
@@ -220,7 +219,7 @@ export function buildMlChartOption(
           type: 'line' as const,
           silent: true,
           showSymbol: false,
-          lineStyle: { color: 'rgba(251, 191, 36, 0.55)', type: 'dashed' as const, width: 1.5 },
+          lineStyle: { color: theme.reference, type: 'dashed' as const, width: 1.5 },
           data: [[minX, minX], [maxX, maxX]],
         },
       ],
@@ -242,7 +241,7 @@ export function buildMlChartOption(
         name: s.name,
         type: 'boxplot' as const,
         itemStyle: {
-          color: 'rgba(56, 189, 248, 0.2)',
+          color: theme.selection,
           borderColor: s.color ?? PALETTE[idx % PALETTE.length],
           borderWidth: 1.5,
         },
@@ -277,7 +276,7 @@ export function buildMlChartOption(
       ? {
           silent: true,
           symbol: 'none',
-          lineStyle: { color: '#fbbf24', type: 'dashed' as const, width: 1.5 },
+          lineStyle: { color: theme.series[3] ?? theme.primary, type: 'dashed' as const, width: 1.5 },
           data: [{ xAxis: String(ctrl.threshold) }],
         }
       : undefined;

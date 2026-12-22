@@ -65,7 +65,7 @@ export function ControlsBlock({ block, onFollowup }: ControlsBlockProps) {
   };
 
   return (
-    <div className="w-full rounded-xl border border-white/10 bg-accent/10 p-3">
+    <div className="w-full rounded-xl border border-border/40 bg-accent/10 p-3">
       {block.title && <h4 className="mb-1 text-sm font-semibold text-foreground">{block.title}</h4>}
       {block.description && <p className="mb-2 text-[12px] text-muted-foreground">{block.description}</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

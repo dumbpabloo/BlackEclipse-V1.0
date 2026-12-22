@@ -265,7 +265,14 @@ export function ChatDock({
   // One place the turn lifecycle lives (shared with the ChatBot tab). The run
   // manager owns the stream; this dock supplies a per-run sink so a background
   // conversation can never write into the dock's transcript.
-  const agentRun = useAgentRun({ chatId: dockSessionId });
+  // A reload/switch reattaches the dock's live run; this ref is filled once the
+  // transcript refs below exist so the persisted placeholder receives the
+  // reattached turn (output, error, or Stopped) instead of spinning forever.
+  const dockTurnSinkRef = useRef<(turn: AssistantTurn) => void>(() => undefined);
+  const agentRun = useAgentRun({
+    chatId: dockSessionId,
+    onTurn: (turn) => dockTurnSinkRef.current(turn),
+  });
   useEffect(() => { setBusy(agentRun.active); }, [agentRun.active]);
 
   // The dock floats over the page, so on a long screen it can sit on top of the
@@ -485,6 +492,54 @@ export function ChatDock({
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
 
+  dockTurnSinkRef.current = (turn) => {
+    const list = messagesRef.current;
+    let idx = turn.runId
+      ? list.findIndex((m) => m.role === 'assistant' && m.runId === turn.runId)
+      : -1;
+    if (idx === -1) {
+      for (let i = list.length - 1; i >= 0; i -= 1) {
+        const m = list[i];
+        if (
+          m.role === 'assistant' &&
+          m.status != null &&
+          m.status !== 'completed' &&
+          m.status !== 'error' &&
+          m.status !== 'cancelled' &&
+          !m.content.trim()
+        ) {
+          idx = i;
+          break;
+        }
+      }
+    }
+    if (idx === -1) return;
+    const next = list.map((m, i) =>
+      i === idx
+        ? {
+            ...m,
+            content: turnText(turn),
+            status: turn.status,
+            statusNote: turn.statusNote,
+            activities: turn.activities,
+            delegations: turn.delegations,
+            changes: turn.changes,
+            error: turn.error,
+            runId: turn.runId ?? m.runId,
+            pendingApproval: turn.pendingApproval,
+            pendingClarification: turn.pendingClarification,
+            uiToolCalls: turn.uiToolCalls,
+            uiActivities: turn.uiActivities,
+            uiSharedState: turn.uiSharedState,
+            uiSuggestions: turn.uiSuggestions,
+          }
+        : m,
+    );
+    messagesRef.current = next;
+    setMessages(next);
+    if (turn.done) saveMessages(next);
+  };
+
   const append = useCallback((next: Message[]) => {
     // Keep the ref in lockstep synchronously: a send/retry reads it immediately
     // after writing, before React re-renders.
@@ -554,6 +609,10 @@ export function ChatDock({
               capability: turn.capability,
               capabilityBuild: turn.capabilityBuild,
               responsePlan: turn.responsePlan,
+              uiToolCalls: turn.uiToolCalls,
+              uiActivities: turn.uiActivities,
+              uiSharedState: turn.uiSharedState,
+              uiSuggestions: turn.uiSuggestions,
               runId: turn.runId,
               model: turn.model,
               pendingApproval: turn.pendingApproval,

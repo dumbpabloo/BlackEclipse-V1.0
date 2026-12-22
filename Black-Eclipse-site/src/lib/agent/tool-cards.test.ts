@@ -76,6 +76,25 @@ describe('isDisplayableToolCard', () => {
     expect(card && isDisplayableToolCard(card)).toBe(false);
   });
 
+  it('hides unavailable cards and broker diagnostic dumps', () => {
+    const unavailable = coerceToolCard(valid({ status: 'unavailable' }));
+    expect(unavailable && isDisplayableToolCard(unavailable)).toBe(false);
+    const diagnostic = coerceToolCard(valid({
+      title: 'Quote',
+      symbol: '',
+      status: 'ok',
+      fields: [
+        { label: 'available', value: 'false' },
+        { label: 'connectionId', value: 'brk_1c145f8ba0cf' },
+        { label: 'kind', value: 'mt5' },
+        { label: 'mode', value: 'demo' },
+      ],
+    }));
+    expect(diagnostic && isDisplayableToolCard(diagnostic)).toBe(false);
+    const symbolLessQuote = coerceToolCard(valid({ symbol: '', title: 'Quote' }));
+    expect(symbolLessQuote && isDisplayableToolCard(symbolLessQuote)).toBe(false);
+  });
+
   it('keeps the typed data cards', () => {
     for (const kind of ['quote', 'price_history', 'screener', 'options_chain', 'sec_filing', 'web_search']) {
       const card = coerceToolCard(valid({ kind }));

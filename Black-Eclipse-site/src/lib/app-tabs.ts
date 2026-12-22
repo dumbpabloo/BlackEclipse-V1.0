@@ -19,7 +19,6 @@ export const APP_TABS = [
   'economics',
   'portfolio',
   'journal',
-  'accounting',
   'settings',
   'alerts',
   'dashboard',

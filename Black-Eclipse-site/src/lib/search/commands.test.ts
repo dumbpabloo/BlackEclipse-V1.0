@@ -75,9 +75,8 @@ describe('paramCommandFor', () => {
     expect(cmd?.title).toBe('Set price alert for AAPL (±3%)');
     expect(cmd?.target).toBe('AAPL');
     expect(cmd?.destination?.tab).toBe('alerts');
-    // Accounting pushed the tail of the terminal list past the twelve F-slots,
-    // so Alerts has no default shortcut.
-    expect(cmd?.shortcut).toBeUndefined();
+    // With Accounting retired, Alerts moves into the twelfth terminal slot.
+    expect(cmd?.shortcut).toBe('F12');
   });
 
   it('builds a chart command with the symbol param', () => {
