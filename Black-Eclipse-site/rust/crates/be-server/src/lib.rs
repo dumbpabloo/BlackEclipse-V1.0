@@ -10,6 +10,9 @@
 
 pub mod agent;
 pub mod agent_api;
+pub mod agent_research;
+pub mod alert_engine;
+pub mod alert_routes;
 pub mod alerts;
 pub mod autonomy_api;
 pub mod bots;
@@ -19,14 +22,20 @@ pub mod chat;
 pub mod connector_runtime;
 pub mod asset_details;
 pub mod connectors;
+pub mod datasets;
+pub mod regime;
+pub mod scraper_ops;
+pub mod sdk_api;
 pub mod connector_secrets;
 pub mod cron_time;
 pub mod crypto_alt_data;
 pub mod desktop_control;
 pub mod desktop_packs;
 pub mod econ_calendar;
+pub mod economics;
 pub mod directory;
 pub mod econ_filings;
+pub mod fundamentals;
 pub mod git_api;
 pub mod global_overview;
 pub mod graph_nodes;
@@ -34,7 +43,10 @@ pub mod guard;
 pub mod harness_api;
 pub mod heatmap;
 pub mod harness_chat_models;
+pub mod harness_chat;
+pub mod harness_command;
 pub mod harness_commands;
+pub mod harness_data;
 pub mod harness_models;
 pub mod harness_mcp_diag;
 pub mod harness_mcp_secrets;
@@ -42,6 +54,8 @@ pub mod harness_suggest;
 pub mod index_registry;
 pub mod indices;
 pub mod investor_alerts;
+pub mod investor_ai;
+pub mod investor_ais;
 pub mod investor_analogues;
 pub mod investor_article;
 pub mod investor_companies;
@@ -56,11 +70,14 @@ pub mod investor_maritime;
 pub mod investor_portfolio;
 pub mod investor_query;
 pub mod investor_risk;
+pub mod investor_state;
 pub mod investor_situations;
 pub mod investor_media;
 pub mod journal;
 pub mod journal_agent;
 pub mod journal_broker_links;
+pub mod journal_broker_preview;
+pub mod journal_broker_sync;
 pub mod journal_extra;
 pub mod journal_market_intel;
 pub mod journal_analytics;
@@ -81,6 +98,8 @@ pub mod misc;
 pub mod model_settings;
 pub mod news;
 pub mod news_feed;
+pub mod news_ingest;
+pub mod news_lexicons;
 pub mod notifications;
 pub mod orderflow;
 pub mod provider_catalog;
@@ -101,12 +120,19 @@ pub mod settings_api;
 pub mod safe_http;
 pub mod setup_api;
 pub mod setup_check;
+pub mod stock_filings;
+pub mod stock_verification;
+pub mod stock_intelligence;
+pub mod stocks;
+pub mod setup_full;
 pub mod tables;
 pub mod theme_api;
 pub mod theses;
 pub mod voice;
 pub mod workflow_generate;
 pub mod updates;
+pub mod web_search;
+pub mod webhook_delivery;
 pub mod workflow_runs;
 pub mod workflow_schedules;
 pub mod workflow_webhooks;
@@ -217,9 +243,6 @@ pub fn build_app(deps: ServerDeps) -> Router {
     }
 
     if let Some(db) = deps.db {
-        if include_aliases {
-            app = app.merge(settings::build_settings_router(db.clone(), deps.vault));
-        }
         // Fully ported native modules always mount, independent of the legacy
         // partial-alias switch, so the desktop front door can serve them while
         // unported Next routes stay on the fallback server.
@@ -228,7 +251,9 @@ pub fn build_app(deps: ServerDeps) -> Router {
                 db.clone(),
                 python_base.clone(),
             ))
+            .merge(setup_full::build_setup_router(db.clone()))
             .merge(alerts::build_alerts_router(db.clone()))
+            .merge(alert_routes::build_alert_routes_router(db.clone()))
             .merge(bots::build_bots_router(db.clone()))
             .merge(bots_diag::build_bots_diag_router(
                 db.clone(),
@@ -237,10 +262,14 @@ pub fn build_app(deps: ServerDeps) -> Router {
             .merge(charts::build_charts_router(db.clone()))
             .merge(connectors::build_connectors_router(db.clone()))
         .merge(connector_runtime::build_connector_runtime_router(db.clone()))
+            .merge(datasets::build_datasets_router(db.clone()))
+            .merge(scraper_ops::build_scraper_ops_router(db.clone()))
             .merge(directory::build_directory_router(db.clone()))
             .merge(econ_filings::build_econ_filings_router(db.clone()))
             .merge(global_overview::build_global_overview_router(db.clone()))
             .merge(heatmap::build_heatmap_router(db.clone()))
+            .merge(harness_data::build_data_bridge_router(db.clone()))
+            .merge(sdk_api::build_sdk_router(db.clone(), python_base.clone()))
             .merge(harness_models::build_harness_models_router(
                 db.clone(),
                 python_base.clone(),
@@ -263,11 +292,13 @@ pub fn build_app(deps: ServerDeps) -> Router {
             .merge(investor_situations::build_investor_situations_router(db.clone()))
             .merge(investor_graph::build_investor_graph_router(db.clone()))
             .merge(investor_query::build_investor_query_router(db.clone()))
+            .merge(investor_ais::build_investor_ais_router(db.clone()))
             .merge(investor_alerts::build_investor_alerts_router(db.clone()))
             .merge(investor_analogues::build_investor_analogues_router(db.clone()))
             .merge(investor_portfolio::build_investor_portfolio_router(db.clone()))
             .merge(investor_markets::build_investor_markets_router(db.clone()))
             .merge(investor_risk::build_investor_risk_router(db.clone()))
+            .merge(investor_state::build_investor_state_router(db.clone()))
             .merge(harness_mcp_diag::build_mcp_diag_router(
                 db.clone(),
                 python_base.clone(),
@@ -277,6 +308,14 @@ pub fn build_app(deps: ServerDeps) -> Router {
             .merge(scraper_import::build_scraper_import_router(db.clone()))
             .merge(journal::build_journal_router(db.clone()))
             .merge(journal_extra::build_journal_extra_router(db.clone()))
+            .merge(journal_broker_preview::build_broker_preview_router(
+                db.clone(),
+                python_base.clone(),
+            ))
+            .merge(journal_broker_sync::build_broker_sync_router(
+                db.clone(),
+                python_base.clone(),
+            ))
             .merge(journal_broker_links::build_journal_broker_links_router(
                 db.clone(),
                 python_base.clone(),
@@ -302,6 +341,18 @@ pub fn build_app(deps: ServerDeps) -> Router {
             db.clone(),
             crate::yahoo_bridge::app_root(),
         ))
+        .merge(regime::build_regime_router(
+            db.clone(),
+            crate::yahoo_bridge::app_root(),
+        ))
+        .merge(economics::build_economics_router(db.clone()))
+        .merge(web_search::build_search_provider_router(db.clone()))
+        .merge(stock_filings::build_stock_filings_router(db.clone()))
+        .merge(stock_verification::build_stock_verification_router(db.clone()))
+            .merge(stocks::build_stocks_router(db.clone()))
+            .merge(stock_intelligence::build_stock_intelligence_router(db.clone()))
+            .merge(fundamentals::build_fundamentals_router(db.clone()))
+        .merge(news_ingest::build_news_ingest_router(db.clone()))
             .merge(notifications::build_notifications_router(db.clone()))
             .merge(orderflow::build_orderflow_router(db.clone()))
             .merge(orderflow_depth::build_orderflow_depth_router(db.clone()))
@@ -328,16 +379,26 @@ pub fn build_app(deps: ServerDeps) -> Router {
                 python_base.clone(),
                 voice_vault,
             ))
-            .merge(be_db::routes::build_db_router_with_aliases(db.clone(), include_aliases));
+            .merge(be_db::routes::build_db_router_with_aliases(db.clone(), false));
         if let Some(service) = model_settings.clone() {
             app = app
                 .merge(agent::build_agent_router(db.clone(), service.clone()))
                 .merge(agent_api::build_agent_api_router(service.clone()))
+                .merge(investor_ai::build_investor_ai_router(db.clone(), service.clone()))
+                .merge(harness_chat::build_harness_chat_router(service.clone(), python_base.clone()))
+                .merge(harness_command::build_harness_command_router(service.clone(), python_base.clone()))
+                .merge(agent_research::build_agent_research_router(db.clone(), service.clone()))
                 .merge(journal_agent::build_journal_agent_router(
                     db.clone(),
                     service.clone(),
                 ))
                 .merge(workflow_runs::build_workflow_runs_router(
+                    db.clone(),
+                    python_base.clone(),
+                    service.clone(),
+                    workflow_runtime_supervisor.clone(),
+                ))
+                .merge(webhook_delivery::build_webhook_delivery_router(
                     db.clone(),
                     python_base.clone(),
                     service.clone(),
