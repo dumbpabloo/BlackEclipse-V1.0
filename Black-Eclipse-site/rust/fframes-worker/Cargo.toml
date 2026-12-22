@@ -10,6 +10,6 @@ publish = false
 # without it `render_scenes` merges scenes by string concatenation, producing a
 # two-root document that usvg refuses to parse. It also enables static-subtree
 # hashing, which the CPU backend caches across frames.
-fframes = { version = "=1.2.0", features = ["cli", "compile-time-svgtree"] }
+fframes = { version = "=1.5.0", features = ["cli", "compile-time-svgtree"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
