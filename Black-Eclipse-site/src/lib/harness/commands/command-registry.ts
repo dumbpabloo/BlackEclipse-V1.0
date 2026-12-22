@@ -836,22 +836,40 @@ const RESEARCH: CommandSpec = {
   id: "research.run",
   name: "research",
   aliases: [],
-  summary: "Answer a question with cited web research.",
+  summary: "Answer a question with cited web research, or control Research Mode in chat.",
   description:
-    "Run the evidence-driven web research engine and return its synthesized answer with sources. Citations are required by default.",
+    "Without a control verb, run the evidence-driven web research engine and return its synthesized answer with sources. " +
+    "In a chat, `/research start \"<goal>\"` starts opt-in autonomous Research Mode (experiment work turns + a fresh read-only reviewer, one driver per chat); " +
+    "`/research status|pause|resume|stop [reason]` inspect or control it. `/deep-research` always runs deep web research.",
   category: "research",
-  tags: ["research", "web", "evidence"],
+  tags: ["research", "web", "evidence", "autonomy", "experiments"],
   version: V,
   status: "available",
-  args: [{ name: "question", description: "What to research.", variadic: true }],
-  flags: [{ name: "depth", description: "Research depth.", type: "string", values: ["quick", "standard", "deep"] }],
+  args: [{ name: "question", description: "What to research, or a Research Mode verb (start|status|pause|resume|stop).", variadic: true }],
+  flags: [
+    { name: "depth", description: "Research depth.", type: "string", values: ["quick", "standard", "deep"] },
+    { name: "turns", description: "Research Mode: maximum work turns (1-100).", type: "number" },
+    { name: "reviews", description: "Research Mode: maximum reviewer turns (1-100).", type: "number" },
+    { name: "minutes", description: "Research Mode: maximum wall-clock minutes.", type: "number" },
+    { name: "quiet", description: "Research Mode: auto-stop after this many quiet wakes.", type: "number" },
+    { name: "workspace", description: "Research Mode: workspace id.", type: "string" },
+    { name: "reviewer", description: "Research Mode: optional reviewer model as provider/model.", type: "string" },
+    { name: "tokens", description: "Research Mode: optional total token cap (0 = none).", type: "number" },
+    { name: "cost", description: "Research Mode: optional total model cost cap in USD (0 = none).", type: "number" },
+  ],
   handler: { type: "native", target: "research.run" },
   permissions: { approval: "none" },
   risk: "low",
   executionMode: "sync",
   timeoutMs: 900_000,
-  output: { type: "response", summary: "An answer with cited sources." },
-  examples: ['/research "NVIDIA competitive position"', "/research impact of rate cuts on banks --depth deep"],
+  output: { type: "response", summary: "An answer with cited sources, or Research Mode state." },
+  examples: [
+    '/research "NVIDIA competitive position"',
+    "/research impact of rate cuts on banks --depth deep",
+    '/research start "lower validation loss below 1.47" --turns 8 --minutes 60',
+    "/research status",
+    "/research stop goal reached",
+  ],
 };
 
 const DEEP_RESEARCH: CommandSpec = {

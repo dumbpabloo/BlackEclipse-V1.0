@@ -49,7 +49,7 @@ RATCHET_PY: dict[str, int] = {
     # include_router, paid for by joining the four stdlib imports. May only shrink.
     # +2 (2026-11-25): the presentations router import + include (the deck
     # subsystem's only main.py seam). Split candidate remains the setup routes.
-    "main.py": 1316,  # +2 (2026-12-16) chart_tools router import/include; +3 (2026-12-16) session-scoped GET /runs filter; +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers; +2 conversations router
+    "main.py": 1318,  # +2 (2026-12-22) native research mode router import/include  # +2 (2026-12-16) chart_tools router import/include; +3 (2026-12-16) session-scoped GET /runs filter; +8 (2026-11-26) port lock/drain; +2 (2026-11-29) W9 provenance, +2 W14 sharing routers; +2 conversations router
     "routers/code.py": 1223,  # 2026-12-21: re-pinned to measured tree (coding-runtime status/start routes; pre-existing shared-tree growth)
     # +11 (2026-12-12): the credential-reset route, so a fixed key is usable
     # immediately instead of after the pool's parked hour. Split candidate
@@ -281,7 +281,7 @@ RATCHET_PY: dict[str, int] = {
     # computed-value seam, case-context wiring and the value-fidelity event all
     # ride this graph. Split candidate remains the subsystem-wiring block.
     # 3070->3074 (2026-12-12): measured shared-tree growth. May only shrink.
-    "graph.py": 3112,  # re-pinned 3074->3082->3088->3101->3112 (2026-12-15): lease stamp after fresh run-create (attach_run_lease seams); prior: automation-run intent bypass, budget context, stopAfterTools; +3 shared-tree trading permission seam  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing; +4 (2026-12-10) shared-tree quant seams; +4 (2026-12-12) shared-tree
+    "graph.py": 3114,  # +2 (2026-12-22) research mode prompt block seam  # re-pinned 3074->3082->3088->3101->3112 (2026-12-15): lease stamp after fresh run-create (attach_run_lease seams); prior: automation-run intent bypass, budget context, stopAfterTools; +3 shared-tree trading permission seam  # +17 W6; +26 W16; +19 W13 replay; +12 W13 channel; +1 cachePoints; +5 refusal-recovery routing; +4 (2026-12-10) shared-tree quant seams; +4 (2026-12-12) shared-tree
     # Grew with the approval-card pause path in `make_code_authorizer` (the code
     # write now blocks on a decision instead of refusing immediately). May only
     # shrink from here; the code-write pause is a split candidate.
@@ -504,7 +504,7 @@ RATCHET_PY: dict[str, int] = {
     # 2158->2163 (2026-12-12): measured shared-tree boot wiring. May only shrink.
     # 2163->2165 (2026-12-12): run-introspection/status route wiring on the
     # landed branch. SPLIT CANDIDATE remains the kernel seam; may only shrink.
-    "service.py": 2187,  # +5 (2026-12-16) chart_tools boot seam; +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam; +5 (2026-12-12) shared-tree
+    "service.py": 2202,  # +9 (2026-12-22) native research layer boot wiring; +6 native UI tools registration (2026-12-22); +5 (2026-12-16) chart_tools boot seam; +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam; +5 (2026-12-12) shared-tree  # +6 (2026-12-22) native UI tools registration; +5 (2026-12-16) chart_tools boot seam; +10 (2026-11-26) in-flight wiring; +8 (2026-12-03) concurrent quant seams; +10 (2026-12-10) quant-library bridge boot seam; +5 (2026-12-12) shared-tree
     # Quota-aware admission (2026-11-12, multi-session concurrency) lives on the
     # ONE model path: shared credential-pool wait, per-key FIFO semaphore,
     # cooldown/RPM/TPM windows, provider `Retry-After`, request-token accounting.
@@ -576,7 +576,7 @@ RATCHET_PY: dict[str, int] = {
     # 1228->1233 (2026-12-12): measured shared-tree tool registration. May only shrink.
     # 1233->1238 (2026-12-12): the read-only `run_inspect` capability joins the
     # shared surface. SPLIT CANDIDATE remains the preset/profile block.
-    "agents.py": 1260,  # +2 (2026-12-16) CHART_TOOLS import + allowlist; +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree; +6 conversation tools allowlist
+    "agents.py": 1272,  # +5 (2026-12-22) RESEARCH_MODE_TOOLS decl + allowlist; +7 (2026-12-22) NATIVE_UI_TOOL_NAMES import + allowlists; +2 (2026-12-16) CHART_TOOLS import + allowlist; +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree; +6 conversation tools allowlist  # +7 (2026-12-22) NATIVE_UI_TOOL_NAMES import + allowlists; +2 (2026-12-16) CHART_TOOLS import + allowlist; +2 (2026-11-25) presentation tools; +5 W3/W6/W10, +2 W22 chart_annotate allowlist; +2 W24 code_first profile; +6 (2026-12-10) QUANTLIB_TOOLS import + allowlist; +5 (2026-12-12) shared-tree; +6 conversation tools allowlist
     # The goal runtime crossed the hard ceiling with the truncation/delivery gate
     # (answer continuation, verdict artifact, completion refusal) landed
     # 2026-12-12. SPLIT CANDIDATE: the delivery/continuation block. Pinned to the

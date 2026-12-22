@@ -116,6 +116,14 @@ DEFAULT_POLICIES: dict[str, ExecutionPolicy] = {
                              worker_kind=WorkerKind.VIDEO.value, priority=JobPriority.RESEARCH.weight,
                              timeout_ms=1_800_000, max_attempts=2, backoff_ms=2000,
                              resources={"code": 1}),
+    # Durable experiment runs: execute on the code worker's isolated-compute
+    # lane and update the ExperimentRun evidence row + events. No second queue:
+    # this is a Fabric job on the existing `code` queue.
+    "experiment": ExecutionPolicy(mode=ExecutionMode.DURABLE, queue=QueueName.CODE.value,
+                                  worker_kind=WorkerKind.CODE.value,
+                                  priority=JobPriority.RESEARCH.weight,
+                                  timeout_ms=3_600_000, max_attempts=1,
+                                  resources={"code": 1}, durable=True),
     # A task's run goes through the Fabric when a scheduler is bound. The task
     # scheduler keeps its claim/lease/verification loop; the Fabric owns the
     # execution attempt (one scheduler for the work itself).

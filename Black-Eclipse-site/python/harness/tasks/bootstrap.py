@@ -406,26 +406,44 @@ def build_task_executor(service: Any, manager: TaskManager):
             # A goal's report-only turn declares a tiny step budget so the
             # runtime's existing `finalizing` path (tools unbound + "answer with
             # text only") produces the handoff instead of another tool loop.
-            raw_steps = (task.metadata or {}).get("maxSteps")
+            meta = task.metadata or {}
+            plan_meta = _plan_metadata(manager, task)
+            raw_steps = meta.get("maxSteps")
             max_steps = (
                 int(raw_steps)
                 if isinstance(raw_steps, int) and not isinstance(raw_steps, bool)
                 and 1 <= raw_steps <= 240
                 else None
             )
+            raw_allowed = meta.get("allowedTools")
+            allowed_tools = (
+                [str(name) for name in raw_allowed if str(name)]
+                if isinstance(raw_allowed, list)
+                else None
+            )
+            request_context = {
+                "source": "task-scheduler", "taskId": task.id,
+                "planId": task.plan_id, "taskTitle": task.title,
+                "taskAttempt": attempt,
+                # A task run is not a chat coding turn; keep the agent's
+                # own tool surface (see `surface.resolve_surface_detail`).
+                "taskRun": True,
+            }
+            for key in ("researchId", "researchTurnId", "researchKind", "researchSource"):
+                value = meta.get(key) or plan_meta.get(key)
+                if value:
+                    request_context[key] = value
+            if meta.get("researchId"):
+                request_context["source"] = "research"
+            session_id = str(meta.get("sessionId") or plan_meta.get("sessionId") or "") or None
             return RunRequest(
                 runId=attempt_run_id or run_id,
                 input=RunInput(
                     query=render_task_query(context)[:4000],
-                    context={
-                        "source": "task-scheduler", "taskId": task.id,
-                        "planId": task.plan_id, "taskTitle": task.title,
-                        "taskAttempt": attempt,
-                        # A task run is not a chat coding turn; keep the agent's
-                        # own tool surface (see `surface.resolve_surface_detail`).
-                        "taskRun": True,
-                    },
+                    context=request_context,
                 ),
+                sessionId=session_id,
+                allowedTools=allowed_tools,
                 # A task that declares a workspace (a goal turn, a UI build) MUST
                 # bind it here. Without this the run has no workspace, so the
                 # agent cannot edit the files the goal's gates then check.

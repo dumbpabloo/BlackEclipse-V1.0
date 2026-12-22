@@ -304,6 +304,49 @@ async def _bridge_cancel(ctx: WorkerContext, event: "Any") -> None:
         raise
 
 
+async def _experiment_worker(service: Any, ctx: WorkerContext) -> WorkerOutcome:
+    """Run a queued ExperimentRun through its existing ComputeBackend receipt path."""
+    payload = _payload(ctx)
+    run_id = str(payload.get("runId") or ctx.job.correlation_id or "")
+    if not run_id:
+        return WorkerOutcome(status="failed", error_class="INVALID_INPUT",
+                             error="an experiment job needs a runId")
+    svc = getattr(service, "experiments", None)
+    if svc is None:
+        try:
+            from ..experiments.bootstrap import experiments_for  # noqa: PLC0415
+
+            svc = experiments_for(service)
+        except Exception as exc:  # noqa: BLE001
+            return WorkerOutcome(status="failed", error=f"experiments layer unavailable: {exc}",
+                                 error_class="RUNTIME_UNAVAILABLE")
+    try:
+        saved = await svc.execute_queued_run(run_id, payload)
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - an execution error is data, never a silent retry
+        return WorkerOutcome(status="failed", error=f"{type(exc).__name__}: {exc}"[:2000],
+                             error_class="EXPERIMENT_RUNTIME_ERROR")
+    status = str((saved or {}).get("status") or "")
+    output = {
+        "runId": run_id, "status": status, "exitCode": (saved or {}).get("exitCode"),
+        "logPath": (saved or {}).get("logPath"),
+    }
+    if status == "SUCCEEDED":
+        return WorkerOutcome(status="succeeded", output=output, metrics={"runId": run_id})
+    if status == "CANCELLED":
+        return WorkerOutcome(status="cancelled", output=output,
+                             error=str((saved or {}).get("error") or "cancelled"),
+                             error_class="CANCELLED")
+    if status == "TIMED_OUT":
+        return WorkerOutcome(status="timed_out", output=output,
+                             error=str((saved or {}).get("error") or "experiment run timed out"),
+                             error_class="TIMEOUT")
+    return WorkerOutcome(status="failed", output=output,
+                         error=str((saved or {}).get("error") or f"experiment run {status or 'failed'}"),
+                         error_class="EXPERIMENT_FAILED")
+
+
 async def _task_worker(service: Any, ctx: WorkerContext) -> WorkerOutcome:
     """Execute one claimed task through the task layer's own executor.
 
@@ -493,6 +536,8 @@ def build_default_workers(service: Any, config: Optional[FabricConfig] = None) -
         return await _run_sandbox(service, ctx)
 
     async def code_handler(ctx: WorkerContext) -> WorkerOutcome:
+        if str(ctx.job.type or "") == "experiment":
+            return await _experiment_worker(service, ctx)
         return await _run_sandbox(service, ctx)
 
     async def plugin_handler(ctx: WorkerContext) -> WorkerOutcome:

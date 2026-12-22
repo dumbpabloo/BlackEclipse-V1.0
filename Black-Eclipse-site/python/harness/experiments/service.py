@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 import uuid
+from dataclasses import asdict, fields
 from pathlib import Path
 from typing import Any, Optional
 
@@ -47,6 +49,15 @@ class ExperimentService:
             })
         except Exception:  # noqa: BLE001 - telemetry never breaks a run
             pass
+        bus = getattr(self.host, "bus", None)
+        if bus is not None:
+            try:
+                bus.publish({
+                    "type": event_type, "at": now_iso(),
+                    "data": {"experimentId": exp["id"], "rootId": exp["rootId"], **(data or {})},
+                })
+            except Exception:  # noqa: BLE001 - live notification never breaks a run
+                pass
 
     def create_experiment(
         self,
@@ -140,6 +151,8 @@ class ExperimentService:
         timeout_s: int = 300,
         force: bool = False,
         execute: bool = True,
+        queued: bool = False,
+        extra_metadata: Optional[dict[str, Any]] = None,
     ) -> dict[str, Any]:
         exp = self.store.get_experiment(experiment_id)
         if exp is None:
@@ -154,6 +167,12 @@ class ExperimentService:
         if execute and not argv:
             raise ExperimentError("EXPERIMENT_COMMAND_REQUIRED", "no run command supplied")
         backend_name = str(backend or "local")
+        fabric = getattr(self.host, "fabric", None) if queued else None
+        if queued and (fabric is None or not callable(getattr(fabric, "submit", None))):
+            raise ExperimentError(
+                "EXPERIMENT_FABRIC_UNAVAILABLE",
+                "durable queued experiment runs need the Execution Fabric",
+            )
         try:
             compute = self._backend_override or get_backend(backend_name)
         except ComputeError as exc:
@@ -188,10 +207,54 @@ class ExperimentService:
             "workspaceId": exp.get("workspaceId"), "taskId": exp.get("taskId"),
             "parentRunId": (self.store.list_runs(experiment_id=exp.get("parentId"), limit=1)[0]["id"]
                             if exp.get("parentId") and self.store.list_runs(experiment_id=exp.get("parentId"), limit=1) else None),
-            "cost": cost, "metadata": {"quote": quote.to_dict(), "timeoutS": timeout_s},
+            "cost": cost,
+            "metadata": {
+                **(extra_metadata if isinstance(extra_metadata, dict) else {}),
+                "quote": quote.to_dict(), "timeoutS": timeout_s,
+            },
             "createdAt": now, "updatedAt": now,
         }
         self.store.save_run(run)
+        if queued:
+            snapshot_dict = asdict(snapshot) if snapshot is not None else None
+            payload: dict[str, Any] = {
+                "runId": run_id, "experimentId": experiment_id, "backend": backend_name,
+                "command": argv, "cwd": str(root_dir or "."), "timeoutS": timeout_s,
+                "snapshot": snapshot_dict,
+            }
+            if isinstance(extra_metadata, dict):
+                for key in ("researchId", "researchTurnId", "sessionId"):
+                    if extra_metadata.get(key):
+                        payload[key] = extra_metadata[key]
+            try:
+                submitted = await fabric.submit(
+                    "experiment", payload, mode="DURABLE",
+                    idempotency_key=f"experiment-run:{run_id}",
+                    correlation_id=run_id,
+                    session_id=str((extra_metadata or {}).get("sessionId") or "") or None,
+                    workspace_id=exp.get("workspaceId"),
+                    metadata={"source": "experiments", "experimentId": experiment_id},
+                )
+            except Exception as exc:  # noqa: BLE001 - failed submission is recorded truthfully
+                run.update({
+                    "status": RunStatus.FAILED.value, "error": f"queue submit failed: {exc}"[:2000],
+                    "finishedAt": now_iso(), "updatedAt": now_iso(),
+                })
+                failed = self.store.save_run(run)
+                exp["status"] = ExperimentStatus.FAILED.value
+                exp["updatedAt"] = now_iso()
+                self.store.save_experiment(exp)
+                self._event(exp, "experiment.run.failed", {"runId": run_id, "error": run["error"]})
+                raise ExperimentError("EXPERIMENT_QUEUE_FAILED", f"could not queue run {run_id}: {exc}") from exc
+            current = self.store.get_run(run_id) or run
+            current["jobId"] = str((submitted or {}).get("jobId") or "") or None
+            current["updatedAt"] = now_iso()
+            saved = self.store.save_run(current)
+            self._event(exp, "experiment.run.queued", {
+                "runId": run_id, "backend": backend_name, "jobId": current.get("jobId"),
+                "queued": True, "researchId": (extra_metadata or {}).get("researchId"),
+            })
+            return saved
         self._event(exp, "experiment.run.queued", {"runId": run_id, "backend": backend_name})
         if not execute:
             return self.store.get_run(run_id) or run
@@ -210,7 +273,11 @@ class ExperimentService:
             )
         finally:
             self._running.pop(run_id, None)
-        log_path = self._write_log(root_dir, run_id, receipt.stdout, receipt.stderr)
+        return self._finish_run(run, exp, receipt)
+
+    def _finish_run(self, run: dict[str, Any], exp: dict[str, Any], receipt: ComputeReceipt) -> dict[str, Any]:
+        cost = dict(run.get("cost") or {})
+        pricing = str(cost.get("pricingSource") or "unavailable")
         run.update({
             "status": receipt.status.upper() if receipt.status in ("succeeded", "failed", "cancelled", "timed_out") else "FAILED",
             "stdout": receipt.stdout[:100_000], "stderr": receipt.stderr[:100_000],
@@ -218,8 +285,9 @@ class ExperimentService:
             "error": None if receipt.status == "succeeded" else (
                 (receipt.detail or {}).get("error") or f"exit code {receipt.exitCode}"
             ),
-            "logPath": log_path, "finishedAt": now_iso(), "updatedAt": now_iso(),
-            "cost": {**cost, "computeSpendUsd": 0.0 if quote.pricingSource == "local_free" else quote.estimatedUsd},
+            "logPath": self._write_log(run.get("cwd"), run["id"], receipt.stdout, receipt.stderr),
+            "finishedAt": now_iso(), "updatedAt": now_iso(),
+            "cost": {**cost, "computeSpendUsd": 0.0 if pricing == "local_free" else cost.get("computeQuoteUsd")},
         })
         if run["status"] == "TIMED_OUT":
             run["timedOut"] = True
@@ -227,10 +295,90 @@ class ExperimentService:
         exp["status"] = ExperimentStatus.COMPLETED.value if saved["status"] == "SUCCEEDED" else ExperimentStatus.FAILED.value
         exp["updatedAt"] = now_iso()
         self.store.save_experiment(exp)
-        self._event(exp, "experiment.run.finished", {
-            "runId": run_id, "status": saved["status"], "exitCode": saved.get("exitCode"),
+        event = "experiment.run.finished" if saved["status"] != "CANCELLED" else "experiment.run.cancelled"
+        self._event(exp, event, {
+            "runId": run["id"], "status": saved["status"], "exitCode": saved.get("exitCode"),
+            "verified": bool(saved.get("cancelVerifiedAt")) if saved["status"] == "CANCELLED" else None,
         })
         return saved
+
+    async def execute_queued_run(self, run_id: str, payload: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+        """Run a Fabric-claimed queued ExperimentRun through the same compute path."""
+        payload = dict(payload or {})
+        run = self.store.get_run(run_id)
+        if run is None:
+            raise ExperimentError("RUN_NOT_FOUND", f"no run {run_id!r}")
+        if run.get("status") != "QUEUED":
+            return run
+        if run.get("cancelRequestedAt"):
+            now = now_iso()
+            run.update({"status": "CANCELLED", "cancelVerifiedAt": now, "finishedAt": now, "updatedAt": now})
+            saved = self.store.save_run(run)
+            exp = self.store.get_experiment(run["experimentId"])
+            if exp:
+                self._event(exp, "experiment.run.cancelled", {
+                    "runId": run_id, "verified": True, "reason": run.get("cancelReason") or "cancelled before start",
+                })
+            return saved
+        exp = self.store.get_experiment(run["experimentId"])
+        if exp is None:
+            raise ExperimentError("EXPERIMENT_NOT_FOUND", f"no experiment {run['experimentId']!r}")
+        backend_name = str(run.get("backend") or "local")
+        try:
+            compute = self._backend_override or get_backend(backend_name)
+        except ComputeError as exc:
+            raise ExperimentError(exc.code, exc.message) from exc
+        snap_data = payload.get("snapshot")
+        snapshot = None
+        if isinstance(snap_data, dict):
+            allowed = {f.name for f in fields(SnapshotRef)}
+            snapshot = SnapshotRef(**{k: v for k, v in snap_data.items() if k in allowed})
+        started = now_iso()
+        run.update({"status": "RUNNING", "startedAt": started, "updatedAt": started})
+        self.store.save_run(run)
+        exp["status"] = ExperimentStatus.RUNNING.value
+        exp["updatedAt"] = started
+        self.store.save_experiment(exp)
+        self._running[run_id] = compute
+        try:
+            receipt = await compute.execute(
+                run_id=run_id, experiment_id=run["experimentId"],
+                command=[str(a) for a in run.get("command") or []],
+                cwd=str(run.get("cwd") or "."),
+                timeout_s=max(1, int(payload.get("timeoutS") or 300)), snapshot=snapshot,
+            )
+        except asyncio.CancelledError:
+            now = now_iso()
+            run.update({
+                "status": "CANCELLED", "cancelVerifiedAt": now, "finishedAt": now,
+                "updatedAt": now, "error": "run cancelled while executing",
+            })
+            saved = self.store.save_run(run)
+            exp["status"] = ExperimentStatus.FAILED.value
+            exp["updatedAt"] = now
+            self.store.save_experiment(exp)
+            self._event(exp, "experiment.run.cancelled", {"runId": run_id, "verified": True, "reason": "worker cancelled"})
+            raise
+        except Exception as exc:  # noqa: BLE001 - compute failure is an honest failed receipt
+            receipt = ComputeReceipt(
+                status="failed", backend=backend_name,
+                detail={"error": f"{type(exc).__name__}: {exc}"[:2000]},
+            )
+        finally:
+            self._running.pop(run_id, None)
+        return self._finish_run(run, exp, receipt)
+
+    def _request_fabric_cancel(self, job_id: Optional[str]) -> None:
+        if not job_id:
+            return
+        manager = getattr(self.host, "fabric", None)
+        if manager is None or not callable(getattr(manager, "cancel", None)):
+            return
+        try:
+            loop = asyncio.get_running_loop()
+            loop.create_task(manager.cancel(str(job_id)))
+        except RuntimeError:
+            pass
 
     def _write_log(self, root: Optional[str], run_id: str, stdout: str, stderr: str) -> Optional[str]:
         if not root:
@@ -257,6 +405,7 @@ class ExperimentService:
         run["cancelRequestedAt"] = now
         run["cancelReason"] = str(reason)[:400]
         if run["status"] == "QUEUED":
+            self._request_fabric_cancel(run.get("jobId"))
             run["status"] = "CANCELLED"
             run["cancelVerifiedAt"] = now
             run["finishedAt"] = now
@@ -266,6 +415,7 @@ class ExperimentService:
             if exp:
                 self._event(exp, "experiment.run.cancelled", {"runId": run_id, "verified": True, "reason": run["cancelReason"]})
             return saved
+        self._request_fabric_cancel(run.get("jobId"))
         compute = self._running.get(run_id)
         outcome = compute.cancel(run_id) if compute is not None else {"verified": False}
         if outcome.get("verified"):

@@ -1808,6 +1808,15 @@ async def execute_run(
         agent, registry, surface_settings, request.autonomy,
         apply_code_surface=not _task_run, store=store, prompt_context=_context if isinstance(_context, dict) else {}, provider=getattr(request.modelSettings, "provider", None), model=getattr(request.modelSettings, "model", None),
     )
+    # Native Research Mode prompt block: only work/reviewer research runs see it.
+    try:
+        from .research_mode.prompt import prompt_block_for_request  # noqa: PLC0415
+
+        _research_prompt = prompt_block_for_request(request)
+        if _research_prompt:
+            system_prompt = f"{system_prompt}\n\n{_research_prompt}"
+    except Exception:  # noqa: BLE001 - additive prompt must never break a run
+        pass
     allowed = (
         set(surface_resolution.allowed)
         if surface_resolution.allowed is not None
