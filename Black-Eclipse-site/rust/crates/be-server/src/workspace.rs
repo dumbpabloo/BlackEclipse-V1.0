@@ -328,7 +328,6 @@ pub fn build_workspace_router(root: PathBuf) -> Router {
         .route("/api/workspace/browse/mkdir", post(create_browsed_folder))
         .route("/api/workspace/pick-folder", post(pick_folder))
         .route("/api/git/status", get(git_status))
-        .route("/api/updates", get(updates_status))
         .with_state(state)
 }
 
@@ -464,27 +463,6 @@ async fn git_status(State(state): State<WorkspaceState>) -> impl IntoResponse {
     }
 }
 
-async fn updates_status(State(state): State<WorkspaceState>) -> impl IntoResponse {
-    let pkg_path = state.root.join("package.json");
-    let current_version = tokio::fs::read_to_string(&pkg_path)
-        .await
-        .ok()
-        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-        .and_then(|v| v.get("version").and_then(|x| x.as_str()).map(String::from))
-        .unwrap_or_else(|| "0.0.0".to_string());
-
-    let updates_cfg_present = tokio::fs::try_exists(state.root.join("config").join("updates.json"))
-        .await
-        .unwrap_or(false);
-
-    Json(json!({
-        "currentVersion": current_version,
-        "updatesConfigured": updates_cfg_present,
-        "offline": true,
-        "updateAvailable": false,
-    }))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -538,17 +516,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(trav.status(), StatusCode::FORBIDDEN);
-
-        let upd = client
-            .get(format!("{base}/api/updates"))
-            .send()
-            .await
-            .unwrap()
-            .json::<serde_json::Value>()
-            .await
-            .unwrap();
-        assert_eq!(upd["currentVersion"], "0.4.40");
-        assert_eq!(upd["offline"], true);
 
         let _ = std::fs::remove_dir_all(&dir);
     }
