@@ -54,7 +54,14 @@ whole routing story for the app: **one page**.
 
 Screen chunks are loaded with `next/dynamic` + `ssr: false` so first paint only
 compiles the chat shell. This is a deliberate memory/perf decision — do not
-convert these to static imports.
+convert these to static imports. The onboarding wizard is part of the same rule:
+`OnboardingGate` lazy-loads `OnboardingShell` (its `use-dashboards` →
+`dashboard/registry` graph pulls every widget and ECharts into the entry chunk),
+and the SPA's `/api/setup` read is coalesced in `src/lib/setup/client.ts` so the
+shell and the gate share one boot request. The Vite entry (`index.html` +
+`src/spa/main.tsx`) also paints a small inline branded boot screen until
+`SpaApp` resolves that first-run decision and dispatches `be:app-ready`, so the
+handoff from the native splash never exposes a blank WebView.
 
 ### The app header (removed 2026-12-12)
 
@@ -216,17 +223,31 @@ keeps only the destructive-action confirmation; a legacy `startScreen` value in
 stored JSON is ignored).
 
 **When the app is not running.** The desktop shell owns its own boot screen
-(`desktop/ui/index.html`, embedded at compile time) and
-`scripts/desktop-server.js` reports progress with `@@BE:ATTEMPT` /
-`@@BE:ATTACH` / `@@BE:READY` / `@@BE:ERROR` markers, so a failed boot offers
-Retry instead of a blank window. There is **no reverse proxy and no separate
-front-door process**: the window loads `http://127.0.0.1:3100` directly, so a
-stopped server is a shell-level error panel, never a browser error page.
+(`desktop/ui/index.html`, embedded at compile time) while it spawns the native
+`be-server` binary directly; `be-server` prints `@@BE:READY@@` on stdout once it
+is listening, which makes the Tauri shell navigate the window to
+`http://127.0.0.1:<app port>`. The served `dist-spa/index.html` repeats the same
+branded mark inline and `src/spa/main.tsx` fades it out on `be:app-ready`, so a
+failed boot offers the shell's Retry screen instead of a blank window.
+There is **no reverse proxy and no separate front-door process**: the window
+loads `http://127.0.0.1:3100` directly, so a stopped server is a shell-level
+error panel, never a browser error page.
 When an owned server exits after readiness, the shell respawns it automatically
 with bounded backoff (1/2/4/8/16 s, max 5 attempts, budget reset after 60 s of
 healthy uptime) and shows the error panel only after the retry budget is
 exhausted; the watchdog's offline screen is suppressed while a respawn is in
 flight (`start_supervisor` / `supervise` in `desktop/src-tauri/src/main.rs`).
+
+**Instant reopen (fast launch).** Cold window creation is dominated by WebView2
+startup (~0.9-1 s), not `be-server`, so the remaining lever is staying warm.
+The shell's persisted prefs expose two independent switches (Settings > General
+> Window, mirrored in the tray menu and synced over the `be-launch-prefs` /
+`be-launch-prefs-state` core events): **Fast launch** (`keep_warm`) minimizes to
+the taskbar instead of exiting on window close, so the next tray click, taskbar
+click or second launch (single-instance focuses the existing window) is instant;
+**Start with Windows** (`auto_start`) writes the HKCU Run entry with
+`--background` so a sign-in starts minimized and already warm. Both default off
+— closing still quits unless the operator opts in.
 
 There is no offline fallback layer left to maintain: the service worker
 (`public/sw.js`), the `/offline` route and `OfflineReady` were deleted with the
