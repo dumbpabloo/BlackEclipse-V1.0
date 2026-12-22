@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Black Eclipse — Rust cutover</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #ffffff; color: #111111; font-family: Inter, "Segoe UI", Arial, sans-serif; }
+  .canvas { width: 1600px; height: 900px; padding: 44px 72px 34px; display: flex; flex-direction: column; background: #ffffff; overflow: hidden; }
+  .top { display: flex; align-items: center; justify-content: flex-end; }
+  .tag { font-size: 15px; color: #666; border: 1px solid #d9d9d9; border-radius: 999px; padding: 7px 15px; }
+  h1 { font-size: 88px; line-height: 0.98; letter-spacing: -0.055em; margin: 54px 0 14px; font-weight: 800; }
+  h1 span { color: #8b9096; }
+  .sub { font-size: 26px; line-height: 1.25; color: #555; margin: 0; max-width: 1120px; letter-spacing: -0.02em; }
+  .chart { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 34px; margin-top: 34px; border-top: 1px solid #e3e3e3; padding: 28px 0 36px; }
+  .row { display: grid; grid-template-columns: 340px 1fr 190px; align-items: center; gap: 28px; }
+  .label { font-size: 20px; color: #444; }
+  .label b { display: block; font-size: 24px; color: #111; letter-spacing: -0.02em; margin-bottom: 4px; }
+  .track { height: 86px; display: flex; align-items: center; }
+  .bar { height: 86px; border-radius: 12px; display: flex; align-items: center; padding-left: 28px; color: #fff; font-weight: 700; font-size: 30px; letter-spacing: -0.02em; }
+  .bar.before { width: 100%; background: #c4c8cc; color: #333; }
+  .bar.after { width: 10.5%; min-width: 200px; background: #111; }
+  .delta { text-align: right; font-size: 20px; color: #666; }
+  .delta b { display: block; font-size: 38px; color: #111; letter-spacing: -0.03em; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 18px; }
+  .stat { border: 1px solid #dfdfdf; border-radius: 14px; padding: 18px 24px; background: #fafafa; }
+  .stat .num { font-size: 34px; font-weight: 800; letter-spacing: -0.04em; margin-bottom: 4px; }
+  .stat .txt { font-size: 17px; color: #555; line-height: 1.3; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="top">
+    <div class="tag">Native Rust backend</div>
+  </div>
+
+  <h1>9.5× faster<br><span>cold start.</span></h1>
+  <p class="sub">The desktop backend moved from Node.js + Next.js<br>to native Rust. Same app — a fraction of the wait.</p>
+
+  <div class="chart">
+    <div class="row">
+      <div class="label"><b>Before</b>Node.js + Next.js</div>
+      <div class="track"><div class="bar before">6,000 ms</div></div>
+      <div class="delta">cold start</div>
+    </div>
+    <div class="row">
+      <div class="label"><b>After</b>Rust + Axum</div>
+      <div class="track"><div class="bar after">633 ms</div></div>
+      <div class="delta"><b>−89.5%</b>time saved</div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="num">0.7–12 ms</div><div class="txt">Median response on common local API routes</div></div>
+    <div class="stat"><div class="num">6.5× smaller</div><div class="txt">Backend payload: 428 MB → 66 MB</div></div>
+  </div>
+
+</div>
+</body>
+</html>

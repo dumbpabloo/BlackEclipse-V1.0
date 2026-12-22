@@ -95,6 +95,12 @@ describe("provider registry", () => {
     expect(getProvider("opencode")?.envVar).toBe("OPENCODE_API_KEY");
   });
 
+  it("defaults OpenCode Go to DeepSeek V4.1 Flash, never Kimi", () => {
+    const go = getProvider("opencode-go");
+    expect(go?.model).toBe("deepseek-v4.1-flash");
+    expect(go?.model).not.toBe("kimi-k3");
+  });
+
   it("has a vault entry for every keyed provider", () => {
     // A Connect for a provider whose envVar is missing from PROVIDER_KEYS would
     // fail with "Unknown provider key" after a successful probe.

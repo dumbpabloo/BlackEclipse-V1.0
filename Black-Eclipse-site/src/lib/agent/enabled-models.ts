@@ -36,6 +36,16 @@ function load(): Persisted {
     for (const [id, ids] of Object.entries(parsed.providers ?? {})) {
       if (Array.isArray(ids)) providers[id] = ids.filter((m): m is string => typeof m === 'string');
     }
+    // Migration: an older build surfaced only `kimi-k3` for OpenCode Go and may
+    // have persisted that single-item curation. Drop it so the full catalog
+    // (DeepSeek V4.1 Flash and the rest) is visible again.
+    if (
+      Array.isArray(providers["opencode-go"]) &&
+      providers["opencode-go"].length === 1 &&
+      providers["opencode-go"][0] === "kimi-k3"
+    ) {
+      delete providers["opencode-go"];
+    }
     return { providers };
   } catch {
     return { providers: {} };

@@ -198,6 +198,7 @@ async fn finish_response(
 
 fn client_with_timeout(timeout_ms: u64) -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
+        .user_agent("BlackEclipse/1.0")
         .timeout(Duration::from_millis(timeout_ms))
         .redirect(reqwest::redirect::Policy::none())
         .build()

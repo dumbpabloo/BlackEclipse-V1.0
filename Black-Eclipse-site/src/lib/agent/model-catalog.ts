@@ -66,6 +66,15 @@ function writeCachedModelCatalog(catalog: ModelCatalog): void {
 }
 
 let cached: Promise<ModelCatalog> | null = null;
+const catalogSubscribers = new Set<(catalog: ModelCatalog) => void>();
+
+/** Live updates for mounted hooks after a forced refresh / discovery. */
+export function subscribeModelCatalog(listener: (catalog: ModelCatalog) => void): () => void {
+  catalogSubscribers.add(listener);
+  return () => {
+    catalogSubscribers.delete(listener);
+  };
+}
 
 async function loadCatalog(): Promise<ModelCatalog> {
   const res = await fetch("/api/harness/models");
@@ -77,7 +86,10 @@ async function loadCatalog(): Promise<ModelCatalog> {
   }
   // Only a non-empty answer is worth persisting; a cold runtime returns nothing
   // and must not erase the list a previous session already proved.
-  if (Object.keys(map).length > 0) writeCachedModelCatalog(map);
+  if (Object.keys(map).length > 0) {
+    writeCachedModelCatalog(map);
+    for (const listener of catalogSubscribers) listener(map);
+  }
   return map;
 }
 
@@ -106,6 +118,12 @@ export function useModelCatalog(): ModelCatalog {
   useEffect(() => {
     let live = true;
     const timers: ReturnType<typeof setTimeout>[] = [];
+    // Forced refreshes (after a provider connects or Discover runs) publish the
+    // new catalog to every mounted hook, so the AI settings model picker does
+    // not stay stuck on a pre-connect catalog with only one model.
+    const unsubscribe = subscribeModelCatalog((next) => {
+      if (live) setCatalog(next);
+    });
     // The Python runtime cold-starts behind the Next front door, so the first fetch of
     // a session can legitimately come back empty. Retry a few times instead of
     // leaving the model picker blank until the operator reloads the app, and never
@@ -125,6 +143,7 @@ export function useModelCatalog(): ModelCatalog {
     load(0);
     return () => {
       live = false;
+      unsubscribe();
       for (const t of timers) clearTimeout(t);
     };
   }, []);

@@ -22,6 +22,9 @@ describe('providerLogoId', () => {
     expect(providerLogoId('opencode zen')).toBe('opencode');
     expect(providerLogoId('opencode-go')).toBe('opencode');
     expect(providerLogoId('ollama-cloud')).toBe('ollama');
+    // Catalog provider ids carry a category prefix.
+    expect(providerLogoId('llm:openai')).toBe('openai');
+    expect(providerLogoId('llm:opencode-go')).toBe('opencode');
   });
 
   it('never invents a brand for custom/auto/unknown providers', () => {

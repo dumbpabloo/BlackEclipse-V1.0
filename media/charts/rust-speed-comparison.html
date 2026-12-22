@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Rust cutover — speed comparison</title>
+<style>
+  html, body { margin: 0; background: #ffffff; color: #111111; font-family: Inter, "Segoe UI", Arial, sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 36px 32px 44px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .sub { color: #555; font-size: 13px; margin: 0 0 26px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+  .card { border: 1px solid #e5e5e5; border-radius: 14px; padding: 22px 22px 16px; background: #fff; }
+  .card h2 { font-size: 15px; margin: 0 0 2px; }
+  .card p { font-size: 12px; color: #666; margin: 0 0 16px; }
+  svg { display: block; width: 100%; height: auto; }
+  .note { margin-top: 22px; color: #555; font-size: 12px; line-height: 1.55; border-top: 1px solid #e5e5e5; padding-top: 14px; }
+  .pill { display: inline-block; background: #111; color: #fff; border-radius: 999px; font-size: 11px; padding: 3px 9px; margin-right: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rust cutover — measured speed difference</h1>
+  <p class="sub">White / black / grey summary · previous Next.js + Node baseline vs native Rust <code>be-server</code> + Vite SPA</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Cold server startup (ms)</h2>
+      <p>Lower is better. Previous: 3-run average. Rust: 4-run average on this machine.</p>
+      <svg viewBox="0 0 520 300" role="img" aria-label="Cold startup comparison: Next/Node 6000 ms versus Rust 633 ms">
+        <line x1="70" y1="250" x2="500" y2="250" stroke="#d4d4d4" stroke-width="1"/>
+        <line x1="70" y1="180" x2="500" y2="180" stroke="#eeeeee" stroke-width="1"/>
+        <line x1="70" y1="110" x2="500" y2="110" stroke="#eeeeee" stroke-width="1"/>
+        <line x1="70" y1="40" x2="500" y2="40" stroke="#eeeeee" stroke-width="1"/>
+        <text x="62" y="254" font-size="11" fill="#777" text-anchor="end">0</text>
+        <text x="62" y="184" font-size="11" fill="#777" text-anchor="end">2,000</text>
+        <text x="62" y="114" font-size="11" fill="#777" text-anchor="end">4,000</text>
+        <text x="62" y="44" font-size="11" fill="#777" text-anchor="end">6,000</text>
+
+        <!-- Next/Node: 6000 -> y=40, height=210 -->
+        <rect x="120" y="40" width="110" height="210" rx="8" fill="#b8bcc2"/>
+        <text x="175" y="28" font-size="18" font-weight="700" fill="#222" text-anchor="middle">6,000 ms</text>
+        <text x="175" y="270" font-size="12" fill="#444" text-anchor="middle">Next.js + Node</text>
+        <text x="175" y="286" font-size="11" fill="#777" text-anchor="middle">previous</text>
+
+        <!-- Rust: 633 -> height=22.2 -->
+        <rect x="340" y="227.8" width="110" height="22.2" rx="5" fill="#111111"/>
+        <text x="395" y="216" font-size="18" font-weight="700" fill="#111" text-anchor="middle">633 ms</text>
+        <text x="395" y="270" font-size="12" fill="#444" text-anchor="middle">Rust be-server + SPA</text>
+        <text x="395" y="286" font-size="11" fill="#777" text-anchor="middle">now</text>
+
+        <!-- bracket / callout -->
+        <rect x="270" y="112" width="222" height="54" rx="10" fill="#111111"/>
+        <text x="381" y="134" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">9.5× faster</text>
+        <text x="381" y="151" font-size="11" fill="#d1d5db" text-anchor="middle">−5.37 s per cold start (−89.5%)</text>
+      </svg>
+    </section>
+
+    <section class="card">
+      <h2>Native API latency, warm (ms, median)</h2>
+      <p>Measured on the Rust <code>be-server</code> with a copy of the JDDS database.</p>
+      <svg viewBox="0 0 520 300" role="img" aria-label="Median latency bars for native API endpoints">
+        <line x1="170" y1="16" x2="170" y2="276" stroke="#d4d4d4" stroke-width="1"/>
+        <!-- scale: 0..12ms -> 0..310 px -->
+        <g font-size="11" fill="#333">
+          <text x="164" y="36" text-anchor="end">/api/db/health</text>
+          <text x="164" y="74" text-anchor="end">/api/db/markets</text>
+          <text x="164" y="112" text-anchor="end">/api/providers</text>
+          <text x="164" y="150" text-anchor="end">/api/db/indices</text>
+          <text x="164" y="188" text-anchor="end">/health</text>
+          <text x="164" y="226" text-anchor="end">/api/setup</text>
+        </g>
+        <g>
+          <!-- 0.69ms -->
+          <rect x="170" y="22" width="18" height="18" rx="4" fill="#111"/>
+          <text x="196" y="36" font-size="11" font-weight="600" fill="#111">0.69 ms</text>
+          <!-- 1.13 -->
+          <rect x="170" y="60" width="29" height="18" rx="4" fill="#111"/>
+          <text x="207" y="74" font-size="11" font-weight="600" fill="#111">1.13 ms</text>
+          <!-- 2.33 -->
+          <rect x="170" y="98" width="60" height="18" rx="4" fill="#4b5563"/>
+          <text x="238" y="112" font-size="11" font-weight="600" fill="#111">2.33 ms</text>
+          <!-- 3.49 -->
+          <rect x="170" y="136" width="90" height="18" rx="4" fill="#6b7280"/>
+          <text x="268" y="150" font-size="11" font-weight="600" fill="#111">3.49 ms</text>
+          <!-- 8.87 -->
+          <rect x="170" y="174" width="229" height="18" rx="4" fill="#9ca3af"/>
+          <text x="407" y="188" font-size="11" font-weight="600" fill="#111">8.87 ms</text>
+          <!-- 11.86 -->
+          <rect x="170" y="212" width="306" height="18" rx="4" fill="#d1d5db"/>
+          <text x="484" y="226" font-size="11" font-weight="600" fill="#111">11.86 ms</text>
+        </g>
+        <text x="170" y="290" font-size="10" fill="#888">Median over 30 sequential local requests per route</text>
+      </svg>
+    </section>
+  </div>
+
+  <div class="note">
+    <span class="pill">Relay tax removed</span>
+    Previous path: Python SSE TTFB 9.7 ms direct → 33.6 ms through the Next relay (~24 ms added per request/stream).
+    Native Rust routes now answer in ~0.7–12 ms median for common local endpoints.
+    Outlier: <code>/api/db/stocks?limit=50</code> measured 510 ms median (p95 556 ms), worth profiling separately.
+  </div>
+</div>
+</body>
+</html>

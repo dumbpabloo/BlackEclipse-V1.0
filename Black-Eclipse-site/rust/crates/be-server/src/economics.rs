@@ -1136,20 +1136,41 @@ async fn write_last_good(pool: &SqlitePool, name: &str, data: &Value) {
     write_config(pool, &key, &payload.to_string()).await;
 }
 
+async fn fetch_fred_csv_text(url: &str) -> Result<String, String> {
+    // FRED forces a TLS renegotiation that reqwest's Schannel backend stalls
+    // on, while the OS curl negotiates it correctly. Use curl when present,
+    // and fall back to the normal hardened client only if curl is missing.
+    let bin = if cfg!(windows) { "curl.exe" } else { "curl" };
+    match tokio::process::Command::new(bin)
+        .args(["-sS", "--max-time", "15", "-A", "BlackEclipse/1.0", url])
+        .output()
+        .await
+    {
+        Ok(out) => {
+            if out.status.success() && !out.stdout.is_empty() && out.stdout.len() <= 16 * 1024 * 1024 {
+                return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
+            }
+            let err = String::from_utf8_lossy(&out.stderr);
+            return Err(format!("FRED CSV fetch failed: {}", err.trim()));
+        }
+        Err(_) => {}
+    }
+    let res = safe_get(url, 15_000, 16 * 1024 * 1024, &[]).await?;
+    if !(200..300).contains(&res.status) {
+        return Err(format!("HTTP {} from FRED CSV", res.status));
+    }
+    Ok(res.text)
+}
+
 async fn fred_csv_snapshot(id: &str) -> Result<Vec<(String, f64)>, String> {
     let url = format!("https://fred.stlouisfed.org/graph/fredgraph.csv?id={id}");
-    let res = safe_get(&url, 15_000, 16 * 1024 * 1024, &[])
-        .await
-        .map_err(|e| e)?;
-    if !(200..300).contains(&res.status) {
-        return Err(format!("HTTP {} from FRED CSV ({id})", res.status));
-    }
-    if is_html_payload(&res.text) {
+    let text = fetch_fred_csv_text(&url).await?;
+    if is_html_payload(&text) {
         return Err(format!(
             "FRED is serving a web page instead of CSV ({id}) - the series is unavailable right now"
         ));
     }
-    let lines = csv_lines(&res.text);
+    let lines = csv_lines(&text);
     let mut out = Vec::new();
     for line in lines.iter().skip(1) {
         let mut parts = line.splitn(2, ',');
@@ -1268,44 +1289,16 @@ fn iso2_by_iso3() -> HashMap<String, String> {
     out
 }
 
-async fn world_bank_latest(
+async fn world_bank_country_latest(
+    code: &str,
     indicator: &str,
-    countries: &[String],
     iso2_by3: &HashMap<String, String>,
 ) -> HashMap<String, (f64, String)> {
-    let mut codes: Vec<String> = Vec::new();
-    for c in countries {
-        if let Some(iso3) = iso2_by3.get(&c.to_uppercase()).cloned() {
-            if !codes.contains(&iso3) {
-                // Reverse map: find iso3 by iso2.
-                if let Some((k, _)) = iso2_by3.iter().find(|(_, v)| **v == iso3) {
-                    let _ = k;
-                }
-            }
-        }
-    }
-    // Build ISO3 codes from ISO2 countries using reverse of iso2By3.
-    let mut iso3_by2: HashMap<String, String> = HashMap::new();
-    for (iso3, iso2) in iso2_by3 {
-        iso3_by2.insert(iso2.clone(), iso3.clone());
-    }
-    codes.clear();
-    for c in countries {
-        if let Some(code) = iso3_by2.get(&c.to_uppercase()) {
-            if !codes.contains(code) {
-                codes.push(code.clone());
-            }
-        }
-    }
-    if codes.is_empty() {
-        return HashMap::new();
-    }
     let url = format!(
-        "https://api.worldbank.org/v2/country/{}/indicator/{}?format=json&per_page=20000&date=2013:2026",
-        codes.join(";"),
-        indicator
+        "https://api.worldbank.org/v2/country/{}/indicator/{}?format=json&per_page=100",
+        code, indicator
     );
-    let Ok(payload) = get_json(&url, 20_000, 20 * 1024 * 1024).await else {
+    let Ok(payload) = get_json(&url, 20_000, 4 * 1024 * 1024).await else {
         return HashMap::new();
     };
     let Some(rows) = payload.get(1).and_then(Value::as_array) else {
@@ -1332,6 +1325,46 @@ async fn world_bank_latest(
             _ => {
                 best.insert(iso2, (value, year));
             }
+        }
+    }
+    best
+}
+
+async fn world_bank_latest(
+    indicator: &str,
+    countries: &[String],
+    iso2_by3: &HashMap<String, String>,
+) -> HashMap<String, (f64, String)> {
+    // Build ISO3 codes from ISO2 countries using reverse of iso2By3.
+    let mut iso3_by2: HashMap<String, String> = HashMap::new();
+    for (iso3, iso2) in iso2_by3 {
+        iso3_by2.insert(iso2.clone(), iso3.clone());
+    }
+    let mut codes: Vec<String> = Vec::new();
+    for c in countries {
+        if let Some(code) = iso3_by2.get(&c.to_uppercase()) {
+            if !codes.contains(code) {
+                codes.push(code.clone());
+            }
+        }
+    }
+    if codes.is_empty() {
+        return HashMap::new();
+    }
+    // The World Bank API is fast per country but times out on a single
+    // semicolon-joined multi-country query with a date range. Fetch bounded
+    // batches per country instead, so one slow response cannot blank the
+    // whole group.
+    let mut best: HashMap<String, (f64, String)> = HashMap::new();
+    for chunk in codes.chunks(5) {
+        let parts = join_all(
+            chunk
+                .iter()
+                .map(|code| world_bank_country_latest(code, indicator, iso2_by3)),
+        )
+        .await;
+        for part in parts {
+            best.extend(part);
         }
     }
     best
@@ -1365,8 +1398,13 @@ pub(crate) async fn build_snapshot(pool: &SqlitePool) -> Value {
         .cloned()
         .unwrap_or_default();
 
-    let metrics = join_all(specs.iter().map(|spec| metric_from_spec(spec, &overrides))).await;
-    let mut metrics: Vec<Value> = metrics;
+    // Fetch FRED CSV in small batches: launching all ~50 requests at once
+    // trips throttling and leaves even the base rates UNAVAILABLE.
+    let mut metrics: Vec<Value> = Vec::with_capacity(specs.len());
+    for chunk in specs.chunks(6) {
+        let batch = join_all(chunk.iter().map(|spec| metric_from_spec(spec, &overrides))).await;
+        metrics.extend(batch);
+    }
 
     // Group missing prints by World Bank indicator.
     let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
@@ -1551,6 +1589,17 @@ async fn get_snapshot(
 }
 
 /* ------------------------------------------------------------ tests */
+
+#[cfg(test)]
+mod wb_probe_tests {
+    #[tokio::test]
+    async fn wb_probe() {
+        let map = super::iso2_by_iso3();
+        println!("map de: {:?} count={}", map.get("DEU"), map.len());
+        let out = super::world_bank_latest("FP.CPI.TOTL.ZG", &["DE".to_string(), "FR".to_string()], &map).await;
+        println!("out: {:?}", out);
+    }
+}
 
 #[cfg(test)]
 mod tests {

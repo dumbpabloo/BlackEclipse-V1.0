@@ -46,6 +46,7 @@ import { notifyLlmConfigChanged } from "@/lib/agent/llm-config-events";
 import { REASONING_OPTIONS, type ReasoningLevel } from "@/lib/agent/reasoning";
 import { loadModelCatalog, type ModelCatalog } from "@/lib/agent/model-catalog";
 import { ModelPicker } from "./model-picker";
+import { ActiveModelField } from "./active-model-field";
 import type { LLMConfig, PrivacyStatus } from "./settings";
 
 interface KeyStatus {
@@ -176,14 +177,8 @@ function ActiveConnection({
   // "Needs a key" when the vault entry is missing.
   const keyless = Boolean(preset && getProvider(preset.id)?.keyless) && !llm.connectionId;
   const configured = llm.provider !== "mock" && (hasKey || local || keyless);
-  // Quick model switch: the live catalog has all served ids (OpenCode Go, for
-  // example, lists 31). Keep the saved id even if the catalog is stale.
   const catalogProvider = preset ? modelCatalog[preset.id] : modelCatalog[llm.provider];
   const catalogModels = catalogProvider?.models ?? [];
-  const modelOptions =
-    llm.model && !catalogModels.includes(llm.model)
-      ? [llm.model, ...catalogModels]
-      : catalogModels;
 
   const runTest = async () => {
     setTesting(true);
@@ -264,30 +259,17 @@ function ActiveConnection({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
-          <p className="text-[10px] tracking-normal text-muted-foreground">
-            Model {modelOptions.length > 0 ? `· ${modelOptions.length} available` : ""}
-          </p>
-          {modelOptions.length > 0 ? (
-            <select
-              value={llm.model}
-              onChange={(e) => onModelChange(e.target.value)}
-              disabled={busy}
-              title="Change the active model"
-              className="mt-0.5 w-full cursor-pointer truncate rounded-md border border-white/10 bg-transparent py-1 font-mono text-[12px] font-semibold text-foreground focus:border-primary/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {modelOptions.map((m) => (
-                <option key={m} value={m} className="bg-background text-foreground">
-                  {m}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <p className="truncate font-mono text-[12px] font-semibold text-foreground" title={llm.model}>
-              {llm.model || "—"}
-            </p>
-          )}
-        </div>
+        <ActiveModelField
+          providerId={preset?.id ?? llm.provider}
+          providerLabel={preset?.name ?? llm.provider}
+          model={llm.model}
+          baseUrl={llm.baseUrl}
+          apiKey={llm.apiKey}
+          configured={configured}
+          busy={busy}
+          catalogModels={catalogModels}
+          onModelChange={onModelChange}
+        />
         <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
           <p className="text-[10px] tracking-normal text-muted-foreground">Endpoint</p>
           <p className="truncate font-mono text-[11px] text-muted-foreground" title={llm.baseUrl}>
