@@ -4,6 +4,10 @@ Older entries are **moved, never deleted** into [`docs/changelog/`](./changelog/
 â€” one file per month. This file keeps the newest seven dated sections;
 `npm run rotate:changelog -- --write` performs the move.
 
+## 2026-12-22
+
+- **perf(ui): make the Aurora glow load immediately.** Removed the hard 1.2 s `setTimeout` gate in `DeferredAurora` so the shader chunk + WebGL mount on first render; mounted a single Aurora instance on the chat landing (no hidden shell copy); snapped the first real regime reading instead of easing from neutral (no 1–2 s color ramp on boot); cached resolved visuals/colors instead of allocating per frame; disabled needless MSAA; paused rendering when hidden/off-screen. Verified `npx tsc --noEmit` clean and full vitest (666 files / 5,946 passed). no doc change beyond this changelog record — frontend performance fix, contracts unchanged.
+
 ## 2026-12-21
 
 - **chore(security): patch Dependabot vulnerabilities and restore clean typecheck.** Updated npm overrides (`mysql2` 3.25.0, `parse5` 8.1.1, `parse5-htmlparser2-tree-adapter` 8.0.2, `parse5-parser-stream` 8.1.1, `css-what` 8.1.0) so `npm audit` reports 0 vulnerabilities; updated Cargo locks (`cookie` 0.18.4, `tauri` 2.13.1 with `gtk` 0.19.0/`glib` 0.22.11, `fframes` 1.5.0 with `lru` 0.18.5); regenerated SBOM/THIRD-PARTY-NOTICES; added `src/types/next-metadata.d.ts` so retired Next Metadata type imports typecheck without the removed Next dependency. Verified: `npm audit` 0, cheerio smoke + vitest 5,946 passed, `npx tsc --noEmit` clean, `cargo check` desktop and fframes-worker clean. docs updated: `docs/CHANGELOG.md`, `sbom.cdx.json`, `THIRD-PARTY-NOTICES.md`.

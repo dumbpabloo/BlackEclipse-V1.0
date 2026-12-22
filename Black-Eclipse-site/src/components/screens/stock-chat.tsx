@@ -1144,7 +1144,7 @@ function StockChatContent() {
         {t('a11y.skipToContent')}
       </a>
       {/* Aurora full-viewport top glow — reflects blended market + news sentiment */}
-      <DeferredAurora />
+      {!(activeTab === 'chat' && !showSplit && messages.length === 0) && <DeferredAurora />}
       {/* Market Regime panel — headless; opened from the global search / shell.
           Not a header control. */}
       <MarketRegimeControl />
