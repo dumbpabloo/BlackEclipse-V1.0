@@ -518,6 +518,14 @@ export interface AssistantTurn {
    * (runtime `response.plan`). Absent for runs that did not emit one.
    */
   responsePlan?: ResponsePlan;
+  /** Out-of-band Intelligent UI: progressive native tool-call cards. */
+  uiToolCalls?: import('@/lib/ui-runtime').StreamedToolCall[];
+  /** Out-of-band Intelligent UI: declarative activity surfaces. */
+  uiActivities?: import('@/lib/ui-runtime').UiTurnActivity[];
+  /** Shared UI state synchronized by `ui.state.*` events. */
+  uiSharedState?: Record<string, unknown>;
+  /** Contextual follow-up suggestions emitted by `ui.suggestions`. */
+  uiSuggestions?: string[];
   /** True once a terminal state has been reached. */
   done: boolean;
 }

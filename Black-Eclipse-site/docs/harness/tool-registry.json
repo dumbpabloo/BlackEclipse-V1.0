@@ -1,7 +1,7 @@
 {
-  "digest": "f77b737f71b76543",
+  "digest": "3eee322adbb28283",
   "manifestVersion": "1",
-  "toolCount": 1230,
+  "toolCount": 1237,
   "tools": [
     {
       "deprecated": false,
@@ -13743,10 +13743,13 @@
     },
     {
       "deprecated": false,
-      "description": "Run an experiment command via the local sandbox or a configured compute backend, recording the exact commit/snapshot, logs, cost quote and receipt. One in-flight run per experiment unless force=true.",
+      "description": "Run an experiment command via the local sandbox or a configured compute backend, recording the exact commit/snapshot, logs, cost quote and receipt. One in-flight run per experiment unless force=true. queued=true (alias async) launches a durable Fabric-backed run and returns immediately with a jobId; the run row is terminal only when the worker finishes.",
       "effect": "write",
       "inputSchema": {
         "properties": {
+          "async": {
+            "type": "boolean"
+          },
           "backend": {
             "type": "string"
           },
@@ -13766,6 +13769,9 @@
             "type": "string"
           },
           "force": {
+            "type": "boolean"
+          },
+          "queued": {
             "type": "boolean"
           },
           "root": {
@@ -30458,6 +30464,28 @@
     },
     {
       "deprecated": false,
+      "description": "Stop Research Mode for THIS chat with a concise reason (safe de-escalation; no approval card).",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "research_stop",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
       "description": "Incrementally update a prior research run; changed sources are superseded and a new snapshot is written.",
       "effect": null,
       "inputSchema": {
@@ -35063,6 +35091,865 @@
       "permission": "write",
       "replacement": null,
       "risk": "high",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Render an interactive local what-if calculator. Renders automatically as a live, theme-matched card in the chat; call it whenever the answer has data, steps, metrics or controls instead of describing or tabulating them in prose.",
+      "effect": null,
+      "inputSchema": {
+        "$defs": {
+          "CalculatorFieldInput": {
+            "properties": {
+              "defaultValue": {
+                "title": "Defaultvalue",
+                "type": "number"
+              },
+              "key": {
+                "title": "Key",
+                "type": "string"
+              },
+              "label": {
+                "title": "Label",
+                "type": "string"
+              },
+              "max": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Max"
+              },
+              "min": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Min"
+              },
+              "step": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Step"
+              },
+              "unit": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Unit"
+              }
+            },
+            "required": [
+              "key",
+              "label",
+              "defaultValue"
+            ],
+            "title": "CalculatorFieldInput",
+            "type": "object"
+          },
+          "CalculatorOutputInput": {
+            "properties": {
+              "expression": {
+                "title": "Expression",
+                "type": "string"
+              },
+              "label": {
+                "title": "Label",
+                "type": "string"
+              },
+              "unit": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Unit"
+              }
+            },
+            "required": [
+              "label",
+              "expression"
+            ],
+            "title": "CalculatorOutputInput",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "disclaimer": {
+            "default": "Illustrative calculation only — not financial advice.",
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "inputs": {
+            "items": {
+              "$ref": "#/$defs/CalculatorFieldInput"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/$defs/CalculatorOutputInput"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "inputs",
+          "outputs"
+        ],
+        "title": "ShowCalculatorInput",
+        "type": "object"
+      },
+      "name": "show_calculator",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Render an instant interactive chart with optional live sliders (line, area, bar, candlestick, scatter, pie, heatmap). Renders automatically as a live, theme-matched card in the chat; call it whenever the answer has data, steps, metrics or controls instead of describing or tabulating them in prose.",
+      "effect": null,
+      "inputSchema": {
+        "$defs": {
+          "ChartControlInput": {
+            "properties": {
+              "defaultValue": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ],
+                "title": "Defaultvalue"
+              },
+              "effect": {
+                "enum": [
+                  "scale",
+                  "shift",
+                  "sma_window",
+                  "threshold",
+                  "log_scale",
+                  "top_k",
+                  "normalize",
+                  "min_abs_r"
+                ],
+                "title": "Effect",
+                "type": "string"
+              },
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "kind": {
+                "default": "slider",
+                "enum": [
+                  "slider",
+                  "toggle"
+                ],
+                "title": "Kind",
+                "type": "string"
+              },
+              "label": {
+                "title": "Label",
+                "type": "string"
+              },
+              "max": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Max"
+              },
+              "min": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Min"
+              },
+              "step": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Step"
+              },
+              "unit": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Unit"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "defaultValue",
+              "effect"
+            ],
+            "title": "ChartControlInput",
+            "type": "object"
+          },
+          "ChartSeriesInput": {
+            "properties": {
+              "color": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Color"
+              },
+              "data": {
+                "items": {},
+                "title": "Data",
+                "type": "array"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "data"
+            ],
+            "title": "ChartSeriesInput",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "asOf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Asof"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "chartType": {
+            "default": "line",
+            "enum": [
+              "line",
+              "area",
+              "bar",
+              "stacked_bar",
+              "candlestick",
+              "scatter",
+              "pie",
+              "heatmap",
+              "roc_curve",
+              "pr_curve",
+              "confusion_matrix",
+              "calibration",
+              "lift_gain",
+              "threshold_sweep",
+              "feature_importance",
+              "learning_curve",
+              "residuals",
+              "distribution",
+              "box_plot",
+              "qq_plot",
+              "equity_drawdown",
+              "rolling_metric",
+              "efficient_frontier",
+              "correlation_matrix",
+              "factor_exposure",
+              "monte_carlo_fan",
+              "options_payoff",
+              "vol_surface",
+              "orderbook_depth",
+              "impact_curve"
+            ],
+            "title": "Charttype",
+            "type": "string"
+          },
+          "controls": {
+            "items": {
+              "$ref": "#/$defs/ChartControlInput"
+            },
+            "title": "Controls",
+            "type": "array"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/$defs/ChartSeriesInput"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subtitle"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Unit"
+          },
+          "yCategories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ycategories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "series"
+        ],
+        "title": "ShowChartInput",
+        "type": "object"
+      },
+      "name": "show_chart",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Render a clean process flow or step diagram. Renders automatically as a live, theme-matched card in the chat; call it whenever the answer has data, steps, metrics or controls instead of describing or tabulating them in prose.",
+      "effect": null,
+      "inputSchema": {
+        "$defs": {
+          "DiagramStepInput": {
+            "properties": {
+              "detail": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Detail"
+              },
+              "icon": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Icon"
+              },
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "label": {
+                "title": "Label",
+                "type": "string"
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "pending",
+                      "active",
+                      "done",
+                      "error"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Status"
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ],
+            "title": "DiagramStepInput",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "direction": {
+            "default": "LR",
+            "enum": [
+              "LR",
+              "TB"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/$defs/DiagramStepInput"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "title": "ShowDiagramInput",
+        "type": "object"
+      },
+      "name": "show_diagram",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Render media, 3D/isometric figures, or an artifact link. Renders automatically as a live, theme-matched card in the chat; call it whenever the answer has data, steps, metrics or controls instead of describing or tabulating them in prose.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Caption"
+          },
+          "kind": {
+            "default": "image",
+            "enum": [
+              "image",
+              "artifact",
+              "model3d",
+              "anatomy"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Payload"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Url"
+          }
+        },
+        "title": "ShowMediaInput",
+        "type": "object"
+      },
+      "name": "show_media",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Render a KPI metric strip with optional deltas and explicit unavailable chips. Renders automatically as a live, theme-matched card in the chat; call it whenever the answer has data, steps, metrics or controls instead of describing or tabulating them in prose.",
+      "effect": null,
+      "inputSchema": {
+        "$defs": {
+          "MetricItemInput": {
+            "properties": {
+              "delta": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Delta"
+              },
+              "hint": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Hint"
+              },
+              "icon": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Icon"
+              },
+              "label": {
+                "title": "Label",
+                "type": "string"
+              },
+              "unavailable": {
+                "default": false,
+                "title": "Unavailable",
+                "type": "boolean"
+              },
+              "unit": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Unit"
+              },
+              "value": {
+                "anyOf": [
+                  {},
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "required": [
+              "label"
+            ],
+            "title": "MetricItemInput",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "asOf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Asof"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/$defs/MetricItemInput"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          }
+        },
+        "required": [
+          "metrics"
+        ],
+        "title": "ShowMetricsInput",
+        "type": "object"
+      },
+      "name": "show_metrics",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Render a sortable, filterable data table. Renders automatically as a live, theme-matched card in the chat; call it whenever the answer has data, steps, metrics or controls instead of describing or tabulating them in prose.",
+      "effect": null,
+      "inputSchema": {
+        "$defs": {
+          "TableColumnInput": {
+            "properties": {
+              "align": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "left",
+                      "right",
+                      "center"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Align"
+              },
+              "key": {
+                "title": "Key",
+                "type": "string"
+              },
+              "label": {
+                "title": "Label",
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "label"
+            ],
+            "title": "TableColumnInput",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "asOf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Asof"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/$defs/TableColumnInput"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          }
+        },
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "title": "ShowTableInput",
+        "type": "object"
+      },
+      "name": "show_table",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
       "version": "1.0.0"
     },
     {

@@ -34,6 +34,7 @@ from .orchestration.tools import TOOL_NAMES as ORCHESTRATION_TOOLS
 # The UI Engineering tools (`ui_*`). Registered by `ui/bootstrap.py` on the SAME
 # registry; imported here as the ONE canonical list so the allowlist cannot drift.
 from .ui.tools import UI_TOOLS
+from .ui_tools import NATIVE_UI_TOOL_NAMES
 from .sdk.tools import SDK_TOOLS
 from .chart_tools.tools import CHART_TOOLS
 # The Quant Engine tools (`run_backtest`, `optimize_parameters`, â€¦). Registered by
@@ -321,6 +322,9 @@ EXPERIMENT_TOOLS = [
     "swarm_complete", "swarm_director", "swarm_claim", "swarm_review",
     "swarm_stop", "swarm_get",
 ]
+
+# Native Research Mode tool surface (opt-in; start requires approval).
+RESEARCH_MODE_TOOLS = ["research_start", "research_status", "research_stop"]
 
 # The repository tools. Phase 1 shipped the five read tools; Phase 2 adds the
 # write half (patch/diff/revert), which the run's autonomy profile gates. Kept as
@@ -624,6 +628,8 @@ ECLIPSE_AGENT = AgentConfig(
         # read-only; fetched content is wrapped as untrusted data.
         *WEB_RESEARCH_TOOLS,
         *EXPERIMENT_TOOLS,
+    *RESEARCH_MODE_TOOLS,
+        *RESEARCH_MODE_TOOLS,
         # Unified Retrieval / Search Intelligence: semantic, keyword and hybrid
         # search over documents, research, memory, experiences and skills.
         *SEARCH_TOOLS,
@@ -637,6 +643,9 @@ ECLIPSE_AGENT = AgentConfig(
         # The picture is a computed artifact, never a source.
         "python_chart",
         "chart_annotate",
+        # Native Intelligent UI: live chart/table/metrics/diagram/calculator/media
+        # cards rendered automatically from the tool call (theme-matched).
+        *NATIVE_UI_TOOL_NAMES,
         # Phase 9: build a finance tool from a ready-made shape. Gated by the
         # run's editing profile (a workspace-bound code.write).
         "scaffold_kit",
@@ -764,6 +773,7 @@ DRY_RUN_TOOLS: tuple[str, ...] = (
     "history_catalog", "get_coverage", "get_capability_matrix",
     "get_research_health", "get_source_health",
     "python_chart",
+    *NATIVE_UI_TOOL_NAMES,
     "memory", "memory_search_native", "session_search", "skill_list",
     "skill_view", "skill_learning_get",
     "journal_trades",
@@ -1194,6 +1204,8 @@ CHAT_CODE_TOOLS: tuple[str, ...] = (
     # `ui_get_application_map` exactly when it is asked where something lives in
     # the app (QA Round 1). UI configuration only â€” no filesystem/network/shell.
     *UI_TOOLS,
+    # Native Intelligent UI tools stay available in a coding turn too.
+    *NATIVE_UI_TOOL_NAMES,
 )
 # Deliberately ABSENT: code_commit, code_push, code_open_pr, code_deploy.
 

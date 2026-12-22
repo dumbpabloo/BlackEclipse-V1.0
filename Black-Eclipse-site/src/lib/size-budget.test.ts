@@ -100,8 +100,10 @@ const RATCHET: Record<string, number> = {
   // (`commands/*.ts`) re-exported by `command-registry.ts`. May only shrink.
   // Re-pinned 1411->1444 (2026-11-09) for the new entries merged into the
   // release tree; the split candidate is unchanged. Re-pinned 1444->1499 for
-  // the typed-UI `/canvas` and `/open` specs. May only shrink.
-  "src/lib/harness/commands/command-registry.ts": 1499,
+  // the typed-UI `/canvas` and `/open` specs. Re-pinned 1499->1517
+  // (2026-12-22) for the existing `/research` spec's Research Mode control
+  // flags/examples (no duplicate command). May only shrink.
+  "src/lib/harness/commands/command-registry.ts": 1517,
   // Grew with the education/video capability dispatch (youtube/course/github
   // connectors) landing alongside the internet-image-search capability. The
   // image-search dispatch was extracted to `data-bridge-images.ts` so this file

@@ -219,6 +219,14 @@ def build_effect_authorizer(
         approvals, run_id, workspace_id or "", emitter, inner=code_authorizer,
     )
 
+    # Native Research Mode: `research_start` requires a single-use approval;
+    # `research_stop` is admitted only for the caller's own chat (safe stop).
+    from ..research_mode.authorizers import make_research_authorizer  # noqa: PLC0415
+
+    code_authorizer = make_research_authorizer(
+        approvals, run_id, workspace_id or "", emitter, inner=code_authorizer,
+    )
+
     if approvals is None or not workspace_id:
         code_authorizer = _wrap_with_money_guardrails(code_authorizer, run_id)
         return _wrap_with_security(code_authorizer, run_id, workspace_id)

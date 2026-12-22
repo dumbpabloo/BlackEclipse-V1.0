@@ -13,6 +13,7 @@
 'use client';
 
 import {
+  attachRunStream,
   ChatRequestError,
   forgetActiveRun,
   getRunSnapshot,
@@ -25,6 +26,7 @@ import type { ChatMessage } from './types';
 import type { HarnessUiEvent } from './events';
 import type { AssistantTurn, PendingApproval, PendingClarification } from './response-model';
 import { emptyTurn } from './response-model';
+import { reduceUiTurnEvent } from '@/lib/ui-runtime';
 import { mergeCapabilityBuild, type CapabilityBuildView } from '@/lib/harness/capability-types';
 import { endActivity, initialActivityState, startActivity } from './activity-reducer';
 import {
@@ -561,6 +563,23 @@ class RunManager {
         this.emit(run, true);
         break;
       }
+      case 'ui_tool_call_start':
+      case 'ui_tool_call_args':
+      case 'ui_tool_call_end':
+      case 'ui_tool_call_result':
+      case 'ui_activity_snapshot':
+      case 'ui_activity_delta':
+      case 'ui_state_snapshot':
+      case 'ui_state_delta':
+      case 'ui_suggestions': {
+        // Out-of-band Intelligent UI events stream native tool cards and
+        // activity surfaces into the turn. Argument deltas are live-only, so
+        // they update without persisting a snapshot on every chunk.
+        const next = reduceUiTurnEvent(t, event);
+        Object.assign(t, next);
+        this.emit(run, event.kind !== 'ui_tool_call_args');
+        break;
+      }
       case 'delegation_start':
       case 'delegation_progress':
       case 'delegation_child':
@@ -779,14 +798,33 @@ class RunManager {
   private async followShared(run: LiveRun): Promise<void> {
     while (run.active && run.runId) {
       try {
-        const snapshot = await getRunSnapshot(run.runId);
+        const snapshot = await getRunSnapshot(run.runId, run.controller.signal);
+        if (!run.active) return;
         const status = typeof snapshot?.status === 'string' ? snapshot.status : '';
-        if (status === 'completed' || status === 'failed' || status === 'cancelled') {
+        if (status === 'completed' || status === 'failed' || status === 'cancelled' || status === 'interrupted') {
           const output = typeof snapshot?.output === 'string' ? snapshot.output : '';
           if (output) run.turn.finalText = output;
-          run.turn.status = status === 'completed' ? 'completed' : status === 'failed' ? 'error' : 'cancelled';
-          if (status === 'failed' && typeof snapshot?.error === 'string') {
-            run.turn.error = { message: snapshot.error };
+          if (status === 'completed') {
+            run.turn.status = 'completed';
+          } else if (status === 'cancelled') {
+            run.turn.status = 'cancelled';
+          } else {
+            const err = snapshot?.error;
+            const message =
+              typeof err === 'string'
+                ? err
+                : err && typeof err === 'object' && typeof (err as { message?: unknown }).message === 'string'
+                  ? (err as { message: string }).message
+                  : status === 'interrupted'
+                    ? 'The runtime restarted while this run was in flight.'
+                    : `The run was ${status} before an answer was produced.`;
+            run.turn.status = 'error';
+            run.turn.error = {
+              message,
+              ...(err && typeof err === 'object' && typeof (err as { code?: unknown }).code === 'string'
+                ? { code: (err as { code: string }).code }
+                : {}),
+            };
           }
           run.turn.done = true;
           this.finishFollower(run);
@@ -838,13 +876,54 @@ class RunManager {
     }
   }
 
+  /**
+   * Settle a follower/reattached run locally as cancelled. A follower does not
+   * own the stream, but the UI must still stop immediately when the user hits
+   * Pause — waiting for a poll to observe the runtime's cancellation made the
+   * old session look stuck with no way out.
+   */
+  private settleCancelled(run: LiveRun, chatId: string | null | undefined, runId: string | null | undefined): void {
+    if (!run.active) return;
+    run.active = false;
+    run.turn.status = 'cancelled';
+    run.turn.error = undefined;
+    run.turn.pendingApproval = undefined;
+    run.turn.pendingClarification = undefined;
+    run.turn.statusNote = undefined;
+    run.turn.done = true;
+    run.releaseActivity?.();
+    run.releaseActivity = null;
+    if (run.followerTimer) {
+      clearInterval(run.followerTimer);
+      run.followerTimer = null;
+    }
+    if (run.raf != null) {
+      cancelAnimationFrame(run.raf);
+      run.raf = null;
+    }
+    if (runId && runId !== PENDING_RUN) {
+      unbindRunChat(runId);
+      forgetActiveRun(runId);
+      removeSharedRun(chatId ?? '', runId);
+    }
+    this.setSnapshot(run);
+    this.notify();
+    this.notifyLifecycle();
+    run.onTurn?.(run.turn);
+    run.onDone?.(run.turn);
+    run.resolve?.(run.turn);
+  }
+
   cancel(chatId: string | null | undefined): void {
     const run = this.runs.get(keyFor(chatId, this.tabId));
     const shared = getSharedRun(chatId);
     const runId = run?.runId ?? shared?.runId;
     if (run?.active && !run.owner) {
-      // A follower does not own the stream; ask the runtime directly.
-      if (runId) {
+      // A follower does not own the stream: stop locally now and ask the
+      // runtime to cancel too (best-effort; the UI no longer waits on it).
+      run.controller.abort();
+      this.settleCancelled(run, chatId, runId);
+      if (runId && runId !== PENDING_RUN) {
         void fetch(`/api/harness/runs/${encodeURIComponent(runId)}/cancel`, {
           method: 'POST',
         }).catch(() => undefined);
@@ -860,7 +939,7 @@ class RunManager {
       return;
     }
     run.controller.abort();
-    if (runId) {
+    if (runId && runId !== PENDING_RUN) {
       void fetch(`/api/harness/runs/${encodeURIComponent(runId)}/cancel`, {
         method: 'POST',
       }).catch(() => undefined);
@@ -944,7 +1023,7 @@ class RunManager {
    * Reattach to a run that is still executing after a reload/switch. One
    * recovery per conversation; a terminal record is discarded.
    */
-  reattach(chatId: string | null | undefined): void {
+  reattach(chatId: string | null | undefined, onTurn?: (turn: AssistantTurn) => void): void {
     if (!chatId) return;
     const key = keyFor(chatId, this.tabId);
     if (this.runs.has(key)) return;
@@ -960,49 +1039,91 @@ class RunManager {
       snapshot: EMPTY_SNAPSHOT,
       active: true,
       runId: record.runId,
+      onTurn,
       raf: null,
       releaseActivity: beginDesktopActivity(),
       owner: false,
       yoloMode: false,
     };
     run.turn.status = 'streaming';
+    run.turn.runId = record.runId;
     bindRunChat(record.runId, chatId);
     this.runs.set(key, run);
     this.setSnapshot(run);
     this.notify();
     this.notifyLifecycle();
+    run.onTurn?.(run.turn);
 
     void (async () => {
       try {
-        const snapshot = await getRunSnapshot(record.runId).catch(() => null);
+        const snapshot = await getRunSnapshot(record.runId, controller.signal).catch(() => null);
+        if (!run.active) return;
         const status = typeof snapshot?.status === 'string' ? snapshot.status : '';
-        if (!status || status === 'completed' || status === 'failed' || status === 'cancelled') {
+        const snapshotError = snapshot?.error;
+        const errorMessage =
+          typeof snapshotError === 'string'
+            ? snapshotError
+            : snapshotError && typeof snapshotError === 'object' && typeof (snapshotError as { message?: unknown }).message === 'string'
+              ? (snapshotError as { message: string }).message
+              : '';
+        const errorCode =
+          snapshotError && typeof snapshotError === 'object' && typeof (snapshotError as { code?: unknown }).code === 'string'
+            ? (snapshotError as { code: string }).code
+            : undefined;
+        if (!status) {
           forgetActiveRun(record.runId);
-          if (run.active) {
-            run.active = false;
-            run.turn.status = status === 'completed' ? 'completed' : 'cancelled';
-            run.turn.done = true;
-          }
+          run.turn.status = 'error';
+          run.turn.error = {
+            code: 'RUN_UNAVAILABLE',
+            message: 'This run is no longer available in the agent runtime.',
+          };
+          run.turn.done = true;
           return;
         }
-        if (status === 'interrupted') {
-          // The run panel owns recovery for an interrupted run.
-          run.active = false;
-          run.releaseActivity?.();
-          run.releaseActivity = null;
-          unbindRunChat(record.runId);
-          this.runs.delete(key);
-          this.notify();
-          this.notifyLifecycle();
+        if (status === 'completed') {
+          const output = typeof snapshot?.output === 'string' ? snapshot.output : '';
+          run.turn.finalText = output;
+          run.turn.status = 'completed';
+          run.turn.done = true;
           return;
         }
-        const output = await recoverRun(record.runId, controller.signal);
-        run.turn.finalText = output;
-        run.turn.status = 'completed';
-        run.turn.done = true;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
+        if (status === 'cancelled') {
           run.turn.status = 'cancelled';
+          run.turn.done = true;
+          return;
+        }
+        if (status === 'failed' || status === 'interrupted') {
+          run.turn.status = 'error';
+          run.turn.error = {
+            message:
+              errorMessage ||
+              (status === 'interrupted'
+                ? 'The runtime restarted while this run was in flight.'
+                : 'The run failed before an answer was produced.'),
+            ...(errorCode ? { code: errorCode } : {}),
+          };
+          run.turn.done = true;
+          return;
+        }
+        // Still executing: follow the runtime stream so output appears live
+        // instead of silently polling until the run finishes.
+        run.turn.status = 'streaming';
+        this.emit(run, true);
+        const output = await attachRunStream(record.runId, {
+          signal: controller.signal,
+          onEvent: (event) => this.applyEvent(run, event),
+        });
+        if (!run.active) return;
+        if (!run.turn.done) {
+          run.turn.finalText = output;
+          run.turn.status = 'completed';
+          run.turn.done = true;
+        }
+      } catch (err) {
+        if (!run.active) return;
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+          run.turn.status = 'cancelled';
+          run.turn.error = undefined;
         } else {
           run.turn.status = 'error';
           run.turn.error = {
@@ -1011,15 +1132,25 @@ class RunManager {
         }
         run.turn.done = true;
       } finally {
+        const wasActive = run.active;
         run.active = false;
         run.releaseActivity?.();
         run.releaseActivity = null;
+        if (run.followerTimer) {
+          clearInterval(run.followerTimer);
+          run.followerTimer = null;
+        }
         unbindRunChat(record.runId);
         forgetActiveRun(record.runId);
         removeSharedRun(chatId, record.runId);
         this.setSnapshot(run);
         this.notify();
         this.notifyLifecycle();
+        if (wasActive) {
+          run.onTurn?.(run.turn);
+          run.onDone?.(run.turn);
+          run.resolve?.(run.turn);
+        }
       }
     })();
   }

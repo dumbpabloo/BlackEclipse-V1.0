@@ -120,6 +120,8 @@ export interface CommandResult {
     durationMs?: number;
     /** The goal a command started/acted on, so the chat can open its card. */
     goalId?: string;
+    /** The Research Mode session a command started/acted on. */
+    researchId?: string;
   };
   audit: CommandAuditEvent;
 }

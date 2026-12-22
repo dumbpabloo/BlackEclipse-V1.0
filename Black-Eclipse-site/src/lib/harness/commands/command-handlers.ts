@@ -28,6 +28,7 @@ import {
 } from "./command-handler-kit";
 import { workspaceHandlers } from "./command-handlers-workspace";
 import { autonomyHandlers } from "./command-handlers-autonomy";
+import { researchModeHandler } from "./command-handlers-research";
 import { devHandlers } from "./command-handlers-dev";
 import { summarizeCommandAudit } from "./command-audit";
 
@@ -642,10 +643,14 @@ export const handlers: Record<string, Handler> = {
     return { status: "completed", blocks };
   },
 
-  "research.run": async (_ctx, spec, args, deps) => {
-    const question = (Array.isArray(args.positionals.question) ? (args.positionals.question as string[]) : [])
-      .join(" ")
-      .trim();
+  "research.run": async (ctx, spec, args, deps) => {
+    const rawWords = (Array.isArray(args.positionals.question) ? (args.positionals.question as string[]) : [])
+      .map((item) => String(item));
+    const first = (rawWords[0] ?? "").toLowerCase();
+    if (spec.name === "research" && ["start", "status", "pause", "resume", "stop"].includes(first)) {
+      return researchModeHandler(ctx, spec, args, deps);
+    }
+    const question = rawWords.join(" ").trim();
     if (!question) return invalid("MISSING_ARG", `Usage: \`/${spec.name} <question>\`.`);
     const deep = spec.name === "deep-research";
     const depth = typeof args.flags.depth === "string" ? args.flags.depth : deep ? "deep" : "standard";

@@ -641,6 +641,11 @@ EXPERIMENT_WRITE_TOOLS: tuple[str, ...] = (
     "swarm_stop",
 )
 
+# Native Research Mode tools. `research_start` requires a single-use operator
+# approval; `research_stop` is safe de-escalation admitted only for the caller's
+# own chat. Removed from plan_only/unknown autonomy like every other write.
+RESEARCH_WRITE_TOOLS: tuple[str, ...] = ("research_start", "research_stop")
+
 
 def is_automation_effect(name: str) -> bool:
     """Whether a tool name is an autonomous-schedule tool the authorizer admits."""
@@ -840,7 +845,7 @@ def allowed_tools(autonomy: str, declared: tuple[str, ...]) -> tuple[str, ...]:
     unknown          → the read-only subset (fail-closed, same as code_grants)
     """
     if autonomy == "plan_only":
-        banned = set(WRITE_TOOLS) | set(FS_WRITE_TOOLS) | set(EXTERNAL_ACTION_TOOLS) | set(TERMINAL_WRITE_TOOLS) | set(INTEL_WRITE_TOOLS) | set(GIT_WRITE_TOOLS) | set(GIT_EXTERNAL_TOOLS) | set(APP_RUNTIME_WRITE_TOOLS) | set(APP_RUNTIME_K8S_WRITE_TOOLS) | set(BROWSER_EFFECTFUL_TOOLS) | set(COMPUTER_EFFECTFUL_TOOLS) | set(VISION_EXTERNAL_TOOLS) | set(AUTOMATION_EFFECT_TOOLS) | set(ACQUISITION_WRITE_TOOLS) | set(GRAPH_WRITE_TOOLS) | set(EXPERIMENT_WRITE_TOOLS)
+        banned = set(WRITE_TOOLS) | set(FS_WRITE_TOOLS) | set(EXTERNAL_ACTION_TOOLS) | set(TERMINAL_WRITE_TOOLS) | set(INTEL_WRITE_TOOLS) | set(GIT_WRITE_TOOLS) | set(GIT_EXTERNAL_TOOLS) | set(APP_RUNTIME_WRITE_TOOLS) | set(APP_RUNTIME_K8S_WRITE_TOOLS) | set(BROWSER_EFFECTFUL_TOOLS) | set(COMPUTER_EFFECTFUL_TOOLS) | set(VISION_EXTERNAL_TOOLS) | set(AUTOMATION_EFFECT_TOOLS) | set(ACQUISITION_WRITE_TOOLS) | set(GRAPH_WRITE_TOOLS) | set(EXPERIMENT_WRITE_TOOLS) | set(RESEARCH_WRITE_TOOLS)
     elif autonomy == "edit_verify":
         # Local container/process mutations stay; CLUSTER/INFRA/CLOUD mutations
         # (kubectl apply/delete/scale/exec, helm install/uninstall, terraform
@@ -853,7 +858,7 @@ def allowed_tools(autonomy: str, declared: tuple[str, ...]) -> tuple[str, ...]:
     elif autonomy == "approve_external":
         banned = set()
     else:
-        banned = set(WRITE_TOOLS) | set(FS_WRITE_TOOLS) | set(EXTERNAL_ACTION_TOOLS) | set(TERMINAL_WRITE_TOOLS) | set(INTEL_WRITE_TOOLS) | set(GIT_WRITE_TOOLS) | set(GIT_EXTERNAL_TOOLS) | set(APP_RUNTIME_WRITE_TOOLS) | set(APP_RUNTIME_K8S_WRITE_TOOLS) | set(BROWSER_EFFECTFUL_TOOLS) | set(COMPUTER_EFFECTFUL_TOOLS) | set(VISION_EXTERNAL_TOOLS) | set(AUTOMATION_EFFECT_TOOLS) | set(ACQUISITION_WRITE_TOOLS) | set(GRAPH_WRITE_TOOLS) | set(EXPERIMENT_WRITE_TOOLS)
+        banned = set(WRITE_TOOLS) | set(FS_WRITE_TOOLS) | set(EXTERNAL_ACTION_TOOLS) | set(TERMINAL_WRITE_TOOLS) | set(INTEL_WRITE_TOOLS) | set(GIT_WRITE_TOOLS) | set(GIT_EXTERNAL_TOOLS) | set(APP_RUNTIME_WRITE_TOOLS) | set(APP_RUNTIME_K8S_WRITE_TOOLS) | set(BROWSER_EFFECTFUL_TOOLS) | set(COMPUTER_EFFECTFUL_TOOLS) | set(VISION_EXTERNAL_TOOLS) | set(AUTOMATION_EFFECT_TOOLS) | set(ACQUISITION_WRITE_TOOLS) | set(GRAPH_WRITE_TOOLS) | set(EXPERIMENT_WRITE_TOOLS) | set(RESEARCH_WRITE_TOOLS)
     return tuple(t for t in declared if t not in banned)
 
 
@@ -948,6 +953,7 @@ __all__ = [
     "NETWORK_DEFAULT",
     "AUTOMATION_EFFECT_TOOLS",
     "EXPERIMENT_WRITE_TOOLS",
+    "RESEARCH_WRITE_TOOLS",
     "GRAPH_WRITE_TOOLS",
     "SCHEDULING_EFFECT_TOOLS",
     "DATA_COLLECT_TOOLS",

@@ -60,6 +60,7 @@ class RunBody(BaseModel):
     timeoutSeconds: int = Field(default=300, ge=1, le=3600)  # noqa: N815
     force: bool = False
     execute: bool = True
+    queued: bool = False
 
 
 class CancelBody(BaseModel):
@@ -282,7 +283,7 @@ async def experiment_archive(experiment_id: str, archived: bool = True, _: bool 
 @router.post("/experiments/{experiment_id}/run")
 async def experiment_run(experiment_id: str, body: RunBody, _: bool = Depends(require_operator)) -> dict[str, Any]:
     try:
-        run = await _exp().run_experiment(experiment_id, command=body.command, root=body.root, commit=body.commit, snapshot_files=body.snapshotFiles, backend=body.backend, timeout_s=body.timeoutSeconds, force=body.force, execute=body.execute)
+        run = await _exp().run_experiment(experiment_id, command=body.command, root=body.root, commit=body.commit, snapshot_files=body.snapshotFiles, backend=body.backend, timeout_s=body.timeoutSeconds, force=body.force, execute=body.execute, queued=body.queued)
         return {"success": True, "run": run}
     except ExperimentError as exc:
         _fail(exc)

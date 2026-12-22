@@ -209,6 +209,14 @@ export interface Message {
    * (runtime `response.plan`). Absent for ordinary/legacy turns. Display only.
    */
   responsePlan?: ResponsePlan;
+  /** Out-of-band Intelligent UI progressive native tool-call cards. */
+  uiToolCalls?: import('@/lib/ui-runtime').StreamedToolCall[];
+  /** Out-of-band Intelligent UI declarative activity surfaces. */
+  uiActivities?: import('@/lib/ui-runtime').UiTurnActivity[];
+  /** Shared UI state synchronized by `ui.state.*` events. */
+  uiSharedState?: Record<string, unknown>;
+  /** Contextual follow-up suggestions emitted by `ui.suggestions`. */
+  uiSuggestions?: string[];
   /** A recoverable failure on this turn. */
   error?: TurnError;
   /** User rating on an assistant turn, if given. Persisted with the message. */

@@ -162,6 +162,10 @@ def classify_tool(tool_name: str, args: dict[str, Any]) -> Optional[tuple[str, s
         target = _first_str(a, ("experimentId", "sessionId", "runId", "claimId", "name")) or _resource(a)
         return ACTION_CODE_WRITE, target, Permission.WRITE
 
+    if name in policy.RESEARCH_WRITE_TOOLS:
+        target = _first_str(a, ("sessionId", "researchId", "name")) or _resource(a)
+        return ACTION_CODE_WRITE, target, Permission.WRITE
+
     if name in policy.VISION_EXTERNAL_TOOLS:
         return ACTION_VISION, _first_str(a, _URL_KEYS) or _path(a), Permission.NETWORK
 
@@ -198,6 +202,7 @@ def effect_tool_names() -> set[str]:
         policy.COMPUTER_EFFECTFUL_TOOLS,
         policy.VISION_EXTERNAL_TOOLS,
         policy.EXPERIMENT_WRITE_TOOLS,
+        policy.RESEARCH_WRITE_TOOLS,
         policy.TERMINAL_WRITE_TOOLS,
     ):
         names.update(group)

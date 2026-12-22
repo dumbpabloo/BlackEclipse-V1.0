@@ -33,6 +33,7 @@ def test_prompt_opens_with_triage_answer_first_and_shapes():
         "A question never becomes a research task",
         "The FIRST sentence answers the request",
         "Stop when the shape is satisfied",
+        "use `##` headings and short sections",
     ):
         assert marker in PROMPT, f"answer contract marker missing: {marker}"
 

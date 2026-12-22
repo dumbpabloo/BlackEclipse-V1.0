@@ -9,9 +9,10 @@ vi.mock('./registry', () => ({
   getAgentProvider: () => ({ chat: chatMock }),
   rememberActiveRun: vi.fn(),
   forgetActiveRun: vi.fn(),
-  loadActiveRun: () => null,
+  loadActiveRun: vi.fn(() => null),
   getRunSnapshot: vi.fn(async () => null),
   recoverRun: vi.fn(async () => ''),
+  attachRunStream: vi.fn(async () => ''),
 }));
 
 vi.mock('@/lib/notifications/store', () => ({
@@ -20,6 +21,7 @@ vi.mock('@/lib/notifications/store', () => ({
 vi.mock('@/lib/notifications/focus', () => ({ isViewerFocused: () => true }));
 
 import { runManager } from './run-manager';
+import { attachRunStream, getRunSnapshot, loadActiveRun } from './registry';
 
 function args(chatId: string) {
   return {
@@ -166,6 +168,49 @@ describe('conversation-scoped run manager', () => {
     expect(runManager.get('chat_notice').turn.status).toBe('completed');
   });
 
+  it('streams out-of-band Intelligent UI tool calls and activities onto the turn', async () => {
+    chatMock.mockImplementation(async (
+      _messages: unknown,
+      _tools: unknown,
+      options: { onEvent?: (event: unknown) => void },
+    ) => {
+      const onEvent = options.onEvent;
+      onEvent?.({ kind: 'ui_tool_call_start', toolCallId: 'tc_ui', name: 'show_chart' });
+      onEvent?.({ kind: 'ui_tool_call_args', toolCallId: 'tc_ui', delta: '{"title":"AAPL","series":' });
+      onEvent?.({ kind: 'ui_tool_call_args', toolCallId: 'tc_ui', delta: '[{"name":"AAPL","data":[1,2]}]}' });
+      onEvent?.({ kind: 'ui_tool_call_end', toolCallId: 'tc_ui', name: 'show_chart' });
+      onEvent?.({
+        kind: 'ui_tool_call_result',
+        toolCallId: 'tc_ui',
+        name: 'show_chart',
+        status: 'completed',
+        result: { ok: true },
+      });
+      onEvent?.({
+        kind: 'ui_activity_snapshot',
+        activityId: 'act_1',
+        activityType: 'dashboard',
+        content: { title: 'Overview' },
+      });
+      onEvent?.({ kind: 'ui_suggestions', suggestions: ['Compare vs MSFT'] });
+      return 'Here is the chart.';
+    });
+
+    const turn = await runManager.start(args('chat_ui_events'));
+
+    expect(turn.uiToolCalls).toHaveLength(1);
+    expect(turn.uiToolCalls?.[0]).toMatchObject({
+      toolCallId: 'tc_ui',
+      name: 'show_chart',
+      status: 'complete',
+    });
+    expect(turn.uiToolCalls?.[0]?.rawArgs).toBe('{"title":"AAPL","series":[{"name":"AAPL","data":[1,2]}]}');
+    expect(turn.uiActivities).toEqual([
+      { activityId: 'act_1', activityType: 'dashboard', content: { title: 'Overview' } },
+    ]);
+    expect(turn.uiSuggestions).toEqual(['Compare vs MSFT']);
+  });
+
   it('drops a transient error once the authoritative final says the run completed', async () => {
     chatMock.mockImplementation(async (_messages, _tools, options: {
       onEvent?: (event: unknown) => void;
@@ -181,5 +226,52 @@ describe('conversation-scoped run manager', () => {
     expect(turn.status).toBe('completed');
     expect(turn.error).toBeUndefined();
     expect(turn.finalText).toBe('the answer');
+  });
+
+  it('reattach settles a failed run into the transcript sink instead of spinning', async () => {
+    vi.mocked(loadActiveRun).mockReturnValueOnce({ runId: 'run_failed_restart', chatId: 'chat_reattach_fail', at: Date.now() });
+    vi.mocked(getRunSnapshot).mockResolvedValueOnce({
+      status: 'failed',
+      error: { code: 'RUN_ORPHANED', message: 'the runtime restarted while this run was in flight' },
+    });
+    const onTurn = vi.fn();
+
+    runManager.reattach('chat_reattach_fail', onTurn);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(onTurn).toHaveBeenCalled();
+    const last = onTurn.mock.calls.at(-1)?.[0] as { status: string; error?: { code?: string } };
+    expect(last.status).toBe('error');
+    expect(last.error?.code).toBe('RUN_ORPHANED');
+    expect(runManager.get('chat_reattach_fail').active).toBe(false);
+  });
+
+  it('cancel on a reattached live run stops immediately even if the runtime ignores it', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.mocked(loadActiveRun).mockReturnValueOnce({ runId: 'run_live_reattach', chatId: 'chat_reattach_cancel', at: Date.now() });
+    vi.mocked(getRunSnapshot).mockResolvedValueOnce({ status: 'running' });
+    vi.mocked(attachRunStream).mockImplementationOnce(
+      (_runId: string, options?: { signal?: AbortSignal }) =>
+        new Promise<string>((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        }),
+    );
+
+    runManager.reattach('chat_reattach_cancel', vi.fn());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(runManager.get('chat_reattach_cancel').active).toBe(true);
+
+    runManager.cancel('chat_reattach_cancel');
+
+    expect(runManager.get('chat_reattach_cancel').active).toBe(false);
+    expect(runManager.get('chat_reattach_cancel').turn.status).toBe('cancelled');
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/harness/runs/run_live_reattach/cancel',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    vi.unstubAllGlobals();
   });
 });

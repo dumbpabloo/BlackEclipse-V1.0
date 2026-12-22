@@ -256,6 +256,36 @@ FLAG_SPECS: dict[str, FlagSpec] = {
         "HARNESS_LOOP_MAX_TICKS", "int", "50", minimum=1, maximum=1_000,
         owner="W4", description="Default maximum ticks for a loop",
     ),
+    # Research Mode (native autonomous research loop, docs/harness/autonomous-research-mode-plan.md).
+    "HARNESS_RESEARCH_LOOP": _spec(
+        "HARNESS_RESEARCH_LOOP", "enum", "off",
+        values=("off", "shadow", "on"), owner="research-mode",
+        description="Autonomous research mode controller (off|shadow|on; default off)",
+    ),
+    "HARNESS_RESEARCH_MAX_WORK_TURNS": _spec(
+        "HARNESS_RESEARCH_MAX_WORK_TURNS", "int", "12", minimum=1, maximum=100,
+        owner="research-mode", description="Default max work turns per research session",
+    ),
+    "HARNESS_RESEARCH_MAX_REVIEWS": _spec(
+        "HARNESS_RESEARCH_MAX_REVIEWS", "int", "24", minimum=1, maximum=100,
+        owner="research-mode", description="Default max reviewer turns per research session",
+    ),
+    "HARNESS_RESEARCH_MAX_WALL_MINUTES": _spec(
+        "HARNESS_RESEARCH_MAX_WALL_MINUTES", "int", "120", minimum=1, maximum=10_080,
+        owner="research-mode", description="Default research session wall-clock cap in minutes",
+    ),
+    "HARNESS_RESEARCH_MAX_QUIET_WAKES": _spec(
+        "HARNESS_RESEARCH_MAX_QUIET_WAKES", "int", "3", minimum=1, maximum=20,
+        owner="research-mode", description="Auto-stop after this many quiet wake cycles",
+    ),
+    "HARNESS_RESEARCH_MAX_TOKENS": _spec(
+        "HARNESS_RESEARCH_MAX_TOKENS", "int", "0", minimum=0, maximum=50_000_000,
+        owner="research-mode", description="Optional total token cap for a research session (0 = none)",
+    ),
+    "HARNESS_RESEARCH_MAX_COST_USD": _spec(
+        "HARNESS_RESEARCH_MAX_COST_USD", "int", "0", minimum=0, maximum=1_000_000,
+        owner="research-mode", description="Optional total model cost cap in whole USD (0 = none)",
+    ),
     "HARNESS_LOOP_MAX_NO_CHANGE": _spec(
         "HARNESS_LOOP_MAX_NO_CHANGE", "int", "3", minimum=1, maximum=20,
         owner="W4", description="Auto-pause after this many unchanged replies",

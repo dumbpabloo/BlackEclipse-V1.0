@@ -1,4 +1,5 @@
 import type { AgentProvider, AgentStatusEvent, AgentTool, ChatMessage, ChatOptions } from './types';
+import type { HarnessUiEvent } from './events';
 import { normalizeHarnessEvent, unwrapEventPayload } from './events';
 import { getQuantMode } from './quant-mode';
 import { getChoicesMode } from './choices-mode';
@@ -184,6 +185,78 @@ export async function recoverRun(runId: string, signal?: AbortSignal): Promise<s
     await new Promise((resolve) => setTimeout(resolve, 1500));
   }
   throw new Error('run is still executing; reconnect from the run panel');
+}
+
+export interface AttachRunStreamOptions {
+  signal?: AbortSignal;
+  onEvent?: (event: HarnessUiEvent) => void;
+}
+
+/**
+ * Follow a run that is already executing in the runtime (after a reload, a
+ * reattached tab, or a re-opened conversation). Unlike `recoverRun` — which
+ * only polls the status every 1.5s and returns the answer at the end — this
+ * consumes the runtime's SSE stream so the transcript shows live output and
+ * terminal state. Falls back to polling when the stream cannot be opened.
+ */
+export async function attachRunStream(
+  runId: string,
+  options?: AttachRunStreamOptions,
+): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/harness/runs/${encodeURIComponent(runId)}/stream`, {
+      method: 'GET',
+      headers: { Accept: 'text/event-stream' },
+      cache: 'no-store',
+      signal: options?.signal,
+    });
+  } catch (err) {
+    if (options?.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    return recoverRun(runId, options?.signal);
+  }
+  if (!res.ok || !res.body) {
+    if (options?.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    return recoverRun(runId, options?.signal);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let finalText: string | null = null;
+  let terminal = false;
+  const parse = createSseParser((event, data) => {
+    ingestHarnessFrame(event, data);
+    const uiEvent = normalizeHarnessEvent(event, data);
+    if (uiEvent) {
+      if (uiEvent.kind === 'final' || uiEvent.kind === 'error') terminal = true;
+      options?.onEvent?.(uiEvent);
+    }
+    const payload = unwrapEventPayload(data);
+    if (event === 'client.final') {
+      if (typeof payload.output === 'string') finalText = payload.output;
+      terminal = true;
+    }
+    if (event === 'client.error') terminal = true;
+  });
+
+  try {
+    while (true) {
+      const { done, value } = await readWithIdle(reader, streamIdleMs());
+      if (done) break;
+      parse(decoder.decode(value, { stream: true }));
+    }
+  } catch (err) {
+    if (options?.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    void reader.cancel().catch(() => undefined);
+    if (terminal) return finalText ?? '';
+    return recoverRun(runId, options?.signal);
+  }
+  if (terminal) return finalText ?? '';
+  return recoverRun(runId, options?.signal);
 }
 
 

@@ -345,6 +345,12 @@ class AgenticService:
         from .response_tools import register_response_contract_tools  # noqa: PLC0415
 
         register_response_contract_tools(self.registry)
+        # Native Intelligent UI: live chart/table/metrics/diagram/calculator/media
+        # tools the model calls directly; the client streams each tool call into a
+        # theme-matched card automatically (no need to ask for "intelligent UI").
+        from .ui_tools import register_native_ui_tools  # noqa: PLC0415
+
+        register_native_ui_tools(self.registry)
         # Round 5 / C3: the full-text handle pager and the read-only discovery /
         # dispatch pair. Registered on the ONE registry so validation,
         # permission and the effect authorizer apply unchanged.
@@ -638,6 +644,15 @@ class AgenticService:
         from .tasks.bootstrap import install_task_layer  # noqa: PLC0415
 
         install_task_layer(self)
+        # Native Research Mode: opt-in durable autonomous research loop over the
+        # ONE TaskScheduler/EventBus/experiments/approvals stack. Never blocks boot.
+        try:
+            from .research_mode.bootstrap import install_research_layer  # noqa: PLC0415
+
+            install_research_layer(self)
+        except Exception:  # noqa: BLE001
+            self.research = None
+            log.warning("research mode layer unavailable", exc_info=True)
         # The Artifact Center: the durable catalog of produced files. Boot wiring
         # lives in `artifacts/bootstrap.py`; it reuses the ONE agent-memory
         # connection for its tables and a confined, content-addressed local store

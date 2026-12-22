@@ -800,7 +800,7 @@ def test_explicit_ref_qualifies_a_bare_uncatalogued_id_with_the_run_provider() -
     # A bare model id the catalog has never seen is qualified with the run's
     # provider — NOT left bare (which the router read as "unknown" and routed
     # away from), and NOT already carrying a provider prefix.
-    assert rt._explicit_ref(_settings("deepseek", "deepseek-v4.1-flash")) == "deepseek/deepseek-v4.1-flash"
+    assert rt._explicit_ref(_settings("deepseek", "deepseek-uncatalogued")) == "deepseek/deepseek-uncatalogued"
     assert rt._explicit_ref(_settings("ollama", "my-local-model")) == "ollama/my-local-model"
 
 
@@ -816,11 +816,11 @@ def test_uncatalogued_configured_model_is_not_silently_substituted() -> None:
     # to fall through to the router and select a DIFFERENT model (gemini). The
     # operator's own choice must win.
     rt = ModelRuntime()
-    res = rt.resolve_for_run(_settings("deepseek", "deepseek-v4.1-flash"), task="default")
+    res = rt.resolve_for_run(_settings("deepseek", "deepseek-uncatalogued"), task="default")
     assert res.settings.provider == "deepseek"
-    assert res.settings.model == "deepseek-v4.1-flash"
+    assert res.settings.model == "deepseek-uncatalogued"
     assert res.decision.selected is not None
-    assert res.decision.selected.model.qualified_id == "deepseek/deepseek-v4.1-flash"
+    assert res.decision.selected.model.qualified_id == "deepseek/deepseek-uncatalogued"
 
 
 # ── reasoning shaping must not force a knob a provider cannot accept ───────
