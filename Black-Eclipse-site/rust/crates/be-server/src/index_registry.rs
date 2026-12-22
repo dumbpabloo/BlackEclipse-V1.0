@@ -48,6 +48,24 @@ pub(crate) fn resolve_index(symbol: &str) -> Option<&'static serde_json::Value> 
     defs().get(index)
 }
 
+/// First Yahoo-provided index definition for a market (home-market benchmark).
+pub(crate) fn first_yahoo_index_for_market(market: &str) -> Option<(String, String)> {
+    let wanted = market.trim().to_uppercase();
+    if wanted.is_empty() {
+        return None;
+    }
+    for def in defs() {
+        if def.get("market").and_then(|v| v.as_str()).map(|m| m.to_uppercase()) == Some(wanted.clone())
+            && def.get("provider").and_then(|v| v.as_str()) == Some("yahoo")
+        {
+            let symbol = def.get("symbol").and_then(|v| v.as_str())?.to_string();
+            let name = def.get("name").and_then(|v| v.as_str()).unwrap_or(&symbol).to_string();
+            return Some((symbol, name));
+        }
+    }
+    None
+}
+
 /// Free-text index search (name + aliases + searchOnly), best-first.
 pub(crate) fn search_indices(query: &str, limit: usize) -> Vec<serde_json::Value> {
     let q = normalize_key(query);
