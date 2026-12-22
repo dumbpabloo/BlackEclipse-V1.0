@@ -791,6 +791,70 @@ async fn resolve_primary(pool: &SqlitePool, capability: &str) -> Result<Option<C
         .map(ConnectorHandle::Custom))
 }
 
+/* ------------------------------------------------------------ dataset fetch */
+
+pub(crate) struct DatasetFetchOutcome {
+    pub ok: bool,
+    pub data: Option<Value>,
+    pub error_message: Option<String>,
+    pub provenance: &'static str,
+}
+
+/// Live Binance ticker for the scraper fallback chain (price, changePct,
+/// quote volume). Returns `None` when Binance is disabled or the ticker fails.
+pub(crate) async fn crypto_quote_for_scraper(
+    pool: &SqlitePool,
+    symbol: &str,
+) -> Option<(f64, f64, Option<f64>)> {
+    let res = crypto_run(pool, symbol).await.ok()?;
+    if !res.ok {
+        return None;
+    }
+    let data = res.data?;
+    let price = data.get("price")?.as_f64()?;
+    if !price.is_finite() || price <= 0.0 {
+        return None;
+    }
+    let change_pct = data
+        .get("changePct")
+        .and_then(Value::as_f64)
+        .filter(|v| v.is_finite())
+        .unwrap_or(0.0);
+    let volume = data
+        .get("volume")
+        .and_then(Value::as_f64)
+        .filter(|v| v.is_finite() && *v > 0.0);
+    Some((price, change_pct, volume))
+}
+
+/// Fetch the first-declared capability of a stored connector on behalf of the
+/// custom-dataset refresh lane (`src/lib/connectors/refresh.ts`).
+pub(crate) async fn fetch_for_dataset(
+    pool: &SqlitePool,
+    connector_id: &str,
+    params: &HashMap<String, String>,
+) -> Result<DatasetFetchOutcome, String> {
+    let handle = load_connector(pool, connector_id)
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("Connector not found: {connector_id}"))?;
+    let capability = match &handle {
+        ConnectorHandle::BuiltinCrypto => "PRICE".to_string(),
+        ConnectorHandle::Custom(config) => config
+            .capabilities
+            .first()
+            .cloned()
+            .ok_or_else(|| format!("Connector {} declares no capability", config.name))?,
+    };
+    let result = connector_fetch(pool, &handle, &capability, params, None).await;
+    Ok(DatasetFetchOutcome {
+        ok: result.ok,
+        data: result.data,
+        error_message: result.error_message,
+        provenance: result.provenance,
+    })
+}
+
 fn parse_binance_ticker(symbol: &str, data: &Value) -> FetchResult {
     let price: f64 = data
         .get("lastPrice")

@@ -1,0 +1,1740 @@
+[
+ {
+  "id": "worldbank",
+  "label": "World Bank",
+  "color": "#3b82f6",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "World Development Indicators via API v2",
+  "controls": [
+   {
+    "type": "select",
+    "name": "indicator",
+    "label": "Indicator",
+    "options": [
+     {
+      "value": "NY.GDP.MKTP.CD",
+      "label": "GDP (current US$)"
+     },
+     {
+      "value": "NY.GDP.MKTP.KD.ZG",
+      "label": "GDP growth (annual %)"
+     },
+     {
+      "value": "NY.GDP.PCAP.CD",
+      "label": "GDP per capita"
+     },
+     {
+      "value": "FP.CPI.TOTL.ZG",
+      "label": "Inflation, consumer prices (%)"
+     },
+     {
+      "value": "SL.UEM.TOTL.ZS",
+      "label": "Unemployment (%)"
+     },
+     {
+      "value": "PA.NUS.FCRF",
+      "label": "Exchange rate (per US$)"
+     },
+     {
+      "value": "GC.DOD.TOTL.GD.ZS",
+      "label": "Central govt debt (% GDP)"
+     },
+     {
+      "value": "BX.KLT.DINV.CD.WD",
+      "label": "FDI net inflows"
+     },
+     {
+      "value": "SP.POP.TOTL",
+      "label": "Population"
+     },
+     {
+      "value": "FM.LBL.BMNY.GD.ZS",
+      "label": "Domestic credit to private sector (% GDP)"
+     }
+    ],
+    "defaultValue": "NY.GDP.MKTP.CD"
+   },
+   {
+    "type": "select",
+    "name": "country",
+    "label": "Country",
+    "options": [
+     {
+      "value": "US",
+      "label": "United States"
+     },
+     {
+      "value": "CN",
+      "label": "China"
+     },
+     {
+      "value": "JP",
+      "label": "Japan"
+     },
+     {
+      "value": "DE",
+      "label": "Germany"
+     },
+     {
+      "value": "GB",
+      "label": "United Kingdom"
+     },
+     {
+      "value": "FR",
+      "label": "France"
+     },
+     {
+      "value": "IN",
+      "label": "India"
+     },
+     {
+      "value": "BR",
+      "label": "Brazil"
+     },
+     {
+      "value": "CA",
+      "label": "Canada"
+     },
+     {
+      "value": "AU",
+      "label": "Australia"
+     },
+     {
+      "value": "KR",
+      "label": "South Korea"
+     },
+     {
+      "value": "MX",
+      "label": "Mexico"
+     },
+     {
+      "value": "ID",
+      "label": "Indonesia"
+     },
+     {
+      "value": "ZA",
+      "label": "South Africa"
+     },
+     {
+      "value": "TR",
+      "label": "Turkey"
+     },
+     {
+      "value": "SA",
+      "label": "Saudi Arabia"
+     },
+     {
+      "value": "EU",
+      "label": "Euro Area"
+     },
+     {
+      "value": "RU",
+      "label": "Russia"
+     },
+     {
+      "value": "NG",
+      "label": "Nigeria"
+     },
+     {
+      "value": "AR",
+      "label": "Argentina"
+     }
+    ],
+    "defaultValue": "US"
+   }
+  ],
+  "kind": "worldbank",
+  "defaults": {
+   "country": "US",
+   "indicator": "NY.GDP.MKTP.CD"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "imf",
+  "label": "IMF",
+  "color": "#6366f1",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "IMF DataMapper (WEI, CPI, GDP)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "dataset",
+    "label": "Dataset",
+    "defaultValue": "PCPIPC_WT",
+    "options": [
+     {
+      "value": "PCPIPC_WT",
+      "label": "World Economic Indicators — CPI"
+     },
+     {
+      "value": "NGDP_RPCH",
+      "label": "Real GDP growth"
+     },
+     {
+      "value": "NGDPD",
+      "label": "Nominal GDP (US$)"
+     },
+     {
+      "value": "PPPPC",
+      "label": "GDP per capita (PPP)"
+     },
+     {
+      "value": "LUR",
+      "label": "Unemployment rate"
+     }
+    ]
+   },
+   {
+    "type": "select",
+    "name": "country",
+    "label": "Country",
+    "options": [
+     {
+      "value": "US",
+      "label": "United States"
+     },
+     {
+      "value": "CN",
+      "label": "China"
+     },
+     {
+      "value": "JP",
+      "label": "Japan"
+     },
+     {
+      "value": "DE",
+      "label": "Germany"
+     },
+     {
+      "value": "GB",
+      "label": "United Kingdom"
+     },
+     {
+      "value": "FR",
+      "label": "France"
+     },
+     {
+      "value": "IN",
+      "label": "India"
+     },
+     {
+      "value": "BR",
+      "label": "Brazil"
+     },
+     {
+      "value": "CA",
+      "label": "Canada"
+     },
+     {
+      "value": "AU",
+      "label": "Australia"
+     },
+     {
+      "value": "KR",
+      "label": "South Korea"
+     },
+     {
+      "value": "MX",
+      "label": "Mexico"
+     },
+     {
+      "value": "ID",
+      "label": "Indonesia"
+     },
+     {
+      "value": "ZA",
+      "label": "South Africa"
+     },
+     {
+      "value": "TR",
+      "label": "Turkey"
+     },
+     {
+      "value": "SA",
+      "label": "Saudi Arabia"
+     },
+     {
+      "value": "EU",
+      "label": "Euro Area"
+     },
+     {
+      "value": "RU",
+      "label": "Russia"
+     },
+     {
+      "value": "NG",
+      "label": "Nigeria"
+     },
+     {
+      "value": "AR",
+      "label": "Argentina"
+     }
+    ],
+    "defaultValue": "US"
+   }
+  ],
+  "kind": "imf",
+  "defaults": {
+   "dataset": "PCPIPC_WT",
+   "country": "US"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "fred",
+  "label": "FRED",
+  "color": "#22c55e",
+  "keyRequired": true,
+  "keyEnv": "FRED_API_KEY",
+  "description": "St. Louis Fed time series (requires free API key)",
+  "controls": [
+   {
+    "type": "text",
+    "name": "seriesId",
+    "label": "Series ID",
+    "defaultValue": "CPIAUCSL"
+   }
+  ],
+  "kind": "fred_api",
+  "defaults": {
+   "seriesId": "CPIAUCSL"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "fred-analytics",
+  "label": "FRED Analytics",
+  "color": "#16a34a",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Public FRED graph mirrors via fred.stlouisfed.org CSV",
+  "controls": [
+   {
+    "type": "text",
+    "name": "seriesId",
+    "label": "Series ID",
+    "defaultValue": "GDP"
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "seriesId": "GDP"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "oecd",
+  "label": "OECD",
+  "color": "#0ea5e9",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "OECD SDMX JSON API",
+  "controls": [
+   {
+    "type": "select",
+    "name": "dataset",
+    "label": "Dataset",
+    "defaultValue": "QNA",
+    "options": [
+     {
+      "value": "QNA",
+      "label": "Quarterly National Accounts"
+     },
+     {
+      "value": "MEI",
+      "label": "Main Economic Indicators"
+     },
+     {
+      "value": "EO",
+      "label": "Economic Outlook"
+     }
+    ]
+   },
+   {
+    "type": "select",
+    "name": "country",
+    "label": "Country",
+    "options": [
+     {
+      "value": "US",
+      "label": "United States"
+     },
+     {
+      "value": "CN",
+      "label": "China"
+     },
+     {
+      "value": "JP",
+      "label": "Japan"
+     },
+     {
+      "value": "DE",
+      "label": "Germany"
+     },
+     {
+      "value": "GB",
+      "label": "United Kingdom"
+     },
+     {
+      "value": "FR",
+      "label": "France"
+     },
+     {
+      "value": "IN",
+      "label": "India"
+     },
+     {
+      "value": "BR",
+      "label": "Brazil"
+     },
+     {
+      "value": "CA",
+      "label": "Canada"
+     },
+     {
+      "value": "AU",
+      "label": "Australia"
+     },
+     {
+      "value": "KR",
+      "label": "South Korea"
+     },
+     {
+      "value": "MX",
+      "label": "Mexico"
+     },
+     {
+      "value": "ID",
+      "label": "Indonesia"
+     },
+     {
+      "value": "ZA",
+      "label": "South Africa"
+     },
+     {
+      "value": "TR",
+      "label": "Turkey"
+     },
+     {
+      "value": "SA",
+      "label": "Saudi Arabia"
+     },
+     {
+      "value": "EU",
+      "label": "Euro Area"
+     },
+     {
+      "value": "RU",
+      "label": "Russia"
+     },
+     {
+      "value": "NG",
+      "label": "Nigeria"
+     },
+     {
+      "value": "AR",
+      "label": "Argentina"
+     }
+    ],
+    "defaultValue": "US"
+   }
+  ],
+  "kind": "oecd",
+  "defaults": {
+   "dataset": "QNA",
+   "country": "USA"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "ecb",
+  "label": "ECB",
+  "color": "#f59e0b",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "European Central Bank Data Portal",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "EXR.D.USD.EUR.SP00.A",
+    "options": [
+     {
+      "value": "EXR.D.USD.EUR.SP00.A",
+      "label": "EUR/USD daily reference"
+     },
+     {
+      "value": "EXR.D.GBP.EUR.SP00.A",
+      "label": "EUR/GBP daily"
+     },
+     {
+      "value": "EXR.D.JPY.EUR.SP00.A",
+      "label": "EUR/JPY daily"
+     },
+     {
+      "value": "FM.B.U2.EUR.4F.KR.MRR_FR.LEV",
+      "label": "ECB main refinancing rate"
+     }
+    ]
+   }
+  ],
+  "kind": "ecb",
+  "defaults": {
+   "series": "EXR.D.USD.EUR.SP00.A"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "eurostat",
+  "label": "Eurostat",
+  "color": "#e11d48",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Eurostat Statistics API (EU27_2020 aggregates)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "indicator",
+    "label": "Indicator",
+    "defaultValue": "ei_cphi_m",
+    "options": [
+     {
+      "value": "ei_cphi_m",
+      "label": "HICP — monthly"
+     },
+     {
+      "value": "une_rt_m",
+      "label": "Unemployment — monthly"
+     },
+     {
+      "value": "namq_10_gdp",
+      "label": "GDP quarterly"
+     }
+    ]
+   }
+  ],
+  "kind": "eurostat",
+  "defaults": {
+   "indicator": "ei_cphi_m"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "bls",
+  "label": "BLS",
+  "color": "#94a3b8",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "US Bureau of Labor Statistics (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "CPIAUCSL",
+    "options": [
+     {
+      "value": "CPIAUCSL",
+      "label": "CPI-U, all items"
+     },
+     {
+      "value": "UNRATE",
+      "label": "Unemployment rate"
+     },
+     {
+      "value": "PAYEMS",
+      "label": "Nonfarm payrolls"
+     },
+     {
+      "value": "PPIACO",
+      "label": "Producer prices (PPI)"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "CPIAUCSL"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "census",
+  "label": "US Census",
+  "color": "#8b5cf6",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "US Census Bureau (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "RSXFS",
+    "options": [
+     {
+      "value": "RSXFS",
+      "label": "Retail sales"
+     },
+     {
+      "value": "HOUST",
+      "label": "Housing starts"
+     },
+     {
+      "value": "HSN1F",
+      "label": "New home sales"
+     },
+     {
+      "value": "MSACSR",
+      "label": "Home vacancy rate"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "RSXFS"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "fiscaldata",
+  "label": "Fiscal Data",
+  "color": "#0d9488",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "US Treasury debt & interest (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "GFDEBTN",
+    "options": [
+     {
+      "value": "GFDEBTN",
+      "label": "Federal debt"
+     },
+     {
+      "value": "FYFRGDA188S",
+      "label": "Federal receipts"
+     },
+     {
+      "value": "FYFSGDA188S",
+      "label": "Federal spending"
+     },
+     {
+      "value": "FYFSD",
+      "label": "Federal surplus/deficit"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "GFDEBTN"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "bea",
+  "label": "BEA",
+  "color": "#f97316",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "US Bureau of Economic Analysis (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "GDPC1",
+    "options": [
+     {
+      "value": "GDPC1",
+      "label": "Real GDP"
+     },
+     {
+      "value": "GDP",
+      "label": "Nominal GDP"
+     },
+     {
+      "value": "PCECC96",
+      "label": "Personal consumption"
+     },
+     {
+      "value": "GPDI",
+      "label": "Gross private investment"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "GDPC1"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "nber",
+  "label": "NBER Cycles",
+  "color": "#a16207",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "US business-cycle expansions & contractions (FRED recession indicator)",
+  "controls": [],
+  "kind": "fred_csv",
+  "defaults": {
+   "seriesId": "USREC"
+  },
+  "fixedSeries": "USREC"
+ },
+ {
+  "id": "federalreserve",
+  "label": "Federal Reserve",
+  "color": "#4ade80",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Fed H.15 selected interest rates (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "DGS10",
+    "options": [
+     {
+      "value": "DGS10",
+      "label": "10-Year Treasury"
+     },
+     {
+      "value": "DGS2",
+      "label": "2-Year Treasury"
+     },
+     {
+      "value": "DFF",
+      "label": "Fed Funds Rate"
+     },
+     {
+      "value": "DGS30",
+      "label": "30-Year Treasury"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "DGS10"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "trading-economics",
+  "label": "Trading Economics",
+  "color": "#dc2626",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Live macro forecasts (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "UNRATE",
+    "options": [
+     {
+      "value": "UNRATE",
+      "label": "US unemployment"
+     },
+     {
+      "value": "CPIAUCSL",
+      "label": "US CPI"
+     },
+     {
+      "value": "GDPC1",
+      "label": "US real GDP"
+     },
+     {
+      "value": "DGS10",
+      "label": "US 10Y yield"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "UNRATE"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "economic-calendar",
+  "label": "Economic Calendar",
+  "color": "#ca8a04",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Upcoming economic releases (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "CPIAUCSL",
+    "options": [
+     {
+      "value": "CPIAUCSL",
+      "label": "CPI"
+     },
+     {
+      "value": "PAYEMS",
+      "label": "Nonfarm payrolls"
+     },
+     {
+      "value": "UNRATE",
+      "label": "Unemployment"
+     },
+     {
+      "value": "GDPC1",
+      "label": "Real GDP"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "CPIAUCSL"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "econdb",
+  "label": "EconDB",
+  "color": "#059669",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "EconDB via FRED public CSV (Yahoo-style tickers)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "CPIAUCSL",
+    "options": [
+     {
+      "value": "CPIAUCSL",
+      "label": "US CPI"
+     },
+     {
+      "value": "GDPC1",
+      "label": "US real GDP"
+     },
+     {
+      "value": "UNRATE",
+      "label": "US unemployment"
+     },
+     {
+      "value": "DGS10",
+      "label": "US 10Y yield"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "CPIAUCSL"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "bis",
+  "label": "BIS",
+  "color": "#7c3aed",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Bank for International Settlements (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "DGS10",
+    "options": [
+     {
+      "value": "DGS10",
+      "label": "US 10Y yield"
+     },
+     {
+      "value": "DGS2",
+      "label": "US 2Y yield"
+     },
+     {
+      "value": "DFF",
+      "label": "Fed funds rate"
+     },
+     {
+      "value": "TOTLL",
+      "label": "Total loans & leases"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "DGS10"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "cftc",
+  "label": "CFTC",
+  "color": "#ea580c",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Commitments of Traders — positioning data (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "VIXCLS",
+    "options": [
+     {
+      "value": "VIXCLS",
+      "label": "VIX volatility"
+     },
+     {
+      "value": "DCOILWTICO",
+      "label": "WTI crude oil"
+     },
+     {
+      "value": "DEXUSEU",
+      "label": "USD/EUR"
+     },
+     {
+      "value": "DEXJPUS",
+      "label": "USD/JPY"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "VIXCLS"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "eia",
+  "label": "EIA",
+  "color": "#ca8a04",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "US Energy Information Administration (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "DCOILWTICO",
+    "options": [
+     {
+      "value": "DCOILWTICO",
+      "label": "WTI crude oil"
+     },
+     {
+      "value": "DCOILBRENTEU",
+      "label": "Brent crude oil"
+     },
+     {
+      "value": "MHHNGSP",
+      "label": "Henry Hub natural gas"
+     },
+     {
+      "value": "GASREGW",
+      "label": "Regular gasoline"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "DCOILWTICO"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "wto",
+  "label": "WTO",
+  "color": "#0891b2",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "World Trade Organization stats (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "BOPGSTB",
+    "options": [
+     {
+      "value": "BOPGSTB",
+      "label": "US trade balance"
+     },
+     {
+      "value": "IMPGS",
+      "label": "US imports"
+     },
+     {
+      "value": "EXPGS",
+      "label": "US exports"
+     },
+     {
+      "value": "DEXUSEU",
+      "label": "USD/EUR"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "BOPGSTB"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "ons-uk",
+  "label": "ONS UK",
+  "color": "#4338ca",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "UK Office for National Statistics (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "NGDPRSAXDCGBQ",
+    "options": [
+     {
+      "value": "NGDPRSAXDCGBQ",
+      "label": "UK real GDP"
+     },
+     {
+      "value": "CPALTT01GBM659N",
+      "label": "UK CPI (YoY)"
+     },
+     {
+      "value": "LRUN64TTGBQ156S",
+      "label": "UK unemployment"
+     },
+     {
+      "value": "IRLTLT01GBM156N",
+      "label": "UK 10Y yield"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "NGDPRSAXDCGBQ"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "bcb",
+  "label": "BCB Brazil",
+  "color": "#16a34a",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Central Bank of Brazil SGS series",
+  "controls": [
+   {
+    "type": "text",
+    "name": "series",
+    "label": "SGS code",
+    "defaultValue": "433"
+   }
+  ],
+  "kind": "bcb",
+  "defaults": {
+   "series": "433"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "akshare-china",
+  "label": "AkShare China",
+  "color": "#eab308",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "China macro data (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "CPALTT01CNM659N",
+    "options": [
+     {
+      "value": "CPALTT01CNM659N",
+      "label": "China CPI (YoY)"
+     },
+     {
+      "value": "MABMM301CNM189S",
+      "label": "China money supply"
+     },
+     {
+      "value": "DEXCHUS",
+      "label": "USD/CNY"
+     },
+     {
+      "value": "NGDPRSAXDCCNQ",
+      "label": "China real GDP"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "CPALTT01CNM659N"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "statcan",
+  "label": "StatCan",
+  "color": "#dc2626",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Statistics Canada (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "NGDPRSAXDCCAQ",
+    "options": [
+     {
+      "value": "NGDPRSAXDCCAQ",
+      "label": "Canada real GDP"
+     },
+     {
+      "value": "CPALTT01CAM659N",
+      "label": "Canada CPI (YoY)"
+     },
+     {
+      "value": "LRUN64TTCAQ156S",
+      "label": "Canada unemployment"
+     },
+     {
+      "value": "DEXCAUS",
+      "label": "USD/CAD"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "NGDPRSAXDCCAQ"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "central-banks",
+  "label": "Central Banks",
+  "color": "#818cf8",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Policy rates (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "DFF",
+    "options": [
+     {
+      "value": "DFF",
+      "label": "US Fed funds"
+     },
+     {
+      "value": "ECBMRRFR",
+      "label": "ECB deposit rate"
+     },
+     {
+      "value": "IR3TIB01GBM156N",
+      "label": "UK bank rate"
+     },
+     {
+      "value": "IRSTCI01JPM156N",
+      "label": "Japan policy rate"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "DFF"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "ilo",
+  "label": "ILO",
+  "color": "#f43f5e",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "International Labour Organization (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "UNRATE",
+    "options": [
+     {
+      "value": "UNRATE",
+      "label": "US unemployment"
+     },
+     {
+      "value": "LRUN64TTGBQ156S",
+      "label": "UK unemployment"
+     },
+     {
+      "value": "LRUN64TTCAQ156S",
+      "label": "Canada unemployment"
+     },
+     {
+      "value": "LRUN64TTJPM156S",
+      "label": "Japan unemployment"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "UNRATE"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "un-comtrade",
+  "label": "UN Comtrade",
+  "color": "#0891b2",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "International trade statistics",
+  "controls": [
+   {
+    "type": "text",
+    "name": "reporter",
+    "label": "Reporter code (ISO numeric)",
+    "defaultValue": "842"
+   }
+  ],
+  "kind": "un_comtrade",
+  "defaults": {
+   "reporter": "842"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "wb-health",
+  "label": "WB Health",
+  "color": "#10b981",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "World Bank Health Nutrition & Population",
+  "controls": [
+   {
+    "type": "select",
+    "name": "indicator",
+    "label": "Indicator",
+    "defaultValue": "SP.DYN.LE00.IN",
+    "options": [
+     {
+      "value": "SP.DYN.LE00.IN",
+      "label": "Life expectancy"
+     },
+     {
+      "value": "SH.XPD.CHEX.GD.ZS",
+      "label": "Health expenditure (% GDP)"
+     },
+     {
+      "value": "SH.MED.BEDS.ZS",
+      "label": "Hospital beds / 1000"
+     }
+    ]
+   },
+   {
+    "type": "select",
+    "name": "country",
+    "label": "Country",
+    "options": [
+     {
+      "value": "US",
+      "label": "United States"
+     },
+     {
+      "value": "CN",
+      "label": "China"
+     },
+     {
+      "value": "JP",
+      "label": "Japan"
+     },
+     {
+      "value": "DE",
+      "label": "Germany"
+     },
+     {
+      "value": "GB",
+      "label": "United Kingdom"
+     },
+     {
+      "value": "FR",
+      "label": "France"
+     },
+     {
+      "value": "IN",
+      "label": "India"
+     },
+     {
+      "value": "BR",
+      "label": "Brazil"
+     },
+     {
+      "value": "CA",
+      "label": "Canada"
+     },
+     {
+      "value": "AU",
+      "label": "Australia"
+     },
+     {
+      "value": "KR",
+      "label": "South Korea"
+     },
+     {
+      "value": "MX",
+      "label": "Mexico"
+     },
+     {
+      "value": "ID",
+      "label": "Indonesia"
+     },
+     {
+      "value": "ZA",
+      "label": "South Africa"
+     },
+     {
+      "value": "TR",
+      "label": "Turkey"
+     },
+     {
+      "value": "SA",
+      "label": "Saudi Arabia"
+     },
+     {
+      "value": "EU",
+      "label": "Euro Area"
+     },
+     {
+      "value": "RU",
+      "label": "Russia"
+     },
+     {
+      "value": "NG",
+      "label": "Nigeria"
+     },
+     {
+      "value": "AR",
+      "label": "Argentina"
+     }
+    ],
+    "defaultValue": "US"
+   }
+  ],
+  "kind": "worldbank",
+  "defaults": {
+   "country": "US",
+   "indicator": "SP.DYN.LE00.IN"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "adb",
+  "label": "ADB",
+  "color": "#0284c7",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Asian Development Bank Key Indicators (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "MKTGDPCNA646NWDB",
+    "options": [
+     {
+      "value": "MKTGDPCNA646NWDB",
+      "label": "China real GDP"
+     },
+     {
+      "value": "CPALTT01INM659N",
+      "label": "India CPI (YoY)"
+     },
+     {
+      "value": "NGDPRSAXDCJPQ",
+      "label": "Japan real GDP"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "MKTGDPCNA646NWDB"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "unesco",
+  "label": "UNESCO",
+  "color": "#7c3aed",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "UNESCO UIS education & science data (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "SPDYNLE00INUSA",
+    "options": [
+     {
+      "value": "SPDYNLE00INUSA",
+      "label": "US life expectancy"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "SPDYNLE00INUSA"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "owid",
+  "label": "Our World In Data",
+  "color": "#e879f9",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "OWID indicator charts (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "SPDYNLE00INUSA",
+    "options": [
+     {
+      "value": "SPDYNLE00INUSA",
+      "label": "US life expectancy"
+     },
+     {
+      "value": "NYGDPPCAPKDUSA",
+      "label": "US GDP per capita"
+     },
+     {
+      "value": "SPPOP0014TOZSUSA",
+      "label": "US population"
+     },
+     {
+      "value": "SPDYNLE00INUSA",
+      "label": "US life expectancy"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "SPDYNLE00INUSA"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "fincept-macro",
+  "label": "Fincept Macro",
+  "color": "#64748b",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Fincept macro dashboard mirror (FRED public CSV)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "GDPC1",
+    "options": [
+     {
+      "value": "GDPC1",
+      "label": "US real GDP"
+     },
+     {
+      "value": "CPIAUCSL",
+      "label": "US CPI"
+     },
+     {
+      "value": "UNRATE",
+      "label": "US unemployment"
+     },
+     {
+      "value": "DGS10",
+      "label": "US 10Y yield"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "GDPC1"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "real-rate",
+  "label": "Real Rate",
+  "color": "#22c55e",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Policy rate minus CPI — the real cost of money (drives FX & fixed income)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "DFF",
+    "options": [
+     {
+      "value": "DFF",
+      "label": "Fed funds rate"
+     },
+     {
+      "value": "DGS10",
+      "label": "10Y Treasury"
+     },
+     {
+      "value": "DGS2",
+      "label": "2Y Treasury"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "DFF"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "yield-curve",
+  "label": "Yield Curve",
+  "color": "#a3e635",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "2s10s spread — the classic recession signal (inverted = warning)",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "DGS10",
+    "options": [
+     {
+      "value": "DGS10",
+      "label": "10Y Treasury"
+     },
+     {
+      "value": "DGS2",
+      "label": "2Y Treasury"
+     },
+     {
+      "value": "DGS30",
+      "label": "30Y Treasury"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "DGS10"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "breakeven",
+  "label": "Breakeven Inflation",
+  "color": "#4ade80",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "10Y TIPS spread — the market's inflation expectation",
+  "controls": [],
+  "kind": "fred_csv",
+  "defaults": {
+   "seriesId": "T10YIE"
+  },
+  "fixedSeries": "T10YIE"
+ },
+ {
+  "id": "credit-spread",
+  "label": "Credit Spread",
+  "color": "#16a34a",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "BAA corporate minus 10Y Treasury — risk appetite gauge",
+  "controls": [],
+  "kind": "fred_csv",
+  "defaults": {
+   "seriesId": "BAA10Y"
+  },
+  "fixedSeries": "BAA10Y"
+ },
+ {
+  "id": "money-supply",
+  "label": "Money Supply",
+  "color": "#34d399",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "M2 money supply — liquidity driver for markets",
+  "controls": [],
+  "kind": "fred_csv",
+  "defaults": {
+   "seriesId": "M2SL"
+  },
+  "fixedSeries": "M2SL"
+ },
+ {
+  "id": "leading-indicators",
+  "label": "Leading Indicators",
+  "color": "#a3e635",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "US Leading Economic Index — forward-looking growth signal",
+  "controls": [],
+  "kind": "fred_csv",
+  "defaults": {
+   "seriesId": "USSLIND"
+  },
+  "fixedSeries": "USSLIND"
+ },
+ {
+  "id": "pmi",
+  "label": "PMI",
+  "color": "#22c55e",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "ISM manufacturing index — above 50 = expansion",
+  "controls": [],
+  "kind": "fred_csv",
+  "defaults": {
+   "seriesId": "MNFCTRIRSA"
+  },
+  "fixedSeries": "MNFCTRIRSA"
+ },
+ {
+  "id": "consumer-confidence",
+  "label": "Consumer Confidence",
+  "color": "#4ade80",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "University of Michigan consumer sentiment",
+  "controls": [],
+  "kind": "fred_csv",
+  "defaults": {
+   "seriesId": "UMCSENT"
+  },
+  "fixedSeries": "UMCSENT"
+ },
+ {
+  "id": "housing",
+  "label": "Housing Starts",
+  "color": "#16a34a",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "US housing starts — leading indicator for construction & rates",
+  "controls": [],
+  "kind": "fred_csv",
+  "defaults": {
+   "seriesId": "HOUST"
+  },
+  "fixedSeries": "HOUST"
+ },
+ {
+  "id": "fed-balance-sheet",
+  "label": "Fed Balance Sheet",
+  "color": "#34d399",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "Fed total assets — quantitative easing / tightening gauge",
+  "controls": [],
+  "kind": "fred_csv",
+  "defaults": {
+   "seriesId": "WALCL"
+  },
+  "fixedSeries": "WALCL"
+ },
+ {
+  "id": "dollar",
+  "label": "Dollar Index",
+  "color": "#a3e635",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "US dollar broad index — drives EM & commodity positioning",
+  "controls": [
+   {
+    "type": "select",
+    "name": "series",
+    "label": "Series",
+    "defaultValue": "DTWEXBGS",
+    "options": [
+     {
+      "value": "DTWEXBGS",
+      "label": "Broad dollar index"
+     },
+     {
+      "value": "DTWEXM",
+      "label": "Major currencies index"
+     },
+     {
+      "value": "DEXUSEU",
+      "label": "USD/EUR"
+     }
+    ]
+   }
+  ],
+  "kind": "fred_csv",
+  "defaults": {
+   "series": "DTWEXBGS"
+  },
+  "fixedSeries": null
+ },
+ {
+  "id": "liquidity",
+  "label": "Liquidity Stress",
+  "color": "#22c55e",
+  "keyRequired": false,
+  "keyEnv": null,
+  "description": "TED spread — interbank funding stress gauge",
+  "controls": [],
+  "kind": "fred_csv",
+  "defaults": {
+   "seriesId": "TEDRATE"
+  },
+  "fixedSeries": "TEDRATE"
+ }
+]
