@@ -47,8 +47,69 @@ pub(crate) fn is_blocked_ip(ip: IpAddr) -> bool {
 }
 
 async fn checked_url(url: &str) -> Result<reqwest::Url, String> {
+    checked_url_with(url, false).await
+}
+
+/// Synchronous pre-filter matching `checkOutboundUrl` in `src/lib/api-guard.ts`.
+/// HTTPS/HTTP only, no embedded credentials, no private/local/IP-literal hosts.
+pub(crate) fn outbound_url_safe(raw: &str) -> bool {
+    let Ok(parsed) = reqwest::Url::parse(raw) else {
+        return false;
+    };
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return false;
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return false;
+    }
+    let Some(host) = parsed.host_str() else {
+        return false;
+    };
+    let h = host.trim_matches(['[', ']']).to_lowercase();
+    if h.is_empty()
+        || h == "localhost"
+        || h.starts_with("127.")
+        || h.starts_with("0.")
+        || h.starts_with("10.")
+        || h.starts_with("169.254.")
+        || h.starts_with("192.168.")
+        || h == "::1"
+        || h.starts_with("fe80:")
+        || h.starts_with("fc00:")
+        || h.starts_with("fd")
+        || h.ends_with(".local")
+        || h.ends_with(".internal")
+    {
+        return false;
+    }
+    if let Some(rest) = h.strip_prefix("172.") {
+        if let Some(second) = rest.split('.').next() {
+            if let Ok(n) = second.parse::<u8>() {
+                if (16..=31).contains(&n) {
+                    return false;
+                }
+            }
+        }
+    }
+    // Pure IPv4 literal hosts are rejected.
+    let parts: Vec<&str> = h.split('.').collect();
+    if parts.len() == 4
+        && parts.iter().all(|p| {
+            !p.is_empty()
+                && p.len() <= 3
+                && p.chars().all(|c| c.is_ascii_digit())
+                && p.parse::<u16>().map(|n| n <= 255).unwrap_or(false)
+        })
+    {
+        return false;
+    }
+    true
+}
+
+async fn checked_url_with(url: &str, allow_http: bool) -> Result<reqwest::Url, String> {
     let parsed = reqwest::Url::parse(url).map_err(|_| "Invalid URL".to_string())?;
-    if parsed.scheme() != "https" {
+    let scheme_ok = parsed.scheme() == "https" || (allow_http && parsed.scheme() == "http");
+    if !scheme_ok {
         return Err(format!("Blocked protocol: {}", parsed.scheme()));
     }
     if !parsed.username().is_empty() || parsed.password().is_some() {
@@ -150,6 +211,23 @@ pub(crate) async fn safe_get(
     headers: &[(&str, &str)],
 ) -> Result<SafeResponse, String> {
     let parsed = checked_url(url).await?;
+    let client = client_with_timeout(timeout_ms)?;
+    let request = build_request(&client, parsed, headers);
+    let response = request
+        .send()
+        .await
+        .map_err(|e| format!("Request failed: {e}"))?;
+    finish_response(response, max_bytes).await
+}
+
+/// Like `safe_get`, but also allowed to fetch public HTTP URLs (RSS feeds).
+pub(crate) async fn safe_get_allow_http(
+    url: &str,
+    timeout_ms: u64,
+    max_bytes: usize,
+    headers: &[(&str, &str)],
+) -> Result<SafeResponse, String> {
+    let parsed = checked_url_with(url, true).await?;
     let client = client_with_timeout(timeout_ms)?;
     let request = build_request(&client, parsed, headers);
     let response = request

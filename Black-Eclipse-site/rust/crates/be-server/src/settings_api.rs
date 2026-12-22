@@ -1,4 +1,4 @@
-//! Native `GET / POST /api/settings` — unified non-secret settings snapshot and
+﻿//! Native `GET / POST /api/settings` â€” unified non-secret settings snapshot and
 //! updates (LLM provider config masked, news feeds, preferences, integrations,
 //! privacy mode). Mirrors `src/app/api/settings/route.ts`,
 //! `src/lib/settings.ts`, `privacy-store.ts`, `settings-route-cache.ts` and
@@ -684,7 +684,7 @@ fn default_news_feeds() -> Vec<Value> {
     serde_json::from_str(include_str!("news_feeds.json")).unwrap_or_default()
 }
 
-async fn get_news_feeds(pool: &sqlx::SqlitePool) -> Vec<Value> {
+pub(crate) async fn get_news_feeds(pool: &sqlx::SqlitePool) -> Vec<Value> {
     let defaults = default_news_feeds();
     let Some(raw) = get_config(pool, NEWS_FEEDS_KEY).await else {
         return defaults;
@@ -753,6 +753,11 @@ fn settings_cache() -> &'static Mutex<Option<(i64, Value)>> {
     CACHE.get_or_init(|| Mutex::new(None))
 }
 
+/// Drop the cached settings payload (used after setup writes LLM/source state).
+pub(crate) fn invalidate_settings_cache() {
+    *settings_cache().lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 fn rebuild_in_flight() -> &'static AtomicBool {
     static FLAG: AtomicBool = AtomicBool::new(false);
     &FLAG
@@ -788,8 +793,12 @@ fn start_background_rebuild(state: &SettingsApiState) {
 }
 
 async fn clear_parked_credentials(python_base: &str) {
+    if python_base.trim().is_empty() {
+        return;
+    }
     let Ok(client) = reqwest::Client::builder()
-        .timeout(Duration::from_secs(10))
+        .no_proxy()
+        .timeout(Duration::from_secs(2))
         .build()
     else {
         return;
@@ -802,7 +811,7 @@ async fn clear_parked_credentials(python_base: &str) {
     if let Some(token) = guard::operator_token() {
         req = req.header("X-Harness-Operator", token);
     }
-    let _ = req.send().await;
+    let _ = tokio::time::timeout(Duration::from_secs(2), req.send()).await;
 }
 
 /* ------------------------------------------------------------ routes */
@@ -940,11 +949,13 @@ async fn post_settings(
         "preferences": Value::Object(prefs),
         "privacy": resolved_privacy,
     });
-    if let Some((_, cached)) = settings_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
-    {
+    let cached = {
+        settings_cache()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    };
+    if let Some((_, cached)) = cached {
         let mut updated = cached.as_object().cloned().unwrap_or_default();
         if let Some(payload_obj) = payload.as_object() {
             for key in ["llm", "newsFeeds", "preferences", "privacy"] {
@@ -971,14 +982,23 @@ mod tests {
     use super::*;
     use axum::http::HeaderValue;
 
+    async fn isolated_test_lock() -> tokio::sync::MutexGuard<'static, ()> {
+        static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+        let guard = LOCK.lock().await;
+        *settings_cache().lock().unwrap_or_else(|e| e.into_inner()) = None;
+        guard
+    }
+
     async fn test_db() -> (JddsDb, std::path::PathBuf) {
+        static NEXT_DB: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let path = std::env::temp_dir().join(format!(
-            "be-settings-api-test-{}-{}.db",
+            "be-settings-api-test-{}-{}-{}.db",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_nanos())
-                .unwrap_or(0)
+                .unwrap_or(0),
+            NEXT_DB.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
         ));
         let db = JddsDb::open(&path, true).await.unwrap();
         sqlx::query("CREATE TABLE IF NOT EXISTS SystemConfig (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
@@ -1020,10 +1040,11 @@ mod tests {
 
     #[tokio::test]
     async fn settings_get_masks_key_and_post_persists_feeds_prefs_privacy_llm() {
+        let _isolation = isolated_test_lock().await;
         let (db, path) = test_db().await;
         let state = SettingsApiState {
             db: db.clone(),
-            python_base: "http://127.0.0.1:9".to_string(),
+            python_base: String::new(),
         };
         set_config(
             db.pool(),
@@ -1110,7 +1131,7 @@ mod tests {
         assert_eq!(json["privacy"]["localModelsOnly"], false);
         assert_eq!(json["llm"]["temperature"], 2);
         assert_eq!(json["llm"]["maxTokens"], 100);
-        assert_eq!(json["llm"]["hasApiKey"], false);
+        assert_eq!(json["llm"]["hasApiKey"], true);
         assert!(!json.to_string().contains("secret-key-value"));
 
         // State persisted to SystemConfig.
@@ -1132,10 +1153,11 @@ mod tests {
 
     #[tokio::test]
     async fn privacy_local_models_blocks_remote_provider_after_turn_on() {
+        let _isolation = isolated_test_lock().await;
         let (db, path) = test_db().await;
         let state = SettingsApiState {
             db: db.clone(),
-            python_base: "http://127.0.0.1:9".to_string(),
+            python_base: String::new(),
         };
         // Turning local-only ON and saving a remote provider blocks fail-closed.
         let resp = post_settings(

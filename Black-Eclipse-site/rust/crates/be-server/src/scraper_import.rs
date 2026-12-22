@@ -441,7 +441,7 @@ const MARKET_SEEDS: &[MarketSeed] = &[
     },
 ];
 
-async fn seed_universe(pool: &SqlitePool, markets: &[String]) -> Result<(), String> {
+pub(crate) async fn seed_universe(pool: &SqlitePool, markets: &[String]) -> Result<(), String> {
     for seed in MARKET_SEEDS {
         if !markets.iter().any(|m| m == seed.id) {
             continue;
