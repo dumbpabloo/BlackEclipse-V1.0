@@ -21,9 +21,17 @@ describe('pdf extraction wiring', () => {
     expect(require_.resolve('pdfjs-dist/legacy/build/pdf.mjs')).toMatch(/pdf\.mjs$/);
   });
 
-  it('externalises pdfjs from the Next server bundle', () => {
-    const cfg = readFileSync('next.config.ts', 'utf8');
-    expect(cfg).toContain('pdfjs-dist');
+  it('is served by the native Vite SPA build, with no Next bundler override', () => {
+    // Next.js was retired in favour of be-server + Vite; the old override that
+    // externalised pdfjs from the Next server bundle no longer exists.
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
+      scripts?: Record<string, string>;
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    expect(pkg.devDependencies?.next).toBeUndefined();
+    expect(pkg.dependencies?.next).toBeUndefined();
+    expect(pkg.scripts?.build).toContain('desktop-payload');
   });
 
   it('uses the async pdfjs extractor in the context loader', () => {

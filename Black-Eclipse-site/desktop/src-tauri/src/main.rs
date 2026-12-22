@@ -3150,7 +3150,12 @@ mod navigation_tests {
         let splash = include_str!("../../ui/index.html");
         assert!(splash.contains("params.get(\"offline\")"), "splash must read #offline=<reason>");
         assert!(splash.contains("desktop_reopen"), "splash retry must call desktop_reopen");
-        assert!(splash.contains("clipPath id=\"be-tile\""), "splash must carry the brand mark inline");
+        assert!(
+            splash.contains("class=\"mark\"")
+                && splash.contains("class=\"ring\"")
+                && splash.contains("class=\"core\""),
+            "splash must carry the brand mark inline"
+        );
         assert!(!splash.contains("data-state=\"error\""), "the old unbranded error state must be gone");
     }
 
