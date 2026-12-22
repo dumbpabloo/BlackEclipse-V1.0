@@ -20,7 +20,9 @@ import {
   reconcileStuckTranscripts,
   resetReconcileThrottle,
   runAnswersTurn,
+  runSettlesTurn,
   withRunApplied,
+  withTerminalRunApplied,
 } from "./transcript-reconcile";
 
 const NOW = Date.parse("2026-11-12T12:00:00.000Z");
@@ -93,6 +95,28 @@ describe("runAnswersTurn", () => {
   });
 });
 
+describe("runSettlesTurn", () => {
+  it("accepts completed, failed, cancelled and interrupted terminal runs only", () => {
+    expect(runSettlesTurn(run(), NOW - 5_000)).toBe(true);
+    expect(runSettlesTurn(run({ status: "failed", output: null }), NOW - 5_000)).toBe(true);
+    expect(runSettlesTurn(run({ status: "cancelled", output: null }), NOW - 5_000)).toBe(true);
+    expect(runSettlesTurn(run({ status: "interrupted" as RunRecord["status"], output: null }), NOW - 5_000)).toBe(true);
+    expect(runSettlesTurn(run({ status: "running", output: null }), NOW - 5_000)).toBe(false);
+  });
+});
+
+describe("withTerminalRunApplied", () => {
+  it("turns a stuck placeholder into an honest error for a failed run", () => {
+    const filled = withTerminalRunApplied([user(), placeholder()], 1, run({
+      status: "failed",
+      output: null,
+      error: { code: "RUN_ORPHANED", message: "runtime restarted" },
+    }));
+    expect(filled[1].status).toBe("error");
+    expect(filled[1].error).toEqual({ code: "RUN_ORPHANED", message: "runtime restarted" });
+  });
+});
+
 describe("withRunApplied", () => {
   it("fills the placeholder in place and clears a stale error", () => {
     const messages = [user(), { ...placeholder(), error: { message: "boom" } }];
@@ -156,8 +180,37 @@ describe("reconcileStuckTranscripts", () => {
     expect(writeTranscript).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves a conversation alone when no run proves an answer", async () => {
-    vi.mocked(listRunsFromRuntime).mockResolvedValue([run({ status: "failed", output: null })]);
+  it("settles a stuck turn from a failed run instead of leaving it spinning", async () => {
+    vi.mocked(listRunsFromRuntime).mockResolvedValue([
+      run({
+        status: "failed",
+        output: null,
+        error: { code: "RUN_ORPHANED", message: "the runtime restarted while this run was in flight" },
+      }),
+    ]);
+    const conversations = [transcript("chat_1", [user(), placeholder()])];
+
+    const healed = await reconcileStuckTranscripts(conversations);
+
+    expect(healed[0].messages[1].content).toBe("");
+    expect(healed[0].messages[1].status).toBe("error");
+    expect(healed[0].messages[1].error).toEqual({
+      code: "RUN_ORPHANED",
+      message: "the runtime restarted while this run was in flight",
+    });
+    expect(writeTranscript).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks a cancelled run as stopped, not an error", async () => {
+    vi.mocked(listRunsFromRuntime).mockResolvedValue([run({ status: "cancelled", output: null })]);
+    const healed = await reconcileStuckTranscripts([transcript("chat_1", [user(), placeholder()])]);
+    expect(healed[0].messages[1].status).toBe("cancelled");
+    expect(healed[0].messages[1].error).toBeUndefined();
+    expect(writeTranscript).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a still-running run's placeholder for the live reattach path", async () => {
+    vi.mocked(listRunsFromRuntime).mockResolvedValue([run({ status: "running", output: null })]);
     const conversations = [transcript("chat_1", [user(), placeholder()])];
 
     const healed = await reconcileStuckTranscripts(conversations);

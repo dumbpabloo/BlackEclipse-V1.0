@@ -80,6 +80,76 @@ export function runAnswersTurn(run: RunRecord, promptEpochMs: number): boolean {
   return createdAt + RUN_AFTER_PROMPT_SLACK_MS >= promptEpochMs;
 }
 
+const FAILED_RUN_STATUSES = new Set(["failed", "cancelled", "interrupted"]);
+
+/**
+ * True when any TERMINAL run can settle a stuck turn. A completed run fills the
+ * answer; failed/cancelled/interrupted runs become an honest error/stopped turn.
+ * Non-terminal runs are still executing and must not be applied.
+ */
+export function runSettlesTurn(run: RunRecord, promptEpochMs: number): boolean {
+  if (run.status === "completed") return runAnswersTurn(run, promptEpochMs);
+  if (!FAILED_RUN_STATUSES.has(String(run.status))) return false;
+  const createdAt = Date.parse(run.createdAt);
+  if (!Number.isFinite(createdAt)) return true;
+  return createdAt + RUN_AFTER_PROMPT_SLACK_MS >= promptEpochMs;
+}
+
+function runErrorParts(run: RunRecord): { code: string; message: string } {
+  const err = run.error as { code?: unknown; message?: unknown } | string | null | undefined;
+  const status = String(run.status);
+  const code =
+    err && typeof err === "object" && typeof err.code === "string" && err.code.trim()
+      ? err.code.trim()
+      : status === "cancelled"
+        ? "RUN_CANCELLED"
+        : status === "interrupted"
+          ? "RUN_INTERRUPTED"
+          : "RUN_FAILED";
+  const message =
+    typeof err === "string" && err.trim()
+      ? err.trim()
+      : err && typeof err === "object" && typeof err.message === "string" && err.message.trim()
+        ? err.message.trim()
+        : status === "interrupted"
+          ? "The runtime restarted while this run was in flight."
+          : `The run was ${status} before an answer was produced.`;
+  return { code, message };
+}
+
+/** Apply a terminal failed/cancelled/interrupted run to a stuck turn. */
+export function withTerminalRunApplied(
+  messages: Message[],
+  turnIndex: number,
+  run: RunRecord,
+): Message[] {
+  if (run.status === "completed") return withRunApplied(messages, turnIndex, run);
+  const existing = turnIndex >= 0 && turnIndex < messages.length ? messages[turnIndex] : undefined;
+  const patch: Partial<Message> = {
+    content: "",
+    runId: run.id,
+    ...(run.status === "cancelled"
+      ? { status: "cancelled" as const, error: undefined }
+      : { status: "error" as const, error: runErrorParts(run) }),
+  };
+  if (!existing) {
+    const base: Message = {
+      id: String(Date.parse(run.createdAt) + 1 || Date.now()),
+      role: "assistant",
+      content: "",
+      status: patch.status,
+      runId: run.id,
+      ...(patch.error ? { error: patch.error } : {}),
+    };
+    return [...messages, base];
+  }
+  const filled: Message = { ...existing, ...patch };
+  if (run.status === "cancelled") delete filled.error;
+  const next = [...messages];
+  next[turnIndex] = filled;
+  return next;
+}
+
 /** Apply a completed run's answer to the stuck turn (replace or append). */
 export function withRunApplied(messages: Message[], turnIndex: number, run: RunRecord): Message[] {
   const answer = String(run.output ?? "").trim();
@@ -203,8 +273,9 @@ export async function reconcileStuckTranscripts(
   for (const run of runs) {
     byId.set(run.id, run);
     const sessionId = run.sessionId ?? "";
-    // Newest-first: only a completed run with real output may claim a session.
-    if (sessionId && !bySession.has(sessionId) && run.status === "completed" && String(run.output ?? "").trim()) {
+    // Newest-first: only a terminal run that can settle the turn may claim a
+    // session. A still-running run is followed live by the client instead.
+    if (sessionId && !bySession.has(sessionId) && runSettlesTurn(run, 0)) {
       bySession.set(sessionId, run);
     }
   }
@@ -258,16 +329,16 @@ export async function reconcileStuckTranscripts(
         const promptAt = lastUserEpochMs(entry.messages);
         run = [...sessionRuns]
           .reverse()
-          .find((candidate) => runAnswersTurn(candidate, promptAt));
+          .find((candidate) => runSettlesTurn(candidate, promptAt));
       } catch {
         run = undefined;
       }
     }
-    if (!run || !runAnswersTurn(run, lastUserEpochMs(entry.messages))) {
+    if (!run || !runSettlesTurn(run, lastUserEpochMs(entry.messages))) {
       updated.push(entry);
       continue;
     }
-    const messages = withRunApplied(entry.messages, turnIndex, run);
+    const messages = withTerminalRunApplied(entry.messages, turnIndex, run);
     try {
       await writeTranscript(entry.id, { ...entry, messages });
     } catch {
