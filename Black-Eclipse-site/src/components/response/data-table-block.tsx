@@ -185,9 +185,9 @@ export function DataTableBlock({
                     scope="col"
                     title={col.hint}
                     className={cn(
-                      'border-b border-white/10 bg-black/[0.03] px-3 py-2.5 text-[12.5px] font-semibold tracking-tight transition-colors dark:bg-white/[0.04]',
+                      'border-b border-border/40 bg-accent/20 px-3 py-2.5 text-[12.5px] font-semibold tracking-tight transition-colors',
                       active ? 'text-primary' : 'text-foreground/75',
-                      sortable && 'group/th cursor-pointer select-none hover:bg-black/[0.05] hover:text-foreground dark:hover:bg-white/[0.06]',
+                      sortable && 'group/th cursor-pointer select-none hover:bg-accent/40 hover:text-foreground',
                     )}
                     style={{ textAlign: alignments[col.key] }}
                     onClick={() => toggleSort(col.key)}
@@ -226,7 +226,7 @@ export function DataTableBlock({
           </thead>
           <tbody>
             {visible.map((row, ri) => (
-              <tr key={ri} className="border-b border-white/[0.06] last:border-0">
+              <tr key={ri} className="border-b border-border/30 last:border-0">
                 {columns.map((col) => (
                   <td key={col.key} className={cn('px-3 align-top break-words', compact ? 'py-1.5' : 'py-2.5')} style={{ textAlign: alignments[col.key] }}>
                     {renderCell(row[col.key] ?? null)}

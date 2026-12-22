@@ -10,6 +10,7 @@ import { Markdown } from './markdown';
 import { PROSE_MEASURE, STRUCTURED_MEASURE } from './chat-layout';
 import { ResponseView } from '@/components/response/response-view';
 import { registerEclipseToolRenderers } from '@/components/response/tool-renderers';
+import { registerNativeUiToolRenderers } from '@/components/chat/v2/native-tool-renderers';
 import { hasResponseFence } from '@/lib/response/fence-check';
 import { planMarkdown, plannerUpgraded } from '@/lib/response/planner';
 import {
@@ -45,6 +46,7 @@ export const AssistantContent = memo(function AssistantContent({
   onFollowup,
   uiToolCalls,
   uiActivities,
+  uiSuggestions,
   muted = false,
 }: {
   content: string;
@@ -53,11 +55,13 @@ export const AssistantContent = memo(function AssistantContent({
   onFollowup?: (prompt: string) => void;
   uiToolCalls?: StreamedToolCall[];
   uiActivities?: StreamedActivity[];
+  uiSuggestions?: string[];
   /** Interim narration is progress, not the answer — render it secondary. */
   muted?: boolean;
 }) {
   useEffect(() => {
     registerEclipseToolRenderers();
+    registerNativeUiToolRenderers();
   }, []);
 
   const planned = useMemo(() => {
@@ -85,7 +89,10 @@ export const AssistantContent = memo(function AssistantContent({
     />
   );
 
-  const hasOutOfBandUi = (uiToolCalls && uiToolCalls.length > 0) || (uiActivities && uiActivities.length > 0);
+  const hasOutOfBandUi =
+    (uiToolCalls && uiToolCalls.length > 0) ||
+    (uiActivities && uiActivities.length > 0) ||
+    (uiSuggestions && uiSuggestions.length > 0 && !streaming);
   if (!hasOutOfBandUi) return body;
 
   return (
@@ -108,6 +115,20 @@ export const AssistantContent = memo(function AssistantContent({
           compact={compact}
         />
       ))}
+      {uiSuggestions && uiSuggestions.length > 0 && !streaming && onFollowup && (
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          {uiSuggestions.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() => onFollowup(prompt)}
+              className="glass-card-subtle rounded-full px-3 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 });

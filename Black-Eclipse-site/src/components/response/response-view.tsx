@@ -106,8 +106,8 @@ const REGISTRY = {
   details: (b: BlockOf<'details'>, ctx: RenderContext) => (
     <DetailsBlock summary={b.summary} markdown={b.markdown} open={b.open} compact={ctx.compact} />
   ),
-  metric_grid: (b: BlockOf<'metric_grid'>) => (
-    <MetricGridBlock title={b.title} source={b.source} asOf={b.asOf} columns={b.columns} metrics={b.metrics} />
+  metric_grid: (b: BlockOf<'metric_grid'>, ctx: RenderContext) => (
+    <MetricGridBlock title={b.title} source={b.source} asOf={b.asOf} columns={b.columns} metrics={b.metrics} compact={ctx.compact} />
   ),
   data_table: (b: BlockOf<'data_table'>, ctx: RenderContext) => (
     <DataTableBlock
@@ -123,9 +123,9 @@ const REGISTRY = {
       compact={ctx.compact}
     />
   ),
-  chart: (b: BlockOf<'chart'>) => (
+  chart: (b: BlockOf<'chart'>, ctx: RenderContext) => (
     <div className="w-full">
-      {b.title && <h4 className="mb-1.5 text-sm font-semibold text-foreground">{b.title}</h4>}
+      {b.title && <HeadingBlock text={b.title} level={3} compact={ctx.compact} />}
       <ResponseChart block={b} />
       {(b.source || b.asOf || b.description) && (
         <p className="mt-1 text-[10px] text-muted-foreground/60">
@@ -140,9 +140,9 @@ const REGISTRY = {
   ),
   diagram: (b: BlockOf<'diagram'>) => <DiagramBlock block={b} />,
   mermaid: (b: BlockOf<'mermaid'>) => <MermaidBlock diagram={b.diagram} title={b.title} description={b.description} />,
-  financial_chart: (b: BlockOf<'financial_chart'>) => (
+  financial_chart: (b: BlockOf<'financial_chart'>, ctx: RenderContext) => (
     <div className="w-full">
-      {b.title && <h4 className="mb-1.5 text-sm font-semibold text-foreground">{b.title}</h4>}
+      {b.title && <HeadingBlock text={b.title} level={3} compact={ctx.compact} />}
       <ResponseFinancialChart block={b} />
       {(b.source || b.asOf) && (
         <p className="mt-1 font-mono text-[10px] text-muted-foreground/60">
@@ -177,7 +177,9 @@ const REGISTRY = {
   ranked_list: (b: BlockOf<'ranked_list'>) => <RankedListBlock block={b} />,
   badge_row: (b: BlockOf<'badge_row'>) => <BadgeRowBlock block={b} />,
   carousel: (b: BlockOf<'carousel'>, ctx: RenderContext) => <CarouselBlock block={b} renderBlocks={ctx.renderBlocks} />,
-  simulation: (b: BlockOf<'simulation'>, ctx: RenderContext) => <SimulationBlock block={b} onFollowup={ctx.onFollowup} />,
+  simulation: (b: BlockOf<'simulation'>, ctx: RenderContext) => (
+    <SimulationBlock block={b} onFollowup={ctx.onFollowup} compact={ctx.compact} />
+  ),
   anatomy: (b: BlockOf<'anatomy'>) => <AnatomyBlock block={b} />,
   model3d: (b: BlockOf<'model3d'>) => <Model3dBlock block={b} />,
   interactive: (b: BlockOf<'interactive'>, ctx: RenderContext) => (

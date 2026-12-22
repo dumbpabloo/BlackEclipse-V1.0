@@ -15,7 +15,7 @@ import { ResponseView } from './response-view';
 
 function Composing() {
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-accent/10 px-3 py-2.5 text-[12px] text-muted-foreground">
+    <div className="flex items-center gap-2 rounded-xl border border-border/40 bg-accent/10 px-3 py-2.5 text-[12px] text-muted-foreground">
       <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary" />
       Composing structured response…
     </div>

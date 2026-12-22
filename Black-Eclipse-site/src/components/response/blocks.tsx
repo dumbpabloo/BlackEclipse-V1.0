@@ -18,7 +18,7 @@ import {
   TrendingUp,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
-import { extractHost, isUnavailableText } from '@/lib/chat/markdown';
+import { extractHost, headingTypeClass, isUnavailableText } from '@/lib/chat/markdown';
 import { Markdown } from '@/components/chat/markdown';
 import type {
   CitationSource,
@@ -37,13 +37,11 @@ export function MarkdownBlock({ markdown, compact }: { markdown: string; compact
 
 export function HeadingBlock({ text, level, compact }: { text: string; level: number; compact?: boolean }) {
   const Tag = (`h${Math.min(Math.max(level, 1), 4)}`) as 'h1' | 'h2' | 'h3' | 'h4';
-  const size =
-    level <= 1
-      ? 'text-lg md:text-xl'
-      : level === 2
-        ? 'text-base md:text-lg'
-        : 'text-sm md:text-base';
-  return <Tag className={cn('font-semibold tracking-tight text-foreground', size, compact && 'text-[14px]')}>{text}</Tag>;
+  // Share the Markdown heading type scale, but not its document margins:
+  // structured blocks are spaced by ResponseView, and a margin inside a flex
+  // header would push the heading out of line with its icon/badge/source.
+  const size = headingTypeClass(level, Boolean(compact));
+  return <Tag className={cn('tracking-tight text-foreground', size)}>{text}</Tag>;
 }
 
 const CALLOUT_TONE = {
@@ -170,7 +168,7 @@ export function KeyValueBlock({
       {title && <h4 className="mb-1.5 text-sm font-semibold text-foreground">{title}</h4>}
       <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
         {items.map((item, i) => (
-          <div key={i} className="flex items-baseline justify-between gap-3 border-b border-white/[0.06] py-1 last:border-0">
+          <div key={i} className="flex items-baseline justify-between gap-3 border-b border-border/30 py-1 last:border-0">
             <dt className="text-[12px] text-muted-foreground" title={item.hint}>
               {item.label}
             </dt>
@@ -194,7 +192,7 @@ export function DetailsBlock({
   compact?: boolean;
 }) {
   return (
-    <details className="group rounded-xl border border-white/10 bg-accent/10 px-3 py-2" open={open}>
+    <details className="group rounded-xl border border-border/40 bg-accent/10 px-3 py-2" open={open}>
       <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-foreground">
         <ChevronRight size={13} className="transition-transform group-open:rotate-90" />
         {summary}
@@ -232,12 +230,14 @@ export function MetricGridBlock({
   asOf,
   columns,
   metrics,
+  compact,
 }: {
   title?: string;
   source?: string;
   asOf?: string;
   columns?: number;
   metrics: Metric[];
+  compact?: boolean;
 }) {
   const cols = columns ?? Math.min(metrics.length, 4);
   const gridClass =
@@ -246,7 +246,9 @@ export function MetricGridBlock({
     <div className="w-full">
       {(title || source || asOf) && (
         <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
-          {title && <h4 className="text-sm font-semibold text-foreground">{title}</h4>}
+          {title && (
+            <h3 className={cn('text-foreground', headingTypeClass(3, Boolean(compact)))}>{title}</h3>
+          )}
           {(source || asOf) && (
             <span className="font-mono text-[10px] text-muted-foreground/60">
               {source}

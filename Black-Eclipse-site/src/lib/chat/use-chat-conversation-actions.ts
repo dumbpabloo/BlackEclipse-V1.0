@@ -25,6 +25,8 @@ export interface ChatConversationActionsOptions {
   isBusy: () => boolean;
   /** Number of queued prompts that belong to the source chat. */
   queueSize: () => number;
+  /** Load a summary-only conversation's transcript before forking it. */
+  hydrate?: (chatId: string) => Promise<Message[]>;
   /** Called after the fork's session folder has been copied. */
   onSessionCloned?: () => void;
 }
@@ -35,10 +37,8 @@ export interface ChatConversationActions {
   clearQuote: () => void;
   /** Put a quoted passage in the composer and focus it. */
   acceptQuote: (quote: MessageQuote) => void;
-  /** Copy a conversation into a real new chat. */
-  forkConversation: (sourceId: string, messageId?: string) => Promise<void>;
-  /** Fork the ACTIVE conversation through one message. */
-  forkFromMessage: (messageId: string) => void;
+  /** Copy a conversation into a real new chat; resolves to the new chat id. */
+  forkConversation: (sourceId: string, messageId?: string) => Promise<string | null>;
 }
 
 export function useChatConversationActions(
@@ -65,13 +65,22 @@ export function useChatConversationActions(
       setMessages,
       isBusy,
       queueSize,
+      hydrate,
       onSessionCloned,
     } = optionsRef.current;
     // A fork during a run/queue would copy partial state or run the source's
     // queued prompts in the new chat. Wait for a settled conversation.
-    if (isBusy() || queueSize() > 0) return;
-    const source = conversationsRef.current.find((c) => c.id === sourceId);
-    if (!source || source.messages.length === 0) return;
+    if (isBusy() || queueSize() > 0) return null;
+    let source = conversationsRef.current.find((c) => c.id === sourceId);
+    if (!source) return null;
+    // The sidebar boots from metadata-only summaries (`messages: []`). Hydrate
+    // the source before cloning so forking ANY history row works, not only the
+    // conversation that happens to be open in the active pane.
+    if (source.messages.length === 0 && hydrate) {
+      await hydrate(sourceId);
+      source = conversationsRef.current.find((c) => c.id === sourceId);
+    }
+    if (!source || source.messages.length === 0) return null;
 
     const fork = buildFork(source, { messageId, newChatId: () => newChatId() });
     save([fork, ...conversationsRef.current]);
@@ -91,13 +100,8 @@ export function useChatConversationActions(
       // Do not pretend the copy succeeded; the fork remains usable without it.
       console.warn('Fork created, but session files could not be copied:', err);
     }
+    return fork.id;
   }, []);
 
-  const forkFromMessage = useCallback((messageId: string) => {
-    const activeId = optionsRef.current.activeConversationIdRef.current;
-    if (!activeId) return;
-    void forkConversation(activeId, messageId);
-  }, [forkConversation]);
-
-  return { pendingQuote, clearQuote, acceptQuote, forkConversation, forkFromMessage };
+  return { pendingQuote, clearQuote, acceptQuote, forkConversation };
 }

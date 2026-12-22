@@ -15,6 +15,7 @@ import { MessageSquare, SlidersHorizontal } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { reportResponseTelemetry } from '@/lib/response/telemetry';
 import { composeFollowupPrompt, labelsById } from '@/lib/response/followup';
+import { headingTypeClass } from '@/lib/chat/markdown';
 import type { SimulationBlock as SimulationBlockType } from '@/lib/response/contract';
 import {
   computeSimulation,
@@ -125,9 +126,11 @@ function InputField({
 export function SimulationBlock({
   block,
   onFollowup,
+  compact,
 }: {
   block: SimulationBlockType;
   onFollowup?: (prompt: string) => void;
+  compact?: boolean;
 }) {
   const inputs = useMemo(() => resolveSimulationInputs(block), [block]);
   const outputs = useMemo(() => resolveSimulationOutputs(block), [block]);
@@ -157,7 +160,9 @@ export function SimulationBlock({
       <div className="glass-card rounded-2xl p-3.5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <SlidersHorizontal size={14} className="text-primary/70" />
-          <h4 className="text-sm font-semibold text-foreground">{block.title ?? 'Interactive calculator'}</h4>
+          <h3 className={cn('text-foreground', headingTypeClass(3, Boolean(compact)))}>
+            {block.title ?? 'Interactive calculator'}
+          </h3>
           <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium tracking-wide text-amber-200/90">
             Illustrative
           </span>

@@ -97,7 +97,6 @@ export const LAUNCHER_ORDER = [
   'page-screener',
   'page-portfolio',
   'page-journal',
-  'page-accounting',
   'page-news',
   'page-heatmap',
   'page-economics',
@@ -217,7 +216,6 @@ registerPage({ id: 'page-chat', kind: 'page', title: 'Eclipse Agent', aliases: [
 registerPage({ id: 'page-screener', kind: 'page', title: 'Market Discover', aliases: ['screener', 'discovery', 'stocks', 'discover', 'screen'], keywords: ['screener', 'market', 'stocks', 'discovery'], icon: 'screen', tab: 'discovery' });
 registerPage({ id: 'page-portfolio', kind: 'page', title: 'Portfolio', aliases: ['my portfolio', 'holdings', 'watchlist', 'positions'], keywords: ['portfolio', 'holdings', 'watchlist', 'positions'], icon: 'pie', tab: 'portfolio', rankBoost: 1.1 });
 registerPage({ id: 'page-journal', kind: 'page', title: 'Trading Journal', aliases: ['journal', 'trading journal', 'my trades', 'trade log'], keywords: ['journal', 'trading', 'trades', 'log'], icon: 'book', tab: 'journal', rankBoost: 1.1 });
-registerPage({ id: 'page-accounting', kind: 'page', title: 'Accounting', aliases: ['accounting', 'ledger', 'general ledger', 'bookkeeping', 'balance sheet', 'income statement', 'audit'], keywords: ['accounting', 'ledger', 'gl', 'statements', 'journal', 'audit', 'sod'], icon: 'book', tab: 'accounting', rankBoost: 1.1 });
 registerPage({ id: 'page-news', kind: 'page', title: 'Market News', aliases: ['news', 'bulletin', 'headlines'], keywords: ['news', 'market news', 'headlines'], icon: 'news', tab: 'news' });
 registerPage({ id: 'page-heatmap', kind: 'page', title: 'Market Bubbles', aliases: ['heatmap', 'bubbles', 'market map', 'treemap'], keywords: ['heatmap', 'bubbles', 'treemap'], icon: 'orbit', tab: 'heatmap' });
 registerPage({ id: 'page-economics', kind: 'page', title: 'Economics', aliases: ['economics', 'economic calendar', 'macro', 'calendar', 'events', 'filings', 'sec filings', 'edgar'], keywords: ['economics', 'macro', 'calendar', 'indicators', 'filings', 'sec', 'edgar'], icon: 'globe', tab: 'economics' });
