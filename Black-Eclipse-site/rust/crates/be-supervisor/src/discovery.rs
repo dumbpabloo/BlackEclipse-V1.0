@@ -24,6 +24,11 @@ pub fn find_python(project_root: &Path) -> Option<PathBuf> {
     let candidates: &[PathBuf] = &[
         project_root.join("python").join("vendor").join("python.exe"),
         project_root.join("python").join("vendor").join("python"),
+        // Vendored embedded/portable Python shipped by scripts/setup-python.js
+        // and desktop-package.js (packaged app + repo checkout).
+        project_root.join("scripts").join("vendor").join("python").join("python.exe"),
+        project_root.join("scripts").join("vendor").join("python").join("bin").join("python3"),
+        project_root.join("scripts").join("vendor").join("python").join("bin").join("python"),
         project_root.join(".venv").join("Scripts").join("python.exe"),
         project_root.join("python").join(".venv").join("Scripts").join("python.exe"),
         project_root.join(".venv").join("bin").join("python"),
