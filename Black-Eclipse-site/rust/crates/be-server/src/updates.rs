@@ -7,9 +7,9 @@
 //! delegated to `scripts/update_verify.py` (Python `cryptography`, available in
 //! the app's Python runtime; no Ed25519 crate is vendored for Rust).
 //!
-//! Staging still launches the existing verified updater
-//! (`scripts/update-apply.js`) detached, exactly like the Next route did; the
-//! UI polls the job file this module reads.
+//! Read-only update manifest/status + job-file polling remain native. In-app
+//! staging from source checkouts requires the external updater tooling and is
+//! reported as unavailable in the Node-free desktop build.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -27,7 +27,6 @@ use axum::{Json, Router};
 use serde_json::{json, Map, Value};
 use tokio::io::AsyncWriteExt;
 
-use crate::desktop_control::node_bin;
 use crate::guard;
 use crate::journal_trades::{iso_from_ms, now_ms, parse_ms};
 use crate::yahoo_bridge::python_candidates;
@@ -894,33 +893,12 @@ async fn get_update_apply(State(state): State<UpdatesState>) -> Response {
 }
 
 fn spawn_updater(
-    root: &Path,
-    channel: &str,
-    job_file: &Path,
-    running_version: &str,
+    _root: &Path,
+    _channel: &str,
+    _job_file: &Path,
+    _running_version: &str,
 ) -> Result<(), String> {
-    let runner = root.join("scripts").join("update-apply.js");
-    let mut cmd = std::process::Command::new(node_bin());
-    cmd.arg(&runner)
-        .arg("--channel")
-        .arg(channel)
-        .current_dir(root)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .env("BE_UPDATE_JOB_FILE", job_file)
-        .env("BE_UPDATE_RUNNING_VERSION", running_version);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-        cmd.creation_flags(0x0000_0008 | 0x0000_0200);
-    }
-    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
-    std::thread::spawn(move || {
-        let _ = child.wait();
-    });
-    Ok(())
+    Err("In-app updates are not available in this Node-free build. Download the installer from the release page.".into())
 }
 
 async fn post_update_apply(
