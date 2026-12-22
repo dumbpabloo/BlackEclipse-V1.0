@@ -254,7 +254,7 @@ export function ComparisonGridBlock({ block }: { block: ComparisonGridBlockType 
         <div className="glass-card-subtle overflow-x-auto rounded-xl">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-white/10 bg-black/[0.03] dark:bg-white/[0.04]">
+              <tr className="border-b border-border/40 bg-accent/20">
                 <th className="px-3 py-2.5 text-[11px] font-medium tracking-wide text-muted-foreground/50" />
                 {block.columns.map((col, i) => (
                   <th
@@ -273,7 +273,7 @@ export function ComparisonGridBlock({ block }: { block: ComparisonGridBlockType 
             </thead>
             <tbody>
               {block.rows.map((row, r) => (
-                <tr key={r} className="border-b border-white/[0.06] last:border-0">
+                <tr key={r} className="border-b border-border/30 last:border-0">
                   <th
                     scope="row"
                     className="px-3 py-2 text-left text-[12.5px] font-medium text-muted-foreground"

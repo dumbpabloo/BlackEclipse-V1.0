@@ -9,7 +9,7 @@
 // (an absolute-positioned SVG node/edge graph).
 //
 // Layout: the card is CENTERED and width-capped (not full width) and its steps
-// are centered. Icons render WHITE and uncoloured — tone/status no longer tints
+// are centered. Icons render in the active theme foreground and uncoloured — tone/status no longer tints
 // the glyph (status stays readable via the small status dot/check by the label).
 // A visible "Full page" control opens the WHOLE FLOW in a full-screen overlay,
 // larger, over the blurred page (the background behind it stays visible).
@@ -37,12 +37,12 @@ function StatusGlyph({ status }: { status?: FlowPath['status'] }) {
   );
 }
 
-/** The semantic icon, rendered white and uncoloured (no tone/status tint). */
+/** The semantic icon, drawn in the active theme's foreground ink (never tone-tinted). */
 function IconGlyph({ icon, size, box }: { icon?: string; size: number; box: string }) {
   const Icon: LucideIcon = resolveResponseIcon(icon);
   return (
-    <span className={cn('flex shrink-0 items-center justify-center rounded-lg bg-accent/30 text-white ring-1 ring-border/50', box)}>
-      <Icon size={size} strokeWidth={1.6} className="text-white" aria-hidden="true" />
+    <span className={cn('flex shrink-0 items-center justify-center rounded-lg bg-accent/30 text-foreground ring-1 ring-border/50', box)}>
+      <Icon size={size} strokeWidth={1.6} className="text-foreground" aria-hidden="true" />
     </span>
   );
 }

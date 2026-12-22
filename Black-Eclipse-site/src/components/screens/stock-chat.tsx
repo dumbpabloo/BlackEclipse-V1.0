@@ -77,10 +77,6 @@ const JournalScreen = dynamic(() => import('@/components/journal/journal-screen'
   ssr: false,
   loading: () => <ScreenSkeleton />,
 });
-const AccountingScreen = dynamic(() => import('./accounting/accounting-screen').then((m) => m.AccountingScreen), {
-  ssr: false,
-  loading: () => <ScreenSkeleton />,
-});
 const DashboardScreen = dynamic(() => import('./dashboard/dashboard-screen').then((m) => m.DashboardScreen), {
   ssr: false,
   loading: () => <ScreenSkeleton />,
@@ -568,8 +564,9 @@ function StockChatContent() {
     loadOrganization: loadChatOrganization,
   });
 
-  // Fork + quoted-passage actions for the SIDEBAR's history. The in-pane
-  // versions (quote a passage, fork a message) live in each ChatPane.
+  // Fork + quoted-passage actions for the SIDEBAR's history. Forking is a
+  // sidebar-menu action only; the chat message action rows intentionally have
+  // no fork button.
   const conversationActions = useChatConversationActions({
     conversationsRef,
     activeConversationIdRef,
@@ -582,9 +579,15 @@ function StockChatContent() {
     setMessages: () => undefined,
     isBusy: () => delegationBusy || runInFlightRef.current,
     queueSize: () => messageQueue.sizeFor(activeConversationIdRef.current),
+    hydrate: hydrateConversation,
     onSessionCloned: () => undefined,
   });
-  const { forkConversation: handleForkConversation } = conversationActions;
+  const { forkConversation } = conversationActions;
+  /** Fork from the sidebar and open the cloned session immediately. */
+  const handleForkConversation = async (id: string) => {
+    const forkId = await forkConversation(id);
+    if (forkId) setActiveTab('chat');
+  };
 
   /** Bind the tab that owns the focused pane to a conversation. */
   const bindFocusedTab = (id: string | null) => {
@@ -847,6 +850,10 @@ function StockChatContent() {
         error: turn.error,
         pendingApproval: turn.pendingApproval,
         pendingClarification: turn.pendingClarification,
+        uiToolCalls: turn.uiToolCalls,
+        uiActivities: turn.uiActivities,
+        uiSharedState: turn.uiSharedState,
+        uiSuggestions: turn.uiSuggestions,
         // Elapsed turn time; finalised on the terminal frame.
         durationMs: Math.max(0, Date.now() - startedAt),
       }, persist);
@@ -1491,14 +1498,6 @@ function StockChatContent() {
             <div className={cn('w-full h-full', activeTab === 'journal' ? '' : 'hidden')}>
               <div className="flex-1 w-full px-4 md:px-8 py-8">
                 <JournalScreen />
-              </div>
-            </div>
-          )}
-
-          {visited.has('accounting') && (
-            <div className={cn('w-full h-full', activeTab === 'accounting' ? '' : 'hidden')}>
-              <div className="flex-1 w-full px-4 md:px-8 py-8">
-                <AccountingScreen />
               </div>
             </div>
           )}

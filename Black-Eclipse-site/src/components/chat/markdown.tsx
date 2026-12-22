@@ -16,6 +16,7 @@ import {
   isNumericText,
   isSourceHeading,
   isUnavailableText,
+  headingSizeClass,
   isUrlText,
   parseMarkdown,
   parseMarkdownStream,
@@ -328,19 +329,13 @@ const Block = memo(function Block({
       // A heading that introduces sources/references reads as a quiet section
       // label rather than another loud title competing with the prose.
       const sourceSection = isSourceHeading(inlineText(block.children));
-      const size =
-        block.level === 1
-          ? 'text-xl md:text-2xl font-semibold mt-1'
-          : block.level === 2
-            ? 'text-lg md:text-xl font-semibold mt-1'
-            : 'text-base md:text-[17px] font-semibold';
       return (
         <Tag
           className={cn(
             'tracking-tight text-foreground',
             sourceSection
               ? 'text-[0.8em] font-medium tracking-normal text-muted-foreground/70'
-              : compact ? 'text-[14px]' : size,
+              : headingSizeClass(block.level, compact),
           )}
         >
           {renderInline(block.children)}

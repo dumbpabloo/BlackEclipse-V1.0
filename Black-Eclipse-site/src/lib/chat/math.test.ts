@@ -31,7 +31,7 @@ describe('formulas in the chat Markdown', () => {
   it('opens a display block directly after a prose line, with no blank line', () => {
     const blocks = parseMarkdown('**Return definition**\n$$r_t = \\frac{P_t}{P_{t-1}} - 1$$');
     expect(blocks).toEqual([
-      { type: 'paragraph', children: [{ type: 'strong', children: [{ type: 'text', value: 'Return definition' }] }] },
+      { type: 'heading', level: 3, children: [{ type: 'text', value: 'Return definition' }] },
       { type: 'math', value: 'r_t = \\frac{P_t}{P_{t-1}} - 1' },
     ]);
   });

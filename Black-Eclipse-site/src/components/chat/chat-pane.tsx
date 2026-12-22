@@ -34,6 +34,7 @@ import type { FileRef } from '@/lib/chat/file-sources';
 import type { Message, MessageQuote } from '@/types/chat';
 import type { MentionTarget } from '@/lib/bots/mentions';
 import { useAgentRun } from '@/lib/agent/use-agent-run';
+import { turnText, type AssistantTurn } from '@/lib/agent/response-model';
 import { useChatModel } from '@/lib/agent/use-chat-model';
 import { useReasoningEffort } from '@/lib/agent/use-reasoning-effort';
 import { searchWorkspaceFiles } from '@/lib/harness/clients/code-browser';
@@ -60,6 +61,7 @@ import { ChatFooter } from './chat-footer';
 import { NotebookButton, NotebookProvider } from './notebook-provider';
 import { AttachmentPreview } from './attachment-preview';
 import { GoalBar } from './goal-bar';
+import { ResearchBar } from './research-bar';
 
 /** Window event the shell uses to seed the focused composer (deep links). */
 export const CHAT_DRAFT_EVENT = 'be:chat-draft';
@@ -179,7 +181,81 @@ export function ChatPane({
     observer.observe(composerEl);
     return () => observer.disconnect();
   }, [composerEl]);
-  const agentRun = useAgentRun({ chatId: conversationId ?? undefined, focus: focused });
+  // A reload/switch reattaches the conversation's live run. The original
+  // `runAgent` sink lived in the unmounted tab, so the persisted placeholder
+  // must be filled from the reattached turn — otherwise the chat spins forever
+  // with no output and no way to stop it.
+  const applyReattachedTurn = useCallback((turn: AssistantTurn) => {
+    const chatId = conversationIdRef.current;
+    if (!chatId) return;
+    const current = conversationsRef.current;
+    const idx = current.findIndex((c) => c.id === chatId);
+    if (idx === -1) return;
+    const chat = current[idx];
+    let msgIndex = turn.runId
+      ? chat.messages.findIndex((m) => m.role === 'assistant' && m.runId === turn.runId)
+      : -1;
+    if (msgIndex === -1) {
+      for (let i = chat.messages.length - 1; i >= 0; i -= 1) {
+        const m = chat.messages[i];
+        if (
+          m.role === 'assistant' &&
+          m.status != null &&
+          m.status !== 'completed' &&
+          m.status !== 'error' &&
+          m.status !== 'cancelled' &&
+          !m.content.trim()
+        ) {
+          msgIndex = i;
+          break;
+        }
+      }
+    }
+    if (msgIndex === -1) return;
+    const existing = chat.messages[msgIndex];
+    const nextMessage: Message = {
+      ...existing,
+      content: turnText(turn),
+      status: turn.status,
+      statusNote: turn.statusNote,
+      activities: turn.activities,
+      changes: turn.changes,
+      delegations: turn.delegations,
+      research: turn.research,
+      vision: turn.vision,
+      images: turn.images,
+      documents: turn.documents,
+      memory: turn.memory,
+      video: turn.video,
+      codeVerification: turn.codeVerification,
+      autonomy: turn.autonomy,
+      capability: turn.capability,
+      capabilityBuild: turn.capabilityBuild,
+      analysis: turn.analysis,
+      notebookCells: turn.notebookCells,
+      acquisition: turn.acquisition,
+      responsePlan: turn.responsePlan,
+      runId: turn.runId ?? existing.runId,
+      model: turn.model,
+      error: turn.error,
+      pendingApproval: turn.pendingApproval,
+      pendingClarification: turn.pendingClarification,
+      uiToolCalls: turn.uiToolCalls,
+      uiActivities: turn.uiActivities,
+      uiSharedState: turn.uiSharedState,
+      uiSuggestions: turn.uiSuggestions,
+    };
+    const nextMessages = chat.messages.map((m, i) => (i === msgIndex ? nextMessage : m));
+    const nextConversations = current.map((c, i) => (i === idx ? { ...c, messages: nextMessages } : c));
+    conversationsRef.current = nextConversations;
+    onSaveConversations(nextConversations);
+  }, [conversationsRef, onSaveConversations]);
+
+  const agentRun = useAgentRun({
+    chatId: conversationId ?? undefined,
+    focus: focused,
+    onTurn: applyReattachedTurn,
+  });
   const goalRun = useGoalRunning(conversationId);
   const goalActive = goalRun.running;
   const agentBusy = agentRun.active || delegationBusy;
@@ -277,7 +353,7 @@ export function ChatPane({
     queueSize: () => messageQueue.sizeFor(conversationIdRef.current),
     onSessionCloned: () => setSessionRefresh((key) => key + 1),
   });
-  const { pendingQuote, clearQuote, acceptQuote, forkFromMessage } = conversationActions;
+  const { pendingQuote, clearQuote, acceptQuote } = conversationActions;
 
   // A quote belongs to one conversation; switching panes/conversations drops it.
   useEffect(() => { clearQuote(); }, [conversationId, clearQuote]);
@@ -524,7 +600,6 @@ export function ChatPane({
                 onOpenAttachment={sessionController.openAttachment}
                 onFeedback={messageActions.feedback}
                 onQuote={acceptQuote}
-                onForkMessage={forkFromMessage}
                 onFollowup={handleFollowup}
                 onOpenCanvas={onOpenCanvas}
                 canvasMessageId={canvasMessageId ?? null}
@@ -536,6 +611,7 @@ export function ChatPane({
                 ref={setComposerEl}
               >
                 {conversationId ? <GoalBar sessionId={conversationId} /> : null}
+                {conversationId ? <ResearchBar sessionId={conversationId} /> : null}
                 <ChatInput
                   query={query}
                   setQuery={setQuery}

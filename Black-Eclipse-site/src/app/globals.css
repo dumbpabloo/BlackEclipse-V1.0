@@ -2007,20 +2007,21 @@ html.dark .chat-bubble-graphite {
 }
 /* ── "Graphite Tile" ──────────────────────────────────────────────────────────
  * The Graphite Bubble's sibling for response metric/stat/gauge tiles. It keeps
- * the same matte graphite family and hairline border but is deliberately NOT
- * `.chat-bubble`/settings-bound (those fill is for prompt bubbles only). Dark
- * fill is slightly deeper than the bubble (#1f1f1f) so small muted labels and
- * figures read cleanly over the chat surface instead of washing out at the
- * old 40%-alpha glass tint. */
+ * the same matte surface and hairline border, but derives its fill and edge
+ * from the ACTIVE theme tokens (card + primary + border) instead of a fixed
+ * graphite hex. A custom/preset theme therefore recolors every metric tile with
+ * the rest of the UI, while the fallbacks keep it readable if tokens are absent. */
 .graphite-tile {
-  background: color-mix(in srgb, var(--foreground) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+  background: var(--card, #0a0305);
+  background: color-mix(in srgb, var(--card) 94%, var(--primary) 6%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--foreground) 6%, transparent),
+    0 1px 2px rgb(0 0 0 / 0.10);
 }
 html.dark .graphite-tile {
-  background: #1f1f1f;
-  border-color: rgb(255 255 255 / 0.07);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.30), inset 0 1px 0 rgb(255 255 255 / 0.04);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.30),
+    inset 0 1px 0 color-mix(in srgb, var(--foreground) 5%, transparent);
 }
 /* Giant ChatBot wordmark. A display-type wordmark (e.g. "ECLIPSE AGENT") painted
  * behind the ChatBot landing, above the wallpaper art but below the transcript

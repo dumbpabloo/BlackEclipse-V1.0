@@ -55,7 +55,6 @@ export const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionDef[] = [
   { id: 'discovery', label: 'Market Discover', icon: GlobeStand, group: 'terminal' },
   { id: 'portfolio', label: 'Portfolio', icon: ChartPie, group: 'terminal' },
   { id: 'journal', label: 'Journal', icon: BookOpen, group: 'terminal' },
-  { id: 'accounting', label: 'Accounting', icon: BookOpen, group: 'terminal' },
   { id: 'news', label: 'Market News', icon: Newspaper, group: 'terminal' },
   { id: 'heatmap', label: 'Market Bubbles', icon: Orbit, group: 'terminal' },
   { id: 'economics', label: 'Economics', icon: Globe, group: 'terminal' },

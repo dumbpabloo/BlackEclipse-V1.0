@@ -103,17 +103,33 @@ function coerceTable(value: unknown): ToolCardTable | null {
   return rows.length ? { columns, rows } : null;
 }
 
+const DIAGNOSTIC_FIELD_LABELS = new Set([
+  "available",
+  "connectionid",
+  "kind",
+  "mode",
+  "connection",
+  "terminal",
+  "error",
+]);
+
 /**
  * Whether a card belongs in the chat transcript.
  *
  * `generic` is the fallback projection: a dump of whatever scalar fields and
- * rows a tool returned when no known shape matched. It is useful for debugging
- * a tool and noise in an answer — counts, totals and a payload sha next to the
- * prose the user asked for. The typed cards (quote, screener, filing, ...) each
- * carry a figure the user came for, so they stay.
+ * rows a tool returned when no known shape matched. Unavailable results and
+ * broker/connection diagnostic dumps are tool plumbing — connection ids, mode
+ * and `available:false` are not answers and should stay out of the transcript.
+ * Typed cards that carry real data stay.
  */
 export function isDisplayableToolCard(card: ToolCard): boolean {
-  return card.kind !== "generic";
+  if (card.kind === "generic") return false;
+  if (card.status === "unavailable") return false;
+  if (card.fields.length > 0 && card.fields.every((field) => DIAGNOSTIC_FIELD_LABELS.has(field.label.trim().toLowerCase()))) {
+    return false;
+  }
+  if (card.kind === "quote" && !card.symbol.trim()) return false;
+  return true;
 }
 
 export function coerceToolCard(value: unknown): ToolCard | null {

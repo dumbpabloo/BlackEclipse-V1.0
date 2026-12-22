@@ -48,6 +48,34 @@ const FENCE_RE = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)\s*$/;
 const FENCE_CLOSE_RE = /^ {0,3}(?:`{3,}|~{3,})\s*$/;
 const HEADING_RE = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const HR_RE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+// Models routinely write a section title as a standalone bold line
+// (`**What happened**`) instead of ATX (`## What happened`). Treat a whole-line
+// short bold span as a heading so the transcript still gets a heading system;
+// a bold sentence inside prose is left as prose.
+const BOLD_HEADING_RE = /^ {0,3}\*\*([^*\n]{1,120}?)\*\*\s*:?\s*$/;
+const LEAD_BOLD_HEADING_RE = /^\*\*([^*\n]{1,50}?)\*\*([.:])?\s+(\S[\s\S]*)$/;
+function cleanHeadingLabel(raw: string): string {
+  return raw.trim().replace(/[.:]+$/, '').trim();
+}
+function standaloneBoldHeading(line: string): string | null {
+  const match = line.match(BOLD_HEADING_RE);
+  const text = match ? cleanHeadingLabel(match[1]) : '';
+  return text || null;
+}
+// A paragraph that opens with a short bold section label
+// (`**The one rule.** Use ...` / `**Verdict:** AMD ...`) becomes a heading plus
+// the rest of the paragraph. Long bold sentences and non-punctuated emphasis
+// stay prose.
+function leadingBoldHeading(text: string): { label: string; rest: string } | null {
+  const match = text.match(LEAD_BOLD_HEADING_RE);
+  if (!match) return null;
+  const raw = match[1].trim();
+  if (!match[2] && !/[.:]$/.test(raw)) return null;
+  if (/[!?]$/.test(raw)) return null;
+  const label = cleanHeadingLabel(raw);
+  if (!label || label.split(/\s+/).length > 6) return null;
+  return { label, rest: match[3] };
+}
 const UL_RE = /^ {0,3}[-*+][ \t]+(.*)$/;
 const OL_RE = /^ {0,3}\d{1,9}[.)][ \t]+(.*)$/;
 const BLOCKQUOTE_RE = /^ {0,3}>[ \t]?(.*)$/;
@@ -431,7 +459,7 @@ function readDisplayMath(
   return null;
 }
 
-export function parseMarkdown(src: string): BlockNode[] {
+export function parseMarkdown(src: string, promoteBoldHeadings = true): BlockNode[] {
   const lines = src.replace(/\r\n?/g, '\n').split('\n');
   const blocks: BlockNode[] = [];
   let i = 0;
@@ -489,6 +517,13 @@ export function parseMarkdown(src: string): BlockNode[] {
       continue;
     }
 
+    const boldHeading = promoteBoldHeadings ? standaloneBoldHeading(line) : null;
+    if (boldHeading) {
+      blocks.push({ type: 'heading', level: 3, children: parseInline(boldHeading) });
+      i += 1;
+      continue;
+    }
+
     if (BLOCKQUOTE_RE.test(line)) {
       const quoted: string[] = [];
       while (i < lines.length && (BLOCKQUOTE_RE.test(lines[i]) || !lines[i].trim())) {
@@ -496,7 +531,7 @@ export function parseMarkdown(src: string): BlockNode[] {
         quoted.push(m ? m[1] : '');
         i += 1;
       }
-      blocks.push({ type: 'blockquote', children: parseMarkdown(quoted.join('\n')) });
+      blocks.push({ type: 'blockquote', children: parseMarkdown(quoted.join('\n'), false) });
       continue;
     }
 
@@ -533,7 +568,7 @@ export function parseMarkdown(src: string): BlockNode[] {
     // Display math only breaks the paragraph when it actually closes; an
     // unclosed `$$` in a stream stays visible as text.
     const para: string[] = [];
-    while (i < lines.length && lines[i].trim() && !startsBlock(lines, i)) {
+    while (i < lines.length && lines[i].trim() && !startsBlock(lines, i, promoteBoldHeadings)) {
       para.push(lines[i]);
       i += 1;
     }
@@ -542,7 +577,14 @@ export function parseMarkdown(src: string): BlockNode[] {
       i += 1;
       continue;
     }
-    blocks.push({ type: 'paragraph', children: parseInline(para.join('\n')) });
+    const joinedPara = para.join('\n');
+    const leadHeading = promoteBoldHeadings ? leadingBoldHeading(joinedPara) : null;
+    if (leadHeading) {
+      blocks.push({ type: 'heading', level: 3, children: parseInline(leadHeading.label) });
+      blocks.push({ type: 'paragraph', children: parseInline(leadHeading.rest) });
+    } else {
+      blocks.push({ type: 'paragraph', children: parseInline(joinedPara) });
+    }
   }
 
   return blocks;
@@ -692,10 +734,11 @@ export function parseMarkdownStream(
   return { cache, blocks: cache.blocks.concat(parseMarkdown(source.slice(cache.cut))) };
 }
 
-export function isBlockStart(line: string): boolean {
+export function isBlockStart(line: string, promoteBoldHeadings = true): boolean {
   return (
     FENCE_RE.test(line) ||
     HEADING_RE.test(line) ||
+    (promoteBoldHeadings && standaloneBoldHeading(line) !== null) ||
     HR_RE.test(line) ||
     BLOCKQUOTE_RE.test(line) ||
     UL_RE.test(line) ||
@@ -703,10 +746,10 @@ export function isBlockStart(line: string): boolean {
   );
 }
 
-function startsBlock(lines: string[], i: number): boolean {
+function startsBlock(lines: string[], i: number, promoteBoldHeadings = true): boolean {
   const line = lines[i];
   if (DISPLAY_MATH_START_RE.test(line)) return readDisplayMath(lines, i) !== null;
-  return isBlockStart(line);
+  return isBlockStart(line, promoteBoldHeadings);
 }
 
 /** Flatten inline nodes back to plain text (for copy actions). */
@@ -769,6 +812,47 @@ export function isUnavailableText(text: string): boolean {
 const SOURCE_HEADING_RE = /^(sources?|references?|citations?|further reading|see also)\b/i;
 export function isSourceHeading(text: string): boolean {
   return SOURCE_HEADING_RE.test(text.trim());
+}
+
+/**
+ * Visual hierarchy for a Markdown heading. Compact chat (the floating dock)
+ * still needs distinct heading levels — collapsing every level to one body-size
+ * class made headings indistinguishable from prose.
+ */
+/**
+ * The type scale of a heading, WITHOUT vertical margins. Use this when a
+ * heading sits inside a structured block header/flex row where margin would
+ * push the title out of alignment with its icon, badge or source line.
+ */
+export function headingTypeClass(level: number, compact: boolean): string {
+  if (compact) {
+    return level === 1
+      ? 'text-[18px] font-semibold'
+      : level === 2
+        ? 'text-[16px] font-semibold'
+        : level === 3
+          ? 'text-[14.5px] font-semibold'
+          : 'text-[13.5px] font-semibold';
+  }
+  return level === 1
+    ? 'text-2xl md:text-[28px] font-semibold'
+    : level === 2
+      ? 'text-xl md:text-[22px] font-semibold'
+      : level === 3
+        ? 'text-[17px] md:text-[18px] font-semibold'
+        : level === 4
+          ? 'text-[15px] md:text-[16px] font-semibold'
+          : 'text-[14px] font-semibold';
+}
+
+/** Heading type scale plus vertical rhythm for Markdown documents. */
+export function headingSizeClass(level: number, compact: boolean): string {
+  if (compact) {
+    const mt = level === 1 ? 'mt-3' : level === 2 ? 'mt-2.5' : level === 3 ? 'mt-2' : 'mt-1.5';
+    return `${headingTypeClass(level, compact)} ${mt}`;
+  }
+  const mt = level === 1 ? 'mt-3' : level === 2 ? 'mt-2' : 'mt-1.5';
+  return `${headingTypeClass(level, compact)} ${mt}`;
 }
 
 /** The display host of a URL, e.g. `https://www.sec.gov/x` → `sec.gov`. */

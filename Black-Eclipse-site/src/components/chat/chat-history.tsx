@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowDown, Clock, Code, Cpu, Pencil, RotateCcw, Check, X, Copy, ThumbsUp, ThumbsDown, SquarePen, GitBranch, MessageSquareText } from '@/lib/icons';
+import { AlertTriangle, ArrowDown, Clock, Code, Cpu, Pencil, RotateCcw, Check, X, Copy, ThumbsUp, ThumbsDown, SquarePen, MessageSquareText } from '@/lib/icons';
 import { detectQuantResearchIntent } from '@/lib/chat/quant-intent';
 import { useNotebook } from './notebook-provider';
 import { cn } from '@/lib/utils';
@@ -85,8 +85,6 @@ interface ChatHistoryProps {
   onFeedback?: (id: string, feedback: 'up' | 'down') => void;
   /** Quote a selected passage (or a whole message) into the composer. */
   onQuote?: (quote: MessageQuote) => void;
-  /** Copy the conversation through this message into a new chat. */
-  onForkMessage?: (id: string) => void;
   /** Run a follow-up agent turn (used by response `controls` blocks). */
   onFollowup?: (prompt: string) => void;
   /** Open this assistant message's content in the Canvas reading dock. */
@@ -220,10 +218,8 @@ function formatTurnDuration(ms: number): string {
  * never flickers into a structured render.
  */
 type AssistantContentProps = {
-  content: string;
-  compact: boolean;
-  streaming: boolean;
-  onFollowup?: (prompt: string) => void;
+  content: string; compact: boolean; streaming: boolean; onFollowup?: (prompt: string) => void;
+  uiToolCalls?: import('@/lib/ui-runtime').StreamedToolCall[]; uiActivities?: import('@/lib/ui-runtime').UiTurnActivity[]; uiSuggestions?: string[];
 };
 
 const AssistantContent = memo(function AssistantContent(props: AssistantContentProps) {
@@ -251,7 +247,7 @@ const AssistantContent = memo(function AssistantContent(props: AssistantContentP
   );
 });
 
-export function ChatHistory({ messages, compact = false, sourceThreadId, onEditMessage, onResendMessage, onRetryMessage, onOpenAttachment, onFeedback, onQuote, onForkMessage, onFollowup, onOpenCanvas, canvasMessageId, scrollRef: externalScrollRef, bottomInset }: ChatHistoryProps) {
+export function ChatHistory({ messages, compact = false, sourceThreadId, onEditMessage, onResendMessage, onRetryMessage, onOpenAttachment, onFeedback, onQuote, onFollowup, onOpenCanvas, canvasMessageId, scrollRef: externalScrollRef, bottomInset }: ChatHistoryProps) {
   const internalScrollRef = useRef<HTMLDivElement>(null);
   const scrollRef = externalScrollRef ?? internalScrollRef;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -805,7 +801,8 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                           // instead of answer prose; the settled answer replaces it.
                           <PlanningNote content={msg.content} compact={compact} streaming={working} />
                         ) : (
-                          <AssistantContent content={msg.content} compact={compact} streaming={working} onFollowup={onFollowup} />
+                          <AssistantContent content={msg.content} compact={compact} streaming={working} onFollowup={onFollowup}
+                            uiToolCalls={msg.uiToolCalls} uiActivities={msg.uiActivities} uiSuggestions={msg.uiSuggestions} />
                         )}
                       </ResponseRuntimeProvider>
                     </div>
@@ -893,17 +890,6 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                               aria-label="Quote this response"
                             >
                               <MessageSquareText size={11} />
-                            </button>
-                          )}
-                          {onForkMessage && (
-                            <button
-                              type="button"
-                              onClick={() => onForkMessage(msg.id)}
-                              className="flex items-center rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
-                              title="Fork conversation from here"
-                              aria-label="Fork conversation from here"
-                            >
-                              <GitBranch size={11} />
                             </button>
                           )}
                           {onOpenCanvas && (
@@ -1075,17 +1061,6 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                     >
                       {copiedId === msg.id ? <Check size={11} /> : <Copy size={11} />}
                     </button>
-                    {onForkMessage && (
-                      <button
-                        type="button"
-                        onClick={() => onForkMessage(msg.id)}
-                        className="flex items-center rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
-                        title="Fork conversation from here"
-                        aria-label="Fork conversation from here"
-                      >
-                        <GitBranch size={11} />
-                      </button>
-                    )}
                     {onResendMessage && (
                       <button
                         type="button"

@@ -5,6 +5,7 @@
 
 import type { EChartsOption } from 'echarts';
 import type { EclipseChartProps, EclipseChartSeries } from './eclipse-chart';
+import { DEFAULT_ECLIPSE_CHART_THEME, type EclipseChartTheme } from './eclipse-chart-theme';
 
 export type QuantChartKind =
   | 'equity_drawdown'
@@ -18,17 +19,6 @@ export type QuantChartKind =
   | 'orderbook_depth'
   | 'impact_curve';
 
-const PALETTE = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#f472b6', '#fb7185'];
-
-const BASE_TOOLTIP = {
-  backgroundColor: 'rgba(15, 18, 25, 0.92)',
-  borderColor: 'rgba(255,255,255,0.12)',
-  textStyle: { color: '#e5e7eb', fontSize: 12 },
-};
-
-const AXIS_LABEL = { color: 'rgba(229,231,235,0.65)', fontSize: 11 };
-const SPLIT_LINE = { lineStyle: { color: 'rgba(255,255,255,0.06)' } };
-
 export interface QuantControlState {
   threshold?: number;
   logScale: boolean;
@@ -40,8 +30,17 @@ export function buildQuantChartOption(
   props: EclipseChartProps,
   seriesList: EclipseChartSeries[],
   ctrl: QuantControlState,
+  theme: EclipseChartTheme = DEFAULT_ECLIPSE_CHART_THEME,
 ): EChartsOption {
   const categories = props.categories ?? [];
+  const PALETTE = theme.series;
+  const BASE_TOOLTIP = {
+    backgroundColor: theme.tooltipBg,
+    borderColor: theme.tooltipBorder,
+    textStyle: { color: theme.tooltipText, fontSize: 12 },
+  };
+  const AXIS_LABEL = { color: theme.axisDim, fontSize: 11 };
+  const SPLIT_LINE = { lineStyle: { color: theme.grid } };
 
   if (kind === 'equity_drawdown') {
     const equity = seriesList[0];
@@ -67,8 +66,8 @@ export function buildQuantChartOption(
           name: equity?.name ?? 'Equity',
           type: 'line',
           showSymbol: false,
-          lineStyle: { width: 2, color: '#38bdf8' },
-          areaStyle: { color: '#38bdf8', opacity: 0.12 },
+          lineStyle: { width: 2, color: theme.series[0] ?? theme.primary },
+          areaStyle: { color: theme.series[0] ?? theme.primary, opacity: 0.12 },
           data: (equity?.data ?? []) as Array<number | null>,
         },
         ...(drawdown
@@ -79,8 +78,8 @@ export function buildQuantChartOption(
                 xAxisIndex: 1,
                 yAxisIndex: 1,
                 showSymbol: false,
-                lineStyle: { width: 1.5, color: '#fb7185' },
-                areaStyle: { color: '#fb7185', opacity: 0.22 },
+                lineStyle: { width: 1.5, color: theme.series[5] ?? theme.down },
+                areaStyle: { color: theme.series[5] ?? theme.down, opacity: 0.22 },
                 data: drawdown.data as Array<number | null>,
               },
             ]
@@ -106,14 +105,14 @@ export function buildQuantChartOption(
         left: 'center',
         bottom: 0,
         textStyle: AXIS_LABEL,
-        inRange: { color: ['#fb7185', '#1e293b', '#34d399'] },
+        inRange: { color: theme.heatmap },
       },
       series: [
         {
           name: 'Correlation',
           type: 'heatmap',
           data: filtered,
-          label: { show: true, color: '#e5e7eb', fontSize: 10 },
+          label: { show: true, color: theme.text, fontSize: 10 },
         },
       ],
     };
@@ -139,7 +138,7 @@ export function buildQuantChartOption(
           data: items.map((i) => ({
             value: i.value,
             itemStyle: {
-              color: i.value >= 0 ? '#38bdf8' : '#fb7185',
+              color: i.value >= 0 ? (theme.series[0] ?? theme.primary) : (theme.series[5] ?? theme.down),
               borderRadius: i.value >= 0 ? [0, 4, 4, 0] : [4, 0, 0, 4],
             },
           })),
@@ -166,8 +165,8 @@ export function buildQuantChartOption(
                 type: 'line' as const,
                 step: 'end' as const,
                 showSymbol: false,
-                lineStyle: { width: 2, color: '#34d399' },
-                areaStyle: { color: '#34d399', opacity: 0.22 },
+                lineStyle: { width: 2, color: theme.up },
+                areaStyle: { color: theme.up, opacity: 0.22 },
                 data: bids.data as Array<number | null>,
               },
             ]
@@ -179,8 +178,8 @@ export function buildQuantChartOption(
                 type: 'line' as const,
                 step: 'start' as const,
                 showSymbol: false,
-                lineStyle: { width: 2, color: '#fb7185' },
-                areaStyle: { color: '#fb7185', opacity: 0.22 },
+                lineStyle: { width: 2, color: theme.down },
+                areaStyle: { color: theme.down, opacity: 0.22 },
                 data: asks.data as Array<number | null>,
               },
             ]
@@ -215,7 +214,7 @@ export function buildQuantChartOption(
       ? {
           silent: true,
           symbol: 'none',
-          lineStyle: { color: 'rgba(255,255,255,0.3)', type: 'dashed' as const, width: 1.5 },
+          lineStyle: { color: theme.reference, type: 'dashed' as const, width: 1.5 },
           data: [{ yAxis: 0 }],
         }
       : undefined;

@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, RotateCcw, ZoomIn, ZoomOut } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { useChartPalette } from '@/lib/chart-palette-store';
+import { useThemeStore } from '@/lib/theme/store';
 import type { ChartPalette } from '@/lib/chart-palette';
 import { applyChartPalette } from './apply-palette';
 import { hasDownloadBridge, saveDownloadViaShell } from '@/lib/desktop/download';
@@ -110,13 +111,14 @@ export function layoutWithSceneOrbit(
  */
 export function layoutWithTransparentModebar(
   layout: Record<string, unknown>,
+  dark = true,
 ): Record<string, unknown> {
   const modebar = (layout.modebar as Record<string, unknown> | undefined) ?? {};
   return {
     ...layout,
     modebar: {
-      color: 'rgba(229,231,235,0.55)',
-      activecolor: '#e5e7eb',
+      color: dark ? 'rgba(229,231,235,0.55)' : 'rgba(24,24,27,0.62)',
+      activecolor: dark ? '#e5e7eb' : '#18181b',
       ...modebar,
       bgcolor: 'rgba(0,0,0,0)',
     },
@@ -214,6 +216,7 @@ export function PlotlyChart({
   // The user's chart colours (Settings › General › Charts). Applied HERE so a
   // colour change repaints instantly and never needs a redraw by the runtime.
   const palette = useChartPalette();
+  const darkScheme = useThemeStore((s) => (s.previewTheme ?? s.theme).scheme !== 'light');
   const styled = useMemo(
     () => (preserveColors ? figure : applyChartPalette(figure, palette)),
     [figure, palette, preserveColors],
@@ -270,7 +273,7 @@ export function PlotlyChart({
               autosize: true,
               height,
               dragmode: restLayout.dragmode ?? 'zoom',
-            }),
+            }, darkScheme),
             styled.data,
           );
           try {
@@ -321,7 +324,7 @@ export function PlotlyChart({
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
     };
-  }, [styled, height, visible]);
+  }, [styled, height, visible, darkScheme]);
 
   // Unmount only: Plotly leaves listeners and DOM behind.
   useEffect(() => () => {
@@ -483,8 +486,8 @@ export function PlotlyChart({
           data-testid="plotly-chart"
         />
         {(state === 'loading' || state === 'idle') && !showPicture && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl bg-[#111113]">
-            <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/15 border-t-zinc-200" />
+          <div className="glass-card-subtle pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-border/60 border-t-primary" />
           </div>
         )}
         {showPicture && (

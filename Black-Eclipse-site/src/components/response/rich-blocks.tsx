@@ -394,7 +394,7 @@ export function ActionGroupBlock({
     setSent((s) => ({ ...s, [id]: true }));
   };
   return (
-    <div className="w-full rounded-xl border border-white/10 bg-accent/10 p-3">
+    <div className="w-full rounded-xl border border-border/40 bg-accent/10 p-3">
       <div className="mb-1 flex items-center gap-1.5">
         <ChevronRight size={13} className="text-muted-foreground" />
         <h4 className="text-sm font-semibold text-foreground">{block.title ?? 'Suggested next steps'}</h4>
