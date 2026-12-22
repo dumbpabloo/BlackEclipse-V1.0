@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -158,6 +158,13 @@ fn show_offline_screen(app: &AppHandle, reason: OfflineReason, detail: &str) {
 /// Decide whether a completed navigation failed in a way the shell must replace.
 /// Pure enough to unit test: the COM layer only extracts the two inputs.
 fn recover_from_navigation(app: &AppHandle, source: &str, status_code: i32) {
+    // The initial WebView `about:blank` navigation can be cancelled/failed when
+    // the shell immediately navigates to the real app URL. It is not a server
+    // failure and must never replace the app with the offline splash.
+    let trimmed = source.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("about:blank") {
+        return;
+    }
     let parsed = tauri::Url::parse(source).ok();
     if let Some(url) = parsed.as_ref() {
         if is_bundled_asset(url) {
@@ -631,92 +638,37 @@ fn data_fallback_dir(root: &std::path::Path) -> PathBuf {
 /// Locate the repository root by walking up from the executable and looking for
 /// the bootstrap script. Works for `target/debug`, `target/release` and a
 /// future packaged layout without any hard-coded depth.
+fn looks_like_app_root(p: &std::path::Path) -> bool {
+    p.join("dist-spa").is_dir()
+        || p.join("be-server.exe").is_file()
+        || p.join("be-server").is_file()
+        || p.join("rust").join("Cargo.toml").is_file()
+        || p.join("scripts").join("desktop-server.js").exists()
+}
+
 fn resolve_root() -> Option<PathBuf> {
-    // Packaged layout: <exe dir>\app\scripts\desktop-server.js
+    // Packaged layout: <exe dir>\app\be-server.exe + app\dist-spa
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             let packaged = dir.join("app");
-            if packaged.join("scripts/desktop-server.js").exists() {
+            if looks_like_app_root(&packaged) {
                 return Some(packaged);
             }
         }
     }
     if let Ok(explicit) = std::env::var("BE_DESKTOP_ROOT") {
         let p = PathBuf::from(explicit);
-        if p.join("scripts/desktop-server.js").exists() {
+        if looks_like_app_root(&p) {
             return Some(p);
         }
     }
     let mut dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
     for _ in 0..10 {
-        if dir.join("scripts/desktop-server.js").exists() {
+        if looks_like_app_root(&dir) {
             return Some(dir);
         }
         dir = dir.parent()?.to_path_buf();
     }
-    None
-}
-
-/// Node is required. A packaged install ships `<exe dir>\runtime\node.exe`, so it
-/// never depends on the user having Node; a repository checkout uses PATH first.
-fn find_node() -> Option<String> {
-    // A packaged install ships its own Node, named per platform.
-    let node_name = if cfg!(windows) { "node.exe" } else { "node" };
-    let bundled = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|d| d.join("runtime").join(node_name)));
-    if let Some(path) = bundled {
-        if path.exists() {
-            return Some(path.to_string_lossy().to_string());
-        }
-    }
-
-    // Check standard install locations via cheap filesystem stats before
-    // spawning a `node --version` subprocess on PATH.
-    let mut candidates: Vec<PathBuf> = Vec::new();
-
-    #[cfg(windows)]
-    {
-        if let Ok(pf) = std::env::var("ProgramFiles") {
-            candidates.push(PathBuf::from(pf).join("nodejs").join("node.exe"));
-        }
-        if let Ok(pf) = std::env::var("ProgramFiles(x86)") {
-            candidates.push(PathBuf::from(pf).join("nodejs").join("node.exe"));
-        }
-        if let Ok(la) = std::env::var("LOCALAPPDATA") {
-            candidates.push(
-                PathBuf::from(la)
-                    .join("Programs")
-                    .join("nodejs")
-                    .join("node.exe"),
-            );
-        }
-    }
-
-    #[cfg(not(windows))]
-    {
-        // Common install locations for a developer checkout. A packaged install
-        // always finds its bundled runtime above and never reaches here.
-        for p in ["/usr/local/bin/node", "/opt/homebrew/bin/node", "/usr/bin/node"] {
-            candidates.push(PathBuf::from(p));
-        }
-    }
-
-    if let Some(path) = candidates.into_iter().find(|p| p.exists()) {
-        return Some(path.to_string_lossy().to_string());
-    }
-
-    if Command::new("node")
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
-    {
-        return Some("node".to_string());
-    }
-
     None
 }
 
@@ -1163,60 +1115,105 @@ fn supervise(app: AppHandle, attempt: u32) {
     let state = app.state::<AppState>();
     let root = state.root.clone();
 
-        // Opt-in Rust backend path (`BE_USE_RUST_SERVER=1`): spawns `be-server`
-        // directly (with Python supervision enabled) instead of Node.js.
-        // Default remains `scripts/desktop-server.js` until zero-fallback parity.
-        let use_rust = matches!(
-            std::env::var("BE_USE_RUST_SERVER").ok().as_deref(),
-            Some("1" | "true" | "TRUE")
-        );
-        let rust_bin = if use_rust {
-            [
-                root.join("rust/target/release/be-server.exe"),
-                root.join("rust/target/debug/be-server.exe"),
-                root.join("rust/target/release/be-server"),
-                root.join("be-server.exe"),
-            ]
-            .into_iter()
-            .find(|p| p.is_file())
-        } else {
-            None
+        // Native backend: spawn `be-server` directly (it supervises the Python
+        // harness and serves the built Vite SPA from `dist-spa/`).
+        let rust_bin = std::env::var("BE_SERVER_BIN")
+            .ok()
+            .map(PathBuf::from)
+            .filter(|p| p.is_file())
+            .or_else(|| {
+                [
+                    root.join("be-server.exe"),
+                    root.join("be-server"),
+                    root.join("rust/target/release/be-server.exe"),
+                    root.join("rust/target/debug/be-server.exe"),
+                    root.join("rust/target/release/be-server"),
+                    root.join("rust/target/debug/be-server"),
+                ]
+                .into_iter()
+                .find(|p| p.is_file())
+            });
+        let Some(bin) = rust_bin else {
+            emit_status(
+                &app,
+                "error",
+                "The Black Eclipse server binary (be-server) is missing from this installation. Reinstall Black Eclipse, then click Try again.",
+            );
+            return;
         };
-
-        let mut cmd = if let Some(bin) = rust_bin {
-            emit_status(&app, "info", "Starting Black Eclipse (Rust)…");
-            let mut c = Command::new(bin);
-            c.current_dir(&root)
-                .env("BE_DESKTOP_SHELL", "1")
-                .env("BE_AUTO_SPAWN_PYTHON", "1")
-                .stdin(Stdio::null())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped());
-            c
-        } else {
-            let node = match find_node() {
-                Some(n) => n,
-                None => {
-                    emit_status(
-                        &app,
-                        "error",
-                        "Node.js was not found in this installation. Reinstall Black Eclipse from the setup file, or install Node.js 20+ from nodejs.org, then click Try again.",
-                    );
-                    return;
+        emit_status(&app, "info", "Starting Black Eclipse...");
+        let packaged = root
+            .join(if cfg!(windows) { "be-server.exe" } else { "be-server" })
+            .is_file();
+        let mut cmd = Command::new(bin);
+        cmd.current_dir(&root)
+            .env("BE_DESKTOP_SHELL", "1")
+            .env("BE_AUTO_SPAWN_PYTHON", "1")
+            .env("BE_SPA_DIR", root.join("dist-spa"))
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if packaged {
+            let data_dir = std::env::var("BE_DATA_DIR")
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+                .map(PathBuf::from)
+                .unwrap_or_else(|| data_fallback_dir(&root));
+            let _ = fs::create_dir_all(&data_dir);
+            let db_path = std::env::var("BE_DB_PATH")
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+                .map(PathBuf::from)
+                .unwrap_or_else(|| data_dir.join("jdds.db"));
+            if !db_path.exists() {
+                let seed = root.join("seed").join("jdds.db");
+                if seed.is_file() {
+                    if let Some(parent) = db_path.parent() {
+                        let _ = fs::create_dir_all(parent);
+                    }
+                    let _ = fs::copy(&seed, &db_path);
                 }
-            };
-
-            emit_status(&app, "info", "Starting Black Eclipse…");
-
-            let mut c = Command::new(&node);
-            c.arg("scripts/desktop-server.js")
-                .current_dir(&root)
-                .env("BE_DESKTOP_SHELL", "1")
-                .stdin(Stdio::null())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped());
-            c
-        };
+            }
+            cmd.env("BE_DATA_DIR", &data_dir);
+            if std::env::var("HARNESS_AUTH")
+                .ok()
+                .map(|v| v.trim().is_empty())
+                .unwrap_or(true)
+            {
+                cmd.env("HARNESS_AUTH", "off");
+            }
+            let existing_secret = std::env::var("CRON_SECRET")
+                .ok()
+                .filter(|v| !v.trim().is_empty());
+            if let Some(secret) = existing_secret {
+                cmd.env("HARNESS_RUNTIME_OPERATOR_TOKEN", secret);
+            } else {
+                let secret_path = data_dir.join("operator-secret");
+                let mut secret = fs::read_to_string(&secret_path)
+                    .ok()
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| s.len() >= 16)
+                    .unwrap_or_default();
+                if secret.is_empty() {
+                    let nanos = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map(|d| d.as_nanos())
+                        .unwrap_or(0);
+                    let mut state = nanos ^ ((std::process::id() as u128) << 64) ^ 0x9e3779b97f4a7c15u128;
+                    let mut bytes = Vec::with_capacity(32);
+                    for _ in 0..32 {
+                        state ^= state << 13;
+                        state ^= state >> 7;
+                        state ^= state << 17;
+                        bytes.push((state & 0xff) as u8);
+                    }
+                    secret = bytes.iter().map(|b| format!("{b:02x}")).collect();
+                    let _ = fs::write(&secret_path, &secret);
+                }
+                cmd.env("CRON_SECRET", &secret)
+                    .env("HARNESS_RUNTIME_OPERATOR_TOKEN", &secret);
+            }
+        }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -2931,75 +2928,16 @@ fn main() {
                 let action = value
                     .get("action")
                     .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string();
+                    .unwrap_or("");
                 if action != "apply" && action != "restart" {
                     return;
                 }
-                let channel = value
-                    .get("channel")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("stable")
-                    .to_string();
-                // The version this window is serving. The shell cannot read the
-                // pinned build, so the page sends it; without it the updater
-                // compared against the checkout on disk and could decide
-                // "nothing to install" while the running UI was older.
-                let running_version = value
-                    .get("currentVersion")
-                    .and_then(|v| v.as_str())
-                    .map(|v| v.to_string());
-                let app = update_app.clone();
-                std::thread::spawn(move || {
-                    let root = app.state::<AppState>().root.clone();
-                    let node = match find_node() {
-                        Some(node) => node,
-                        None => {
-                            log_line("[update] node not found; cannot run the updater");
-                            return;
-                        }
-                    };
-                    // Both stages run from the shell so nothing the app's own
-                    // supervisor kills (`taskkill /T` on the server tree) can
-                    // take them down mid-build.
-                    //
-                    // The restart must NOT call desktop-refresh: with --no-build
-                    // it promotes `channel.buildDir` (the checkout's `.next`),
-                    // which is often an OLDER build than the release the updater
-                    // just staged. That overwrote the pointer with the old build
-                    // and restarted into it, so the window kept claiming an
-                    // update was available. `--restart-only` restarts onto the
-                    // pointer as it stands (see scripts/desktop-promote.js).
-                    let script = if action == "apply" {
-                        log_line(&format!("[update] staging the {channel} release"));
-                        "update-apply.js"
-                    } else {
-                        log_line(&format!(
-                            "[update] restarting onto the promoted {channel} build"
-                        ));
-                        "desktop-promote.js"
-                    };
-                    let mut command = Command::new(node);
-                    command
-                        .arg(root.join("scripts").join(script))
-                        .arg("--channel")
-                        .arg(&channel)
-                        .current_dir(&root)
-                        .stdin(Stdio::null())
-                        .stdout(Stdio::null())
-                        .stderr(Stdio::null());
-                    if action == "restart" {
-                        command.arg("--restart-only");
-                    }
-                    if action == "apply" {
-                        if let Some(version) = running_version.as_deref() {
-                            command.arg("--running-version").arg(version);
-                        }
-                    }
-                    if let Err(err) = command.spawn() {
-                        log_line(&format!("[update] could not start {script}: {err}"));
-                    }
-                });
+                let message = "In-app updates are not available in this Node-free build. Download the latest installer from the release page and run it.";
+                log_line(&format!("[update] {message}"));
+                let _ = update_app.emit(
+                    "be-update-status",
+                    serde_json::json!({ "ok": false, "error": message }),
+                );
             });
 
             // --- boot -------------------------------------------------------------
