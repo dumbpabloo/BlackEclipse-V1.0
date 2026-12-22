@@ -9,5 +9,5 @@
 # the combination.
 
 PyPortfolioOpt>=1.6,<2
-Riskfolio-Lib>=7.4,<8
-skfolio>=1.15,<2
+Riskfolio-Lib>=7.4.1,<8
+skfolio>=1.17.11,<2
