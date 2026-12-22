@@ -231,13 +231,13 @@ async fn collect_subworkflows(
 /* ------------------------------------------------------------ authorization */
 
 #[derive(Default, Clone)]
-struct AuthOptions {
-    operator: bool,
-    allow_network: bool,
-    allow_paper_trading: bool,
-    allow_local_write: bool,
-    allow_write_scopes: Vec<String>,
-    allow_live_trading: bool,
+pub(crate) struct AuthOptions {
+    pub(crate) operator: bool,
+    pub(crate) allow_network: bool,
+    pub(crate) allow_paper_trading: bool,
+    pub(crate) allow_local_write: bool,
+    pub(crate) allow_write_scopes: Vec<String>,
+    pub(crate) allow_live_trading: bool,
 }
 
 fn node_side_effect(node: &Value) -> Option<&'static str> {
@@ -428,7 +428,7 @@ fn authorize_graph_run(
 
 /* ------------------------------------------------------------ run input */
 
-fn validate_run_input(value: &Value) -> Result<(), String> {
+pub(crate) fn validate_run_input(value: &Value) -> Result<(), String> {
     let serialized = serde_json::to_string(value)
         .map_err(|_| "Run input is not JSON-serializable.".to_string())?;
     let bytes = serialized.as_bytes().len();
@@ -507,17 +507,19 @@ pub(crate) async fn start_test_run(
         version,
         AuthOptions::default(),
         run_input,
+        None,
         &HeaderMap::new(),
     )
     .await
 }
 
-async fn start_persisted_run(
+pub(crate) async fn start_persisted_run(
     state: &WorkflowRunsState,
     workflow_id: &str,
     version: Option<i64>,
     opts: AuthOptions,
     run_input: Option<Value>,
+    trigger_context: Option<&Value>,
     request_headers: &HeaderMap,
 ) -> StartRunResult {
     if let Err(error) = ensure_runtime(state).await {
@@ -614,6 +616,9 @@ async fn start_persisted_run(
     body.insert("subworkflows".into(), json!(subworkflows));
     if let Some(input) = run_input {
         body.insert("runInput".into(), input);
+    }
+    if let Some(context) = trigger_context {
+        body.insert("triggerContext".into(), context.clone());
     }
     if let Some(auth_obj) = authorization.as_object() {
         for (k, v) in auth_obj {
@@ -813,7 +818,7 @@ async fn start_run(
         .map(|v| v as i64);
     let operator = body.get("operator").and_then(Value::as_bool).unwrap_or(false);
     let opts = auth_from_body(&body, operator);
-    let result = start_persisted_run(&state, &id, version, opts, run_input, &headers).await;
+    let result = start_persisted_run(&state, &id, version, opts, run_input, None, &headers).await;
     if !result.ok {
         let mut obj = Map::new();
         obj.insert("error".into(), json!(result.error.unwrap_or_else(|| "Run failed".into())));
@@ -862,6 +867,7 @@ async fn trigger_run(
         None,
         AuthOptions::default(),
         run_input,
+        None,
         &headers,
     )
     .await;
