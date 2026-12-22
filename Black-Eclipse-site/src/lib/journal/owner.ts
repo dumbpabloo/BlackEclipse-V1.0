@@ -8,10 +8,7 @@
 // journal route without a live session, we do not fall back to the shared guest
 // profile.
 
-import { cookies } from "next/headers";
 import { authConfig } from "@/lib/auth/config";
-import { getAuthStore } from "@/lib/auth/store";
-import { AUTH_COOKIE, verifySessionToken } from "@/lib/auth/token";
 import { prisma } from "@/lib/db";
 
 export class JournalAuthRequired extends Error {
@@ -24,21 +21,9 @@ export class JournalAuthRequired extends Error {
 
 /** The authenticated user id for this request, or null when auth is off. */
 export async function currentJournalUserId(): Promise<string | null> {
-  try {
-    const jar = await cookies();
-    const token = jar.get(AUTH_COOKIE)?.value;
-    if (!token) return null;
-    const sessionId = await verifySessionToken(token);
-    if (!sessionId) return null;
-    const store = getAuthStore();
-    const session = store.resolveSession(sessionId);
-    if (!session) return null;
-    const user = store.getUserById(session.userId);
-    return user && !user.disabled ? user.id : null;
-  } catch {
-    // No request context (CLI seeds, tests) or a bad cookie: anonymous.
-    return null;
-  }
+  // Next request-cookie access was retired with the Next server; native Rust
+  // owns journal auth/ownership. TS journal helpers run only in the guest path.
+  return null;
 }
 
 /**
