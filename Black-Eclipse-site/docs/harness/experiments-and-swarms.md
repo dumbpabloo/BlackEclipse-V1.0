@@ -1,7 +1,7 @@
 ---
 title: Experiments, Verified Metrics & Gated Research Swarms
 status: Current
-last-verified: 2026-12-21
+last-verified: 2026-12-22
 ---
 
 # Experiments, Verified Metrics & Gated Research Swarms
@@ -36,6 +36,14 @@ database.
   `stage_snapshot_git` via `git archive`). Unknown backends fail closed with
   `BACKEND_UNAVAILABLE`; local price is `local_free`; remote adapters are
   additive implementations of the same contract.
+- **Durable queued runs:** `ExperimentService.run_experiment(..., queued=True)`
+  (tool `experiment_run` args `queued`/`async`, route `RunBody.queued`) saves a
+  `QUEUED` run and submits a durable Fabric job of type `experiment` on the
+  existing `code` queue (60-minute timeout). The code worker calls
+  `ExperimentService.execute_queued_run`, which reuses the same compute/log/cost
+  path and emits `experiment.run.finished|failed|cancelled`; `jobId` is stored
+  on the run row, Fabric cancellation is requested on cancel, and missing Fabric
+  fails honestly with `EXPERIMENT_FABRIC_UNAVAILABLE`.
 
 ## Verified-result rules
 
@@ -46,6 +54,11 @@ database.
   `pricingSource`; an unpriced backend is `null`/`unavailable`, never 0.
 - Run rows record `cancelRequestedAt`; cancellation is verified
   (`cancelVerifiedAt`) only for a not-yet-started run or backend-confirmed stop.
+- Terminal run events (`experiment.run.finished|failed|cancelled`) are also
+  published on the shared `EventBus` for live subscribers such as Research Mode.
+- `metadata.researchId` / `researchTurnId` tags on runs launched by a Research
+  Mode work turn let the scoped grant enforce `maxExperimentRuns` and let
+  reviewer evidence references include the run.
 
 ## Gated research swarm (`experiments/swarm.py`)
 
@@ -82,6 +95,9 @@ database.
   effect-authorizer chain and admits a mutation only with a single-use,
   digest-bound operator approval of kind `experiment_action`. No approval store
   means refusal.
+  A valid scoped `ResearchGrant` for the calling task-scheduled Research Mode
+  WORK turn in the same session/workspace also admits the mutation; see
+  `docs/harness/autonomous-research-mode.md`.
 - FastAPI router `python/harness/routers/experiments.py` (operator-gated):
   `/experiments`, `/experiments/{id}`, `/experiments/{id}/run|runs|metrics|views|
   report`, `/experiments/runs/{id}/cancel`, and

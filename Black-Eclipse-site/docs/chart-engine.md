@@ -1,6 +1,6 @@
 # The chart engine — Eclipse draws its charts with Python
 
-**Status:** Active. **Last verified:** 2026-12-15.
+**Status:** Active. **Last verified:** 2026-12-22.
 
 Eclipse renders every chart with the Python runtime's chart engine: a validated
 **chart spec** goes in, `matplotlib` draws a transparent PNG, and the picture is
@@ -242,12 +242,16 @@ presets in Settings › General › Charts replace the default for the live figu
 and the drawn picture alike. Nothing forces a hue on a chart whose author
 wanted none.
 
-Colours are the user's, not the engine's: the browser applies the palette from
+Colors are the user's, not the engine's: the browser applies the palette from
 Settings › General › Charts to the live figure (`components/charts/apply-palette.ts`),
 so a colour change repaints instantly without asking the runtime to redraw, and
 "Save as PNG" exports exactly what is on screen. The Python palette is what a
 static export (the PNG fallback and the Artifact Center copy) is drawn with, so
-the two start from the same coloured default.
+the two start from the same coloured default. The chat's chart block selects
+`eclipse-light` or `eclipse-dark` from the active Eclipse theme, and the native
+`EclipseChart` engine (`show_chart` Intelligent UI) builds its axis/grid/tooltip
+chrome and series colours from the active theme + chart palette through
+`components/charts/eclipse-chart-theme.ts`.
 
 ### 2.4 The honesty rules
 
@@ -408,6 +412,14 @@ and `scripts/doctor.js` probe **all four**. This matters for an install that
 already had `langgraph`: the runtime marker used to skip the requirements file
 forever, so the chart stack was never completed. A missing stack is repaired with
 `npm run setup:python`.
+
+**Packaged installs keep the chart stack in core.** The slim Windows installer
+splits only browser/ml/documents/computer into optional packs; `matplotlib`,
+`plotly` and `numpy` stay in the packaged site-packages because every chat
+chart block renders through this engine. `scripts/desktop-package.js` verifies
+the vendored interpreter can import them before packaging and refuses to move
+them into a pack — a slim install whose chart stack was split out failed every
+chart with `CHART_RENDER_UNAVAILABLE`.
 
 **`langgraph` alone is not "the runtime is installed".** A partially installed
 interpreter can import the graph engine while every provider package is absent.
