@@ -22,6 +22,8 @@ import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { UiCatalogSync } from '@/components/layout/ui-catalog-sync';
 import { ChunkReloadGuard } from '@/components/layout/chunk-reload-guard';
 import { GraphScreenPrefetch } from '@/components/layout/graph-prefetch';
+import { fetchSetupState } from '@/lib/setup/client';
+import type { SetupState } from '@/components/setup/types';
 
 // Lazy-loaded standalone routes mirroring the 9 secondary Next.js pages.
 const AlertsRoute = React.lazy(() =>
@@ -110,23 +112,30 @@ export function SpaApp() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/setup', { cache: 'no-store' })
-      .then(async (res) => {
-        if (!res.ok) return 'complete' as const;
-        const data = (await res.json()) as { complete?: boolean; state?: string };
-        if (data.complete === false || data.state === 'incomplete') {
-          return 'incomplete' as const;
+    fetchSetupState<SetupState>()
+      .then((data) => {
+        if (cancelled) return;
+        if (data.completed === false) {
+          setSetupState('incomplete');
+        } else {
+          setSetupState('complete');
         }
-        return 'complete' as const;
       })
-      .catch(() => 'complete' as const)
-      .then((next) => {
-        if (!cancelled) setSetupState(next);
+      .catch(() => {
+        if (!cancelled) setSetupState('complete');
       });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  // Tell the inline boot screen (`index.html` / `src/spa/main.tsx`) to fade
+  // out once the shell decision is made and the first screen can render.
+  useEffect(() => {
+    if (setupState === 'loading') return;
+    document.documentElement.dataset.beAppReady = '1';
+    window.dispatchEvent(new Event('be:app-ready'));
+  }, [setupState]);
 
   const standalone = renderStandaloneRoute(pathname);
   const setupPending = setupState === 'incomplete';
