@@ -73,6 +73,36 @@ def test_fail_orphaned_runs_labels_approval_wait_as_interrupted(store):
     assert store.get_run("run_busy")["error"]["code"] == "RUN_ORPHANED"
 
 
+def test_approval_wait_with_checkpoint_stays_resumable(store):
+    """A paused run with a durable interaction row + checkpoint is resumable.
+
+    The decision row survives a restart and the agent_step checkpoint exists
+    before the tool step, so the run is `interrupted` (awaiting approval) rather
+    than terminal: deciding the pending card can resume it from the checkpoint.
+    """
+    from harness.run_lineage import RunLineage
+
+    lineage = RunLineage(store)
+    store.create_run("run_wait_cp", "eclipse-agent", {"query": "e"})
+    store.update_run("run_wait_cp", status="running")
+    store.append_event("run_wait_cp", "model.requested", 1, {"step": 1})
+    lineage.save_checkpoint("run_wait_cp", "agent_step", {"step": 1})
+    store.append_event(
+        "run_wait_cp", "approval.requested", 2,
+        {"approvalId": "appr_x", "kind": "mcp_tool"},
+    )
+
+    failed = fail_orphaned_runs(store, "restarted")
+
+    assert failed == 1
+    run = store.get_run("run_wait_cp")
+    assert run["status"] == "interrupted"
+    assert run["error"]["code"] == "RUN_AWAITING_APPROVAL"
+    assert "pending request" in run["error"]["message"]
+    events = store.list_events("run_wait_cp")
+    assert events[-1]["type"] == "run.interrupted"
+
+
 def test_reconcile_skips_while_another_runtime_owns_the_port(store):
     # A duplicate process that is about to fail its port bind must NOT reconcile:
     # its lifespan runs before the bind, so reconciling would orphan the runs the

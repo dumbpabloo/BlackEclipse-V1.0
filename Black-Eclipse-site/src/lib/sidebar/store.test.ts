@@ -40,7 +40,7 @@ beforeEach(() => {
   useSidebarConfigStore.setState({
     config: defaultSidebarConfig(),
     hydrated: true,
-    mode: 'terminal',
+    mode: 'agentic',
   });
 });
 
@@ -109,13 +109,13 @@ describe('per-tab nav mode', () => {
     expect(shared.get(SIDEBAR_MODE_KEY)).toBe('terminal');
   });
 
-  it('a fresh tab defaults to Terminal even when the shared seed is another mode', () => {
+  it('a fresh tab defaults to Agentic even when the shared seed is another mode', () => {
     shared.set(SIDEBAR_MODE_KEY, 'bots');
 
     useSidebarConfigStore.getState().hydrate();
 
-    expect(useSidebarConfigStore.getState().mode).toBe('terminal');
-    expect(perTab.get(SIDEBAR_TAB_MODE_KEY)).toBe('terminal');
+    expect(useSidebarConfigStore.getState().mode).toBe('agentic');
+    expect(perTab.get(SIDEBAR_TAB_MODE_KEY)).toBe('agentic');
   });
 
   it('persists a local mode change for this tab and as the shared seed', () => {

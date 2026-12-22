@@ -35,6 +35,11 @@ import {
   startProvisionalDelegation,
 } from './delegation-reducer';
 import { ALERT_NOTIFY_EVENT } from '@/lib/alerts/browser-notifier';
+import {
+  postApprovalDecision,
+  postClarificationAnswer,
+  type ApprovalDecisionResult,
+} from '@/lib/harness/approval-client';
 import { beginDesktopActivity } from '@/lib/desktop/activity';
 import { isViewerFocused } from '@/lib/notifications/focus';
 import { useNotificationsStore } from '@/lib/notifications/store';
@@ -950,55 +955,41 @@ class RunManager {
     chatId: string | null | undefined,
     approve: boolean,
     remember = false,
-  ): Promise<void> {
+  ): Promise<ApprovalDecisionResult> {
     const run = this.runs.get(keyFor(chatId, this.tabId));
     const pending: PendingApproval | undefined = run?.turn.pendingApproval;
-    if (!run || !pending) return;
+    if (!run || !pending) return { resumeRequired: false };
     run.turn.pendingApproval = undefined;
     if (run.turn.status === 'awaiting_approval') run.turn.status = 'tool_running';
     this.emit(run, true);
     try {
-      const res = await fetch(
-        `/api/harness/mcp/approvals/${encodeURIComponent(pending.id)}/decide`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ approve, remember: approve && remember }),
-        },
-      );
-      if (!res.ok) throw new Error(`decision failed (${res.status})`);
+      return await postApprovalDecision(pending.id, approve, remember);
     } catch {
       if (!run.turn.done) {
         run.turn.pendingApproval = pending;
         run.turn.status = 'awaiting_approval';
         this.emit(run, true);
       }
+      return { resumeRequired: false };
     }
   }
 
-  async answer(chatId: string | null | undefined, value: string): Promise<void> {
+  async answer(chatId: string | null | undefined, value: string): Promise<ApprovalDecisionResult> {
     const run = this.runs.get(keyFor(chatId, this.tabId));
     const pending: PendingClarification | undefined = run?.turn.pendingClarification;
-    if (!run || !pending) return;
+    if (!run || !pending) return { resumeRequired: false };
     run.turn.pendingClarification = undefined;
     if (run.turn.status === 'awaiting_approval') run.turn.status = 'tool_running';
     this.emit(run, true);
     try {
-      const res = await fetch(
-        `/api/harness/mcp/approvals/${encodeURIComponent(pending.id)}/answer`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ answer: value }),
-        },
-      );
-      if (!res.ok) throw new Error(`answer failed (${res.status})`);
+      return await postClarificationAnswer(pending.id, value);
     } catch {
       if (!run.turn.done) {
         run.turn.pendingClarification = pending;
         run.turn.status = 'awaiting_approval';
         this.emit(run, true);
       }
+      return { resumeRequired: false };
     }
   }
 

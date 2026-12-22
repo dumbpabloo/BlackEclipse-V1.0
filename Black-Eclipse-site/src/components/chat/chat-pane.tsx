@@ -34,6 +34,11 @@ import type { FileRef } from '@/lib/chat/file-sources';
 import type { Message, MessageQuote } from '@/types/chat';
 import type { MentionTarget } from '@/lib/bots/mentions';
 import { useAgentRun } from '@/lib/agent/use-agent-run';
+import {
+  postApprovalDecision,
+  postClarificationAnswer,
+  requestRunResume,
+} from '@/lib/harness/approval-client';
 import { turnText, type AssistantTurn } from '@/lib/agent/response-model';
 import { useChatModel } from '@/lib/agent/use-chat-model';
 import { useReasoningEffort } from '@/lib/agent/use-reasoning-effort';
@@ -427,15 +432,98 @@ export function ChatPane({
     if (agentBusy) handleComposerStop();
   };
 
-  const pendingApproval = useMemo(
-    () => agentRun.turn.pendingApproval
-      ?? [...messages].reverse().find((message) => message.role === 'assistant' && message.pendingApproval)?.pendingApproval,
-    [agentRun.turn.pendingApproval, messages],
+  const pendingApprovalMessage = useMemo(
+    () => [...messages].reverse().find((message) => message.role === 'assistant' && message.pendingApproval),
+    [messages],
   );
-  const pendingClarification = useMemo(
-    () => agentRun.turn.pendingClarification
-      ?? [...messages].reverse().find((message) => message.role === 'assistant' && message.pendingClarification)?.pendingClarification,
-    [agentRun.turn.pendingClarification, messages],
+  const pendingClarificationMessage = useMemo(
+    () => [...messages].reverse().find((message) => message.role === 'assistant' && message.pendingClarification),
+    [messages],
+  );
+  const pendingApproval = agentRun.turn.pendingApproval ?? pendingApprovalMessage?.pendingApproval;
+  const pendingClarification = agentRun.turn.pendingClarification ?? pendingClarificationMessage?.pendingClarification;
+
+  // Clear/restore a persisted pending card on its transcript message. After a
+  // runtime restart there is no live turn in the manager, so the card lives on
+  // the restored message; deciding it must remove that copy (and restore it if
+  // the decision POST fails).
+  const patchPendingOnMessage = useCallback(
+    (
+      messageId: string,
+      patch: Partial<Pick<Message, 'pendingApproval' | 'pendingClarification'>>,
+    ) => {
+      const chatId = conversationIdRef.current;
+      if (!chatId) return;
+      const updated = conversationsRef.current.map((conversation) =>
+        conversation.id === chatId
+          ? {
+              ...conversation,
+              messages: conversation.messages.map((message) =>
+                message.id === messageId ? { ...message, ...patch } : message,
+              ),
+            }
+          : conversation,
+      );
+      conversationsRef.current = updated;
+      onSaveConversations(updated);
+    },
+    [conversationsRef, onSaveConversations],
+  );
+
+  const handleApprovalDecision = useCallback(
+    async (approve: boolean, remember?: boolean) => {
+      const active = agentRun.turn.pendingApproval;
+      if (active) {
+        const result = await agentRun.decide(approve, remember);
+        if (result.resumeRequired && result.runId) {
+          requestRunResume(result.runId, conversationIdRef.current ?? undefined);
+        }
+        return;
+      }
+      const message = pendingApprovalMessage;
+      const persisted = message?.pendingApproval;
+      if (!message || !persisted) return;
+      if (message.author) {
+        await onDecideDelegation(approve, remember, persisted.id);
+        return;
+      }
+      patchPendingOnMessage(message.id, { pendingApproval: undefined });
+      try {
+        const result = await postApprovalDecision(persisted.id, approve, remember);
+        if (result.resumeRequired && result.runId) {
+          requestRunResume(result.runId, conversationIdRef.current ?? undefined);
+        }
+      } catch {
+        patchPendingOnMessage(message.id, { pendingApproval: persisted });
+      }
+    },
+    [agentRun, pendingApprovalMessage, onDecideDelegation, patchPendingOnMessage],
+  );
+
+  const handleClarificationAnswer = useCallback(
+    async (value: string) => {
+      const active = agentRun.turn.pendingClarification;
+      if (active) {
+        const result = await agentRun.answer(value);
+        if (result.resumeRequired && result.runId) {
+          requestRunResume(result.runId, conversationIdRef.current ?? undefined);
+        }
+        return;
+      }
+      const message = pendingClarificationMessage;
+      const persisted = message?.pendingClarification;
+      if (!message || !persisted) return;
+      patchPendingOnMessage(message.id, { pendingClarification: undefined });
+      try {
+        const result = await postClarificationAnswer(persisted.id, value);
+        if (result.resumeRequired && result.runId) {
+          requestRunResume(result.runId, conversationIdRef.current ?? undefined);
+        }
+      } catch {
+        patchPendingOnMessage(message.id, { pendingClarification: persisted });
+      }
+    },
+    [agentRun, pendingClarificationMessage, patchPendingOnMessage],
   );
 
   // Deep-link prompts are seeded into the FOCUSED pane's composer.
@@ -650,18 +738,14 @@ export function ChatPane({
                   <ApprovalCard
                     approval={pendingApproval}
                     anchor={composerEl}
-                    onDecide={(approve, remember) => {
-                      void (agentRun.turn.pendingApproval
-                        ? agentRun.decide(approve, remember)
-                        : onDecideDelegation(approve, remember, pendingApproval.id));
-                    }}
+                    onDecide={handleApprovalDecision}
                   />
                 )}
                 {pendingClarification && (
                   <ClarificationCard
                     clarification={pendingClarification}
                     anchor={composerEl}
-                    onAnswer={(value) => agentRun.answer(value)}
+                    onAnswer={handleClarificationAnswer}
                   />
                 )}
                 <AttachmentPreview preview={sessionController.preview} onClose={sessionController.closePreview} />

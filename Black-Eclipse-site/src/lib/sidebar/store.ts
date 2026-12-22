@@ -72,7 +72,7 @@ export const SIDEBAR_COLLAPSED_KEY = 'be_sidebar_collapsed_v1';
 /** Enabled workspace modes (presentation only, localStorage). */
 export const SIDEBAR_ENABLED_MODES_KEY = 'be_sidebar_enabled_modes_v1';
 
-const MODE_ORDER: NavGroup[] = ['terminal', 'agentic', 'bots', 'graph'];
+const MODE_ORDER: NavGroup[] = ['agentic', 'bots', 'graph', 'terminal'];
 
 export function defaultEnabledModes(): Record<NavGroup, boolean> {
   return { agentic: true, bots: true, graph: true, terminal: true };
@@ -89,7 +89,7 @@ function readEnabledModes(): Record<NavGroup, boolean> {
       if (typeof parsed[m] === 'boolean') base[m] = parsed[m];
     }
     // Guarantee at least one mode stays enabled.
-    if (!MODE_ORDER.some((m) => base[m])) base.terminal = true;
+    if (!MODE_ORDER.some((m) => base[m])) base.agentic = true;
     return base;
   } catch {
     return base;
@@ -106,7 +106,7 @@ function writeEnabledModes(modes: Record<NavGroup, boolean>): void {
 }
 
 function firstEnabledMode(modes: Record<NavGroup, boolean>): NavGroup {
-  return MODE_ORDER.find((m) => modes[m]) ?? 'terminal';
+  return MODE_ORDER.find((m) => modes[m]) ?? 'agentic';
 }
 
 function writeStoredCollapsed(collapsed: boolean): void {
@@ -206,14 +206,14 @@ export const useSidebarConfigStore = create<SidebarConfigStore>((set, get) => ({
   config: defaultSidebarConfig(),
   hydrated: false,
   collapsed: false,
-  mode: 'terminal',
+  mode: 'agentic',
   enabledModes: defaultEnabledModes(),
 
   hydrate: () => {
     const config = loadSidebarConfig();
     saveSidebarConfig(config);
     const enabledModes = readEnabledModes();
-    // This tab's own mode wins; a fresh shell starts in Terminal (or the first enabled mode).
+    // This tab's own mode wins; a fresh shell starts in Agentic (or the first enabled mode).
     const stored = readStoredMode('session');
     const mode = stored && enabledModes[stored] ? stored : firstEnabledMode(enabledModes);
     writeStoredMode('session', mode);

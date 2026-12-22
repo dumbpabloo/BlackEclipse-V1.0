@@ -36,6 +36,18 @@ export interface AgentStatusEvent {
  */
 export interface UiFocus {
   page?: { blueprintId?: string; title?: string; path?: string };
+  /** The app tab the user is currently looking at (bounded by the shell). */
+  tab?: string;
+  /** The instrument on the focused chart / company view, when there is one. */
+  symbol?: string;
+  /** Market/venue for `symbol` (e.g. US, CRYPTO). */
+  market?: string;
+  /** Chart interval/timeframe when a chart is focused (e.g. 1D, 1H). */
+  interval?: string;
+  /** Chart studies/indicators currently enabled on the focused chart. */
+  indicators?: string[];
+  /** Selected portfolio/strategy/page target when applicable. */
+  target?: string;
 }
 
 export interface ChatOptions {

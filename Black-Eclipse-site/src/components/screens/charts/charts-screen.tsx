@@ -88,6 +88,7 @@ import {
 import { bucketMsForTimeframe, footprintFromTrades, type StoredTrade } from '@/lib/orderflow/footprints';
 import { normalizeLiquidation, type Liquidation } from '@/lib/orderflow/liquidations';
 import { binanceSymbol } from '@/lib/chart/providers/binance-klines';
+import { setWorkspaceFocus } from '@/lib/ui-engineering/ui-focus';
 import { ChartsHeader } from './charts-header';
 import './charts-terminal.css';
 import { ChartsStatusBar, StudiesRail, SymbolRail, type OrderflowCapability } from './charts-rails';
@@ -236,6 +237,18 @@ export function ChartsScreen({ active = true }: ChartsScreenProps) {
       currency: row?.currency,
     };
   });
+  // Publish the focused chart's instrument/timeframe for the agent's per-run
+  // workspace context while this page is the active surface.
+  useEffect(() => {
+    if (!active) return;
+    setWorkspaceFocus({
+      tab: 'charts',
+      symbol: layout.symbol,
+      market: layout.market,
+      interval: layout.timeframe,
+    });
+  }, [active, layout.symbol, layout.market, layout.timeframe]);
+
   const barsEntry = useChartBars(layout.symbol, layout.market, layout.timeframe);
   const bars = barsEntry.data?.bars ?? EMPTY_BARS;
   const lastBar = bars.length > 0 ? bars[bars.length - 1] : null;

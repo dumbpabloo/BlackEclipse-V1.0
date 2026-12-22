@@ -394,7 +394,7 @@ const Block = memo(function Block({
         let parsed = interactiveBlock.safeParse(dataset ? { ...base, dataset } : base);
         if (!parsed.success && dataset) parsed = interactiveBlock.safeParse(base);
         if (parsed.success) {
-          return <InteractiveBlock block={parsed.data} />;
+          return <InteractiveBlock block={parsed.data} onFollowup={onFollowup} />;
         }
       }
       const highlightLang = fenceLanguage(block.language);

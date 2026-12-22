@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { InteractiveContext } from '@/lib/interactive/document';
 import type { InteractiveDatasetEnvelope } from '@/lib/interactive/dataset';
+import { parseInteractiveAction } from '@/lib/interactive/actions';
 
 export interface InteractiveFrameProps {
   srcDoc: string;
@@ -30,6 +31,8 @@ export interface InteractiveFrameProps {
   onResize: (height: number) => void;
   onReady?: () => void;
   onError?: (message: string) => void;
+  /** Called for an allowlisted widget action (currently `Eclipse.ask`). */
+  onAsk?: (prompt: string) => void;
 }
 
 interface FrameMessage {
@@ -37,6 +40,8 @@ interface FrameMessage {
   nonce?: unknown;
   height?: unknown;
   message?: unknown;
+  action?: unknown;
+  prompt?: unknown;
 }
 
 export function InteractiveFrame({
@@ -51,6 +56,7 @@ export function InteractiveFrame({
   onResize,
   onReady,
   onError,
+  onAsk,
 }: InteractiveFrameProps) {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const readyRef = useRef(false);
@@ -99,12 +105,17 @@ export function InteractiveFrame({
       }
       if (message.type === 'eclipse:error' && typeof message.message === 'string') {
         onError?.(message.message.slice(0, 400));
+        return;
+      }
+      if (message.type === 'eclipse:action') {
+        const action = parseInteractiveAction(message);
+        if (action?.action === 'ask') onAsk?.(action.prompt);
       }
     }
 
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [nonce, onResize, onReady, onError, sendState]);
+  }, [nonce, onResize, onReady, onError, onAsk, sendState]);
 
   useEffect(() => {
     sendState();

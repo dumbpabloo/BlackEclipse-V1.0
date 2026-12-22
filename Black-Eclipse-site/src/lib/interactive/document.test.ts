@@ -112,6 +112,13 @@ describe('interactive document composer', () => {
     expect(html).toContain('bars:function()');
   });
 
+  it('exposes Glass-box ask() as a bounded host action', () => {
+    const html = composeInteractiveDocument({ html: '<p>x</p>', nonce: 'n6b' });
+    expect(html).toContain('ask:function(prompt)');
+    expect(html).toContain("type:'eclipse:action'");
+    expect(html).toContain('slice(0,4000)');
+  });
+
   it('jsonForScript neutralizes line separators and angle brackets', () => {
     const encoded = jsonForScript({ a: '<x>', b: '\u2028' });
     expect(encoded).toContain('\\u003cx\\u003e');
