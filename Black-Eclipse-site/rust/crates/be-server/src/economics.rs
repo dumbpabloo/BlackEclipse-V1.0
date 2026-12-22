@@ -1308,14 +1308,23 @@ async fn world_bank_country_latest(
     for raw in rows {
         let Some(row) = raw.as_object() else { continue };
         let iso2 = row
-            .get("country")
-            .and_then(Value::as_object)
-            .and_then(|c| c.get("id"))
+            .get("countryiso3code")
             .and_then(Value::as_str)
             .and_then(|id| iso2_by3.get(id))
-            .cloned();
+            .cloned()
+            .or_else(|| {
+                row.get("country")
+                    .and_then(Value::as_object)
+                    .and_then(|c| c.get("id"))
+                    .and_then(Value::as_str)
+                    .filter(|id| id.len() == 2)
+                    .map(str::to_uppercase)
+            });
         let year = row.get("date").and_then(Value::as_str).unwrap_or("").to_string();
-        let value = row.get("value").map(js_number_of_value).unwrap_or(0.0);
+        let value = match row.get("value") {
+            Some(Value::Null) | None => continue,
+            Some(v) => js_number_of_value(v),
+        };
         let Some(iso2) = iso2 else { continue };
         if year.is_empty() || !value.is_finite() {
             continue;
@@ -1589,17 +1598,6 @@ async fn get_snapshot(
 }
 
 /* ------------------------------------------------------------ tests */
-
-#[cfg(test)]
-mod wb_probe_tests {
-    #[tokio::test]
-    async fn wb_probe() {
-        let map = super::iso2_by_iso3();
-        println!("map de: {:?} count={}", map.get("DEU"), map.len());
-        let out = super::world_bank_latest("FP.CPI.TOTL.ZG", &["DE".to_string(), "FR".to_string()], &map).await;
-        println!("out: {:?}", out);
-    }
-}
 
 #[cfg(test)]
 mod tests {
