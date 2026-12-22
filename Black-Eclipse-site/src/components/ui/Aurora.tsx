@@ -220,6 +220,12 @@ export interface AuroraProps {
   style?: AuroraStyleId;
   /** Cell / line / bar size in px for the stylized render styles. 22 = shipped. */
   grid?: number;
+  /**
+   * Whether `sentiment` is a real reading yet. While false, the loop holds the
+   * calm fallback instead of easing. On the first true reading it snaps (no
+   * slow ramp from 0), so the glow arrives already in the right color.
+   */
+  hasSignal?: boolean;
 }
 
 export default function Aurora(props: AuroraProps) {
@@ -230,6 +236,8 @@ export default function Aurora(props: AuroraProps) {
   propsRef.current = props;
   // Smoothed sentiment lives entirely inside the animation loop.
   const sentimentRef = useRef<number>(props.sentiment ?? 0);
+  // Snap on the first real reading; ease only after that.
+  const initializedRef = useRef(false);
 
   const ctnDom = useRef<HTMLDivElement>(null);
 
@@ -240,7 +248,8 @@ export default function Aurora(props: AuroraProps) {
     const renderer = new Renderer({
       alpha: true,
       premultipliedAlpha: true,
-      antialias: true
+      // Full-screen triangle: MSAA only costs context setup/bandwidth here.
+      antialias: false
     });
     const gl = renderer.gl;
     gl.clearColor(0, 0, 0, 0);
@@ -291,27 +300,62 @@ export default function Aurora(props: AuroraProps) {
 
     let animateId = 0;
     let lastT = 0;
+    // Only touch the GPU when the glow is actually on screen (hidden by the
+    // no-glow theme, covered, or scrolled away).
+    let onScreen = true;
+    const observer = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver((entries) => {
+          const entry = entries[entries.length - 1];
+          if (entry) onScreen = entry.isIntersecting;
+        })
+      : null;
+    observer?.observe(ctn);
+
+    // Cache the resolved visuals + uniform colors so a settled glow does zero
+    // per-frame allocations (hex parsing / Color objects / stop arrays).
+    let cachedVis: ReturnType<typeof resolveAuroraVisuals> | null = null;
+    let lastScore = Number.NaN;
+    let lastPalette: AuroraPalette | null | undefined;
+    let lastStopsKey = '';
+    let lastColors = colorStopsArray;
+
     const update = (t: number) => {
       animateId = requestAnimationFrame(update);
+      if (document.hidden || !onScreen) return;
       const current = propsRef.current;
       const useSentiment = typeof current.sentiment === 'number' && Number.isFinite(current.sentiment);
 
-      // Ease the displayed score toward the incoming one so sentiment ticks
-      // (e.g. +0.03 → -0.02) never flash the aurora green/red. Converted to a
-      // frame-rate-independent step from a 60fps reference so slow devices ease
-      // at the same wall-clock rate instead of lagging behind.
+      // Snap the first real reading (no slow ramp from neutral on boot), then
+      // ease later sentiment ticks so green/red never flash.
       if (useSentiment) {
         const target = Math.max(-1, Math.min(1, current.sentiment as number));
-        const base = current.smoothing ?? 0.04;
-        const dt = lastT ? Math.min(0.25, (t - lastT) / 1000) : 1 / 60;
-        const alpha = 1 - Math.pow(1 - base, dt * 60);
-        sentimentRef.current = stepSentiment(sentimentRef.current, target, alpha);
+        const signalReady = current.hasSignal !== false;
+        if (!initializedRef.current) {
+          if (signalReady) {
+            sentimentRef.current = target;
+            initializedRef.current = true;
+          }
+        } else {
+          const base = current.smoothing ?? 0.04;
+          const dt = lastT ? Math.min(0.25, (t - lastT) / 1000) : 1 / 60;
+          const alpha = 1 - Math.pow(1 - base, dt * 60);
+          sentimentRef.current = stepSentiment(sentimentRef.current, target, alpha);
+        }
       }
       lastT = t;
 
-      // Resolve the effective palette + motion. Sentiment drives continuous
-      // interpolation; without it the legacy static props are used verbatim.
-      const vis = useSentiment ? resolveAuroraVisuals(sentimentRef.current, current.palette) : null;
+      // Resolve the effective palette + motion (cached while unchanged).
+      let vis = cachedVis;
+      if (useSentiment) {
+        if (!vis || sentimentRef.current !== lastScore || current.palette !== lastPalette) {
+          cachedVis = resolveAuroraVisuals(sentimentRef.current, current.palette);
+          lastScore = sentimentRef.current;
+          lastPalette = current.palette;
+          vis = cachedVis;
+        }
+      } else {
+        vis = null;
+      }
       const dim = vis && typeof current.dim === 'number' && Number.isFinite(current.dim)
         ? Math.max(0, Math.min(1, current.dim))
         : 1;
@@ -336,10 +380,15 @@ export default function Aurora(props: AuroraProps) {
       program.uniforms.uNoiseScale.value = noiseScale;
       program.uniforms.uStyle.value = styleIdx;
       program.uniforms.uGrid.value = grid;
-      program.uniforms.uColorStops.value = stops.map(hex => {
-        const c = new Color(hex);
-        return [c.r, c.g, c.b];
-      });
+      const stopsKey = `${stops[0]}|${stops[1]}|${stops[2]}`;
+      if (stopsKey !== lastStopsKey) {
+        lastStopsKey = stopsKey;
+        lastColors = stops.map(hex => {
+          const c = new Color(hex);
+          return [c.r, c.g, c.b];
+        });
+        program.uniforms.uColorStops.value = lastColors;
+      }
       renderer.render({ scene: mesh });
     };
     animateId = requestAnimationFrame(update);
@@ -348,6 +397,7 @@ export default function Aurora(props: AuroraProps) {
 
     return () => {
       cancelAnimationFrame(animateId);
+      observer?.disconnect();
       window.removeEventListener('resize', resize);
       if (ctn && gl.canvas.parentNode === ctn) {
         ctn.removeChild(gl.canvas);

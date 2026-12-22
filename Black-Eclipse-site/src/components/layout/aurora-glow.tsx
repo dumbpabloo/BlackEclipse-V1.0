@@ -28,9 +28,12 @@ import { regimeToAurora } from '@/lib/regime/visuals';
 registerTopic(jsonTopic('market:indices:US', '/api/indices?market=US', { ttl: 120_000, interval: 60_000 }));
 
 /** Combined regime score + dim factor in the shape the Aurora shader wants. */
-export function useAuroraSentiment(): { score: number; dim: number } {
+export function useAuroraSentiment(): { score: number; dim: number; active: boolean } {
   const { result } = useRegime();
-  return React.useMemo(() => regimeToAurora(result), [result]);
+  return React.useMemo(
+    () => ({ ...regimeToAurora(result), active: result !== null }),
+    [result],
+  );
 }
 
 /**
@@ -44,7 +47,7 @@ export function AuroraGlow({ className }: { className?: string }) {
   const motion = useAuroraPaletteStore((s) => s.motion);
   const shape = useAuroraPaletteStore((s) => s.shape);
   const style = useAuroraPaletteStore((s) => s.style);
-  const { score, dim } = useAuroraSentiment();
+  const { score, dim, active } = useAuroraSentiment();
   return (
     <div
       data-aurora-glow
@@ -58,6 +61,7 @@ export function AuroraGlow({ className }: { className?: string }) {
     >
       <Aurora
         sentiment={score}
+        hasSignal={active}
         dim={dim}
         palette={palette}
         smoothing={motion.response}

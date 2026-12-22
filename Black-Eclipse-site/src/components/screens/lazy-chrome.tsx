@@ -3,9 +3,8 @@
 // Closed-by-default shell chrome, split out of `stock-chat.tsx` so the page
 // stays under its size ratchet and each module loads only when it is needed:
 // the terminal (xterm), the Bots scheduler, the floating assistant, and the
-// decorative WebGL Aurora (which also waits for the shell to hydrate).
+// decorative WebGL Aurora (which mounts right away, no startup delay).
 
-import { useEffect, useState } from 'react';
 import dynamic from '@/lib/compat/next-dynamic';
 
 export const TerminalDock = dynamic(
@@ -30,12 +29,7 @@ const AuroraGlow = dynamic(
   { ssr: false },
 );
 
-/** The Aurora shader engine loads after the shell is interactive. */
+/** The Aurora shader engine mounts immediately — no artificial delay. */
 export function DeferredAurora({ className }: { className?: string }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setReady(true), 1_200);
-    return () => clearTimeout(timer);
-  }, []);
-  return ready ? <AuroraGlow className={className} /> : null;
+  return <AuroraGlow className={className} />;
 }
