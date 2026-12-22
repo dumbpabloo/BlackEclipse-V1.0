@@ -58,11 +58,11 @@ Three ideas carry most of the weight:
 ## What a new user actually sees
 
 The sidebar is user-reorderable with configurable function-key navigation.
-Defaults follow its shipped order: F1 Eclipse Agent, F2 Charts, F3 Dashboard,
-F4 Command Center, F5 Investor Eye, F6 Market Discover, F7 Portfolio, F8 Journal,
-F9 Market News, F10 Market Bubbles, F11 Economics, and F12 Price Alerts. Later
-sections (Skills, Eclipse Memory, Artifacts, Graph Studio) ship
-without a default function key. A menu that has never been customized is
+Defaults follow its shipped order: F1 Eclipse Agent, F2 Dashboard, F3 Command Center,
+F4 Charts, F5 Investor Eye, F6 Market Discover, F7 Portfolio, F8 Journal,
+F9 Accounting, F10 Market News, F11 Market Bubbles, and F12 Economics. Later
+sections (Price Alerts, Strategy Studio, Skills, Eclipse Memory, Artifacts,
+Graph Studio) ship without a default function key. A menu that has never been customized is
 re-numbered on load, after a reorder and after an app-wide nav update, so its
 first twelve entries always read F1–F12 in order — this repairs older saved
 orders and the Dashboard insertion. Once you assign or clear a key in

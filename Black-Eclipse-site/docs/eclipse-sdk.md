@@ -99,7 +99,8 @@ remote nav event updates the sections without overriding an open shell's mode.
 Inside the desktop shell, whose browser-style tabs share one webview, the tab
 strip stores the mode on each tab record instead (see `desktop/README.md`).
 The shared mode in JDDS `SystemConfig` under `eclipse_app_shell_nav` is the
-seed a newly opened shell starts from. `localStorage` remains the instant-paint
+seed a newly opened shell starts from (a fresh shell defaults to `terminal` so
+the market/data tabs are visible). `localStorage` remains the instant-paint
 cache and still owns per-browser keyboard shortcuts (they are not app-wide).
 
 ```ts

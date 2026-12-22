@@ -6,13 +6,16 @@
 //! the Python layout API, capabilities merge, audit + design-lock checks, and a
 //! generic guarded proxy to Python `/sdk/*`.
 
+use std::convert::Infallible;
 use std::sync::OnceLock;
+use std::time::Duration;
 
 use axum::body::Body;
 use axum::extract::{OriginalUri, Path, State};
 use axum::http::{HeaderMap, Method, StatusCode};
+use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
-use axum::routing::any;
+use axum::routing::{any, get};
 use axum::{Json, Router};
 use be_db::JddsDb;
 use serde_json::{json, Map, Value};
@@ -36,6 +39,7 @@ pub fn build_sdk_router(db: JddsDb, python_base: impl Into<String>) -> Router {
     Router::new()
         .route("/api/sdk", any(handle_sdk_root))
         .route("/api/sdk/{*path}", any(handle_sdk))
+        .route("/api/ui/stream", get(ui_stream))
         .with_state(SdkState {
             db,
             python_base: python_base.into(),
@@ -961,7 +965,7 @@ fn default_nav() -> Value {
         .filter_map(|s| s.get("id").and_then(Value::as_str))
         .map(|id| json!({"id": id, "enabled": true}))
         .collect();
-    json!({"sections": sections, "mode": "agentic"})
+    json!({"sections": sections, "mode": "terminal"})
 }
 
 fn normalize_app_nav(raw: &Value) -> Value {
@@ -970,7 +974,7 @@ fn normalize_app_nav(raw: &Value) -> Value {
         .get("mode")
         .and_then(Value::as_str)
         .filter(|m| modes.iter().any(|v| v.as_str() == Some(*m)))
-        .unwrap_or("agentic")
+        .unwrap_or("terminal")
         .to_string();
     let known_ids: Vec<String> = app_nav_sections()
         .iter()
@@ -1037,6 +1041,96 @@ fn app_state_payload(state: &Value) -> Value {
 fn nav_sender() -> &'static tokio::sync::broadcast::Sender<Value> {
     static TX: OnceLock<tokio::sync::broadcast::Sender<Value>> = OnceLock::new();
     TX.get_or_init(|| tokio::sync::broadcast::channel(32).0)
+}
+
+/* ------------------------------------------------------------ /api/ui/stream */
+
+/// Latest durable UI blueprint marker, or None when the runtime is unavailable.
+/// Mirrors the old Next route's one-row probe: the client only needs to know
+/// when `(id, revision, updatedAt)` changes, never the full page payload.
+async fn ui_latest_marker(state: &SdkState) -> Option<Value> {
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .ok()?;
+    let url = format!(
+        "{}/ui/blueprints?limit=1",
+        state.python_base.trim_end_matches('/')
+    );
+    let mut req = client.get(url);
+    if let Some(token) = guard::operator_token() {
+        req = req.header("X-Harness-Operator", token);
+    }
+    let resp = req.send().await.ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let body: Value = resp.json().await.ok()?;
+    let b = body.get("blueprints")?.as_array()?.first()?;
+    let id = b.get("id")?.as_str()?;
+    let revision = b.get("revision").and_then(Value::as_i64).unwrap_or(0);
+    let updated = b.get("updatedAt").and_then(Value::as_str).unwrap_or("");
+    let path = b.get("path").and_then(Value::as_str);
+    let kind = if path
+        .unwrap_or("")
+        .to_lowercase()
+        .starts_with("/dashboard/")
+    {
+        "dashboard"
+    } else {
+        "ui"
+    };
+    Some(json!({
+        "key": format!("{id}:{revision}:{updated}"),
+        "kind": kind,
+        "blueprintId": id,
+        "revision": revision,
+        "path": path,
+    }))
+}
+
+async fn ui_stream(
+    State(state): State<SdkState>,
+) -> Sse<impl futures_util::Stream<Item = Result<Event, Infallible>>> {
+    let updates = futures_util::stream::unfold(
+        (state, None::<String>, true),
+        |(state, last, first)| async move {
+            if first {
+                return Some((
+                    Ok(Event::default().comment("connected")),
+                    (state, last, false),
+                ));
+            }
+            loop {
+                tokio::time::sleep(Duration::from_secs(4)).await;
+                let Some(marker) = ui_latest_marker(&state).await else {
+                    continue;
+                };
+                let key = marker
+                    .get("key")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                if last.as_deref() == Some(key.as_str()) {
+                    continue;
+                }
+                let data = json!({
+                    "at": now_ms(),
+                    "kind": marker.get("kind").cloned().unwrap_or_else(|| json!("ui")),
+                    "blueprintId": marker.get("blueprintId").cloned().unwrap_or(Value::Null),
+                    "revision": marker.get("revision").cloned().unwrap_or(Value::Null),
+                    "path": marker.get("path").cloned().unwrap_or(Value::Null),
+                });
+                let event = Event::default()
+                    .event("changed")
+                    .json_data(data)
+                    .unwrap_or_else(|_| Event::default().comment("changed"));
+                return Some((Ok(event), (state, Some(key), false)));
+            }
+        },
+    );
+    Sse::new(updates).keep_alive(KeepAlive::new().interval(Duration::from_secs(15)))
 }
 
 fn parse_target(raw: &Value) -> Option<Value> {
@@ -1139,7 +1233,7 @@ async fn app_route(
         let current = read_app_shell(state).await;
         let current_nav = current.get("nav").cloned().unwrap_or_else(default_nav);
         let sections = patch.get("sections").cloned().unwrap_or_else(|| current_nav.get("sections").cloned().unwrap_or(json!([])));
-        let mode = patch.get("mode").cloned().unwrap_or_else(|| current_nav.get("mode").cloned().unwrap_or(json!("agentic")));
+        let mode = patch.get("mode").cloned().unwrap_or_else(|| current_nav.get("mode").cloned().unwrap_or(json!("terminal")));
         let nav = normalize_app_nav(&json!({"sections": sections, "mode": mode}));
         let revision = current.get("revision").and_then(Value::as_i64).unwrap_or(0) + 1;
         let updated_at = iso_from_ms(now_ms());
@@ -1150,7 +1244,7 @@ async fn app_route(
         let full = json!({"revision": revision, "initialized": true, "updatedAt": updated_at, "nav": nav});
         let _ = nav_sender().send(json!({"type": "nav", "state": full}));
         let enabled_count = full["nav"]["sections"].as_array().map(|a| a.iter().filter(|s| s["enabled"] == true).count()).unwrap_or(0);
-        let nav_mode = full["nav"]["mode"].as_str().unwrap_or("agentic");
+        let nav_mode = full["nav"]["mode"].as_str().unwrap_or("terminal");
         record_audit(state, headers, json!({
             "action": "app.nav_update",
             "summary": "Updated the app navigation",

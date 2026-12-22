@@ -197,7 +197,7 @@ describe('v1 migration', () => {
     reordered.sections.splice(3, 0, first);
     saveSidebarConfig(reordered);
     const loaded = loadSidebarConfig();
-    expect(loaded.sections.slice(0, 4).map((s) => s.id)).toEqual(['home', 'charts', 'dashboard', 'chat']);
+    expect(loaded.sections.slice(0, 4).map((s) => s.id)).toEqual(['home', 'dashboard', 'charts', 'chat']);
     expect(loaded.sections.slice(0, 4).map((s) => s.shortcut)).toEqual(['F1', 'F2', 'F3', 'F4']);
   });
 
@@ -214,7 +214,8 @@ describe('v1 migration', () => {
     const loaded = loadSidebarConfig();
     expect(loaded.sections[0]).toEqual({ id: 'chat', enabled: false, shortcut: 'F1' });
     expect(loaded.sections[1].id).toBe('home');
-    expect(loaded.sections[2].id).toBe('charts');
+    expect(loaded.sections[2].id).toBe('dashboard');
+    expect(loaded.sections[3].id).toBe('charts');
   });
 });
 

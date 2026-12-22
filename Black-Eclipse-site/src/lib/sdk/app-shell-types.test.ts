@@ -12,7 +12,7 @@ import {
 describe('app shell nav contracts', () => {
   it('ships every fixed section enabled in the canonical order', () => {
     const nav = defaultAppNav();
-    expect(nav.mode).toBe('agentic');
+    expect(nav.mode).toBe('terminal');
     expect(nav.sections.map((section) => section.id)).toEqual([...APP_NAV_IDS]);
     expect(nav.sections.every((section) => section.enabled)).toBe(true);
     expect(APP_NAV_SECTIONS.map((section) => section.id)).toContain('overview');
@@ -64,7 +64,7 @@ describe('app shell nav contracts', () => {
 
   it('falls back on an invalid mode and non-array sections', () => {
     const nav = normalizeAppNav({ mode: 'nope', sections: 'bad' });
-    expect(nav.mode).toBe('agentic');
+    expect(nav.mode).toBe('terminal');
     expect(nav.sections).toHaveLength(APP_NAV_IDS.length);
     expect(isAppNavMode('bots')).toBe(true);
     expect(isAppNavMode('everything')).toBe(false);
