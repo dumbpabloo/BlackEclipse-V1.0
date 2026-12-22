@@ -98,7 +98,7 @@ jobs:
           # built from exactly the commit the signed update manifest points at.
           ref: ${{ inputs.ref || inputs.tag || github.ref }}
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
           cache: npm
@@ -496,7 +496,7 @@ jobs:
           fi
 
       - name: Publish the GitHub Release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           # On a dispatch `github.ref_name` is the BRANCH, so the release must be
           # told which tag it belongs to. The train passes `tag` too.
