@@ -201,6 +201,7 @@
     { "prefix": "/api/presentations" },
     { "prefix": "/api/recovery" },
     { "prefix": "/api/research", "strip": "/api/research", "prepend": "/research/web" },
+    { "prefix": "/api/experiments" },
     { "prefix": "/api/research-data" },
     { "prefix": "/api/sources" },
     { "prefix": "/api/stats", "strip": "/api/stats", "prepend": "/stats/v1" },

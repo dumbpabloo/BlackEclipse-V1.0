@@ -38,7 +38,7 @@ const PRESETS: &[Preset] = &[
     Preset { id: "groq", name: "Groq", base_url: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile", env_var: Some("GROQ_API_KEY"), keyless: false },
     Preset { id: "openrouter", name: "OpenRouter", base_url: "https://openrouter.ai/api/v1", model: "openai/gpt-4o-mini", env_var: Some("OPENROUTER_API_KEY"), keyless: false },
     Preset { id: "opencode", name: "OpenCode Zen", base_url: "https://opencode.ai/inference/openai/v1", model: "glm-5.3", env_var: Some("OPENCODE_API_KEY"), keyless: false },
-    Preset { id: "opencode-go", name: "OpenCode Go", base_url: "https://opencode.ai/inference/go/openai/v1", model: "kimi-k3", env_var: Some("OPENCODE_GO_API_KEY"), keyless: false },
+    Preset { id: "opencode-go", name: "OpenCode Go", base_url: "https://opencode.ai/inference/go/openai/v1", model: "deepseek-v4.1-flash", env_var: Some("OPENCODE_GO_API_KEY"), keyless: false },
     Preset { id: "mistral", name: "Mistral", base_url: "https://api.mistral.ai/v1", model: "mistral-large-latest", env_var: Some("MISTRAL_API_KEY"), keyless: false },
     Preset { id: "xai", name: "xAI Grok", base_url: "https://api.x.ai/v1", model: "grok-2-latest", env_var: Some("XAI_API_KEY"), keyless: false },
     Preset { id: "together", name: "Together AI", base_url: "https://api.together.xyz/v1", model: "meta-llama/Llama-3.3-70B-Instruct-Turbo", env_var: Some("TOGETHER_API_KEY"), keyless: false },
@@ -289,17 +289,22 @@ async fn get_chat_models(State(state): State<ChatModelsState>) -> Response {
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| vec![preset.model.to_string()]);
         let is_active = preset.id == active_provider;
-        let discovered: Vec<String> = fresh_by_provider
-            .get(preset.id)
-            .or_else(|| discovered_by_provider.get(preset.id))
-            .cloned()
-            .unwrap_or_default();
         let mut combined: Vec<String> = Vec::new();
         if is_active && !active_model.is_empty() {
             add_unique(&mut combined, &active_model);
         }
-        for m in &discovered {
-            add_unique(&mut combined, m);
+        // Fresh served ids lead, but a partial served snapshot must NEVER hide
+        // the rest of the accumulated catalog (OpenCode Go's connect probe once
+        // saved only kimi-k3, hiding every other model from the picker).
+        if let Some(fresh) = fresh_by_provider.get(preset.id) {
+            for m in fresh {
+                add_unique(&mut combined, m);
+            }
+        }
+        if let Some(discovered) = discovered_by_provider.get(preset.id) {
+            for m in discovered {
+                add_unique(&mut combined, m);
+            }
         }
         for m in &declared {
             add_unique(&mut combined, m);
@@ -481,13 +486,13 @@ mod tests {
         assert_eq!(openai["available"], true);
         assert_eq!(openai["dynamicDiscovery"], true);
         assert_eq!(openai["envVar"], "OPENAI_API_KEY");
-        // `freshByProvider` (snapshot served) takes precedence over the
-        // accumulated discovered list, so the runtime-only dynamic id appears
-        // in `served` but not in the model options here (matches TS).
-        assert_eq!(
-            openai["models"],
-            json!(["gpt-5", "gpt-4.1", "gpt-4o-mini"])
-        );
+        // The accumulated catalog is unioned with the fresh served snapshot, so
+        // a partial served list never hides other discovered models.
+        let openai_models = openai["models"].as_array().unwrap();
+        assert!(openai_models.iter().any(|m| m == "gpt-5"));
+        assert!(openai_models.iter().any(|m| m == "gpt-4.1"));
+        assert!(openai_models.iter().any(|m| m == "gpt-4o-mini"));
+        assert!(openai_models.iter().any(|m| m == "gpt-5-mini"));
         assert_eq!(openai["served"], json!(["gpt-4.1", "gpt-5-mini"]));
         let ollama = providers.iter().find(|p| p["id"] == "ollama").unwrap();
         assert_eq!(ollama["keyless"], true);

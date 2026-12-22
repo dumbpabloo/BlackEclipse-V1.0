@@ -90,6 +90,18 @@ question
   → synthesis + snapshot           (EngineResult, WebResearchSnapshot)
 ```
 
+### Systematic literature review (`researchMode="lit_review"`)
+
+`ResearchRequest.researchMode` (`standard` | `lit_review`) and optional
+`literatureProtocol` enable a deterministic review protocol on top of the same
+engine: protocol hash, publication window, inclusion/exclusion criteria, source
+tiers, dedupe/screening ledger with exclusion reasons, and an included-paper
+evidence table where every cell cites an `evidenceId`/locator (missing values
+are `UNAVAILABLE`). `web_lit.apply_lit_review` appends protocol/screening/table
+sections to the cited report and persists the report; no second research loop or
+model is used. The HTTP/tool request accepts `research_mode` and
+`literature_protocol`.
+
 ### Adaptive deep-research rounds
 
 `ResearchRequest.maxRounds` (explicit 1..8) and `breadth` (1..12) enable the

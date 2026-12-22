@@ -27,6 +27,15 @@ def test_list_providers_shape():
     assert all("defaultModel" in p for p in providers)
 
 
+def test_opencode_go_defaults_to_deepseek_and_declares_its_catalog():
+    providers = {p["id"]: p for p in models.list_providers()}
+    go = providers["opencode-go"]
+    assert go["defaultModel"] == "deepseek-v4.1-flash"
+    assert go["models"][0] == "deepseek-v4.1-flash"
+    assert "kimi-k3" in go["models"]
+    assert len(go["models"]) > 10
+
+
 def test_list_providers_marks_runtime_discoverable_endpoints():
     providers = {p["id"]: p for p in models.list_providers()}
     # Every provider can enumerate its models on demand: a local server lists

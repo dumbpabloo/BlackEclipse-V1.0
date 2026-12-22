@@ -149,7 +149,7 @@ PROVIDER_CATALOG: dict[str, ProviderSpec] = {
     # OpenCode Go is the subscription gateway: same Console key, different base
     # URL. Sending a Go key to the Zen base bills it as pay-as-you-go, which is
     # why Go gets its own row (and its own TS preset).
-    "opencode-go": ProviderSpec("opencode-go", "OpenCode Go", "openai", "https://opencode.ai/inference/go/openai/v1", "kimi-k3", "OPENCODE_GO_API_KEY", openai_compatible=True, dynamic_discovery=True, session_header="x-opencode-session"),
+    "opencode-go": ProviderSpec("opencode-go", "OpenCode Go", "openai", "https://opencode.ai/inference/go/openai/v1", "deepseek-v4.1-flash", "OPENCODE_GO_API_KEY", openai_compatible=True, dynamic_discovery=True, session_header="x-opencode-session"),
     # Together/Fireworks host many model families of different sizes. Only the
     # known Llama-3.3 entry is declared (below); the row is left unknown.
     "together": ProviderSpec("together", "Together AI", "openai", "https://api.together.xyz/v1", "meta-llama/Llama-3.3-70B-Instruct-Turbo", "TOGETHER_API_KEY", openai_compatible=True, dynamic_discovery=True),
@@ -215,6 +215,19 @@ PROVIDER_MODELS: dict[str, list[str]] = {
         "qwen3.8-max", "glm-5.3", "glm-5.2", "glm-5.1", "deepseek-v4-pro",
         "minimax-m3", "mistral-large-4", "big-pickle",
         "glm-5.3-flash-free", "deepseek-v4.1-flash-free", "nemotron-3-ultra-free",
+    ],
+    # OpenCode Go subscription catalog. DeepSeek V4.1 Flash leads so the default
+    # model is never Kimi (which burns Go quota faster). Dynamic discovery
+    # replaces/extends this with the gateway's live list.
+    "opencode-go": [
+        "deepseek-v4.1-flash", "deepseek-v4.1-flash-fast", "deepseek-v4-pro",
+        "glm-5.4", "glm-5.3", "glm-5.3-fast", "glm-5.3-flash",
+        "grok-4.7", "gpt-6-luna", "gpt-6-luna-decision", "gpt-5.6-luna",
+        "claude-haiku-5-5", "kimi-k3.1-pro", "kimi-k3.1-pro-fast", "kimi-k3",
+        "mimo-v2.6-flash", "mimo-v2.6-pro", "minimax-m4", "minimax-m3.1-flash",
+        "minimax-m3", "qwen4-max", "qwen3.8-flash", "qwen3.8-max", "qwen3.7-plus",
+        "gemini-4-argon", "hy4", "hy4-flash", "longcat-2.5", "step-5",
+        "jev-1.16", "jev-1.14", "gemini-decision-2", "gemini-decision-1",
     ],
 }
 

@@ -349,6 +349,8 @@ class ResearchRequest(BaseModel):
     # Credentials are never persisted; the engine receives transient settings
     # through its caller for synchronous runs or the existing credential seam
     # for background runs.
+    researchMode: Literal["standard", "lit_review"] = "standard"  # noqa: N815
+    literatureProtocol: dict[str, Any] = Field(default_factory=dict)  # noqa: N815
     modelNotes: bool = False  # noqa: N815
     modelReport: bool = False  # noqa: N815
     maxModelCalls: int = Field(default=0, ge=0, le=20)  # noqa: N815

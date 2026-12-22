@@ -209,6 +209,16 @@ def build_effect_authorizer(
 
     code_authorizer = make_graph_authorizer(code_authorizer)
 
+    # Experiments + gated swarms: every `experiment_*`/`swarm_*` mutation is a
+    # local write (experiment_run executes in the sandbox, swarm dispatch/approve
+    # changes durable governance state) and needs a single-use, digest-bound
+    # operator approval. Reads stay permission=read and never reach here.
+    from ..experiments.authorizers import make_experiment_authorizer  # noqa: PLC0415
+
+    code_authorizer = make_experiment_authorizer(
+        approvals, run_id, workspace_id or "", emitter, inner=code_authorizer,
+    )
+
     if approvals is None or not workspace_id:
         code_authorizer = _wrap_with_money_guardrails(code_authorizer, run_id)
         return _wrap_with_security(code_authorizer, run_id, workspace_id)

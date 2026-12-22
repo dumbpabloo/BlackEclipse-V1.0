@@ -312,6 +312,16 @@ WEB_RESEARCH_TOOLS = [
     "learning_progress_update",
 ]
 
+# OpenResearch-derived experiment/swarm surface (additive over A2A/Fabric/artifacts).
+EXPERIMENT_TOOLS = [
+    "experiment_create", "experiment_get", "experiment_tree", "experiment_run",
+    "experiment_run_cancel", "experiment_metric_record", "experiment_metrics",
+    "experiment_view_set", "experiment_view_get", "experiment_report",
+    "swarm_create", "swarm_approve", "swarm_start", "swarm_dispatch",
+    "swarm_complete", "swarm_director", "swarm_claim", "swarm_review",
+    "swarm_stop", "swarm_get",
+]
+
 # The repository tools. Phase 1 shipped the five read tools; Phase 2 adds the
 # write half (patch/diff/revert), which the run's autonomy profile gates. Kept as
 # a named constant so the preset's closed allowlist is asserted in one place.
@@ -613,6 +623,7 @@ ECLIPSE_AGENT = AgentConfig(
         # conflicts, claim verification, calculations, citations, coverage. All
         # read-only; fetched content is wrapped as untrusted data.
         *WEB_RESEARCH_TOOLS,
+        *EXPERIMENT_TOOLS,
         # Unified Retrieval / Search Intelligence: semantic, keyword and hybrid
         # search over documents, research, memory, experiences and skills.
         *SEARCH_TOOLS,
@@ -965,6 +976,7 @@ CODE_AGENT_TOOLS = [
     # Evidence-Driven Web Research Engine â€” research a technical question,
     # compare sources, verify a claim. Read-only; untrusted content is data.
     *WEB_RESEARCH_TOOLS,
+    *EXPERIMENT_TOOLS,
     # Unified Retrieval / Search Intelligence — find evidence across documents,
     # research, memory, experiences and skills.
     *SEARCH_TOOLS,

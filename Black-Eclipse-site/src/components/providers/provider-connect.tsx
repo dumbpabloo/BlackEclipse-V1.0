@@ -43,6 +43,8 @@ import {
   type CustomAuthStyle,
 } from "@/lib/agent/custom-auth";
 import { notifyLlmConfigChanged } from "@/lib/agent/llm-config-events";
+import { loadModelCatalog } from "@/lib/agent/model-catalog";
+import { useEnabledModelsStore } from "@/lib/agent/enabled-models";
 
 export interface ProviderConnectResult {
   providerId: string;
@@ -295,6 +297,12 @@ export function ProviderConnect({
       };
       setResult(next);
       setPhase("done");
+      // A newly connected provider must not inherit a stale one-model curation
+      // from a previous attempt; clear it so every discovered model is visible.
+      useEnabledModelsStore.getState().resetProvider(next.providerId);
+      // Refresh the shared model catalog now that this provider's live list was
+      // probed, so Settings' model picker updates without a full reload.
+      void loadModelCatalog(true);
       // Tell every mounted composer (the chat screen and the floating dock are
       // separate instances) that the saved config changed, and let it replace a
       // stale local/Ollama pick with this newly connected provider.

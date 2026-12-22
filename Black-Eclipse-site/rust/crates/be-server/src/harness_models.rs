@@ -238,10 +238,25 @@ async fn get_models(State(state): State<HarnessModelsState>) -> Response {
             continue;
         };
         let id = obj.get("id").and_then(Value::as_str);
-        let extra: Vec<String> = id
-            .and_then(|pid| served_by_provider.get(pid).or_else(|| discovered_by_provider.get(pid)))
-            .cloned()
-            .unwrap_or_default();
+        // Union served + accumulated discovered ids. A partial "served" probe
+        // (e.g. one model) previously shadowed the full catalog.
+        let mut extra: Vec<String> = Vec::new();
+        if let Some(pid) = id {
+            if let Some(served) = served_by_provider.get(pid) {
+                for m in served {
+                    if !extra.iter().any(|x| x == m) {
+                        extra.push(m.clone());
+                    }
+                }
+            }
+            if let Some(discovered) = discovered_by_provider.get(pid) {
+                for m in discovered {
+                    if !extra.iter().any(|x| x == m) {
+                        extra.push(m.clone());
+                    }
+                }
+            }
+        }
         let declared: Vec<String> = obj
             .get("models")
             .and_then(Value::as_array)
@@ -385,9 +400,8 @@ mod tests {
         let ollama_models = ollama["models"].as_array().unwrap();
         assert_eq!(ollama_models[0], "gpt-4.1");
         assert!(ollama_models.iter().any(|m| m == "llama3.1"));
-        // A provider with a served set uses that freshest list instead of the
-        // accumulated runtime registry.
-        assert!(!ollama_models.iter().any(|m| m == "qwen2.5"));
+        // Served + accumulated discovered models are unioned, never shadowed.
+        assert!(ollama_models.iter().any(|m| m == "qwen2.5"));
         let lmstudio = providers.iter().find(|p| p["id"] == "lmstudio").unwrap();
         let lm_models = lmstudio["models"].as_array().unwrap();
         assert!(lm_models.iter().any(|m| m == "phi4"));

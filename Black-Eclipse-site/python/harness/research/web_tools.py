@@ -778,6 +778,8 @@ def _request_from_args(
         breadth=max(1, min(12, int(breadth))) if breadth is not None else None,
         reportMode=report_mode,  # type: ignore[arg-type]
         brief=str(args.get("brief"))[:4000] if args.get("brief") else None,
+        researchMode=(str(args.get("research_mode") or "standard") if args.get("research_mode") in ("standard", "lit_review") else "standard"),  # type: ignore[arg-type]
+        literatureProtocol=args.get("literature_protocol") if isinstance(args.get("literature_protocol"), dict) else {},
         modelReport=(report_mode == "model"),
         maxModelCalls=1 if report_mode == "model" else 0,
     )
@@ -1136,6 +1138,7 @@ _SCHEMAS: dict[str, dict[str, Any]] = {
         "point_in_time": _STR, "source_types": _STR_LIST,
         "min_sources": _INT, "max_sources": _INT, "max_queries": _INT,
         "max_rounds": _INT, "breadth": _INT, "report_mode": _STR, "brief": _STR,
+        "research_mode": _STR, "literature_protocol": {"type": "object"},
     }, ["question"]),
     "research_query": _obj({
         "question": _STR, "depth": _STR, "freshness": _STR,
@@ -1145,6 +1148,7 @@ _SCHEMAS: dict[str, dict[str, Any]] = {
         "citations_required": _BOOL, "cross_validation_required": _BOOL,
         "primary_sources_required": _BOOL,
         "max_rounds": _INT, "breadth": _INT, "report_mode": _STR, "brief": _STR,
+        "research_mode": _STR, "literature_protocol": {"type": "object"},
     }, ["question"]),
     "research_start": _obj({
         "question": _STR, "depth": _STR, "freshness": _STR,
@@ -1154,6 +1158,7 @@ _SCHEMAS: dict[str, dict[str, Any]] = {
         "citations_required": _BOOL, "cross_validation_required": _BOOL,
         "primary_sources_required": _BOOL,
         "max_rounds": _INT, "breadth": _INT, "report_mode": _STR, "brief": _STR,
+        "research_mode": _STR, "literature_protocol": {"type": "object"},
     }, ["question"]),
     "source_rank": _obj({"url": _STR, "research_type": _STR, "relevance": _NUM, "published_at": _STR}, ["url"]),
     "source_compare": _obj({"evidence_ids": _STR_LIST, "research_id": _STR}, ["evidence_ids"]),

@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useCommandStore } from "@/lib/search/store";
 import { providerMeta, TIER_LABEL } from "@/lib/providers/directory";
+import { ProviderLogo } from "@/components/providers/provider-logo";
 import type { CatalogProvider, ProviderCatalog, ProviderCategory } from "@/lib/connectors/catalog";
 
 const EMPTY_CATALOG: ProviderCatalog = { categories: [], envFlags: {}, totals: { providers: 0, connected: 0, custom: 0 } };
@@ -102,7 +103,11 @@ function ProviderRow({
   return (
     <div className="px-4 py-3 hover:bg-accent/20 transition-colors">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-foreground/85">
+            <ProviderLogo provider={provider.category === "ai" ? provider.id : provider.name} size={14} />
+          </span>
+          <div className="min-w-0">
           <p className="text-[11px] font-medium text-foreground flex items-center gap-1.5 flex-wrap">
             <span className="truncate">{provider.name}</span>
             {provider.recommended && (
@@ -125,6 +130,7 @@ function ProviderRow({
               Used by: {meta.usedBy.join(", ")}
             </p>
           )}
+          </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">

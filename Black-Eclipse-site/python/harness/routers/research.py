@@ -38,6 +38,8 @@ class ResearchRunBody(BaseModel):
     breadth: Optional[int] = Field(default=None, ge=1, le=12)
     reportMode: str = "none"  # noqa: N815
     brief: Optional[str] = Field(default=None, max_length=4000)
+    researchMode: str = "standard"  # noqa: N815
+    literatureProtocol: dict[str, Any] = Field(default_factory=dict)  # noqa: N815
 
 
 class ResearchReportBody(BaseModel):
@@ -99,6 +101,8 @@ def _request(body: ResearchRunBody):
         breadth=body.breadth,
         reportMode=report_mode,  # type: ignore[arg-type]
         brief=body.brief,
+        researchMode=(body.researchMode if body.researchMode in ("standard", "lit_review") else "standard"),  # type: ignore[arg-type]
+        literatureProtocol=body.literatureProtocol if isinstance(body.literatureProtocol, dict) else {},
         modelReport=(report_mode == "model"),
         maxModelCalls=1 if report_mode == "model" else 0,
     )

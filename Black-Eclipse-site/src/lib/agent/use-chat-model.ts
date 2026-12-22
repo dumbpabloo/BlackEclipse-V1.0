@@ -121,6 +121,8 @@ export function shouldDropStoredLocalChoice(
   return saved.keyless || saved.available;
 }
 
+const LEGACY_KIMI_CHOICE_MIGRATION_KEY = "be_chat_choice_kimi_default_migrated_v1";
+
 function readStored(): Choice | null {
   if (typeof window === "undefined") return null;
   try {
@@ -128,7 +130,19 @@ function readStored(): Choice | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<Choice>;
     if (typeof parsed?.provider === "string" && typeof parsed?.model === "string") {
-      return { provider: parsed.provider, model: parsed.model };
+      const choice = { provider: parsed.provider, model: parsed.model };
+      // One-time migration: older builds auto-saved OpenCode Go's old Kimi
+      // default into the composer. Drop that legacy pick so the new saved
+      // default (DeepSeek V4.1 Flash) takes effect. A later deliberate pick of
+      // any model is preserved.
+      if (!window.localStorage.getItem(LEGACY_KIMI_CHOICE_MIGRATION_KEY)) {
+        window.localStorage.setItem(LEGACY_KIMI_CHOICE_MIGRATION_KEY, "1");
+        if (choice.provider === "opencode-go" && choice.model === "kimi-k3") {
+          window.localStorage.removeItem(STORAGE_KEY);
+          return null;
+        }
+      }
+      return choice;
     }
   } catch {
     // fall through

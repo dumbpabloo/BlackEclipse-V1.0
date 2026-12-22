@@ -1,7 +1,7 @@
 {
-  "digest": "bc9e7580a20623c1",
+  "digest": "f77b737f71b76543",
   "manifestVersion": "1",
-  "toolCount": 1210,
+  "toolCount": 1230,
   "tools": [
     {
       "deprecated": false,
@@ -13559,6 +13559,343 @@
       "permission": "read",
       "replacement": null,
       "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Create an experiment node (root or child) in the durable experiment tree. Hypothesis/branch/command are recorded; no command runs.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "hypothesis": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "string"
+          },
+          "runCommand": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "type": "string"
+          },
+          "workspaceRootId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "experiment_create",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Read one experiment with its runs, verified metrics and recent events.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "experimentId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "experimentId"
+        ],
+        "type": "object"
+      },
+      "name": "experiment_get",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Record a metric ONLY when the cited log line contains the value; compare against the parent experiment metric and flag regressions. Missing/mismatched proof is refused.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "direction": {
+            "type": "string"
+          },
+          "epoch": {
+            "type": "integer"
+          },
+          "experimentId": {
+            "type": "string"
+          },
+          "locator": {
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "step": {
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "experimentId",
+          "runId",
+          "name",
+          "locator"
+        ],
+        "type": "object"
+      },
+      "name": "experiment_metric_record",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "List verified metrics recorded for an experiment.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "experimentId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "okOnly": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "experimentId"
+        ],
+        "type": "object"
+      },
+      "name": "experiment_metrics",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Render the deterministic experiment report (runs, verified metrics, comparisons, costs) and optionally register it as an artifact.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "experimentId": {
+            "type": "string"
+          },
+          "registerArtifact": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "experimentId"
+        ],
+        "type": "object"
+      },
+      "name": "experiment_report",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Run an experiment command via the local sandbox or a configured compute backend, recording the exact commit/snapshot, logs, cost quote and receipt. One in-flight run per experiment unless force=true.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "backend": {
+            "type": "string"
+          },
+          "command": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "execute": {
+            "type": "boolean"
+          },
+          "experimentId": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "root": {
+            "type": "string"
+          },
+          "snapshotFiles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "timeoutSeconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "experimentId"
+        ],
+        "type": "object"
+      },
+      "name": "experiment_run",
+      "permission": "write",
+      "replacement": null,
+      "risk": "high",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Request cancellation of an experiment run; verified only for not-started or backend-confirmed stops.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "name": "experiment_run_cancel",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Read the experiment tree (root + parent/child nodes).",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "includeArchived": {
+            "type": "boolean"
+          },
+          "rootId": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "experiment_tree",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Compile/read a published experiment view from current verified metrics.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "experimentId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "renderMarkdown": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "experimentId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "experiment_view_get",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Publish a bounded, data-only experiment view (table/stats/signal/diff) over verified metrics.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "experimentId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "spec": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "experimentId",
+          "name",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "name": "experiment_view_set",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
       "version": "1.0.0"
     },
     {
@@ -29738,6 +30075,9 @@
           "freshness": {
             "type": "string"
           },
+          "literature_protocol": {
+            "type": "object"
+          },
           "max_queries": {
             "type": "integer"
           },
@@ -29757,6 +30097,9 @@
             "type": "string"
           },
           "report_mode": {
+            "type": "string"
+          },
+          "research_mode": {
             "type": "string"
           },
           "source_types": {
@@ -29822,6 +30165,9 @@
           "freshness": {
             "type": "string"
           },
+          "literature_protocol": {
+            "type": "object"
+          },
           "max_queries": {
             "type": "integer"
           },
@@ -29847,6 +30193,9 @@
             "type": "string"
           },
           "report_mode": {
+            "type": "string"
+          },
+          "research_mode": {
             "type": "string"
           },
           "source_types": {
@@ -30035,6 +30384,9 @@
           "freshness": {
             "type": "string"
           },
+          "literature_protocol": {
+            "type": "object"
+          },
           "max_queries": {
             "type": "integer"
           },
@@ -30060,6 +30412,9 @@
             "type": "string"
           },
           "report_mode": {
+            "type": "string"
+          },
+          "research_mode": {
             "type": "string"
           },
           "source_types": {
@@ -36787,6 +37142,321 @@
       "permission": "read",
       "replacement": null,
       "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Approve or revoke approval for a swarm session (operator checkpoint before anything runs).",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          },
+          "approvedBy": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "approvedBy"
+        ],
+        "type": "object"
+      },
+      "name": "swarm_approve",
+      "permission": "write",
+      "replacement": null,
+      "risk": "high",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Post a claim/result to the swarm board for cross-review.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "evidenceRefs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "agentId",
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "swarm_claim",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Complete/cancel a dispatched swarm member and account compute spend.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "computeSpendUsd": {
+            "type": "number"
+          },
+          "dispatchId": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "dispatchId"
+        ],
+        "type": "object"
+      },
+      "name": "swarm_complete",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Create a gated research swarm session (roster + frozen concurrency/spend/time envelope). It stays DRAFT and runs nothing until approved and started.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "envelope": {
+            "type": "object"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "rootRunId": {
+            "type": "string"
+          },
+          "roster": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "objective",
+          "roster"
+        ],
+        "type": "object"
+      },
+      "name": "swarm_create",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Record an envelope-constrained Director action: steer | cancel | ask | triage_question | assign_reviewer.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "agentId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "spendUsd": {
+            "type": "number"
+          },
+          "taskId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "action"
+        ],
+        "type": "object"
+      },
+      "name": "swarm_director",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Dispatch an approved roster member if the concurrency/time/spend envelope allows it.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "spendUsd": {
+            "type": "number"
+          },
+          "taskId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "agentId",
+          "objective"
+        ],
+        "type": "object"
+      },
+      "name": "swarm_dispatch",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Read a swarm session with its claims.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "type": "object"
+      },
+      "name": "swarm_get",
+      "permission": "read",
+      "replacement": null,
+      "risk": "low",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Review another member's claim (no self-review) as SUPPORTED/REFUTED/NEEDS_EVIDENCE.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "claimId": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "reviewerAgentId": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "claimId",
+          "reviewerAgentId",
+          "decision"
+        ],
+        "type": "object"
+      },
+      "name": "swarm_review",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Activate an approved swarm session inside its frozen envelope.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "type": "object"
+      },
+      "name": "swarm_start",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Stop or cancel a swarm session; stopped sessions accept no further dispatches.",
+      "effect": "write",
+      "inputSchema": {
+        "properties": {
+          "cancel": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "type": "object"
+      },
+      "name": "swarm_stop",
+      "permission": "write",
+      "replacement": null,
+      "risk": "medium",
       "version": "1.0.0"
     },
     {
