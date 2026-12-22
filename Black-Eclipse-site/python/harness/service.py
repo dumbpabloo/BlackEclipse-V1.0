@@ -157,6 +157,11 @@ class AgenticService:
         except Exception:  # noqa: BLE001 - the research engine must never block boot
             self.evidence_store = None
             log.warning("web research engine unavailable", exc_info=True)
+        # Experiments + gated swarms (OpenResearch borrow plan): additive on the
+        # ONE agent-memory connection; never blocks boot.
+        from .experiments.bootstrap import install_experiments_layer  # noqa: PLC0415
+
+        install_experiments_layer(self)
         # The scraper lane: collect data the vault does not have, by running a
         # generated program whose only way out is the host-mediated page fetch.
         # It reuses the SAME bridge transport and the analysis sandbox â€” it adds

@@ -53,6 +53,7 @@ const ALIASES: Record<string, string> = {
 export function providerLogoId(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const key = raw
+    .replace(/^llm:/i, ' ')
     .toLowerCase()
     .replace(/\([^)]*\)/g, ' ')
     .replace(/[^a-z0-9]+/g, '');

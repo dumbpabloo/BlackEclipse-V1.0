@@ -185,7 +185,7 @@ export function ModelSelector({ state }: { state: ChatModelState }) {
           {state.discovering
             ? <Loader2 size={13} className="shrink-0 animate-spin" />
             : <Layers size={13} className="shrink-0" />}
-          Manage models…
+          Find models… (discover &amp; manage)
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuSub>

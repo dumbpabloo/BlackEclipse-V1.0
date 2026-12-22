@@ -428,6 +428,8 @@ class ResearchEngine:
                 "maxModelCalls": request.maxModelCalls,
                 "maxModelTokens": request.maxModelTokens,
                 "modelRoles": request.modelRoles,
+                "researchMode": request.researchMode,
+                "literatureProtocol": request.literatureProtocol,
                 "brief": brief,
             },
         )
@@ -487,7 +489,13 @@ class ResearchEngine:
 
     async def run(self, request: ResearchRequest) -> EngineResult:
         mandate, plan = await self.create_research(request)
-        return await self.execute_research(mandate, plan)
+        result = await self.execute_research(mandate, plan)
+        if request.researchMode == "lit_review":
+            from .web_lit import apply_lit_review
+
+            await apply_lit_review(self, result, request)
+            result.status.reportReady = result.report is not None
+        return result
 
     async def continue_research(self, research_id: str) -> Optional[EngineResult]:
         if self._store is None:

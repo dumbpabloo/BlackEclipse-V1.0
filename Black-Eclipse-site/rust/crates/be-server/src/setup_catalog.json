@@ -706,7 +706,7 @@
       "id": "opencode-go",
       "name": "OpenCode Go",
       "baseUrl": "https://opencode.ai/inference/go/openai/v1",
-      "model": "kimi-k3",
+      "model": "deepseek-v4.1-flash",
       "envVar": "OPENCODE_GO_API_KEY",
       "keyless": false,
       "local": false,

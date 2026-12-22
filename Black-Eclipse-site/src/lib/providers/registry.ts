@@ -181,7 +181,9 @@ export const PROVIDERS: ProviderDescriptor[] = [
     protocol: "openai",
     authStyle: "bearer",
     baseUrl: "https://opencode.ai/inference/go/openai/v1",
-    model: "kimi-k3",
+    // Default to DeepSeek V4.1 Flash: fast, cheap, and tool-capable. Kimi stays
+    // selectable from the model list; it must not be the default.
+    model: "deepseek-v4.1-flash",
     envVar: "OPENCODE_GO_API_KEY",
     docsUrl: "https://opencode.ai/docs/console/go/",
     modelsUrl: "https://opencode.ai/inference/go/v1/models",

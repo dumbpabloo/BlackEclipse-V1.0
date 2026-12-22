@@ -629,6 +629,18 @@ AUTOMATION_EFFECT_TOOLS: tuple[str, ...] = (
     "bot_create", "bot_update", "bot_enable", "bot_resume",
 )
 
+# OpenResearch-derived experiment/swarm mutations. Non-read so the ONE effect
+# chain gates them; `experiments/authorizers.py` admits them only with a
+# single-use operator approval (kind `experiment_action`) bound to the exact
+# call. Removed from `plan_only`/unknown autonomy like every other write.
+EXPERIMENT_WRITE_TOOLS: tuple[str, ...] = (
+    "experiment_create", "experiment_run", "experiment_run_cancel",
+    "experiment_metric_record", "experiment_view_set", "experiment_report",
+    "swarm_create", "swarm_approve", "swarm_start", "swarm_dispatch",
+    "swarm_complete", "swarm_director", "swarm_claim", "swarm_review",
+    "swarm_stop",
+)
+
 
 def is_automation_effect(name: str) -> bool:
     """Whether a tool name is an autonomous-schedule tool the authorizer admits."""
@@ -828,7 +840,7 @@ def allowed_tools(autonomy: str, declared: tuple[str, ...]) -> tuple[str, ...]:
     unknown          → the read-only subset (fail-closed, same as code_grants)
     """
     if autonomy == "plan_only":
-        banned = set(WRITE_TOOLS) | set(FS_WRITE_TOOLS) | set(EXTERNAL_ACTION_TOOLS) | set(TERMINAL_WRITE_TOOLS) | set(INTEL_WRITE_TOOLS) | set(GIT_WRITE_TOOLS) | set(GIT_EXTERNAL_TOOLS) | set(APP_RUNTIME_WRITE_TOOLS) | set(APP_RUNTIME_K8S_WRITE_TOOLS) | set(BROWSER_EFFECTFUL_TOOLS) | set(COMPUTER_EFFECTFUL_TOOLS) | set(VISION_EXTERNAL_TOOLS) | set(AUTOMATION_EFFECT_TOOLS) | set(ACQUISITION_WRITE_TOOLS) | set(GRAPH_WRITE_TOOLS)
+        banned = set(WRITE_TOOLS) | set(FS_WRITE_TOOLS) | set(EXTERNAL_ACTION_TOOLS) | set(TERMINAL_WRITE_TOOLS) | set(INTEL_WRITE_TOOLS) | set(GIT_WRITE_TOOLS) | set(GIT_EXTERNAL_TOOLS) | set(APP_RUNTIME_WRITE_TOOLS) | set(APP_RUNTIME_K8S_WRITE_TOOLS) | set(BROWSER_EFFECTFUL_TOOLS) | set(COMPUTER_EFFECTFUL_TOOLS) | set(VISION_EXTERNAL_TOOLS) | set(AUTOMATION_EFFECT_TOOLS) | set(ACQUISITION_WRITE_TOOLS) | set(GRAPH_WRITE_TOOLS) | set(EXPERIMENT_WRITE_TOOLS)
     elif autonomy == "edit_verify":
         # Local container/process mutations stay; CLUSTER/INFRA/CLOUD mutations
         # (kubectl apply/delete/scale/exec, helm install/uninstall, terraform
@@ -841,7 +853,7 @@ def allowed_tools(autonomy: str, declared: tuple[str, ...]) -> tuple[str, ...]:
     elif autonomy == "approve_external":
         banned = set()
     else:
-        banned = set(WRITE_TOOLS) | set(FS_WRITE_TOOLS) | set(EXTERNAL_ACTION_TOOLS) | set(TERMINAL_WRITE_TOOLS) | set(INTEL_WRITE_TOOLS) | set(GIT_WRITE_TOOLS) | set(GIT_EXTERNAL_TOOLS) | set(APP_RUNTIME_WRITE_TOOLS) | set(APP_RUNTIME_K8S_WRITE_TOOLS) | set(BROWSER_EFFECTFUL_TOOLS) | set(COMPUTER_EFFECTFUL_TOOLS) | set(VISION_EXTERNAL_TOOLS) | set(AUTOMATION_EFFECT_TOOLS) | set(ACQUISITION_WRITE_TOOLS) | set(GRAPH_WRITE_TOOLS)
+        banned = set(WRITE_TOOLS) | set(FS_WRITE_TOOLS) | set(EXTERNAL_ACTION_TOOLS) | set(TERMINAL_WRITE_TOOLS) | set(INTEL_WRITE_TOOLS) | set(GIT_WRITE_TOOLS) | set(GIT_EXTERNAL_TOOLS) | set(APP_RUNTIME_WRITE_TOOLS) | set(APP_RUNTIME_K8S_WRITE_TOOLS) | set(BROWSER_EFFECTFUL_TOOLS) | set(COMPUTER_EFFECTFUL_TOOLS) | set(VISION_EXTERNAL_TOOLS) | set(AUTOMATION_EFFECT_TOOLS) | set(ACQUISITION_WRITE_TOOLS) | set(GRAPH_WRITE_TOOLS) | set(EXPERIMENT_WRITE_TOOLS)
     return tuple(t for t in declared if t not in banned)
 
 
@@ -935,6 +947,7 @@ __all__ = [
     "INTEL_WRITE_TOOLS",
     "NETWORK_DEFAULT",
     "AUTOMATION_EFFECT_TOOLS",
+    "EXPERIMENT_WRITE_TOOLS",
     "GRAPH_WRITE_TOOLS",
     "SCHEDULING_EFFECT_TOOLS",
     "DATA_COLLECT_TOOLS",
