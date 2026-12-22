@@ -1,8 +1,10 @@
 // ── Feature packs: download, verify, install ────────────────────────────────
 //
-// A packaged Black Eclipse ships the core only. Five Python capabilities
-// (browser, ml, documents, computer, charts) live in optional packs because
-// their wheels are large and most sessions never touch them.
+// A packaged Black Eclipse ships the core only. Four Python capabilities
+// (browser, ml, documents, computer) live in optional packs because
+// their wheels are large and most sessions never touch them. The chart engine
+// libraries (matplotlib, plotly, numpy) are CORE: every chat chart block draws
+// through the Python chart engine, so they must never be split out.
 //
 // Before this module existed, a slim install simply lacked those packages with
 // no way to obtain them — a feature would fail inside a lazily-imported
@@ -58,11 +60,6 @@ export const PACK_INFO: Record<
     label: "Desktop control",
     summary: "UI automation used when a task has to drive the desktop itself.",
     unlocks: ["Desktop actions", "Window control"],
-  },
-  charts: {
-    label: "Advanced charting",
-    summary: "Plotting stack used by generated charts that go beyond the built-in engine.",
-    unlocks: ["Generated charts", "Plot exports"],
   },
 };
 

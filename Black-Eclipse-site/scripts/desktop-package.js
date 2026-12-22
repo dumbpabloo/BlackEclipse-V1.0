@@ -26,6 +26,7 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 const { ensureSeedDatabase } = require("./lib/seed-db");
 const { scrubAppState, assertNoLocalState } = require("./lib/scrub-app-state");
+const { FEATURE_PACKS, CORE_CHART_PACKAGES } = require("./lib/feature-packs");
 
 const ROOT = path.join(__dirname, "..");
 const PAYLOAD = path.join(ROOT, ".desktop-payload");
@@ -91,7 +92,7 @@ function verifyVendoredPython() {
     );
   }
   const probe =
-    "import fastapi, uvicorn, langgraph, langchain_openai, langchain_anthropic, pydantic, mcp, jsonschema";
+    "import fastapi, uvicorn, langgraph, langchain_openai, langchain_anthropic, pydantic, mcp, jsonschema, matplotlib, plotly, numpy";
   const result = spawnSync(bin, ["-c", probe], {
     cwd: APP,
     encoding: "utf8",
@@ -363,13 +364,13 @@ pruneJunk();
 // (`# noqa: PLC0415`), so the harness already runs without it. Moving them out of
 // the core ships a smaller installer and lets onboarding install them later.
 // `comtypes` deliberately stays in core: it is touched during the boot sweep.
-const PACKS = {
-  browser: ["playwright"],
-  ml: ["xgboost", "sklearn", "scipy", "scipy.libs"],
-  documents: ["pymupdf"],
-  computer: ["winsdk"],
-  charts: ["plotly", "matplotlib"],
-};
+// The chart engine packages also stay in core (see `lib/feature-packs.js`).
+const PACKS = FEATURE_PACKS;
+for (const pkg of CORE_CHART_PACKAGES) {
+  if (Object.values(PACKS).some((packages) => packages.includes(pkg))) {
+    fail(`core chart package "${pkg}" cannot be moved into an optional feature pack`);
+  }
+}
 
 function buildPacks() {
   const sitePackages = sitePackagesDir(APP);
@@ -491,6 +492,19 @@ function buildPacks() {
 }
 
 buildPacks();
+// The slim installer must still be able to draw chat charts: assert the chart
+// stack survived the pack split instead of trusting the pack table.
+{
+  const sitePackages = sitePackagesDir(APP);
+  const missing = CORE_CHART_PACKAGES.filter((pkg) => !fs.existsSync(path.join(sitePackages, pkg)));
+  if (missing.length) {
+    fail(
+      `core Python install is missing chart engine packages after pack split: ${missing.join(", ")}. ` +
+        `Every chat chart would fail with CHART_RENDER_UNAVAILABLE.`,
+    );
+  }
+  console.log(`  verified: core chart stack present (${CORE_CHART_PACKAGES.join(", ")})`);
+}
 
 // Runtime state written by a local test run must never ship: logs contain local
 // paths, and the prefs file is per-machine.

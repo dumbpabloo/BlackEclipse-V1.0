@@ -260,11 +260,6 @@ fn pack_info(name: &str) -> (&'static str, &'static str, Vec<&'static str>) {
             "UI automation used when a task has to drive the desktop itself.",
             vec!["Desktop actions", "Window control"],
         ),
-        "charts" => (
-            "Advanced charting",
-            "Plotting stack used by generated charts that go beyond the built-in engine.",
-            vec!["Generated charts", "Plot exports"],
-        ),
         _ => ("", "Optional capability pack.", Vec::new()),
     }
 }
