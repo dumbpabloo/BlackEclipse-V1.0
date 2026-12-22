@@ -1,0 +1,3433 @@
+{
+  "status": "OK",
+  "op": "schema",
+  "blocks": [
+    {
+      "type": "markdown",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "markdown",
+          "required": true,
+          "kind": "string"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "text",
+          "required": true,
+          "kind": "string"
+        },
+        {
+          "name": "level",
+          "required": false,
+          "kind": "number"
+        }
+      ]
+    },
+    {
+      "type": "callout",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "tone",
+          "required": false,
+          "kind": "enum(info|note|success|warning|danger)"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "markdown",
+          "required": true,
+          "kind": "string"
+        }
+      ]
+    },
+    {
+      "type": "key_value",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "items",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "value",
+            "hint"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "value",
+              "required": true,
+              "kind": "union"
+            },
+            {
+              "name": "hint",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "details",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "summary",
+          "required": true,
+          "kind": "string"
+        },
+        {
+          "name": "markdown",
+          "required": true,
+          "kind": "string"
+        },
+        {
+          "name": "open",
+          "required": false,
+          "kind": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "metric_grid",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "source",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "asOf",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "columns",
+          "required": false,
+          "kind": "number"
+        },
+        {
+          "name": "metrics",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "value",
+            "unit",
+            "prefix",
+            "delta",
+            "deltaTone",
+            "hint",
+            "unavailable",
+            "provenance"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "value",
+              "required": true,
+              "kind": "union"
+            },
+            {
+              "name": "unit",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "prefix",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "delta",
+              "required": false,
+              "kind": "union"
+            },
+            {
+              "name": "deltaTone",
+              "required": false,
+              "kind": "enum(up|down|flat|neutral)"
+            },
+            {
+              "name": "hint",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "unavailable",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "provenance",
+              "required": false,
+              "kind": "object"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "data_table",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "caption",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "source",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "asOf",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "columns",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "key",
+            "label",
+            "align",
+            "hint"
+          ],
+          "itemDetail": [
+            {
+              "name": "key",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "align",
+              "required": false,
+              "kind": "enum(left|center|right)"
+            },
+            {
+              "name": "hint",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        },
+        {
+          "name": "rows",
+          "required": true,
+          "kind": "record[]",
+          "itemFields": []
+        },
+        {
+          "name": "filterable",
+          "required": false,
+          "kind": "boolean"
+        },
+        {
+          "name": "sortable",
+          "required": false,
+          "kind": "boolean"
+        },
+        {
+          "name": "pageSize",
+          "required": false,
+          "kind": "number"
+        }
+      ]
+    },
+    {
+      "type": "chart",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "chartType",
+          "required": false,
+          "kind": "enum(auto|line|area|bar|stacked_bar|grouped_bar|pie|scatter|bubble|histogram|heatmap|treemap|sunburst|funnel|gauge|radar|waterfall|candlestick|ohlc|regression|donut|stackedBar|scene|preset)"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "source",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "asOf",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "unit",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "currency",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "xLabel",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "yLabel",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "categories",
+          "required": false,
+          "kind": "union[]",
+          "itemFields": []
+        },
+        {
+          "name": "series",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "name",
+            "data",
+            "color",
+            "weight",
+            "band"
+          ],
+          "itemDetail": [
+            {
+              "name": "name",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "data",
+              "required": true,
+              "kind": "union[]",
+              "itemFields": []
+            },
+            {
+              "name": "color",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "weight",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "band",
+              "required": false,
+              "kind": "object"
+            }
+          ]
+        },
+        {
+          "name": "dataSource",
+          "required": false,
+          "kind": "object"
+        },
+        {
+          "name": "quant",
+          "required": false,
+          "kind": "object"
+        },
+        {
+          "name": "ml",
+          "required": false,
+          "kind": "object"
+        },
+        {
+          "name": "panels",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "title",
+            "xLabel",
+            "yLabel",
+            "marks",
+            "valueFormat",
+            "logScale",
+            "height"
+          ],
+          "itemDetail": [
+            {
+              "name": "title",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "xLabel",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "yLabel",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "marks",
+              "required": true,
+              "kind": "object[]",
+              "itemFields": [
+                "type",
+                "name",
+                "dataSource",
+                "y",
+                "data",
+                "x",
+                "values",
+                "lower",
+                "upper",
+                "sizes",
+                "z",
+                "parents",
+                "colors",
+                "sources",
+                "targets",
+                "weights",
+                "matrix",
+                "labels",
+                "rowLabels",
+                "colLabels",
+                "color",
+                "alpha",
+                "width",
+                "style",
+                "fill",
+                "label",
+                "yAxis",
+                "stack",
+                "bins"
+              ],
+              "itemDetail": [
+                {
+                  "name": "type",
+                  "required": false,
+                  "kind": "enum(line|area|bar|scatter|band|rule|label|box|violin|histogram|errorbar|heatmap|pie|donut|candlestick|waterfall|ridge|stem|treemap|sunburst|funnel|sankey|scatter3d|surface|regression|icicle|funnelarea|venn|density|ecdf|histogram2d|contour|hexbin|splom|parcoords|gantt|streamgraph|image|isosurface|volume|choropleth|scattergeo|densitymap|quiver|barpolar|parcats|chord|network|carpet|ternary|mesh3d|kpi)"
+                },
+                {
+                  "name": "name",
+                  "required": false,
+                  "kind": "string"
+                },
+                {
+                  "name": "dataSource",
+                  "required": false,
+                  "kind": "object"
+                },
+                {
+                  "name": "y",
+                  "required": false,
+                  "kind": "union[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "data",
+                  "required": false,
+                  "kind": "union[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "x",
+                  "required": false,
+                  "kind": "union[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "values",
+                  "required": false,
+                  "kind": "number[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "lower",
+                  "required": false,
+                  "kind": "number[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "upper",
+                  "required": false,
+                  "kind": "number[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "sizes",
+                  "required": false,
+                  "kind": "number[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "z",
+                  "required": false,
+                  "kind": "number[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "parents",
+                  "required": false,
+                  "kind": "string[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "colors",
+                  "required": false,
+                  "kind": "string[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "sources",
+                  "required": false,
+                  "kind": "number[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "targets",
+                  "required": false,
+                  "kind": "number[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "weights",
+                  "required": false,
+                  "kind": "number[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "matrix",
+                  "required": false,
+                  "kind": "number[][]",
+                  "itemFields": []
+                },
+                {
+                  "name": "labels",
+                  "required": false,
+                  "kind": "string[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "rowLabels",
+                  "required": false,
+                  "kind": "string[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "colLabels",
+                  "required": false,
+                  "kind": "string[]",
+                  "itemFields": []
+                },
+                {
+                  "name": "color",
+                  "required": false,
+                  "kind": "string"
+                },
+                {
+                  "name": "alpha",
+                  "required": false,
+                  "kind": "number"
+                },
+                {
+                  "name": "width",
+                  "required": false,
+                  "kind": "number"
+                },
+                {
+                  "name": "style",
+                  "required": false,
+                  "kind": "enum(solid|dashed|dotted)"
+                },
+                {
+                  "name": "fill",
+                  "required": false,
+                  "kind": "boolean"
+                },
+                {
+                  "name": "label",
+                  "required": false,
+                  "kind": "string"
+                },
+                {
+                  "name": "yAxis",
+                  "required": false,
+                  "kind": "enum(left|right)"
+                },
+                {
+                  "name": "stack",
+                  "required": false,
+                  "kind": "string"
+                },
+                {
+                  "name": "bins",
+                  "required": false,
+                  "kind": "number"
+                }
+              ]
+            },
+            {
+              "name": "valueFormat",
+              "required": false,
+              "kind": "enum(percent|currency|compact|r|number)"
+            },
+            {
+              "name": "logScale",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "height",
+              "required": false,
+              "kind": "number"
+            }
+          ]
+        },
+        {
+          "name": "preset",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "legend",
+          "required": false,
+          "kind": "boolean"
+        },
+        {
+          "name": "zoom",
+          "required": false,
+          "kind": "boolean"
+        },
+        {
+          "name": "smooth",
+          "required": false,
+          "kind": "boolean"
+        },
+        {
+          "name": "stacked",
+          "required": false,
+          "kind": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "diagram",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "diagramType",
+          "required": false,
+          "kind": "enum(flowchart|dependency|state)"
+        },
+        {
+          "name": "direction",
+          "required": false,
+          "kind": "enum(TB|LR)"
+        },
+        {
+          "name": "nodes",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "id",
+            "label",
+            "tone",
+            "group"
+          ],
+          "itemDetail": [
+            {
+              "name": "id",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "group",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        },
+        {
+          "name": "edges",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "from",
+            "to",
+            "label",
+            "tone",
+            "dashed"
+          ],
+          "itemDetail": [
+            {
+              "name": "from",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "to",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "label",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "dashed",
+              "required": false,
+              "kind": "boolean"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "timeline",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "events",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "time",
+            "title",
+            "description",
+            "tone"
+          ],
+          "itemDetail": [
+            {
+              "name": "time",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "title",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "description",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "citations",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "sources",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "title",
+            "url",
+            "source",
+            "snippet",
+            "retrievedAt",
+            "publishedAt"
+          ],
+          "itemDetail": [
+            {
+              "name": "title",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "url",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "source",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "snippet",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "retrievedAt",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "publishedAt",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "tabs",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "tabs",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "blocks"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "blocks",
+              "required": true,
+              "kind": "unknown[]",
+              "itemFields": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "financial_chart",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "symbol",
+          "required": true,
+          "kind": "string"
+        },
+        {
+          "name": "market",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "timeframe",
+          "required": false,
+          "kind": "enum(1m|3m|5m|15m|30m|1H|2H|4H|1D|1W|1M)"
+        },
+        {
+          "name": "chartType",
+          "required": false,
+          "kind": "enum(candlestick|ohlc|line|area|baseline|heikin-ashi|histogram)"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "source",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "asOf",
+          "required": false,
+          "kind": "string"
+        }
+      ]
+    },
+    {
+      "type": "mermaid",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "diagram",
+          "required": true,
+          "kind": "string"
+        }
+      ]
+    },
+    {
+      "type": "controls",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "controls",
+          "required": true,
+          "kind": "union[]",
+          "itemFields": []
+        },
+        {
+          "name": "submitLabel",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "promptTemplate",
+          "required": false,
+          "kind": "string"
+        }
+      ]
+    },
+    {
+      "type": "stepper",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "steps",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "title",
+            "description",
+            "status",
+            "hint"
+          ],
+          "itemDetail": [
+            {
+              "name": "title",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "description",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "status",
+              "required": false,
+              "kind": "enum(pending|active|done|error)"
+            },
+            {
+              "name": "hint",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "infographic",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "columns",
+          "required": false,
+          "kind": "number"
+        },
+        {
+          "name": "cards",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "icon",
+            "label",
+            "value",
+            "unit",
+            "description",
+            "tone",
+            "unavailable"
+          ],
+          "itemDetail": [
+            {
+              "name": "icon",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "value",
+              "required": false,
+              "kind": "union"
+            },
+            {
+              "name": "unit",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "description",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "unavailable",
+              "required": false,
+              "kind": "boolean"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "workflow",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "summary",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "layout",
+          "required": false,
+          "kind": "enum(vertical|horizontal|auto)"
+        },
+        {
+          "name": "stages",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "id",
+            "icon",
+            "title",
+            "description",
+            "detail",
+            "tone",
+            "status",
+            "inputs",
+            "outputs"
+          ],
+          "itemDetail": [
+            {
+              "name": "id",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "icon",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "title",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "description",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "detail",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "status",
+              "required": false,
+              "kind": "enum(pending|active|done|error)"
+            },
+            {
+              "name": "inputs",
+              "required": false,
+              "kind": "string[]",
+              "itemFields": []
+            },
+            {
+              "name": "outputs",
+              "required": false,
+              "kind": "string[]",
+              "itemFields": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "flow",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "direction",
+          "required": false,
+          "kind": "enum(LR|TB)"
+        },
+        {
+          "name": "steps",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "id",
+            "label",
+            "description",
+            "icon",
+            "tone",
+            "paths"
+          ],
+          "itemDetail": [
+            {
+              "name": "id",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "description",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "icon",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "paths",
+              "required": false,
+              "kind": "object[]",
+              "itemFields": [
+                "id",
+                "label",
+                "description",
+                "icon",
+                "tone",
+                "status"
+              ],
+              "itemDetail": [
+                {
+                  "name": "id",
+                  "required": false,
+                  "kind": "string"
+                },
+                {
+                  "name": "label",
+                  "required": true,
+                  "kind": "string"
+                },
+                {
+                  "name": "description",
+                  "required": false,
+                  "kind": "string"
+                },
+                {
+                  "name": "icon",
+                  "required": false,
+                  "kind": "string"
+                },
+                {
+                  "name": "tone",
+                  "required": false,
+                  "kind": "enum(neutral|info|success|warning|danger)"
+                },
+                {
+                  "name": "status",
+                  "required": false,
+                  "kind": "enum(pending|active|done|error)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "report",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "summary",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "sections",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "heading",
+            "markdown",
+            "tone",
+            "blocks"
+          ],
+          "itemDetail": [
+            {
+              "name": "heading",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "markdown",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "blocks",
+              "required": false,
+              "kind": "unknown[]",
+              "itemFields": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "node_graph",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "direction",
+          "required": false,
+          "kind": "enum(TB|LR)"
+        },
+        {
+          "name": "height",
+          "required": false,
+          "kind": "number"
+        },
+        {
+          "name": "nodes",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "id",
+            "label",
+            "tone",
+            "group",
+            "detail"
+          ],
+          "itemDetail": [
+            {
+              "name": "id",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "group",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "detail",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        },
+        {
+          "name": "edges",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "from",
+            "to",
+            "label",
+            "tone",
+            "dashed"
+          ],
+          "itemDetail": [
+            {
+              "name": "from",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "to",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "label",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "dashed",
+              "required": false,
+              "kind": "boolean"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "action_group",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "actions",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "id",
+            "label",
+            "description",
+            "icon",
+            "tone",
+            "prompt"
+          ],
+          "itemDetail": [
+            {
+              "name": "id",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "description",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "icon",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "prompt",
+              "required": true,
+              "kind": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "artifact",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "artifacts",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "artifactId",
+            "name",
+            "description",
+            "category",
+            "mimeType",
+            "sizeBytes",
+            "version",
+            "url"
+          ],
+          "itemDetail": [
+            {
+              "name": "artifactId",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "name",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "description",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "category",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "mimeType",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "sizeBytes",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "version",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "url",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "gallery",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "caption",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "source",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "columns",
+          "required": false,
+          "kind": "number"
+        },
+        {
+          "name": "images",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "url",
+            "thumbnailUrl",
+            "alt",
+            "title",
+            "caption",
+            "sourceUrl",
+            "sourceDomain",
+            "width",
+            "height",
+            "attribution"
+          ],
+          "itemDetail": [
+            {
+              "name": "url",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "thumbnailUrl",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "alt",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "title",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "caption",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "sourceUrl",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "sourceDomain",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "width",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "height",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "attribution",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "learning_map",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "goal",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "startLevel",
+          "required": false,
+          "kind": "enum(beginner|intermediate|advanced|unspecified)"
+        },
+        {
+          "name": "targetCompetency",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "pathId",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "nodes",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "id",
+            "label",
+            "level",
+            "group",
+            "detail",
+            "objectives",
+            "requires",
+            "resourceIds",
+            "exercises",
+            "project",
+            "assessment",
+            "milestone",
+            "estimatedHours",
+            "status"
+          ],
+          "itemDetail": [
+            {
+              "name": "id",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "level",
+              "required": false,
+              "kind": "enum(beginner|intermediate|advanced|unspecified)"
+            },
+            {
+              "name": "group",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "detail",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "objectives",
+              "required": false,
+              "kind": "string[]",
+              "itemFields": []
+            },
+            {
+              "name": "requires",
+              "required": false,
+              "kind": "string[]",
+              "itemFields": []
+            },
+            {
+              "name": "resourceIds",
+              "required": false,
+              "kind": "string[]",
+              "itemFields": []
+            },
+            {
+              "name": "exercises",
+              "required": false,
+              "kind": "string[]",
+              "itemFields": []
+            },
+            {
+              "name": "project",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "assessment",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "milestone",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "estimatedHours",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "status",
+              "required": false,
+              "kind": "enum(pending|in_progress|completed|skipped)"
+            }
+          ]
+        },
+        {
+          "name": "resources",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "resourceId",
+            "title",
+            "url",
+            "type",
+            "author",
+            "durationSeconds",
+            "thumbnail",
+            "cost",
+            "reason"
+          ],
+          "itemDetail": [
+            {
+              "name": "resourceId",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "title",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "url",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "type",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "author",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "durationSeconds",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "thumbnail",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "cost",
+              "required": false,
+              "kind": "enum(free|paid|unknown)"
+            },
+            {
+              "name": "reason",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        },
+        {
+          "name": "issues",
+          "required": false,
+          "kind": "string[]",
+          "itemFields": []
+        }
+      ]
+    },
+    {
+      "type": "stat_hero",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "source",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "asOf",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "caption",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "unavailable",
+          "required": false,
+          "kind": "boolean"
+        },
+        {
+          "name": "stats",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "value",
+            "unit",
+            "prefix",
+            "delta",
+            "deltaTone",
+            "icon",
+            "hint",
+            "unavailable",
+            "provenance"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "value",
+              "required": true,
+              "kind": "union"
+            },
+            {
+              "name": "unit",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "prefix",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "delta",
+              "required": false,
+              "kind": "union"
+            },
+            {
+              "name": "deltaTone",
+              "required": false,
+              "kind": "enum(up|down|flat|neutral)"
+            },
+            {
+              "name": "icon",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "hint",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "unavailable",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "provenance",
+              "required": false,
+              "kind": "object"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "gauge",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "caption",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "unavailable",
+          "required": false,
+          "kind": "boolean"
+        },
+        {
+          "name": "gauges",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "value",
+            "max",
+            "unit",
+            "tone",
+            "hint"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "value",
+              "required": true,
+              "kind": "number"
+            },
+            {
+              "name": "max",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "unit",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "hint",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "comparison_grid",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "caption",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "unavailable",
+          "required": false,
+          "kind": "boolean"
+        },
+        {
+          "name": "columns",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "highlight"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "highlight",
+              "required": false,
+              "kind": "boolean"
+            }
+          ]
+        },
+        {
+          "name": "rows",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "values",
+            "hint"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "values",
+              "required": true,
+              "kind": "union[]",
+              "itemFields": []
+            },
+            {
+              "name": "hint",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ranked_list",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "valueLabel",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "caption",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "unavailable",
+          "required": false,
+          "kind": "boolean"
+        },
+        {
+          "name": "items",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "value",
+            "display",
+            "unit",
+            "icon",
+            "tone"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "value",
+              "required": true,
+              "kind": "number"
+            },
+            {
+              "name": "display",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "unit",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "icon",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "badge_row",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "caption",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "unavailable",
+          "required": false,
+          "kind": "boolean"
+        },
+        {
+          "name": "badges",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "tone",
+            "icon"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "icon",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "carousel",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "slides",
+          "required": true,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "title",
+            "blocks"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "title",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "blocks",
+              "required": true,
+              "kind": "unknown[]",
+              "itemFields": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "simulation",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "preset",
+          "required": false,
+          "kind": "enum(risk_reward)"
+        },
+        {
+          "name": "inputs",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "id",
+            "label",
+            "kind",
+            "value",
+            "min",
+            "max",
+            "step",
+            "options"
+          ],
+          "itemDetail": [
+            {
+              "name": "id",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "kind",
+              "required": false,
+              "kind": "enum(number|select|toggle)"
+            },
+            {
+              "name": "value",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "min",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "max",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "step",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "options",
+              "required": false,
+              "kind": "object[]",
+              "itemFields": [
+                "value",
+                "label"
+              ],
+              "itemDetail": [
+                {
+                  "name": "value",
+                  "required": true,
+                  "kind": "string"
+                },
+                {
+                  "name": "label",
+                  "required": true,
+                  "kind": "string"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "outputs",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "id",
+            "label",
+            "expression",
+            "unit",
+            "precision",
+            "format",
+            "tone"
+          ],
+          "itemDetail": [
+            {
+              "name": "id",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "expression",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "unit",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "precision",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "format",
+              "required": false,
+              "kind": "enum(number|currency|percent)"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            }
+          ]
+        },
+        {
+          "name": "disclaimer",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "caption",
+          "required": false,
+          "kind": "string"
+        }
+      ]
+    },
+    {
+      "type": "layout",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "layout",
+          "required": false,
+          "kind": "enum(box|row|column|grid)"
+        },
+        {
+          "name": "columns",
+          "required": false,
+          "kind": "number"
+        },
+        {
+          "name": "gap",
+          "required": false,
+          "kind": "enum(none|xs|sm|md|lg|xl)"
+        },
+        {
+          "name": "pad",
+          "required": false,
+          "kind": "enum(none|xs|sm|md|lg|xl)"
+        },
+        {
+          "name": "radius",
+          "required": false,
+          "kind": "enum(none|sm|md|lg|xl)"
+        },
+        {
+          "name": "align",
+          "required": false,
+          "kind": "enum(start|center|end|stretch)"
+        },
+        {
+          "name": "wrap",
+          "required": false,
+          "kind": "boolean"
+        },
+        {
+          "name": "tone",
+          "required": false,
+          "kind": "enum(neutral|info|success|warning|danger)"
+        },
+        {
+          "name": "blocks",
+          "required": false,
+          "kind": "unknown[]",
+          "itemFields": []
+        }
+      ]
+    },
+    {
+      "type": "divider",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "label",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "tone",
+          "required": false,
+          "kind": "enum(neutral|info|success|warning|danger)"
+        }
+      ]
+    },
+    {
+      "type": "inputs",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "vars",
+          "required": false,
+          "kind": "string[]",
+          "itemFields": []
+        }
+      ]
+    },
+    {
+      "type": "anatomy",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "fig",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "hint",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "readout",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "caption",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "width",
+          "required": false,
+          "kind": "number"
+        },
+        {
+          "name": "height",
+          "required": false,
+          "kind": "number"
+        },
+        {
+          "name": "azimuth",
+          "required": false,
+          "kind": "number"
+        },
+        {
+          "name": "elevation",
+          "required": false,
+          "kind": "number"
+        },
+        {
+          "name": "parts",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "id",
+            "kind",
+            "x",
+            "y",
+            "z",
+            "w",
+            "d",
+            "radius",
+            "radiusTop",
+            "points",
+            "profile",
+            "smooth",
+            "height",
+            "corner",
+            "tone",
+            "lit",
+            "halo",
+            "label",
+            "groove",
+            "screws",
+            "knurl",
+            "knurlCount",
+            "ticks"
+          ],
+          "itemDetail": [
+            {
+              "name": "id",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "kind",
+              "required": false,
+              "kind": "enum(slab|prism|cylinder|disc|knob|lathe|cone|sphere)"
+            },
+            {
+              "name": "x",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "y",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "z",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "w",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "d",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "radius",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "radiusTop",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "points",
+              "required": false,
+              "kind": "tuple[]",
+              "itemFields": []
+            },
+            {
+              "name": "profile",
+              "required": false,
+              "kind": "tuple[]",
+              "itemFields": []
+            },
+            {
+              "name": "smooth",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "height",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "corner",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "lit",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "halo",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "label",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "groove",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "screws",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "knurl",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "knurlCount",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "ticks",
+              "required": false,
+              "kind": "union"
+            }
+          ]
+        },
+        {
+          "name": "wires",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "from",
+            "to",
+            "via",
+            "tone",
+            "dotted",
+            "dashed",
+            "flow",
+            "label"
+          ],
+          "itemDetail": [
+            {
+              "name": "from",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "to",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "via",
+              "required": false,
+              "kind": "number[][]",
+              "itemFields": []
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "dotted",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "dashed",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "flow",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "label",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        },
+        {
+          "name": "legend",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "mark"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "mark",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        },
+        {
+          "name": "stages",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "note",
+            "readout",
+            "lit"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "note",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "readout",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "lit",
+              "required": false,
+              "kind": "union"
+            }
+          ]
+        },
+        {
+          "name": "animate",
+          "required": false,
+          "kind": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "model3d",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "fig",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "hint",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "readout",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "caption",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "width",
+          "required": false,
+          "kind": "number"
+        },
+        {
+          "name": "height",
+          "required": false,
+          "kind": "number"
+        },
+        {
+          "name": "camera",
+          "required": false,
+          "kind": "object"
+        },
+        {
+          "name": "ground",
+          "required": false,
+          "kind": "boolean"
+        },
+        {
+          "name": "parts",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "id",
+            "parent",
+            "kind",
+            "recipe",
+            "w",
+            "d",
+            "h",
+            "radius",
+            "radiusTop",
+            "tube",
+            "points",
+            "profile",
+            "path",
+            "closed",
+            "teeth",
+            "toothDepth",
+            "position",
+            "rotation",
+            "scale",
+            "material",
+            "tone",
+            "opacity",
+            "lit",
+            "label",
+            "params"
+          ],
+          "itemDetail": [
+            {
+              "name": "id",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "parent",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "kind",
+              "required": false,
+              "kind": "enum(box|cylinder|cone|sphere|torus|lathe|extrude|tube|gear)"
+            },
+            {
+              "name": "recipe",
+              "required": false,
+              "kind": "enum(motor|gearbox|pump|valve|gauge|tank|bearing|gear|pulley|belt-drive|frame|bracket|fan|heat-exchanger|pcb|lever|spring)"
+            },
+            {
+              "name": "w",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "d",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "h",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "radius",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "radiusTop",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "tube",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "points",
+              "required": false,
+              "kind": "tuple[]",
+              "itemFields": []
+            },
+            {
+              "name": "profile",
+              "required": false,
+              "kind": "tuple[]",
+              "itemFields": []
+            },
+            {
+              "name": "path",
+              "required": false,
+              "kind": "tuple[]",
+              "itemFields": []
+            },
+            {
+              "name": "closed",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "teeth",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "toothDepth",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "position",
+              "required": false,
+              "kind": "tuple"
+            },
+            {
+              "name": "rotation",
+              "required": false,
+              "kind": "tuple"
+            },
+            {
+              "name": "scale",
+              "required": false,
+              "kind": "tuple"
+            },
+            {
+              "name": "material",
+              "required": false,
+              "kind": "enum(metal|paint|rubber|glass|plastic|emissive)"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "opacity",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "lit",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "label",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "params",
+              "required": false,
+              "kind": "record"
+            }
+          ]
+        },
+        {
+          "name": "wires",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "from",
+            "to",
+            "tone",
+            "dashed",
+            "dotted",
+            "label"
+          ],
+          "itemDetail": [
+            {
+              "name": "from",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "to",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "tone",
+              "required": false,
+              "kind": "enum(neutral|info|success|warning|danger)"
+            },
+            {
+              "name": "dashed",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "dotted",
+              "required": false,
+              "kind": "boolean"
+            },
+            {
+              "name": "label",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        },
+        {
+          "name": "legend",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "mark"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "mark",
+              "required": false,
+              "kind": "string"
+            }
+          ]
+        },
+        {
+          "name": "stages",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "label",
+            "note",
+            "readout",
+            "lit"
+          ],
+          "itemDetail": [
+            {
+              "name": "label",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "note",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "readout",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "lit",
+              "required": false,
+              "kind": "union"
+            }
+          ]
+        },
+        {
+          "name": "animate",
+          "required": false,
+          "kind": "boolean"
+        }
+      ]
+    },
+    {
+      "type": "interactive",
+      "fields": [
+        {
+          "name": "id",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "caption",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "height",
+          "required": false,
+          "kind": "number"
+        },
+        {
+          "name": "html",
+          "required": true,
+          "kind": "string"
+        },
+        {
+          "name": "css",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "js",
+          "required": false,
+          "kind": "string"
+        },
+        {
+          "name": "dataset",
+          "required": false,
+          "kind": "object"
+        },
+        {
+          "name": "data",
+          "required": false,
+          "kind": "record"
+        },
+        {
+          "name": "provenance",
+          "required": false,
+          "kind": "enum(illustrative|user-provided)"
+        }
+      ]
+    }
+  ],
+  "iconKeys": [
+    "trend-up",
+    "trend-down",
+    "chart",
+    "allocation",
+    "activity",
+    "target",
+    "gauge",
+    "risk",
+    "wallet",
+    "coins",
+    "dollar",
+    "percent",
+    "research",
+    "brain",
+    "database",
+    "globe",
+    "calendar",
+    "clock",
+    "history",
+    "document",
+    "check",
+    "warning",
+    "info",
+    "sparkles",
+    "zap",
+    "search",
+    "layers",
+    "network",
+    "workflow",
+    "brain-circuit",
+    "combined-chart",
+    "radio",
+    "cpu",
+    "server",
+    "gears",
+    "briefcase",
+    "market",
+    "agent",
+    "version-control",
+    "list",
+    "rocket",
+    "pin"
+  ]
+}
