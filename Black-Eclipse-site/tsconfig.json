@@ -17,11 +17,6 @@
     "isolatedModules": true,
     "jsx": "preserve",
     "incremental": true,
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ],
     "paths": {
       "@/*": [
         "./src/*"
@@ -30,13 +25,7 @@
   },
   "include": [
     "**/*.ts",
-    "**/*.tsx",
-    ".next-dev/types/**/*.ts",
-    ".next-live-dev/types/**/*.ts",
-    ".next-live-stable/types/**/*.ts",
-    ".next/types/**/*.ts",
-    "next-env.d.ts",
-    ".next-charts/types/**/*.ts"
+    "**/*.tsx"
   ],
   "exclude": [
     "node_modules",
@@ -44,6 +33,9 @@
     ".tmp-tests",
     ".black-eclipse",
     "python/vendor",
-    "scripts/vendor"
+    "scripts/vendor",
+    "dist",
+    "dist-spa",
+    ".desktop-payload"
   ]
 }
