@@ -223,7 +223,7 @@ const personalPathPattern = String.raw`([A-Za-z]:[\\/]{1,2}Users[\\/]{1,2}|/User
 // Obvious fixtures/placeholders are not leaks. `msi` is matched
 // case-sensitively so a test fixture does not hide a real uppercase user path.
 const placeholderUser =
-  /[\\/]{1,2}Users[\\/]{1,2}(me|x|msi|user|username|Public|test|example)(?![A-Za-z0-9._-])/;
+  /[\\/]{1,2}Users[\\/]{1,2}(me|x|msi|user|username|Public|test|example|demo|[.…]+)(?![A-Za-z0-9._-])/;
 const personalPathHits = [
   ...new Set(
     safeGit(["grep", "-I", "-n", "-E", personalPathPattern, "--", "."])
@@ -239,7 +239,7 @@ const personalPathHits = [
 ];
 
 if (personalPathHits.length > 0) {
-  warn(
+  fail(
     `tracked file(s) contain an absolute home-directory path: ${personalPathHits.join(", ")}`,
     "Replace with a relative path or <user> placeholder, or scrub it in the public history."
   );
