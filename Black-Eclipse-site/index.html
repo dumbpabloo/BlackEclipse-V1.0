@@ -37,6 +37,102 @@
     </script>
   </head>
   <body>
+    <!-- Painted by the HTML before the entry module downloads/compiles, so the
+         handoff from the native shell splash is continuous instead of a blank
+         dark frame. Removed by src/spa/main.tsx once React commits. -->
+    <style>
+      #be-boot {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483000;
+        display: grid;
+        place-items: center;
+        padding: 64px 32px 32px;
+        background: #0a0b0b;
+        color: #fafafa;
+        font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        transition: opacity 160ms ease;
+      }
+      #be-boot.be-boot-done { opacity: 0; pointer-events: none; }
+      .be-boot-card {
+        width: min(420px, 100%);
+        padding: 32px 32px 24px;
+        text-align: center;
+      }
+      .be-boot-mark {
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 16px;
+        position: relative;
+      }
+      .be-boot-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: conic-gradient(from 210deg, #b4ff42, #34d399, transparent 72%);
+        -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+        mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+        animation: be-boot-spin 2.4s linear infinite;
+      }
+      .be-boot-core {
+        position: absolute;
+        inset: 18px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 34% 30%, #34363b, #1a1b1e 72%);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 0 22px rgba(180, 255, 66, 0.14);
+      }
+      .be-boot-title {
+        font-size: 18px;
+        font-weight: 500;
+        letter-spacing: -0.005em;
+        margin: 0 0 8px;
+      }
+      .be-boot-phase {
+        font-size: 13px;
+        line-height: 20px;
+        color: rgba(250, 250, 250, 0.55);
+        margin: 0 0 20px;
+      }
+      .be-boot-track {
+        height: 3px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.07);
+        overflow: hidden;
+        position: relative;
+      }
+      .be-boot-bar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+        width: 34%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, transparent, #b4ff42, transparent);
+        animation: be-boot-slide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      @keyframes be-boot-spin { to { transform: rotate(360deg); } }
+      @keyframes be-boot-slide {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(320%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .be-boot-ring, .be-boot-bar { animation-duration: 4s; }
+      }
+    </style>
+    <div id="be-boot" role="status" aria-label="Starting Black Eclipse">
+      <div class="be-boot-card">
+        <div class="be-boot-mark" aria-hidden="true">
+          <span class="be-boot-ring"></span>
+          <span class="be-boot-core"></span>
+        </div>
+        <div class="be-boot-title">Black Eclipse</div>
+        <div class="be-boot-phase">Starting Eclipse…</div>
+        <div class="be-boot-track" aria-hidden="true"><span class="be-boot-bar"></span></div>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/spa/main.tsx"></script>
   </body>

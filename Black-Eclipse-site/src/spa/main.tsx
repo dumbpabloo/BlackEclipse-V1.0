@@ -10,8 +10,39 @@ if (!container) {
   throw new Error('Root element #root not found');
 }
 
-createRoot(container).render(
+const root = createRoot(container);
+root.render(
   <React.StrictMode>
     <SpaApp />
   </React.StrictMode>,
 );
+
+// Fade out the inline boot screen (`index.html`) once the SPA has decided which
+// first screen to render, so the native splash -> boot screen -> app handoff is
+// seamless (and never reveals the setup placeholder while the state loads).
+const boot = document.getElementById('be-boot');
+if (boot) {
+  let dismissed = false;
+  const dismiss = () => {
+    if (dismissed) return;
+    dismissed = true;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        boot.classList.add('be-boot-done');
+        let removed = false;
+        const remove = () => {
+          if (removed) return;
+          removed = true;
+          boot.remove();
+        };
+        boot.addEventListener('transitionend', remove, { once: true });
+        setTimeout(remove, 400);
+      });
+    });
+  };
+  if (document.documentElement.dataset.beAppReady === '1') {
+    dismiss();
+  } else {
+    window.addEventListener('be:app-ready', dismiss, { once: true });
+  }
+}

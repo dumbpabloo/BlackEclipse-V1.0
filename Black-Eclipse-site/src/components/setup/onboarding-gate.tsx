@@ -1,8 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "@/lib/compat/next-dynamic";
 import type { SetupState } from "./types";
-import { OnboardingShell } from "./onboarding-shell";
+import { fetchSetupState } from "@/lib/setup/client";
+
+// The wizard is only rendered on a genuinely new install (or forced via
+// `?setup=1`). Loading it eagerly pulled `OnboardingShell` → `use-dashboards`
+// → `dashboard/registry` → every dashboard widget + ECharts (~4 MB of source)
+// into the main entry chunk, so every normal launch parsed the whole graph
+// before first paint. Keep it in its own chunk.
+const OnboardingShell = dynamic(
+  () => import("./onboarding-shell").then((m) => m.OnboardingShell),
+  { ssr: false },
+);
 
 /**
  * Mounted in the root layout. It renders the full-screen setup experience when
@@ -32,11 +43,7 @@ export function OnboardingGate({ setupPending = false }: { setupPending?: boolea
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/setup", { cache: "no-store" })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`setup state answered HTTP ${res.status}`);
-        return (await res.json()) as SetupState;
-      })
+    fetchSetupState<SetupState>()
       .then((data) => {
         if (!cancelled) setState(data);
       })
