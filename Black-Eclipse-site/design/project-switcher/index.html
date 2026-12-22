@@ -590,30 +590,30 @@
   // label = TrustedRoot.label | folder name; path = TrustedRoot.path;
   // branch/dirty would come from a read-only git probe of the selected root.
   const PROJECTS = [
-    { id: "be", name: "black eclipse", path: "C:\\Users\\demo\\Documents\\Default Project\\black eclipse", branch: "feat/charts-plotly-modebar", dirty: true, letter: "B", hue: "amber", lastUsed: "Just now", other: false },
-    { id: "msi", name: "MSI", path: "C:\\Users\\demo", branch: null, dirty: false, letter: "M", hue: "amber", lastUsed: "2 hours ago", other: false },
+    { id: "be", name: "black eclipse", path: "C:\\Users\\demo\\Projects\\black eclipse", branch: "feat/charts-plotly-modebar", dirty: true, letter: "B", hue: "amber", lastUsed: "Just now", other: false },
+    { id: "demo", name: "demo", path: "C:\\Users\\demo", branch: null, dirty: false, letter: "M", hue: "amber", lastUsed: "2 hours ago", other: false },
     { id: "temp", name: "Temp", path: "C:\\Users\\demo\\AppData\\Local\\Temp", branch: null, dirty: false, letter: "T", hue: "sky", lastUsed: "Yesterday", other: false },
     { id: "root", name: "/", path: "/", branch: null, dirty: false, letter: "/", hue: "violet", lastUsed: "3 days ago", other: false },
-    { id: "studio", name: "eclipse-component-studio", path: "C:\\Users\\demo\\Documents\\Default Project\\eclipse-component-studio", branch: "main", dirty: false, letter: "E", hue: "rose", lastUsed: "5 days ago", other: true },
-    { id: "launch", name: "blackeclipse-launch", path: "C:\\Users\\demo\\Documents\\Default Project\\media\\blackeclipse-launch", branch: "main", dirty: false, letter: "B", hue: "teal", lastUsed: "Last week", other: true },
-    { id: "research", name: "research-notes", path: "C:\\Users\\demo\\Documents\\research-notes", branch: null, dirty: false, letter: "R", hue: "indigo", lastUsed: "Last week", other: true },
-    { id: "tax", name: "tax-2026", path: "C:\\Users\\demo\\Documents\\tax-2026", branch: null, dirty: false, letter: "T", hue: "orange", lastUsed: "2 weeks ago", other: true },
-    { id: "quant", name: "quant-lab", path: "C:\\Users\\demo\\Documents\\quant-lab", branch: "exp/factor-model", dirty: true, letter: "Q", hue: "amber", lastUsed: "3 weeks ago", other: true }
+    { id: "studio", name: "eclipse-component-studio", path: "C:\\Users\\demo\\Projects\\eclipse-component-studio", branch: "main", dirty: false, letter: "E", hue: "rose", lastUsed: "5 days ago", other: true },
+    { id: "launch", name: "blackeclipse-launch", path: "C:\\Users\\demo\\Projects\\media\\blackeclipse-launch", branch: "main", dirty: false, letter: "B", hue: "teal", lastUsed: "Last week", other: true },
+    { id: "research", name: "notes", path: "C:\\Users\\demo\\Documents\\notes", branch: null, dirty: false, letter: "R", hue: "indigo", lastUsed: "Last week", other: true },
+    { id: "tax", name: "budget-2026", path: "C:\\Users\\demo\\Documents\\budget-2026", branch: null, dirty: false, letter: "T", hue: "orange", lastUsed: "2 weeks ago", other: true },
+    { id: "quant", name: "lab", path: "C:\\Users\\demo\\Documents\\lab", branch: "exp/factor-model", dirty: true, letter: "Q", hue: "amber", lastUsed: "3 weeks ago", other: true }
   ];
 
   const FOLDERS = [
-    { name: "black eclipse", path: "C:\\Users\\demo\\Documents\\Default Project\\black eclipse", tag: "Current project", approved: true },
-    { name: "eclipse-component-studio", path: "C:\\Users\\demo\\Documents\\Default Project\\eclipse-component-studio", tag: "Approved", approved: true },
-    { name: "media", path: "C:\\Users\\demo\\Documents\\Default Project\\media", tag: "", approved: false },
-    { name: "docs", path: "C:\\Users\\demo\\Documents\\Default Project\\docs", tag: "", approved: false },
-    { name: "releases", path: "C:\\Users\\demo\\Documents\\Default Project\\releases", tag: "", approved: false }
+    { name: "black eclipse", path: "C:\\Users\\demo\\Projects\\black eclipse", tag: "Current project", approved: true },
+    { name: "eclipse-component-studio", path: "C:\\Users\\demo\\Projects\\eclipse-component-studio", tag: "Approved", approved: true },
+    { name: "media", path: "C:\\Users\\demo\\Projects\\media", tag: "", approved: false },
+    { name: "docs", path: "C:\\Users\\demo\\Projects\\docs", tag: "", approved: false },
+    { name: "releases", path: "C:\\Users\\demo\\Projects\\releases", tag: "", approved: false }
   ];
 
   const QUICK = [
     { label: "black eclipse", path: FOLDERS[0].path },
     { label: "eclipse-component-studio", path: FOLDERS[1].path },
-    { label: "research-notes", path: "C:\\Users\\demo\\Documents\\research-notes" },
-    { label: "quant-lab", path: "C:\\Users\\demo\\Documents\\quant-lab" }
+    { label: "notes", path: "C:\\Users\\demo\\Documents\\notes" },
+    { label: "lab", path: "C:\\Users\\demo\\Documents\\lab" }
   ];
 
   const VERSIONS = {

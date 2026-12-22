@@ -37,7 +37,7 @@ const { chromium } = require("playwright");
     console.log(`CASE ${c.id} [${c.title.slice(0, 28)}] ph="${info.ph}" wentWrong=${info.hasWentWrong} retry=${info.hasRetry} matches=${info.snippetCount} errs=${errors.length}`);
     console.log("   tail:", info.tail.slice(-300));
     if (errors.length) console.log("   errors:", errors.slice(0, 3));
-    await page.screenshot({ path: `C:/Users/demo/AppData/Local/Temp/opencode/ui-case-${c.id}.png` });
+    await page.screenshot({ path: `${require("node:os").tmpdir()}/opencode/ui-case-${c.id}.png` });
   }
   await b.close();
 })();

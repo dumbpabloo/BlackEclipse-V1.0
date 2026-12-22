@@ -1,7 +1,0 @@
-node_modules/
-dist/
-preview/.ecs-entry.css
-*.log
-.ecs/
-src-tauri/target/
-src-tauri/gen/

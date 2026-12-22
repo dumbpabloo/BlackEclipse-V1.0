@@ -75,4 +75,17 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
 done
 
+# ── Secret / personal-information scan ─────────────────────────────────────
+# Last local gate before objects leave the machine. Covers every tracked file,
+# including anything just committed; the CI checks run the same scanner.
+if [ "${SKIP_SECRET_SCAN:-0}" != "1" ]; then
+  repo_root="$(git rev-parse --show-toplevel 2>/dev/null || echo .)"
+  scanner="$repo_root/Black-Eclipse-site/scripts/scan-secrets.js"
+  if [ -f "$scanner" ] && command -v node >/dev/null 2>&1; then
+    node "$scanner" || status=1
+  else
+    echo "! secret/PII scanner unavailable; check node and npm run setup:git." >&2
+  fi
+fi
+
 exit $status
