@@ -4,6 +4,7 @@ import { isAllowedTradingRoute } from "./trading-routes";
 describe("trading route allowlist", () => {
   it("allows the read surface", () => {
     expect(isAllowedTradingRoute("GET", ["brokers"])).toBe(true);
+    expect(isAllowedTradingRoute("GET", ["readiness"])).toBe(true);
     expect(isAllowedTradingRoute("GET", ["connections"])).toBe(true);
     expect(isAllowedTradingRoute("GET", ["connections", "brk_abc123"])).toBe(true);
     expect(isAllowedTradingRoute("GET", ["connections", "brk_abc123", "account"])).toBe(true);

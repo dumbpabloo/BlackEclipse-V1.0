@@ -17,7 +17,7 @@ question ("should I buy...") always win, so advice is never turned into an order
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Optional
 
 #: An execution verb. Word-bounded so "seller" or "opening" never match.
 _TRADE_VERB_RE = re.compile(r"\b(place|buy|sell|submit|execute|open)\b")
@@ -49,6 +49,17 @@ _TRADE_MODIFY_RE = re.compile(
 )
 _TRADE_MODIFY_NOUNS = ("stop", "take profit", "target", "bracket", "sl", "tp")
 
+# An actual order-execution request (verb + order noun, or an explicit lot/units
+# buy/sell). Generic words inside strategy rules ("I place the SL at C2's low",
+# "C3 closes above C2") must NOT match this; only a real order command does.
+_ORDER_EXEC_RE = re.compile(
+    r"\b(?:place|submit|execute|send|open)\b(?:\s+[^\s]+){0,4}\s+"
+    r"(?:order|trade|position|lots?|mandate)\b"
+    r"|\b(?:place|submit|execute|send|open)\s+(?:a\s+|an\s+|the\s+)?(?:buy|sell)\b"
+    r"|\b(?:buy|sell)\s+(?:\d+(?:\.\d+)?\s*)?(?:lots?|shares?|units?|contracts?)\b",
+    re.IGNORECASE,
+)
+
 
 def _has_word(text: str, words: tuple[str, ...]) -> bool:
     """Word-bounded noun match (never a raw substring like "all" in "allow")."""
@@ -68,9 +79,23 @@ def trading_intent_block(query: str) -> str:
     # says "entry" and "exit", and its acceptance text says "all" — which the close
     # heuristic used to read as "close all positions", narrowing the run to the
     # 18-tool trade surface and hiding get_historical_prices/analysis_run.
-    if any(marker in text for marker in _ANALYSIS_MARKERS) and not _TRADE_VERB_RE.search(text):
+    # Strategy rule text says "close" (a candle body) and "trade" on a bar
+    # series; only an explicit order command overrides an analysis marker.
+    if any(marker in text for marker in _ANALYSIS_MARKERS) and not _ORDER_EXEC_RE.search(text):
         return ""
-    if _TRADE_CLOSE_RE.search(text) and _has_word(text, _TRADE_CLOSE_NOUNS):
+    close_match = _TRADE_CLOSE_RE.search(text)
+    entry_match = _TRADE_VERB_RE.search(text)
+    # "Place a trade on XAUUSD, then close it" is an ENTRY request followed by an
+    # exit, not a close-only turn. The old order (close checked first) saw the
+    # word "trade" + "close" and emitted "# Close request / never call
+    # order_preview", which made a manual order card impossible to raise. Decide
+    # by the earliest execution verb: close first = close request; enter first =
+    # trading request (the close is a follow-up risk-reducing action).
+    close_first = bool(close_match) and _has_word(text, _TRADE_CLOSE_NOUNS) and not (
+        entry_match and entry_match.start() < close_match.start()
+        and _has_word(text, _TRADE_NOUNS)
+    )
+    if close_first:
         return (
             "# Close request\n"
             "This turn asks to close exposure, so treat it as an execution task. Do "
@@ -127,6 +152,13 @@ def trading_intent_block(query: str) -> str:
         "contradicts.\n"
         "If the preview is refused, report the exact reason and stop; never "
         "substitute another account, broker or symbol."
+        + (
+            "\n5. This turn also mentions closing afterwards. Preview and let the "
+            "operator approve the entry FIRST; only after the position exists should "
+            "`position_close` be used. Do not treat this as a close-only turn."
+            if close_match
+            else ""
+        )
     )
 
 
@@ -135,6 +167,7 @@ def trading_intent_block(query: str) -> str:
 #: is deliberately a strict subset of the declared tools; it can never add one.
 TRADE_SURFACE_TOOLS = frozenset({
     "broker_connections",
+    "broker_readiness",
     "broker_account",
     "broker_positions",
     "broker_orders",
@@ -170,6 +203,10 @@ def _trade_execution_target(
     if not block:
         return None
     allowed = {str(name) for name in (available or ())}
+    if block.startswith("# Trading request") and is_close_only_scope(allowed):
+        # A close-only run cannot raise the manual order card; do not force a
+        # recovery/failure around a tool the scope deliberately excluded.
+        return None
     if block.startswith("# Close request"):
         needed = ["position_close"]
         steps = ["Close the named ticket (or all exposure) with `position_close`."]
@@ -289,12 +326,150 @@ def apply_trade_surface(query: Any, allowed: set[str], resolution: Any):
     )
 
 
+#: Tools that can OPEN exposure (request or submit a new order). A manual trade
+#: starts at `order_preview` (the operator approval card) and an unattended demo
+#: mandate uses `order_submit`.
+OPENING_ORDER_TOOLS = frozenset({"order_preview", "order_submit"})
+#: Tools that only reduce or re-scope existing exposure (always allowed).
+RISK_REDUCING_TOOLS = frozenset({"position_close", "position_modify"})
+#: Broker reads; useful for naming a read-only trading surface.
+BROKER_READ_TOOLS = frozenset({
+    "broker_connections", "broker_readiness", "broker_account", "broker_positions",
+    "broker_orders", "broker_quote", "broker_bars", "broker_symbol_info",
+    "broker_mandates", "broker_reconciliation", "broker_fills", "order_ledger",
+    "trade_plan", "risk_supervisor",
+})
+SCOPE_ORDER_CAPABLE = "order_capable"
+SCOPE_CLOSE_ONLY = "close_only"
+SCOPE_READ_ONLY = "read_only"
+SCOPE_NONE = "none"
+TRADING_SCOPE_CLOSE_ONLY_CODE = "TRADING_SCOPE_CLOSE_ONLY"
+
+
+def trading_execution_scope(allowed: Any) -> str:
+    """The run's trading execution scope, derived from its resolved surface.
+
+    The scope is NOT a separate hidden switch: it is the run's resolved tool
+    allowlist (`surface.py` -> agent preset tools / `RunRequest.allowedTools` /
+    policy overlay). The default Eclipse Agent includes `order_preview` and
+    `order_submit`, so its scope is `order_capable`. A run whose allowlist keeps
+    the risk-reducing exits (`position_close` / `position_modify`) but omits the
+    order-opening tools is `close_only`; a run with reads only is `read_only`.
+    Anything else (including `None`, the unrestricted surface) is order-capable.
+    """
+    if allowed is None:
+        return SCOPE_ORDER_CAPABLE
+    names = {str(name) for name in allowed}
+    if names & OPENING_ORDER_TOOLS:
+        return SCOPE_ORDER_CAPABLE
+    if names & RISK_REDUCING_TOOLS:
+        return SCOPE_CLOSE_ONLY
+    if names & BROKER_READ_TOOLS:
+        return SCOPE_READ_ONLY
+    return SCOPE_NONE
+
+
+def is_close_only_scope(allowed: Any) -> bool:
+    return trading_execution_scope(allowed) == SCOPE_CLOSE_ONLY
+
+
+def context_scope_refusal(tool_name: str, ctx: Any) -> Optional[tuple[str, dict[str, Any]]]:
+    """Handler-side scope refusal using `ctx.allowed` (message, data) or None."""
+    allowed = getattr(ctx, "allowed", None)
+    if allowed is None:
+        return None
+    refusal = trading_scope_refusal(tool_name, allowed)
+    if refusal is None:
+        return None
+    _code, message, data = refusal
+    return message, data
+
+
+def trading_scope_refusal(tool_name: str, allowed: Any) -> Optional[tuple[str, str, dict[str, Any]]]:
+    """A named refusal when a close-only scope blocks an order-opening tool.
+
+    Returns `(code, message, data)` or None. The message names the gate, the
+    setting/policy that controls it, and the operator's remediation, so a
+    refusal is never indistinguishable from a broker or mandate failure.
+    """
+    if tool_name not in OPENING_ORDER_TOOLS:
+        return None
+    if trading_execution_scope(allowed) != SCOPE_CLOSE_ONLY:
+        return None
+    wanted = (
+        "`order_preview`"
+        if tool_name == "order_preview"
+        else "`order_preview` (and `order_submit` only if unattended demo orders are intended)"
+    )
+    message = (
+        f"REFUSED ({TRADING_SCOPE_CLOSE_ONLY_CODE}): `{tool_name}` is blocked by this "
+        "run's execution scope, which is close-only (risk-reducing exits only). "
+        "The gate is the run's resolved tool allowlist - controlled by the agent "
+        "preset's tools (Settings → Agents), the run's allowedTools list, or an "
+        "operator policy overlay - not by the broker, the MT5 terminal or a mandate. "
+        f"To allow manual orders, add {wanted} to that agent preset / run scope "
+        "(or start the chat with the default Eclipse Agent), then retry. Adding "
+        "`order_preview` does not bypass the approval card: the operator still "
+        "confirms that card and every policy, guardrail and mandate check remains."
+    )
+    return (
+        TRADING_SCOPE_CLOSE_ONLY_CODE,
+        message,
+        {
+            "status": "REFUSED",
+            "code": TRADING_SCOPE_CLOSE_ONLY_CODE,
+            "gate": "execution_scope",
+            "scope": SCOPE_CLOSE_ONLY,
+            "tool": tool_name,
+            "setting": "agent preset tools / RunRequest.allowedTools / policy overlay",
+            "remediation": f"add {wanted} to the agent preset or run allowedTools",
+        },
+    )
+
+
+def execution_scope_context(allowed: Any) -> str:
+    """A per-run notice when the surface is explicitly close-only.
+
+    The operator and model are told at the start that only exits are bound, which
+    setting produced it, and how to enable order preview. Empty for every other
+    scope, so the default order-capable run is unchanged.
+    """
+    if not is_close_only_scope(allowed):
+        return ""
+    return (
+        "# Execution scope: close-only\n"
+        "This run's resolved tool allowlist contains the risk-reducing exits "
+        "(`position_close`, `position_modify`) but NOT `order_preview` or "
+        "`order_submit`. Its execution scope is therefore close-only: you can "
+        "close or modify positions, but you cannot raise a manual order approval "
+        "card or submit an order. This is an execution-scope setting (the agent "
+        "preset's tools in Settings → Agents, the run's allowedTools, or a policy "
+        "overlay) - not a broker or mandate failure. If the user asks to open a "
+        "trade, say the run is scoped close-only and the operator must add "
+        "`order_preview` to the agent preset / run scope (or start a chat with "
+        "the default Eclipse Agent) before retrying."
+    )
+
+
 __all__ = [
+    "BROKER_READ_TOOLS",
+    "OPENING_ORDER_TOOLS",
+    "RISK_REDUCING_TOOLS",
+    "SCOPE_CLOSE_ONLY",
+    "SCOPE_NONE",
+    "SCOPE_ORDER_CAPABLE",
+    "SCOPE_READ_ONLY",
+    "TRADING_SCOPE_CLOSE_ONLY_CODE",
     "TRADE_SURFACE_TOOLS",
     "apply_trade_surface",
+    "context_scope_refusal",
+    "execution_scope_context",
+    "is_close_only_scope",
     "is_trade_turn",
     "narrow_trade_surface",
     "trade_not_attempted_message",
     "trade_recovery_instruction",
+    "trading_execution_scope",
     "trading_intent_block",
+    "trading_scope_refusal",
 ]

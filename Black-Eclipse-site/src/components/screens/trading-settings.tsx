@@ -14,10 +14,8 @@ import { Handshake, Loader2, RefreshCw, Trash2, Wallet } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 import { TabBar } from "@/components/ui/tab-bar";
 import { Field, Panel, SectionHeader } from "./settings-ui";
-import {
-  ConnectionForm,
-  type BrokerKindId,
-} from "@/components/layout/broker-connection-form";
+import { ConnectionForm, type BrokerKindId } from "@/components/layout/broker-connection-form";
+import { DemoTradeReadiness } from "@/components/trading/demo-trade-readiness";
 import { BROKER_RESPONSIBILITY_NOTICE } from "@/lib/legal/disclosure";
 import {
   buildCredentialValue,
@@ -343,6 +341,7 @@ export function TradingSettingsPanel() {
 
       {tab === "connections" && (
       <>
+      <DemoTradeReadiness connectionId={connections[0]?.id} />
       {loading ? (
         <Panel className="p-6">
           <p className="flex items-center gap-2 text-xs text-muted-foreground">

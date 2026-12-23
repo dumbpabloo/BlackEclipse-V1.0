@@ -1990,12 +1990,24 @@ async def execute_run(
     runtime_context = with_fallback_context(
         runtime_context, allowed, request.input.query,
     )
-    # A "place a trade" turn is an execution request, not a research project.
-    # Only added when the broker surface (and therefore `order_submit`) is bound.
-    if allowed and not automation_run and ("order_submit" in allowed or "position_close" in allowed):
-        trading_intent = trading_intent_block(request.input.query)
-        if trading_intent:
-            runtime_context = f"{runtime_context}\n\n{trading_intent}"
+    # A trade/close/modify turn is an execution request, not a research project.
+    # Only added when the broker surface (and therefore `order_submit` or
+    # `position_close`) is bound. A close-only surface gets an explicit notice
+    # naming the scope and how the operator changes it, so the model never has to
+    # guess why order_preview is absent.
+    if allowed and not automation_run:
+        from .trading_intent import execution_scope_context, is_close_only_scope  # noqa: PLC0415
+
+        scope_context = execution_scope_context(allowed)
+        if scope_context:
+            runtime_context = f"{runtime_context}\n\n{scope_context}"
+        if (
+            not is_close_only_scope(allowed)
+            and ("order_submit" in allowed or "position_close" in allowed)
+        ):
+            trading_intent = trading_intent_block(request.input.query)
+            if trading_intent:
+                runtime_context = f"{runtime_context}\n\n{trading_intent}"
     from .quant_intent import apply_quant_context  # noqa: PLC0415 - quant protocol
     runtime_context = await apply_quant_context(request, allowed, runtime_context, emitter)
     # The composer's "Choices" preference: `on` tells the model to ask one

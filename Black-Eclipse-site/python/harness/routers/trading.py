@@ -38,6 +38,27 @@ def _refusal(exc: TradeRefused) -> HTTPException:
     return HTTPException(status_code=exc.status_code, detail=exc.to_dict())
 
 
+@router.get("/trading/readiness")
+async def trading_readiness(
+    connectionId: str = "",  # noqa: N803 - wire query name
+    symbol: str = "",
+    probe: bool = False,
+    _: bool = Depends(require_operator),
+) -> dict[str, Any]:
+    """Ordered demo-trading prerequisite report (read-only; probe optional)."""
+    from ..agents import ECLIPSE_AGENT  # noqa: PLC0415
+    from ..trade.readiness import demo_trade_readiness  # noqa: PLC0415
+
+    allowed = set(ECLIPSE_AGENT.tools or ())
+    return demo_trade_readiness(
+        _brokers(),
+        connection_id=connectionId,
+        symbol=symbol,
+        allowed=allowed,
+        probe=probe,
+    )
+
+
 @router.get("/trading/brokers")
 async def trading_brokers(_: bool = Depends(require_operator)) -> dict[str, Any]:
     return {"available": True, "brokers": _brokers().kinds()}
