@@ -61,8 +61,19 @@ async def maybe_recover(
     if recoveries < MAX_ANSWER_RECOVERIES and step < max_steps:
         from .quant_intent import strategy_recovery_instruction  # noqa: PLC0415
 
+        has_attachments = bool(getattr(request.input, "documents", None))
+        if not has_attachments:
+            try:
+                from .attached_files import list_context_files  # noqa: PLC0415
+
+                has_attachments = bool(
+                    list_context_files(getattr(request, "sessionId", None))
+                )
+            except Exception:  # noqa: BLE001 - best effort
+                has_attachments = False
         strategy_instruction = strategy_recovery_instruction(
             request.input.query, allowed, tools_used, attempt=recoveries + 1,
+            has_attachments=has_attachments,
         )
         if strategy_instruction:
             await emitter.emit(

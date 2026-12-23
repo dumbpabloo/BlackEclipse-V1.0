@@ -190,11 +190,27 @@ class AnalysisInput(BaseModel):
     provenance: Optional[str] = None
 
 
+class AnalysisAttachment(BaseModel):
+    """A host-provided, read-only file exposed to the analysis sandbox.
+
+    The model never supplies these paths: the analysis tool binds them from the
+    conversation's own session context folder. The sandbox receives a mapping
+    name -> absolute path (read-only root) and can open huge attached datasets
+    without copying them into the prompt or every stage.
+    """
+
+    model_config = _CAMEL
+
+    name: str = Field(..., min_length=1, max_length=255)
+    path: str = Field(..., min_length=1, max_length=4096)
+
+
 class AnalysisRequest(BaseModel):
     model_config = _CAMEL
 
     source: str = Field(..., max_length=MAX_SOURCE_CHARS)
     inputs: list[AnalysisInput] = Field(default_factory=list)
+    attachments: list[AnalysisAttachment] = Field(default_factory=list)
     purpose: str = Field(..., min_length=1, max_length=300)
     timeout_s: int = Field(DEFAULT_TIMEOUT_S, ge=1, le=600)
     # Phase 18 (additive): extra top-level modules a DECLARED recipe needs (e.g.
@@ -602,6 +618,7 @@ def main():
         "__name__": "__analysis__",
         "__builtins__": _safe_builtins(),
         "inputs": payload["inputs"],
+        "attachments": payload.get("attachments") or {},
         "write_artifact": _write_artifact,
     }
     if payload.get("tool_bindings"):
@@ -626,7 +643,7 @@ def main():
     if out is None:
         out = {
             k: v for k, v in g.items()
-            if not k.startswith("_") and k not in ("inputs", "write_artifact", "eclipse_tools")
+            if not k.startswith("_") and k not in ("inputs", "attachments", "write_artifact", "eclipse_tools")
         }
     with open(sys.argv[2], "w", encoding="utf-8") as handle:
         json.dump({"ok": True, "outputs": out}, handle, default=str)
@@ -654,6 +671,8 @@ class PreparedAnalysis:
     package_lock_digest: str
     #: The effective import allowlist, exactly as the RUNTIME guard enforces it.
     import_allowlist: tuple[str, ...] = ()
+    #: Host-bound (name, absolute path) attachments exposed read-only.
+    attachments: tuple[tuple[str, str], ...] = ()
 
 
 def prepare_analysis(
@@ -786,6 +805,11 @@ def prepare_analysis(
         # The RUNTIME guard enforces exactly this list, so the AST filter and
         # the enforcement point can never disagree.
         import_allowlist=tuple(_active_import_allowlist()) + tuple(extra_allowlist),
+        attachments=tuple(
+            (item.name, item.path)
+            for item in request.attachments
+            if item.path and Path(item.path).is_file()
+        ),
     )
 
 
@@ -806,6 +830,10 @@ def guard_payload(
     interpreter = Path(prepared.interpreter) if prepared.interpreter else None
     if interpreter is not None:
         roots.append(str(interpreter.parent))
+    for _name, path in prepared.attachments:
+        parent = str(Path(path).parent)
+        if parent not in roots:
+            roots.append(parent)
     roots.extend(extra_paths)
     return {
         "import_allowlist": list(prepared.import_allowlist),
@@ -950,6 +978,7 @@ def run_analysis(
         extra_paths = [str(managed_path)] if managed_path is not None and managed_path.is_dir() else []
         payload: dict[str, Any] = {
             "source": request.source, "inputs": inputs, "extra_paths": extra_paths,
+            "attachments": {name: path for name, path in prepared.attachments},
         }
         payload.update(guard_payload(prepared, stage, extra_paths))
         if allow_tools:

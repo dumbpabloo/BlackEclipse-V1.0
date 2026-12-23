@@ -581,6 +581,7 @@ def strategy_recovery_instruction(
     tools_used: list[str],
     *,
     attempt: int = 1,
+    has_attachments: bool = False,
 ) -> str:
     """A bounded directive for a strategy turn that never called the engine.
 
@@ -616,6 +617,11 @@ def strategy_recovery_instruction(
         "quant_list_methods", "model_catalog",
     }
     if used.intersection(engine):
+        return ""
+    # An attached dataset backtest is legitimately computed directly in
+    # tool_code/analysis_run over the attachment; do not push the model back
+    # into the engine merely because it did not call a strategy tool.
+    if has_attachments and used.intersection({"tool_code", "analysis_run"}):
         return ""
     # A single clarifying question is a legitimate first move; do not force a
     # tool call before the user answers it.
@@ -804,6 +810,7 @@ def quant_intent_block(
     *,
     available: Optional[set[str]] = None,
     query: str = "",
+    has_attachments: bool = False,
 ) -> str:
     """The per-turn quant protocol, or "" when the turn is not quantitative.
 
@@ -821,6 +828,24 @@ def quant_intent_block(
         "developer: frame it, get the data, compute with tools, validate, and "
         "deliver an artifact. Do not stop at commentary.",
     ]
+
+    if intent.kind in ("strategy", "discovery") and has_attachments:
+        lines.append(
+            "ATTACHED DATA IS AVAILABLE: the user's files are readable in full "
+            "inside `tool_code` / `analysis_run` via `attachments[\"<filename>\"]` "
+            "(e.g. `import pandas as pd; df = pd.read_csv(attachments[\"data.csv\"])`). "
+            "When the user asks to backtest a strategy over an attached CSV/OHLCV "
+            "file, DO NOT stop because the strategy engine cannot read an "
+            "attachment and DO NOT spend the turn searching for a dataset-import "
+            "tool. Compute the complete deterministic backtest directly in "
+            "`tool_code` from the full attached file: apply the user's exact "
+            "rules (entries/exits, VWAP/indicator, C2/C3 conditions, stop and "
+            "target, next-bar fills, costs/slippage if specified), then report "
+            "trade count, win rate, net P&L/return, max drawdown, Sharpe (and "
+            "profit factor) plus an equity-curve chart. Label the result as "
+            "computed from the attached data. The native strategy engine is only "
+            "required when a declared/registered dataset is actually loadable by it."
+        )
 
     if intent.kind in ("strategy", "discovery"):
         # The native strategy engine is a read-only surface. Say so explicitly:
@@ -993,11 +1018,22 @@ def quant_intent_block(
         )
     elif intent.kind == "strategy":
         if _has_tool(available, "create_strategy") or _has_tool(available, "run_backtest"):
-            lines.append(
-                "Use the strategy engine (spec -> validate -> backtest -> costs -> "
-                "walk-forward -> robustness). Do not hand-roll a backtest in prose "
-                "and do not use a code-write kit for it."
-            )
+            if has_attachments:
+                lines.append(
+                    "Prefer the strategy engine (spec -> validate -> backtest -> "
+                    "costs -> walk-forward -> robustness) when the data source is "
+                    "declared and loadable by the engine. If the data is the user's "
+                    "attached file, compute the backtest directly from "
+                    "`attachments[...]` in `tool_code` instead of searching for an "
+                    "import route or answering UNAVAILABLE; do not hand-roll it in "
+                    "prose — the sandbox program must compute the actual numbers."
+                )
+            else:
+                lines.append(
+                    "Use the strategy engine (spec -> validate -> backtest -> costs -> "
+                    "walk-forward -> robustness). Do not hand-roll a backtest in prose "
+                    "and do not use a code-write kit for it."
+                )
         norm_q = _norm(query)
         if any(_has(norm_q, p) for p in (
             "option", "options", "iron condor", "straddle", "strangle",
@@ -1205,6 +1241,11 @@ _QUANT_SURFACE_EXTRA = frozenset({
     "backfill_history", "stream_market_data",
     # Compute, artifacts, synthesis and response contract
     "analysis_run", "python_chart", "eclipse_report", "deliverable_verify", "clarify", "memory",
+    # Read-only document tools: a quant turn must be able to open/query an
+    # attached PDF/CSV/office document without losing the compute surface.
+    "document_open", "document_inspect", "document_search", "document_extract",
+    "document_analyze", "document_query", "document_compare", "document_render",
+    "document_capabilities", "document_context",
     "response_block_schema", "response_style_guide", "response_validate",
     "financial_model_build", "financial_model_audit",
     "model_catalog",
@@ -1559,9 +1600,19 @@ async def apply_quant_context(
         )
         if intent.tier == "none":
             return runtime_context + no_code_block if no_code else runtime_context
+        has_attachments = bool(getattr(request.input, "documents", None))
+        if not has_attachments:
+            try:
+                from .attached_files import list_context_files  # noqa: PLC0415
+
+                has_attachments = bool(
+                    list_context_files(getattr(request, "sessionId", None))
+                )
+            except Exception:  # noqa: BLE001 - best effort
+                has_attachments = False
         block = quant_intent_block(
             intent, available=set(allowed) if allowed else None,
-            query=request.input.query,
+            query=request.input.query, has_attachments=has_attachments,
         )
         if no_code and "NO CODE" not in block:
             block = f"{block}{no_code_block}"

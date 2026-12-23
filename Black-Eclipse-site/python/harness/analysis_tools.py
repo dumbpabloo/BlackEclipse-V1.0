@@ -26,6 +26,7 @@ from .code.execution import (
     OUTPUT_TOO_LARGE,
     SANDBOX_UNAVAILABLE,
     TIMED_OUT,
+    AnalysisAttachment,
     AnalysisError,
     AnalysisInput,
     AnalysisRequest,
@@ -79,7 +80,13 @@ def analysis_schema() -> dict[str, Any]:
                 "type": "string",
                 "description": (
                     "Only when no recipe fits: a short Python program. It reads its data from "
-                    "`inputs` and puts its answer in `result`. It may `import eclipse_tools` "
+                    "`inputs` and puts its answer in `result`. Files attached to this "
+                    "conversation are available read-only in the sandbox as `attachments` "
+                    "(a dict mapping filename -> absolute path, e.g. "
+                    "`import pandas as pd; df = pd.read_csv(attachments['data.csv'])`); "
+                    "the full file is readable even when the prompt preview is truncated. "
+                    "Bare `open()` is blocked by the sandbox; use pandas/csv readers on "
+                    "the attachment path. It may `import eclipse_tools` "
                     f"and call the read-only bindings {tool_signatures()} (the required "
                     "argument has no '?'); arguments are "
                     "JSON values and fetched data stays out of the conversation. No network, "
@@ -456,6 +463,15 @@ async def analysis_run(
 
     deadline = time.monotonic() + max(1, int(model.timeout_s))
     resolver = _tool_resolver_for(ctx, deadline)
+    # Host-bound read-only paths to the conversation's own attached files. This
+    # is how a multi-GB CSV stays fully readable without copying it into the
+    # prompt or into every sandbox stage.
+    from .attached_files import list_context_files  # noqa: PLC0415
+
+    attachments = [
+        AnalysisAttachment(name=item["name"], path=item["path"])
+        for item in list_context_files(getattr(ctx, "session_id", None))
+    ]
 
     def _run_sync() -> AnalysisResult:
         # The persistent kernel is an execution strategy, never a second data
@@ -495,6 +511,7 @@ async def analysis_run(
                     )
                     for name, value in model.inputs.items()
                 ],
+                attachments=attachments,
                 purpose=model.purpose,
                 timeout_s=model.timeout_s,
                 allow_tools=resolver is not None,
