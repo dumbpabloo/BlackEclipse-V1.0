@@ -1,7 +1,7 @@
 {
-  "digest": "3eee322adbb28283",
+  "digest": "539cb149c3da6414",
   "manifestVersion": "1",
-  "toolCount": 1237,
+  "toolCount": 1238,
   "tools": [
     {
       "deprecated": false,
@@ -2413,6 +2413,31 @@
         "type": "object"
       },
       "name": "broker_quote",
+      "permission": "read",
+      "replacement": null,
+      "risk": "none",
+      "version": "1.0.0"
+    },
+    {
+      "deprecated": false,
+      "description": "Ordered, plain-language readiness checks for the demo trading flow: (1) terminal running and logged in, (2) connection reachable, (3) execution scope allows order_preview, (4) a demo mandate covers the symbol. Read-only; pass `probe: true` to refresh a stale terminal status.",
+      "effect": null,
+      "inputSchema": {
+        "properties": {
+          "connectionId": {
+            "description": "Saved connection id (optional when there is exactly one).",
+            "type": "string"
+          },
+          "probe": {
+            "type": "boolean"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "broker_readiness",
       "permission": "read",
       "replacement": null,
       "risk": "none",

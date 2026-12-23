@@ -170,7 +170,11 @@ Surface: `run_backtest`, `run_portfolio_backtest`, `run_python_strategy`,
 `optimize_parameters`, `run_walk_forward`, `run_monte_carlo`,
 `run_sensitivity_analysis` and `run_robustness_analysis` accept
 `dataSource: {dataset, values?}`. A strategy may also pin
-`metadata.dataSource` (the tool argument wins). The Backtest screen's
+`metadata.dataSource` (the tool argument wins). On the native bridge
+`custom_dataset_records` maps a declared `CustomDataset`, and when no dataset
+row exists it also accepts an installed OHLCV connector by id/name (e.g.
+`London Strategic Edge Data`), returning that connector's real bars. The
+Backtest screen's
 **Data source** selector sends the same object through
 `POST /quant/backtest` / `POST /quant/portfolio-backtest` (typed in
 `src/lib/backtest/backtest-client.ts`), listing only datasets that have a
