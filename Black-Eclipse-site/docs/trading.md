@@ -1,7 +1,7 @@
 ---
 title: Broker Connectivity
 status: Current
-last-verified: 2026-12-15
+last-verified: 2026-12-22
 ---
 
 # Broker Connectivity
@@ -1056,6 +1056,37 @@ exactly `order_submit`, `position_close` and `position_modify` and made the
 model report `broker_quote` / `broker_bars` / `order_preview` as unbound while
 the run's `allowedTools` still said 18.
 
+**Execution scope is derived from the resolved allowlist, not a hidden switch.**
+A run is **order-capable** when its resolved tool surface contains an
+order-opening tool (`order_preview` or `order_submit`); the default Eclipse Agent
+does, so manual approval cards work out of the box. A surface that keeps only
+the risk-reducing exits (`position_close` / `position_modify`) is **close-only**,
+and a broker-reads-only surface is **read-only**. The scope is controlled by the
+agent preset's tools (Settings › Agents), the run's `allowedTools`, or an
+operator policy overlay — never by the broker terminal or a mandate.
+
+- A **close-only** refusal (`TRADING_SCOPE_CLOSE_ONLY`, check
+  `trading_intent.py::trading_scope_refusal`) names the execution-scope gate, the
+  setting that controls it, and the remediation (add `order_preview` to the agent
+  preset / run `allowedTools`, or use the default Eclipse Agent). It is emitted
+  before any broker call and the handler repeats it as defence in depth.
+- A close-only run also receives an explicit `# Execution scope: close-only`
+  runtime-context notice at the start, so the model does not misreport the scope
+  gate as a broker or mandate failure.
+- A combined request such as “place a trade on XAUUSD, then close it” is an
+  **entry** turn (the earliest execution verb is `place`), not a close-only turn:
+  it gets `# Trading request` and `order_preview` first; closing is a separate
+  `position_close` after the fill. A close-only refusal is distinct from
+  `order_submit`'s `MANDATE_REQUIRED` (a mandate gap on an order-capable demo
+  account).
+- `broker_readiness` (`GET /trading/readiness`, consumed by
+  `src/components/trading/demo-trade-readiness.tsx`) reports the four demo-table
+  prerequisites in order and in plain language: terminal running and logged in,
+  connection reachable, execution scope allows `order_preview`, and an active
+  demo mandate covers the symbol. `probe: true` refreshes a stale terminal
+  status; the Settings panel polls the report every 15 s so a terminal that stopped
+  surfaces proactively.
+
 A trade/close/modify turn that answers with **no tool call at all** is also sent
 back once by `final_answer.maybe_recover` (`trade_recovery_instruction`), not
 accepted as an answer. It names only the bound tools and says an earlier surface
@@ -1200,12 +1231,12 @@ adapter's `deals_window(N)` and still dedupes by deal ticket. See
 | MT4 bridge adapter | `python/harness/trade/adapters/mt4_bridge.py` |
 | Reconciliation | `python/harness/trade/reconcile.py` |
 | Graph node | `python/harness/graph_runtime/trading_nodes.py`, `trading_calc_nodes.py`, `trading_ops_nodes.py`, `trading_lifecycle_nodes.py`, `broker_nodes.py`, `src/lib/graph-studio/registry-trading.ts` |
-| Tools | `python/harness/trade/tools.py` |
+| Tools | `python/harness/trade/tools.py`; readiness `python/harness/trade/readiness.py` |
 | Boot wiring | `python/harness/trade/bootstrap.py`, `service.py` |
 | Routes | `python/harness/routers/trading.py` |
 | Front door | `src/app/api/trading/[[...path]]/route.ts`, `src/lib/harness/trading-routes.ts` |
 | Client | `src/lib/harness/clients/trading-client.ts` |
-| Settings UI | `src/components/screens/trading-settings.tsx` |
+| Settings UI | `src/components/screens/trading-settings.tsx`; readiness checklist `src/components/trading/demo-trade-readiness.tsx` |
 | Sidebar connect | `src/components/layout/sidebar-broker-dialog.tsx`, `src/components/layout/sidebar-broker-panels.tsx` |
 | Dashboard widgets | `src/lib/dashboard/trading-widgets.tsx`; shared read path `src/lib/dashboard/use-broker-snapshot.ts`; Home Trading section `src/components/screens/dashboard/home-trading-cards.tsx` + `src/lib/dashboard/use-trading-home-data.ts` + `src/lib/dashboard/trading-home-model.ts` |
 
@@ -1215,7 +1246,7 @@ arm/disarm/kill, sync/reconciliation/fills, mandate create/revoke and
 approval-decide paths, but no bare order-send path: `POST /trading/orders`
 returns an honest `501`.
 
-Agent tools: `broker_connections`, `broker_account`, `broker_positions`,
+Agent tools: `broker_connections`, `broker_readiness`, `broker_account`, `broker_positions`,
 `broker_orders`, `broker_quote`, `order_preview` (requests an approval, sends
 nothing), `broker_mandates`, `order_submit` (the ONE effectful tool),
 `order_ledger`, `broker_reconciliation` and `broker_fills`. `order_submit` requires
