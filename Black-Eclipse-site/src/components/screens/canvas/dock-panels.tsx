@@ -6,29 +6,36 @@
 // existing project-workspace, run and automation APIs — no new rail, no second
 // store.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   ChevronDown,
   ChevronRight,
   Clock,
+  Download,
   FileText,
   Folder,
   FolderOpen,
   Loader2,
   RefreshCw,
+  Search,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import type { RunRecord } from '@/lib/harness/types';
 import type { AutomationView } from '@/lib/harness/clients/automation-browser';
 import { listAutomations } from '@/lib/harness/clients/automation-browser';
+import type { WorkspaceFile } from '@/lib/harness/clients/workspace-client';
 import {
-  listWorkspaceFiles,
+  getWorkspaceRoots,
   readWorkspaceFile,
-  writeWorkspaceFile,
-  type WorkspaceFile,
-} from '@/lib/harness/clients/workspace-client';
-import { getActiveProjectId } from '@/lib/projects/project-client';
+  searchWorkspaceFiles,
+  workspaceFileRawUrl,
+  type TrustedRoot,
+  type WorkspaceFileHit,
+} from '@/lib/harness/clients/code-browser';
+import { fileMime, filePreviewKind } from '@/lib/files/preview';
+import { FileViewer } from '@/components/files/file-viewer';
 import { codeModeBadge } from '@/lib/canvas/run-insights';
 import {
   automationStateLabel,
@@ -230,81 +237,284 @@ export function FilePreview({
   );
 }
 
+interface OpenFileView {
+  name: string;
+  path: string;
+  url: string;
+  text?: string;
+  truncated?: boolean;
+  bytes?: number | null;
+  mime?: string | null;
+}
+
 export function FilesPanel() {
-  const [projectId, setProjectId] = useState<string | null>(null);
-  const [files, setFiles] = useState<WorkspaceFile[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [text, setText] = useState<{ path: string; text: string; truncated: boolean } | null>(null);
+  const [roots, setRoots] = useState<TrustedRoot[]>([]);
+  const [defaultRoot, setDefaultRoot] = useState<string | null>(null);
+  const [rootId, setRootId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [hits, setHits] = useState<WorkspaceFileHit[]>([]);
+  const [truncated, setTruncated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const [viewer, setViewer] = useState<OpenFileView | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const localUrlRef = useRef<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const load = useCallback(async (id: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      setFiles(await listWorkspaceFiles(id));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load the project files');
-    } finally {
-      setLoading(false);
+  const clearLocalUrl = useCallback(() => {
+    if (localUrlRef.current) {
+      URL.revokeObjectURL(localUrlRef.current);
+      localUrlRef.current = null;
     }
   }, []);
 
-  useEffect(() => {
-    const id = getActiveProjectId();
-    setProjectId(id);
-    if (id) void load(id);
-  }, [load]);
+  useEffect(() => () => clearLocalUrl(), [clearLocalUrl]);
 
-  const open = async (path: string) => {
-    if (!projectId) return;
-    setSelected(path);
+  useEffect(() => {
+    let alive = true;
+    getWorkspaceRoots()
+      .then((data) => {
+        if (!alive) return;
+        setRoots(data.roots ?? []);
+        setDefaultRoot(data.defaultRoot ?? null);
+      })
+      .catch(() => {
+        if (alive) setRoots([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Search across the whole approved root; an empty query lists the first
+  // files in path order as a browse fallback.
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
     setError(null);
+    const timer = setTimeout(() => {
+      searchWorkspaceFiles(query.trim(), rootId, 300)
+        .then((result) => {
+          if (!alive) return;
+          setHits(result.files ?? []);
+          setTruncated(Boolean(result.truncated));
+        })
+        .catch((err) => {
+          if (!alive) return;
+          setHits([]);
+          setTruncated(false);
+          setError(err instanceof Error ? err.message : 'Could not search the workspace files');
+        })
+        .finally(() => {
+          if (alive) setLoading(false);
+        });
+    }, 150);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [query, rootId, reloadKey]);
+
+  const closeViewer = () => {
+    clearLocalUrl();
+    setViewer(null);
+  };
+
+  const openHit = async (hit: WorkspaceFileHit) => {
+    setError(null);
+    setOpening(hit.path);
+    const url = workspaceFileRawUrl(hit.path, rootId);
     try {
-      const result = await readWorkspaceFile(projectId, path);
-      setText({ path: result.path, text: result.text, truncated: result.truncated });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not read that file');
+      if (filePreviewKind(hit.name) === 'text') {
+        try {
+          const result = await readWorkspaceFile(hit.path, rootId);
+          clearLocalUrl();
+          setViewer({
+            name: hit.name,
+            path: hit.path,
+            url,
+            text: result.content,
+            truncated: false,
+            bytes: hit.bytes ?? null,
+            mime: 'text/plain',
+          });
+          return;
+        } catch {
+          // Too large or otherwise not readable through the editor endpoint:
+          // fall back to the raw stream (FileViewer reads a bounded prefix).
+        }
+      }
+      clearLocalUrl();
+      setViewer({ name: hit.name, path: hit.path, url, bytes: hit.bytes ?? null });
+    } finally {
+      setOpening(null);
     }
   };
 
-  if (!projectId) {
-    return <DockEmpty icon={<FolderOpen size={22} />} text="No project is bound to this chat. Pick a project in the composer to see its working files here." />;
-  }
-  if (text) {
+  const openLocal = (file: File | undefined) => {
+    if (!file) return;
+    clearLocalUrl();
+    const url = URL.createObjectURL(file);
+    localUrlRef.current = url;
+    setError(null);
+    setViewer({
+      name: file.name,
+      path: file.name,
+      url,
+      bytes: file.size,
+      mime: file.type || fileMime(file.name),
+    });
+  };
+
+  const activeRoot = roots.find((root) => root.id === rootId) ?? null;
+  const rootLabel = activeRoot
+    ? (activeRoot.label?.trim() || activeRoot.path)
+    : (defaultRoot || 'Eclipse workspace');
+
+  if (viewer) {
     return (
-      <FilePreview
-        path={text.path}
-        text={text.text}
-        truncated={text.truncated}
-        onSave={async (next) => {
-          if (!projectId || text.truncated) return;
-          await writeWorkspaceFile(projectId, text.path, next);
-          setText({ path: text.path, text: next, truncated: false });
-          void load(projectId);
-        }}
-      />
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="flex items-center gap-2 border-b border-border/10 px-2 py-1.5">
+          <button
+            type="button"
+            onClick={closeViewer}
+            className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] text-muted-foreground hover:bg-white/5 hover:text-foreground"
+          >
+            <ArrowLeft size={11} /> Files
+          </button>
+          <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-muted-foreground/70" title={viewer.path}>
+            {viewer.path}
+          </span>
+          <a
+            href={viewer.url}
+            download={viewer.name}
+            title="Download file"
+            aria-label={`Download ${viewer.name}`}
+            className="shrink-0 rounded p-1 text-muted-foreground hover:bg-white/5 hover:text-foreground"
+          >
+            <Download size={12} />
+          </a>
+        </div>
+        <FileViewer
+          name={viewer.name}
+          url={viewer.url}
+          mime={viewer.mime}
+          text={viewer.text}
+          truncated={viewer.truncated}
+          bytes={viewer.bytes}
+        />
+      </div>
     );
   }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center gap-2 border-b border-border/10 px-3 py-1.5">
-        <span className="text-[10px] tracking-wide text-muted-foreground/60">Project files</span>
+      <div className="flex items-center gap-1.5 border-b border-border/10 px-2 py-1.5">
+        <select
+          value={rootId ?? ''}
+          onChange={(event) => setRootId(event.target.value || null)}
+          aria-label="Workspace folder"
+          title={rootLabel}
+          className="h-7 min-w-0 flex-1 truncate rounded-md border border-border/30 bg-black/20 px-1.5 text-[10.5px] text-foreground outline-none focus:border-primary"
+        >
+          <option value="">{defaultRoot ? 'Eclipse workspace (default)' : 'Eclipse workspace'}</option>
+          {roots.map((root) => (
+            <option key={root.id} value={root.id}>
+              {root.label?.trim() || root.path}
+            </option>
+          ))}
+        </select>
         <button
           type="button"
-          onClick={() => void load(projectId)}
-          aria-label="Refresh project files"
-          className="ml-auto rounded p-1 text-muted-foreground hover:bg-white/5 hover:text-foreground"
+          onClick={() => fileInputRef.current?.click()}
+          title="Open any file from this computer"
+          aria-label="Open a file from this computer"
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border/30 px-1.5 text-[10.5px] text-muted-foreground hover:bg-white/5 hover:text-foreground"
+        >
+          <FolderOpen size={11} /> Computer…
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          className="hidden"
+          onChange={(event) => {
+            openLocal(event.target.files?.[0]);
+            event.target.value = '';
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => setReloadKey((key) => key + 1)}
+          aria-label="Refresh files"
+          title="Refresh files"
+          className="rounded p-1 text-muted-foreground hover:bg-white/5 hover:text-foreground"
         >
           <RefreshCw size={11} className={loading ? 'animate-spin' : undefined} />
         </button>
       </div>
+
+      <div className="border-b border-border/10 px-2 py-1.5">
+        <div className="relative">
+          <Search size={12} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Find any file by name or path…"
+            aria-label="Find a file"
+            className="h-7 w-full rounded-md border border-border/30 bg-black/20 pl-7 pr-2 text-[11px] text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-primary"
+          />
+        </div>
+        <div className="mt-1 flex items-center justify-between gap-2 px-0.5 text-[10px] text-muted-foreground/60">
+          <span className="min-w-0 truncate" title={rootLabel}>{rootLabel}</span>
+          <span className="shrink-0">
+            {loading ? 'Searching…' : `${hits.length}${truncated ? '+' : ''} file${hits.length === 1 ? '' : 's'}`}
+          </span>
+        </div>
+      </div>
+
       {error && <DockError message={error} />}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {loading && files.length === 0 ? (
-          <div className="flex items-center gap-2 p-3 text-[11px] text-muted-foreground/60"><Loader2 size={12} className="animate-spin" /> Loading…</div>
+        {loading && hits.length === 0 ? (
+          <div className="flex items-center gap-2 p-3 text-[11px] text-muted-foreground/60">
+            <Loader2 size={12} className="animate-spin" /> Loading files…
+          </div>
+        ) : hits.length === 0 ? (
+          <DockEmpty
+            icon={<FolderOpen size={22} />}
+            text={query.trim() ? `No files match “${query.trim()}”.` : 'No files found in this workspace yet.'}
+          />
         ) : (
-          <FileTree files={files} selected={selected} onOpen={(path) => void open(path)} />
+          <ul className="py-1">
+            {hits.map((hit) => {
+              const folder = hit.path.includes('/') ? hit.path.slice(0, hit.path.lastIndexOf('/')) : '';
+              return (
+                <li key={hit.path}>
+                  <button
+                    type="button"
+                    onClick={() => void openHit(hit)}
+                    disabled={opening === hit.path}
+                    title={hit.path}
+                    className="flex w-full items-start gap-2 px-2.5 py-1.5 text-left text-[11.5px] transition-colors hover:bg-white/5 disabled:opacity-60"
+                  >
+                    {opening === hit.path ? (
+                      <Loader2 size={12} className="mt-0.5 shrink-0 animate-spin text-muted-foreground/70" />
+                    ) : (
+                      <FileText size={12} className="mt-0.5 shrink-0 text-muted-foreground/60" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-foreground/85">{hit.name}</span>
+                      <span className="block truncate font-mono text-[10px] text-muted-foreground/50">
+                        {folder || rootLabel}
+                        {hit.bytes != null ? ` · ${formatFileSize(hit.bytes)}` : ''}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
     </div>

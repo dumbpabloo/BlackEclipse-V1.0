@@ -25,16 +25,20 @@ import {
   Server as HardDrive,
   Loader2,
   Redo2 as RotateCw,
+  Search,
   X,
 } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import {
+  fetchWorkspaceFileBlob,
   listWorkspaceFiles,
   readWorkspaceFile,
+  searchWorkspaceFiles,
   type EditorEntry,
   type TrustedRoot,
   type WorkspaceFileHit,
 } from '@/lib/harness/clients/code-browser';
+import { fileMime } from '@/lib/files/preview';
 import { FolderPicker } from '@/components/workspace/folder-picker';
 import {
   breadcrumbs,
@@ -91,10 +95,53 @@ export function FileSourcePicker({
   const [localPicks, setLocalPicks] = useState<PickedFile[]>([]);
   const [attaching, setAttaching] = useState(false);
   const [attachError, setAttachError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchHits, setSearchHits] = useState<WorkspaceFileHit[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchTruncated, setSearchTruncated] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { setMounted(true); }, []);
+
+  // Search across the whole project root so a file can be located by name or
+  // path without clicking through folders.
+  useEffect(() => {
+    if (tab !== 'project') return;
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchHits([]);
+      setSearchTruncated(false);
+      setSearchError(null);
+      setSearching(false);
+      return;
+    }
+    let alive = true;
+    setSearching(true);
+    setSearchError(null);
+    const timer = setTimeout(() => {
+      searchWorkspaceFiles(q, rootId, 100)
+        .then((res) => {
+          if (!alive) return;
+          setSearchHits(res.files ?? []);
+          setSearchTruncated(Boolean(res.truncated));
+        })
+        .catch((err) => {
+          if (!alive) return;
+          setSearchHits([]);
+          setSearchTruncated(false);
+          setSearchError(err instanceof Error ? err.message : 'Search failed');
+        })
+        .finally(() => {
+          if (alive) setSearching(false);
+        });
+    }, 180);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, rootId, tab]);
 
   // Resolve the chat's project binding (root id + label) once.
   useEffect(() => {
@@ -155,7 +202,7 @@ export function FileSourcePicker({
   const files = useMemo(() => entries.filter((entry) => !entry.isDir), [entries]);
   const folders = useMemo(() => entries.filter((entry) => entry.isDir), [entries]);
 
-  const toggleProject = (entry: EditorEntry) => {
+  const toggleProject = (entry: { name: string; path: string }) => {
     setSelectedProject((prev) => {
       const next = new Map(prev);
       if (next.has(entry.path)) next.delete(entry.path);
@@ -187,20 +234,34 @@ export function FileSourcePicker({
         onClose();
         return;
       }
-      // Project files are read through the confined editor route and attached as
-      // text. A binary/unreadable file is reported, never silently attached.
+      // Text files go through the confined editor route (redacting secrets).
+      // Anything that is binary, too large for the text reader, or another
+      // type (images, PDF, spreadsheets, huge datasets) falls back to the raw
+      // streaming bytes route so ALL file types can be attached.
       const chosen = [...selectedProject.values()];
       if (chosen.length === 0) return;
       const picked: PickedFile[] = [];
       const failed: string[] = [];
       for (const hit of chosen) {
         try {
-          const result = await readWorkspaceFile(hit.path, rootId);
+          let file: File;
+          let sourcePath = hit.path;
+          try {
+            const result = await readWorkspaceFile(hit.path, rootId);
+            sourcePath = result.path || hit.path;
+            file = new File([result.content], hit.name, { type: 'text/plain' });
+          } catch {
+            const blob = await fetchWorkspaceFileBlob(hit.path, rootId);
+            const type = blob.type && blob.type !== 'application/octet-stream'
+              ? blob.type
+              : fileMime(hit.name);
+            file = new File([blob], hit.name, { type: type.startsWith('text/') ? 'text/plain' : type });
+          }
           picked.push({
-            file: new File([result.content], hit.name, { type: 'text/plain' }),
+            file,
             meta: {
               origin: 'project',
-              sourcePath: result.path || hit.path,
+              sourcePath,
               rootId,
               rootLabel: projectLabel,
             },
@@ -213,8 +274,8 @@ export function FileSourcePicker({
       if (failed.length > 0) {
         setAttachError(
           failed.length === 1
-            ? `${failed[0]} isn't readable text, so it can't be used as context.`
-            : `${failed.length} files aren't readable text and were skipped.`,
+            ? `${failed[0]} could not be read from that folder.`
+            : `${failed.length} files could not be read and were skipped.`,
         );
         if (picked.length === 0) return;
       }
@@ -230,7 +291,11 @@ export function FileSourcePicker({
     setRootId(id);
     setSelectedProject(new Map());
     setDir('.');
+    setSearchQuery('');
+    setSearchHits([]);
+    setSearchTruncated(false);
   };
+  const searchActive = tab === 'project' && searchQuery.trim().length > 0;
 
   const breadcrumb = breadcrumbs(dir);
   const locationLabel = dir === '.' ? (rootId ? projectLabel : 'Eclipse repo') : joinRelative(projectLabel, dir);
@@ -254,10 +319,10 @@ export function FileSourcePicker({
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="text-[15px] font-semibold text-foreground">
-              {title ?? (mode === 'images' ? 'Add images' : 'Add files')}
+              {title ?? (mode === 'images' ? 'Add images' : 'Add images and files')}
             </h2>
             <p className="mt-0.5 text-[11.5px] text-muted-foreground">
-              Pick project files in place, or upload from this computer.
+              Pick project files in place, or upload images and files from this computer.
             </p>
           </div>
           <button
@@ -289,7 +354,7 @@ export function FileSourcePicker({
           <>
             {/* Root + breadcrumb */}
             <div className="flex flex-wrap items-center gap-1.5 border-b border-border/30 px-3 py-2">
-              {roots.length > 1 && (
+              {roots.length > 0 && (
                 <select
                   value={rootId ?? ''}
                   onChange={(event) => selectRoot(event.target.value || null)}
@@ -347,7 +412,96 @@ export function FileSourcePicker({
               </button>
             </div>
 
+            {/* Search the whole project by file name or path */}
+            <div className="flex items-center gap-2 border-b border-border/30 px-3 py-2">
+              <div className="relative min-w-0 flex-1">
+                <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
+                <input
+                  ref={searchRef}
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Find a file by name or path…"
+                  aria-label="Find a project file"
+                  className="h-8 w-full rounded-lg border border-border/40 bg-black/20 pl-8 pr-7 text-[12px] text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-primary"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => { setSearchQuery(''); searchRef.current?.focus(); }}
+                    aria-label="Clear search"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground/60 hover:text-foreground"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+              {searchActive && (
+                <span className="shrink-0 text-[10.5px] text-muted-foreground/70">
+                  {searching ? 'Searching…' : `${searchHits.length}${searchTruncated ? '+' : ''} result${searchHits.length === 1 ? '' : 's'}`}
+                </span>
+              )}
+            </div>
+
             <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+              {searchActive ? (
+                <>
+                  {searching && searchHits.length === 0 && (
+                    <div className="flex items-center justify-center gap-2 py-10 text-[12px] text-muted-foreground">
+                      <Loader2 size={15} className="animate-spin" /> Searching project files…
+                    </div>
+                  )}
+                  {searchError && (
+                    <div className="mx-2 my-2 rounded-xl border border-amber-500/25 bg-amber-500/5 p-2.5 text-[11.5px] text-amber-300/90">
+                      {searchError}
+                    </div>
+                  )}
+                  {!searching && !searchError && searchHits.length === 0 && (
+                    <p className="px-3 py-8 text-center text-[12px] text-muted-foreground/70">
+                      No files match “{searchQuery.trim()}”.
+                    </p>
+                  )}
+                  <div className="space-y-0.5">
+                    {searchHits.map((hit) => {
+                      const checked = selectedProject.has(hit.path);
+                      return (
+                        <button
+                          key={hit.path}
+                          type="button"
+                          onClick={() => toggleProject(hit)}
+                          className={cn(
+                            'flex w-full items-start gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-accent',
+                            checked && 'bg-primary/10',
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border',
+                              checked ? 'border-primary bg-primary text-primary-foreground' : 'border-border/50',
+                            )}
+                          >
+                            {checked ? <Check size={11} /> : null}
+                          </span>
+                          <FileIcon size={14} className="mt-0.5 shrink-0 text-muted-foreground/70" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[12.5px] text-foreground/90">{hit.name}</span>
+                            <span className="block truncate font-mono text-[10px] text-muted-foreground/60" title={hit.path}>
+                              {folderOf(hit.path) || projectLabel}
+                              {hit.bytes != null ? ` · ${formatBytes(hit.bytes)}` : ''}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {searchTruncated && (
+                    <p className="px-3 py-2 text-center text-[10.5px] text-muted-foreground/60">
+                      Showing the first matches — type more of the name to narrow it down.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
               {runtime !== 'ready' && (
                 <p className="mx-2 my-2 rounded-lg border border-amber-500/25 bg-amber-500/5 px-2.5 py-1.5 text-[11px] text-amber-300/90">
                   {runtime === 'unavailable'
@@ -414,6 +568,8 @@ export function FileSourcePicker({
                   );
                 })}
               </div>
+                </>
+              )}
             </div>
           </>
         ) : (
@@ -425,7 +581,7 @@ export function FileSourcePicker({
             >
               <HardDrive size={22} className="text-primary/80" />
               <span className="text-[13px] font-medium text-foreground">
-                Choose {mode === 'images' ? 'images' : 'files'} from this computer
+                {mode === 'images' ? 'Choose images from this computer' : 'Choose images or files from this computer'}
               </span>
               <span className="max-w-sm text-[11px] text-muted-foreground/70">
                 The browser does not reveal the folder, so these show as a local uploaded copy.

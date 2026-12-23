@@ -405,6 +405,32 @@ export async function readWorkspaceFile(path: string, rootId?: string | null): P
   });
 }
 
+/** Direct URL for ANY file inside the approved root (inline text/image/pdf/media). */
+export function workspaceFileRawUrl(path: string, rootId?: string | null): string {
+  const params = new URLSearchParams({ path });
+  if (rootId) params.set('rootId', rootId);
+  return `/api/workspace/file/raw?${params.toString()}`;
+}
+
+/** Fetch the raw bytes of any workspace file (used to attach binary/large files). */
+export async function fetchWorkspaceFileBlob(path: string, rootId?: string | null): Promise<Blob> {
+  const res = await fetch(workspaceFileRawUrl(path, rootId), { cache: 'no-store' });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      detail?: string | { message?: string };
+    };
+    const message =
+      typeof body.detail === 'string'
+        ? body.detail
+        : body.detail && typeof body.detail === 'object' && body.detail.message
+          ? body.detail.message
+          : body.error;
+    throw new Error(message || `could not read that file (${res.status})`);
+  }
+  return res.blob();
+}
+
 export async function writeWorkspaceFile(path: string, content: string): Promise<{ path: string; bytes: number }> {
   return api<{ path: string; bytes: number }>('/api/workspace/file/write', {
     method: 'POST',
