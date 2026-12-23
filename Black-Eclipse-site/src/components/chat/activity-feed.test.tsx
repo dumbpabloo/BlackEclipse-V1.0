@@ -87,4 +87,16 @@ describe('ActivityFeed — change ownership', () => {
     // One diff, not two: only the edit row owns it.
     expect(html.match(/data-slot="activity-diff"/g) ?? []).toHaveLength(1);
   });
+
+  it('matches a legacy change by path across slash direction and ./ prefix', () => {
+    const legacy: TurnChange[] = [{ ...changes[0], toolCallIds: undefined }];
+    const winActivities: ActivityItem[] = [
+      { ...activities[1], detail: './src\\app.ts' },
+    ];
+    const html = renderToStaticMarkup(
+      <ActivityFeed activities={winActivities} changes={legacy} status="completed" />,
+    );
+    expect(html.match(/data-slot="activity-diff"/g) ?? []).toHaveLength(1);
+    expect(textOf(html)).toContain('const a = 2;');
+  });
 });
