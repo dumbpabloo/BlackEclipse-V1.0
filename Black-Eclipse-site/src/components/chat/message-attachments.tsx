@@ -39,9 +39,15 @@ export function MessageAttachments({
               <span className="truncate text-[11px] font-semibold text-foreground">
                 {att.pasted ? 'Pasted text' : att.name}
               </span>
-              {att.pasted && (
+              {(att.pasted || att.origin) && (
                 <span className="rounded-full border border-border/50 px-1 py-px text-[10px] font-medium tracking-wide text-muted-foreground">
-                  pasted
+                  {att.pasted
+                    ? 'pasted'
+                    : att.origin === 'project'
+                      ? 'Project'
+                      : att.origin === 'paste'
+                        ? 'Pasted'
+                        : 'Local'}
                 </span>
               )}
               {att.chars != null && (
@@ -49,10 +55,24 @@ export function MessageAttachments({
                   {att.chars.toLocaleString()} chars
                 </span>
               )}
+              {att.bytes != null && (
+                <span className="font-mono text-[10px] text-muted-foreground">
+                  {att.bytes < 1024
+                    ? `${att.bytes} B`
+                    : att.bytes < 1024 * 1024
+                      ? `${(att.bytes / 1024).toFixed(1)} KB`
+                      : `${(att.bytes / 1024 / 1024).toFixed(1)} MB`}
+                </span>
+              )}
             </span>
             {att.pasted && (
               <span className="block truncate font-mono text-[10px] text-muted-foreground/60">
                 {att.name}
+              </span>
+            )}
+            {att.sourcePath && (
+              <span className="block truncate font-mono text-[10px] text-muted-foreground/60">
+                {att.sourcePath}
               </span>
             )}
             {att.preview && (

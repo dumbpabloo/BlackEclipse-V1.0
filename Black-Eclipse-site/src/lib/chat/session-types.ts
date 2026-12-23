@@ -88,8 +88,8 @@ export interface CheckpointSnapshot {
 
 /** Limits, shared so the UI can warn before a request is rejected. */
 export const SESSION_LIMITS = {
-  /** Max size of a single uploaded file. */
-  maxFileBytes: 8 * 1024 * 1024,
+  /** Max size of a single uploaded file (4 GiB; streamed, never buffered). */
+  maxFileBytes: 4 * 1024 * 1024 * 1024,
   /**
    * Max characters of any one document injected into a run. Matches the turn
    * bound (`MAX_QUERY_LENGTH`): a pasted wall of text becomes a document, and
@@ -99,5 +99,5 @@ export const SESSION_LIMITS = {
   /** Max combined characters of all injected documents. */
   maxTotalDocChars: 200_000,
   /** Max number of context files per conversation. */
-  maxContextFiles: 20,
+  maxContextFiles: 500,
 } as const;

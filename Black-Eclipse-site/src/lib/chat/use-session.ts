@@ -14,7 +14,8 @@ import {
 import { SESSION_LIMITS, type FileProvenance, type SessionFile, type SessionInfo } from './session-types';
 import { claimPastes, pastedTextName } from './paste';
 import type { FileRef, PickedFile } from './file-sources';
-import { readWorkspaceFile } from '@/lib/harness/clients/code-browser';
+import { fetchWorkspaceFileBlob, readWorkspaceFile } from '@/lib/harness/clients/code-browser';
+import { fileMime } from '@/lib/files/preview';
 
 export interface PendingFile {
   name: string;
@@ -68,6 +69,10 @@ export interface SessionController {
   error: string | null;
   /** Files attached before a conversation exists — shown immediately. */
   pending: PendingFile[];
+  /** Context-file names already sent with a turn (hidden from the composer chips). */
+  hiddenAttachmentNames: ReadonlySet<string>;
+  /** Called on send: clears the attachment chips above the composer. */
+  markAttachmentsSent: () => void;
   refresh: () => void;
   uploadFiles: (files: FileList | File[] | PickedFile[]) => Promise<void>;
   /**
@@ -87,8 +92,8 @@ export interface SessionController {
    * (it is not read back from disk); any other document opens the session file.
    */
   openAttachment: (name: string) => void;
-  /** The pasted text being previewed, or null. */
-  preview: { name: string; text: string } | null;
+  /** The attached file being previewed (paste or uploaded file), or null. */
+  preview: import('@/components/chat/attachment-preview').AttachmentPreviewState | null;
   closePreview: () => void;
   /**
    * Claim the pasted documents added since the last send. They STAY attachments
@@ -110,18 +115,51 @@ export interface SessionController {
   removePending: (name: string) => void;
 }
 
+const HIDDEN_ATTACHMENTS_KEY = 'be_hidden_attachments_v1';
+
+function hiddenStorageKey(chatId: string): string {
+  return `${HIDDEN_ATTACHMENTS_KEY}:${chatId}`;
+}
+
+function readHiddenAttachments(chatId: string | null): Set<string> {
+  if (!chatId || typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.sessionStorage.getItem(hiddenStorageKey(chatId));
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return new Set(Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeHiddenAttachments(chatId: string | null, names: ReadonlySet<string>): void {
+  if (!chatId || typeof window === 'undefined') return;
+  try {
+    if (names.size === 0) window.sessionStorage.removeItem(hiddenStorageKey(chatId));
+    else window.sessionStorage.setItem(hiddenStorageKey(chatId), JSON.stringify([...names]));
+  } catch {
+    // sessionStorage unavailable — keep the in-memory state only.
+  }
+}
+
 export function useSession(chatId: string | null, refreshKey = 0): SessionController {
   const [session, setSession] = useState<SessionInfo | null>(null);
+  const sessionRef = useRef<SessionInfo | null>(null);
+  sessionRef.current = session;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [localKey, setLocalKey] = useState(0);
   const [pending, setPending] = useState<PendingFile[]>([]);
+  // Context files already sent with a turn are hidden from the composer chips
+  // (they stay on disk as conversation context and in the Session files list).
+  const [hiddenAttachmentNames, setHiddenAttachmentNames] = useState<Set<string>>(new Set());
+  const pendingHiddenRef = useRef<Set<string>>(new Set());
   // Pasted text, kept in memory under its attachment name so it can be read
   // back (a preview) and shown on the turn that sent it without a disk
   // round-trip. `claimed` records which pastes already belong to a user turn.
   const pastedTextsRef = useRef(new Map<string, string>());
   const claimedPastesRef = useRef(new Set<string>());
-  const [preview, setPreview] = useState<{ name: string; text: string } | null>(null);
+  const [preview, setPreview] = useState<import('@/components/chat/attachment-preview').AttachmentPreviewState | null>(null);
   const chatIdRef = useRef(chatId);
   chatIdRef.current = chatId;
   // A paste belongs to the conversation it was attached in. Switching chats
@@ -136,47 +174,99 @@ export function useSession(chatId: string | null, refreshKey = 0): SessionContro
   // Uploads started by a paste. Sending can happen before the round-trip ends.
   const attachingRef = useRef(new Set<Promise<void>>());
 
-  const uploadFiles = useCallback(async (input: FileList | File[] | PickedFile[]) => {
-    const id = chatIdRef.current;
-    const list = toPickedFiles(input);
-    if (list.length === 0) return;
-    // No conversation yet (empty state): hold the files and SHOW them right away,
-    // so attaching before the first message is visible instead of silent. They
-    // flush into the session folder once the first message creates the chat.
-    if (!id) {
-      for (const { file, meta } of list) {
-        if (file.size > SESSION_LIMITS.maxFileBytes) {
-          const limit = Math.round(SESSION_LIMITS.maxFileBytes / 1024 / 1024);
-          setError(`${file.name} exceeds ${limit}MB`);
-          continue;
+  // Restore the hidden chip names for this conversation (and carry over names
+  // marked sent while the first message was still creating the conversation).
+  useEffect(() => {
+    const stored = readHiddenAttachments(chatId);
+    const carried = pendingHiddenRef.current;
+    const merged = new Set<string>([...stored, ...carried]);
+    if (chatId && carried.size > 0) {
+      writeHiddenAttachments(chatId, merged);
+      pendingHiddenRef.current = new Set();
+    }
+    setHiddenAttachmentNames(merged);
+  }, [chatId]);
+
+  const showAttachmentNames = useCallback((names: string[]) => {
+    if (names.length === 0) return;
+    for (const name of names) pendingHiddenRef.current.delete(name);
+    setHiddenAttachmentNames((prev) => {
+      if (!names.some((name) => prev.has(name))) return prev;
+      const next = new Set(prev);
+      for (const name of names) next.delete(name);
+      writeHiddenAttachments(chatIdRef.current, next);
+      return next;
+    });
+  }, []);
+
+  const uploadFiles = useCallback((input: FileList | File[] | PickedFile[]): Promise<void> => {
+    const task = (async () => {
+      const id = chatIdRef.current;
+      const list = toPickedFiles(input);
+      if (list.length === 0) return;
+      // Re-attaching a filename that was already sent makes its chip visible again.
+      showAttachmentNames(list.map(({ file }) => file.name));
+      // No conversation yet (empty state): hold the files and SHOW them right away,
+      // so attaching before the first message is visible instead of silent. They
+      // flush into the session folder once the first message creates the chat.
+      if (!id) {
+        for (const { file, meta } of list) {
+          if (file.size > SESSION_LIMITS.maxFileBytes) {
+            const limit = Math.round(SESSION_LIMITS.maxFileBytes / 1024 / 1024);
+            setError(`${file.name} exceeds ${limit}MB`);
+            continue;
+          }
+          pendingRef.current.push({ file, meta });
+          setPending((prev) => [
+            ...prev.filter((p) => p.name !== file.name),
+            { name: file.name, bytes: file.size, meta },
+          ]);
         }
-        pendingRef.current.push({ file, meta });
-        setPending((prev) => [
-          ...prev.filter((p) => p.name !== file.name),
-          { name: file.name, bytes: file.size, meta },
-        ]);
+        setError(null);
+        return;
       }
+      setBusy(true);
       setError(null);
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      for (const { file, meta } of list) {
-        if (file.size > SESSION_LIMITS.maxFileBytes) {
-          throw new Error(
-            `${file.name} exceeds ${Math.round(SESSION_LIMITS.maxFileBytes / 1024 / 1024)}MB`
-          );
+      try {
+        for (const { file, meta } of list) {
+          if (file.size > SESSION_LIMITS.maxFileBytes) {
+            throw new Error(
+              `${file.name} exceeds ${Math.round(SESSION_LIMITS.maxFileBytes / 1024 / 1024)}MB`
+            );
+          }
+          await uploadSessionFile(id, 'context', file.name, file, meta);
         }
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        await uploadSessionFile(id, 'context', file.name, bytes, meta);
+        setLocalKey((k) => k + 1);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Upload failed');
+      } finally {
+        setBusy(false);
       }
-      setLocalKey((k) => k + 1);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
-    } finally {
-      setBusy(false);
-    }
+    })();
+    // Track EVERY upload (not just pastes) so a send waits for an in-flight
+    // attachment before starting the run — otherwise a big file lands after the
+    // turn already ran and the model never sees it.
+    attachingRef.current.add(task);
+    return task.finally(() => {
+      attachingRef.current.delete(task);
+    });
+  }, [showAttachmentNames]);
+
+  const markAttachmentsSent = useCallback(() => {
+    const names = new Set<string>([
+      ...(sessionRef.current?.files ?? [])
+        .filter((file) => file.kind === 'context')
+        .map((file) => file.name),
+      ...pendingRef.current.map((file) => file.file.name),
+    ]);
+    if (names.size === 0) return;
+    setHiddenAttachmentNames((prev) => {
+      const next = new Set(prev);
+      for (const name of names) next.add(name);
+      if (chatIdRef.current) writeHiddenAttachments(chatIdRef.current, next);
+      else for (const name of names) pendingHiddenRef.current.add(name);
+      return next;
+    });
   }, []);
 
   /**
@@ -186,17 +276,32 @@ export function useSession(chatId: string | null, refreshKey = 0): SessionContro
    */
   const attachProjectFile = useCallback(async (ref: FileRef) => {
     try {
-      const result = await readWorkspaceFile(ref.path, ref.rootId ?? null);
       const meta: FileProvenance = {
         origin: 'project',
-        sourcePath: result.path || ref.path,
+        sourcePath: ref.path,
         rootId: ref.rootId ?? null,
         rootLabel: ref.rootLabel ?? null,
       };
-      const name = ref.name || result.path.split('/').pop() || 'file';
-      const file = new File([result.content], name, { type: 'text/plain' });
-      await uploadFiles([{ file, meta }]);
-      if (result.redacted) setError(`${name} contained secrets; they were redacted before attaching.`);
+      const name = ref.name || ref.path.split('/').pop() || 'file';
+      let file: File;
+      let redacted = false;
+      let sourcePath = ref.path;
+      try {
+        const result = await readWorkspaceFile(ref.path, ref.rootId ?? null);
+        sourcePath = result.path || ref.path;
+        redacted = result.redacted;
+        file = new File([result.content], name, { type: 'text/plain' });
+      } catch {
+        // Binary or very large project file: stream the raw bytes so every file
+        // type can be attached, not just UTF-8 text.
+        const blob = await fetchWorkspaceFileBlob(ref.path, ref.rootId ?? null);
+        const type = blob.type && blob.type !== 'application/octet-stream'
+          ? blob.type
+          : fileMime(name);
+        file = new File([blob], name, { type: type.startsWith('text/') ? 'text/plain' : type });
+      }
+      await uploadFiles([{ file, meta: { ...meta, sourcePath } }]);
+      if (redacted) setError(`${name} contained secrets; they were redacted before attaching.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not attach that file');
     }
@@ -218,13 +323,7 @@ export function useSession(chatId: string | null, refreshKey = 0): SessionContro
     pastedTextsRef.current.set(name, text);
     claimedPastesRef.current.delete(name);
     const file = new File([text], name, { type: 'text/plain' });
-    const task = uploadFiles([{ file, meta: { origin: 'paste' } }]);
-    attachingRef.current.add(task);
-    try {
-      await task;
-    } finally {
-      attachingRef.current.delete(task);
-    }
+    await uploadFiles([{ file, meta: { origin: 'paste' } }]);
   }, [uploadFiles, session]);
 
   const flushAttachments = useCallback(async () => {
@@ -239,8 +338,14 @@ export function useSession(chatId: string | null, refreshKey = 0): SessionContro
       return;
     }
     const id = chatIdRef.current;
-    if (id) window.open(sessionFileUrl(id, 'context', name), '_blank', 'noopener');
-  }, []);
+    if (!id) return;
+    const listed = session?.files.find((file) => file.name === name);
+    setPreview({
+      name,
+      url: sessionFileUrl(id, listed?.kind ?? 'context', name),
+      bytes: listed?.bytes ?? null,
+    });
+  }, [session]);
 
   const closePreview = useCallback(() => setPreview(null), []);
 
@@ -260,8 +365,7 @@ export function useSession(chatId: string | null, refreshKey = 0): SessionContro
     setBusy(true);
     try {
       for (const { file, meta } of queued) {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        await uploadSessionFile(id, 'context', file.name, bytes, meta);
+        await uploadSessionFile(id, 'context', file.name, file, meta);
       }
       setLocalKey((k) => k + 1);
     } catch (err) {
@@ -304,6 +408,7 @@ export function useSession(chatId: string | null, refreshKey = 0): SessionContro
       await deleteSessionFile(id, file.kind, file.name);
       pastedTextsRef.current.delete(file.name);
       claimedPastesRef.current.delete(file.name);
+      showAttachmentNames([file.name]);
       if (preview?.name === file.name) setPreview(null);
       refresh();
     } catch (err) {
@@ -311,7 +416,7 @@ export function useSession(chatId: string | null, refreshKey = 0): SessionContro
     } finally {
       setBusy(false);
     }
-  }, [preview, refresh]);
+  }, [preview, refresh, showAttachmentNames]);
 
   const removePending = useCallback((name: string) => {
     pendingRef.current = pendingRef.current.filter((f) => f.file.name !== name);
@@ -321,5 +426,5 @@ export function useSession(chatId: string | null, refreshKey = 0): SessionContro
     if (preview?.name === name) setPreview(null);
   }, [preview]);
 
-  return { session, busy, error, pending, refresh, uploadFiles, attachProjectFile, attachText, openAttachment, preview, closePreview, claimPastedAttachments, flushAttachments, flushPending, removeFile, removePending };
+  return { session, busy, error, pending, hiddenAttachmentNames, markAttachmentsSent, refresh, uploadFiles, attachProjectFile, attachText, openAttachment, preview, closePreview, claimPastedAttachments, flushAttachments, flushPending, removeFile, removePending };
 }

@@ -51,7 +51,9 @@ export function useContextPicker({
   }, [controller]);
 
   const open = useCallback(() => setMode('all'), []);
-  const openImages = useCallback(() => setMode('images'), []);
+  // "Images and files" is one combined picker; keep the legacy alias pointing
+  // at the all-files surface so images and arbitrary files can be mixed.
+  const openImages = useCallback(() => setMode('all'), []);
 
   const host = mode ? (
     <FileSourcePicker

@@ -62,6 +62,11 @@ export interface MessageAttachment {
   preview?: string;
   /** True when the user pasted the text into the composer. */
   pasted?: boolean;
+  /** Where the attached file came from (upload / project / paste). */
+  origin?: "upload" | "project" | "paste";
+  sourcePath?: string | null;
+  rootLabel?: string | null;
+  bytes?: number | null;
 }
 
 /**
