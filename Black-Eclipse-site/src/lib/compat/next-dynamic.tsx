@@ -13,6 +13,27 @@ export interface DynamicOptions {
   ssr?: boolean;
 }
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- React's `lazy` module
+ * shape is intentionally loose here: loaders may return either a module
+ * namespace (`{ default: Component }`) or a component value directly. */
+type DynamicModule = { default: ComponentType<any> };
+
+/**
+ * Normalise whatever a dynamic loader resolved to into the module shape
+ * `React.lazy` expects.
+ *
+ * Checking only `typeof mod === 'function'` is not enough: `React.memo` and
+ * `React.forwardRef` components (e.g. `@monaco-editor/react`'s `Editor`) are
+ * objects, not functions. Passing one through unchanged made `lazy` read its
+ * missing `.default` and resolve to `undefined` (React error #306).
+ */
+export function normalizeDynamicModule<T>(mod: T): DynamicModule {
+  if (mod && typeof mod === 'object' && 'default' in mod) {
+    return mod as unknown as DynamicModule;
+  }
+  return { default: mod as unknown as ComponentType<any> };
+}
+
 /* eslint-disable @typescript-eslint/no-explicit-any -- Next's `dynamic()` is
  * generic over the loaded component's props; the shim mirrors that so a
  * `dynamic(() => import(...))` call is typed from the module's default export. */
@@ -32,13 +53,8 @@ export default function dynamic<T>(
   options?: DynamicOptions,
 ): ComponentType<PropsOfLoaded<T>> {
   const LazyComponent = React.lazy(async () => {
-    const mod = (await loader()) as
-      | ComponentType<any>
-      | { default: ComponentType<any> };
-    if (typeof mod === 'function') {
-      return { default: mod };
-    }
-    return mod;
+    const mod = await loader();
+    return normalizeDynamicModule(mod);
   });
 
   const Loading = options?.loading;
