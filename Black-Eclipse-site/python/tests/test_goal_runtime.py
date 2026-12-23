@@ -8,6 +8,7 @@ scheduler. A task-dispatched run is never wrapped again (no recursion).
 
 from __future__ import annotations
 
+import asyncio
 import types
 
 import pytest
@@ -91,6 +92,27 @@ def test_durable_request_creates_a_goal_task_bound_to_the_run(service):
     assert maybe_start_goal(service, request) is None
 
 
+def test_durable_request_pins_the_chat_model_without_persisting_the_key(service, monkeypatch):
+    monkeypatch.setenv("OPENCODE_GO_API_KEY", "resolved-from-env")
+    request = _request("build a small greeting app with tests")
+    request.modelSettings = ModelSettings(
+        provider="opencode-go", model="deepseek-v4.1-flash",
+        base_url=_GO_BASE, api_key="should-never-be-persisted",
+    )
+    started = maybe_start_goal(service, request)
+    plan = service.tasks._store.get_plan(started["planId"])  # noqa: SLF001
+    pinned = (plan.metadata or {}).get("modelSettings")
+    assert pinned == {
+        "provider": "opencode-go", "model": "deepseek-v4.1-flash", "baseUrl": _GO_BASE,
+    }
+    assert "apiKey" not in pinned
+    task = service.tasks.get_task(started["taskId"])
+    settings = _task_model_settings(service.tasks, task)
+    assert settings.provider == "opencode-go"
+    assert settings.model == "deepseek-v4.1-flash"
+    assert settings.base_url == _GO_BASE
+
+
 def test_non_durable_request_stays_a_single_turn(service):
     assert maybe_start_goal(service, _request("what is the weather?")) is None
     assert service.tasks.list_tasks(limit=10) == []
@@ -171,6 +193,52 @@ async def test_the_wrapper_decides_before_and_settles_after(service):
     goal_task_id = request.input.context.get("goalTaskId")
     assert goal_task_id
     assert service.tasks.get_task(goal_task_id).status == TaskStatus.COMPLETED
+
+
+@pytest.mark.asyncio
+async def test_background_goal_settles_after_the_run_finishes_not_before(service):
+    """run_background returns None immediately; that is not a failed run."""
+    release = asyncio.Event()
+
+    async def background_work():
+        await release.wait()
+
+    async def run_background(request):
+        task = asyncio.create_task(background_work())
+        service._active[request.runId] = task
+        service._store_row = None
+        task.add_done_callback(
+            lambda _t: service._active.pop(request.runId, None)
+        )
+        return None
+
+    class Store:
+        def get_run(self, run_id):
+            return dict(service._store_row or {})
+
+    service._active = {}
+    service.store = Store()
+    service.run_background = run_background
+    assert wrap_service_for_goals(service) is True
+
+    request = _request("build a small greeting app with tests", run_id="run_bg_1")
+    await service.run_background(request)
+    goal_task_id = request.input.context["goalTaskId"]
+    # The chat turn is still running: the goal task must NOT be requeued.
+    assert service.tasks.get_task(goal_task_id).status == TaskStatus.IN_PROGRESS
+    assert service.tasks.list_executions(goal_task_id) == []
+
+    result = _passing_code_dump()
+    result["runId"] = "run_bg_1"
+    service._store_row = result
+    release.set()
+    for _ in range(100):
+        if service.tasks.get_task(goal_task_id).status == TaskStatus.COMPLETED:
+            break
+        await asyncio.sleep(0.01)
+    task = service.tasks.get_task(goal_task_id)
+    assert task.status == TaskStatus.COMPLETED
+    assert task.output_reference == "run_bg_1"
 
 
 @pytest.mark.asyncio
