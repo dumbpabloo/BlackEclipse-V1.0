@@ -311,6 +311,10 @@ export interface MCPApprovalView {
   requestedByRunId?: string | null;
   decidedBy?: string | null;
   reason?: string | null;
+  /** `clarification` rows are questions, never effect approvals. */
+  kind?: string | null;
+  /** The operator's answer once a clarification is decided. */
+  answer?: string | null;
   /** Plain-language description of the requested action. */
   actionSummary?: string | null;
   /** JSON string describing what data the action affects. */

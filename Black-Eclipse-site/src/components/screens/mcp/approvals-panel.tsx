@@ -5,6 +5,11 @@ import { Wrench } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import type { MCPApprovalView } from "@/lib/harness/mcp-types";
+import {
+  postApprovalDecision,
+  postClarificationAnswer,
+  requestRunResume,
+} from "@/lib/harness/approval-client";
 import { Panel, EffectBadge } from "./primitives";
 
 // ── Approvals panel (5G) ────────────────────────────────────────────────────
@@ -19,6 +24,7 @@ export function MCPApprovalsPanel({ busy, onError }: { busy: boolean; onError: (
   const [approvals, setApprovals] = useState<MCPApprovalView[]>([]);
   const [working, setWorking] = useState(false);
   const [filter, setFilter] = useState<ApprovalFilter>("pending");
+  const [answers, setAnswers] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     try {
@@ -35,16 +41,31 @@ export function MCPApprovalsPanel({ busy, onError }: { busy: boolean; onError: (
   const decide = async (id: string, approve: boolean) => {
     setWorking(true);
     try {
-      const res = await fetch(`/api/harness/mcp/approvals/${encodeURIComponent(id)}/decide`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ approve }),
-      });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? "Decision failed");
+      const result = await postApprovalDecision(id, approve);
       await load();
+      if (result.resumeRequired && result.runId) requestRunResume(result.runId);
     } catch (err) {
       onError(err instanceof Error ? err.message : "Decision failed");
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const answer = async (id: string) => {
+    const value = (answers[id] ?? "").trim();
+    if (!value) return;
+    setWorking(true);
+    try {
+      const result = await postClarificationAnswer(id, value);
+      setAnswers((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      await load();
+      if (result.resumeRequired && result.runId) requestRunResume(result.runId);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Answer failed");
     } finally {
       setWorking(false);
     }
@@ -78,14 +99,23 @@ export function MCPApprovalsPanel({ busy, onError }: { busy: boolean; onError: (
           {approvals.map((a) => {
             const expired = a.status === "expired";
             const decided = a.status === "approved" || a.status === "denied" || a.status === "consumed";
+            const clarification = a.kind === "clarification" || a.tool === "clarify";
+            const options = (() => {
+              try {
+                const parsed = JSON.parse(a.affectedData ?? "{}") as { options?: unknown };
+                return Array.isArray(parsed.options) ? parsed.options.filter((v): v is string => typeof v === "string") : [];
+              } catch {
+                return [];
+              }
+            })();
             return (
               <div key={a.id} className={cn("rounded-xl border px-3 py-2",
                 expired ? "border-border/20 bg-muted/10 opacity-80"
                   : decided ? "border-border/20 bg-muted/10"
                     : "border-primary/20 bg-primary/5")}>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-mono text-foreground">{a.tool}</span>
-                  <EffectBadge effect={a.effect} />
+                  <span className="text-xs font-mono text-foreground">{clarification ? "clarification" : a.tool}</span>
+                  {!clarification && <EffectBadge effect={a.effect} />}
                   <span className={cn("text-[10px] font-medium",
                     a.status === "approved" ? "text-emerald-400" : a.status === "consumed" ? "text-sky-400" : a.status === "denied" ? "text-rose-400" : a.status === "expired" ? "text-muted-foreground" : "text-primary")}>
                     {a.status}
@@ -98,10 +128,11 @@ export function MCPApprovalsPanel({ busy, onError }: { busy: boolean; onError: (
                   <span className="text-[10px] font-mono text-muted-foreground">{a.serverId}</span>
                 </div>
                 {a.actionSummary && <p className="text-[11px] text-foreground/90 mt-1">{a.actionSummary}</p>}
-                {a.affectedData && (
+                {a.affectedData && !clarification && (
                   <p className="text-[10px] font-mono text-muted-foreground mt-1 break-all">affects: {a.affectedData}</p>
                 )}
-                <p className="text-[10px] font-mono text-muted-foreground mt-1 break-all">digest {a.argsDigest.slice(0, 16)}…</p>
+                {!clarification && <p className="text-[10px] font-mono text-muted-foreground mt-1 break-all">digest {a.argsDigest.slice(0, 16)}…</p>}
+                {clarification && a.answer && <p className="text-[10px] text-foreground/90 mt-1">answer: {a.answer}</p>}
                 {a.decidedBy && <p className="text-[10px] text-muted-foreground mt-1">decided by {a.decidedBy}{a.reason ? `: ${a.reason}` : ""}</p>}
                 {a.usedAt && <p className="text-[10px] text-sky-400/80 mt-1">consumed {a.usedAt}</p>}
                 {a.expiresAt && <p className="text-[10px] text-muted-foreground mt-1">expires {a.expiresAt}</p>}
@@ -110,10 +141,43 @@ export function MCPApprovalsPanel({ busy, onError }: { busy: boolean; onError: (
                     run <span className="font-mono">{a.requestedByRunId}</span>
                   </p>
                 )}
-                {a.status === "pending" && (
+                {a.status === "pending" && !clarification && (
                   <div className="flex items-center gap-2 mt-2">
                     <Button size="sm" className="cursor-pointer rounded-xl" onClick={() => void decide(a.id, true)} disabled={working || busy}>Approve this exact call</Button>
                     <Button size="sm" variant="ghost" className="cursor-pointer rounded-xl text-rose-400" onClick={() => void decide(a.id, false)} disabled={working || busy}>Deny</Button>
+                  </div>
+                )}
+                {a.status === "pending" && clarification && (
+                  <div className="mt-2 space-y-1.5">
+                    {options.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {options.map((option) => (
+                          <button
+                            key={option}
+                            type="button"
+                            onClick={() => setAnswers((prev) => ({ ...prev, [a.id]: option }))}
+                            className={cn(
+                              "rounded-lg border px-2 py-0.5 text-[10px] cursor-pointer",
+                              answers[a.id] === option
+                                ? "border-primary/50 bg-primary/15 text-primary"
+                                : "border-border/40 text-muted-foreground hover:bg-accent/20",
+                            )}
+                          >
+                            {option}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2">
+                      <input
+                        value={answers[a.id] ?? ""}
+                        onChange={(event) => setAnswers((prev) => ({ ...prev, [a.id]: event.target.value }))}
+                        placeholder="Type an answer…"
+                        className="flex-1 rounded-lg border border-border/40 bg-background/50 px-2 py-1 text-[11px] text-foreground outline-none focus:border-primary/50"
+                        aria-label="Answer the clarification"
+                      />
+                      <Button size="sm" className="cursor-pointer rounded-xl" onClick={() => void answer(a.id)} disabled={working || busy || !(answers[a.id] ?? "").trim()}>Answer</Button>
+                    </div>
                   </div>
                 )}
               </div>

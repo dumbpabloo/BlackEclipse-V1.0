@@ -1146,13 +1146,27 @@ export function ChatDock({
           ) : null}
         </div>
         {pendingApproval && (
-          <ApprovalCard approval={pendingApproval} anchor={composerEl} onDecide={agentRun.decide} />
+          <ApprovalCard
+            approval={pendingApproval}
+            anchor={composerEl}
+            onDecide={async (approve, remember) => {
+              const result = await agentRun.decide(approve, remember);
+              if (result.resumeRequired && result.runId) {
+                window.dispatchEvent(new CustomEvent('be:resume-run', { detail: { runId: result.runId } }));
+              }
+            }}
+          />
         )}
         {pendingClarification && (
           <ClarificationCard
             clarification={pendingClarification}
             anchor={composerEl}
-            onAnswer={agentRun.answer}
+            onAnswer={async (value) => {
+              const result = await agentRun.answer(value);
+              if (result.resumeRequired && result.runId) {
+                window.dispatchEvent(new CustomEvent('be:resume-run', { detail: { runId: result.runId } }));
+              }
+            }}
           />
         )}
           </>

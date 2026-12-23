@@ -12,6 +12,7 @@ import { shellOutput } from '@/lib/chat/shell';
 import { selectionGapFillers, type Filler } from '@/lib/chat/selection-band';
 import { QuoteCard } from './quote-card';
 import { ShellRunCard } from './shell-run-card';
+import { FeedbackReasonChips } from './feedback-reason-chips';
 import { Markdown } from './markdown';
 import { ResponseRuntimeProvider } from '@/components/response/figure-context';
 import { buildFigureResolver } from '@/lib/response/refs';
@@ -58,14 +59,6 @@ function restatesError(content: string, error?: TurnError): boolean {
   const message = strip(error.message);
   return message.length > 0 && body.includes(message);
 }
-
-const FEEDBACK_REASONS = [
-  'wrong data',
-  'stale source',
-  'missed risk',
-  'wrong tool',
-  'too verbose',
-] as const;
 
 interface ChatHistoryProps {
   messages: Message[];
@@ -963,22 +956,12 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
                             </span>
                           )}
                           {onFeedback && feedbackOpenId === msg.id && msg.feedback === 'down' && (
-                            <span className="flex flex-wrap items-center gap-1 border-l border-border/40 pl-1.5 text-[10px] text-muted-foreground">
-                              <span className="mr-0.5">Why?</span>
-                              {FEEDBACK_REASONS.map((reason) => (
-                                <button
-                                  key={reason}
-                                  type="button"
-                                  onClick={() => {
-                                    onFeedback(msg.id, 'down', { reason });
-                                    setFeedbackOpenId(null);
-                                  }}
-                                  className="rounded-full border border-border/40 px-1.5 py-0.5 transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
-                                >
-                                  {reason}
-                                </button>
-                              ))}
-                            </span>
+                            <FeedbackReasonChips
+                              onPick={(reason) => {
+                                onFeedback(msg.id, 'down', { reason });
+                                setFeedbackOpenId(null);
+                              }}
+                            />
                           )}
                         </>
                       )}

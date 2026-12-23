@@ -387,74 +387,7 @@ def _runtime_policy_overrides(request: RunRequest) -> dict[str, Any]:
     return runtime_policy_overrides(request)
 
 
-def _ui_focus_block(context: Any) -> str:
-    """A per-run note naming the page and workspace the user is working on.
-
-    Presentation context only: it tells the agent which blueprint the `ui_*`
-    tools should target by default and which tab / instrument / chart the user
-    is looking at, and grants nothing. Returns "" when absent. Values are
-    bounded and reduced to plain labels so a client cannot inject a large blob
-    into the prompt. Rendered into the per-run `runtime_context` (excluded from
-    the cache key), so it never invalidates the reusable prompt prefix.
-    """
-    if not isinstance(context, dict):
-        return ""
-    ui = context.get("ui")
-    if not isinstance(ui, dict):
-        return ""
-
-    def _text(key: str, limit: int = 80) -> str:
-        value = ui.get(key)
-        if not isinstance(value, (str, int, float)):
-            return ""
-        return str(value).strip()[:limit]
-
-    lines: list[str] = []
-    page = ui.get("page")
-    if isinstance(page, dict):
-        blueprint_id = str(page.get("blueprintId") or "").strip()[:120]
-        title = str(page.get("title") or "").strip()[:120]
-        path = str(page.get("path") or "").strip()[:200]
-        if blueprint_id or title or path:
-            label = title or path or blueprint_id
-            lines.append("# Current UI page")
-            lines.append(f'The user is currently working on the page "{label}".')
-            if blueprint_id:
-                lines.append(
-                    f'Use blueprintId "{blueprint_id}" with the ui_* tools unless the user '
-                    "names another page; call ui_get_current_page to read it first."
-                )
-
-    tab = _text("tab", 40)
-    symbol = _text("symbol", 40).upper()
-    market = _text("market", 40)
-    interval = _text("interval", 24)
-    target = _text("target", 120)
-    indicators_raw = ui.get("indicators")
-    indicators = [
-        str(item).strip()[:40]
-        for item in (indicators_raw if isinstance(indicators_raw, list) else [])
-        if isinstance(item, (str, int, float)) and str(item).strip()
-    ][:12]
-
-    if tab or symbol or market or interval or target or indicators:
-        lines.append("# Current workspace view")
-        if tab:
-            lines.append(f'The user is on the "{tab}" tab.')
-        if symbol:
-            where = f" ({market})" if market else ""
-            lines.append(f"The focused instrument is {symbol}{where}.")
-        if interval:
-            lines.append(f"The focused chart timeframe is {interval}.")
-        if indicators:
-            lines.append(f"Active chart studies: {', '.join(indicators)}.")
-        if target:
-            lines.append(f"The selected workspace target is {target}.")
-        lines.append(
-            "Treat this view as context, not as a request by itself; ask or act "
-            "according to the user's message and never invent values not returned by tools."
-        )
-    return "\n".join(lines)
+from .ui_focus import ui_focus_block as _ui_focus_block
 
 
 def _app_control_block(context: Any) -> str:

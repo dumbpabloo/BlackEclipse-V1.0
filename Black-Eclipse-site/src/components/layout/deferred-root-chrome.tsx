@@ -33,6 +33,10 @@ const NewsAlertWatcher = dynamic(
   () => import('@/lib/notifications/news-watcher').then((m) => m.NewsAlertWatcher),
   { ssr: false },
 );
+const PendingApprovalWatcher = dynamic(
+  () => import('@/lib/notifications/pending-approval-watcher').then((m) => m.PendingApprovalWatcher),
+  { ssr: false },
+);
 
 export function DeferredRootChrome() {
   return (
@@ -43,6 +47,7 @@ export function DeferredRootChrome() {
       <BotsRunWatcher />
       <ChannelActivityWatcher />
       <NewsAlertWatcher />
+      <PendingApprovalWatcher />
       <UpdateBanner />
     </>
   );
