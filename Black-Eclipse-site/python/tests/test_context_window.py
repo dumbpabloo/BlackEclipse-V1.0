@@ -21,6 +21,10 @@ def test_resolver_returns_none_for_unknown():
     assert models.resolve_context_window("does-not-exist", "x") is None
 
 
+def test_opencode_go_deepseek_v4_uses_the_1m_window():
+    assert models.resolve_context_window("opencode-go", "deepseek-v4.1-flash") == 1_000_000
+
+
 def test_model_specific_beats_provider_level():
     # Groq's provider floor is 8k; the Llama-3.3 entry declares 128k.
     assert models.PROVIDER_CATALOG["groq"].context_window == 8_192
