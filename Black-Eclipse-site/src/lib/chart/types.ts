@@ -86,11 +86,27 @@ export interface ChartState {  symbol: string;
   structure: Record<string, boolean>;
   /** Compare overlays — extra symbols drawn as % lines on the main pane. */
   compare: ChartCompareItem[];
+  /** Optional per-bar colour overrides (e.g. highlight 3-candle swing pivots). */
+  highlights?: ChartBarHighlight[];
   /** Free-form provider/engine settings. */
   settings: Record<string, unknown>;
 }
 
 /** One instrument overlaid on the chart for relative-performance comparison. */
+/** Per-bar colour override for a live financial chart (response block highlights). */
+export interface ChartBarHighlight {
+  /** 0-based index of the bar in the fetched series. */
+  index?: number;
+  /** Bar date/category label (or epoch ms) to match instead of an index. */
+  time?: string | number;
+  /** Fill colour, hex (#rgb/#rrggbb/#rrggbbaa). */
+  color: string;
+  /** Optional outline colour (keeps a light-coloured candle visible on a light theme). */
+  borderColor?: string;
+  /** Optional short label (kept for producer intent; not drawn on the bar). */
+  label?: string;
+}
+
 export interface ChartCompareItem {
   /** Stable id (symbol + market) so duplicates can be replaced. */
   id: string;
@@ -525,6 +541,9 @@ export interface ChartProvider {
 
   /** Update the live last price (Phase 4 — realtime). Optional. */
   setLivePrice?(price: number | null): void;
+
+  /** Update per-bar colour highlights on the main price pane. Optional. */
+  setHighlights?(highlights: ChartBarHighlight[]): void;
 
   /**
    * Update the compare overlays (extra symbols rebased to % on the main pane).

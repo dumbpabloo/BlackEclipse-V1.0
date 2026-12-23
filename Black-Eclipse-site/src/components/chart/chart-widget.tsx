@@ -351,6 +351,12 @@ export function ChartWidget({
   useEffect(() => {
     providerRef.current?.setChartType(chartState.chartType);
   }, [chartState.chartType]);
+  // Per-bar highlights (response block `financial_chart.highlights`).
+  const highlightsKey = JSON.stringify(chartState.highlights ?? []);
+  useEffect(() => {
+    providerRef.current?.setHighlights?.(chartState.highlights ?? []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightsKey]);
 
   // Reconcile indicators with the provider (add/remove as state changes).
   useEffect(() => {

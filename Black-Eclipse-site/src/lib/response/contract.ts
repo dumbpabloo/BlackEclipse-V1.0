@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { anatomyBlock } from './blocks/anatomy';
 import { interactiveBlock } from './blocks/interactive';
 import { model3dBlock } from './blocks/model3d';
+import { financialChartHighlightSchema, FINANCIAL_CHART_HIGHLIGHT_MAX } from './blocks/financial-highlight';
 
 export const RESPONSE_SCHEMA_VERSION = '1.0';
 export const RESPONSE_FENCE_LANGUAGE = 'eclipse-response';
@@ -509,21 +510,18 @@ const tabsBlock = z.object({
 
 export const FINANCIAL_TIMEFRAMES = ['1m', '3m', '5m', '15m', '30m', '1H', '2H', '4H', '1D', '1W', '1M'] as const;
 export const FINANCIAL_CHART_TYPES = ['candlestick', 'ohlc', 'line', 'area', 'baseline', 'heikin-ashi', 'histogram'] as const;
+export { FINANCIAL_CHART_HIGHLIGHT_MAX } from './blocks/financial-highlight';
 
-// A reference to the EXISTING terminal chart (ChartWidget). The block carries a
-// symbol + optional view state; it does NOT carry raw OHLCV data (the chart
-// fetches from the live data layer, so it is never stale or fabricated).
+// A reference to the EXISTING terminal chart (ChartWidget): symbol + optional view state, no raw
+// OHLCV data (the chart fetches live data). Optional per-bar `highlights` recolour named bars.
+// Unknown fields are REJECTED (strict) rather than silently dropped.
 const financialChartBlock = z.object({
-  type: z.literal('financial_chart'),
-  id: idString.optional(),
-  symbol: shortString,
-  market: z.string().max(16).optional(),
-  timeframe: z.enum(FINANCIAL_TIMEFRAMES).optional(),
-  chartType: z.enum(FINANCIAL_CHART_TYPES).optional(),
-  title: shortString.optional(),
-  source: shortString.optional(),
-  asOf: shortString.optional(),
-});
+  type: z.literal('financial_chart'), id: idString.optional(), symbol: shortString,
+  market: z.string().max(16).optional(), timeframe: z.enum(FINANCIAL_TIMEFRAMES).optional(),
+  chartType: z.enum(FINANCIAL_CHART_TYPES).optional(), title: shortString.optional(),
+  source: shortString.optional(), asOf: shortString.optional(),
+  highlights: z.array(financialChartHighlightSchema).max(FINANCIAL_CHART_HIGHLIGHT_MAX).optional(),
+}).strict();
 
 // Declarative technical diagram (Mermaid syntax). Rendered with Mermaid's strict
 // security level in a sandboxed, lazily-loaded client component.

@@ -977,6 +977,45 @@
           "name": "asOf",
           "required": false,
           "kind": "string"
+        },
+        {
+          "name": "highlights",
+          "required": false,
+          "kind": "object[]",
+          "itemFields": [
+            "index",
+            "time",
+            "color",
+            "borderColor",
+            "label"
+          ],
+          "itemDetail": [
+            {
+              "name": "index",
+              "required": false,
+              "kind": "number"
+            },
+            {
+              "name": "time",
+              "required": false,
+              "kind": "union"
+            },
+            {
+              "name": "color",
+              "required": true,
+              "kind": "string"
+            },
+            {
+              "name": "borderColor",
+              "required": false,
+              "kind": "string"
+            },
+            {
+              "name": "label",
+              "required": false,
+              "kind": "string"
+            }
+          ]
         }
       ]
     },

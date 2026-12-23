@@ -682,6 +682,15 @@ function normalizeBlockFields(raw: Record<string, unknown>): Record<string, unkn
       const mapped = FINANCIAL_CHART_TYPE_ALIASES[out.chartType.trim().toLowerCase()];
       if (mapped) out.chartType = mapped;
     }
+    // `financial_chart` is a STRICT block: once the alias fields have been
+    // copied onto their canonical names, remove the aliases so a producer using
+    // `ticker`/`interval`/`style` is not rejected for extra keys. Any OTHER
+    // unknown field is rejected by the strict schema (never silently dropped).
+    for (const alias of [
+      'ticker', 'instrument', 'tickers', 'interval', 'range', 'period', 'style', 'chart_type',
+    ]) {
+      delete out[alias];
+    }
   }
 
   if (type === 'workflow' && out.stages === undefined && Array.isArray(out.steps)) {
