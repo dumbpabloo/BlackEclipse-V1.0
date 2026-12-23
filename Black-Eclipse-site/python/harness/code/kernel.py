@@ -199,6 +199,7 @@ def _run(command):
         g = {"__name__": "__analysis__"}
     g["__builtins__"] = _safe_builtins()
     g["inputs"] = command["inputs"]
+    g["attachments"] = command.get("attachments") or {}
     g["write_artifact"] = _write_artifact
     sys.modules.pop("eclipse_tools", None)
     g.pop("eclipse_tools", None)
@@ -231,7 +232,7 @@ def _run(command):
     if out is None:
         out = {
             k: v for k, v in g.items()
-            if not k.startswith("_") and k not in ("inputs", "write_artifact", "eclipse_tools")
+            if not k.startswith("_") and k not in ("inputs", "attachments", "write_artifact", "eclipse_tools")
         }
     if _captured_plotly and isinstance(out, dict):
         out = dict(out)
@@ -482,6 +483,7 @@ class Kernel:
             command: dict[str, Any] = {
                 "source": request.source,
                 "inputs": prepared.inputs,
+                "attachments": {name: path for name, path in prepared.attachments},
                 "persist": bool(getattr(request, "persist_namespace", False)),
                 "extra_paths": (
                     [str(prepared.managed_path)]

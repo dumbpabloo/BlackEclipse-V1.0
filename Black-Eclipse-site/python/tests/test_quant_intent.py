@@ -276,6 +276,25 @@ def test_strategy_recovery_fires_only_when_the_engine_was_not_called() -> None:
     ) == ""
 
 
+def test_attached_backtest_turn_is_directed_to_compute_in_tool_code() -> None:
+    block = quant_intent_block(
+        classify_quant_intent(
+            "Please back test my strategy from the data attached above and show me the results"
+        ),
+        available={"tool_code", "analysis_run", "create_strategy", "run_backtest"},
+        has_attachments=True,
+    )
+    assert "ATTACHED DATA IS AVAILABLE" in block
+    assert "attachments[" in block
+    assert "pd.read_csv" in block
+    assert "DO NOT stop because the strategy engine cannot read an attachment" in block
+    allowed = {"tool_code", "analysis_run", "create_strategy", "run_backtest"}
+    assert strategy_recovery_instruction(
+        "backtest my strategy from the attached file", allowed, ["tool_code"],
+        has_attachments=True,
+    ) == ""
+
+
 def test_quant_surface_keeps_the_discovery_bridges() -> None:
     allowed = {
         "create_strategy", "run_backtest", "get_historical_prices",

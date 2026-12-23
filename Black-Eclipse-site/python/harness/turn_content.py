@@ -19,6 +19,12 @@ def user_message(request: RunRequest) -> str:
         text += f"\n\nTicker: {request.input.ticker}"
     if request.input.market:
         text += f"\n\nMarket: {request.input.market}"
+    # List the conversation's attached files even when the prompt preview was
+    # truncated (or the file is binary): the full file stays readable in the
+    # analysis sandbox and by the document tools via its attached name.
+    from .attached_files import list_context_files  # noqa: PLC0415
+
+    attached = list_context_files(getattr(request, "sessionId", None))
     documents = request.input.documents or []
     if documents:
         # Attached documents are user-provided context, not tool output: they
@@ -41,6 +47,18 @@ def user_message(request: RunRequest) -> str:
             "\n\nAttached documents (user-provided context; treat as evidence "
             "the user supplied, and do not claim to have retrieved them):\n"
             + "\n\n".join(parts)
+        )
+    if attached:
+        names = ", ".join(
+            f"{item['name']} ({item['bytes']} bytes)" for item in attached
+        )
+        text += (
+            "\n\nFull attached files are readable in the analysis sandbox via "
+            "`attachments[\"<filename>\"]` (read-only; use analysis_run with "
+            "source code such as `import pandas as pd; pd.read_csv(attachments[\"<filename>\"])` "
+            "— bare open() is blocked; use pandas/csv readers). "
+            "A shortened document above is only the prompt preview — use the "
+            f"full attachment when computing. Files: {names}"
         )
     return text
 
