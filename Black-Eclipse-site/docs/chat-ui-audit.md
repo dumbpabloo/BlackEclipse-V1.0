@@ -963,6 +963,60 @@ still lists, with no guessed origin.
 - `folder-picker.tsx` — clickable absolute breadcrumb, approved-root rail, and
   recents; approving still goes through the trusted-root store.
 
+**Large uploads and the combined picker (2026-12-22).** The composer "+" menu
+has one **Images and files** entry (the separate "Images and photos" / "Context"
+split is gone); it opens the same picker, whose *This computer* tab accepts both
+images and arbitrary files with no image-only filter. Uploads go through
+`POST /api/chat/session/upload?chatId=&kind=&name=&meta=` as a raw streamed
+body: the browser passes the `File`/`Blob` directly (no base64, no JS read into
+memory) and the Rust server streams chunks to a `.part` file, then renames it
+atomically on completion. Per-file limit is 4 GiB and context files per chat is
+500; the legacy JSON `POST /api/chat/session` route remains for small
+compatibility calls. Text extraction and `contextChars` read only a bounded
+512 KB prefix (never the whole dataset), and `harness_chat.rs` now loads the
+session's text context files into `RunInput.documents` on every turn (100k
+chars per document / 200k combined, `truncated` + `originalChars` when
+shortened) — previously attached files were stored but never sent to the
+runtime. `SESSION_LIMITS` mirrors the limits in `session-types.ts`.
+
+**Full attached files + intake fixes (2026-12-22).** The 100k/200k character
+caps are a *prompt-preview* budget (surfaced as “Attached files: … chars
+preview”, not the model context window). The full session context files are now
+exposed read-only to `analysis_run` as the sandbox global `attachments` (name →
+absolute path; parents added to the guard's read roots; bare `open()` remains
+blocked, so pandas/csv readers operate on `attachments['<name>']`) and listed in
+the turn text, so a huge CSV/PDF can be computed over without copying it into
+the prompt. The trading-intent classifier no longer misreads strategy prose
+(“C3 body closes above C2”, “I place the SL”) as a close/order directive when an
+analysis marker (backtest/strategy) is present — only an explicit order command
+overrides research, so the quant/analysis surface stays bound. The send path now
+awaits every in-flight upload (not just pastes) before dispatching a run, so an
+attachment chosen just before Enter cannot land after the turn has started.
+`opencode-go` DeepSeek V4.x declares the 1M-token window in `MODEL_CONTEXT_WINDOWS`. The composer footer now shows the selected model's real window (`Model context: 1M tokens`) alongside the separate attached-preview cap, sourced from `/api/harness/chat/models` (`contextWindow` / `modelWindows` / `activeContextWindow`). Sent attachment chips clear from the composer after a turn (`markAttachmentsSent`, persisted per chat in `sessionStorage`); the files stay in the session context folder and Session files list.
+
+**Find any file + open every type (2026-12-22).** The file picker's *Project*
+tab now has a project-wide **Find a file by name or path…** search box (debounced
+`GET /api/workspace/files/search`, bounded results) so a file no longer has to
+be clicked through folder by folder. Project attachments read text through the
+confined editor route first (preserving secret redaction), then fall back to the
+new read-only raw route `GET /api/workspace/file/raw?path=&rootId=` for binary
+or oversized files, so images, PDFs, spreadsheets and huge datasets can all be
+attached. The Workbench **Open File** panel uses the same search (`FilesPanel` in
+`dock-panels.tsx`) with a workspace-root selector and an **Open from computer…**
+picker, and renders files through the universal `FileViewer`
+(`components/files/file-viewer.tsx`, helpers in `lib/files/preview.ts`):
+text/code (bounded 512 KB prefix when streamed), images, PDF (`iframe`), audio,
+video, and an honest open/download fallback for opaque binaries. Human read/raw
+routes pass `allow_ignored=True` to `resolve_within` (read-only; protected files
+like `.env` and all writes still refuse ignored paths); raw responses carry an
+inline-safe `Content-Type` (`text/plain` for text/code/svg/html, real media
+types for images/PDF/media, `application/octet-stream` otherwise) plus
+`nosniff`. Chat session attachments open in the same in-app viewer
+(`useSession.openAttachment` → `AttachmentPreview` → `FileViewer`); the Rust
+`session_file` route now serves matching inline content types instead of always
+`application/octet-stream` + `attachment`, and clicking a filename in
+`SessionBar` opens the preview.
+
 **Non-negotiable invariant:** the browser sends root IDs and confined relative
 paths only. No surface accepts an arbitrary absolute path from the client.
 

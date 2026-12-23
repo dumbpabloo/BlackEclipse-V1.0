@@ -1,7 +1,7 @@
 ---
 title: Market Data Layer
 status: Current
-last-verified: 2026-12-02
+last-verified: 2026-12-22
 ---
 
 # Market Data Layer
@@ -22,7 +22,8 @@ Eclipse Agent
   → Market Data Tools                     python/harness/market/gateway.py
   → Market Data Gateway (routing/quality) python/harness/market/router.py
   → Provider Router                       python/harness/market/providers.py
-  → Provider Adapters (TS adapters)       src/lib/harness/market/providers/*
+  → Provider Adapters                         rust/crates/be-server/src/market_data.rs
+                                               (legacy TS reference: src/lib/harness/market/providers/*)
   → External APIs / WebSockets
   → Normalization                         python/harness/market/gateway.py (_normalize_*)
   → Data Quality                          python/harness/market/quality.py
@@ -31,21 +32,25 @@ Eclipse Agent
   → Agent
 ```
 
+The native desktop server (`rust/crates/be-server`) serves the `market_data`
+bridge capability in `market_data.rs`: `yahoo` historical/ohlcv (including
+intraday `15m` via the shared Yahoo v8 chart transport) + quote, and `lse`
+through the operator-installed London Strategic Edge OHLCV connector (its
+saved key in Settings → Data Sources). Unimplemented providers return an
+honest UNAVAILABLE so the Python router can fall through. The bridge's
+`market_snapshot` resolves the coarse `assetClass` from JDdS (or the shipped
+stock registry when the vault row is absent); previously raw JDdS rows for US
+equities carried `assetClass: null`, producing the misleading
+`no provider supports 'historical' for unknown` refusal for every interval.
+The `custom_dataset_records` bridge capability maps declared `CustomDataset`
+rows and can also read an installed OHLCV connector directly by name/id (for
+example `London Strategic Edge Data`) without fabricating a dataset.
+
 The **retrieval layer** (`python/harness/retrieval/`) remains the general
 provider-agnostic path for quotes/statements/news. The Market Data Layer is the
 deeper, market-specific surface (order books, trades, funding, options, FX,
-bonds, streaming). Both share the ONE read-only TS bridge transport and the ONE
+bonds, streaming). Both share the ONE read-only bridge transport and the ONE
 `agent-memory.db` connection; there is no second HTTP client or database.
-
-### Why the adapters live in TypeScript
-
-The app's market-data engine (scraper chain, yfinance bridge, Yahoo chart,
-crypto connector, SEC, economics) already lives in Next.js and is the single
-place secrets are resolved (`src/lib/provider-keys.ts`) and outbound calls are
-hardened (`src/lib/connectors/security.ts#safeGet`, SSRF-guarded). The Python
-runtime owns routing/quality/provenance/streaming and reaches providers through
-one bridge capability, `market_data`. This keeps ONE transport, ONE secret
-store, and ONE instrument master (the bridge's `market_snapshot`).
 
 ### One canonical instrument registry
 
@@ -100,7 +105,8 @@ an adapter exists; catalogued-only providers are recorded honestly.
 
 | Provider | Adapter | Capabilities | Key |
 |---|---|---|---|
-| `yahoo` | `providers/yahoo.ts` | quote, historical, ohlcv, volume, market_cap, options, fx | keyless |
+| `yahoo` | `providers/yahoo.ts` (native `market_data.rs`) | quote, historical, ohlcv, volume, market_cap, options, fx | keyless |
+| `lse` | operator connector `connector_runtime.rs` (`/v3/export` CSV history) | historical, ohlcv (full requested window within key plan limits) | key saved in Settings → Data Sources (`X-API-Key`) |
 | `binance` | `providers/binance.ts` | quote, ohlcv, historical, orderbook, trades, funding, open_interest | keyless |
 | `polygon` | `providers/polygon.ts` | quote, orderbook (NBBO), trades, historical, ohlcv | `POLYGON_API_KEY` |
 | `finnhub` | `providers/finnhub.ts` | quote, historical, ohlcv (+ real-time trades over WS) | `FINNHUB_API_KEY` |
@@ -435,6 +441,18 @@ no per-ticker special case.
   reported honestly as unavailable when no keyed provider supplies it.
 - **Polygon/Finnhub are keyed**: absent a credential their routes report
   `AUTHENTICATION_FAILED` (never fake data).
+- **London Strategic Edge history uses `/v3/export`**: the `lse` provider fetches
+  OHLCV candles from LSE's export endpoint as CSV, so it returns the full
+  requested window (subject to the key's plan limits: Global Markets Free is 10
+  years from today, 2.5M rows/export, 12.5M rows/day). Metals (`XAUUSD`,
+  `XAGUSD`, `XPTUSD`, `XPDUSD`) live in LSE market `commodities` with a slash
+  symbol (`XAU/USD`); the provider normalises these, and FX pairs use
+  `EUR_USD` / crypto `BTCUSDT`. `/v3/preview` is still used only for the
+  connector test connection and returns the newest 10 rows by design; it is
+  never padded or resampled.
+- **Native bridge adapters**: the Rust server implements `market_data` for
+  `yahoo` (historical/ohlcv/quote) and `lse` (OHLCV connector). Other providers
+  return an honest UNAVAILABLE until their native adapter is ported.
 - **On-chain/alt-data**: DefiLlama (keyless TVL), Etherscan (EVM account),
   Solscan (Solana account), CoinGlass (liquidations/long-short, keyed) and
   Hyperliquid (perps funding/OI, keyless) are runnable. Keyed providers report
