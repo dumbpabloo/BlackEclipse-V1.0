@@ -10,13 +10,15 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use axum::body::Bytes;
+use axum::body::{Body, Bytes};
 use axum::extract::{Query, State};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
+use futures_util::StreamExt;
 use serde_json::{json, Map, Value};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 static ID_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -28,7 +30,7 @@ const NOTEBOOK_MAX_SOURCE_CHARS: usize = 20_000;
 const NOTEBOOK_MAX_INPUT_BYTES: usize = 2_000_000;
 const NOTEBOOK_MAX_DOC_CHARS: usize = 24_000_000;
 const NOTEBOOK_MAX_FILE_BYTES: u64 = 32_000_000;
-const MAX_CONTEXT_FILES: usize = 20;
+const MAX_CONTEXT_FILES: usize = 500;
 
 #[derive(Clone)]
 struct ChatState {
@@ -48,6 +50,10 @@ pub fn build_chat_router(python_base: impl Into<String>) -> Router {
                 .post(upload_session_file)
                 .delete(delete_session_file),
         )
+        // Raw streaming upload for large files / datasets. The JSON route above
+        // stays for small compatibility uploads; this one never buffers the
+        // whole body in memory and accepts multi-GB files.
+        .route("/api/chat/session/upload", post(upload_session_file_stream))
         .route(
             "/api/chat/session/project",
             get(get_session_project).post(save_session_project),
@@ -874,8 +880,21 @@ async fn write_notebook_route(State(_state): State<ChatState>, body: Bytes) -> R
 /* ------------------------------------------------------- session workspace */
 
 const SESSION_MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
+const SESSION_STREAM_MAX_FILE_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const SESSION_MAX_DOC_CHARS: usize = 100_000;
 const SESSION_MAX_TOTAL_DOC_CHARS: usize = 200_000;
+/// How many leading bytes of a context file are read for text extraction.
+/// 100k chars is at most 400 KB in UTF-8; reading a bounded prefix keeps a
+/// multi-GB dataset from ever being loaded into the server's memory.
+const CONTEXT_EXTRACT_MAX_BYTES: u64 = 512 * 1024;
+
+async fn read_prefix(path: &std::path::Path, limit: u64) -> Option<Vec<u8>> {
+    let file = tokio::fs::File::open(path).await.ok()?;
+    let mut out = Vec::new();
+    let mut take = file.take(limit);
+    take.read_to_end(&mut out).await.ok()?;
+    Some(out)
+}
 
 fn is_text_extractable(name: &str) -> bool {
     let ext = name
@@ -995,9 +1014,6 @@ async fn measure_context_chars(chat_id: &str) -> usize {
         let Ok(path) = resolve_file(chat_id, "context", name) else {
             continue;
         };
-        let Ok(bytes) = tokio::fs::read(&path).await else {
-            continue;
-        };
         let ext = name
             .rsplit_once('.')
             .map(|(_, e)| e.to_lowercase())
@@ -1006,6 +1022,9 @@ async fn measure_context_chars(chat_id: &str) -> usize {
         if !is_text_extractable(name) || matches!(ext.as_str(), "pdf" | "docx" | "pptx" | "xlsx") {
             continue;
         }
+        let Some(bytes) = read_prefix(&path, CONTEXT_EXTRACT_MAX_BYTES).await else {
+            continue;
+        };
         let text = String::from_utf8_lossy(&bytes);
         let chars = text.chars().count();
         let contribution = chars
@@ -1147,6 +1166,222 @@ async fn upload_session_file(State(_state): State<ChatState>, body: Bytes) -> Re
         }
     }
     Json(json!({"success": true, "file": Value::Object(file)})).into_response()
+}
+
+/// Raw streaming upload for large files / datasets.
+///
+/// `POST /api/chat/session/upload?chatId=...&kind=context&name=data.csv`
+/// with (optional) `meta=<json>`. The body is the file bytes, streamed chunk by
+/// chunk to a temporary file and atomically renamed on completion, so a 3 GB
+/// dataset never sits in the server's RAM and a failed upload never clobbers
+/// the previous file.
+async fn upload_session_file_stream(
+    State(_state): State<ChatState>,
+    Query(params): Query<std::collections::HashMap<String, String>>,
+    body: Body,
+) -> Response {
+    let chat_id = params.get("chatId").cloned().unwrap_or_default();
+    let kind = params.get("kind").cloned().unwrap_or_default();
+    if kind != "context" && kind != "output" {
+        return error_json(
+            StatusCode::BAD_REQUEST,
+            "kind must be 'context' or 'output'",
+        );
+    }
+    let name = params.get("name").cloned().unwrap_or_default();
+    let trimmed_name = name.trim();
+    if trimmed_name.is_empty() {
+        return error_json(StatusCode::BAD_REQUEST, "name is required");
+    }
+    if let Err(err) = validate_chat_id(&chat_id) {
+        return session_error(err, StatusCode::BAD_REQUEST);
+    }
+    if !is_safe_name(trimmed_name) {
+        return session_error("Invalid file name".into(), StatusCode::BAD_REQUEST);
+    }
+    if let Err(err) = ensure_session_dirs(&chat_id).await {
+        return session_error(err, StatusCode::BAD_REQUEST);
+    }
+    if kind == "context" {
+        let existing = list_kind(&chat_id, "context").await;
+        let has_same = existing
+            .iter()
+            .any(|f| f.get("name").and_then(Value::as_str) == Some(trimmed_name));
+        if !has_same && existing.len() >= MAX_CONTEXT_FILES {
+            return (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                Json(json!({"error": format!("At most {MAX_CONTEXT_FILES} context files"), "code": "TOO_MANY_FILES"})),
+            )
+                .into_response();
+        }
+    }
+    let full = match resolve_file(&chat_id, &kind, trimmed_name) {
+        Ok(path) => path,
+        Err(err) => return session_error(err, StatusCode::BAD_REQUEST),
+    };
+    let parent = match full.parent() {
+        Some(parent) => parent.to_path_buf(),
+        None => return error_json(StatusCode::INTERNAL_SERVER_ERROR, "invalid file path"),
+    };
+    let tmp = parent.join(format!(".{}.{}.part", trimmed_name, now_ms()));
+    let mut file = match tokio::fs::File::create(&tmp).await {
+        Ok(file) => file,
+        Err(err) => return error_json(StatusCode::INTERNAL_SERVER_ERROR, format!("{err}")),
+    };
+    let mut total: u64 = 0;
+    let mut stream = body.into_data_stream();
+    while let Some(chunk) = stream.next().await {
+        let chunk = match chunk {
+            Ok(chunk) => chunk,
+            Err(err) => {
+                drop(file);
+                let _ = tokio::fs::remove_file(&tmp).await;
+                return error_json(StatusCode::BAD_REQUEST, format!("Upload interrupted: {err}"));
+            }
+        };
+        total += chunk.len() as u64;
+        if total > SESSION_STREAM_MAX_FILE_BYTES {
+            drop(file);
+            let _ = tokio::fs::remove_file(&tmp).await;
+            return error_json(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                format!(
+                    "File exceeds {}GB limit",
+                    SESSION_STREAM_MAX_FILE_BYTES / (1024 * 1024 * 1024)
+                ),
+            );
+        }
+        if let Err(err) = file.write_all(&chunk).await {
+            drop(file);
+            let _ = tokio::fs::remove_file(&tmp).await;
+            return error_json(StatusCode::INTERNAL_SERVER_ERROR, format!("{err}"));
+        }
+    }
+    if let Err(err) = file.flush().await {
+        drop(file);
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return error_json(StatusCode::INTERNAL_SERVER_ERROR, format!("{err}"));
+    }
+    drop(file);
+    if total == 0 {
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return error_json(StatusCode::BAD_REQUEST, "File is empty");
+    }
+    // Replace any previous version only after the new bytes fully landed.
+    let _ = tokio::fs::remove_file(&full).await;
+    if let Err(err) = tokio::fs::rename(&tmp, &full).await {
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return error_json(StatusCode::INTERNAL_SERVER_ERROR, format!("{err}"));
+    }
+    let meta: Option<Value> = params
+        .get("meta")
+        .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
+        .and_then(|v| coerce_provenance(&v));
+    if kind == "context" {
+        if let Some(meta_value) = &meta {
+            let mut current = read_context_meta(&chat_id).await;
+            current.insert(trimmed_name.to_string(), meta_value.clone());
+            let _ = write_context_meta(&chat_id, &current).await;
+        }
+    }
+    let stat = tokio::fs::metadata(&full).await;
+    let size = stat.as_ref().map(|s| s.len()).unwrap_or(total);
+    let updated_ms = stat
+        .ok()
+        .and_then(|s| s.modified().ok())
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or_else(now_ms);
+    let origin = if kind == "context" {
+        meta.as_ref()
+            .and_then(|m| m.get("origin"))
+            .and_then(Value::as_str)
+            .unwrap_or("upload")
+    } else {
+        "upload"
+    };
+    let mut file = Map::new();
+    file.insert("name".into(), json!(trimmed_name));
+    file.insert("kind".into(), json!(kind));
+    file.insert("bytes".into(), json!(size));
+    file.insert("updatedAt".into(), json!(format_iso_z_ms(updated_ms)));
+    file.insert("textExtractable".into(), json!(is_text_extractable(trimmed_name)));
+    file.insert("origin".into(), json!(origin));
+    if kind == "context" {
+        if let Some(Value::Object(meta_obj)) = &meta {
+            for (k, v) in meta_obj {
+                if !matches!(k.as_str(), "name" | "kind" | "bytes" | "updatedAt" | "textExtractable") {
+                    file.insert(k.clone(), v.clone());
+                }
+            }
+        }
+    }
+    Json(json!({"success": true, "file": Value::Object(file)})).into_response()
+}
+
+/// Extract bounded, already-readable text for every text context file in a
+/// conversation, shaped for the Python RunInput `documents` field. Large files
+/// are read only as a leading prefix and marked `truncated`, matching the
+/// front door's document budget.
+pub(crate) async fn load_context_documents(chat_id: &str) -> Vec<Value> {
+    let files = list_kind(chat_id, "context").await;
+    let mut docs = Vec::new();
+    let mut total = 0usize;
+    for file in files {
+        if total >= SESSION_MAX_TOTAL_DOC_CHARS {
+            break;
+        }
+        let Some(name) = file.get("name").and_then(Value::as_str) else {
+            continue;
+        };
+        let ext = name
+            .rsplit_once('.')
+            .map(|(_, e)| e.to_lowercase())
+            .unwrap_or_default();
+        if !is_text_extractable(name) || matches!(ext.as_str(), "pdf" | "docx" | "pptx" | "xlsx") {
+            continue;
+        }
+        let Ok(path) = resolve_file(chat_id, "context", name) else {
+            continue;
+        };
+        let Some(bytes) = read_prefix(&path, CONTEXT_EXTRACT_MAX_BYTES).await else {
+            continue;
+        };
+        let full_size = tokio::fs::metadata(&path).await.map(|m| m.len()).unwrap_or(bytes.len() as u64);
+        let whole_file_read = full_size <= bytes.len() as u64;
+        let text = String::from_utf8_lossy(&bytes);
+        let original_chars = text.chars().count();
+        let remaining = SESSION_MAX_TOTAL_DOC_CHARS - total;
+        let max_take = SESSION_MAX_DOC_CHARS.min(remaining);
+        let mut taken = String::new();
+        let mut count = 0usize;
+        for ch in text.chars() {
+            if count >= max_take {
+                break;
+            }
+            taken.push(ch);
+            count += 1;
+        }
+        if taken.trim().is_empty() {
+            continue;
+        }
+        let truncated = !whole_file_read || count < original_chars;
+        total += count;
+        let mut doc = Map::new();
+        doc.insert("name".into(), json!(name));
+        doc.insert("text".into(), json!(taken));
+        if truncated {
+            let reported_original = if whole_file_read {
+                original_chars
+            } else {
+                original_chars.max(full_size as usize)
+            };
+            doc.insert("truncated".into(), json!(true));
+            doc.insert("originalChars".into(), json!(reported_original));
+        }
+        docs.push(Value::Object(doc));
+    }
+    docs
 }
 
 async fn delete_session_file(
@@ -1390,6 +1625,39 @@ fn percent_encode(value: &str) -> String {
     out
 }
 
+fn session_mime_for(name: &str) -> &'static str {
+    let ext = name
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_lowercase())
+        .unwrap_or_default();
+    match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "bmp" => "image/bmp",
+        "ico" => "image/x-icon",
+        "avif" => "image/avif",
+        "svg" => "image/svg+xml",
+        "pdf" => "application/pdf",
+        "mp3" => "audio/mpeg",
+        "wav" => "audio/wav",
+        "ogg" => "audio/ogg",
+        "m4a" => "audio/mp4",
+        "flac" => "audio/flac",
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
+        "mov" => "video/quicktime",
+        "mkv" => "video/x-matroska",
+        "txt" | "md" | "markdown" | "csv" | "tsv" | "json" | "jsonl" | "ndjson"
+        | "yaml" | "yml" | "toml" | "ini" | "cfg" | "conf" | "log" | "xml" | "html"
+        | "htm" | "css" | "js" | "mjs" | "cjs" | "jsx" | "ts" | "tsx" | "py" | "rs"
+        | "go" | "java" | "c" | "h" | "cpp" | "hpp" | "cs" | "rb" | "php" | "sh"
+        | "bash" | "ps1" | "sql" | "r" | "tex" | "ipynb" => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}
+
 async fn session_file(
     State(_state): State<ChatState>,
     Query(params): Query<std::collections::HashMap<String, String>>,
@@ -1412,14 +1680,29 @@ async fn session_file(
     };
     match tokio::fs::read(&path).await {
         Ok(bytes) => {
+            let mime = session_mime_for(&name);
             let mut resp = Response::new(axum::body::Body::from(bytes.clone()));
             *resp.status_mut() = StatusCode::OK;
             resp.headers_mut().insert(
                 header::CONTENT_TYPE,
-                HeaderValue::from_static("application/octet-stream"),
+                HeaderValue::from_static(mime),
             );
+            if let Ok(value) = HeaderValue::from_str("nosniff") {
+                resp.headers_mut().insert(
+                    axum::http::HeaderName::from_static("x-content-type-options"),
+                    value,
+                );
+            }
+            if mime.starts_with("text/") || mime == "image/svg+xml" {
+                if let Ok(value) = HeaderValue::from_str("sandbox") {
+                    resp.headers_mut().insert(
+                        axum::http::HeaderName::from_static("content-security-policy"),
+                        value,
+                    );
+                }
+            }
             if let Ok(value) = HeaderValue::from_str(&format!(
-                "attachment; filename=\"{}\"",
+                "inline; filename=\"{}\"",
                 percent_encode(&name)
             )) {
                 resp.headers_mut()
@@ -2595,6 +2878,25 @@ mod tests {
             .delete(format!("{base}/api/chat/session?chatId=chat3&kind=context&name=note.md"))
             .send().await.unwrap().json().await.unwrap();
         assert_eq!(removed["success"], true);
+
+        // Raw streaming upload accepts a large dataset and extraction reads a
+        // bounded prefix marked truncated (never the whole file).
+        let big = "x".repeat(150_000);
+        let streamed: Value = client
+            .post(format!(
+                "{base}/api/chat/session/upload?chatId=chat4&kind=context&name=big.csv&meta=%7B%22origin%22%3A%22upload%22%7D"
+            ))
+            .header("content-type", "application/octet-stream")
+            .body(big.clone())
+            .send().await.unwrap().json().await.unwrap();
+        assert_eq!(streamed["file"]["name"], "big.csv");
+        assert_eq!(streamed["file"]["bytes"], big.len());
+        assert_eq!(streamed["file"]["origin"], "upload");
+        let docs = load_context_documents("chat4").await;
+        assert_eq!(docs.len(), 1);
+        assert_eq!(docs[0]["name"], "big.csv");
+        assert_eq!(docs[0]["truncated"], true);
+        assert_eq!(docs[0]["text"].as_str().unwrap().chars().count(), SESSION_MAX_DOC_CHARS);
 
         let project: Value = client
             .post(format!("{base}/api/chat/session/project"))
