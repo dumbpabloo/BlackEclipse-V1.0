@@ -134,7 +134,15 @@ _MODULES: tuple[DesignModule, ...] = (
             "the engine fetches the bars; a chart that spells out 250 prices is a "
             "long message, and a long message gets truncated. Use `quant`/`ml` "
             "for a stored figure. Use `financial_chart` only when the user named "
-            "a symbol and wants the live terminal view.\n"
+            "a symbol and wants the live terminal view. To COLOUR specific bars "
+            "on a `financial_chart` (a 3-candle swing pivot, an entry/exit bar), "
+            "pass the optional `highlights`: `[{index?, time?, color, "
+            "borderColor?, label?}]` — `index` is the 0-based bar position in "
+            "the fetched series, `time` matches a bar's date/category label, "
+            "and colours are hex (`#ffffff`). Use `borderColor` when the fill "
+            "may blend into a light theme. Never claim a bar was coloured "
+            "unless `highlights` carries it; unknown `financial_chart` fields "
+            "are rejected, not ignored.\n"
             "BUDGET. Treat ~400 inline numbers per document as the practical "
             "ceiling — across ALL blocks, not per chart. Beyond that, fetch or "
             "reference the data instead of retyping it, and trim points rather "
@@ -328,7 +336,7 @@ _MODULES: tuple[DesignModule, ...] = (
     DesignModule(
         key="interactive",
         title="Parameters the user can drive",
-        blocks=("controls", "simulation", "inputs", "learning_map", "action_group"),
+        blocks=("controls", "simulation", "inputs", "learning_map", "action_group", "interactive"),
         guidance=(
             "Two different jobs. `controls` collects parameters and sends a "
             "follow-up prompt that re-enters the agent loop — use it when the "
@@ -337,7 +345,13 @@ _MODULES: tuple[DesignModule, ...] = (
             "only for an illustrative what-if, and never imply a backtest re-ran. "
             "`inputs` drives envelope `state` variables. A `learning_map` must "
             "come from `learning_path_build` and carry its `pathId` so progress "
-            "persists. Prefer fewer, meaningful inputs over a wall of sliders."
+            "persists. Prefer fewer, meaningful inputs over a wall of sliders. "
+            "An `interactive` block is a bare illustration/app inline in the chat: "
+            "paint its canvas with `var(--eclipse-surface)` (or transparent) and "
+            "use `var(--eclipse-fg)`, `var(--eclipse-muted)`, `var(--eclipse-border)` "
+            "and `var(--eclipse-accent)` so it matches the host theme; do not wrap "
+            "it in its own page background, card frame, title header or footer "
+            "disclaimer (the host shows a minimal illustrative label itself)."
         ),
         examples=(
             (
