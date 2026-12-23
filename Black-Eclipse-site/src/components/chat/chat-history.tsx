@@ -420,16 +420,39 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
     window.addEventListener('pointercancel', up);
   }, [onScroll, revealBar, scheduleBarHide]);
 
-  useEffect(() => {
-    if (!atBottomRef.current) return;
+  const pinToBottom = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
     programmaticScrollRef.current = true;
     el.scrollTop = el.scrollHeight;
-    // Clear on the next frame, after the resulting scroll event has fired.
-    const id = requestAnimationFrame(() => { programmaticScrollRef.current = false; });
-    return () => cancelAnimationFrame(id);
-  }, [messages]);
+    requestAnimationFrame(() => { programmaticScrollRef.current = false; });
+  }, [scrollRef]);
+
+  // Switching conversations (or remounting a tab) always lands on the newest
+  // message, never mid-transcript or where the previous thread was scrolled.
+  // Repeated pins cover the hydrate/layout pass after a tab switch.
+  useEffect(() => {
+    atBottomRef.current = true;
+    atBottomStateRef.current = true;
+    setAtBottom(true);
+    pinToBottom();
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      pinToBottom();
+      second = requestAnimationFrame(pinToBottom);
+    });
+    const settle = window.setTimeout(pinToBottom, 120);
+    return () => {
+      cancelAnimationFrame(first);
+      if (second) cancelAnimationFrame(second);
+      window.clearTimeout(settle);
+    };
+  }, [sourceThreadId, pinToBottom]);
+
+  useEffect(() => {
+    if (!atBottomRef.current) return;
+    pinToBottom();
+  }, [messages, pinToBottom]);
 
   // Keep the thumb's size/position current on layout changes. It stays HIDDEN
   // here (no `revealBar()`) — the scrollbar only appears once the user actually
@@ -443,23 +466,39 @@ export function ChatHistory({ messages, compact = false, sourceThreadId, onEditM
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const update = () => {
+    const measure = () => {
       const r = el.getBoundingClientRect();
       setRootRect({ left: r.left, top: r.top, width: r.width, bottom: r.bottom });
       updateBar();
     };
-    update();
-    const observer = new ResizeObserver(update);
+    // Follow content growth only while the reader is pinned to the bottom.
+    // Never run this from the scroll listener: a capture-phase scroll handler
+    // that re-pins would yank the transcript back down on every wheel-up tick,
+    // making the thread impossible to scroll.
+    const followLayout = () => {
+      measure();
+      const scroller = scrollRef.current;
+      if (scroller && atBottomRef.current
+        && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 2) {
+        programmaticScrollRef.current = true;
+        scroller.scrollTop = scroller.scrollHeight;
+        requestAnimationFrame(() => { programmaticScrollRef.current = false; });
+      }
+    };
+    followLayout();
+    const observer = new ResizeObserver(followLayout);
     observer.observe(el);
     if (scrollRef.current) observer.observe(scrollRef.current);
-    window.addEventListener('scroll', update, true);
-    window.addEventListener('resize', update);
+    if (quoteContentRef.current) observer.observe(quoteContentRef.current);
+    const onAnyScroll = () => updateBar();
+    window.addEventListener('scroll', onAnyScroll, true);
+    window.addEventListener('resize', followLayout);
     return () => {
       observer.disconnect();
-      window.removeEventListener('scroll', update, true);
-      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', onAnyScroll, true);
+      window.removeEventListener('resize', followLayout);
     };
-  }, [messages, updateBar]);
+  }, [messages, updateBar, scrollRef]);
 
   const jumpToMessage = useCallback((messageId: string) => {
     const el = scrollRef.current?.querySelector<HTMLElement>(

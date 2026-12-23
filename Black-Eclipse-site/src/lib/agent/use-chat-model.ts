@@ -26,6 +26,10 @@ export interface ChatModelProvider {
   models: string[];
   /** The subset the provider is known to actually serve (may be empty). */
   served?: string[];
+  /** Provider-level declared context window (tokens), or null when unknown. */
+  contextWindow?: number | null;
+  /** Per-model declared context window (tokens). */
+  modelWindows?: Record<string, number | null>;
 }
 
 export interface ChatModelState {
@@ -35,6 +39,8 @@ export interface ChatModelState {
   select: (providerId: string, model: string) => void;
   setModel: (model: string) => void;
   displayModel: string;
+  /** Resolved context window (tokens) for the selected model, or null when unknown. */
+  contextWindow: number | null;
   providerLabel: string;
   canDiscover: boolean;
   discover: () => Promise<{ ok: boolean; detail: string | null }>;
@@ -164,6 +170,7 @@ export function useChatModel(): ChatModelState {
   const [providers, setProviders] = useState<ChatModelProvider[]>([]);
   const [savedProvider, setSavedProvider] = useState<string>("auto");
   const [savedModel, setSavedModel] = useState<string>("");
+  const [activeContextWindow, setActiveContextWindow] = useState<number | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [discovering, setDiscovering] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -194,6 +201,11 @@ export function useChatModel(): ChatModelState {
             setSavedProvider(typeof body.active.provider === "string" ? body.active.provider : "auto");
             setSavedModel(typeof body.active.model === "string" ? body.active.model : "");
           }
+          setActiveContextWindow(
+            typeof body.activeContextWindow === "number" && body.activeContextWindow > 0
+              ? body.activeContextWindow
+              : null,
+          );
         })
         .catch(() => {
           // The runtime can be cold-starting on the first page load. Retrying lets
@@ -260,6 +272,22 @@ export function useChatModel(): ChatModelState {
   );
 
   const displayModel = selectedModel || activeProvider?.models[0] || "";
+
+  // The composer shows the REAL window for the selected model (e.g. 1M tokens
+  // on opencode-go DeepSeek V4.1 Flash), never the attached-file preview cap.
+  const contextWindow = useMemo<number | null>(() => {
+    const pid = selectedProvider === "auto" || selectedProvider === "mock"
+      ? savedProvider
+      : selectedProvider;
+    const provider = providers.find((p) => p.id === pid) ?? activeProvider;
+    const model = selectedModel || displayModel;
+    const perModel = model && provider?.modelWindows ? provider.modelWindows[model] : null;
+    if (typeof perModel === "number" && perModel > 0) return perModel;
+    if (typeof provider?.contextWindow === "number" && provider.contextWindow > 0) {
+      return provider.contextWindow;
+    }
+    return activeContextWindow;
+  }, [selectedProvider, savedProvider, providers, activeProvider, selectedModel, displayModel, activeContextWindow]);
 
   // Persist a choice to the settings vault (the runtime's source of truth) so
   // the next run actually uses it. On failure the previous value is restored and
@@ -486,6 +514,7 @@ export function useChatModel(): ChatModelState {
     select,
     setModel,
     displayModel,
+    contextWindow,
     providerLabel,
     canDiscover:
       Boolean(activeProvider?.dynamicDiscovery) ||

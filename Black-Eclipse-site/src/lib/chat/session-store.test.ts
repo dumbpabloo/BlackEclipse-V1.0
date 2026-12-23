@@ -137,7 +137,9 @@ describe('session-store file handling', () => {
   });
 
   it('enforces the per-file size limit', async () => {
-    const tooBig = Buffer.alloc(SESSION_LIMITS.maxFileBytes + 1);
+    // Fake the byteLength instead of allocating a multi-GB buffer: the guard
+    // rejects on the size before touching the bytes.
+    const tooBig = { byteLength: SESSION_LIMITS.maxFileBytes + 1 } as Uint8Array;
     await expect(
       writeSessionFile('c1', { name: 'big.txt', bytes: tooBig, kind: 'context' })
     ).rejects.toBeInstanceOf(SessionError);

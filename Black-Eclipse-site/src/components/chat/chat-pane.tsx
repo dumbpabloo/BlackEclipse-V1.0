@@ -22,6 +22,7 @@ import {
 } from '@/lib/chat/paste';
 import { DEFAULT_QUOTE_PROMPT, turnTextForHarness } from '@/lib/chat/quote';
 import { draftTextForQueue } from '@/lib/chat/message-queue';
+import { readChatDraft, writeChatDraft } from '@/lib/chat/draft-store';
 import { mergeAttachmentChips, useSession } from '@/lib/chat/use-session';
 import { useContextPicker } from '@/lib/chat/use-context-picker';
 import { useProjectBinding } from '@/lib/chat/use-project-binding';
@@ -130,7 +131,12 @@ export function ChatPane({
   onMaximize,
   onRemove,
 }: ChatPaneProps) {
-  const [query, setQuery] = useState('');
+  // Restore the draft for this tab. Inactive desktop tabs unmount ChatPane;
+  // without persistence, switching tabs silently wiped the composer text.
+  const [query, setQuery] = useState(() => readChatDraft(paneId));
+  useEffect(() => {
+    writeChatDraft(paneId, query);
+  }, [paneId, query]);
   const [sessionRefresh, setSessionRefresh] = useState(0);
   const [composerEl, setComposerEl] = useState<HTMLDivElement | null>(null);
   // The composer FLOATS over the transcript. Its height is not a constant
@@ -292,17 +298,20 @@ export function ChatPane({
       origin: pendingFile.meta?.origin ?? ('upload' as const),
       sourcePath: pendingFile.meta?.sourcePath ?? null,
       rootLabel: pendingFile.meta?.rootLabel ?? null,
+      bytes: pendingFile.bytes,
     }));
+    const hidden = sessionController.hiddenAttachmentNames;
     const saved = (sessionController.session?.files ?? [])
-      .filter((file) => file.kind === 'context')
+      .filter((file) => file.kind === 'context' && !hidden.has(file.name))
       .map((file) => ({
         name: file.name,
         origin: file.origin ?? ('upload' as const),
         sourcePath: file.sourcePath ?? null,
         rootLabel: file.rootLabel ?? null,
+        bytes: file.bytes,
       }));
     return mergeAttachmentChips(pending, saved);
-  }, [sessionController.pending, sessionController.session]);
+  }, [sessionController.pending, sessionController.session, sessionController.hiddenAttachmentNames]);
 
   const reservedAttachmentNames = useMemo(
     () => messages.flatMap((message) => message.attachments?.map((attachment) => attachment.name) ?? []),
@@ -392,7 +401,20 @@ export function ChatPane({
 
     const quote = pendingQuote;
     const prompt = typed || (quote ? DEFAULT_QUOTE_PROMPT : '');
-    const userMessage = buildUserTurn(prompt, sessionController.claimPastedAttachments(), attachmentChips.length > 0);
+    const claimedPastes = sessionController.claimPastedAttachments();
+    const pastedNames = new Set(claimedPastes.map((paste) => paste.name));
+    // Show EVERY attached file as a card inside the user's message bubble —
+    // not only pasted text. The session file stays openable from that card.
+    const sentFiles = attachmentChips
+      .filter((chip) => !pastedNames.has(chip.name))
+      .map((chip) => ({
+        name: chip.name,
+        origin: chip.origin ?? ('upload' as const),
+        sourcePath: chip.sourcePath ?? null,
+        rootLabel: chip.rootLabel ?? null,
+        bytes: chip.bytes ?? null,
+      }));
+    const userMessage = buildUserTurn(prompt, claimedPastes, attachmentChips.length > 0, sentFiles);
     if (!userMessage) return;
     if (quote) userMessage.quote = quote;
     sessionController.closePreview();
@@ -400,6 +422,9 @@ export function ChatPane({
     clearQuote();
 
     const chatId = addUserMessage(userMessage);
+    // The files are now sent with this turn: clear the chips above the composer
+    // (they stay on disk as conversation context / in Session files).
+    sessionController.markAttachmentsSent();
     try {
       await sessionController.flushPending(chatId);
     } catch {
@@ -730,8 +755,6 @@ export function ChatPane({
                   onQueueMove={messageQueue.move}
                   onQueueRunNow={handleQueueRunNow}
                   onQueueClear={() => messageQueue.clear(conversationId)}
-                  contextLabel={sessionController.session && sessionController.session.contextChars > 0 ? `${(sessionController.session.contextChars / 1000).toFixed(1)}k / ${(sessionController.session.contextLimitChars / 1000).toFixed(0)}k chars` : undefined}
-                  contextFraction={sessionController.session ? sessionController.session.contextChars / sessionController.session.contextLimitChars : 0}
                   focusActive={focused}
                 />
                 {pendingApproval && (
