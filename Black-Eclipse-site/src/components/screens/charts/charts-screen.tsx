@@ -19,7 +19,6 @@ import type { ChartCanvasEngine } from '@/lib/chart/canvas/engine';
 import type { FootprintFeed } from '@/lib/chart/canvas/footprint';
 import type { FootprintDisplayMode } from '@/lib/chart/canvas/footprint-layout';
 import { loadSavedDrawings, saveDrawings } from '@/lib/chart/drawings/storage';
-import { getIndicator } from '@/lib/chart/indicators/registry';
 import {
   applyChartsTemplate,
   CHARTS_TEMPLATES,
@@ -89,6 +88,7 @@ import { bucketMsForTimeframe, footprintFromTrades, type StoredTrade } from '@/l
 import { normalizeLiquidation, type Liquidation } from '@/lib/orderflow/liquidations';
 import { binanceSymbol } from '@/lib/chart/providers/binance-klines';
 import { setWorkspaceFocus } from '@/lib/ui-engineering/ui-focus';
+import { KEY_TIMEFRAMES, TAB_STUDY, FOOTPRINT_TF, FOOTPRINT_WINDOW_MS, indicatorSettings } from './screen-constants';
 import { ChartsHeader } from './charts-header';
 import './charts-terminal.css';
 import { ChartsStatusBar, StudiesRail, SymbolRail, type OrderflowCapability } from './charts-rails';
@@ -101,48 +101,11 @@ import {
   filterProfilePrints, nextTpoPeriod, tpoPeriodLabel, type ProfileWindowMode,
 } from '@/lib/charts/profile-window';
 
-const KEY_TIMEFRAMES: Timeframe[] = ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
 const EMPTY_BARS: never[] = [];
-
-/** Which persisted study a dock tab maps to. */
-const TAB_STUDY: Partial<Record<OrderflowTab, keyof ChartsStudies>> = {
-  tape: 'tape',
-  ladder: 'dom',
-  tpo: 'tpo',
-  big: 'bigTrades',
-  depth: 'heatmap',
-};
-
-/** The API's footprint timeframes and the window requested for each chart TF. */
-const FOOTPRINT_TF: Record<Timeframe, string> = {
-  '1s': '1m', '5s': '1m', '10s': '1m', '15s': '1m', '30s': '1m',
-  '1m': '1m', '2m': '1m', '3m': '3m', '5m': '5m', '10m': '5m', '15m': '15m', '30m': '30m',
-  '1H': '1h', '2H': '1h', '4H': '4h', '1D': '1d', '1W': '1d', '1M': '1d',
-};
-const FOOTPRINT_WINDOW_MS: Record<Timeframe, number> = {
-  '1s': 3_600_000, '5s': 3_600_000, '10s': 3_600_000, '15s': 3_600_000, '30s': 3_600_000,
-  '1m': 6 * 3_600_000, '2m': 12 * 3_600_000, '3m': 12 * 3_600_000, '5m': 24 * 3_600_000, '10m': 24 * 3_600_000,
-  '15m': 2 * 86_400_000,
-  '30m': 3 * 86_400_000,
-  '1H': 7 * 86_400_000,
-  '2H': 7 * 86_400_000,
-  '4H': 14 * 86_400_000,
-  '1D': 60 * 86_400_000,
-  '1W': 180 * 86_400_000,
-  '1M': 365 * 86_400_000,
-};
 
 export interface ChartsScreenProps {
   /** False while the page sits in the shell's hidden keep-alive slot. */
   active?: boolean;
-}
-
-function indicatorSettings(id: string): Record<string, number | string | boolean> {
-  const def = getIndicator(id);
-  if (!def) return {};
-  const settings: Record<string, number | string | boolean> = {};
-  for (const input of def.inputs) settings[input.key] = input.default;
-  return settings;
 }
 
 export function ChartsScreen({ active = true }: ChartsScreenProps) {

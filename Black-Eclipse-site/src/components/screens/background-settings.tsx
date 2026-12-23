@@ -31,7 +31,7 @@ import {
   type BackgroundMode,
   type WordmarkAlign,
 } from "@/lib/backgrounds";
-import { Field, Panel, Toggle } from "./settings-ui";
+import { Field, HexColorInput, Panel, Toggle } from "./settings-ui";
 
 function OptionGrid<T extends string>({
   options,
@@ -317,70 +317,28 @@ export function BackgroundSettingsPanel() {
               label={solidFill === "gradient" ? "Color (start)" : "Color"}
               hint="Leave on Theme to follow the active theme, or pick your own."
             >
-              <div className="flex flex-wrap items-center gap-2">
-                <label
-                  className="relative h-9 w-9 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-border/40"
-                  style={{ backgroundColor: solidColor || "var(--background)" }}
-                  title="Pick the base color"
-                >
-                  <input
-                    type="color"
-                    value={solidColor || "#000000"}
-                    onChange={(e) => setPrefs({ solidColor: e.target.value })}
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                    aria-label="Solid background color"
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setPrefs({ solidColor: "" })}
-                  className={cn(
-                    "rounded-xl border px-3 py-2 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
-                    !solidColor
-                      ? "bg-primary/10 text-primary border-primary/40"
-                      : "text-muted-foreground border-border/40 hover:text-foreground hover:border-border",
-                  )}
-                >
-                  Theme
-                </button>
-                {solidColor && (
-                  <span className="font-mono text-[11px] text-muted-foreground/80">{solidColor}</span>
-                )}
-              </div>
+              <HexColorInput
+                value={solidColor}
+                fallback="var(--background)"
+                pickFallback="#000000"
+                onChange={(hex) => setPrefs({ solidColor: hex })}
+                onReset={() => setPrefs({ solidColor: "" })}
+                resetLabel="Theme"
+                ariaLabel="Solid background color"
+              />
             </Field>
 
             {solidFill === "gradient" && (
               <Field label="Color (end)" hint="Leave on Brand for a tint derived from your theme's brand color.">
-                <div className="flex flex-wrap items-center gap-2">
-                  <label
-                    className="relative h-9 w-9 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-border/40"
-                    style={{ backgroundColor: solidColor2 || "rgb(var(--brand-rgb) / 0.55)" }}
-                    title="Pick the end color"
-                  >
-                    <input
-                      type="color"
-                      value={solidColor2 || "#00ff41"}
-                      onChange={(e) => setPrefs({ solidColor2: e.target.value })}
-                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                      aria-label="Gradient end color"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setPrefs({ solidColor2: "" })}
-                    className={cn(
-                      "rounded-xl border px-3 py-2 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
-                      !solidColor2
-                        ? "bg-primary/10 text-primary border-primary/40"
-                        : "text-muted-foreground border-border/40 hover:text-foreground hover:border-border",
-                    )}
-                  >
-                    Brand
-                  </button>
-                  {solidColor2 && (
-                    <span className="font-mono text-[11px] text-muted-foreground/80">{solidColor2}</span>
-                  )}
-                </div>
+                <HexColorInput
+                  value={solidColor2}
+                  fallback="rgb(var(--brand-rgb) / 0.55)"
+                  pickFallback="#00ff41"
+                  onChange={(hex) => setPrefs({ solidColor2: hex })}
+                  onReset={() => setPrefs({ solidColor2: "" })}
+                  resetLabel="Brand"
+                  ariaLabel="Gradient end color"
+                />
               </Field>
             )}
 
@@ -544,36 +502,15 @@ export function BackgroundSettingsPanel() {
                   label="Text color"
                   hint="Leave on Theme to follow the app's text color, or pick your own."
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label
-                      className="relative h-9 w-9 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-border/40"
-                      style={{ backgroundColor: textColor || "var(--foreground)" }}
-                      title="Pick the wordmark color"
-                    >
-                      <input
-                        type="color"
-                        value={textColor || "#ffffff"}
-                        onChange={(e) => setPrefs({ textColor: e.target.value })}
-                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                        aria-label="Wordmark color"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setPrefs({ textColor: "" })}
-                      className={cn(
-                        "rounded-xl border px-3 py-2 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
-                        !textColor
-                          ? "bg-primary/10 text-primary border-primary/40"
-                          : "text-muted-foreground border-border/40 hover:text-foreground hover:border-border",
-                      )}
-                    >
-                      Theme
-                    </button>
-                    {textColor && (
-                      <span className="font-mono text-[11px] text-muted-foreground/80">{textColor}</span>
-                    )}
-                  </div>
+                  <HexColorInput
+                    value={textColor}
+                    fallback="var(--foreground)"
+                    pickFallback="#ffffff"
+                    onChange={(hex) => setPrefs({ textColor: hex })}
+                    onReset={() => setPrefs({ textColor: "" })}
+                    resetLabel="Theme"
+                    ariaLabel="Wordmark color"
+                  />
                 </Field>
 
                 <div className="grid gap-4 sm:grid-cols-3">
