@@ -90,7 +90,7 @@ describe('interactive document composer', () => {
   it('paints the host surface behind the app instead of the UA white canvas', () => {
     // A sandboxed srcdoc frame does not inherit the parent's paint, so an app
     // that paints only an inner panel left its gutter UA-white. The shell now
-    // supplies `--eclipse-surface`; the app can still override html/body.
+    // supplies `--eclipse-surface` on html + body; the app can still override.
     const html = composeInteractiveDocument({
       html: '<p>x</p>',
       nonce: 'n10',
@@ -101,10 +101,31 @@ describe('interactive document composer', () => {
     expect(html).toContain('"surface":"#000000"');
   });
 
-  it('imposes no palette on the app', () => {
+  it('exposes the host palette as --eclipse-* variables on the document root', () => {
+    const html = composeInteractiveDocument({
+      html: '<p>x</p>',
+      nonce: 'n11',
+      context: {
+        theme: 'light',
+        surface: '#f2f2f4',
+        foreground: '#18181b',
+        muted: '#52525b',
+        border: 'rgba(0,0,0,.12)',
+        accent: '#3f6212',
+      },
+    });
+    for (const name of ['--eclipse-surface', '--eclipse-fg', '--eclipse-muted', '--eclipse-border', '--eclipse-accent']) {
+      expect(html).toContain(name);
+    }
+    expect(html).toContain('"foreground":"#18181b"');
+    expect(html).toContain('color:var(--eclipse-fg,inherit)');
+  });
+
+  it('hard-codes no palette of its own; the host context supplies it', () => {
     const html = composeInteractiveDocument({ html: '<p>x</p>', nonce: 'n7' });
-    expect(html).not.toContain('color-scheme');
     expect(html).not.toContain('color:#e6e6e6');
+    expect(html).not.toContain('background:#');
+    expect(html).toContain('var(--eclipse-surface,transparent)');
   });
 
   it('exposes a bars() convenience beside data()', () => {
@@ -112,11 +133,21 @@ describe('interactive document composer', () => {
     expect(html).toContain('bars:function()');
   });
 
-  it('exposes Glass-box ask() as a bounded host action', () => {
+  it('exposes ask() as a bounded host action', () => {
     const html = composeInteractiveDocument({ html: '<p>x</p>', nonce: 'n6b' });
     expect(html).toContain('ask:function(prompt)');
     expect(html).toContain("type:'eclipse:action'");
-    expect(html).toContain('slice(0,4000)');
+    expect(html).toContain("slice(0,4000)");
+  });
+
+  it('hides the desktop Tauri bridge and ignores its opaque-origin IPC error', () => {
+    const html = composeInteractiveDocument({ html: '<p>x</p>', nonce: 'n12' });
+    expect(html).toContain('window.__TAURI_INTERNALS__=undefined');
+    expect(html).toContain('window.__TAURI__=undefined');
+    expect(html).toContain("'origin header is not a valid url'");
+    expect(html).toContain('if(isHostIpcNoise(message))return;');
+    // The neutralise block runs before the widget runtime is exposed.
+    expect(html.indexOf('__TAURI_INTERNALS__=undefined')).toBeLessThan(html.indexOf('window.Eclipse='));
   });
 
   it('jsonForScript neutralizes line separators and angle brackets', () => {

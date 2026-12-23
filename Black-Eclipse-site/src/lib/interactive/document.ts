@@ -9,24 +9,22 @@
 // offline. `connect-src 'none'` is what stops a widget from exfiltrating
 // anything, so it must never become configurable.
 
-// Structural defaults only (plus a theme-aware thin scrollbar). The PALETTE
-// belongs to the app: the model chooses
-// any colours (light or dark) from the user's context, and nothing here forces
-// a text colour or a colour-scheme.
-//
-// The ONE thing the shell paints is the canvas: `--eclipse-surface` (the host
-// page's own background, supplied in the context) fills `<html>` so the 12px
-// body gutter around an app that only paints an inner panel shows the host
-// surface instead of the browser's default WHITE canvas. That white was the
-// "app is surrounded by a white band" bug: a sandboxed srcdoc frame does not
-// inherit the parent's paint, so `body{background:transparent}` alone left the
-// gutter to the UA default. The app still owns its palette — any rule it writes
-// on `html`/`body` overrides this fallback.
+// The shell paints the canvas with the HOST's theme-matched surface
+// (`--eclipse-surface`, resolved from the chat/composer surface in
+// `host-context.ts`) on both `<html>` and `<body>`, and exposes the theme's
+// foreground/muted/border/accent as `--eclipse-*` variables. The `!important`
+// root canvas rule is deliberate: an older widget that hard-coded its own page
+// background still sits on the same surface as the chat instead of showing a
+// mismatched card. Widgets can paint their own illustration areas with the
+// variables; inner accents stay theirs.
 const BASE_CSS = `
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
+html,body{
+  background:var(--eclipse-surface,transparent)!important;
+  color-scheme:var(--eclipse-scheme,normal);
+}
 html{
-  background:var(--eclipse-surface,transparent);
   scrollbar-width:thin;
   scrollbar-color:rgba(148,163,184,.5) transparent;
   scrollbar-color:color-mix(in srgb,currentColor 32%,transparent) transparent;
@@ -46,7 +44,9 @@ html{
 ::-webkit-scrollbar-corner{background:transparent}
 body{
   font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  background:transparent;-webkit-font-smoothing:antialiased;padding:12px;
+  color:var(--eclipse-fg,inherit);
+  background:var(--eclipse-surface,transparent)!important;
+  -webkit-font-smoothing:antialiased;padding:12px;
   overscroll-behavior:contain;
 }
 button,input,select,textarea{font:inherit}
@@ -78,9 +78,16 @@ export interface InteractiveContext {
   theme?: 'dark' | 'light';
   reducedMotion?: boolean;
   locale?: string;
-  /** The host page's background, painted behind the app as a canvas fallback
+  /** The host's chat-surface background, painted behind and under the app
    *  (any CSS value the host resolves, e.g. `#000` or `oklch(0 0 0)`). */
   surface?: string;
+  /** Theme-matched palette exposed as `--eclipse-fg` / `--eclipse-muted` /
+   *  `--eclipse-border` / `--eclipse-accent` so a widget can match the
+   *  surrounding chat instead of painting a separate card. */
+  foreground?: string;
+  muted?: string;
+  border?: string;
+  accent?: string;
 }
 
 export interface ComposeInteractiveInput {
@@ -165,6 +172,13 @@ export function extractBodySource(html: string): string {
  */
 function bootstrapScript(nonce: string, data: unknown, context: InteractiveContext): string {
   return `(function(){
+// The desktop shell injects its Tauri IPC bridge into every frame, including
+// this opaque-origin sandbox. Calling it from here fails with
+// "Origin header is not a valid URL" (and would expose host commands the
+// widget must never reach). Remove it before the widget's own script runs;
+// any rejection already queued by the host bridge is filtered below.
+try{window.__TAURI_INTERNALS__=undefined;}catch(err){}
+try{window.__TAURI__=undefined;}catch(err){}
 var NONCE=${jsonForScript(nonce)};
 var CONTEXT=${jsonForScript(context)};
 function applyContext(next){
@@ -176,8 +190,14 @@ function applyContext(next){
     else{document.documentElement.removeAttribute('data-theme');}
   }catch(err){}
   try{
-    var surface=CONTEXT.surface;
-    document.documentElement.style.setProperty('--eclipse-surface',surface?String(surface):'transparent');
+    var palette={surface:'--eclipse-surface',foreground:'--eclipse-fg',muted:'--eclipse-muted',border:'--eclipse-border',accent:'--eclipse-accent'};
+    for(var key in palette){
+      var value=CONTEXT[key];
+      if(value){document.documentElement.style.setProperty(palette[key],String(value));}
+      else{document.documentElement.style.removeProperty(palette[key]);}
+    }
+    if(CONTEXT.theme){document.documentElement.style.setProperty('--eclipse-scheme',CONTEXT.theme);}
+    else{document.documentElement.style.removeProperty('--eclipse-scheme');}
   }catch(err){}
 }
 applyContext(CONTEXT);
@@ -246,12 +266,24 @@ window.addEventListener('message',function(event){
   deliver(message.envelope);
 });
 // Surface a runtime failure to the host card instead of leaving a silent blank.
+// Ignore the desktop shell's own IPC handshake error: it is injected into every
+// frame and is not the widget's mistake (the frame's origin is opaque).
+var HOST_IPC_NOISE=['origin header is not a valid url','missing origin header','origin header value must be a string'];
+function isHostIpcNoise(message){
+  var text=String(message||'').toLowerCase();
+  for(var i=0;i<HOST_IPC_NOISE.length;i++){if(text.indexOf(HOST_IPC_NOISE[i])>=0)return true;}
+  return false;
+}
 window.addEventListener('error',function(event){
-  post({type:'eclipse:error',nonce:NONCE,message:String((event&&event.message)||event)});
+  var message=String((event&&event.message)||event);
+  if(isHostIpcNoise(message))return;
+  post({type:'eclipse:error',nonce:NONCE,message:message});
 });
 window.addEventListener('unhandledrejection',function(event){
   var reason=event&&event.reason;
-  post({type:'eclipse:error',nonce:NONCE,message:String((reason&&reason.message)||reason||'Unhandled rejection')});
+  var message=String((reason&&reason.message)||reason||'Unhandled rejection');
+  if(isHostIpcNoise(message))return;
+  post({type:'eclipse:error',nonce:NONCE,message:message});
 });
 // Report the content height so the card can fit the app (the host clamps it).
 var lastHeight=0;
