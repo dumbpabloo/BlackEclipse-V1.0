@@ -19,7 +19,7 @@ use be_db::JddsDb;
 use serde_json::{json, Map, Value};
 use sqlx::{Row, SqlitePool};
 
-use crate::connector_runtime::fetch_for_dataset;
+use crate::connector_runtime::{fetch_for_dataset, fetch_ohlcv_via_connector};
 use crate::guard;
 use crate::journal_trades::{iso_from_ms, new_id, now_ms, parse_ms};
 
@@ -661,6 +661,258 @@ async fn list_records_json(pool: &SqlitePool, dataset_id: &str) -> Result<Value,
         records.push(Value::Object(obj));
     }
     Ok(Value::Array(records))
+}
+
+fn dataset_unavailable(class: &str, message: impl Into<String>) -> Value {
+    json!({
+        "status": "UNAVAILABLE",
+        "failureClass": class,
+        "error": message.into(),
+    })
+}
+
+fn flat_dataset_values(params: &Map<String, Value>) -> Result<HashMap<String, String>, String> {
+    let mut out = HashMap::new();
+    match params.get("values") {
+        None | Some(Value::Null) => return Ok(out),
+        Some(Value::Object(map)) => {
+            if map.len() > MAX_VALUES_PER_PULL {
+                return Err("values holds too many entries".to_string());
+            }
+            for (key, value) in map {
+                if key.trim().is_empty() {
+                    return Err("values keys must be non-empty".to_string());
+                }
+                match value {
+                    Value::Null => {}
+                    Value::Object(_) | Value::Array(_) => {
+                        return Err(
+                            "values must be a flat map of parameter name to value".to_string()
+                        )
+                    }
+                    other => {
+                        out.insert(key.clone(), js_string_opt(Some(other)));
+                    }
+                }
+            }
+            Ok(out)
+        }
+        Some(Value::String(raw)) => {
+            if raw.trim().is_empty() {
+                return Ok(out);
+            }
+            let parsed: Value = serde_json::from_str(raw)
+                .map_err(|_| "values must be a flat map of parameter name to value".to_string())?;
+            match parsed {
+                Value::Object(map) => {
+                    for (key, value) in map {
+                        if value.is_null() {
+                            continue;
+                        }
+                        if value.is_object() || value.is_array() {
+                            return Err(
+                                "values must be a flat map of parameter name to value".to_string()
+                            );
+                        }
+                        out.insert(key, js_string_opt(Some(&value)));
+                    }
+                    Ok(out)
+                }
+                _ => Err("values must be a flat map of parameter name to value".to_string()),
+            }
+        }
+        Some(_) => Err("values must be a flat map of parameter name to value".to_string()),
+    }
+}
+
+/// Bridge capability `custom_dataset_records`: read records from an operator
+/// declared dataset by name. If no saved `CustomDataset` matches, an installed
+/// OHLCV connector (for example the London Strategic Edge preset) can be used
+/// directly by name/id and returns its canonical OHLCV bars.
+pub(crate) async fn custom_dataset_records(pool: &SqlitePool, params: &Map<String, Value>) -> Value {
+    let name = params
+        .get("dataset")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or("")
+        .to_string();
+    if name.is_empty() {
+        return dataset_unavailable("invalid_request", "dataset is required");
+    }
+    let values = match flat_dataset_values(params) {
+        Ok(values) => values,
+        Err(message) => return dataset_unavailable("invalid_request", message),
+    };
+
+    let existing = sqlx::query("SELECT id FROM CustomDataset WHERE name = ?1 LIMIT 1")
+        .bind(&name)
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten();
+    if let Some(ds_row) = existing {
+        let id: String = ds_row.try_get("id").unwrap_or_default();
+        let Some((row, schema)) = load_dataset(pool, &id).await.ok().flatten() else {
+            return dataset_unavailable("not_found", format!("dataset \"{name}\" could not be loaded"));
+        };
+        let connector_id: Option<String> = row.try_get("connectorId").ok().flatten();
+        let Some(connector_id) = connector_id.filter(|c| !c.trim().is_empty()) else {
+            return dataset_unavailable(
+                "incomplete",
+                format!("dataset \"{name}\" has no connector attached (Settings -> Data Sources)"),
+            );
+        };
+        return match fetch_for_dataset(pool, &connector_id, &values).await {
+            Ok(fetch) if fetch.ok => {
+                let data = fetch.data.unwrap_or(Value::Null);
+                let outcome = map_response_detailed(&data, &schema);
+                let records: Vec<Value> = outcome
+                    .records
+                    .iter()
+                    .take(2_000)
+                    .map(|record| {
+                        json!({
+                            "recordKey": record.record_key,
+                            "values": record.values.clone(),
+                        })
+                    })
+                    .collect();
+                json!({
+                    "status": "OK",
+                    "dataset": { "id": id, "name": name },
+                    "connector": { "id": connector_id, "name": connector_id },
+                    "provenance": fetch.provenance,
+                    "fields": schema.fields.iter().map(|f| f.name.clone()).collect::<Vec<_>>(),
+                    "retrievedAt": iso_from_ms(now_ms()),
+                    "extracted": outcome.extracted,
+                    "rejectedRequired": outcome.rejected_required,
+                    "rejectedIdentity": outcome.rejected_identity,
+                    "deduped": outcome.deduped,
+                    "count": records.len(),
+                    "truncated": outcome.records.len() > records.len(),
+                    "records": records,
+                })
+            }
+            Ok(fetch) => dataset_unavailable(
+                "source_failure",
+                fetch
+                    .error_message
+                    .unwrap_or_else(|| "the connector fetch failed".to_string()),
+            ),
+            Err(message) => dataset_unavailable("source_failure", message),
+        };
+    }
+
+    // No declared CustomDataset: resolve an installed OHLCV connector by name or
+    // preset alias. The bars returned are the connector's real OHLCV rows.
+    let selector = name.to_lowercase();
+    let alias = selector == "lse"
+        || selector == "lse-data"
+        || selector.contains("london strategic edge");
+    let rows = sqlx::query("SELECT id, name, capabilities, enabled FROM DataConnector ORDER BY id ASC")
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default();
+    let mut connector_id: Option<String> = None;
+    let mut connector_name: Option<String> = None;
+    for row in &rows {
+        let enabled: i64 = row.try_get("enabled").unwrap_or(0);
+        if enabled == 0 {
+            continue;
+        }
+        let caps_raw: String = row.try_get("capabilities").unwrap_or_default();
+        let caps: Vec<String> = serde_json::from_str::<Value>(&caps_raw)
+            .ok()
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect();
+        if !caps.iter().any(|c| c == "OHLCV" || c == "CUSTOM_DATASET") {
+            continue;
+        }
+        let id: String = row.try_get("id").unwrap_or_default();
+        let cname: String = row.try_get("name").unwrap_or_default();
+        let id_lower = id.to_lowercase();
+        let name_lower = cname.to_lowercase();
+        if id_lower == selector
+            || name_lower == selector
+            || format!("custom:{}", id_lower) == selector
+            || format!("custom:{}", name_lower) == selector
+            || (alias && name_lower.contains("london strategic edge"))
+        {
+            connector_id = Some(id);
+            connector_name = Some(cname);
+            break;
+        }
+    }
+    let Some(connector_id) = connector_id else {
+        return dataset_unavailable(
+            "not_found",
+            format!("no connected dataset named \"{name}\""),
+        );
+    };
+    let cname = connector_name.unwrap_or_else(|| connector_id.clone());
+    let mut query = values;
+    // The custom-source adapter sends symbol/interval/timeframe/start/from/end/to;
+    // make sure the common timeframe spelling is always present.
+    if !query.contains_key("timeframe") {
+        if let Some(interval) = query.get("interval").cloned() {
+            query.insert("timeframe".to_string(), interval);
+        }
+    }
+    let outcome = match fetch_ohlcv_via_connector(pool, Some(&connector_id), query, "OHLCV").await {
+        Ok(outcome) => outcome,
+        Err(message) => return dataset_unavailable("source_failure", message),
+    };
+    if !outcome.ok {
+        return dataset_unavailable(
+            "source_failure",
+            outcome
+                .error_message
+                .unwrap_or_else(|| "the connector returned no OHLCV data".to_string()),
+        );
+    }
+    let records: Vec<Value> = outcome
+        .bars
+        .iter()
+        .filter_map(|bar| {
+            let timestamp = bar.get("timestamp").and_then(Value::as_str)?;
+            let values = json!({
+                "timestamp": timestamp,
+                "open": bar.get("open").cloned().unwrap_or(Value::Null),
+                "high": bar.get("high").cloned().unwrap_or(Value::Null),
+                "low": bar.get("low").cloned().unwrap_or(Value::Null),
+                "close": bar.get("close").cloned().unwrap_or(Value::Null),
+                "volume": bar.get("volume").cloned().unwrap_or(Value::Null),
+            });
+            Some(json!({
+                "recordKey": timestamp,
+                "values": values,
+            }))
+        })
+        .collect();
+    if records.is_empty() {
+        return dataset_unavailable(
+            "source_failure",
+            format!("connector \"{cname}\" returned no usable OHLCV rows"),
+        );
+    }
+    json!({
+        "status": "OK",
+        "dataset": { "id": connector_id, "name": name },
+        "connector": { "id": connector_id, "name": cname },
+        "provenance": outcome.provenance,
+        "fields": ["timestamp", "open", "high", "low", "close", "volume"],
+        "retrievedAt": outcome.retrieved_at,
+        "extracted": records.len(),
+        "rejectedRequired": 0,
+        "rejectedIdentity": 0,
+        "deduped": 0,
+        "count": records.len(),
+        "truncated": false,
+        "records": records,
+    })
 }
 
 async fn delete_dataset(pool: &SqlitePool, dataset_id: &str) -> Result<(), String> {
