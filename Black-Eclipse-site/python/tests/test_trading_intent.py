@@ -98,6 +98,24 @@ def test_a_backtest_with_entry_exit_and_all_is_research_not_execution():
     assert is_trade_turn(text) is False
 
 
+def test_a_strategy_backtest_prompt_with_candle_words_is_not_a_close_request():
+    """Rule prose ("C3 body closes above C2", "I place the SL") is research."""
+    text = (
+        "Below is my trading strategy\n\n"
+        "I trade using trend and market structures\n\n"
+        "I look for a solid trend using VWAP if the price is above the VWAP I aim "
+        "for long and if the price is below VWAP I am for shorts\n\n"
+        "and I enter using the 3 Candle Swing point formation I wait for the body "
+        "of C3 to close from the low or high of C2 based on what the market scenario is\n\n"
+        "if the body does not close we will not enter this is a rule\n\n"
+        "I trade on the 15 min timeframe and aim for 1RR where I place the SL on "
+        "the C2 high or low depending on the scenario\n\n"
+        "Please back test my strategy from the data attached above and show me the results"
+    )
+    assert _trading_intent_block(text) == ""
+    assert is_trade_turn(text) is False
+
+
 def test_modify_stop_gets_the_modify_directive():
     block = _trading_intent_block("Move my gold stop to breakeven")
     assert block.startswith("# Modify request")

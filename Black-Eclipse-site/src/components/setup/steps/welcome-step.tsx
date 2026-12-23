@@ -156,10 +156,39 @@ export function WelcomeStep({
         </details>
       </section>
 
-      <p className="rounded-xl border border-white/10 bg-white/[0.02] p-3 text-[11px] leading-relaxed text-muted-foreground">
+      <section className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
+        <p className="text-[12px] font-semibold text-foreground">
+          Trading with MetaTrader 5 (demo first, optional)
+        </p>
+        <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+          In order, before asking Eclipse to place a demo trade:
+        </p>
+        <ol className="mt-2 space-y-1 text-[11px] leading-relaxed text-muted-foreground">
+          <li>
+            <span className="font-medium text-foreground">1.</span> MetaTrader 5 is running
+            (terminal64.exe) and logged into the demo account.
+          </li>
+          <li>
+            <span className="font-medium text-foreground">2.</span> The saved demo broker
+            connection is reachable — add it and click Test in Settings → Broker connection.
+          </li>
+          <li>
+            <span className="font-medium text-foreground">3.</span> The chat&apos;s execution
+            scope allows order preview (the default Eclipse Agent does; a close-only agent
+            preset cannot raise an approval card).
+          </li>
+          <li>
+            <span className="font-medium text-foreground">4.</span> A demo mandate exists and
+            covers the symbol for unattended orders; manual trades use the order preview
+            approval card and need no mandate.
+          </li>
+        </ol>
+      </section>
+
+      <section className="rounded-xl border border-white/10 bg-white/[0.02] p-3 text-[11px] leading-relaxed text-muted-foreground">
         Data-source labels are an informational snapshot, not legal advice. Verify each
         provider&apos;s current terms before a paid launch.
-      </p>
+      </section>
     </div>
   );
 }

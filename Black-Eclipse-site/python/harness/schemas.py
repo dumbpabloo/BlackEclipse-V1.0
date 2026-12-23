@@ -33,6 +33,10 @@ HarnessErrorCode = Literal[
     "TOOL_ERROR",
     "MAX_STEPS_EXCEEDED",
     "TOOL_BUDGET_EXCEEDED",
+    # A run whose execution scope is close-only (risk-reducing exits only)
+    # refused an order-opening tool before any broker call. Distinct from a
+    # mandate/broker refusal so the UI can name the scope gate and its remediation.
+    "TRADING_SCOPE_CLOSE_ONLY",
     # Final-answer settlement: an unfinished answer is failed honestly rather
     # than persisted as completed. These codes reach `RunResult.error`, so they
     # must be valid wire codes or reporting the failure raises a validation

@@ -21,6 +21,9 @@ export type HarnessErrorCode =
   | "TOOL_ERROR"
   | "MAX_STEPS_EXCEEDED"
   | "TOOL_BUDGET_EXCEEDED"
+  // A close-only execution scope refused an order-opening tool before any
+  // broker call. Distinct from a mandate/broker refusal.
+  | "TRADING_SCOPE_CLOSE_ONLY"
   | "TOKEN_BUDGET_EXCEEDED"
   | "TRUNCATED"
   | "TRADE_NOT_ATTEMPTED"

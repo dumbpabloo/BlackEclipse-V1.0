@@ -30,6 +30,7 @@ export function isAllowedTradingRoute(method: string, path: string[]): boolean {
   if (method === "GET") {
     return (
       target === "brokers" ||
+      target === "readiness" ||
       target === "connections" ||
       target === "approvals" ||
       target === "mandates" ||

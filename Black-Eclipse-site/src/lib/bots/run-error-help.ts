@@ -99,6 +99,11 @@ const HELP: Record<string, RunErrorHelp> = {
     fix: 'Add that tool to the bot\'s allowed tools, or remove it from the instructions.',
     retryable: false,
   },
+  TRADING_SCOPE_CLOSE_ONLY: {
+    what: 'The run is scoped close-only, so it can close/modify positions but cannot raise an order approval card.',
+    fix: 'Add order_preview to the agent preset / run allowed tools in Settings › Agents (or use the default Eclipse Agent), then retry. This is not a broker or mandate failure.',
+    retryable: false,
+  },
   TOOL_VALIDATION_FAILED: {
     what: 'A tool rejected the arguments the bot produced.',
     fix: 'Tighten the bot\'s instructions so it supplies the required fields, then retry.',

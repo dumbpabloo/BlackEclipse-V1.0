@@ -163,6 +163,40 @@ export async function saveBrokerSecret(name: string, value: string): Promise<voi
   }
 }
 
+export interface BrokerReadinessCheck {
+  id: "terminal_running" | "connection_reachable" | "execution_scope" | "demo_mandate" | string;
+  label: string;
+  ok: boolean;
+  status: "ok" | "action_needed" | string;
+  plain: string;
+  fix: string;
+}
+
+export interface BrokerReadiness {
+  available: boolean;
+  ready: boolean;
+  connectionId: string | null;
+  symbol: string | null;
+  scope: string;
+  checkedAt: string;
+  probed: boolean;
+  checks: BrokerReadinessCheck[];
+  summary: string;
+}
+
+export async function getTradingReadiness(input?: {
+  connectionId?: string;
+  symbol?: string;
+  probe?: boolean;
+}): Promise<BrokerReadiness> {
+  const params = new URLSearchParams();
+  if (input?.connectionId) params.set("connectionId", input.connectionId);
+  if (input?.symbol) params.set("symbol", input.symbol);
+  if (input?.probe) params.set("probe", "true");
+  const query = params.toString();
+  return api<BrokerReadiness>(`readiness${query ? `?${query}` : ""}`);
+}
+
 export async function listBrokerKinds(): Promise<BrokerKind[]> {
   const body = await api<{ brokers: BrokerKind[] }>("brokers");
   return body.brokers ?? [];

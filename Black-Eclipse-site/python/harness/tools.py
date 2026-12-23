@@ -680,7 +680,26 @@ class ToolRegistry:
                 data={"suggestions": suggestions, "autoExecuted": False},
             )
         if allowed is not None and name not in allowed:
-            return self._failure(call_id, name, "TOOL_FORBIDDEN", f"Tool {name!r} is not allowed for this run", started)
+            from .trading_intent import trading_scope_refusal  # noqa: PLC0415
+
+            refusal = trading_scope_refusal(name, allowed)
+            if refusal is not None:
+                code, message, data = refusal
+                return self._failure(call_id, name, code, message, started, data=data)
+            return self._failure(
+                call_id, name, "TOOL_FORBIDDEN",
+                f"Tool {name!r} is not allowed for this run: the gate is the run's "
+                "tool execution scope (the agent preset allowlist in Settings → "
+                "Agents, RunRequest.allowedTools, or an operator policy overlay). "
+                f"Enable {name!r} in that preset/scope or start the chat with the "
+                "default Eclipse Agent, then retry.",
+                started,
+                data={
+                    "gate": "execution_scope",
+                    "tool": name,
+                    "setting": "agent preset allowlist / RunRequest.allowedTools / policy overlay",
+                },
+            )
 
         _warn_deprecated(self, tool, ctx)
 

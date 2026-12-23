@@ -13,6 +13,7 @@ from typing import Any
 from .analysis import bar_summary
 from .authority import bot_version, check_bot_order, check_live_order
 from .model import TradeRefused
+from .readiness import broker_readiness
 
 READ = "read"
 
@@ -326,6 +327,11 @@ async def risk_supervisor_apply(args: dict[str, Any], ctx: Any) -> tuple[str, An
 
 
 async def order_preview(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
+    from ..trading_intent import context_scope_refusal  # noqa: PLC0415
+
+    refused = context_scope_refusal("order_preview", ctx)
+    if refused is not None:
+        return refused
     service = _service(ctx)
     connection_id = str(args.get("connectionId") or "").strip()
     if not connection_id:
@@ -488,6 +494,11 @@ async def broker_bars(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
 
 async def order_submit(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
     """Submit a demo order under the active mandate that covers its symbol."""
+    from ..trading_intent import context_scope_refusal  # noqa: PLC0415
+
+    refused = context_scope_refusal("order_submit", ctx)
+    if refused is not None:
+        return refused
     service = _service(ctx)
     connection_id = str(args.get("connectionId") or "").strip()
     mandate_id = str(args.get("mandateId") or "").strip()
@@ -562,14 +573,17 @@ async def order_submit(args: dict[str, Any], ctx: Any) -> tuple[str, Any]:
         )
     if not mandate_id:
         active = service.list_mandates(connection_id, active_only=True)
+        symbol = str(intent.get("symbol") or "").strip().upper() or "this symbol"
         return (
             f"Order refused (MANDATE_REQUIRED): no active {mode or 'demo'} mandate "
-            "covers this symbol"
+            f"covers {symbol}"
             + (" for this bot." if mode == "live" else ".")
             + f" Active mandates: {', '.join(m['id'] for m in active) or 'none'}. "
-            "An operator must create a demo mandate in Settings → Broker connection) is only for "
-            "unattended orders.",
-            {"status": "MANDATE_REQUIRED", "mandates": active},
+            "This is a mandate gap, not an execution-scope refusal (this run is "
+            "order-capable). An operator must create a demo mandate covering "
+            f"{symbol} in Settings → Broker connection → Autopilot mandates; "
+            "manual orders use the order_preview approval card instead.",
+            {"status": "MANDATE_REQUIRED", "mandates": active, "symbol": symbol},
         )
     try:
         result = service.submit_order(
@@ -790,6 +804,22 @@ def register_broker_tools(registry: Any) -> None:
         "their last known status. Read-only.",
         broker_connections,
         {"type": "object", "properties": {}},
+    )
+    _def(
+        "broker_readiness",
+        "Ordered, plain-language readiness checks for the demo trading flow: "
+        "(1) terminal running and logged in, (2) connection reachable, "
+        "(3) execution scope allows order_preview, (4) a demo mandate covers the "
+        "symbol. Read-only; pass `probe: true` to refresh a stale terminal status.",
+        broker_readiness,
+        {
+            "type": "object",
+            "properties": {
+                "connectionId": connection_id,
+                "symbol": {"type": "string"},
+                "probe": {"type": "boolean"},
+            },
+        },
     )
     _def(
         "broker_account",
@@ -1116,6 +1146,7 @@ __all__ = [
     "BROKER_TOOLS",
     "register_supervisor_tools",
     "broker_account",
+    "broker_readiness",
     "broker_bars",
     "broker_connections",
     "broker_fills",
@@ -1140,6 +1171,7 @@ __all__ = [
 #: exposure under an active demo mandate; `position_close` only reduces exposure.
 BROKER_TOOLS = [
     "broker_connections",
+    "broker_readiness",
     "broker_account",
     "broker_positions",
     "broker_orders",
