@@ -558,6 +558,180 @@ async fn live_quote(pool: &sqlx::SqlitePool, params: &Map<String, Value>) -> Val
     }
 }
 
+fn resolve_asset_class(
+    raw_asset_class: Option<&str>,
+    security_type: Option<&str>,
+    market_id: &str,
+) -> String {
+    let haystack = format!(
+        "{} {}",
+        security_type.unwrap_or(""),
+        raw_asset_class.unwrap_or("")
+    )
+    .to_lowercase();
+    if haystack.contains("crypto")
+        || haystack.contains("token")
+        || haystack.contains("erc-20")
+        || haystack.contains("bep-20")
+    {
+        return "crypto".to_string();
+    }
+    if haystack.contains("etf") {
+        return "etf".to_string();
+    }
+    if haystack.contains("mutual fund")
+        || haystack.contains("closed-end")
+        || haystack.contains("fund")
+        || haystack.contains("reit")
+        || haystack.contains("trust")
+        || haystack.contains("modaraba")
+    {
+        return "fund".to_string();
+    }
+    if haystack.contains("bond")
+        || haystack.contains("debt")
+        || haystack.contains("sukuk")
+        || haystack.contains("note")
+    {
+        return "bond".to_string();
+    }
+    if haystack.contains("stock")
+        || haystack.contains("equity")
+        || haystack.contains("common")
+        || haystack.contains("preferred")
+        || haystack.contains("adr")
+        || haystack.contains("warrant")
+    {
+        return "equity".to_string();
+    }
+    if haystack.contains("index") {
+        return "index".to_string();
+    }
+    if haystack.contains("forex") || haystack.contains("currency") || haystack.trim() == "fx" {
+        return "fx".to_string();
+    }
+    if haystack.contains("commodit") {
+        return "commodity".to_string();
+    }
+    if haystack.contains("future") || haystack.contains("option") || haystack.contains("derivative") {
+        return "derivative".to_string();
+    }
+    match market_id.to_uppercase().as_str() {
+        "CRYPTO" => "crypto".to_string(),
+        "FX" => "fx".to_string(),
+        // A JDdS Asset row with no securityType/assetClass is still a listed
+        // equity/fund instrument (most US rows previously stored null + null).
+        // The former TS identity resolver returned "other", which the Python
+        // bridge mapped to equity; returning equity directly keeps that route.
+        _ => "equity".to_string(),
+    }
+}
+
+fn catalog_snapshot(symbol: &str, market_hint: &str) -> Option<Value> {
+    const CATALOG_RAW: &str = include_str!("stocks_catalog.json");
+    static CATALOG: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    let catalog = CATALOG.get_or_init(|| serde_json::from_str(CATALOG_RAW).unwrap_or_else(|_| json!({})));
+    let wanted = market_hint.trim().to_uppercase();
+    let seeds = catalog.get("seeds")?.as_array()?;
+    for seed in seeds {
+        let market = seed.get("id").and_then(Value::as_str).unwrap_or("");
+        if !wanted.is_empty() && wanted != market.to_uppercase() && wanted != "US" {
+            continue;
+        }
+        let Some(symbols) = seed.get("symbols").and_then(Value::as_array) else {
+            continue;
+        };
+        if let Some(entry) = symbols.iter().find(|row| {
+            row.get("symbol")
+                .and_then(Value::as_str)
+                .map(|s| s.eq_ignore_ascii_case(symbol))
+                .unwrap_or(false)
+        }) {
+            let name = entry.get("name").and_then(Value::as_str);
+            let sector = entry.get("sector").and_then(Value::as_str);
+            let industry = entry.get("industry").and_then(Value::as_str);
+            let security_type = entry
+                .get("securityType")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .or_else(|| {
+                    if sector.unwrap_or("").to_lowercase().contains("index fund")
+                        || name.unwrap_or("").to_uppercase().contains("ETF")
+                        || name.unwrap_or("").to_uppercase().contains("TRUST")
+                    {
+                        Some("ETF".to_string())
+                    } else {
+                        Some("Stock".to_string())
+                    }
+                });
+            let asset_class = resolve_asset_class(None, security_type.as_deref(), market);
+            return Some(json!({
+                "status": "OK",
+                "symbol": symbol.to_uppercase(),
+                "name": name,
+                "sector": sector,
+                "industry": industry,
+                "securityType": security_type,
+                "assetClass": asset_class,
+                "country": market,
+                "market": market,
+                "exchange": Value::Null,
+                "currency": crate::global_overview::market_currency(market),
+                "instrumentId": format!("{}:{}", market, symbol.to_uppercase()),
+                "priceSource": Value::Null,
+                "price": Value::Null,
+                "served": "identity",
+                "identityOnly": true,
+                "observationTime": Value::Null,
+                "observationSource": "unknown",
+            }));
+        }
+    }
+    None
+}
+
+fn market_data_symbol_identity(symbol: &str, market_hint: &str) -> Option<Value> {
+    let upper = symbol.trim().to_uppercase();
+    let is_index = upper.starts_with('^');
+    let is_fx_index = upper.starts_with("DX-");
+    let is_future_like = upper
+        .find('=')
+        .map(|i| i > 0 && upper.len() == i + 2 && upper.as_bytes()[i] == b'=')
+        .unwrap_or(false)
+        && upper.chars().last().map(|c| c.is_ascii_alphabetic()).unwrap_or(false);
+    if !is_index && !is_future_like && !is_fx_index {
+        return None;
+    }
+    let (asset_class, market) = if is_index {
+        ("index", if market_hint.is_empty() { "US" } else { market_hint })
+    } else if is_future_like {
+        ("commodity", if market_hint.is_empty() { "US" } else { market_hint })
+    } else {
+        ("fx", "FX")
+    };
+    let market = market.to_uppercase();
+    Some(json!({
+        "status": "OK",
+        "symbol": upper,
+        "name": Value::Null,
+        "sector": Value::Null,
+        "industry": Value::Null,
+        "securityType": asset_class,
+        "assetClass": asset_class,
+        "country": market,
+        "market": market,
+        "exchange": Value::Null,
+        "currency": if asset_class == "fx" { "USD" } else if asset_class == "commodity" { "USD" } else { "USD" },
+        "instrumentId": format!("{}:{}", market, upper),
+        "priceSource": Value::Null,
+        "price": Value::Null,
+        "served": "identity",
+        "identityOnly": true,
+        "observationTime": Value::Null,
+        "observationSource": "unknown",
+    }))
+}
+
 async fn market_snapshot(pool: &sqlx::SqlitePool, params: &Map<String, Value>) -> Value {
     let symbol = str_param(params, "symbol").to_uppercase();
     if symbol.is_empty() {
@@ -579,22 +753,40 @@ async fn market_snapshot(pool: &sqlx::SqlitePool, params: &Map<String, Value>) -
     .ok()
     .flatten();
     let Some(row) = row else {
+        if let Some(snapshot) = market_data_symbol_identity(&symbol, &market) {
+            return snapshot;
+        }
+        if let Some(snapshot) = catalog_snapshot(&symbol, &market) {
+            return snapshot;
+        }
         return unavailable_class("not_found", format!("no asset {symbol} in JDDS"));
     };
     let market_id: String = row.try_get("marketId").unwrap_or_default();
     let price: Option<f64> = row.try_get("price").ok().flatten();
+    let raw_security_type: Option<String> = row.try_get::<Option<String>, _>("securityType").ok().flatten();
+    let raw_asset_class: Option<String> = row.try_get::<Option<String>, _>("assetClass").ok().flatten();
+    let asset_class = resolve_asset_class(
+        raw_asset_class.as_deref(),
+        raw_security_type.as_deref(),
+        &market_id,
+    );
     json!({
         "status": "OK",
         "symbol": row.try_get::<String, _>("symbol").unwrap_or_default(),
         "name": row.try_get::<Option<String>, _>("name").ok().flatten(),
         "sector": row.try_get::<Option<String>, _>("sector").ok().flatten(),
         "industry": row.try_get::<Option<String>, _>("industry").ok().flatten(),
-        "securityType": row.try_get::<Option<String>, _>("securityType").ok().flatten(),
-        "assetClass": row.try_get::<Option<String>, _>("assetClass").ok().flatten(),
+        "securityType": raw_security_type,
+        "assetClass": asset_class,
         "country": row.try_get::<Option<String>, _>("country").ok().flatten(),
         "market": market_id,
         "exchange": row.try_get::<Option<String>, _>("exchange").ok().flatten(),
         "currency": crate::global_overview::market_currency(&row.try_get::<String, _>("marketId").unwrap_or_default()),
+        "instrumentId": format!(
+            "{}:{}",
+            row.try_get::<String, _>("marketId").unwrap_or_default(),
+            row.try_get::<String, _>("symbol").unwrap_or_default()
+        ),
         "priceSource": row.try_get::<Option<String>, _>("source").ok().flatten(),
         "price": price,
         "changePct": row.try_get::<Option<f64>, _>("changePct").ok().flatten(),
@@ -651,6 +843,8 @@ async fn dispatch(state: &DataBridgeState, capability: &str, params: &Map<String
         "live_quote" => live_quote(pool, params).await,
         "market_snapshot" => market_snapshot(pool, params).await,
         "price_history" => price_history(params).await,
+        "market_data" => crate::market_data::fetch_market_data(pool, params).await,
+        "custom_dataset_records" => crate::datasets::custom_dataset_records(pool, params).await,
         other => unavailable(format!(
             "capability \"{other}\" is not available in the native data bridge yet"
         )),

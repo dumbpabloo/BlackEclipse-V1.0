@@ -827,6 +827,161 @@ pub(crate) async fn crypto_quote_for_scraper(
     Some((price, change_pct, volume))
 }
 
+fn lse_normalise_symbol_params(params: &mut HashMap<String, String>) {
+    let raw = params
+        .get("symbol")
+        .map(|s| s.trim().to_uppercase())
+        .unwrap_or_default();
+    if raw.is_empty() {
+        return;
+    }
+    let metals = ["XAU", "XAG", "XPT", "XPD"];
+    let commodities = [
+        "XAU", "XAG", "WTICO", "BCO", "NATGAS", "XCU", "CORN", "WHEAT", "SOYBN",
+        "XPT", "XPD", "COCOA", "COFFEE", "COTTON", "GASOIL", "OJ", "SUGAR5", "SUGAR",
+    ];
+    let index_aliases = [
+        ("^GSPC", "SPX"),
+        ("^IXIC", "COMP"),
+        ("^NDX", "NDX"),
+        ("^DJI", "DJI"),
+        ("^VIX", "VIX"),
+        ("^RUT", "RUT"),
+    ];
+    let future_aliases = [
+        ("GC=F", "GOLD"),
+        ("SI=F", "SILVER"),
+        ("CL=F", "CRUDEOIL"),
+        ("NG=F", "NATGAS"),
+        ("HG=F", "COPPER"),
+        ("ZC=F", "CORN"),
+        ("ZW=F", "WHEAT"),
+        ("ZS=F", "SOYBEANS"),
+        ("ZN=F", "US10Y"),
+        ("ZB=F", "US30Y"),
+        ("ZF=F", "US5Y"),
+        ("ZT=F", "US2Y"),
+    ];
+    let fiats = [
+        "USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD", "SEK", "NOK", "DKK",
+        "SGD", "HKD", "ZAR", "MXN", "BRL", "INR", "KRW", "TRY", "PLN", "CZK", "HUF",
+        "ILS", "THB", "MYR", "PHP", "IDR", "RUB", "AED", "SAR", "PKR", "BDT", "NGN",
+    ];
+    let crypto = [
+        "BTC", "ETH", "BNB", "SOL", "XRP", "ADA", "DOGE", "AVAX", "DOT", "MATIC", "LTC",
+        "LINK", "TRX", "SHIB", "UNI", "ATOM", "XLM", "ETC", "BCH", "FIL",
+    ];
+    if let Some((_, ticker)) = index_aliases.iter().find(|(src, _)| *src == raw) {
+        params.insert("symbol".to_string(), (*ticker).to_string());
+        params.insert("market".to_string(), "indices".to_string());
+        return;
+    }
+    if let Some((_, ticker)) = future_aliases.iter().find(|(src, _)| *src == raw) {
+        params.insert("symbol".to_string(), (*ticker).to_string());
+        params.insert("market".to_string(), "futures".to_string());
+        return;
+    }
+    if let Some(pos) = raw.find('/') {
+        let base = &raw[..pos];
+        if commodities.contains(&base) {
+            params.insert("market".to_string(), "commodities".to_string());
+        } else {
+            params.insert("market".to_string(), "forex".to_string());
+            params.insert("symbol".to_string(), raw.replace('/', "_"));
+        }
+        return;
+    }
+    if raw.contains('.') {
+        let (stem, suffix) = raw.rsplit_once('.').unwrap();
+        let suffixed = format!(".{suffix}");
+        let exchange_suffixes = [
+            ".L", ".LSE", ".TO", ".V", ".PA", ".AS", ".DE", ".F", ".ETR", ".SW",
+            ".MC", ".MI", ".AX", ".HK", ".T", ".KS", ".KQ", ".TW", ".TWO", ".SI",
+            ".ST", ".CO", ".OL", ".HE",
+        ];
+        if !stem.is_empty() && exchange_suffixes.contains(&suffixed.as_str()) {
+            params.insert("symbol".to_string(), stem.to_string());
+            params.insert(
+                "market".to_string(),
+                if matches!(suffix, "L" | "LSE") {
+                    "uk_stocks".to_string()
+                } else if matches!(suffix, "TO" | "V") {
+                    "ca_stocks".to_string()
+                } else {
+                    "eu_stocks".to_string()
+                },
+            );
+            return;
+        }
+    }
+    if let Some(metal) = metals
+        .iter()
+        .find(|m| raw.starts_with(*m) && raw.len() >= 6)
+    {
+        let quote = &raw[metal.len()..];
+        params.insert("symbol".to_string(), format!("{metal}/{quote}"));
+        params.insert("market".to_string(), "commodities".to_string());
+        return;
+    }
+    if let Some(base) = commodities.iter().find(|base| raw.starts_with(**base) && raw.len() > base.len() + 2) {
+        let pos = base.len();
+        if raw.char_indices().nth(pos).map(|(_, c)| c == '/').unwrap_or(false)
+            || raw.as_bytes().get(pos) == Some(&b'/')
+        {
+            params.insert("market".to_string(), "commodities".to_string());
+            return;
+        }
+    }
+    if let Some(pos) = raw.find('-') {
+        let base = &raw[..pos];
+        if crypto.contains(&base) {
+            let quote = raw[pos + 1..].replace("USD", "USDT");
+            params.insert("symbol".to_string(), format!("{base}{quote}"));
+            params.insert("market".to_string(), "crypto".to_string());
+            return;
+        }
+    }
+    if raw.len() == 6 && raw.chars().all(|c| c.is_ascii_alphabetic()) {
+        let (base, quote) = raw.split_at(3);
+        if crypto.contains(&base) && (quote == "USD" || quote == "USDT") {
+            params.insert(
+                "symbol".to_string(),
+                format!("{base}{}", if quote == "USD" { "USDT" } else { quote }),
+            );
+            params.insert("market".to_string(), "crypto".to_string());
+            return;
+        }
+        if fiats.contains(&base) && fiats.contains(&quote) {
+            params.insert("symbol".to_string(), format!("{base}_{quote}"));
+            params.insert("market".to_string(), "forex".to_string());
+        }
+    }
+}
+
+fn apply_connector_defaults(config: &CustomConnectorConfig, params: &mut HashMap<String, String>) {
+    let name = config.name.to_lowercase();
+    if !params.contains_key("timeframe") {
+        if let Some(interval) = params.get("interval").cloned() {
+            if !interval.trim().is_empty() {
+                params.insert("timeframe".to_string(), interval);
+            }
+        }
+    }
+    if name.contains("london strategic edge") {
+        lse_normalise_symbol_params(params);
+        if params
+            .get("market")
+            .map(|v| v.trim().is_empty())
+            .unwrap_or(true)
+        {
+            params.insert("market".to_string(), "us_stocks".to_string());
+        }
+        if !params.contains_key("data") {
+            params.insert("data".to_string(), "candles".to_string());
+        }
+    }
+}
+
 /// Fetch the first-declared capability of a stored connector on behalf of the
 /// custom-dataset refresh lane (`src/lib/connectors/refresh.ts`).
 pub(crate) async fn fetch_for_dataset(
@@ -838,21 +993,461 @@ pub(crate) async fn fetch_for_dataset(
         .await
         .map_err(|e| e.to_string())?
         .ok_or_else(|| format!("Connector not found: {connector_id}"))?;
+    let mut params = params.clone();
     let capability = match &handle {
         ConnectorHandle::BuiltinCrypto => "PRICE".to_string(),
-        ConnectorHandle::Custom(config) => config
-            .capabilities
-            .first()
-            .cloned()
-            .ok_or_else(|| format!("Connector {} declares no capability", config.name))?,
+        ConnectorHandle::Custom(config) => {
+            apply_connector_defaults(config, &mut params);
+            config
+                .capabilities
+                .first()
+                .cloned()
+                .ok_or_else(|| format!("Connector {} declares no capability", config.name))?
+        }
     };
-    let result = connector_fetch(pool, &handle, &capability, params, None).await;
+    let result = connector_fetch(pool, &handle, &capability, &params, None).await;
     Ok(DatasetFetchOutcome {
         ok: result.ok,
         data: result.data,
         error_message: result.error_message,
         provenance: result.provenance,
     })
+}
+
+/// One canonicalized OHLCV result from an installed connector.
+#[allow(dead_code)]
+pub(crate) struct OhlcvConnectorOutcome {
+    pub ok: bool,
+    pub bars: Vec<Value>,
+    pub extra_columns: Vec<String>,
+    pub source: String,
+    pub provenance: String,
+    pub retrieved_at: String,
+    pub error_code: Option<String>,
+    pub error_message: Option<String>,
+    pub http_status: Option<u16>,
+}
+
+async fn find_named_connector(
+    pool: &SqlitePool,
+    selector: &str,
+) -> Result<Option<ConnectorHandle>, sqlx::Error> {
+    let raw = selector.trim();
+    if raw.is_empty() {
+        return Ok(None);
+    }
+    let lower = raw.to_lowercase();
+    let configs = load_all_custom_configs(pool).await?;
+    for config in &configs {
+        let id = config.id.to_lowercase();
+        let name = config.name.to_lowercase();
+        if id == lower
+            || name == lower
+            || format!("custom:{}", id) == lower
+            || format!("custom:{}", name) == lower
+        {
+            return Ok(Some(ConnectorHandle::Custom(config.clone())));
+        }
+    }
+    let preset_alias = lower == "lse"
+        || lower == "lse-data"
+        || lower.contains("london strategic edge");
+    if preset_alias {
+        if let Some(config) = configs
+            .iter()
+            .find(|c| c.name.to_lowercase().contains("london strategic edge"))
+        {
+            return Ok(Some(ConnectorHandle::Custom(config.clone())));
+        }
+    }
+    Ok(None)
+}
+
+fn parse_csv_line(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let mut in_quotes = false;
+    let mut chars = line.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if in_quotes {
+            if ch == '"' {
+                if chars.peek() == Some(&'"') {
+                    current.push('"');
+                    chars.next();
+                } else {
+                    in_quotes = false;
+                }
+            } else {
+                current.push(ch);
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_quotes = true,
+            ',' => {
+                out.push(current.trim().trim_matches('"').to_string());
+                current.clear();
+            }
+            '\r' => {}
+            other => current.push(other),
+        }
+    }
+    out.push(current.trim().trim_matches('"').to_string());
+    out
+}
+
+fn csv_cell_value(cell: &str) -> Value {
+    let trimmed = cell.trim().trim_matches('"');
+    if trimmed.is_empty() || trimmed == "\\N" || trimmed.eq_ignore_ascii_case("null") {
+        return Value::Null;
+    }
+    if let Ok(n) = trimmed.parse::<f64>() {
+        if n.is_finite() {
+            return json!(n);
+        }
+    }
+    json!(trimmed)
+}
+
+fn parse_ohlcv_csv(text: &str) -> Result<Value, String> {
+    let text = text.trim_start_matches('\u{feff}');
+    let mut lines = text.lines().filter(|line| !line.trim().is_empty());
+    let Some(header_line) = lines.next() else {
+        return Err("LSE export returned an empty CSV".to_string());
+    };
+    let columns: Vec<String> = parse_csv_line(header_line)
+        .into_iter()
+        .map(|c| c.trim().trim_matches('"').to_string())
+        .collect();
+    if columns.is_empty() {
+        return Err("LSE export CSV header is empty".to_string());
+    }
+    let mut rows: Vec<Value> = Vec::new();
+    for line in lines {
+        let cells = parse_csv_line(line);
+        if cells.iter().all(|c| c.trim().is_empty()) {
+            continue;
+        }
+        let mut row = Map::new();
+        for (i, column) in columns.iter().enumerate() {
+            let value = cells
+                .get(i)
+                .map(|cell| csv_cell_value(cell))
+                .unwrap_or(Value::Null);
+            row.insert(column.clone(), value);
+        }
+        rows.push(Value::Object(row));
+    }
+    Ok(json!({ "columns": columns, "rows": rows }))
+}
+
+fn is_lse_config(config: &CustomConnectorConfig) -> bool {
+    let haystack = format!("{} {}", config.name.to_lowercase(), config.base_url.to_lowercase());
+    haystack.contains("london strategic edge")
+        || haystack.contains("londonstrategicedge.com")
+}
+
+fn lse_export_config(config: &CustomConnectorConfig) -> CustomConnectorConfig {
+    let mut export = config.clone();
+    export.path = "/v3/export".to_string();
+    export.params = vec![
+        CustomParam {
+            name: "market".to_string(),
+            value: "{{market}}".to_string(),
+            required: true,
+        },
+        CustomParam {
+            name: "symbol".to_string(),
+            value: "{{symbol}}".to_string(),
+            required: true,
+        },
+        CustomParam {
+            name: "timeframe".to_string(),
+            value: "{{timeframe}}".to_string(),
+            required: true,
+        },
+        CustomParam {
+            name: "data".to_string(),
+            value: "candles".to_string(),
+            required: false,
+        },
+        CustomParam {
+            name: "from".to_string(),
+            value: "{{from}}".to_string(),
+            required: true,
+        },
+        CustomParam {
+            name: "to".to_string(),
+            value: "{{to}}".to_string(),
+            required: true,
+        },
+        CustomParam {
+            name: "format".to_string(),
+            value: "csv".to_string(),
+            required: false,
+        },
+        CustomParam {
+            name: "adjusted".to_string(),
+            value: "1".to_string(),
+            required: false,
+        },
+    ];
+    export
+}
+
+async fn fetch_lse_export(
+    config: &CustomConnectorConfig,
+    params: &HashMap<String, String>,
+) -> Result<OhlcvConnectorOutcome, String> {
+    let export_config = lse_export_config(config);
+    let mut values = params.clone();
+    let timeframe = values
+        .get("timeframe")
+        .cloned()
+        .unwrap_or_else(|| "15m".to_string());
+    let missing_window = values
+        .get("from")
+        .map(|v| v.trim().is_empty())
+        .unwrap_or(true)
+        || values
+            .get("to")
+            .map(|v| v.trim().is_empty())
+            .unwrap_or(true);
+    if missing_window {
+        let now = now_ms();
+        let days: i64 = match timeframe.as_str() {
+            "1s" | "5s" | "15s" | "30s" | "1m" | "3m" | "5m" | "15m" | "30m" | "1h" | "4h" => 7,
+            "1w" => 365 * 3,
+            "1mo" => 365 * 10,
+            _ => 365,
+        };
+        let from_day = iso_from_ms(now - days * 24 * 60 * 60 * 1000)
+            .chars()
+            .take(10)
+            .collect::<String>();
+        let to_day = iso_from_ms(now).chars().take(10).collect::<String>();
+        values
+            .entry("from".to_string())
+            .or_insert_with(|| from_day.clone());
+        values
+            .entry("to".to_string())
+            .or_insert_with(|| to_day.clone());
+    }
+    let now_text = iso_from_ms(now_ms());
+    let done = match perform(&export_config, &values, None).await {
+        Ok(done) => done,
+        Err(err) => {
+            return Ok(OhlcvConnectorOutcome {
+                ok: false,
+                bars: Vec::new(),
+                extra_columns: Vec::new(),
+                source: config.name.clone(),
+                provenance: "UNAVAILABLE".to_string(),
+                retrieved_at: now_text,
+                error_code: Some(
+                    match &err {
+                        PerformError::Config(_) => "invalid_config",
+                        PerformError::Outbound(_) => "network",
+                    }
+                    .to_string(),
+                ),
+                error_message: Some(err.message().to_string()),
+                http_status: None,
+            });
+        }
+    };
+    if !(200..300).contains(&done.status) {
+        let body = done.text.trim();
+        let parsed_body = serde_json::from_str::<Value>(body).ok();
+        let lse_code = parsed_body
+            .as_ref()
+            .and_then(|v| v.get("code"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        let detail = parsed_body
+            .as_ref()
+            .and_then(|v| {
+                let code = v.get("code").and_then(Value::as_str).unwrap_or("");
+                let message = v.get("message").and_then(Value::as_str).unwrap_or("");
+                if code.is_empty() && message.is_empty() {
+                    None
+                } else {
+                    Some(
+                        format!("{code}: {message}")
+                            .trim_matches(|c| c == ':' || c == ' ')
+                            .to_string(),
+                    )
+                }
+            })
+            .unwrap_or_else(|| body.chars().take(200).collect());
+        let code = match lse_code.as_str() {
+            "key-missing" | "key-unknown" | "account-required" => "auth_failed",
+            "history-limit" => "history_limit",
+            "plan-required" | "market-not-in-plan" | "level-required" => "plan_required",
+            "calls-exhausted" | "rows-exhausted" | "allowance-exhausted"
+            | "connections-exhausted" | "exports-busy" => "rate_limited",
+            "data-unavailable" | "symbol-unknown" | "pair-unknown" => "no_data",
+            "date-bad" | "date-mixed" | "date-order" | "time-bad" | "timeframe-bad"
+            | "format-bad" => "invalid_config",
+            _ => {
+                if done.status == 401 {
+                    "auth_failed"
+                } else if done.status == 403 {
+                    "plan_required"
+                } else if done.status == 429 {
+                    "rate_limited"
+                } else if done.status == 404 {
+                    "no_data"
+                } else if done.status == 400 {
+                    "invalid_config"
+                } else {
+                    "http_error"
+                }
+            }
+        };
+        return Ok(OhlcvConnectorOutcome {
+            ok: false,
+            bars: Vec::new(),
+            extra_columns: Vec::new(),
+            source: config.name.clone(),
+            provenance: "UNAVAILABLE".to_string(),
+            retrieved_at: now_text,
+            error_code: Some(code.to_string()),
+            error_message: Some(format!("LSE export HTTP {}: {}", done.status, detail)),
+            http_status: Some(done.status),
+        });
+    }
+    let payload = match parse_ohlcv_csv(&done.text) {
+        Ok(payload) => payload,
+        Err(message) => {
+            return Ok(OhlcvConnectorOutcome {
+                ok: false,
+                bars: Vec::new(),
+                extra_columns: Vec::new(),
+                source: config.name.clone(),
+                provenance: "UNAVAILABLE".to_string(),
+                retrieved_at: now_text,
+                error_code: Some("parse_error".to_string()),
+                error_message: Some(message),
+                http_status: Some(done.status),
+            });
+        }
+    };
+    match normalise_ohlcv(&payload) {
+        Ok((bars, extra_columns)) if !bars.is_empty() => Ok(OhlcvConnectorOutcome {
+            ok: true,
+            bars,
+            extra_columns,
+            source: config.name.clone(),
+            provenance: "LIVE".to_string(),
+            retrieved_at: now_text,
+            error_code: None,
+            error_message: None,
+            http_status: Some(done.status),
+        }),
+        Ok(_) => Ok(OhlcvConnectorOutcome {
+            ok: false,
+            bars: Vec::new(),
+            extra_columns: Vec::new(),
+            source: config.name.clone(),
+            provenance: "UNAVAILABLE".to_string(),
+            retrieved_at: now_text,
+            error_code: Some("no_data".to_string()),
+            error_message: Some("LSE export returned no OHLCV rows".to_string()),
+            http_status: Some(done.status),
+        }),
+        Err(err) => Ok(OhlcvConnectorOutcome {
+            ok: false,
+            bars: Vec::new(),
+            extra_columns: Vec::new(),
+            source: config.name.clone(),
+            provenance: "UNAVAILABLE".to_string(),
+            retrieved_at: now_text,
+            error_code: Some(err.code.to_string()),
+            error_message: Some(err.message),
+            http_status: Some(done.status),
+        }),
+    }
+}
+
+/// Fetch and normalize OHLCV bars from an installed connector by id/name, or
+/// from the primary OHLCV connector when `selector` is None.
+pub(crate) async fn fetch_ohlcv_via_connector(
+    pool: &SqlitePool,
+    selector: Option<&str>,
+    mut params: HashMap<String, String>,
+    capability: &str,
+) -> Result<OhlcvConnectorOutcome, String> {
+    let connector = match selector {
+        Some(raw) if !raw.trim().is_empty() => find_named_connector(pool, raw)
+            .await
+            .map_err(|e| e.to_string())?,
+        _ => resolve_primary(pool, capability)
+            .await
+            .map_err(|e| e.to_string())?,
+    };
+    let Some(connector) = connector else {
+        return Ok(OhlcvConnectorOutcome {
+            ok: false,
+            bars: Vec::new(),
+            extra_columns: Vec::new(),
+            source: selector.unwrap_or("none").to_string(),
+            provenance: "UNAVAILABLE".to_string(),
+            retrieved_at: iso_from_ms(now_ms()),
+            error_code: Some("not_configured".to_string()),
+            error_message: Some(match selector {
+                Some(name) => format!("No installed OHLCV connector named \"{name}\""),
+                None => "No OHLCV connector is installed".to_string(),
+            }),
+            http_status: None,
+        });
+    };
+    if let ConnectorHandle::Custom(config) = &connector {
+        apply_connector_defaults(config, &mut params);
+        if capability == "OHLCV" && is_lse_config(config) {
+            return fetch_lse_export(config, &params).await;
+        }
+    }
+    let result = connector_fetch(pool, &connector, capability, &params, None).await;
+    if !result.ok {
+        return Ok(OhlcvConnectorOutcome {
+            ok: false,
+            bars: Vec::new(),
+            extra_columns: Vec::new(),
+            source: result.source,
+            provenance: result.provenance.to_string(),
+            retrieved_at: result.retrieved_at,
+            error_code: result.error_code.map(str::to_string),
+            error_message: result.error_message,
+            http_status: result.http_status,
+        });
+    }
+    let data = result.data.unwrap_or(Value::Null);
+    match normalise_ohlcv(&data) {
+        Ok((bars, extra_columns)) => Ok(OhlcvConnectorOutcome {
+            ok: true,
+            bars,
+            extra_columns,
+            source: result.source,
+            provenance: result.provenance.to_string(),
+            retrieved_at: result.retrieved_at,
+            error_code: None,
+            error_message: None,
+            http_status: result.http_status,
+        }),
+        Err(err) => Ok(OhlcvConnectorOutcome {
+            ok: false,
+            bars: Vec::new(),
+            extra_columns: Vec::new(),
+            source: result.source,
+            provenance: result.provenance.to_string(),
+            retrieved_at: result.retrieved_at,
+            error_code: Some(err.code.to_string()),
+            error_message: Some(err.message),
+            http_status: result.http_status,
+        }),
+    }
 }
 
 fn parse_binance_ticker(symbol: &str, data: &Value) -> FetchResult {
