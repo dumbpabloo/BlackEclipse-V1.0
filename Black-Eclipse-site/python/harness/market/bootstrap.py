@@ -57,6 +57,13 @@ def install_market_layer(service: Any) -> None:
         service.market_gateway = MarketDataGateway(
             None, cache=service.market_cache, router=service.market_router
         )
+        # Let the quant dataset loader persist a real provider snapshot when it
+        # fetches bars directly, so get_data_provenance resolves after a
+        # backtest as well as after get_market_data.
+        try:
+            service.market_gateway.market_store = service.market_store
+        except Exception:  # noqa: BLE001 - provenance persistence is best-effort
+            pass
         # The gateway carries the durable cache, so every consumer of the market
         # layer - the quant engine, the graph nodes, the trade-log analysis -
         # reads the SAME local history.

@@ -176,6 +176,12 @@ async def fetch_series(
             f"could not load {interval} data for {symbol}: {result.message}",
             detail={"symbol": symbol, "interval": interval, "code": result.code},
         )
+    market_store = getattr(gateway, "market_store", None)
+    if market_store is not None:
+        try:
+            market_store.save_snapshot("historical", result)
+        except Exception:  # noqa: BLE001 - provenance persistence is best-effort
+            pass
     series = series_from_historical(result)
     if series.length == 0:
         raise MissingData(f"{symbol} returned no bars at {interval}",
