@@ -27,7 +27,7 @@ const READ_NAMES = new Set([
 
 const FILE_NAMES = new Set([
   'code_edit', 'write_file', 'create_file', 'delete_file', 'move_file', 'apply_diff',
-  'multi_file_patch', 'edit_file',
+  'multi_file_patch', 'edit_file', 'project_workspace_write',
 ]);
 
 const EVENT_PREFIXES = ['command_', 'terminal_', 'execute_', 'start_process', 'stop_process', 'shell_', 'process_', 'git_'];

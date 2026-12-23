@@ -88,14 +88,65 @@ async def workspace_read(args: dict[str, Any], ctx: ToolContext) -> tuple[str, A
         return _err(exc)
 
 
+async def _emit_workspace_change(
+    ctx: ToolContext,
+    *,
+    tool: str,
+    project_id: str,
+    path: str,
+    before: Optional[str],
+    after: str,
+) -> None:
+    """Publish one bounded, redacted diff for a project-workspace write.
+
+    The project workspace is where a non-code-profile chat turn actually writes
+    files (notes, prompts, generated code). Without this event those writes were
+    invisible to the chat diff UI, unlike the fs/patch tools.
+    """
+    try:
+        from ..code.events import diff_event_payload, emit_code_event  # noqa: PLC0415
+        from ..code.fs.diff import preview_for  # noqa: PLC0415
+
+        preview = preview_for(path, before, after)
+        payload = diff_event_payload(preview)
+        if not payload:
+            return
+        previews = [{
+            "path": preview.get("path") or path,
+            "op": preview.get("operation") or "modify",
+            **payload,
+        }]
+        await emit_code_event(ctx, f"fs.{tool}", {
+            "tool": tool,
+            "projectId": project_id,
+            "path": previews[0]["path"],
+            "previews": previews,
+        })
+    except Exception:  # noqa: BLE001 - a preview must never break a write
+        return
+
+
 async def workspace_write(args: dict[str, Any], ctx: ToolContext) -> tuple[str, Any]:
     try:
         project_id = _project(args, ctx)
         path = str(args.get("path") or "")
-        result = _workspace(ctx).write(
-            project_id, path, str(args.get("content") or ""),
+        workspace = _workspace(ctx)
+        append = bool(args.get("append") or False)
+        before: Optional[str] = None
+        try:
+            before = str(workspace.read(project_id, path).get("text") or "")
+        except Exception:  # noqa: BLE001 - a new file has no before text
+            before = None
+        content = str(args.get("content") or "")
+        result = workspace.write(
+            project_id, path, content,
             run_id=str(getattr(ctx, "run_id", "") or "") or None,
-            append=bool(args.get("append") or False),
+            append=append,
+        )
+        after = (before or "") + content if append and before is not None else content
+        await _emit_workspace_change(
+            ctx, tool="project_workspace_write", project_id=project_id,
+            path=result["path"], before=before, after=after,
         )
         return (f"Wrote `{result['path']}` ({result['bytes']} bytes).",
                 {"status": "OK", "projectId": project_id, **result})
