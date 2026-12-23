@@ -181,6 +181,20 @@ def default_providers() -> list[ProviderDescriptor]:
             notes="Keyless daily bars; used as a history fallback when Yahoo is unavailable.",
         ),
         ProviderDescriptor(
+            id="lse",
+            label="London Strategic Edge Data (operator connector)",
+            capabilities=("historical", "ohlcv"),
+            asset_types=("equity", "etf", "fund", "index", "fx", "commodity", "crypto", "derivative", "future"),
+            realtime=False, historical=True, streaming=False,
+            rate_limit=RateLimit(requests_per_minute=60, concurrency=1, cost_tier="freemium"),
+            intervals=("1m", "3m", "5m", "15m", "30m", "1h", "4h", "1d", "1w", "1mo"),
+            adjustments=False, timeliness="delayed",
+            entitlement="operator_connector", upstream="londonstrategicedge",
+            notes="Uses the key saved in Settings -> Data Sources for the London Strategic "
+                  "Edge connector. The /v3/preview feed returns the newest rows only; "
+                  "bulk history is the separate export path.",
+        ),
+        ProviderDescriptor(
             id="treasury",
             label="US Treasury / FRED (keyless)",
             capabilities=("bonds",),

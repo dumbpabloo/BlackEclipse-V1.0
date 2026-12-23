@@ -346,6 +346,32 @@ def local_instrument(kind: dict[str, Any], requested: str) -> CanonicalInstrumen
     )
 
 
+# London Strategic Edge symbol conventions for assets whose canonical spelling
+# differs from LSE's catalogue.
+_LSE_ALIASES = {
+    "^GSPC": "SPX", "^IXIC": "COMP", "^NDX": "NDX", "^DJI": "DJI",
+    "^VIX": "VIX", "^RUT": "RUT",
+    "GC=F": "GOLD", "SI=F": "SILVER", "CL=F": "CRUDEOIL", "NG=F": "NATGAS",
+    "HG=F": "COPPER", "ZC=F": "CORN", "ZW=F": "WHEAT", "ZS=F": "SOYBEANS",
+    "ZN=F": "US10Y", "ZB=F": "US30Y", "ZF=F": "US5Y", "ZT=F": "US2Y",
+}
+_LSE_EXCHANGE_SUFFIXES = {
+    ".L", ".LSE", ".TO", ".V", ".PA", ".AS", ".DE", ".F", ".ETR", ".SW",
+    ".MC", ".MI", ".AX", ".HK", ".T", ".KS", ".KQ", ".TW", ".TWO", ".SI",
+    ".ST", ".CO", ".OL", ".HE",
+}
+
+
+def _lse_symbol(canonical: str) -> str:
+    upper = canonical.upper()
+    if upper in _LSE_ALIASES:
+        return _LSE_ALIASES[upper]
+    base, dot, suffix = upper.rpartition(".")
+    if dot and f".{suffix}" in _LSE_EXCHANGE_SUFFIXES:
+        return base
+    return upper
+
+
 def provider_symbols_for(
     kind: str, base: str, quote: str, canonical: str
 ) -> dict[str, str]:
@@ -365,8 +391,18 @@ def provider_symbols_for(
         out["fx"] = bare
         # Stooq's FX/metal symbols are the bare lowercase pair (`eurusd`, `xauusd`).
         out["stooq"] = bare.lower()
+        # London Strategic Edge keeps metals in `commodities` as `XAU/USD`;
+        # forex pairs are `EUR_USD` (underscore).
+        if base.upper() in ("XAU", "XAG", "XPT", "XPD"):
+            out["lse"] = f"{base.upper()}/{quote.upper()}"
+        else:
+            out["lse"] = f"{base.upper()}_{quote.upper()}"
     else:
         out["yahoo"] = canonical
+        out["lse"] = _lse_symbol(canonical)
+    if kind == "crypto":
+        usdt_quote = "USDT" if quote.upper() == "USD" else quote.upper()
+        out["lse"] = f"{base.upper()}{usdt_quote}"
     return out
 
 
