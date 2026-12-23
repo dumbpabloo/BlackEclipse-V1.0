@@ -55,13 +55,7 @@ export function StreamingAppPreview({
   const context = useMemo(() => readHostInteractiveContext(), []);
 
   return (
-    <section className={cn('glass-card-subtle w-full overflow-hidden rounded-xl border border-border/40', compact ? 'my-1' : 'my-2')}>
-      <header className="flex items-center gap-2 border-b border-border/40 px-3 py-1.5">
-        <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-primary" />
-        <span className="font-mono text-[10px] tracking-normal text-muted-foreground/70">
-          Live preview · building
-        </span>
-      </header>
+    <section className={cn('relative w-full', compact ? 'my-1' : 'my-2')}>
       <div className="relative w-full" style={{ height }}>
         <InteractiveFrame
           srcDoc={doc}

@@ -509,7 +509,7 @@ export function InteractiveBlock({
   );
 
   const iconButton =
-    'shrink-0 inline-flex items-center gap-1 rounded-full border border-border/50 bg-accent/30 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40';
+    'inline-flex shrink-0 items-center justify-center gap-1 rounded-md p-1 text-muted-foreground/70 transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40';
 
   // The composed document is already self-contained, so the user can keep it.
   const download = useCallback(() => {
@@ -602,15 +602,19 @@ export function InteractiveBlock({
   return (
     <section
       ref={sectionRef}
-      className="glass-card-subtle w-full max-w-none overflow-hidden rounded-xl border border-border/40"
+      className="group/interactive relative w-full max-w-none"
       aria-label={title}
     >
-      <header className="flex items-center gap-2 border-b border-border/40 px-3 py-2">
-        <Sparkles size={13} className="shrink-0 text-primary/80" />
-        <h4 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight text-foreground" title={title}>
-          {title}
-        </h4>
-        {badges}
+      {/* Inline output is a bare stage: no card frame, header or footer. The
+          illustration itself is the block; controls stay hidden until hover or
+          keyboard focus, and only the simulated label is always visible. */}
+      <div
+        className={cn(
+          'pointer-events-none absolute right-1 top-1 z-10 flex items-center gap-0.5 opacity-0 transition-opacity duration-150',
+          'focus-within:pointer-events-auto focus-within:opacity-100 group-hover/interactive:pointer-events-auto group-hover/interactive:opacity-100',
+          showSource && 'pointer-events-auto opacity-100',
+        )}
+      >
         <button type="button" onClick={reload} title="Reload the app" aria-label="Reload the app" className={iconButton}>
           <RefreshCw size={12} />
         </button>
@@ -628,8 +632,7 @@ export function InteractiveBlock({
           <Download size={12} />
         </button>
         <button type="button" onClick={share} title="Copy a share link" aria-label="Copy a share link" className={iconButton}>
-          <Link2 size={12} />
-          <span className="hidden sm:inline">{shared ? 'Copied' : 'Share'}</span>
+          {shared ? <Check size={12} /> : <Link2 size={12} />}
         </button>
         <button
           type="button"
@@ -639,13 +642,8 @@ export function InteractiveBlock({
           className={iconButton}
         >
           <Maximize2 size={12} />
-          <span className="hidden sm:inline">Full page</span>
         </button>
-      </header>
-
-      {block.description && (
-        <p className="border-b border-border/30 px-3 py-2 text-[12px] text-muted-foreground">{block.description}</p>
-      )}
+      </div>
 
       {unavailable && (
         <div className="flex items-start gap-2 border-b border-amber-400/20 bg-amber-400/5 px-3 py-2 text-[11px] text-amber-200/90">
@@ -675,6 +673,12 @@ export function InteractiveBlock({
         {loading ? marketOverlay : !ready ? skeleton : null}
       </div>
 
+      {block.provenance === 'illustrative' && (
+        <span className="pointer-events-none absolute bottom-1 right-2 z-10 text-[9px] font-medium uppercase tracking-wide text-muted-foreground/50">
+          Illustrative
+        </span>
+      )}
+
       <div
         role="separator"
         aria-orientation="horizontal"
@@ -683,13 +687,13 @@ export function InteractiveBlock({
         onPointerDown={beginResize}
         onKeyDown={onHandleKey}
         onDoubleClick={resetHeight}
-        className="group/resize flex h-3 w-full cursor-ns-resize touch-none items-center justify-center border-t border-border/20 transition-colors hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        className="group/resize flex h-2 w-full cursor-ns-resize touch-none items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       >
-        <span className="h-0.5 w-10 rounded-full bg-border transition-colors group-hover/resize:bg-primary/60" />
+        <span className="h-0.5 w-8 rounded-full bg-transparent transition-colors group-hover/resize:bg-border/60 group-focus-visible/resize:bg-border/60" />
       </div>
 
       {showSource && (
-        <div className="border-t border-border/40">
+        <div className="border-t border-border/20">
           <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5">
             <div className="flex items-center rounded-lg bg-white/[0.04] p-0.5">
               {INTERACTIVE_SOURCE_PARTS.map((name) => (
@@ -753,12 +757,6 @@ export function InteractiveBlock({
             rewrite the saved file.
           </p>
         </div>
-      )}
-
-      {block.caption && (
-        <p className={cn('border-t border-border/30 px-3 py-1.5 text-[10px] text-muted-foreground/60')}>
-          {block.caption}
-        </p>
       )}
     </section>
   );
