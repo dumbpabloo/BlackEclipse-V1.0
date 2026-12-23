@@ -82,15 +82,20 @@ export function ActivityFeed({ activities, changes = [], status, compact = false
     const detail = item.detail?.trim();
     if (!detail) return undefined;
     const legacy = changes.filter((change) => !(change.toolCallIds?.length));
-    const exact = legacy.find((change) => change.path === detail);
+    const normalize = (value: string) => value.replace(/\\/g, '/').replace(/^\.\//, '');
+    const exact = legacy.find((change) => normalize(change.path) === normalize(detail));
     if (exact) return exact;
     const pieces = detail.split(/[,\n]/).map((piece) => piece.trim()).filter(Boolean);
     for (const piece of pieces) {
-      const match = legacy.find((change) => change.path === piece);
+      const match = legacy.find((change) => normalize(change.path) === normalize(piece));
       if (match) return match;
     }
     for (const change of legacy) {
-      if (pieces.some((piece) => piece.endsWith(`/${change.path}`) || change.path.endsWith(`/${piece}`))) {
+      const target = normalize(change.path);
+      if (pieces.some((piece) => {
+        const candidate = normalize(piece);
+        return candidate.endsWith(`/${target}`) || target.endsWith(`/${candidate}`);
+      })) {
         return change;
       }
     }

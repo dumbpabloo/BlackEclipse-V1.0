@@ -33,9 +33,12 @@ MAX_CODE_PREVIEW_CHARS = 8_000
 
 # The Python execution tools whose SOURCE is useful to show while they run.
 # The field is explicitly allowlisted — never the whole argument object.
+# `tool_code` is the default agent's code-first program entry point, so it is
+# the tool that actually carries the code Eclipse writes on most turns.
 _CODE_PREVIEW_FIELDS = {
     "analysis_run": "source",
     "execute_python": "code",
+    "tool_code": "code",
 }
 
 # Argument fields that are safe to show verbatim (path/command/pattern), per tool.
@@ -51,6 +54,8 @@ _PATH_TOOLS = {
     "code_edit": "path",
     "workspace_read": "path",
     "workspace_list": "path",
+    "project_workspace_read": "path",
+    "project_workspace_write": "path",
     "workspace_docs": "query",
     "workspace_search": "pattern",
     "workspace_diff": "base",

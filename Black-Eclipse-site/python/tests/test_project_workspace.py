@@ -133,3 +133,45 @@ def test_workspace_tools_write_read_and_refuse_an_escape(project):
     assert escaped.data["status"] == "ERROR"
     outside = store.workspace.root.parent / "escape.md"
     assert not outside.exists()
+
+
+def test_workspace_write_emits_a_bounded_redacted_change_event(project):
+    """A project-workspace write is still a file change the chat must show."""
+    store, record = project
+    registry = ToolRegistry()
+    register_project_workspace_tools(registry)
+    events: list[tuple[str, dict]] = []
+
+    class _Emitter:
+        async def emit(self, event_type: str, data: dict) -> None:
+            events.append((event_type, data))
+
+    async def approve(*_args, **_kwargs):
+        return True
+
+    ctx = ToolContext(
+        run_id="run_tool", log=lambda *_: None, project_store=store,
+        project_id=record.id,
+    )
+    ctx.authorize_effect = approve
+    ctx.emitter = _Emitter()
+
+    async def call(name, args):
+        return await registry.execute(name, f"c_{name}", args, ctx)
+
+    created = asyncio.run(call("project_workspace_write", {
+        "path": "notes/tool.py", "content": "VALUE = 1\n",
+    }))
+    assert created.ok is True, created.error
+    changed = asyncio.run(call("project_workspace_write", {
+        "path": "notes/tool.py", "content": "VALUE = 2\n",
+    }))
+    assert changed.ok is True, changed.error
+    applied = [data for event, data in events if event == "fs.project_workspace_write"]
+    assert len(applied) == 2
+    assert applied[0]["toolCallId"] == "c_project_workspace_write"
+    assert applied[0]["previews"][0]["op"] == "create"
+    assert "+VALUE = 1" in applied[0]["previews"][0]["diff"]
+    assert applied[1]["previews"][0]["op"] == "modify"
+    assert "-VALUE = 1" in applied[1]["previews"][0]["diff"]
+    assert "+VALUE = 2" in applied[1]["previews"][0]["diff"]

@@ -90,6 +90,9 @@ def test_code_preview_is_the_python_source():
         "totalChars": len(source),
     }
     assert activity.tool_code_preview("execute_python", {"code": source})["text"] == source
+    # `tool_code` is the default agent's code-first program entry point; its
+    # source must surface the same way so the activity row shows the code.
+    assert activity.tool_code_preview("tool_code", {"code": source})["text"] == source
 
 
 def test_code_preview_is_absent_for_a_recipe_or_other_tools():

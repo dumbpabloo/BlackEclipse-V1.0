@@ -46,7 +46,7 @@ function CategoryIcon({ item, className }: { item: ActivityItem; className?: str
   if (item.kind === 'bounded') return <Scissors size={12} className={className} />;
   if (item.kind === 'retrieval') return <Globe size={12} className={className} />;
   if (/search|research/.test(item.name)) return <Search size={12} className={className} />;
-  if (/^analysis_|^execute_(python|code|javascript|typescript)|^execute_code|^scaffold_kit/.test(item.name)) {
+  if (/^analysis_|^execute_(python|code|javascript|typescript)|^execute_code|^scaffold_kit|^tool_code$/.test(item.name)) {
     return <SquareCode size={12} className={className} />;
   }
   if (/calc|rsi|sma|indicator|technical/.test(item.name)) return <Sigma size={12} className={className} />;

@@ -198,6 +198,21 @@ describe('normalizeHarnessEvent', () => {
     });
   });
 
+  it('inherits the outer event toolCallId (the runtime stamps it on payload)', () => {
+    const e = normalizeHarnessEvent('fs.write_file', {
+      type: 'fs.write_file',
+      data: {
+        toolCallId: 'call_outer',
+        previews: [{
+          path: 'src/app.py', op: 'modify', diff: '-beta\n+BETA',
+          additions: 1, deletions: 1,
+        }],
+      },
+    });
+    if (e?.kind !== 'changes') throw new Error('expected a changes event');
+    expect(e.items[0]).toMatchObject({ path: 'src/app.py', toolCallIds: ['call_outer'] });
+  });
+
   it('maps fs previews â€” a multi-file change arrives as several items', () => {
     const e = normalizeHarnessEvent('fs.apply_diff', {
       type: 'fs.apply_diff',

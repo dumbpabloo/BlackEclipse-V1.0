@@ -732,8 +732,18 @@ export function normalizeHarnessEvent(
   if (event.startsWith('fs.') || event === 'code.patch.applied') {
     const records: unknown[] =
       event === 'code.patch.applied' ? [payload] : (payload.previews as unknown[] | undefined) ?? [];
+    // `emit_code_event` stamps `toolCallId` on the OUTER event payload; a
+    // preview may also carry its own id. Inherit the outer id onto each preview
+    // that lacks one, otherwise the UI cannot attach the diff to the tool row
+    // that made it (the Python test asserts the outer shape).
+    const parentCallId = str(payload.toolCallId);
     const items = records
       .filter(isRecord)
+      .map((record) =>
+        parentCallId && !str(record.toolCallId)
+          ? { ...record, toolCallId: parentCallId }
+          : record,
+      )
       .map(turnChangeFrom)
       .filter((c): c is TurnChange => c !== null);
     return items.length > 0 ? { kind: 'changes', items } : null;
