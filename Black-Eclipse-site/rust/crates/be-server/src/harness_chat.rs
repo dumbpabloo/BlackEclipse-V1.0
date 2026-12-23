@@ -10,14 +10,13 @@
 
 use std::time::Duration;
 
-use axum::body::{Body, Bytes};
-use axum::extract::State;
+use axum::body::Bytes;
+use axum::extract::{Path, State};
 use axum::http::header::{HeaderValue, RETRY_AFTER};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
-use futures_util::StreamExt;
 use serde_json::{json, Map, Value};
 
 use crate::guard;
@@ -26,6 +25,9 @@ use crate::journal_trades::new_id;
 use crate::model_settings::ModelSettingsService;
 
 const MAX_QUERY_LENGTH: usize = 100_000;
+const MAX_DOCUMENTS: usize = 20;
+const MAX_DOCUMENT_CHARS: usize = 100_000;
+const MAX_TOTAL_DOCUMENT_CHARS: usize = 200_000;
 
 #[derive(Clone)]
 struct ChatState {
@@ -40,6 +42,7 @@ pub fn build_harness_chat_router(
     Router::new()
         .route("/api/harness/chat", post(chat_route))
         .route("/api/harness/chat/stream", post(chat_stream_route))
+        .route("/api/harness/runs/{run_id}/stream", get(run_stream_route))
         .with_state(ChatState {
             model_settings,
             python_base: python_base.into(),
@@ -92,6 +95,65 @@ fn sanitize_history(raw: Option<&Value>) -> Vec<Value> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// Bound attached documents to the same per-doc/combined limits the Python
+/// runtime accepts, marking shortened text so the model states the limit.
+fn sanitize_documents(raw: &[Value]) -> Vec<Value> {
+    let mut out = Vec::new();
+    let mut total = 0usize;
+    for item in raw {
+        if out.len() >= MAX_DOCUMENTS || total >= MAX_TOTAL_DOCUMENT_CHARS {
+            break;
+        }
+        let Some(obj) = item.as_object() else {
+            continue;
+        };
+        let raw_name = obj.get("name").and_then(Value::as_str).unwrap_or("").trim();
+        if raw_name.is_empty() {
+            continue;
+        }
+        let name: String = raw_name.chars().take(128).collect();
+        let text = obj.get("text").and_then(Value::as_str).unwrap_or("");
+        if text.trim().is_empty() {
+            continue;
+        }
+        let remaining = MAX_TOTAL_DOCUMENT_CHARS - total;
+        let limit = MAX_DOCUMENT_CHARS.min(remaining);
+        let mut bounded = String::new();
+        let mut count = 0usize;
+        for ch in text.chars() {
+            if count >= limit {
+                break;
+            }
+            bounded.push(ch);
+            count += 1;
+        }
+        if bounded.trim().is_empty() {
+            continue;
+        }
+        total += count;
+        let declared = obj
+            .get("originalChars")
+            .and_then(Value::as_u64)
+            .map(|v| v as usize)
+            .unwrap_or(0);
+        let text_chars = text.chars().count();
+        let truncated = obj
+            .get("truncated")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+            || count < text_chars;
+        let mut doc = Map::new();
+        doc.insert("name".into(), json!(name));
+        doc.insert("text".into(), json!(bounded));
+        if truncated {
+            doc.insert("truncated".into(), json!(true));
+            doc.insert("originalChars".into(), json!(declared.max(text_chars)));
+        }
+        out.push(Value::Object(doc));
+    }
+    out
 }
 
 fn reasoning_level(raw: Option<&Value>) -> Option<&'static str> {
@@ -207,10 +269,24 @@ async fn build_run_payload(
     if let Some(v) = reasoning_level(body.get("reasoningEffort")) {
         context.insert("reasoning".into(), json!(v));
     }
+    let mut raw_documents: Vec<Value> = body
+        .get("documents")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    if raw_documents.is_empty() {
+        if let Some(id) = &chat_id {
+            raw_documents = crate::chat::load_context_documents(id).await;
+        }
+    }
+    let documents = sanitize_documents(&raw_documents);
     let mut input = Map::new();
     input.insert("query".into(), json!(query));
     if !history.is_empty() {
         input.insert("history".into(), Value::Array(history));
+    }
+    if !documents.is_empty() {
+        input.insert("documents".into(), Value::Array(documents));
     }
     if !context.is_empty() {
         input.insert("context".into(), Value::Object(context));
@@ -538,17 +614,83 @@ async fn chat_stream_route(
         }
         Err(_) => return runtime_unavailable(),
     };
-    let mapped = stream_resp.bytes_stream().map(|chunk| {
-        chunk.map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))
-    });
-    Response::builder()
-        .status(StatusCode::OK)
-        .header("Content-Type", "text/event-stream; charset=utf-8")
-        .header("Cache-Control", "no-cache, no-transform")
-        .header("Connection", "keep-alive")
-        .header("X-Accel-Buffering", "no")
-        .body(Body::from_stream(mapped))
-        .unwrap_or_else(|_| error_json(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL", "stream failed"))
+    let identity = headers
+        .get("x-harness-identity")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let documents_used: Vec<String> = payload
+        .pointer("/input/documents")
+        .and_then(Value::as_array)
+        .map(|docs| {
+            docs.iter()
+                .filter_map(|d| d.get("name").and_then(Value::as_str).map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    let opts = crate::harness_stream::RelayOptions {
+        client,
+        python_base: state.python_base.clone(),
+        run_id: effective_run.clone(),
+        operator_token: guard::operator_token(),
+        identity,
+        client_run: Some(json!({
+            "runId": effective_run,
+            "documentsUsed": documents_used,
+        })),
+    };
+    crate::harness_stream::relay_with_final(Some(stream_resp), opts)
+}
+
+/// Reattach stream: `GET /api/harness/runs/{run_id}/stream` relays the runtime
+/// stream and closes it with the same `client.final` metadata frame.
+async fn run_stream_route(
+    State(state): State<ChatState>,
+    Path(run_id): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    if !valid_run_id(&run_id) {
+        return error_json(StatusCode::BAD_REQUEST, "INVALID_INPUT", "invalid run id");
+    }
+    let client = match reqwest::Client::builder()
+        .no_proxy()
+        .connect_timeout(Duration::from_secs(5))
+        .build()
+    {
+        Ok(c) => c,
+        Err(_) => return error_json(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL", "client error"),
+    };
+    let base = state.python_base.trim_end_matches('/');
+    let url = format!("{base}/runs/{run_id}/stream");
+    let stream_req = python_headers(
+        client
+            .get(url)
+            .timeout(Duration::from_secs(600))
+            .header("Accept", "text/event-stream"),
+        &headers,
+    );
+    let stream_resp = match stream_req.send().await {
+        Ok(resp) if resp.status().is_success() => resp,
+        Ok(resp) => {
+            let status = StatusCode::from_u16(resp.status().as_u16())
+                .unwrap_or(StatusCode::BAD_GATEWAY);
+            let data: Value = resp.json().await.unwrap_or_else(|_| json!({}));
+            return error_json(status, "RUNTIME_ERROR", &provider_error_message(&data, status));
+        }
+        Err(_) => return runtime_unavailable(),
+    };
+    let identity = headers
+        .get("x-harness-identity")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let opts = crate::harness_stream::RelayOptions {
+        client,
+        python_base: state.python_base.clone(),
+        run_id,
+        operator_token: guard::operator_token(),
+        identity,
+        client_run: None,
+    };
+    crate::harness_stream::relay_with_final(Some(stream_resp), opts)
 }
 
 #[cfg(test)]
@@ -713,6 +855,95 @@ mod tests {
         assert_eq!(body["success"], true);
         assert_eq!(body["content"], "Hello from agent");
         assert_eq!(body["runId"], "run_test");
+
+        db.pool().close().await;
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[tokio::test]
+    async fn chat_stream_appends_client_final_with_memory() {
+        let (db, service, path) = setup().await;
+        sqlx::query("INSERT INTO SystemConfig (key, value) VALUES ('llm_config', ?1)")
+            .bind(json!({"provider":"openai","baseUrl":"http://127.0.0.1:1/v1","model":"m","apiKey":"k"}).to_string())
+            .execute(db.pool())
+            .await
+            .unwrap();
+        const SSE: &str = "id: 1\nevent: run.started\ndata: {\"data\":{}}\n\n\
+id: 2\nevent: memory.retrieved\ndata: {\"data\":{\"selected\":1}}\n\n\
+id: 3\nevent: run.completed\ndata: {\"type\":\"run.completed\",\"data\":{\"steps\":1}}\n\n\
+id: 4\nevent: stream.end\ndata: {}\n\n";
+        let mock = Router::new()
+            .route(
+                "/runs",
+                post(|| async {
+                    Json(json!({
+                        "success": true,
+                        "runId": "run_test",
+                        "status": "running",
+                    }))
+                }),
+            )
+            .route(
+                "/runs/{run_id}/stream",
+                get(move || async {
+                    (
+                        [(
+                            axum::http::header::CONTENT_TYPE,
+                            "text/event-stream",
+                        )],
+                        SSE,
+                    )
+                }),
+            )
+            .route(
+                "/runs/{run_id}",
+                get(|| async {
+                    Json(json!({
+                        "success": true,
+                        "run": {
+                            "id": "run_test",
+                            "status": "completed",
+                            "output": "Done",
+                            "provider": "p",
+                            "model": "m",
+                            "memory": {
+                                "action": "saved",
+                                "memoryType": "semantic",
+                                "scope": "user",
+                            },
+                        },
+                    }))
+                }),
+            );
+        let py_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let py_addr = py_listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(py_listener, mock).await;
+        });
+        let app = build_harness_chat_router(service, format!("http://{py_addr}"));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        let base = format!("http://{addr}");
+        let resp = reqwest::Client::new()
+            .post(format!("{base}/api/harness/chat/stream"))
+            .header("origin", base)
+            .json(&json!({"query": "hello", "chatId": "chat_test"}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = resp.text().await.unwrap();
+        assert!(body.contains("event: client.run"), "{body}");
+        assert!(body.contains("event: client.final"), "{body}");
+        assert!(
+            body.contains("\"memory\":{\"action\":\"saved\",\"memoryType\":\"semantic\",\"scope\":\"user\"}"),
+            "{body}"
+        );
+        assert!(body.contains("\"runId\":\"run_test\""), "{body}");
+        assert!(body.contains("\"output\":\"Done\""), "{body}");
 
         db.pool().close().await;
         let _ = std::fs::remove_file(path);
