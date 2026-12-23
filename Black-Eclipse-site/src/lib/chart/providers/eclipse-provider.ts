@@ -21,10 +21,11 @@ import {
   type HorizontalWorld,
 } from '@/lib/chart/viewport';
 import type {
-  ChartCompareSeries, ChartData, ChartDrawing, ChartIndicatorConfig, ChartPaneLayout,
+  ChartBarHighlight, ChartCompareSeries, ChartData, ChartDrawing, ChartIndicatorConfig, ChartPaneLayout,
   ChartProvider, ChartState, ChartType, ChartViewport,
   IndicatorResult, Timeframe,
 } from '@/lib/chart/types';
+import { applyCandleHighlights, type CandleDatum } from '@/lib/chart/highlights';
 
 /**
  * Chart chrome tuned for the active color scheme. ECharts renders to a
@@ -245,6 +246,12 @@ export class EclipseChartProvider implements ChartProvider {
       this.world = null;
     }
     this.recomputeIndicators();
+    this.render();
+  }
+
+  /** Replace the per-bar colour highlights (response block `financial_chart`). */
+  setHighlights(highlights: ChartBarHighlight[]): void {
+    this.state.highlights = highlights;
     this.render();
   }
 
@@ -686,7 +693,16 @@ export class EclipseChartProvider implements ChartProvider {
           splitLine: { lineStyle: { color: GRID } },
           axisLabel: { color: AXIS, fontSize: axisFont, fontFamily: 'monospace', formatter: (v: number) => this.fmt(v), showMaxLabel: !this.compact },
         });
-        const priceSeries = this.priceSeries(type, candleData, closes, primary, up, down);
+        // Per-bar highlights: ECharts candlestick item style per bar, leaving
+        // every non-highlighted bar as the plain [open, close, low, high] tuple.
+        const candleItems = applyCandleHighlights(
+          candleData,
+          this.state.highlights,
+          bars,
+          dates,
+          type,
+        );
+        const priceSeries = this.priceSeries(type, candleItems, closes, primary, up, down);
         // Attach mark overlays from overlay-pane indicators (e.g. structure).
         if (priceSeries[0]) {
           const marks = this.collectIndicatorMarks();
@@ -800,7 +816,7 @@ export class EclipseChartProvider implements ChartProvider {
     } as EChartsOption;
   }
 
-  private priceSeries(type: ChartType, candleData: number[][], closes: number[], primary: string, up: string, down: string): echarts.SeriesOption[] {
+  private priceSeries(type: ChartType, candleData: CandleDatum[], closes: number[], primary: string, up: string, down: string): echarts.SeriesOption[] {
     switch (type) {
       case 'candlestick':
         return [{
