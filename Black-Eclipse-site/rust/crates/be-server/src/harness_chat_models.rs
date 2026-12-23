@@ -225,6 +225,15 @@ async fn get_chat_models(State(state): State<ChatModelsState>) -> Response {
             catalog_by_id.insert(id.to_string(), entry);
         }
     }
+    let active_context_window = catalog_by_id
+        .get(&active_provider)
+        .and_then(|entry| {
+            entry
+                .get("modelWindows")
+                .and_then(|windows| windows.get(&active_model))
+                .and_then(Value::as_u64)
+                .or_else(|| entry.get("contextWindow").and_then(Value::as_u64))
+        });
 
     let (mut discovered_by_provider, served_snapshot) =
         read_discovered_snapshot(&state.db).await;
@@ -347,6 +356,14 @@ async fn get_chat_models(State(state): State<ChatModelsState>) -> Response {
                 _ => true,
             })
             .unwrap_or(false);
+        let context_window = cat
+            .and_then(|c| c.get("contextWindow"))
+            .cloned()
+            .unwrap_or(Value::Null);
+        let model_windows = cat
+            .and_then(|c| c.get("modelWindows"))
+            .cloned()
+            .unwrap_or_else(|| json!({}));
         providers.push(json!({
             "id": preset.id,
             "label": preset.name,
@@ -357,10 +374,18 @@ async fn get_chat_models(State(state): State<ChatModelsState>) -> Response {
             "available": available,
             "models": models,
             "served": served_by_provider.get(preset.id).cloned().unwrap_or_default(),
+            "contextWindow": context_window,
+            "modelWindows": model_windows,
         }));
     }
 
-    Json(json!({"success": true, "active": active, "providers": providers})).into_response()
+    Json(json!({
+        "success": true,
+        "active": active,
+        "activeContextWindow": active_context_window,
+        "providers": providers
+    }))
+    .into_response()
 }
 
 #[cfg(test)]
