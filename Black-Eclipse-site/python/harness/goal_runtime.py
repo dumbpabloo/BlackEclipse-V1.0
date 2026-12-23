@@ -16,6 +16,7 @@ never wrapped again — that would recurse.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any, Optional
 
@@ -45,6 +46,40 @@ def is_chat_run(request: Any) -> bool:
     return not ctx.get("taskId")
 
 
+def _model_settings_snapshot(request: Any) -> dict[str, Any]:
+    """The request's provider/model routing, WITHOUT the credential.
+
+    A chat turn runs with the operator's configured model; the queued repair
+    attempts the scheduler runs later must use the same route instead of the
+    env default (ollama/llama3.1 on a desktop with no local model running).
+    The key is never persisted; `_task_model_settings` resolves it from the
+    provider env or the front door vault at run time.
+    """
+    settings = getattr(request, "modelSettings", None) or getattr(
+        request, "model_settings", None
+    )
+    if settings is None:
+        return {}
+    if hasattr(settings, "model_dump"):
+        data = settings.model_dump(by_alias=True)
+    elif isinstance(settings, dict):
+        data = dict(settings)
+    else:
+        data = {
+            "provider": getattr(settings, "provider", None),
+            "model": getattr(settings, "model", None),
+            "baseUrl": getattr(settings, "base_url", None),
+        }
+    snapshot: dict[str, Any] = {}
+    for key in ("provider", "model", "baseUrl"):
+        value = data.get(key)
+        if value:
+            snapshot[key] = value
+    if not (snapshot.get("provider") and snapshot.get("model")):
+        return {}
+    return snapshot
+
+
 def maybe_start_goal(service: Any, request: Any) -> Optional[dict[str, Any]]:
     """Create the durable goal task for a durable chat request, or return None.
 
@@ -66,9 +101,13 @@ def maybe_start_goal(service: Any, request: Any) -> Optional[dict[str, Any]]:
         intake = intake_goal(query)
         if not intake.durable:
             return None
+        plan_metadata: dict[str, Any] = {"source": "chat-goal"}
+        pinned = _model_settings_snapshot(request)
+        if pinned:
+            plan_metadata["modelSettings"] = pinned
         plan = manager.create_plan(CreatePlanInput(
             name=intake.title, objective=intake.contract.objective,
-            description=intake.contract.objective, metadata={"source": "chat-goal"},
+            description=intake.contract.objective, metadata=plan_metadata,
         ))
         task = manager.create_task(CreateTaskInput(
             title=intake.title, plan_id=plan.id,
@@ -191,13 +230,51 @@ def settle_goal(service: Any, request: Any, result: Any) -> Optional[dict[str, A
         return _requeue(str(exc), "COMPLETION_REJECTED")
 
 
+_SETTLEMENT_TASKS: set[asyncio.Task[Any]] = set()
+
+
+def _settle_quietly(service: Any, request: Any, result: Any) -> None:
+    try:
+        settle_goal(service, request, result)
+    except Exception:  # noqa: BLE001 - goal bookkeeping must not break a run
+        log.warning("goal settlement failed", exc_info=True)
+
+
+async def _settle_when_background_finishes(service: Any, request: Any, task: Any) -> None:
+    try:
+        await task
+    except BaseException:  # noqa: BLE001 - the supervisor wrote the terminal row
+        pass
+    run_id = str(getattr(request, "runId", "") or "")
+    run = None
+    try:
+        store = getattr(service, "store", None)
+        if store is not None and hasattr(store, "get_run"):
+            run = store.get_run(run_id)
+        elif hasattr(service, "get_run"):
+            run = service.get_run(run_id)
+    except Exception:  # noqa: BLE001 - fall through to an honest failure
+        log.warning("goal settlement could not read run %s", run_id, exc_info=True)
+    if run is None:
+        run = {"status": "failed", "error": {"message": "the run did not complete"}}
+    _settle_quietly(service, request, run)
+
+
+def _schedule_settlement(service: Any, request: Any, task: Any) -> None:
+    settle_task = asyncio.create_task(_settle_when_background_finishes(service, request, task))
+    _SETTLEMENT_TASKS.add(settle_task)
+    settle_task.add_done_callback(_SETTLEMENT_TASKS.discard)
+
+
 def wrap_service_for_goals(service: Any) -> bool:
     """Wrap `service.run` / `run_background` with the goal lifecycle. Idempotent.
 
     A no-op when the service has no task manager or the methods are not async.
     The wrapper never changes the run: it decides before, settles after, and a
     failure in either step is logged and swallowed — a chat turn must never
-    break over goal bookkeeping.
+    break over goal bookkeeping. A background run returns no result (it only
+    schedules work), so its settlement waits for the background task instead of
+    reading that `None` as a failed run.
     """
     if getattr(service, "_goal_runtime_wrapped", False):
         return False
@@ -210,7 +287,7 @@ def wrap_service_for_goals(service: Any) -> bool:
         if original is None or not callable(original):
             continue
 
-        def _make(original=original):  # noqa: ANN001 - closure over the bound method
+        def _make(original=original, background=method_name == "run_background"):
             async def _run_with_goal(request: Any) -> Any:
                 started = None
                 try:
@@ -221,16 +298,27 @@ def wrap_service_for_goals(service: Any) -> bool:
                     result = await original(request)
                 except BaseException:
                     if started is not None:
-                        try:
-                            settle_goal(service, request, {"status": "failed"})
-                        except Exception:  # noqa: BLE001
-                            log.warning("goal settlement failed", exc_info=True)
+                        _settle_quietly(service, request, {"status": "failed"})
                     raise
                 if started is not None:
-                    try:
-                        settle_goal(service, request, result)
-                    except Exception:  # noqa: BLE001
-                        log.warning("goal settlement failed", exc_info=True)
+                    if not background:
+                        _settle_quietly(service, request, result)
+                    elif result is not None:
+                        _settle_quietly(service, request, result)
+                    else:
+                        active = getattr(service, "_active", None)
+                        run_id = str(getattr(request, "runId", "") or "")
+                        task = active.get(run_id) if isinstance(active, dict) else None
+                        if task is not None:
+                            _schedule_settlement(service, request, task)
+                        else:
+                            # An implementation that returns None without an
+                            # awaitable handle cannot be settled yet; do NOT
+                            # misread the missing result as a failed run.
+                            log.debug(
+                                "goal task %s left pending: background run %s has no handle",
+                                started.get("taskId"), run_id,
+                            )
                 return result
 
             return _run_with_goal
