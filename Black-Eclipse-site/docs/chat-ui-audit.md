@@ -1,7 +1,7 @@
 ---
 title: Chat & Agent Experience — Audit and Overhaul Plan
 status: Current
-last-verified: 2026-11-13
+last-verified: 2026-12-22
 ---
 
 # Chat & Agent Experience — Audit and Overhaul Plan
@@ -77,10 +77,10 @@ Runtime frames are full envelopes: `{ id, runId, type, seq, at, data, transient?
 | `model.requested` | `step`, `messages` | yes |
 | `model.delta` | `text`, `finalizing` | **no (transient)** |
 | `model.completed` | `step`, `hasToolCalls`, token counts | yes |
-| `tool.requested` | `name`, `toolCallId`, `step`, optional `detail`, optional `codePreview` (`language`, `text`, `truncated`, `totalChars` for `analysis_run` / `execute_python`) | yes |
+| `tool.requested` | `name`, `toolCallId`, `step`, optional `detail`, optional `codePreview` (`language`, `text`, `truncated`, `totalChars` for `analysis_run` / `execute_python` / `tool_code`) | yes |
 | `tool.completed` | `name`, `toolCallId`, `durationMs` | yes |
 | `tool.failed` | `name`, `toolCallId`, `code`, `durationMs` | yes |
-| `fs.*` / `code.patch.applied` | `path`, `op`, optional `from`, bounded/redacted `diff`, `additions`, `deletions`, `diffTruncated`, `toolCallId`, optional `diagnostics` (severity counts + up to 5 redacted items) | yes |
+| `fs.*` / `code.patch.applied` | `path`, `op`, optional `from`, bounded/redacted `diff`, `additions`, `deletions`, `diffTruncated`, `toolCallId` (outer event payload on `fs.*`; `normalizeHarnessEvent` inherits it onto each preview), optional `diagnostics` (counts + up to 5 redacted items) | yes |
 | `retrieval.planned` / `cache_hit` / `deduplicated` / `source_start` / `source_ok` / `source_unavailable` | source + dataType | yes |
 | `run.completed` | `steps` | yes |
 | `run.failed` | `error { code, message }` | yes |
@@ -1119,6 +1119,17 @@ of the turn showing every diff in a separate card below.
 - **Preference.** `ChatAppearance.showDiffs` (Settings -> Customization ->
   ChatBot Page -> Tool code changes) hides the code while keeping the path,
   counts and diagnostics.
+- **Follow-up fix (2026-12-22).** Three gaps kept the change from showing in
+  practice: `tool_code` (the default agent's code-first program entry point)
+  was missing from `code/activity.py::_CODE_PREVIEW_FIELDS`, so its source was
+  never attached as `codePreview`; `emit_code_event` stamps `toolCallId` on the
+  OUTER `fs.*` payload while each preview lacked it, so the UI dropped the
+  `toolCallIds` link to the tool row (now inherited in
+  `normalizeHarnessEvent`); and `project_workspace_write` wrote files in
+  non-code-profile turns without emitting a change event (now emits
+  `fs.project_workspace_write` with a bounded, redacted diff preview and is a
+  `file`-category row with its path as detail). The path fallback also
+  normalises `\` / `./` so a legacy change still matches its row.
 
 **Contract additions** (all optional; old messages load unchanged):
 `TurnChange.toolCallIds`, `TurnChange.diagnostics`; change-event `toolCallId`
@@ -1129,3 +1140,24 @@ diagnostics bounds/redaction), `python/tests/test_code_activity.py` (tool
 paths), `src/lib/agent/events.test.ts` (mapping), plus
 `src/components/chat/activity-item.test.tsx` and `activity-feed.test.tsx`
 (open/diff/hide/ownership).
+
+## Workspace context for the agent (implemented 2026-12-22)
+
+Chat runs now carry a bounded **workspace view** in the existing `uiContext`
+(no new wire field): `UiFocus` in `src/lib/agent/types.ts` gained optional
+`tab`, `symbol`, `market`, `interval`, `indicators` and `target` alongside the
+existing focused `page`. The module store (`src/lib/ui-engineering/ui-focus.ts`)
+adds `setWorkspaceFocus(patch)` which merges one field at a time (preserving the
+focused UI page), uppercases symbols, clips text to 80 chars and limits
+`indicators` to 12. Writers: `stock-chat.tsx` on every tab change (the chart tab
+also supplies the selected symbol), `charts-screen.tsx` while active (symbol,
+market, timeframe), and `asset-detail-chart.tsx` while the company overlay is
+open. `run-manager` already reads `getUiFocus()` at run start and Rust's chat
+front door already forwards an object `uiContext` as `input.context.ui`.
+
+On the Python side `_ui_focus_block` (`python/harness/graph.py`) renders a
+`# Current workspace view` block into the per-run runtime context (cache-key
+excluded) beside the existing UI-page note. It clips every value/list again and
+tells the model this is context, not a request, and never to invent values not
+returned by tools. Tests: `src/lib/ui-engineering/ui-focus.test.ts`,
+`python/tests/test_ui_focus.py`.

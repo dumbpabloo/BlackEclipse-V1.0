@@ -1,7 +1,7 @@
 ---
 title: Harness Architecture
 status: Current
-last-verified: 2026-12-14
+last-verified: 2026-12-22
 ---
 
 # Harness Architecture
@@ -1210,13 +1210,19 @@ client-side, never fabricated, and a capped preview says so.
 **A change names the tool call that made it.** `ToolRegistry.execute` binds the
 executing `call_id` in a task-local `ContextVar`
 (`tools.py::bind_tool_call`), and `emit_code_event` stamps it on every code
-event as `toolCallId` (callers can still supply an explicit one). The chat
-therefore attaches a `TurnChange` to the exact activity row via its
+event as `toolCallId` (callers can still supply an explicit one). For `fs.*`
+events the id sits on the outer event payload; `normalizeHarnessEvent` inherits
+it onto each preview record so every `TurnChange` carries `toolCallIds`. The
+chat therefore attaches a `TurnChange` to the exact activity row via its
 `toolCallIds` (`src/lib/agent/run-manager.ts` accumulates them per path), with
 a path fallback only for a legacy file-edit row that predates correlation.
 Every mutation emits a change event, including `code_edit`
-(`fs.code_edit.applied`), which previously returned a diff to the model but
-never published it.
+(`fs.code_edit.applied`) and `project_workspace_write`
+(`fs.project_workspace_write`), which previously returned a diff to the model
+or wrote notes without publishing it. `tool.requested` also carries a bounded,
+redacted `codePreview` for `tool_code` (the default agent's code-first program
+entry point), so the Python program Eclipse writes is visible in its activity
+row beside `analysis_run` and `execute_python`.
 
 **Diagnostics ride the change event.** `fs.*` previews may carry a bounded
 `diagnostics` summary (`code/events.py::diagnostics_event_payload`: counts by
@@ -1896,8 +1902,19 @@ expired, or timed out ⇒ the wait returns and the call is refused, exactly as
 before. Pause changes only HOW LONG the run waits, never WHETHER a call is
 authorized: the decision is still the single-use, digest-bound approval. The wait
 is bounded by `ToolContext.approval_timeout_s` (< the run deadline), so a run
-whose decision never arrives fails honestly rather than hanging; a runtime restart
-mid-wait cancels the run and the deny-and-retry path still applies. The pause
+whose decision never arrives fails honestly rather than hanging. A runtime
+restart mid-wait is now **resumable** rather than terminal: the `agent_step`
+checkpoint exists before the tool step and the approval/clarification row is
+durable, so `run_recovery.py` marks the orphaned run `interrupted`
+(`RUN_AWAITING_APPROVAL`) when a checkpoint exists. `notify_decision` returns
+whether it woke a live in-process waiter; the decide/answer routes include
+`resumeRequired`, `runId` and the checkpoint id when no waiter exists (and the
+run is `failed`/`interrupted` with a non-terminal checkpoint). The chat card /
+approvals panel then dispatches `be:resume-run`; the shell resumes the run from
+its checkpoint through the normal chat route (Rust `harness_chat` honours
+`resumeRunId` by calling `/runs/{id}/resume` with a fresh-run fallback when the
+checkpoint is unusable), and `wait_for_decision` returns an already-committed
+row immediately on re-entry. The pause
 helper is shared (`pause_for_decision`/`_await_then_reclaim`) so the MCP,
 code-action, code-write (`workspace_patch_apply`), shell and terminal `ask` paths
 behave identically. The card UI is
@@ -1905,7 +1922,12 @@ behave identically. The card UI is
 the composer in both chat surfaces, driven by `HarnessUiEvent.approval_request` /
 `approval_resolved` and the `awaiting_approval` status. An `approval_request` also
 plays the `notification` cue and raises the shared toast/OS notice
-(`ALERT_NOTIFY_EVENT`), so a paused run is never missed.
+(`ALERT_NOTIFY_EVENT`), so a paused run is never missed. A `PendingApprovalWatcher`
+(`src/lib/notifications/pending-approval-watcher.tsx`) polls the durable pending
+list and raises one notification per unresolved approval/clarification not
+already in the ledger, so pending cards still surface after an app restart; the
+MCP approvals panel shows clarifications as questions with option chips + free
+text and answers them through the answer route.
 
 **Clarifying questions (human-in-the-loop `clarify`).** A turn that is genuinely
 ambiguous, or reaches a consequential step whose intent is unclear, can ask the
