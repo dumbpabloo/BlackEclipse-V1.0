@@ -27,7 +27,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowUp, Bot, Maximize2, Minimize2, Minus, Pause, Plus, SquarePen, Trash2,
-  Image as ImageIcon, Layers, Blocks,
+  Image as ImageIcon, Blocks,
 } from '@/lib/icons';
 import { VoiceInputButtonView } from './voice-input-button';
 import { VoiceFireField } from './voice-fire-field';
@@ -791,9 +791,8 @@ export function ChatDock({
       const file = item && typeof item === 'object' && 'file' in item ? item.file : (item as File);
       const meta = item && typeof item === 'object' && 'file' in item ? item.meta : undefined;
       if (file.size > SESSION_LIMITS.maxFileBytes) continue;
-      const bytes = new Uint8Array(await file.arrayBuffer());
       try {
-        await uploadSessionFile(sessionIdRef.current, 'context', file.name, bytes, meta);
+        await uploadSessionFile(sessionIdRef.current, 'context', file.name, file, meta);
       } catch {
         // Surface nothing inline here; the session bar lists what succeeded.
       }
@@ -1017,13 +1016,9 @@ export function ChatDock({
                 <Plus size={17} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" side="top" className="w-56 glass-command-popover">
-                <DropdownMenuItem onClick={() => setPickerMode('images')}>
-                  <ImageIcon size={15} className="shrink-0" />
-                  <span>Images and photos</span>
-                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setPickerMode('all')}>
-                  <Layers size={15} className="shrink-0" />
-                  <span>Context</span>
+                  <ImageIcon size={15} className="shrink-0" />
+                  <span>Images and files</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => { useCommandStore.getState().openCanvas(); useCommandStore.getState().dispatch({ tab: 'chat' }); }}>
                   <SquarePen size={15} className="shrink-0" />

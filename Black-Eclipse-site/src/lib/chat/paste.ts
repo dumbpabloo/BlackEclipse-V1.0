@@ -69,15 +69,30 @@ export function buildUserTurn(
   typed: string,
   pasted: ReadonlyArray<{ name: string; chars: number; preview: string }>,
   hasAttachment: boolean,
+  files: ReadonlyArray<{
+    name: string;
+    origin?: "upload" | "project" | "paste";
+    sourcePath?: string | null;
+    rootLabel?: string | null;
+    bytes?: number | null;
+  }> = [],
 ): Message | null {
-  const content = typed.trim() || (pasted.length || hasAttachment ? "Read the attached document." : "");
+  const content = typed.trim() || (pasted.length || files.length || hasAttachment ? "Read the attached document." : "");
   if (!content) return null;
+  const attachments = [
+    ...pasted.map((p) => ({ name: p.name, chars: p.chars, preview: p.preview, pasted: true })),
+    ...files.map((file) => ({
+      name: file.name,
+      origin: file.origin ?? "upload",
+      ...(file.sourcePath ? { sourcePath: file.sourcePath } : {}),
+      ...(file.rootLabel ? { rootLabel: file.rootLabel } : {}),
+      ...(file.bytes != null ? { bytes: file.bytes } : {}),
+    })),
+  ];
   return {
     id: Date.now().toString(),
     role: "user",
     content,
-    attachments: pasted.length
-      ? pasted.map((p) => ({ name: p.name, chars: p.chars, preview: p.preview, pasted: true }))
-      : undefined,
+    attachments: attachments.length ? attachments : undefined,
   };
 }

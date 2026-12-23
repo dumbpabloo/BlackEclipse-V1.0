@@ -19,26 +19,22 @@ export async function fetchSession(chatId: string): Promise<SessionInfo> {
   return body.session;
 }
 
-function toBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
 export async function uploadSessionFile(
   chatId: string,
   kind: SessionFileKind,
   name: string,
-  bytes: Uint8Array,
+  bytes: Uint8Array | Blob,
   meta?: FileProvenance,
 ): Promise<SessionFile> {
-  const res = await fetch("/api/chat/session", {
+  // Stream the raw bytes. Passing a File/Blob directly as the fetch body lets
+  // the browser upload it without loading a multi-GB dataset into JS memory;
+  // the server streams it to disk (no base64 inflation, no JSON body limit).
+  const params = new URLSearchParams({ chatId, kind, name });
+  if (meta) params.set("meta", JSON.stringify(meta));
+  const res = await fetch(`/api/chat/session/upload?${params.toString()}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chatId, kind, name, contentBase64: toBase64(bytes), ...(meta ? { meta } : {}) }),
+    headers: { "Content-Type": "application/octet-stream" },
+    body: bytes as BodyInit,
   });
   const body = await json<{ file: SessionFile }>(res);
   return body.file;

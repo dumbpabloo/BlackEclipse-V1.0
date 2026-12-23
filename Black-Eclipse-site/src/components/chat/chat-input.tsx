@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Plus, ArrowUp, Pause, Loader2, FileText, X, Layers, Image as ImageIcon, Blocks, SquarePen, MessageSquareText, Terminal, Sparkles, ListChecks } from '@/lib/icons';
+import { Plus, ArrowUp, Pause, Loader2, FileText, X, Image as ImageIcon, Blocks, SquarePen, MessageSquareText, Terminal, Sparkles, ListChecks } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { ProviderLogo } from '@/components/providers/provider-logo';
 import { VoiceInputButtonView } from './voice-input-button';
@@ -70,6 +70,7 @@ export interface AttachmentChip {
   origin?: FileOrigin;
   sourcePath?: string | null;
   rootLabel?: string | null;
+  bytes?: number | null;
 }
 
 interface ChatInputProps {
@@ -118,8 +119,8 @@ interface ChatInputProps {
   /** Opens the file picker — the "+" is the attach-documents affordance. */
   onAttach?: () => void;
   /**
-   * Open an image/photo picker. When absent, "Images and photos" falls back to
-   * the document picker so the action is never a dead end.
+   * Open the combined image/file picker. When absent, "Images and files" falls
+   * back to the document picker so the action is never a dead end.
    */
   onAttachImage?: () => void;
   /** Shows a spinner on the "+" while documents upload. */
@@ -198,8 +199,6 @@ export function ChatInput({
   quote,
   onClearQuote,
   onOpenAttachment,
-  contextLabel,
-  contextFraction,
   mentionTargets,
   searchProjectFiles,
   onReferenceFile,
@@ -667,7 +666,14 @@ export function ChatInput({
     }
   };
 
-  const filled = Math.max(0, Math.min(1, contextFraction ?? 0));
+  const modelWindow = modelState?.contextWindow ?? null;
+  const formatWindow = (tokens: number) => (
+    tokens >= 1_000_000
+      ? `${(tokens / 1_000_000).toFixed(tokens % 1_000_000 === 0 ? 0 : 1)}M`
+      : tokens >= 1_000
+        ? `${Math.round(tokens / 1_000)}K`
+        : String(tokens)
+  );
 
   // The `/` palette is PORTALED to <body> so its backdrop blur samples the real
   // page instead of a scoped backdrop root (the app shell's glass surfaces),
@@ -974,13 +980,9 @@ export function ChatInput({
               {attaching ? <Loader2 size={17} className="animate-spin" /> : <Plus size={17} />}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" side="top" className="w-56 glass-command-popover">
-              <DropdownMenuItem onClick={() => (onAttachImage ?? onAttach)?.()}>
+              <DropdownMenuItem onClick={() => (onAttach ?? onAttachImage)?.()}>
                 <ImageIcon size={15} className="shrink-0" />
-                <span>Images and photos</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onAttach?.()}>
-                <Layers size={15} className="shrink-0" />
-                <span>Context</span>
+                <span>Images and files</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={openCanvas}>
                 <SquarePen size={15} className="shrink-0" />
@@ -1094,17 +1096,13 @@ export function ChatInput({
         </div>
       </form>
 
-      {contextLabel && (
-        <div className="mt-1.5 flex items-center justify-center gap-2 text-[11px] text-muted-foreground/70">
-          <span className="tabular-nums">Context {contextLabel}</span>
-          <span className="h-1 w-16 overflow-hidden rounded-full bg-accent/50">
-            <span
-              className={cn(
-                'block h-full rounded-full transition-[color,background-color,border-color,opacity,transform]',
-                filled >= 0.9 ? 'bg-amber-400/80' : 'bg-primary/60',
-              )}
-              style={{ width: `${Math.max(2, filled * 100)}%` }}
-            />
+      {modelWindow && (
+        <div
+          className="mt-1.5 flex items-center justify-center text-[11px] text-muted-foreground/70"
+          title="The selected model's full context window in tokens. Attached files are used by agent tools and only a preview is inlined in the prompt."
+        >
+          <span className="tabular-nums font-medium text-muted-foreground/85">
+            Model context: {formatWindow(modelWindow)} tokens
           </span>
         </div>
       )}

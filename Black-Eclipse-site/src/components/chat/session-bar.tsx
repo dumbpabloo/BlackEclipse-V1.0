@@ -38,7 +38,7 @@ function formatBytes(n: number): string {
  * attach affordance instead of two. Collapsed by default.
  */
 export function SessionBar({ session: controller, compact = false, showPath = true, className }: SessionBarProps) {
-  const { session, busy, error, pending, removeFile, removePending } = controller;
+  const { session, busy, error, pending, removeFile, removePending, openAttachment } = controller;
   const [open, setOpen] = useState(false);
 
   const chatId = session?.chatId;
@@ -93,10 +93,10 @@ export function SessionBar({ session: controller, compact = false, showPath = tr
             />
           )}
           {contextFiles.length > 0 && (
-            <FileGroup label="Context" icon={FileText} files={contextFiles} chatId={chatId ?? ''} onRemove={removeFile} />
+            <FileGroup label="Context" icon={FileText} files={contextFiles} chatId={chatId ?? ''} onRemove={removeFile} onOpen={openAttachment} />
           )}
           {outputFiles.length > 0 && (
-            <FileGroup label="Output" icon={FileOutput} files={outputFiles} chatId={chatId ?? ''} onRemove={removeFile} />
+            <FileGroup label="Output" icon={FileOutput} files={outputFiles} chatId={chatId ?? ''} onRemove={removeFile} onOpen={openAttachment} />
           )}
         </div>
       )}
@@ -110,6 +110,7 @@ function FileGroup({
   files,
   chatId,
   onRemove,
+  onOpen,
   downloadable = true,
 }: {
   label: string;
@@ -117,6 +118,7 @@ function FileGroup({
   files: SessionFile[];
   chatId: string;
   onRemove: (file: SessionFile) => void;
+  onOpen?: (name: string) => void;
   downloadable?: boolean;
 }) {
   return (
@@ -128,9 +130,20 @@ function FileGroup({
         {files.map((file) => (
           <li key={`${file.kind}:${file.name}`} className="group flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-accent/40">
             <Icon size={12} className="shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate text-foreground/85" title={file.name}>
-              {file.name}
-            </span>
+            {onOpen && downloadable ? (
+              <button
+                type="button"
+                onClick={() => onOpen(file.name)}
+                className="min-w-0 flex-1 truncate text-left text-foreground/85 hover:text-primary"
+                title={`Open ${file.name}`}
+              >
+                {file.name}
+              </button>
+            ) : (
+              <span className="min-w-0 flex-1 truncate text-foreground/85" title={file.name}>
+                {file.name}
+              </span>
+            )}
             <span className="shrink-0 text-[10px] text-muted-foreground/70">{formatBytes(file.bytes)}</span>
             {downloadable && chatId && (
               <a
