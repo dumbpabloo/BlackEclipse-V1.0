@@ -20,7 +20,7 @@ import {
   useBackgroundStore,
   type ChatSurfaceFill,
 } from "@/lib/backgrounds";
-import { Field, Toggle } from "./settings-ui";
+import { Field, HexColorInput, Toggle } from "./settings-ui";
 import { BackgroundSettingsPanel } from "./background-settings";
 
 function Card({ icon: Icon, title, description, children }: {
@@ -41,8 +41,8 @@ function Card({ icon: Icon, title, description, children }: {
   );
 }
 
-/** A color picker row with an explicit "Theme" reset, shared by the chat-surface
- *  dark/light/end controls. */
+/** A hex-first color picker row with an explicit reset, shared by the
+ *  chat-surface dark/light/end and prompt-bubble controls. */
 function ColorRow({ value, fallback, pickFallback, onChange, label, resetLabel = "Theme" }: {
   value: string;
   fallback: string;
@@ -51,32 +51,16 @@ function ColorRow({ value, fallback, pickFallback, onChange, label, resetLabel =
   label: string;
   resetLabel?: string;
 }) {
-  const activeCls = "bg-primary/10 text-primary border-primary/40";
-  const idleCls = "text-muted-foreground border-border/40 hover:text-foreground hover:border-border";
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label
-        className="relative h-9 w-9 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-border/40"
-        style={{ backgroundColor: value || fallback }}
-        title={label}
-      >
-        <input
-          type="color"
-          value={value || pickFallback}
-          onChange={(e) => onChange(e.target.value)}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          aria-label={label}
-        />
-      </label>
-      <button
-        type="button"
-        onClick={() => onChange("")}
-        className={cn("rounded-xl border px-3 py-2 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer", !value ? activeCls : idleCls)}
-      >
-        {resetLabel}
-      </button>
-      {value && <span className="font-mono text-[11px] text-muted-foreground/80">{value}</span>}
-    </div>
+    <HexColorInput
+      value={value}
+      fallback={fallback}
+      pickFallback={pickFallback}
+      onChange={onChange}
+      onReset={() => onChange("")}
+      resetLabel={resetLabel}
+      ariaLabel={label}
+    />
   );
 }
 
