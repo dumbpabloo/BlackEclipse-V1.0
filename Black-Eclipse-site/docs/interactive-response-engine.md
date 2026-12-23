@@ -174,6 +174,7 @@ renderer to keep in sync.
 | Data | `metric_grid` | KPI cards; `unavailable: true` renders an explicit chip |
 | | `data_table` | sort + filter + paginate + TSV copy (all local) |
 | Visualization | `chart` | line, area, bar, stacked_bar, grouped_bar, pie, scatter, bubble, histogram, heatmap, treemap, sunburst, funnel, gauge, radar, waterfall, **candlestick**, **ohlc**, **regression** (the points, the least-squares line and its R-squared - the engine fits it, so the model never fits it itself) |
+| | `financial_chart` | live terminal view (`symbol` + optional `market`/`timeframe`/`chartType`); optional per-bar `highlights` (`{index?, time?, color, borderColor?, label?}`) recolour named candles. Strict: unknown fields reject the block instead of being silently dropped. |
 | | `diagram` | flowchart, dependency, state — native SVG, read-only |
 | | `node_graph` | selectable node/edge graph — same layout engine; a node's `detail` shows on selection |
 | | `anatomy` | interactive isometric **mechanism figure**: a declarative scene (slab/cylinder `parts`, `wires`, `legend`, deterministic `stages`) compiled by the Anatomy-derived kit (`lib/anatomy/`, see its `NOTICE`). A stage's `readout` is the ONLY source of live text, so the animation can never invent a value. See ADR-047 and "Isometric mechanism figures" in §3. |
@@ -243,6 +244,24 @@ deleted so the source still renders with its `title`/`source`/`snippet`/
 `retrievedAt`. Before sending, `response_validate` warns when it had to drop one
 and tells the producer to delete the key rather than reword it — the draft's
 placeholder is never silently treated as a fetched link.
+
+**Colouring individual bars (`financial_chart.highlights`).** A live
+`financial_chart` block fetches its own OHLCV, so it has no `series`/`candles`
+override; the optional `highlights` array carries only the bar locators and
+colours. Each item is `{ index?, time?, color, borderColor?, label? }`:
+`index` is the 0-based bar position in the fetched series, `time` matches a bar's
+date/category label (or epoch ms), `color`/`borderColor` are hex, and `label`
+records producer intent. The renderer maps each match to an ECharts candlestick
+item `{ value: [open, close, low, high], itemStyle: { color, color0,
+borderColor, borderColor0, borderWidth } }` (ECharts' tuple order; both bullish
+and bearish bars receive the highlight colours, and `borderColor` keeps a light
+fill visible on a light theme). Non-highlighted bars keep the default up/down
+palette, and omitting `highlights` is byte-for-byte the old behaviour. A
+highlight that matches no bar is skipped rather than inventing a bar.
+`financial_chart` is a **strict** block: unknown fields fail validation (and the
+block degrades honestly) instead of being silently dropped; the documented
+aliases (`ticker`/`interval`/`style`, chart-type synonyms) are normalised to the
+canonical fields first and removed so they never trip strictness.
 
 **Candles and formulas (ADR-H242).** `chart` carries `candlestick`/`ohlc` as
 first-class types, and an OHLC point is `[open, high, low, close]` (the order
@@ -701,7 +720,12 @@ to be *isolated*, not trusted.
   frame is `<iframe sandbox="allow-scripts">` with **no `allow-same-origin`**, so
   it runs in an opaque origin: no app DOM, cookies or storage, and no network.
   Message traffic is accepted only when `event.source === frame.contentWindow`
-  and the per-render nonce matches.
+  and the per-render nonce matches. A widget can call `Eclipse.ask(prompt)` to
+  send a bounded (≤4000 chars) follow-up into the chat; it posts an
+  `eclipse:action` message (`action: "ask"`), which the host validates through
+  the allowlisted `parseInteractiveAction` and passes to the existing
+  `onFollowup` path. That is the only widget action the host accepts — there is
+  no network, filesystem or trade action from the sandbox.
 - **Data comes from the host, never from the model.** When `dataset` is present,
   `src/lib/interactive/dataset.ts` validates the symbol/range/interval and calls
   the existing read-only `/api/price-history` route from the app origin,
@@ -710,37 +734,53 @@ to be *isolated*, not trusted.
   `status:'unavailable'` envelope — never a fabricated line. This is why the model
   is told to declare `dataset` instead of typing prices: a widget cannot claim to
   be live while showing invented numbers.
+- **Desktop shell isolation.** The Tauri desktop shell injects its IPC bridge
+  (`window.__TAURI_INTERNALS__` / `window.__TAURI__`) into every frame, including
+  this opaque-origin sandbox; calling it from a widget fails with `Origin header
+  is not a valid URL`. The wrapper clears those globals before the widget script
+  runs and filters that host-IPC noise out of its error/unhandledrejection
+  reporters, so a widget card never shows an "App error" banner for the shell's
+  own handshake. Real widget script errors are still reported.
 - **Authoring is forgiving.** A settled ```` ```html ````, ```` ```htm ````,
   ```` ```svg ```` or ```` ```eclipse-app ```` fence is rendered by the *same*
   component, so a model that answers "here's the code" still produces a live app
   instead of a wall of text. The composer keeps a full document's own
   `<style>`/`<script>`/body, strips a model-supplied CSP `<meta>` and `<title>`,
-  and emits its own policy first. **The app owns its palette**: the shell sets
-  only structural defaults (box-sizing, margin, font, a transparent body) and
-  never forces a text colour or `color-scheme`, so the model can design light,
-  dark or themed from the user's context. The ONE colour the shell paints is the
-  canvas: the host page's background is passed as `context.surface` and fills
-  `<html>` via `--eclipse-surface`, because a sandboxed `srcdoc` frame does not
-  inherit the parent's paint — without it, an app that paints only an inner
-  panel sat in a **white 12px gutter** (the UA's default canvas). Any `html`/
-  `body` background the app writes overrides the fallback. The card is full width
-  and offers
-  Reload, Download (the composed HTML) and a viewport-filling Full page view
-  (Escape to exit). The scrollbar is thin and derived from the app's own
-  `currentColor`, scroll chaining is contained, the card auto-fits the app's
-  reported content height (clamped 240–900), and an uncaught app error is
-  surfaced as an "App error" banner instead of a silent blank — with an
-  **Ask Eclipse to fix** action that re-enters the agent with the error. Until
-  the app signals `eclipse:ready` the card shows a skeleton and fades the frame
-  in. The host exposes `Eclipse.context = { theme, reducedMotion, locale, surface }`
-  (baked at mount, then pushed live when the app theme changes) so a widget can
-  match the user's scheme without guessing from the OS. `Eclipse.visible` /
-  `Eclipse.onVisibility(fn)` reports off-screen or hidden-tab state, the shell
-  pauses CSS animations while hidden and holds `requestAnimationFrame` callbacks
-  until the card returns, so an off-screen app stops burning CPU. The toolbar
-  also offers an **editable source panel**, a drag/keyboard resize handle whose
-  height is remembered per app, and a focus-trapped full page that restores
-  scroll and focus on exit. A fenced app that
+  and emits its own policy first. **The shell matches the host theme**:
+  `host-context.ts` resolves the chat-surface colour (`color-mix(in srgb,
+  var(--card) 55%, var(--background))`, with scheme fallbacks) plus the active
+  foreground/muted/border/accent, passes them in `context` (`surface`,
+  `foreground`, `muted`, `border`, `accent`), and the bootstrap exposes them as
+  `--eclipse-surface` / `--eclipse-fg` / `--eclipse-muted` / `--eclipse-border` /
+  `--eclipse-accent` (updating live on theme changes). The shell paints
+  `--eclipse-surface` on both `html` and `body` as the default canvas, so an
+  older widget with a hard-coded page background still sits on the chat surface
+  instead of showing a mismatched card; the design guide tells new `interactive`
+  blocks to use those variables and avoid their own card/header/footer.
+  **Inline chrome is minimal**: a ready interactive block is a bare full-width
+  stage — no `glass-card-subtle` frame, no border, no title header, no
+  description strip, no footer caption. Reload, edit source, download, share
+  and full-page controls live in an icon-only toolbar revealed on hover/focus;
+  the resize handle has no visible divider. The block title remains on
+  `aria-label`; simulated/illustrative widgets keep one small always-visible
+  `Illustrative` micro-label (the long provenance/caption line is removed from
+  the inline view). Error/unavailable/loading states still render honestly
+  (unavailable data cannot be silently hidden). The streaming preview uses the
+  same bare stage and theme surface. The scrollbar is thin and derived from the
+  app's `currentColor`, scroll chaining is contained, height auto-fits the app's
+  reported content (clamped 240–900), and an uncaught app error is surfaced as
+  an "App error" banner with an **Ask Eclipse to fix** action. Until the app
+  signals `eclipse:ready` a skeleton shows and the frame fades in. The host
+  exposes `Eclipse.context = { theme, reducedMotion, locale, surface,
+  foreground, muted, border, accent }` (baked at mount, then pushed live when
+  the app theme changes) so a widget can match the user's scheme without
+  guessing from the OS. `Eclipse.visible` / `Eclipse.onVisibility(fn)` reports
+  off-screen or hidden-tab state, the shell pauses CSS animations while hidden
+  and holds `requestAnimationFrame` callbacks until the card returns, so an
+  off-screen app stops burning CPU. The toolbar also offers an **editable source
+  panel**, a drag/keyboard resize handle whose height is remembered per app, and
+  a focus-trapped full page that restores scroll and focus on exit (full-page
+  keeps its header and caption). A fenced app that
   needs a series declares it
   in a leading `<!--eclipse-dataset {"symbol":"AAPL","range":"6mo"}-->` comment
   (stripped before render); the widget reads it with `Eclipse.data()` or

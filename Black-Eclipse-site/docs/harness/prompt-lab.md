@@ -1,7 +1,7 @@
 ---
 title: Prompt Lab — OPRO-style, selectively applied
 status: Current
-last-verified: 2026-12-06
+last-verified: 2026-12-22
 ---
 
 # Prompt Lab
@@ -314,6 +314,30 @@ inert staging, real-evaluator scoring, opportunity eligibility, refusal reasons,
 dedupe, window budget, cooldown, scoped binding and base fallback. Phase 7
 adds skill-evaluator delegation, subagent/tool-guidance snapshots, the
 optimizer/scorer matrix and held-out transfer verdicts.
+
+## 9a. Explicit user feedback (new)
+
+The chat UI's thumbs up/down is an **explicit** quality signal and is persisted
+outside the browser copy so the evaluation / prompt-lab loop can read it later:
+
+- `python/harness/feedback.py` (`FeedbackStore`, table `UserFeedback` on
+  `agent-memory.db`) stores one row per `messageId`: rating (`up`/`down`),
+  optional quick reason (`wrong data`, `stale source`, `missed risk`,
+  `wrong tool`, `too verbose`), optional comment, and bounded prompt/response
+  excerpts (4000 chars each), plus `chatId`/`runId`/`agentId`. A changed rating
+  updates the row; clearing removes it. Text is bounded; no inferred or
+  behavioural capture exists.
+- Routes are under the existing `/evolution` prefix (proxied without a new
+  Rust route): `POST /evolution/feedback` (record/update/clear with
+  `rating: null`), `GET /evolution/feedback?rating=&runId=&limit=`, and
+  `GET /evolution/feedback/summary` (up/down counts, negative rate, by-reason
+  counts, recent-down list — no response excerpts).
+- The browser client is `src/lib/harness/clients/feedback-browser.ts`; the main
+  chat's `useChatMessageActions.feedback` and the floating dock's
+  `feedbackMessage` both post the same payload (fire-and-forget; the transcript
+  copy remains the optimistic source of truth). A thumbs-down reveals the quick
+  reason chips in `chat-history.tsx`. This is the starting signal for future
+  opportunity-candidate/eval-case wiring — it does not activate any prompt.
 
 ## 10. Deliberate non-goals
 
