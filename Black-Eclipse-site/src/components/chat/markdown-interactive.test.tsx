@@ -14,7 +14,7 @@ describe('Markdown app fences render live', () => {
     expect(out).toContain('sandbox="allow-scripts"');
     expect(out).not.toContain('sandbox="allow-scripts allow-same-origin"');
     expect(out).toContain('Content-Security-Policy');
-    expect(out).toContain('Full page');
+    expect(out).toContain('aria-label="Open full page"');
     expect(out).not.toContain('<pre');
   });
 
@@ -31,7 +31,8 @@ describe('Markdown app fences render live', () => {
       <Markdown content={'```html\n<p>' + 'x'.repeat(140) + '</p>\n```'} streaming />,
     );
     expect(out).toContain('<iframe');
-    expect(out).toContain('Live preview');
+    expect(out).toContain('Live app preview');
+    expect(out).not.toContain('glass-card-subtle');
   });
 
   it('reads an eclipse-dataset directive from a fence', () => {
