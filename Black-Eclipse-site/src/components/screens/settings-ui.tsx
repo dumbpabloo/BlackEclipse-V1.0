@@ -7,9 +7,11 @@
 // Background, Settings shell) stop re-declaring identical helpers and cannot
 // drift apart. Purely presentational — no state, no stores.
 
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 import { IconBadge } from "@/components/layout/page-header";
+import { useThrottledCommit } from "@/hooks/use-throttled-commit";
 
 /** Frosted-glass panel shell — the standard Settings card. */
 export function Panel({
@@ -68,6 +70,140 @@ export function Toggle({
         )}
       />
     </button>
+  );
+}
+
+/** Parse hex (#rgb / #rrggbb) or rgb()/rgba() into canonical lowercase #rrggbb. */
+export function colorInputToHex(raw: string): string | null {
+  const value = raw.trim();
+  if (/^#[0-9a-f]{3}$/i.test(value)) {
+    const h = value.slice(1).toLowerCase();
+    return `#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`;
+  }
+  if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
+  const match = /^rgba?\(\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})(?:\s*[,/]\s*[\d.]+%?)?\s*\)$/i.exec(value);
+  if (!match) return null;
+  const channels = match.slice(1, 4).map(Number);
+  if (channels.some((n) => !Number.isFinite(n) || n < 0 || n > 255)) return null;
+  return `#${channels.map((n) => Math.round(n).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * Hex-first color control shared by every Settings surface: native swatch plus
+ * an editable hex input (and optional reset-to-inherited button). Values are
+ * always shown and committed as `#rrggbb`; pasting `rgb(...)` is converted to
+ * hex immediately so RGB strings never become the stored form.
+ */
+export function HexColorInput({
+  value,
+  fallback,
+  pickFallback,
+  onChange,
+  onReset,
+  resetLabel = "Theme",
+  ariaLabel,
+}: {
+  /** Stored hex, or "" when following the inherited fallback. */
+  value: string;
+  /** CSS color shown on the swatch while value is empty. */
+  fallback: string;
+  /** Hex the native picker opens on while value is empty. */
+  pickFallback: string;
+  onChange: (hex: string) => void;
+  onReset?: () => void;
+  resetLabel?: string;
+  ariaLabel: string;
+}) {
+  const normalized = colorInputToHex(value) ?? "";
+  const [text, setText] = useState(normalized);
+  useEffect(() => {
+    setText((prev) => (/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(prev) && colorInputToHex(prev) === normalized ? prev : normalized));
+  }, [normalized]);
+  const valid = text.trim() !== "" && colorInputToHex(text) !== null;
+
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const { emit, flush } = useThrottledCommit<string>((hex) => onChangeRef.current(hex), 100);
+
+  const shown = colorInputToHex(text) ?? normalized;
+  const activeCls = "bg-primary/10 text-primary border-primary/40";
+  const idleCls = "text-muted-foreground border-border/40 hover:text-foreground hover:border-border";
+
+  const handleText = (next: string) => {
+    setText(next);
+    const hex = colorInputToHex(next);
+    if (hex) emit(hex);
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <label
+        className="relative h-9 w-9 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-border/40"
+        style={{ backgroundColor: shown || fallback }}
+        title={`Pick ${ariaLabel}`}
+      >
+        <input
+          type="color"
+          value={shown || pickFallback}
+          onChange={(e) => {
+            setText(e.target.value);
+            emit(e.target.value);
+          }}
+          onBlur={flush}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          aria-label={ariaLabel}
+        />
+      </label>
+      <input
+        value={text}
+        onChange={(e) => handleText(e.target.value)}
+        onBlur={() => {
+          flush();
+          const hex = colorInputToHex(text);
+          setText(hex ?? normalized);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            const hex = colorInputToHex(text);
+            if (hex) {
+              emit(hex);
+              flush();
+              setText(hex);
+            } else {
+              setText(normalized);
+            }
+          } else if (e.key === "Escape") {
+            setText(normalized);
+          }
+        }}
+        placeholder="#rrggbb"
+        spellCheck={false}
+        autoComplete="off"
+        className={cn(
+          "w-[92px] shrink-0 rounded-lg border bg-transparent px-2 py-1.5 font-mono text-[11px] outline-none transition-colors",
+          text.trim() === "" || valid
+            ? "border-border/40 focus-visible:border-primary/50"
+            : "border-rose-500/50 text-rose-400",
+        )}
+        aria-label={`${ariaLabel} hex value`}
+      />
+      {onReset && (
+        <button
+          type="button"
+          onClick={() => {
+            onReset();
+            setText("");
+          }}
+          className={cn(
+            "rounded-xl border px-3 py-2 text-xs font-medium transition-[color,background-color,border-color,opacity,transform] cursor-pointer",
+            !value ? activeCls : idleCls,
+          )}
+        >
+          {resetLabel}
+        </button>
+      )}
+    </div>
   );
 }
 
