@@ -93,6 +93,35 @@ def test_list_and_read_and_write(editor_app):
     assert (root / "new" / "out.txt").read_text(encoding="utf-8") == "hello"
 
 
+def test_raw_file_serves_all_types_with_inline_safe_content_types(editor_app):
+    client, root = editor_app
+    (root / "chart.png").write_bytes(b"\x89PNG\r\n\x1a\nfake")
+    (root / "report.pdf").write_bytes(b"%PDF-1.4 fake")
+    (root / "book.xlsx").write_bytes(b"PK\x03\x04fake")
+
+    text = client.get("/workspace/file/raw", params={"path": "src/app.py"})
+    assert text.status_code == 200
+    assert text.headers["content-type"].startswith("text/plain")
+    assert "inline" in text.headers["content-disposition"]
+    assert "print('hi')" in text.text
+
+    image = client.get("/workspace/file/raw", params={"path": "chart.png"})
+    assert image.status_code == 200
+    assert image.headers["content-type"] == "image/png"
+
+    pdf = client.get("/workspace/file/raw", params={"path": "report.pdf"})
+    assert pdf.status_code == 200
+    assert pdf.headers["content-type"] == "application/pdf"
+
+    binary = client.get("/workspace/file/raw", params={"path": "book.xlsx"})
+    assert binary.status_code == 200
+    assert binary.headers["content-type"] == "application/octet-stream"
+    assert binary.headers["x-content-type-options"] == "nosniff"
+
+    escaped = client.get("/workspace/file/raw", params={"path": "../escape.txt"})
+    assert escaped.status_code == 400
+
+
 def test_protected_path_write_is_refused(editor_app):
     client, root = editor_app
     resp = client.post("/workspace/file/write", json={"path": ".env", "content": "SECRET=1"})

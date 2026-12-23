@@ -10,11 +10,14 @@ filesystem. Shared state comes from `harness.deps`; this module never imports
 
 from __future__ import annotations
 
+import mimetypes
 import os
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from ..deps import require_operator, service
@@ -74,18 +77,19 @@ def _editor_root(root_id: Optional[str] = None):
     return root
 
 
-def _resolve_editor_path(rel: str, root_id: Optional[str] = None):
+def _resolve_editor_path(rel: str, root_id: Optional[str] = None, *, allow_ignored: bool = False):
     """Resolve an editor path inside the active root, or raise 400 (structured).
 
     The SAME confinement the agent tools use (`policy.resolve_within`): protected
-    paths, ignored dirs, traversal and symlink escapes are all refused here too —
-    the human editor is not a second, weaker door.
+    paths, traversal and symlink escapes are always refused. `allow_ignored` is
+    the read-only relaxation for human preview/download of generated or binary
+    files (images, archives, databases), never for writes.
     """
     from ..code.policy import PolicyDenial, resolve_within  # noqa: PLC0415
 
     root = _editor_root(root_id)
     try:
-        resolved = resolve_within(root, rel)
+        resolved = resolve_within(root, rel, allow_ignored=allow_ignored)
     except PolicyDenial as exc:
         raise HTTPException(status_code=400, detail={"code": exc.code, "message": exc.reason}) from exc
     return root, resolved
@@ -345,7 +349,7 @@ def read_file(body: ReadFileRequest, _: bool = Depends(require_operator)) -> dic
     """Read a text file inside the active root, with line numbers and redaction."""
     from ..session_index import redact_span  # noqa: PLC0415
 
-    root, resolved = _resolve_editor_path(body.path, body.rootId)
+    root, resolved = _resolve_editor_path(body.path, body.rootId, allow_ignored=True)
     if not resolved.is_file():
         raise HTTPException(status_code=400, detail="That file is not there.")
     if resolved.stat().st_size > _MAX_EDITOR_BYTES:
@@ -362,6 +366,73 @@ def read_file(body: ReadFileRequest, _: bool = Depends(require_operator)) -> dic
         "redacted": redacted != text,
         "lines": text.count("\n") + 1,
     }
+
+
+_RAW_INLINE_MIME = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".bmp": "image/bmp",
+    ".ico": "image/x-icon",
+    ".avif": "image/avif",
+    ".svg": "image/svg+xml",
+    ".pdf": "application/pdf",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+    ".m4a": "audio/mp4",
+    ".flac": "audio/flac",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".mkv": "video/x-matroska",
+}
+_RAW_TEXT_EXTS = frozenset({
+    ".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".jsonl", ".ndjson",
+    ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".log", ".xml", ".html",
+    ".htm", ".css", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".py", ".rs",
+    ".go", ".java", ".c", ".h", ".cpp", ".hpp", ".cs", ".rb", ".php", ".sh",
+    ".bash", ".ps1", ".sql", ".r", ".ipynb", ".tex", ".env", ".gitignore",
+})
+
+
+@router.get("/workspace/file/raw")
+def raw_file(
+    path: str, rootId: Optional[str] = None,  # noqa: N803
+    _: bool = Depends(require_operator),
+):
+    """Serve ANY file inside the approved root with an inline-safe content type.
+
+    Text/code is served as text/plain, images/PDF/audio/video with their real
+    media type, everything else as application/octet-stream (download). Path
+    confinement is the same as the editor read route.
+    """
+    _root, resolved = _resolve_editor_path(path, rootId, allow_ignored=True)
+    if not resolved.is_file():
+        raise HTTPException(status_code=400, detail="That file is not there.")
+    ext = resolved.suffix.lower()
+    if ext in _RAW_INLINE_MIME:
+        media_type = _RAW_INLINE_MIME[ext]
+    elif ext in _RAW_TEXT_EXTS:
+        media_type = "text/plain; charset=utf-8"
+    else:
+        guessed = mimetypes.guess_type(resolved.name)[0] or "application/octet-stream"
+        if guessed.startswith("text/") or guessed in ("application/json", "application/xml", "application/javascript"):
+            media_type = "text/plain; charset=utf-8"
+        elif guessed.startswith(("image/", "audio/", "video/")):
+            media_type = guessed
+        else:
+            media_type = "application/octet-stream"
+    headers = {
+        "Content-Disposition": f"inline; filename*=UTF-8''{quote(resolved.name)}",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
+    }
+    if ext in (".svg", ".html", ".htm", ".xml") or media_type.startswith("text/"):
+        headers["Content-Security-Policy"] = "sandbox"
+    return FileResponse(str(resolved), media_type=media_type, headers=headers)
 
 
 @router.post("/workspace/file/write")
