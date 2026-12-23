@@ -59,6 +59,14 @@ async def test_code_mode_is_disabled_without_the_operator_flag(monkeypatch):
     assert "disabled" in result.error.lower()
 
 
+def test_code_mode_limits_match_the_analysis_sandbox_headroom():
+    from harness import code_mode
+
+    assert code_mode.DEFAULT_TIMEOUT_S >= 300
+    assert code_mode.MAX_TIMEOUT_S >= 600
+    assert code_mode.DEFAULT_MEMORY_MB >= 4096
+
+
 def test_research_agent_gets_code_mode_without_a_flag(monkeypatch):
     monkeypatch.delenv("HARNESS_CODE_MODE", raising=False)
     assert enabled(_ctx(_registry(), agent_id="eclipse-agent")) is True
@@ -110,6 +118,27 @@ async def test_a_tool_argument_called_name_does_not_collide_with_the_tool_name(m
     )
     assert result.ok is True, result.error
     assert "dataset-1" in result.output
+
+
+@pytest.mark.asyncio
+async def test_code_mode_exposes_attached_files_as_readable_paths(monkeypatch, tmp_path):
+    if not sandbox.isolation_satisfied():
+        pytest.skip("no process-isolation primitive on this host")
+    monkeypatch.setenv("HARNESS_CODE_MODE", "1")
+    monkeypatch.setenv("BLACK_ECLIPSE_SESSION_ROOT", str(tmp_path))
+    context = tmp_path / "chat_attached" / "context"
+    context.mkdir(parents=True)
+    (context / "prices.csv").write_text("close\n10\n11\n12\n", encoding="utf-8")
+    ctx = _ctx(_registry())
+    ctx.session_id = "chat_attached"
+    result = await run_code_mode(
+        "with open(attachments['prices.csv']) as f:\n"
+        "    result = f.read().strip()\n",
+        ctx=ctx,
+    )
+    assert result.ok is True, result.error
+    assert "12" in result.output
+    assert "prices.csv" in result.output or "12" in result.output
 
 
 @pytest.mark.asyncio

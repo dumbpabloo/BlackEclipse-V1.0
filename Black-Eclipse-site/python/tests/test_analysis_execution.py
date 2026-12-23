@@ -59,6 +59,36 @@ def test_simple_computation_returns_outputs_and_computed_provenance():
     assert result.source_digest and result.interpreter
 
 
+@requires_runner
+def test_attached_file_is_readable_from_sandbox_and_outside_is_still_blocked(tmp_path):
+    from harness.code.execution import AnalysisAttachment
+
+    attached = tmp_path / "prices.csv"
+    attached.write_text("close\n10\n11\n12\n", encoding="utf-8")
+    outside = tmp_path.parent / "outside-secret.txt"
+    outside.write_text("outside-secret", encoding="utf-8")
+    result = run_analysis(AnalysisRequest(
+        source=(
+            "import pandas as pd\n"
+            "df = pd.read_csv(attachments['prices.csv'])\n"
+            "result = {'rows': int(len(df)), 'path': attachments['prices.csv']}\n"
+        ),
+        attachments=[AnalysisAttachment(name="prices.csv", path=str(attached))],
+        purpose="read attached csv",
+        timeout_s=60,
+    ))
+    assert result.status == "ok", result.stderr
+    assert result.outputs["rows"] == 3
+    blocked = run_analysis(AnalysisRequest(
+        source=f"import pandas as pd\nresult = {{'v': int(len(pd.read_csv({str(outside)!r})))}}\n",
+        attachments=[AnalysisAttachment(name="prices.csv", path=str(attached))],
+        purpose="outside read must fail",
+        timeout_s=60,
+    ))
+    assert blocked.status in ("failed", "refused")
+    assert "outside-secret" not in str(blocked.outputs)
+
+
 def test_missing_input_is_input_invalid():
     # A kind mismatch is refused before any execution (INPUT_INVALID).
     request = _req("result = {}\n", inputs=[AnalysisInput(name="prices", kind="series", value="not-a-list")])

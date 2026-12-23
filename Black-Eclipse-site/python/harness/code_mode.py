@@ -46,8 +46,12 @@ MAX_RESULT_CHARS = 20_000
 #: answer budget. The result coming back is still MAX_RESULT_CHARS.
 MAX_BRIDGE_DATA_CHARS = 8_000_000
 MAX_TOOL_CALLS = 200
-DEFAULT_TIMEOUT_S = 120
-MAX_TIMEOUT_S = 300
+# Raised to match the analysis sandbox's headroom: large attached datasets are
+# read and computed over inside Code Mode, so the old 120 s / 60 CPU s / 768 MB
+# caps were too tight for multi-year OHLCV backtests.
+DEFAULT_TIMEOUT_S = int((os.environ.get("HARNESS_CODE_MODE_TIMEOUT_S") or "300").strip() or 300)
+MAX_TIMEOUT_S = 600
+DEFAULT_MEMORY_MB = int((os.environ.get("HARNESS_CODE_MODE_MEMORY_MB") or "4096").strip() or 4096)
 #: Per-bridged-call bounds inside a Code Mode program. Without these a single
 #: slow data.fetch (e.g. a 12-year OHLCV pull through the TS bridge) ran for
 #: 270 s and consumed the whole QA turn. Env-tunable; never above the program
@@ -159,6 +163,7 @@ _RUNNER = textwrap.dedent(
     tools = Tools()
     namespace = {
         "__name__": "code_mode", "tools": tools, "data": Data(tools), "json": json,
+        "attachments": request.get("attachments") or {},
     }
     out = io.StringIO()
     try:
@@ -352,16 +357,28 @@ def _drive(
         timeout_s=int(timeout_s),
         output_cap_bytes=400_000,
         network=False,
-        cpu_seconds=min(60, int(timeout_s)),
-        memory_mb=768,
-        process_limit=8,
+        # CPU budget follows the wall-clock budget (up to MAX_TIMEOUT_S=600s),
+        # instead of the old hard 60s cap that killed long backtests.
+        cpu_seconds=max(1, int(timeout_s)),
+        memory_mb=DEFAULT_MEMORY_MB,
+        process_limit=16,
     )
     proc = None
     calls = 0
     try:
         proc = sandbox.spawn(spec)
         holder["proc"] = proc
-        proc.write_line(json.dumps({"code": code}))
+        # Conversation attachments are exposed read-only as name -> absolute
+        # path, so a Code Mode program can read the FULL file (e.g. pandas over
+        # a large attached CSV) instead of failing on a missing name or being
+        # limited to the prompt preview.
+        from .attached_files import list_context_files  # noqa: PLC0415
+
+        attachments_map = {
+            item["name"]: item["path"]
+            for item in list_context_files(getattr(ctx, "session_id", None))
+        }
+        proc.write_line(json.dumps({"code": code, "attachments": attachments_map}))
         deadline = started + timeout_s
         while True:
             remaining = max(0.1, deadline - time.monotonic())
@@ -645,9 +662,12 @@ def register_code_mode_tool(registry: Any) -> None:
             "Run a short Python program that calls tools through "
             "`tools.call(name, **args)` / `tools.text(name, **args)`, fetches "
             "market/reference data through `data.fetch(kind, **params)` (quote, "
-            "ohlcv, profile, fundamentals, macro, news, search), and sets "
+            "ohlcv, profile, fundamentals, macro, news, search), reads attached "
+            "conversation files via `attachments[\"<filename>\"]` (a dict mapping "
+            "name to an absolute read-only path, e.g. `pd.read_csv(attachments"
+            "[\"data.csv\"])`), and sets "
             "`result`. Process-isolated, no network, 200 tool calls / 50k code "
-            "chars / 300s max. Use it to loop, filter or join work across several "
+            "chars / 300s default, 600s max / up to 4 GB memory. Use it to loop, filter or join work across several "
             "tool results and keep bulk rows out of the answer. Read-only tools run "
             "directly; an EFFECTFUL tool runs only through this run's approval chain "
             "(and is refused without one). `data.fetch` is a fixed alias over the "
@@ -658,7 +678,7 @@ def register_code_mode_tool(registry: Any) -> None:
             "type": "object",
             "properties": {
                 "code": {"type": "string", "description": "Python source to execute."},
-                "timeout_s": {"type": "integer", "description": "Seconds (default 120, max 300)."},
+                "timeout_s": {"type": "integer", "description": "Seconds (default 300, max 600; CPU budget tracks the timeout)."},
             },
             "required": ["code"],
         },
@@ -677,6 +697,7 @@ __all__ = [
     "CODE_FIRST_REACHABILITY",
     "DATA_FETCH_KINDS",
     "DEFAULT_ENABLED_AGENTS",
+    "DEFAULT_MEMORY_MB",
     "DEFAULT_TIMEOUT_S",
     "MAX_CODE_CHARS",
     "MAX_RESULT_CHARS",
