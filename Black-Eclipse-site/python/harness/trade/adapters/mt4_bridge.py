@@ -146,6 +146,7 @@ def _base_url(config: dict[str, Any]) -> str:
 
 
 class MT4BridgeAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "bridge-account-mode"
     kind = KIND_MT4_BRIDGE
     #: Display/provider names; subclasses (futures gateways) override these so a
     #: CQG/Rithmic bridge is not mislabelled as MT4 while reusing the contract.

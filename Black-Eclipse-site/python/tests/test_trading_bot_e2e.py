@@ -35,6 +35,7 @@ from harness.trade.service import BrokerService
 
 
 class FakeAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "test-account-mode"
     kind = "e2e-trade"
     ACCOUNT_MODE = "demo"
     SUBMIT_CALLS = 0

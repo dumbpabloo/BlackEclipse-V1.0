@@ -371,6 +371,7 @@ def _verify_fill(mt5: Any, payload: dict[str, Any], intent: Any) -> dict[str, An
 
 
 class MT5Adapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "mt5-account-trade-mode"
     kind = KIND_MT5
 
     @classmethod

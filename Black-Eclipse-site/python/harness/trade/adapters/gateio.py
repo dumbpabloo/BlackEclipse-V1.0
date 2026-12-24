@@ -118,6 +118,7 @@ def _refusal(ticket: Any, code: str, reason: str, **extra: Any) -> dict[str, Any
 
 
 class GateioAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_GATEIO
 
     @classmethod

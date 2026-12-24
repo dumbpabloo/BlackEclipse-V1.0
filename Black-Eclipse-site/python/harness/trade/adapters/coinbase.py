@@ -102,6 +102,7 @@ def sign_request(secret_b64: str, timestamp: str, method: str, path: str, body: 
 
 
 class CoinbaseAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_COINBASE
 
     @classmethod

@@ -90,6 +90,7 @@ def sign_query(secret: str, query: str) -> str:
 
 
 class BinanceAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_BINANCE
     #: Binance-compatible venues reuse this adapter's signing and endpoints; a
     #: subclass only changes the key header, default base and display names.

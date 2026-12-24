@@ -68,6 +68,7 @@ def _price(value: Any) -> str:
 
 
 class OandaAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_OANDA
 
     @classmethod

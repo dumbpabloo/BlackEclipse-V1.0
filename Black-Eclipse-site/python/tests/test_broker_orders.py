@@ -26,6 +26,7 @@ from harness.trade.service import BrokerService
 
 
 class FakeTradingAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "test-account-mode"
     kind = "fake-trade"
     ACCOUNT_MODE = "demo"
     SPREAD_POINTS = 2.0
@@ -948,3 +949,129 @@ def test_a_stale_bot_version_is_rejected_before_any_send(tmp_path, monkeypatch):
 
     assert exc.value.code == "BOT_VERSION_STALE"
     assert CountingLiveAdapter.SUBMIT_CALLS == 0
+
+
+def test_an_adapter_without_an_observed_environment_cannot_arm_or_trade_live(tmp_path):
+    class NoDiscriminatorAdapter(RealLiveAdapter):
+        ENVIRONMENT_DISCRIMINATOR = None
+
+    service = _live_service(tmp_path, NoDiscriminatorAdapter)
+    connection_id = _connection_id(service)
+    with pytest.raises(TradeRefused) as arm:
+        service.arm_connection(connection_id, confirmation="ARM LIVE 7")
+    assert arm.value.code == "LIVE_ENVIRONMENT_UNVERIFIED"
+    refused = service.preview_order(connection_id, _intent())
+    assert refused["allowed"] is False
+    assert refused["error"]["code"] in ("LIVE_NOT_ARMED", "LIVE_ENVIRONMENT_UNVERIFIED")
+
+
+def test_a_demo_account_cannot_be_armed_as_live_even_with_a_live_record(tmp_path):
+    class DemoAdapter(FakeTradingAdapter):
+        ACCOUNT_MODE = "demo"
+
+    service = _live_service(tmp_path, DemoAdapter)
+    with pytest.raises(TradeRefused) as arm:
+        service.arm_connection(_connection_id(service), confirmation="ARM LIVE 7")
+    assert arm.value.code == "LIVE_ACCOUNT_REFUSED"
+
+
+# ── structural live safety ──────────────────────────────────────────────────
+
+
+def test_a_live_connection_cannot_be_saved_against_a_demo_host_or_account(tmp_path):
+    store = AgentMemoryStore(os.path.join(str(tmp_path), "env.db"))
+    service = BrokerService(store)
+    register_kind(
+        BrokerKind(id="fake-trade", label="Fake trade", auth="attach",
+                   execution=True, execution_modes=("demo", "live")),
+        RealLiveAdapter, replace=True,
+    )
+    for config in (
+        {"baseUrl": "https://paper-api.alpaca.markets", "maxMargin": 500},
+        {"accountId": "DEMO-12345", "maxMargin": 500},
+    ):
+        with pytest.raises(Exception) as exc:
+            service.create_connection(
+                kind="fake-trade", label="Bad live", mode="live", config=config,
+            )
+        assert "environment mismatch" in str(exc.value)
+    # A demo-mode connection with the same host is fine.
+    made = service.create_connection(
+        kind="fake-trade", label="Fine demo", mode="demo",
+        config={"baseUrl": "https://paper-api.alpaca.markets"},
+    )
+    assert made["mode"] == "demo"
+
+
+def test_daily_order_cap_is_enforced_atomically_per_connection(tmp_path):
+    service = _service(tmp_path)
+    connection_id = _connection_id(service)
+    current = service.get_connection(connection_id)["config"]
+    service.update_connection(connection_id, {"config": {**current, "maxOrdersPerDay": 1}})
+
+    def place():
+        preview = service.preview_order(connection_id, _intent())
+        service.decide_approval(preview["approval"]["id"], approve=True)
+        return service.submit_order(
+            connection_id, _intent(), preview["approval"]["id"],
+        )
+
+    first = place()
+    assert first["sent"] is True
+    with pytest.raises(TradeRefused) as exc:
+        place()
+    assert exc.value.code == "DAILY_ORDER_LIMIT"
+    assert service.connections.daily_order_count(connection_id) == 1
+
+
+def test_mandate_caps_single_order_notional_and_daily_count(tmp_path):
+    service = _service(tmp_path)
+    connection_id = _connection_id(service)
+    base = {
+        "confirmation": "MANDATE DEMO Fake demo",
+        "maxMargin": 1000, "maxOrders": 10,
+    }
+    narrow = service.create_mandate(
+        connection_id, {**base, "maxOrderNotional": 500},
+    )
+    with pytest.raises(TradeRefused) as exc:
+        service.submit_order(
+            connection_id, _intent(), mandate_id=narrow["id"],
+        )
+    assert exc.value.code == "MANDATE_ORDER_NOTIONAL_EXCEEDED"
+
+    daily = service.create_mandate(
+        connection_id, {**base, "maxOrdersPerDay": 1},
+    )
+    first = service.submit_order(connection_id, _intent(), mandate_id=daily["id"])
+    assert first["sent"] is True
+    with pytest.raises(TradeRefused) as exc:
+        service.submit_order(connection_id, _intent(), mandate_id=daily["id"])
+    assert exc.value.code == "MANDATE_DAILY_LIMIT"
+
+
+def test_a_crash_mid_send_is_reconciled_to_unknown_on_restart(tmp_path):
+    store_path = os.path.join(str(tmp_path), "crash.db")
+    store = AgentMemoryStore(store_path)
+    register_kind(
+        BrokerKind(id="fake-trade", label="Fake trade", auth="attach",
+                   execution=True, execution_modes=("demo",)),
+        FakeTradingAdapter, replace=True,
+    )
+    service = BrokerService(store)
+    connection = service.create_connection(
+        kind="fake-trade", label="Crash demo", mode="demo", config={},
+    )
+    intent = OrderIntent.from_payload(
+        _intent(), connection_id=connection["id"], magic_default=1,
+    )
+    ledger = service.connections.create_order(
+        connection_id=connection["id"], intent=intent.to_dict(),
+        digest=intent.digest,
+    )
+    service.connections.begin_order_send(connection["id"], ledger["id"], intent.digest)
+    # Simulate a restart before finish_order_send ran.
+    restarted = BrokerService(AgentMemoryStore(store_path))
+    row = restarted.connections.get_order(ledger["id"])
+    assert row["status"] == "unknown"
+    assert "unknown" in (row["error"] or "")

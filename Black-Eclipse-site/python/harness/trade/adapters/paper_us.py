@@ -117,6 +117,7 @@ class PaperBook:
 
 
 class PaperUsAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "paper-book"
     """Shared paper implementation; subclasses only set `kind`/`label`."""
 
     kind = "paper"

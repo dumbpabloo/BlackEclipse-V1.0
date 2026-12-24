@@ -58,6 +58,15 @@ def register_kind(
 ) -> None:
     if kind.id in _KINDS and not replace:
         raise ValueError(f"broker kind {kind.id!r} is already registered")
+    # The kind descriptor is the single capability surface the UI/agent reads.
+    # Mirror the adapter's declared environment discriminator onto it so a kind
+    # that cannot prove demo/live advertises `liveEnvironment: null`.
+    if not getattr(kind, "live_environment", ""):
+        declared = getattr(factory, "ENVIRONMENT_DISCRIMINATOR", None) or ""
+        try:
+            kind.live_environment = str(declared)
+        except Exception:  # noqa: BLE001 - a frozen/odd descriptor keeps empty
+            pass
     _KINDS[kind.id] = kind
     _FACTORIES[kind.id] = factory
 

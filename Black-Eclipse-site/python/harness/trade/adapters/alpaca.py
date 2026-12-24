@@ -78,6 +78,7 @@ def _iso(ms: int) -> str:
 
 
 class AlpacaAdapter(TradingAdapter):
+    ENVIRONMENT_DISCRIMINATOR = "base-url"
     kind = KIND_ALPACA
 
     @classmethod
