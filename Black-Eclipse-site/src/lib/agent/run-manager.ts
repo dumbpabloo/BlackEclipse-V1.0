@@ -45,6 +45,7 @@ import { isViewerFocused } from '@/lib/notifications/focus';
 import { useNotificationsStore } from '@/lib/notifications/store';
 import { getUiFocus } from '@/lib/ui-engineering/ui-focus';
 import { bindRunChat, unbindRunChat, setFocusedChat } from './run-focus';
+import { openReportsForRun } from '@/lib/artifacts/report-open';
 import type { ActivityState } from './activity-reducer';
 import {
   PENDING_RUN,
@@ -391,6 +392,7 @@ class RunManager {
         });
         t.activities = [...run.activityState.activities];
         if (t.text.trim()) run.stepBreak = true;
+        if (event.name === 'eclipse_report' && run.runId) void openReportsForRun(run.runId);
         this.emit(run, true);
         break;
       }
@@ -451,6 +453,7 @@ class RunManager {
             this.focusedChatId,
           );
         }
+        if (t.runId ?? run.runId) void openReportsForRun(t.runId ?? run.runId);
         this.emit(run, true);
         break;
       }
@@ -462,6 +465,7 @@ class RunManager {
         t.pendingClarification = undefined;
         t.statusNote = undefined;
         t.done = true;
+        if (run.runId) void openReportsForRun(run.runId);
         this.emit(run, true);
         break;
       }
@@ -742,6 +746,7 @@ class RunManager {
       this.notifyLifecycle();
       run.onTurn?.(run.turn);
       run.onDone?.(run.turn);
+      if (run.runId) void openReportsForRun(run.runId);
     }
 
     return run.turn;
@@ -852,6 +857,7 @@ class RunManager {
     this.setSnapshot(run);
     this.notify();
     this.notifyLifecycle();
+    if (run.runId) void openReportsForRun(run.runId);
     run.onTurn?.(run.turn);
     run.onDone?.(run.turn);
     run.resolve?.(run.turn);
